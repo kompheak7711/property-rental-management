@@ -3670,3 +3670,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Shape.** A first job, "Find what changed", compares the pull request's base with its head (or a push with the commit before it). The backend and database jobs still start and report success, so a required check never waits. A run by hand runs everything.
 - **Built.** `.github/workflows/ci.yml`.
 - **Decision date:** 2026-11-22.
+
+## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "do 1 now, then 2").
+- **Why.** The backend test job took about 55 minutes in one job on GitHub's free machine.
+- **Rule.** The backend tests run as 4 jobs at the same time, "Backend tests (part 1 of 4)" to "(part 4 of 4)", about 15 minutes each. `scripts/backend-test-shard.py` puts every `backend/tests/test_*.py` file in exactly one part, so a new file is never left out; `ops/backend-test-times.json` (seconds per file from a CI run) only balances the parts. The check "Backend quality, tests, build, and traceability" waits for the 4 parts, fails when one did not pass, and still runs the formatting, lint, type, traceability and build checks. It uses about the same GitHub minutes plus a short setup for each part. For a frontend-only change the parts are skipped (DL-268).
+- **Database check.** The General Ledger PostgreSQL list (about 11 minutes) runs in its own job, "PostgreSQL General Ledger tests", on its own new database at the same time as "PostgreSQL migration gate", which keeps the main list. `scripts/database-test.sh` takes `DATABASE_TEST_PART` (`ledger`, `main`, or unset for both, as before).
+- **Built.** `.github/workflows/ci.yml`, `scripts/backend-test-shard.py`, `ops/backend-test-times.json`, `scripts/database-test.sh`.
+- **Decision date:** 2026-11-22.
