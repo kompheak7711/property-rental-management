@@ -985,6 +985,8 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/leases/{lease_id}/parking-holds/{hold_id}/vehicle-changes": {"post"},
         "/leases/{lease_id}/agreement-ending": {"post"},
         "/leases/{lease_id}/no-deposit-start": {"post"},
+        "/properties/{property_id}/ai-manager": {"get", "put"},
+        "/properties/{property_id}/ai-manager/history": {"get"},
         "/units/{unit_id}/inventory": {"get", "put"},
         "/properties/{property_id}/unit-inventory-items": {"get"},
         "/api/v1/properties/{property_id}/customers": {"get", "post"},
