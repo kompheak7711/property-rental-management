@@ -7,16 +7,23 @@ message already sent is never sent again.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
+import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from payment_test_support import seed_payment
+from property_rental.ai_manager_report import PostgresWarningSource, morning_report
+from property_rental.ai_manager_tools import PostgresAiManagerTools
+from test_customer_migration import insert_customer
+from test_invoice_migration import runtime_database_url
 from test_parking_spaces_migration import Db, connection, migrated_database_url, setup
+from test_unit_migration import insert_unit
 
 __all__ = ["connection", "migrated_database_url"]
 
@@ -145,3 +152,44 @@ def test_tries_are_never_changed_and_the_app_only_reads_them(connection: Db) -> 
         "'ai_manager_undelivered')"
     ).fetchall()
     assert functions == [(True, False)] * 3
+
+
+def test_the_report_and_warnings_read_the_app_as_the_owner_account(
+    migrated_database_url: str,
+) -> None:
+    """DL-266: the morning report and the warnings read the app with the app login, as the
+    Owner's account, through the same read-only questions and the payment register."""
+    with psycopg.connect(migrated_database_url) as setup_connection:
+        actor, prop = setup(setup_connection)
+        unit = insert_unit(
+            setup_connection, actor_id=actor, property_id=prop, unit_number=f"A{uuid4().hex[:5]}"
+        )
+        payer = insert_customer(setup_connection, actor, legal_name="Big Payer")
+        payment = seed_payment(
+            setup_connection, actor_id=actor, property_id=prop, customer_id=payer, amount=60000
+        )
+        small = seed_payment(
+            setup_connection, actor_id=actor, property_id=prop, customer_id=payer, amount=100
+        )
+        problem = setup_connection.execute(
+            "INSERT INTO app.problem_reports (property_id, report_number, kind, unit_id, "
+            "problem_type_id, description, urgent, source, status, created_by) "
+            "VALUES (%s, %s, 'UNIT', %s, (SELECT id FROM app.problem_types ORDER BY sort_order "
+            "LIMIT 1), 'Water everywhere', true, 'PHONE', 'RECEIVED', %s) RETURNING id",
+            (prop, f"PR{uuid4().int % 10**8:08d}", unit, actor),
+        ).fetchone()
+        setup_connection.commit()
+    assert problem is not None
+    source = PostgresWarningSource(runtime_database_url())
+    today = datetime.now(UTC).date()
+    found = source.big_payments(actor, prop, today - timedelta(days=1), 50000)
+    assert payment in [row["payment_id"] for row in found]
+    assert small not in [row["payment_id"] for row in found]
+    assert next(row for row in found if row["payment_id"] == payment)["amount_usd_cents"] == 60000
+    urgent = source.urgent_problems(actor, prop, datetime.now(UTC) - timedelta(hours=1))
+    assert problem[0] in [row["id"] for row in urgent]
+    with pytest.raises(psycopg.Error):
+        source.big_payments(uuid4(), prop, today, 1)
+    text = morning_report(PostgresAiManagerTools(runtime_database_url()), actor, prop, today)
+    assert text.startswith("Good morning.") and "could not answer" not in text
+    assert "Open problems:" in text and "URGENT" in text

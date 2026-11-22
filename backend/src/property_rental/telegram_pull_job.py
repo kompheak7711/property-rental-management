@@ -35,7 +35,7 @@ from uuid import UUID
 
 import psycopg
 
-from property_rental import aba_qr, ai_manager_answer, ai_manager_bot, payway
+from property_rental import aba_qr, ai_manager_answer, ai_manager_bot, ai_manager_report, payway
 from property_rental.ai_manager_tools import PostgresAiManagerTools
 from property_rental.operations_config import (
     BOT_CODES,
@@ -522,7 +522,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                     database_url, args.property_id
                 ),
                 status_directory=config.status_directory,
-                answer=manager_answerer(bots, database_url, args.property_id, args.actor_id),
+                answer=manager_answerer(
+                    bots,
+                    database_url,
+                    args.property_id,
+                    args.actor_id,
+                    config.status_directory,
+                ),
             )
         result = PullResult()
         if items_due(config.status_directory, started, args.items_every):
@@ -612,10 +618,11 @@ def run_manager(
 
 
 def manager_answerer(
-    bots: Any, database_url: str, property_id: UUID, actor_id: UUID
+    bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
 ) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
-    """Answers the Owner's questions with the Claude API as the Owner's app account, and sends
-    the app's messages with the AI Manager bot (DL-265)."""
+    """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265),
+    makes the morning report and the warnings without AI (DL-266), and sends the app's messages
+    with the AI Manager bot."""
     from property_rental.telegram_send_job import _post_json, load_bot_tokens
 
     token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
@@ -640,14 +647,32 @@ def manager_answerer(
             now=now,
             asked_at=_cambodia_time,
         )
+        reports = ai_manager_report.run_reports(
+            store=store,
+            tools=tools,
+            warnings=ai_manager_report.PostgresWarningSource(database_url),
+            actor_id=actor_id,
+            property_id=property_id,
+            now=now,
+            status_directory=status_directory,
+        )
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)
             return
         sent = ai_manager_answer.deliver(store=store, send=send, now=now)
-        if answered.answered or answered.limited or answered.notices or sent.sent or sent.failed:
+        made = int(reports.morning_report) + reports.warnings
+        if (
+            answered.answered
+            or answered.limited
+            or answered.notices
+            or made
+            or sent.sent
+            or sent.failed
+        ):
             print(
                 f"ai_manager_answer:answered={answered.answered},limited={answered.limited},"
-                f"notices={answered.notices},sent={sent.sent},failed={sent.failed}",
+                f"notices={answered.notices},report={int(reports.morning_report)},"
+                f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed}",
                 flush=True,
             )
 

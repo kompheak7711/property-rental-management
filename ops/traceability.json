@@ -74087,6 +74087,105 @@
       "test_path": "backend/tests/test_operations_deployment_config.py",
       "status": "implemented",
       "notes": "The production check allows the Claude API host out only when the AI Manager key file is set, and the key needs the MANAGER bot."
+    },
+    {
+      "test_id": "test_the_morning_report_lists_each_part_in_plain_words",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The morning report lists money received yesterday, late Rent (top 5 and how many more), today's moves, free Units, Leases ending in 30 days, open problems and staff reports not sent, under 4,000 characters."
+    },
+    {
+      "test_id": "test_a_part_the_app_cannot_read_says_so_and_the_rest_still_comes",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "A part of the morning report the app cannot read says so and the other parts still come."
+    },
+    {
+      "test_id": "test_the_report_comes_once_a_day_from_the_report_time_and_never_in_the_afternoon",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The morning report is made once a day from the report time until 4 hours after it, saved once even if the status file is lost."
+    },
+    {
+      "test_id": "test_nothing_is_made_while_off_or_without_the_owner_right",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "No report or warning is made while the AI Manager is off or the app account lacks ai_manager.manage."
+    },
+    {
+      "test_id": "test_big_payments_wait_for_the_quiet_hours_to_end_but_urgent_problems_do_not",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "In the quiet hours only urgent problems are warned; big payments are warned when they end; warnings are looked for at most once a minute and saved once."
+    },
+    {
+      "test_id": "test_the_cost_warning_comes_once_a_month_at_80_percent",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The AI cost warning comes once a month when the cost reaches 80% of the limit."
+    },
+    {
+      "test_id": "test_a_database_failure_while_looking_for_warnings_is_logged_and_tried_later",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "A database failure while looking for warnings is logged and tried again later."
+    },
+    {
+      "test_id": "test_quiet_hours_may_pass_midnight",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "Quiet hours may pass midnight; equal start and end means no quiet hours."
+    },
+    {
+      "test_id": "test_the_report_and_warnings_read_the_app_as_the_owner_account",
+      "upstream_ids": [
+        "DL-266",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "The app login reads big payments through the payment register and open urgent problems as the Owner's account, refuses an unknown account, and makes the morning report from the read-only questions."
     }
   ]
 }
