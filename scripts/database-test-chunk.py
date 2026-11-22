@@ -1,4 +1,4 @@
-"""Pick one chunk of the main PostgreSQL test list (DL-269 trial, owner 22 Nov 2026).
+"""Pick one chunk of the main PostgreSQL test list (DL-269, owner 22 Nov 2026).
 
 Reads the list, one file a line in run order, on stdin and prints the files of chunk I of N.
 Chunks are contiguous, so each keeps the run order of its files; they are balanced by the
