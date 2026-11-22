@@ -73539,6 +73539,83 @@
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
       "notes": "V1.3 bug fix (owner 21/11/2026, Own column): Staff lists show the Employee ID in its own first column, not as a line under the name; on a phone card the name stays the title and the ID is a labelled line."
+    },
+    {
+      "test_id": "test_settings_start_off_with_the_owner_defaults",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager settings start off with the owner's defaults: 07:30 report, $500.00 big payment, quiet 22:00 to 06:00, $20.00 monthly limit."
+    },
+    {
+      "test_id": "test_saving_settings_is_versioned_and_audited",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "Saving AI Manager settings needs the expected version and a reason and is audited as ai_manager.settings.updated; a stale version is refused."
+    },
+    {
+      "test_id": "test_settings_refuse_on_without_an_account_and_bad_values",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "The AI Manager cannot be turned on without the Owner's Telegram account; out-of-range values, an empty reason and an unknown Property are refused."
+    },
+    {
+      "test_id": "test_messages_are_kept_once_and_never_changed",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager messages are append-only; a retry with the same id answers again; a cost needs the model; only an answer replies to an existing question."
+    },
+    {
+      "test_id": "test_history_is_newest_first_and_month_cost_adds_up",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager history is newest first and paged; the month's AI cost is the sum of the month's saved messages in micro-dollars."
+    },
+    {
+      "test_id": "test_the_app_reads_and_calls_but_never_writes_the_tables",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "The runtime role reads the AI Manager tables and calls its five functions but cannot write the tables; PUBLIC cannot call them."
+    },
+    {
+      "test_id": "test_only_answers_reply_to_a_question",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
     }
   ]
 }
