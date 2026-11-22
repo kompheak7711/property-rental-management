@@ -78,6 +78,8 @@ describe("V1-058 R1 app shell", () => {
       "Ledger",
       "Reports",
       "Audit log",
+      // AI Manager step 3 (DL-263): the Owner only.
+      "AI Manager history",
       // Owner 07/11/2026: "Staff", not "Employees and payroll".
       "Staff",
       "Telegram",
@@ -92,7 +94,7 @@ describe("V1-058 R1 app shell", () => {
     ]) {
       expect(within(menu).getByText(group)).toBeInTheDocument();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(22);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(23);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {

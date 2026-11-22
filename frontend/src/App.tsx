@@ -106,6 +106,8 @@ import {
   historyApi as historyClient,
 } from "./history/historyClient";
 import { type HistoryExportApi, HistoryPage } from "./history/HistoryPage";
+import { AiManagerHistoryPage } from "./aimanager/AiManagerHistoryPage";
+import { aiManagerApi } from "./aimanager/aiManagerClient";
 import { settlementApi, type SettlementApi } from "./settlementClient";
 import {
   type HealthApi,
@@ -2404,6 +2406,20 @@ export function App({
             }
             today={todayInPhnomPenh()}
             units={unitApi ?? defaultUnitApi}
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="aihistory"
+          hidden={!shown("aihistory")}
+        >
+          <AiManagerHistoryPage
+            active={shown("aihistory")}
+            api={aiManagerApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
           />
         </div>
         <div

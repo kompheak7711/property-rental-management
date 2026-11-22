@@ -25,6 +25,12 @@ from property_rental.access_admin_api import (
     create_access_admin_router,
 )
 from property_rental.access_admin_flow import PostgresAccessAdministrationFlow
+from property_rental.ai_manager_api import (
+    AiManagerFlow,
+    PostgresAiManagerFlow,
+    UnavailableAiManagerFlow,
+    create_ai_manager_router,
+)
 from property_rental.allocation_receipt_api import (
     AllocationReceiptFlow,
     PostgresAllocationReceiptFlow,
@@ -661,6 +667,7 @@ def create_app(
     unit_resource_flow: UnitResourceFlow | None = None,
     unit_inventory_flow: UnitInventoryFlow | None = None,
     building_flow: BuildingFlow | None = None,
+    ai_manager_flow: AiManagerFlow | None = None,
     parking_flow: ParkingFlow | None = None,
     vehicle_flow: VehicleFlow | None = None,
     lease_parking_flow: LeaseParkingFlow | None = None,
@@ -1596,6 +1603,18 @@ def create_app(
                 PostgresUnitResourceFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableUnitResourceFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_ai_manager_router(
+            actor_resolver,
+            ai_manager_flow
+            or (
+                PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAiManagerFlow()
             ),
             resolved_settings,
         )

@@ -26,6 +26,7 @@ export type PageId =
   | "moveout"
   | "reports"
   | "history"
+  | "aihistory"
   | "settings"
   | "access"
   | "exreqs"
@@ -217,6 +218,8 @@ export const MENU: readonly MenuGroup[] = [
       },
       { page: "reports", icon: "reports" },
       { page: "history", icon: "history" },
+      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
+      { page: "aihistory", icon: "send" },
       // HRIS phase 6 (mock-up v69, round 23): the Employees, Loans, Payroll and Attendance tabs.
       // UI v81 round 2 (owner 07/11/2026): the menu item is "Staff"; the Khmer word is new and
       // needs the native check.
@@ -280,6 +283,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   moveout: ["Move-outs", "ការចាកចេញ"],
   reports: ["Reports", "របាយការណ៍"],
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
+  // new (AI Manager step 3, DL-263)
+  aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
@@ -355,8 +360,11 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   // Unit occupancy also needs leases.read).
   reports: ["reports.read", "utility.read", "leases.read", "audit.view"],
   history: ["audit.view"],
-  // V1-058 R7b: System health is a Settings tab for operations.status.read too.
-  settings: ["settings.manage", "operations.status.read"],
+  // AI Manager step 3 (DL-263): the Owner only.
+  aihistory: ["ai_manager.manage"],
+  // V1-058 R7b: System health is a Settings tab for operations.status.read too. AI Manager
+  // step 3: the AI Manager tab for the Owner.
+  settings: ["settings.manage", "operations.status.read", "ai_manager.manage"],
   access: ["identity.manage_access"],
   // General Ledger (owner plan 03/11/2026, rights table L1): Owner and Manager read the ledger.
   exreqs: ["expenses.request"],

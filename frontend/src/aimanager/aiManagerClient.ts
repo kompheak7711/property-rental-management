@@ -1,0 +1,258 @@
+// AI Manager step 3 (DL-263, mock-up phase 4 "App pages"): the Owner's settings card and the
+// "AI Manager history" page. Owner only (ai_manager.manage); the server checks the right.
+
+export interface AiManagerCard {
+  enabled: boolean;
+  owner_telegram_user_id: number | null;
+  report_time: string;
+  big_payment_usd_cents: number;
+  quiet_from: string;
+  quiet_until: string;
+  monthly_limit_usd_cents: number;
+  version: number;
+  month_cost: string;
+  month_used_percent: number;
+}
+
+export interface AiManagerChange {
+  enabled: boolean;
+  owner_telegram_user_id: number | null;
+  report_time: string;
+  big_payment_usd_cents: number;
+  quiet_from: string;
+  quiet_until: string;
+  monthly_limit_usd_cents: number;
+  reason: string;
+}
+
+export type AiMessageKind =
+  | "QUESTION"
+  | "ANSWER"
+  | "MORNING_REPORT"
+  | "WARNING"
+  | "BLOCKED"
+  | "LIMIT"
+  | "NOTICE";
+
+export interface AiMessage {
+  id: string;
+  occurred_at: string;
+  kind: AiMessageKind;
+  reply_to: string | null;
+  body: string;
+  cost: string;
+}
+
+export interface AiHistoryPage {
+  items: AiMessage[];
+  next_before: string | null;
+}
+
+export interface AiManagerApi {
+  read: (propertyId: string) => Promise<AiManagerCard>;
+  save: (
+    propertyId: string,
+    version: number,
+    change: AiManagerChange,
+  ) => Promise<AiManagerCard>;
+  history: (
+    propertyId: string,
+    before?: string | null,
+  ) => Promise<AiHistoryPage>;
+}
+
+/** 401 or 403: only the Owner may use these. */
+export class AiManagerForbiddenError extends Error {
+  constructor() {
+    super("Only the Owner may use the AI Manager.");
+    this.name = "AiManagerForbiddenError";
+  }
+}
+
+/** 412: someone saved the settings first. */
+export class AiManagerChangedError extends Error {
+  constructor() {
+    super("The AI Manager settings changed.");
+    this.name = "AiManagerChangedError";
+  }
+}
+
+/** 422: a value is outside its range. */
+export class AiManagerInvalidError extends Error {
+  constructor() {
+    super("Check the AI Manager settings.");
+    this.name = "AiManagerInvalidError";
+  }
+}
+
+export class AiManagerRequestError extends Error {
+  constructor() {
+    super("The AI Manager request was not completed.");
+    this.name = "AiManagerRequestError";
+  }
+}
+
+const KINDS: readonly AiMessageKind[] = [
+  "QUESTION",
+  "ANSWER",
+  "MORNING_REPORT",
+  "WARNING",
+  "BLOCKED",
+  "LIMIT",
+  "NOTICE",
+];
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function csrfToken(): string | null {
+  const prefix = "__Host-prm_csrf=";
+  const entry = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  return entry === undefined
+    ? null
+    : decodeURIComponent(entry.slice(prefix.length));
+}
+
+async function request(
+  path: string,
+  init: RequestInit,
+): Promise<Record<string, unknown>> {
+  let response: Response;
+  try {
+    response = await fetch(path, { credentials: "include", ...init });
+  } catch {
+    throw new AiManagerRequestError();
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new AiManagerForbiddenError();
+  }
+  if (response.status === 412) throw new AiManagerChangedError();
+  if (response.status === 422) throw new AiManagerInvalidError();
+  if (!response.ok) throw new AiManagerRequestError();
+  try {
+    const payload: unknown = await response.json();
+    if (!isObject(payload) || !isObject(payload.data)) {
+      throw new AiManagerRequestError();
+    }
+    return payload.data;
+  } catch {
+    throw new AiManagerRequestError();
+  }
+}
+
+export function aiManagerCard(value: unknown): AiManagerCard {
+  if (
+    !isObject(value) ||
+    typeof value.enabled !== "boolean" ||
+    !(
+      value.owner_telegram_user_id === null ||
+      typeof value.owner_telegram_user_id === "number"
+    ) ||
+    typeof value.report_time !== "string" ||
+    !CLOCK.test(value.report_time) ||
+    typeof value.big_payment_usd_cents !== "number" ||
+    typeof value.quiet_from !== "string" ||
+    typeof value.quiet_until !== "string" ||
+    typeof value.monthly_limit_usd_cents !== "number" ||
+    typeof value.version !== "number" ||
+    typeof value.month_cost !== "string" ||
+    typeof value.month_used_percent !== "number"
+  ) {
+    throw new AiManagerRequestError();
+  }
+  return {
+    enabled: value.enabled,
+    owner_telegram_user_id: value.owner_telegram_user_id,
+    report_time: value.report_time,
+    big_payment_usd_cents: value.big_payment_usd_cents,
+    quiet_from: value.quiet_from,
+    quiet_until: value.quiet_until,
+    monthly_limit_usd_cents: value.monthly_limit_usd_cents,
+    version: value.version,
+    month_cost: value.month_cost,
+    month_used_percent: value.month_used_percent,
+  };
+}
+
+function aiMessage(value: unknown): AiMessage {
+  if (
+    !isObject(value) ||
+    typeof value.id !== "string" ||
+    typeof value.occurred_at !== "string" ||
+    typeof value.kind !== "string" ||
+    !KINDS.includes(value.kind as AiMessageKind) ||
+    typeof value.body !== "string" ||
+    typeof value.cost !== "string"
+  ) {
+    throw new AiManagerRequestError();
+  }
+  return {
+    id: value.id,
+    occurred_at: value.occurred_at,
+    kind: value.kind as AiMessageKind,
+    reply_to: typeof value.reply_to === "string" ? value.reply_to : null,
+    body: value.body,
+    cost: value.cost,
+  };
+}
+
+function base(propertyId: string): string {
+  return `/properties/${encodeURIComponent(propertyId)}/ai-manager`;
+}
+
+export const aiManagerApi: AiManagerApi = {
+  async read(propertyId) {
+    return aiManagerCard(await request(base(propertyId), { method: "GET" }));
+  },
+  async save(propertyId, version, change) {
+    const token = csrfToken();
+    if (token === null || token.length === 0) throw new AiManagerRequestError();
+    const data = await request(base(propertyId), {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": token,
+        "If-Match": `"${String(version)}"`,
+      },
+      body: JSON.stringify(change),
+    });
+    return aiManagerCard(data);
+  },
+  async history(propertyId, before) {
+    const query = new URLSearchParams({ limit: "50" });
+    if (before) query.set("before", before);
+    const data = await request(
+      `${base(propertyId)}/history?${query.toString()}`,
+      {
+        method: "GET",
+      },
+    );
+    if (!Array.isArray(data.items)) throw new AiManagerRequestError();
+    return {
+      items: data.items.map(aiMessage),
+      next_before:
+        typeof data.next_before === "string" ? data.next_before : null,
+    };
+  },
+};
+
+/** Whole dollars and cents typed by a person ("500" or "500.00") to integer cents. */
+export function centsFromText(text: string): number | null {
+  const match = /^\s*\$?\s*(\d{1,7})(?:\.(\d{1,2}))?\s*$/.exec(text);
+  if (match === null) return null;
+  const whole = Number(match[1]);
+  const part = Number((match[2] ?? "").padEnd(2, "0"));
+  return whole * 100 + part;
+}
+
+/** Integer cents to "$1,234.50". */
+export function usdText(cents: number): string {
+  const whole = Math.floor(cents / 100);
+  const part = String(cents % 100).padStart(2, "0");
+  return `$${whole.toLocaleString("en-US")}.${part}`;
+}

@@ -73704,6 +73704,171 @@
       "test_path": "backend/tests/test_ai_manager_tools_migration.py",
       "status": "implemented",
       "notes": "The two definer functions are STABLE and contain no write."
+    },
+    {
+      "test_id": "test_only_the_owner_right_reads_and_changes_the_card",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "AI Manager card: without ai_manager.manage the read, change and history answer 403; with it the card reads with its ETag."
+    },
+    {
+      "test_id": "test_saving_needs_the_version_a_reason_and_good_values",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Saving the AI Manager card needs If-Match, a reason, values in range and the account number when on; a stale version answers 412."
+    },
+    {
+      "test_id": "test_history_pages_newest_first_with_cost_text",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-001"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "AI Manager history pages newest first with each message's cost as USD text and the next 'before' time."
+    },
+    {
+      "test_id": "test_no_database_answers_503_and_micro_dollars_round_up",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Without a database the AI Manager routes answer 503; the month's cost in micro-dollars is shown rounded up to the cent."
+    },
+    {
+      "test_id": "test_the_right_is_in_the_catalog_and_shown_under_administration",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_owner_right_migration.py",
+      "status": "implemented",
+      "notes": "ai_manager.manage is in the capability catalog and the AI_MANAGER permission is in the ADMIN group."
+    },
+    {
+      "test_id": "test_existing_owner_role_gets_it_and_the_manager_and_staff_roles_do_not",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_ai_manager_owner_right_migration.py",
+      "status": "implemented",
+      "notes": "Upgrading 450 to 451 gives the right to the Owner bundle only, bumps its version and writes one audit row; Manager and staff bundles do not get it."
+    },
+    {
+      "test_id": "TEST-FE-2381",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: shows the saved values and the month's cost."
+    },
+    {
+      "test_id": "TEST-FE-2382",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: needs the account to turn on and a reason, then saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2383",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: reads the newest settings when someone saved first."
+    },
+    {
+      "test_id": "TEST-FE-2384",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: says only the Owner may see it."
+    },
+    {
+      "test_id": "TEST-FE-2385",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: puts each answer beside its question and pages older messages."
+    },
+    {
+      "test_id": "TEST-FE-2386",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: keeps an answer whose question is on an older page."
+    },
+    {
+      "test_id": "TEST-FE-2387",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: is for the Owner right only."
+    },
+    {
+      "test_id": "TEST-FE-2388",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: turns typed money into cents and back."
+    },
+    {
+      "test_id": "TEST-FE-2389",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: saves with the version and the CSRF token."
+    },
+    {
+      "test_id": "TEST-FE-2390",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: maps 403 and 412 to their errors."
     }
   ]
 }

@@ -68,6 +68,8 @@ const TEXT = {
   ah_settings_removed: ["Settings access removed", "បានដកសិទ្ធិការកំណត់"],
   se_tab_sites: ["Booking sites", "គេហទំព័រកក់"],
   se_tab_health: ["System health", "សុខភាពប្រព័ន្ធ"],
+  // new (AI Manager step 3, DL-263)
+  se_tab_ai: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.

@@ -23,6 +23,8 @@ UNITS_READ_CAPABILITY: Final = "units.read"
 RENT_BELOW_DEFAULT_CAPABILITY: Final = "rent.below_default"
 
 CAPABILITY_CATALOG: Final[dict[str, str]] = {
+    # AI Manager step 3 (migration `20270825_451`, DL-263): the Owner only.
+    "ai_manager.manage": "See and change the AI Manager settings and read its history",
     "audit.export": "Export the audit history",
     "audit.view": "Search and read the audit history",
     "billing.generate": "Start a Rent or Utility billing run and read its status",
@@ -312,12 +314,16 @@ OWNER_ONLY_HR_CAPABILITIES: Final = frozenset(
         "hr.salaries.read",
     }
 )
+# AI Manager (migration `20270825_451`, DL-263): the AI Manager is the Owner's private bot.
+AI_MANAGER_CAPABILITY: Final = "ai_manager.manage"
+OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
     - OWNER_ONLY_LEDGER_CAPABILITIES
     - OWNER_ONLY_PRODUCT_CAPABILITIES
     - OWNER_ONLY_HR_CAPABILITIES
+    - OWNER_ONLY_AI_MANAGER_CAPABILITIES
 )
 
 
