@@ -3662,3 +3662,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Technical choices.** Each question first checks in the database that the reader is an active person and the Property is theirs (the same check as the reports); the Owner-only right is checked by the caller in step 5. A wrong input (an unknown building, a day not as YYYY-MM-DD, a range too long) is told back to the AI so it can ask again. At most 50 rows are shown, with the full count. "Free" Units are VACANT or CLEANING today; with `within_days`, a Unit whose Lease ends in that time is free the day after, unless a later Lease or an active Reservation holds it. "Unpaid Rent" is a Rent Invoice still owed after its Due Date (optionally also not yet due). Open problems leave out DONE, CLOSED, NOT_ACCEPTED and JOINED.
 - **Links:** DL-261, DB-AI-001, DB-AI-002.
 - **Decision date:** 2026-11-22.
+
+## DL-268 — Changes that cannot reach the backend or the database skip those long checks
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
+- **Rule.** `scripts/ci-what-changed.py` reads the files a pull request changes (or a push to a shared branch, against the commit before it). Only files under `frontend/` or `docs/`: the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and both PostgreSQL jobs skip. Backend test files (`backend/tests/test_*.py`) that no PostgreSQL suite imports, for example a fix to an API test after a failure: the whole backend suite runs, the PostgreSQL jobs skip. Anything else (backend code, migrations, a `*_migration.py` suite or a file it imports, a `*_support.py` helper, scripts, CI, packages) runs every check, and so does a run by hand.
+- **Shape.** A first job, "Find what changed", decides. The backend job and the PostgreSQL migration gate still start and report success, so a required check never waits.
+- **Built.** `.github/workflows/ci.yml`, `scripts/ci-what-changed.py`.
+- **Decision date:** 2026-11-22.
+
+## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "do 1 now, then 2").
+- **Why.** The backend test job took about 55 minutes in one job on GitHub's free machine.
+- **Rule.** The backend tests run as 4 jobs at the same time, "Backend tests (part 1 of 4)" to "(part 4 of 4)", about 15 minutes each. `scripts/backend-test-shard.py` puts every `backend/tests/test_*.py` file in exactly one part, so a new file is never left out; `ops/backend-test-times.json` (seconds per file from a CI run) only balances the parts. The check "Backend quality, tests, build, and traceability" waits for the 4 parts, fails when one did not pass, and still runs the formatting, lint, type, traceability and build checks. It uses about the same GitHub minutes plus a short setup for each part. For a frontend-only change the parts are skipped (DL-268).
+- **Database check.** The General Ledger PostgreSQL list (about 11 minutes) runs in its own job, "PostgreSQL General Ledger tests", on its own new database at the same time as "PostgreSQL migration gate", which keeps the main list. `scripts/database-test.sh` takes `DATABASE_TEST_PART` (`ledger`, `main`, or unset for both, as before).
+- **Built.** `.github/workflows/ci.yml`, `scripts/backend-test-shard.py`, `ops/backend-test-times.json`, `scripts/database-test.sh`.
+- **Decision date:** 2026-11-22.

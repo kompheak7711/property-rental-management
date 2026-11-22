@@ -493,10 +493,25 @@ for database_test_file in tests/test_*_migration.py; do
   fi
 done
 
+# DL-269 (owner 22/11/2026): CI runs the two lists as two jobs at the same time, each on its own
+# new database (DATABASE_TEST_PART=ledger or main). Left unset, both run here, ledger first.
+database_test_part="${DATABASE_TEST_PART:-all}"
+case "$database_test_part" in
+  all|ledger|main) ;;
+  *)
+    printf 'DATABASE_TEST_PART must be all, ledger or main, not: %s\n' "$database_test_part" >&2
+    exit 1
+    ;;
+esac
+
 ledger_database_test_status=0
-set -- $ledger_database_test_suites
-REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@" ||
-  ledger_database_test_status=$?
-set -- $database_test_suites
-REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@"
+if [ "$database_test_part" != main ]; then
+  set -- $ledger_database_test_suites
+  REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@" ||
+    ledger_database_test_status=$?
+fi
+if [ "$database_test_part" != ledger ]; then
+  set -- $database_test_suites
+  REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@"
+fi
 exit "$ledger_database_test_status"
