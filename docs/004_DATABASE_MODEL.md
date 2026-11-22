@@ -6307,3 +6307,13 @@ Added by DL-261 (migration `20270823_449`, AI Manager step 1). The AI Manager is
 - **`app.record_ai_manager_message(...)`** saves one message; a retry with the same id and text answers again, other text under the same id is refused (`23505`). **`app.ai_manager_history(property, limit, before)`** returns a page newest first (1 to 200, default 50). **`app.ai_manager_month_cost(property, at)`** returns the calendar month's cost in micro-dollars, in the Property's time zone.
 
 Tests: `backend/tests/test_ai_manager_records_migration.py`.
+
+## DB-AI-002 — AI Manager read-only questions (DL-262)
+
+Added by DL-262 (migration `20270824_450`, AI Manager step 2). The AI picks one of 8 fixed questions in `backend/src/property_rental/ai_manager_tools.py` (`unpaid_rent`, `free_units`, `money_received`, `leases_ending`, `open_problems`, `staff_reports`, `todays_moves`, `parking`); each runs in one read-only transaction (`REPEATABLE READ READ ONLY`). The answers name Units, buildings, tenants and staff, but never a phone number, ID number, bank account, note, Telegram account or plate number. Money is exact USD text made from integer cents.
+
+- **`app.ai_manager_tool_scope(actor, property, allowed)`** (STABLE, definer): the report check of `app.report_actor_property` (an active person, a Property of theirs; else `42501`) and the Property's time zone, today and the time now.
+- **`app.ai_manager_tool_staff_day(actor, property, allowed, day)`** (STABLE, definer): the day's cleaning and technical daily checks (people on duty, sent, not sent, tasks not done), caretaker patrol rounds (planned, done, missed, still to come), caretaker shift checks (sent, missing, problems, incidents) and housekeeping tasks (to do, done, skipped, not done with Unit and assigned person).
+- The other questions read `app.report_invoice_register`, `app.report_unit_occupancy`, `app.report_payment_register`, `app.report_lease_dates`, `app.parking_spaces` and the runtime-readable tables `units`, `buildings`, `leases`, `reservations`, `customers` (legal name only), `problem_reports` (no description), `problem_types`, `problem_places`, `lease_move_ins` and `short_stay_bookings`.
+
+Tests: `backend/tests/test_ai_manager_tools_migration.py`.

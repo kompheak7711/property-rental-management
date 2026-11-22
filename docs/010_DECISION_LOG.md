@@ -3642,3 +3642,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Plan and mock-up.** PRD and plan: https://claude.ai/artifact/1LHmXyv3SRym1FTtZEUGkH; mock-up: https://claude.ai/artifact/LVsMEau8zbAge6sD1KT5B8.
 - **Links:** DL-210, DL-219, DB-AI-001.
 - **Decision date:** 2026-11-22.
+
+## DL-262 — AI Manager step 2: the 8 read-only questions
+
+- **Type:** `OWNER DECISION` for the 8 questions and what they never show (AI staff thread, phase 5 agreed 21 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The AI Manager answers only from 8 fixed questions: unpaid Rent, free Units, money received, Leases ending, open problems, staff reports, today's moves and parking. The AI never writes SQL. The answers never show phone numbers, ID card photos or numbers, bank account numbers, notes, passwords or keys. A new kind of question later is a new question added in code.
+- **Built (step 2).** `backend/src/property_rental/ai_manager_tools.py` (the questions, their inputs as JSON Schema for the Claude API, one read-only transaction per question) and migration `20270824_450` (`app.ai_manager_tool_scope`, `app.ai_manager_tool_staff_day`). See DB-AI-002.
+- **Technical choices.** Each question first checks in the database that the reader is an active person and the Property is theirs (the same check as the reports); the Owner-only right is checked by the caller in step 5. A wrong input (an unknown building, a day not as YYYY-MM-DD, a range too long) is told back to the AI so it can ask again. At most 50 rows are shown, with the full count. "Free" Units are VACANT or CLEANING today; with `within_days`, a Unit whose Lease ends in that time is free the day after, unless a later Lease or an active Reservation holds it. "Unpaid Rent" is a Rent Invoice still owed after its Due Date (optionally also not yet due). Open problems leave out DONE, CLOSED, NOT_ACCEPTED and JOINED.
+- **Links:** DL-261, DB-AI-001, DB-AI-002.
+- **Decision date:** 2026-11-22.

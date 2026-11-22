@@ -73616,6 +73616,94 @@
       "test_path": "backend/tests/test_ai_manager_records_migration.py",
       "status": "implemented",
       "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
+    },
+    {
+      "test_id": "test_there_are_eight_fixed_questions_with_closed_inputs",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The AI Manager has exactly 8 fixed questions, each with closed inputs; money is exact USD text from cents."
+    },
+    {
+      "test_id": "test_rent_free_units_and_leases_of_one_building",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Unpaid Rent, free Units (now and soon, not when a next Lease is signed) and Leases ending answer by building and never show a phone number."
+    },
+    {
+      "test_id": "test_open_problems_moves_and_money_received",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Open problems (urgent first, done left out, no description), today's Lease starts and ends, and money received by day and method."
+    },
+    {
+      "test_id": "test_staff_reports_and_parking",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Staff reports of a day and parking places taken, free and ending by building, without phone or plate numbers."
+    },
+    {
+      "test_id": "test_inputs_outside_the_question_are_refused",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Unknown questions, unknown inputs, unknown buildings and bad days or ranges are refused with a message for the AI."
+    },
+    {
+      "test_id": "test_only_an_active_person_of_the_property_may_ask",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Only an active person of the Property may ask a question (42501)."
+    },
+    {
+      "test_id": "test_the_app_login_runs_every_question_read_only",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login runs all 8 questions in a read-only transaction; PUBLIC cannot call the two new functions."
+    },
+    {
+      "test_id": "test_the_definer_reads_never_write",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The two definer functions are STABLE and contain no write."
     }
   ]
 }
