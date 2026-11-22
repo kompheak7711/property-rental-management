@@ -28,6 +28,7 @@ import psycopg
 
 from property_rental.operations_config import (
     BOT_CODES,
+    OPTIONAL_BOT_CODES,
     OperationsConfigError,
     load_operations_config,
 )
@@ -122,7 +123,10 @@ def mac_test_config(
         "office_private_key_file": str(folder / OFFICE_KEY),
         "link_check_key_file": str(folder / "link-check.key"),
         "bots": {
-            code: {"token_file": str(folder / f"{code.lower()}_bot_token")} for code in BOT_CODES
+            code: {"token_file": str(folder / f"{code.lower()}_bot_token")}
+            for code in BOT_CODES + OPTIONAL_BOT_CODES
+            # The AI Manager bot (DL-264) only once its token is saved.
+            if code in BOT_CODES or (folder / f"{code.lower()}_bot_token").is_file()
         },
         "media_directory": str(folder / "media"),
     }

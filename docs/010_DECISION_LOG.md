@@ -3672,6 +3672,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-261, DL-262, DB-AI-001, DB-AI-003.
 - **Decision date:** 2026-11-22.
 
+## DL-264 — AI Manager step 4: the fourth bot in the relay
+
+- **Type:** `OWNER DECISION` for what the bot says and how often the app collects it (AI staff thread, phase 5 agreed 21 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The AI Manager is a fourth bot, MANAGER, on the same Cloudflare relay. It answers every message at once (DL-219): "Checking the app..." to the Owner, "This bot is private." to anyone else, and on `/start` the person's own Telegram account number. The office app collects its messages every 10 seconds; the other bots stay at 150 seconds.
+- **Built (step 4).** Relay: `relay/src/manager.ts`, the MANAGER bot code and secrets, `GET /office/items?bot=manager` (and the plain pull leaves Manager items out), `PUT /office/access/manager` (the Owner alone, role OWNER). Office: `backend/src/property_rental/ai_manager_bot.py`, run by the pull job on every run; the relay client's `pull(bot="MANAGER")`; the MANAGER bot is optional in the operations file until the Owner makes it; the Mac setup asks for its token.
+- **Technical choices.** The Manager bot stays out of the shared Telegram tables: its messages are saved only in the Owner-only AI Manager history (DB-AI-001), with the relay item id as the message id, so an item collected twice is saved once. A text from the Owner's account while the AI Manager is on is a QUESTION; any other account's message is BLOCKED and only its account number is kept, never its words; `/start` and messages with no text are not saved. An item that cannot be opened or saved is not confirmed, so the relay keeps it for the next run. The relay hears the Owner's account only while the AI Manager is on, and only when it changes. A failure in this part is logged and never stops the other bots' work.
+- **Links:** DL-219, DL-261, DL-263, DB-AI-001.
+- **Decision date:** 2026-11-22.
+
 ## DL-268 — Changes that cannot reach the backend or the database skip those long checks
 
 - **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
