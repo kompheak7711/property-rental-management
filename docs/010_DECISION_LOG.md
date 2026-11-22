@@ -3632,3 +3632,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Still open.** The agreement paper (waits for the lawyer's text).
 - **Links:** DL-254, DL-258, DB-PARK-001, API-029d.
 - **Decision date:** 2026-11-21.
+
+## DL-267 — Quiet motion and a button press state (UI upgrade)
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: the approved plan "quiet motion and a button press state, CSS only, no new package").
+- **Why.** The app had almost no motion (only the side menu slide and the loading shimmer). No stylesheet had a `:active` rule and the token `--primary-pressed` was never used, so on a phone or iPad a tap gave no feedback.
+- **Press state.** A pressed button changes colour only, never size: a plain button takes `--btn-hover`, the green button `--primary-pressed`, the Reject (danger) button a slightly deeper red ground (`--danger-pressed`, 10% of `--err` over `--err-bg`, so the red words keep 4.5:1 in light and dark). Not for a disabled button, a locked Manager-only button or a text-link button. It works with reduced motion too.
+- **Motion.** Button hover fades in 120 ms. A dialog's dimmed back fades in and the dialog fades in and rises 8 px in 180 ms; a form drawer slides in from the right in 200 ms; closing stays instant. A Home card or Reports card that is a link gets a soft shadow and lifts 1 px on hover with a mouse (120 ms), and a pressed tint on a touch screen. A message that appears after an action or a load fades in (160 ms, opacity only). The row menu fades in (100 ms). A table row gets a hover tint with a mouse.
+- **Which messages move.** A notice is an action message when it is a live region (`role="status"` or `role="alert"`). Fixed page text has `role="note"` or no role and does not move. A "could not load" notice is a live region too, so it also fades in once.
+- **Limits.** Every transition and animation sits in `prefers-reduced-motion: no-preference`. No fade on a page or tab change, no count-up of numbers or money, no scaling or zooming, no JavaScript animation, no new package. Nothing blocks a tap, a click or Escape while it runs, and all of it ends long before the screen check's 600 ms wait. No colour, font, width or layout changes.
+- **Built.** `frontend/src/shell/motion.css`, imported last in `frontend/src/main.tsx` so it loads after `shell/screens.css`.
+- **Links:** DL-074, UI-101.
+- **Decision date:** 2026-11-22.

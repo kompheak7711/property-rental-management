@@ -1,0 +1,126 @@
+/* DL-267 (owner 22/11/2026, UI upgrade): quiet motion and a press state. CSS only, loaded
+   after shell/screens.css (main.tsx imports it last). Every transition and animation sits in
+   prefers-reduced-motion: no-preference; the press colours work with reduced motion too.
+   Closing a dialog stays instant, and nothing here blocks a tap, a click or Escape. No fade on a
+   page or tab change, no count-up of numbers, no scaling. */
+
+:root {
+  /* The soft lift of a card that is a link (hover only). */
+  --lift-shadow: 0 1px 2px rgb(37 42 40 / 8%), 0 4px 12px rgb(37 42 40 / 10%);
+  /* Pressed Reject (danger) button: 10% of the red over its pale ground keeps the red words at
+     4.5:1 or more in light and dark. */
+  --danger-pressed: color-mix(in srgb, var(--err) 10%, var(--err-bg));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lift-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 4px 12px rgb(0 0 0 / 40%);
+  }
+}
+
+/* 1. Press state: a colour change only. A text-link button (.link) keeps no ground, as on
+   hover; a locked Manager-only button does not press. */
+.ui-btn:not(.link, .ui-locked):active:not(:disabled) {
+  background: var(--btn-hover);
+}
+
+.ui-btn.primary:not(.ui-locked):active:not(:disabled) {
+  border-color: var(--primary-pressed);
+  background: var(--primary-pressed);
+}
+
+.ui-btn.danger:not(.ui-locked):active:not(:disabled) {
+  background: var(--danger-pressed);
+  box-shadow: inset 0 0 0 1px var(--err);
+}
+
+/* 4. A card that is a link: a pressed tint on a touch screen. */
+@media (hover: none) {
+  a.ui-kpi:active,
+  a.rp-card:active {
+    background: var(--hover);
+  }
+}
+
+/* 4. The same card: a shadow on hover with a mouse. */
+@media (hover: hover) {
+  a.ui-kpi:hover,
+  a.rp-card:hover {
+    box-shadow: var(--lift-shadow);
+  }
+
+  /* 7. Table rows: a tint on hover. Set on the row, so a cell with its own colour keeps it. */
+  table.ui-table > tbody > tr:hover {
+    background-color: var(--hover);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 2. Hover fade on buttons. */
+  .ui-btn {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  /* 3. Dialogs open softly; a form drawer slides in from the right. */
+  .ui-dlg-back {
+    animation: ui-motion-fade 180ms ease-out;
+  }
+
+  .ui-dlg {
+    animation: ui-motion-rise 180ms ease-out;
+  }
+
+  .ui-dlg.ui-drawer {
+    animation: ui-motion-drawer 200ms ease-out;
+  }
+
+  /* 5. A message that appears after an action or a load (a live region: role status or
+     alert). Notices that are fixed page text (role note, or no role) do not move. */
+  .ui-notice:is([role="status"], [role="alert"]) {
+    animation: ui-motion-fade 160ms ease-out;
+  }
+
+  /* 6. Row menu. */
+  .ui-rowmenu-list {
+    animation: ui-motion-fade 100ms ease-out;
+  }
+
+  /* 4. Cards that are links: the lift moves 1 px. */
+  a.ui-kpi,
+  a.rp-card {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 120ms ease;
+  }
+
+  @media (hover: hover) {
+    a.ui-kpi:hover,
+    a.rp-card:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+@keyframes ui-motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ui-motion-drawer {
+  from {
+    transform: translateX(100%);
+  }
+}
