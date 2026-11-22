@@ -73924,6 +73924,169 @@
       "test_path": "backend/tests/test_ai_manager_bot.py",
       "status": "implemented",
       "notes": "The MANAGER bot is optional in the operations file (the three bots stay required, no other name allowed); the relay pull names only MANAGER."
+    },
+    {
+      "test_id": "test_a_question_waits_for_an_answer_only_until_it_has_a_reply",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "An Owner's question is listed as unanswered, oldest first, until an ANSWER, LIMIT or NOTICE replies to it; BLOCKED tries are never listed."
+    },
+    {
+      "test_id": "test_a_message_is_sent_once_and_stops_after_five_failed_tries",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "An app message is sent once (a second SENT answers ALREADY_SENT) and is no longer offered after 5 failed tries."
+    },
+    {
+      "test_id": "test_only_the_apps_own_messages_are_sent_and_bad_tries_are_refused",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "Questions cannot be sent; an unknown message, a SENT try without Telegram's number, a bad error code or an unknown outcome are refused."
+    },
+    {
+      "test_id": "test_tries_are_never_changed_and_the_app_only_reads_them",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "Send tries are append-only; the runtime role reads the table and runs the three functions, PUBLIC cannot."
+    },
+    {
+      "test_id": "test_the_ai_reads_the_app_through_the_questions_and_the_answer_is_saved_with_its_cost",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The AI runs the read-only questions as the Owner's app account, errors go back to it, and the ANSWER is saved with tools used, tokens, cost and model; fallback and caching are on."
+    },
+    {
+      "test_id": "test_the_limit_the_missing_right_and_the_missing_key_each_give_the_owner_a_message",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "At the monthly limit the Owner gets a LIMIT message; without the Owner-only right or an API key a NOTICE, in Khmer when asked in Khmer."
+    },
+    {
+      "test_id": "test_api_errors_and_refusals_become_notices_and_another_account_gets_nothing",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A refused key, a Claude API failure or a refusal become notices; another account or an AI Manager turned off gets no reply."
+    },
+    {
+      "test_id": "test_after_six_rounds_the_ai_must_answer_without_more_questions",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "After 6 rounds of questions the AI is asked to answer with no more tools."
+    },
+    {
+      "test_id": "test_a_follow_up_question_gets_the_last_hours_questions_and_answers",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Earlier questions and answers of the last hour go with a follow-up question; older ones do not."
+    },
+    {
+      "test_id": "test_cost_is_rounded_up_and_a_fallback_answer_costs_the_higher_price",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Cost in micro-dollars is rounded up, a fallback answer costs the higher price and an unknown model the highest."
+    },
+    {
+      "test_id": "test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "App messages go to the Owner's Telegram; each try is saved as SENT or FAILED with a code, long text is cut to 4,000 characters, nothing is sent while off."
+    },
+    {
+      "test_id": "test_the_api_key_file_must_hold_a_claude_key",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The API key file must hold a Claude key; without one there is no client."
+    },
+    {
+      "test_id": "test_an_answer_id_comes_from_its_question",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The reply id comes from the question id, so a reply is saved once."
+    },
+    {
+      "test_id": "test_the_mac_setup_names_the_api_key_only_once_it_is_saved",
+      "upstream_ids": [
+        "DL-265"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The Mac setup writes the Claude API key file into the operations file only once the key is saved."
+    },
+    {
+      "test_id": "test_the_claude_api_is_allowed_out_only_with_the_ai_manager_key",
+      "upstream_ids": [
+        "DL-265"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_operations_deployment_config.py",
+      "status": "implemented",
+      "notes": "The production check allows the Claude API host out only when the AI Manager key file is set, and the key needs the MANAGER bot."
     }
   ]
 }

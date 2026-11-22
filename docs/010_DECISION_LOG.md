@@ -3681,6 +3681,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-219, DL-261, DL-263, DB-AI-001.
 - **Decision date:** 2026-11-22.
 
+## DL-265 — AI Manager step 5: the AI answers and the app sends
+
+- **Type:** `OWNER DECISION` for the AI model, how it is paid and the monthly cost limit (AI staff thread, 21 to 22 Nov 2026: Claude Opus 5.5 through the Claude API, paid with the Max plan's API credit, $20.00 a month by default), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** Each Owner's question gets one reply. The AI only reads the app through the 8 fixed read-only questions (DL-262), run as the app account the bot jobs use, which must hold the Owner-only right `ai_manager.manage` (DL-263). It never changes anything. When the month's AI cost has reached the limit, the Owner gets a LIMIT message instead of an answer. Any failure (no key, a refused key, the Claude API busy, the AI declining) becomes a short NOTICE to the Owner, never silence.
+- **Built (step 5).** Migration `20270826_452` (DB-AI-004); `backend/src/property_rental/ai_manager_answer.py`, run by the pull job every 10 seconds after it collects the Manager bot; the operations file's optional `telegram_bots.ai_manager_api_key_file`; the Mac setup asks for the Claude API key (hidden) and keeps it in `.local/telegram/anthropic_api_key`.
+- **Technical choices.** The AI is asked with Anthropic's server-side fallback on, so a question Opus 5.5 declines can still be answered by the fallback model; a fallback answer is charged at the higher of the two prices. At most 6 rounds of questions, then the AI must answer with what it has. Cost is saved per reply in micro-dollars, rounded up, from Anthropic's list prices; an unknown model is charged at the highest price so the limit is never passed. Questions of the last 30 minutes with no reply are answered, so a question collected just before the app stopped is still answered; the reply id comes from the question id, so it is saved once. Up to 3 earlier questions and answers of the last hour go with a new question, so the Owner can ask a follow-up. Each try to send is saved; a message is sent once, tried at most 5 times and for 24 hours, and long text is cut at 4,000 characters for Telegram. The production outbound list gains the Claude API host (`api.anthropic.com`) only when the AI Manager key file is set.
+- **Links:** DL-261, DL-262, DL-263, DL-264, DB-AI-001, DB-AI-004.
+- **Decision date:** 2026-11-22.
+
 ## DL-268 — Changes that cannot reach the backend or the database skip those long checks
 
 - **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
