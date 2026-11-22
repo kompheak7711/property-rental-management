@@ -66,6 +66,25 @@ def test_the_relay_is_allowed_out_when_the_bots_are_on() -> None:
     module.check_operations(document, production())
 
 
+def test_the_claude_api_is_allowed_out_only_with_the_ai_manager_key() -> None:
+    """DL-265: the AI Manager's Claude API host joins the allowed list only with its key file."""
+    module = validator()
+    document = copy.deepcopy(operations())
+    bots = document["telegram_bots"]
+    bots["enabled"] = True
+    bots["bots"]["MANAGER"] = {"token_file": "/run/secrets/prm_production_manager_bot_token"}
+    bots["ai_manager_api_key_file"] = "/run/secrets/prm_production_ai_manager_api_key"
+    relay = "chetana-relay.example.workers.dev"
+    document["egress_allowlist"] = ["api.telegram.org", relay]
+    with pytest.raises(module.ValidationError, match="Claude API"):
+        module.check_operations(document, production())
+    document["egress_allowlist"] = ["api.telegram.org", relay, "api.anthropic.com"]
+    module.check_operations(document, production())
+    del bots["bots"]["MANAGER"]
+    with pytest.raises(module.ValidationError, match="MANAGER"):
+        module.check_operations(document, production())
+
+
 def _set(document: dict[str, Any], path: str, value: object) -> None:
     *parents, last = path.split(".")
     target = document

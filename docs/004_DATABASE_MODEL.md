@@ -6323,3 +6323,9 @@ Tests: `backend/tests/test_ai_manager_tools_migration.py`.
 Added by DL-263 (migration `20270825_451`, AI Manager step 3). Capability `ai_manager.manage` (family `ai_manager`, grant path `bundle`) and permission `AI_MANAGER` (group ADMIN, "AI Manager (settings and history)"). `app.seed_default_role_bundles` leaves it out of the Manager bundle, as it does `hr.payroll.pay`. Existing Owner bundles get it with a version bump and one audit row; no Manager or staff bundle gets it. The settings card and the history page read and write `ai_manager_settings` and `ai_manager_messages` (DB-AI-001) only after the API checks this right.
 
 Tests: `backend/tests/test_ai_manager_owner_right_migration.py`, `backend/tests/test_ai_manager_api.py`.
+
+## DB-AI-004 — AI Manager answers and sending (DL-265)
+
+Added by DL-265 (migration `20270826_452`, AI Manager step 5). Table `app.ai_manager_deliveries` (append-only): one row per try to send an app message (ANSWER, LIMIT, NOTICE, MORNING_REPORT, WARNING) to the Owner's Telegram, `SENT` with Telegram's message number or `FAILED` with a fixed error code; a unique index keeps one `SENT` row per message. `app.record_ai_manager_delivery(message, outcome, telegram_message_id, error_code)` saves one try and answers `ALREADY_SENT` for a message already sent; it refuses QUESTION and BLOCKED rows. `app.ai_manager_unanswered(property, since)` lists the Owner's questions with no reply; `app.ai_manager_undelivered(property, since)` lists the app's messages not sent yet with fewer than 5 failed tries; both oldest first, 20 at most. The runtime role reads the table and runs the three functions; it never writes the table.
+
+Tests: `backend/tests/test_ai_manager_answers_migration.py`, `backend/tests/test_ai_manager_answer.py`.

@@ -37,6 +37,7 @@ from property_rental.operations_config import (
 # tests/test_access_control.py does not read them as dotted capability names.
 OFFICE_KEY = Path("office").with_suffix(".pem")
 OPERATIONS_FILE = Path("operations").with_suffix(".json")
+API_KEY_FILE = "anthropic_api_key"
 
 
 class LocalSetupError(RuntimeError):
@@ -116,7 +117,7 @@ def mac_test_config(
     config: dict[str, object] = json.loads(json.dumps(template))
     config["environment"] = "test"
     config["status_directory"] = str(folder / "status")
-    config["telegram_bots"] = {
+    telegram: dict[str, object] = {
         "enabled": True,
         "relay_host": host,
         "relay_pull_key_file": str(folder / "relay-pull.key"),
@@ -130,6 +131,10 @@ def mac_test_config(
         },
         "media_directory": str(folder / "media"),
     }
+    # The AI Manager's Claude API key (DL-265), only once it is saved.
+    if (folder / API_KEY_FILE).is_file():
+        telegram["ai_manager_api_key_file"] = str(folder / API_KEY_FILE)
+    config["telegram_bots"] = telegram
     aba = None if secrets is None else aba_block(secrets)
     if aba is not None:
         config["aba_payway"] = aba

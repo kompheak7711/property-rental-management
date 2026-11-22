@@ -102,7 +102,7 @@ def _record(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270825_451"]  # AI Manager step 3 follows 450
+    assert scripts.get_heads() == ["20270826_452"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270822_447"
 
@@ -271,6 +271,7 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "JOIN pg_namespace AS n ON n.oid = p.pronamespace "
         "WHERE n.nspname = 'app' AND p.proname LIKE 'ai\\_manager%%' "
         "AND p.proname NOT LIKE 'ai\\_manager\\_tool\\_%%' "
+        "AND p.proname NOT IN ('ai_manager_unanswered', 'ai_manager_undelivered') "
         "OR n.nspname = 'app' AND p.proname IN ('set_ai_manager_settings', "
         "'record_ai_manager_message')"
     ).fetchall()
