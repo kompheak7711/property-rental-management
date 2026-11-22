@@ -3690,6 +3690,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-261, DL-262, DL-263, DL-264, DB-AI-001, DB-AI-004.
 - **Decision date:** 2026-11-22.
 
+## DL-266 — AI Manager step 6: the morning report and the warnings, without AI
+
+- **Type:** `OWNER DECISION` for what the report holds, when it comes and what is a warning (AI staff thread, phases 1 to 3 agreed 21 Nov 2026: report at 07:30 every day even when nothing is new; warning for a payment of $500.00 or more and for an urgent problem; quiet hours 22:00 to 06:00 except urgent problems; the AI cost warning at 80% of the limit; the report and warnings still come after the limit), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The app makes the morning report and the warnings itself, without the AI, so they cost nothing. The report has: money received yesterday by method, late Rent (top 5 and the total), today's Lease starts and ends and short-stay check-ins and check-outs, free Units today, Leases ending in 30 days, open problems (top 3, urgent first), and staff reports not sent yesterday. A part the app cannot read says so; the rest still comes.
+- **Built (step 6).** `backend/src/property_rental/ai_manager_report.py`, run by the pull job every 10 seconds after the answers and before sending (step 5 sends them). No new table: each report and warning is an AI Manager message (DB-AI-001) of kind MORNING_REPORT or WARNING.
+- **Technical choices.** The report is made once a day from the report time until 4 hours after it, so a report missed while the office computer was off still comes that morning, never in the afternoon. Warnings are looked for at most once a minute: payments of today and yesterday at the big-payment amount or more, urgent problems opened in the last 24 hours, and the month's AI cost reaching 80% (once a month). In the quiet hours only urgent problems are looked for; big payments and the cost warning are picked up when the quiet hours end. Each message's id comes from what it is about (the day, the payment, the problem, the month), so it is saved and sent once even if the app restarts. Everything is read as the Owner's app account through the same read-only questions (DL-262) and the payment register, and nothing is made while the AI Manager is off or that account lacks `ai_manager.manage`.
+- **Links:** DL-261, DL-262, DL-263, DL-265, DB-AI-001.
+- **Decision date:** 2026-11-22.
+
 ## DL-268 — Changes that cannot reach the backend or the database skip those long checks
 
 - **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
