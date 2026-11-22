@@ -3663,12 +3663,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-261, DB-AI-001, DB-AI-002.
 - **Decision date:** 2026-11-22.
 
-## DL-268 — Frontend-only changes skip the long backend and database checks
+## DL-268 — Changes that cannot reach the backend or the database skip those long checks
 
-- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend").
-- **Rule.** When every file a pull request (or a push to a shared branch) changes is under `frontend/` or `docs/`, the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and the PostgreSQL migration gate skips its steps. Any other changed file runs every check as before.
-- **Shape.** A first job, "Find what changed", compares the pull request's base with its head (or a push with the commit before it). The backend and database jobs still start and report success, so a required check never waits. A run by hand runs everything.
-- **Built.** `.github/workflows/ci.yml`.
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
+- **Rule.** `scripts/ci-what-changed.py` reads the files a pull request changes (or a push to a shared branch, against the commit before it). Only files under `frontend/` or `docs/`: the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and both PostgreSQL jobs skip. Backend test files (`backend/tests/test_*.py`) that no PostgreSQL suite imports, for example a fix to an API test after a failure: the whole backend suite runs, the PostgreSQL jobs skip. Anything else (backend code, migrations, a `*_migration.py` suite or a file it imports, a `*_support.py` helper, scripts, CI, packages) runs every check, and so does a run by hand.
+- **Shape.** A first job, "Find what changed", decides. The backend job and the PostgreSQL migration gate still start and report success, so a required check never waits.
+- **Built.** `.github/workflows/ci.yml`, `scripts/ci-what-changed.py`.
 - **Decision date:** 2026-11-22.
 
 ## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
