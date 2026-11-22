@@ -30,6 +30,7 @@ from uuid import UUID
 import anthropic
 import psycopg
 
+from property_rental.access_control import AI_MANAGER_CAPABILITY
 from property_rental.ai_manager_bot import (
     AiManagerBotStore,
     PostgresAiManagerBotStore,
@@ -52,7 +53,7 @@ CONTEXT_WINDOW: Final = timedelta(hours=1)
 CONTEXT_PAIRS: Final = 3
 MAX_BODY: Final = 8000
 TELEGRAM_TEXT_MAX: Final = 4000
-RIGHT: Final = "ai_manager.manage"
+RIGHT: Final = AI_MANAGER_CAPABILITY
 # Server-side fallback when the main model declines (Anthropic's recommended default).
 FALLBACK_BETA: Final = "server-side-fallback-2026-07-01"
 
