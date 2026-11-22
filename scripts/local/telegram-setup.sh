@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sets up the three Telegram bots for the test run on the Mac mini (owner ask 07/11/2026).
+# Sets up the four Telegram bots (the fourth is the Owner's AI Manager) for the test run on the Mac mini (owner ask 07/11/2026).
 # Double-click "Set up Telegram test.command" in the repository folder, or:
 #
 #   sh scripts/local/telegram-setup.sh
@@ -28,7 +28,8 @@ trap 'stty echo 2>/dev/null || true' EXIT INT TERM HUP
 WRANGLER_VERSION=4.151.3
 TG="$PRM_LOCAL/telegram"
 CFG="$TG/wrangler.toml"
-BOTS="customer tenant staff"
+# manager: the Owner's private AI Manager bot (DL-264).
+BOTS="customer tenant staff manager"
 umask 077
 mkdir -p "$TG" "$TG/status" "$TG/media"
 chmod 700 "$TG"

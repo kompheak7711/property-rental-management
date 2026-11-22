@@ -41,6 +41,7 @@ import {
   type CustomerTexts,
   type StaffTexts,
 } from "./offline_bots.ts";
+import { managerAnswer, MANAGER_ROLE, type ManagerFacts } from "./manager.ts";
 import { tenantAppPage } from "./tenant_app.ts";
 import { staffAppPage } from "./staff_app.ts";
 import { BOTS, type BotCode, type Bytes, type Env } from "./types.ts";
@@ -61,7 +62,7 @@ const DEFAULT_API = "https://api.telegram.org";
 type Clock = () => number;
 
 interface Answered {
-  relay: RelayFacts | BotFacts;
+  relay: RelayFacts | BotFacts | ManagerFacts;
   out: Awaited<ReturnType<typeof tenantAnswer>>["out"];
 }
 
@@ -73,6 +74,11 @@ async function chatAnswer(
   update: Record<string, unknown>,
   now: number,
 ): Promise<Answered | null> {
+  if (bot === "MANAGER") {
+    // The Owner's AI Manager bot (DL-264): the relay never answers a question itself.
+    const answered = await managerAnswer(env, update);
+    return { relay: answered.facts, out: answered.out };
+  }
   if (bot === "TENANT") {
     const texts = await offlineTexts(env, "TENANT");
     if (!texts) return null;
@@ -288,7 +294,8 @@ async function webhook(
   const officeKey = await importOfficeKey(env.OFFICE_PUBLIC_KEY);
   const itemId = crypto.randomUUID();
   const media: SealedMedia[] = [];
-  if (!facts.refused) {
+  // The AI Manager reads only text: its photos and voice notes are not fetched.
+  if (!facts.refused && bot !== "MANAGER") {
     const api = env.TELEGRAM_API ?? DEFAULT_API;
     for (const [position, ref] of facts.media
       .slice(0, MAX_MEDIA_PER_ITEM)
@@ -612,7 +619,13 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
   }
   const [what, which] = path;
   if (what === "items" && request.method === "GET") {
-    await noteOfficePull(env, now);
+    // The AI Manager bot's items alone (?bot=manager), collected every 10 seconds; the other
+    // bots' items without them, every 150 seconds (DL-219, DL-264).
+    const onlyManager =
+      new URL(request.url).searchParams.get("bot") === "manager";
+    if (!onlyManager) {
+      await noteOfficePull(env, now);
+    }
     const limit = Math.max(
       1,
       Math.min(
@@ -621,7 +634,8 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
       ),
     );
     const rows = await env.DB.prepare(
-      "SELECT id, bot, kind, received_at, sealed FROM items ORDER BY received_at, id LIMIT ?",
+      "SELECT id, bot, kind, received_at, sealed FROM items " +
+        `WHERE bot ${onlyManager ? "=" : "<>"} 'MANAGER' ORDER BY received_at, id LIMIT ?`,
     )
       .bind(limit)
       .all<{
@@ -707,7 +721,12 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     const links = parsed?.links;
     const valid = (value: unknown) =>
       typeof value === "object" && value !== null && !Array.isArray(value);
-    if (bot === undefined || !valid(texts) || !valid(links)) {
+    if (
+      bot === undefined ||
+      bot === "MANAGER" ||
+      !valid(texts) ||
+      !valid(links)
+    ) {
       return json({ error: "offline" }, 400);
     }
     const at = new Date(now * 1000).toISOString();
@@ -750,7 +769,14 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
               (personData(user as { data?: unknown }) ?? "").length <=
                 MAX_PERSON_DATA_CHARS)),
       );
-    if (!valid) {
+    // The AI Manager bot has one person at most: the Owner (DL-264).
+    const managerValid =
+      bot !== "MANAGER" ||
+      ((users as { role: string }[]).length <= 1 &&
+        (users as { role: string }[]).every(
+          (user) => user.role === MANAGER_ROLE,
+        ));
+    if (!valid || !managerValid) {
       return json({ error: "access_list" }, 400);
     }
     // The whole list is replaced at once: a link ended in the app stops here within a minute.
@@ -784,6 +810,7 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     const text = JSON.stringify(choices ?? null);
     if (
       bot === undefined ||
+      bot === "MANAGER" ||
       typeof choices !== "object" ||
       choices === null ||
       Array.isArray(choices) ||
@@ -956,7 +983,13 @@ export async function handle(
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
-    if (!bot || request.method !== "POST" || path.length > 3) {
+    // The AI Manager bot has no forms (DL-264).
+    if (
+      !bot ||
+      bot === "MANAGER" ||
+      request.method !== "POST" ||
+      path.length > 3
+    ) {
       return new Response("not found", { status: 404 });
     }
     if (path[2] === "start") {

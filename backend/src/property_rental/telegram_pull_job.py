@@ -33,7 +33,9 @@ from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
 
-from property_rental import aba_qr, payway
+import psycopg
+
+from property_rental import aba_qr, ai_manager_bot, payway
 from property_rental.operations_config import (
     BOT_CODES,
     OperationsConfigError,
@@ -510,6 +512,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = RelayClient(bots.relay_host, read_pull_key(bots.relay_pull_key_file))
         key = load_office_private_key(bots.office_private_key_file)
+        # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
+        if "MANAGER" in bots.bot_token_files:
+            run_manager(
+                client=client,
+                key=key,
+                store=ai_manager_bot.PostgresAiManagerBotStore(database_url, args.property_id),
+                status_directory=config.status_directory,
+            )
         result = PullResult()
         if items_due(config.status_directory, started, args.items_every):
             result = run_pull(
@@ -562,6 +572,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     status.update({"last_outcome": "ok", "last_success_at": format_time(utc_now())})
     _write(config.status_directory, status, store)
     return 0
+
+
+def run_manager(
+    *,
+    client: RelayClient,
+    key: Any,
+    store: ai_manager_bot.AiManagerBotStore,
+    status_directory: Path,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> ai_manager_bot.CollectResult | None:
+    """Collect the AI Manager bot's items and send the relay the Owner's account. A failure here
+    is logged and tried again in 10 seconds; it never stops the other bots' work."""
+    try:
+        ai_manager_bot.push_owner(
+            client=client, store=store, status_directory=status_directory, log=log
+        )
+        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log)
+    except RelayError as error:
+        log(f"ai_manager_bot:failed:{error.code}")
+        return None
+    except psycopg.Error:
+        log("ai_manager_bot:failed:database")
+        return None
+    if result.received:
+        log(
+            f"ai_manager_bot:received={result.received},questions={len(result.questions)},"
+            f"blocked={result.blocked},skipped={result.skipped},refused={result.refused}"
+        )
+    return result
 
 
 def check_aba(

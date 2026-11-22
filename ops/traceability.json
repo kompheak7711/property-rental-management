@@ -73869,6 +73869,61 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "AI Manager step 3: maps 403 and 412 to their errors."
+    },
+    {
+      "test_id": "test_the_owners_text_is_a_question_and_another_account_is_blocked_without_its_words",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The AI Manager bot's items are pulled alone; the Owner's text is a QUESTION, another account's message is BLOCKED without its words, /start and no-text messages are not saved, other bots' items stay."
+    },
+    {
+      "test_id": "test_while_the_ai_manager_is_off_even_the_owner_is_blocked",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "While the AI Manager is off, a message from the Owner's account is saved as BLOCKED, not a question."
+    },
+    {
+      "test_id": "test_an_item_not_saved_stays_in_the_relay_and_a_failed_pull_never_stops_the_run",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "An AI Manager item that cannot be saved is not confirmed and stays in the relay; a failed Manager pull is logged and does not stop the pull job."
+    },
+    {
+      "test_id": "test_the_relay_hears_the_owners_account_once_and_an_empty_list_when_off",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The relay gets the Owner's account as the Manager bot's access list only when it changes, and an empty list while the AI Manager is off."
+    },
+    {
+      "test_id": "test_the_manager_bot_is_optional_in_the_operations_file_and_the_pull_names_it",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The MANAGER bot is optional in the operations file (the three bots stay required, no other name allowed); the relay pull names only MANAGER."
     }
   ]
 }

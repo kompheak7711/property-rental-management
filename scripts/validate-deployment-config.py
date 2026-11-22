@@ -45,6 +45,8 @@ OPERATIONS_KEYS: Final = {
 # Cloudflare is the one more allowed outbound address.
 RELAY_HOST_SHAPE: Final = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9-]{1,63}\.workers\.dev")
 BOT_CODES: Final = ("CUSTOMER", "TENANT", "STAFF")
+# The Owner's private AI Manager bot (DL-264), listed once it is made.
+OPTIONAL_BOT_CODES: Final = ("MANAGER",)
 SECRET_WORDS: Final = ("token", "password", "secret", "key", "chat_id")
 
 
@@ -292,9 +294,9 @@ def check_operations(operations: dict[str, Any], production_profile: dict[str, A
         _production_secret_path(bots.get("office_private_key_file"), "office_private_key_file"),
     ]
     listed = _object(bots.get("bots"), "telegram_bots.bots")
-    if sorted(listed) != sorted(BOT_CODES):
+    if not set(BOT_CODES) <= set(listed) <= set(BOT_CODES + OPTIONAL_BOT_CODES):
         raise ValidationError("telegram_bots.bots must name the Customer, Tenant and Staff bots")
-    for code in BOT_CODES:
+    for code in [code for code in BOT_CODES + OPTIONAL_BOT_CODES if code in listed]:
         entry = _object(listed[code], f"telegram_bots.bots.{code}")
         bot_files.append(_production_secret_path(entry.get("token_file"), "bot token_file"))
     if len(set(bot_files)) != len(bot_files) or set(bot_files) & (

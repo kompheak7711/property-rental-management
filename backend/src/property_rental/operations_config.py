@@ -28,11 +28,14 @@ class TelegramConfig:
 
 
 BOT_CODES = ("CUSTOMER", "TENANT", "STAFF")
+# The Owner's private AI Manager bot (DL-264): listed only once the Owner has made it.
+OPTIONAL_BOT_CODES = ("MANAGER",)
 
 
 @dataclass(frozen=True, slots=True)
 class TelegramBotsConfig:
-    """The three Telegram bots and their relay (bots plan, 04/11/2026). Paths only, no secrets."""
+    """The three Telegram bots and their relay (bots plan, 04/11/2026), and the Owner's AI
+    Manager bot once it is made (DL-264). Paths only, no secrets."""
 
     enabled: bool
     api_host: str
@@ -118,9 +121,10 @@ def _telegram_bots(value: object, api_host: str) -> TelegramBotsConfig | None:
     if not isinstance(enabled, bool):
         raise OperationsConfigError("telegram_bots.enabled must be true or false")
     listed = _object(bots.get("bots"), "telegram_bots.bots")
-    if sorted(listed) != sorted(BOT_CODES):
+    if not set(BOT_CODES) <= set(listed) <= set(BOT_CODES + OPTIONAL_BOT_CODES):
         raise OperationsConfigError("telegram_bots.bots must name the three bots")
-    tokens = {code: _object(listed[code], f"telegram_bots.bots.{code}") for code in BOT_CODES}
+    codes = [code for code in BOT_CODES + OPTIONAL_BOT_CODES if code in listed]
+    tokens = {code: _object(listed[code], f"telegram_bots.bots.{code}") for code in codes}
     return TelegramBotsConfig(
         enabled=enabled,
         api_host=api_host,
@@ -131,7 +135,7 @@ def _telegram_bots(value: object, api_host: str) -> TelegramBotsConfig | None:
         ),
         bot_token_files={
             code: _path(tokens[code].get("token_file"), "telegram_bots.bots.token_file")
-            for code in BOT_CODES
+            for code in codes
         },
         media_directory=_path(bots.get("media_directory"), "telegram_bots.media_directory"),
         link_check_key_file=(
