@@ -6317,3 +6317,9 @@ Added by DL-262 (migration `20270824_450`, AI Manager step 2). The AI picks one 
 - The other questions read `app.report_invoice_register`, `app.report_unit_occupancy`, `app.report_payment_register`, `app.report_lease_dates`, `app.parking_spaces` and the runtime-readable tables `units`, `buildings`, `leases`, `reservations`, `customers` (legal name only), `problem_reports` (no description), `problem_types`, `problem_places`, `lease_move_ins` and `short_stay_bookings`.
 
 Tests: `backend/tests/test_ai_manager_tools_migration.py`.
+
+## DB-AI-003 — AI Manager Owner-only right (DL-263)
+
+Added by DL-263 (migration `20270825_451`, AI Manager step 3). Capability `ai_manager.manage` (family `ai_manager`, grant path `bundle`) and permission `AI_MANAGER` (group ADMIN, "AI Manager (settings and history)"). `app.seed_default_role_bundles` leaves it out of the Manager bundle, as it does `hr.payroll.pay`. Existing Owner bundles get it with a version bump and one audit row; no Manager or staff bundle gets it. The settings card and the history page read and write `ai_manager_settings` and `ai_manager_messages` (DB-AI-001) only after the API checks this right.
+
+Tests: `backend/tests/test_ai_manager_owner_right_migration.py`, `backend/tests/test_ai_manager_api.py`.

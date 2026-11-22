@@ -32,6 +32,8 @@ import {
   type HealthStatus,
 } from "./healthClient";
 import { type SettingsTextKey, sst } from "./text";
+import { AiManagerSettingsCard } from "../aimanager/AiManagerCard";
+import { type AiManagerApi, aiManagerApi } from "../aimanager/aiManagerClient";
 import { type BusinessApi, BusinessTab } from "./BusinessTab";
 import { type RatesApi, RatesTab } from "./RatesTab";
 import { type SetupApi, UnitSetupTab } from "./UnitSetupTab";
@@ -47,7 +49,8 @@ export type SettingsTab =
   | "units"
   | "users"
   | "sites"
-  | "health";
+  | "health"
+  | "aimanager";
 
 /** UI v81: the sub-tabs of the Users and access page (moved out of Settings). */
 export type AccessTab = "users" | "roles" | "signin" | "history";
@@ -109,6 +112,13 @@ const TABS: readonly {
     icon: "check",
     needs: ["operations.status.read"],
   },
+  // AI Manager step 3 (DL-263, mock-up phase 4): the Owner only.
+  {
+    tab: "aimanager",
+    label: "se_tab_ai",
+    icon: "send",
+    needs: ["ai_manager.manage"],
+  },
 ];
 
 export interface SettingsPageProps {
@@ -136,6 +146,8 @@ export interface SettingsPageProps {
   testApp?: boolean;
   /** The Booking sites tab (tests pass a fake). */
   stayApi?: ShortStaysApi;
+  /** The AI Manager tab (tests pass a fake). */
+  aiApi?: AiManagerApi;
 }
 
 function Earlier({
@@ -387,6 +399,7 @@ export function SettingsPage({
   mode = "settings",
   testApp = false,
   stayApi = shortStaysApi,
+  aiApi = aiManagerApi,
 }: SettingsPageProps) {
   const detail = useHashDetail(mode === "access" ? "access" : "settings");
   // UI v81: Users and sign-in moved to its own menu item; an old address goes there.
@@ -478,6 +491,14 @@ export function SettingsPage({
               language={language}
               propertyId={propertyId}
               today={todayInPhnomPenh()}
+            />
+          )}
+          {tab === "aimanager" && !noProperty && (
+            <AiManagerSettingsCard
+              active={active}
+              api={aiApi}
+              language={language}
+              propertyId={propertyId}
             />
           )}
           {tab === "units" && !noProperty && (

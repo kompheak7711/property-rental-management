@@ -190,8 +190,8 @@ def test_the_capability_catalog_names_every_capability_the_code_checks() -> None
 
 def test_the_catalog_holds_the_approved_new_names() -> None:
     # HRIS phase 1 (migration 20270430_300): 12 HR rights; daily and weekly rent: 5 rights;
-    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights.
-    assert len(CAPABILITY_CATALOG) == 140
+    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights; AI Manager (DL-263): 1.
+    assert len(CAPABILITY_CATALOG) == 141
     assert list(CAPABILITY_CATALOG) == sorted(CAPABILITY_CATALOG)
     assert all(DOTTED.fullmatch(name) and len(name) <= 128 for name in CAPABILITY_CATALOG)
     assert all(description.strip() for description in CAPABILITY_CATALOG.values())
@@ -227,7 +227,7 @@ def test_each_capability_has_one_grant_path() -> None:
     assert paths["rent_nonpayment.evaluate"] == "service_principal"
     assert paths["billing.generate"] == "bundle"
     assert BUNDLE_CAPABILITIES == {c for c, path in paths.items() if path == "bundle"}
-    assert len(BUNDLE_CAPABILITIES) == 137
+    assert len(BUNDLE_CAPABILITIES) == 138
     with pytest.raises(KeyError):
         capability_grant_path("reports.export")
 
@@ -352,6 +352,8 @@ STAFF_APPROVED = frozenset(
 # names that are not bundle capabilities can never be in any bundle.
 STAFF_NEVER = frozenset(
     {
+        # AI Manager (DL-263): the Owner's private bot.
+        "ai_manager.manage",
         "financial.approve",
         "invoices.void",
         "audit.view",

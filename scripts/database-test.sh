@@ -382,6 +382,7 @@ database_test_suites='
   tests/test_parking_no_deposit_start_migration.py
   tests/test_ai_manager_records_migration.py
   tests/test_ai_manager_tools_migration.py
+  tests/test_ai_manager_owner_right_migration.py
   tests/test_type_prices_and_spaces_migration.py
   tests/test_hr_employees_migration.py
   tests/test_hr_payroll_migration.py
