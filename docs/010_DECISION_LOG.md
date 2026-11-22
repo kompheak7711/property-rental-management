@@ -3641,6 +3641,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Technical choices.** Instead of a separate read-only database login, the AI may only call fixed read functions (step 2) inside a read-only transaction; this needs no new secret on the office computer. The Owner-only right `ai_manager.manage` and the screens come in step 3, the fourth relay bot in step 4.
 - **Plan and mock-up.** PRD and plan: https://claude.ai/artifact/1LHmXyv3SRym1FTtZEUGkH; mock-up: https://claude.ai/artifact/LVsMEau8zbAge6sD1KT5B8.
 - **Links:** DL-210, DL-219, DB-AI-001.
+
+## DL-267 — Quiet motion and a button press state (UI upgrade)
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: the approved plan "quiet motion and a button press state, CSS only, no new package").
+- **Why.** The app had almost no motion (only the side menu slide and the loading shimmer). No stylesheet had a `:active` rule and the token `--primary-pressed` was never used, so on a phone or iPad a tap gave no feedback.
+- **Press state.** A pressed button changes colour only, never size: a plain button takes `--btn-hover`, the green button `--primary-pressed`, the Reject (danger) button a slightly deeper red ground (`--danger-pressed`, 10% of `--err` over `--err-bg`, so the red words keep 4.5:1 in light and dark). Not for a disabled button, a locked Manager-only button or a text-link button. It works with reduced motion too.
+- **Motion.** Button hover fades in 120 ms. A dialog's dimmed back fades in and the dialog fades in and rises 8 px in 180 ms; a form drawer slides in from the right in 200 ms; closing stays instant. A Home card or Reports card that is a link gets a soft shadow and lifts 1 px on hover with a mouse (120 ms), and a pressed tint on a touch screen. A message that appears after an action or a load fades in (160 ms, opacity only). The row menu fades in (100 ms). A table row gets a hover tint with a mouse.
+- **Which messages move.** A notice is an action message when it is a live region (`role="status"` or `role="alert"`). Fixed page text has `role="note"` or no role and does not move. A "could not load" notice is a live region too, so it also fades in once.
+- **Limits.** Every transition and animation sits in `prefers-reduced-motion: no-preference`. No fade on a page or tab change, no count-up of numbers or money, no scaling or zooming, no JavaScript animation, no new package. Nothing blocks a tap, a click or Escape while it runs, and all of it ends long before the screen check's 600 ms wait. No colour, font, width or layout changes.
+- **Built.** `frontend/src/shell/motion.css`, imported last in `frontend/src/main.tsx` so it loads after `shell/screens.css`.
+- **Links:** DL-074, UI-101.
 - **Decision date:** 2026-11-22.
 
 ## DL-262 — AI Manager step 2: the 8 read-only questions
@@ -3659,4 +3670,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Built (step 3).** Migration `20270825_451` (the right, the permission, the seed function's Manager exclusion list, and the right added to existing Owner bundles with a version bump and an audit row). `backend/src/property_rental/ai_manager_api.py`: `GET` and `PUT /properties/{id}/ai-manager` (ETag and `If-Match`, 412 when someone saved first, CSRF on the change) and `GET /properties/{id}/ai-manager/history` (pages of up to 200, `before` a time with its zone). Frontend: Settings tab "AI Manager" (`frontend/src/aimanager/AiManagerCard.tsx`) and the page "AI Manager history" under Administration (`frontend/src/aimanager/AiManagerHistoryPage.tsx`). See DB-AI-003.
 - **Technical choices.** The monthly cost is kept in micro-dollars and shown rounded up to the cent, so the card never shows less than was spent. Turning it on needs the Telegram account number. The cost limit is from $0 to $1,000.00 a month; the big payment amount from $0.01 to $1,000,000.00. A question shows its AI answer beside it; the app's own messages (morning report, warnings) say "Sent by the app". All Khmer words on the card and page are new and need the native check.
 - **Links:** DL-261, DL-262, DB-AI-001, DB-AI-003.
+- **Decision date:** 2026-11-22.
+
+## DL-268 — Changes that cannot reach the backend or the database skip those long checks
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
+- **Rule.** `scripts/ci-what-changed.py` reads the files a pull request changes (or a push to a shared branch, against the commit before it). Only files under `frontend/` or `docs/`: the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and both PostgreSQL jobs skip. Backend test files (`backend/tests/test_*.py`) that no PostgreSQL suite imports, for example a fix to an API test after a failure: the whole backend suite runs, the PostgreSQL jobs skip. Anything else (backend code, migrations, a `*_migration.py` suite or a file it imports, a `*_support.py` helper, scripts, CI, packages) runs every check, and so does a run by hand.
+- **Shape.** A first job, "Find what changed", decides. The backend job and the PostgreSQL migration gate still start and report success, so a required check never waits.
+- **Built.** `.github/workflows/ci.yml`, `scripts/ci-what-changed.py`.
+- **Decision date:** 2026-11-22.
+
+## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "do 1 now, then 2").
+- **Why.** The backend test job took about 55 minutes in one job on GitHub's free machine.
+- **Rule.** The backend tests run as 4 jobs at the same time, "Backend tests (part 1 of 4)" to "(part 4 of 4)", about 15 minutes each. `scripts/backend-test-shard.py` puts every `backend/tests/test_*.py` file in exactly one part, so a new file is never left out; `ops/backend-test-times.json` (seconds per file from a CI run) only balances the parts. The check "Backend quality, tests, build, and traceability" waits for the 4 parts, fails when one did not pass, and still runs the formatting, lint, type, traceability and build checks. It uses about the same GitHub minutes plus a short setup for each part. For a frontend-only change the parts are skipped (DL-268).
+- **Database check.** The General Ledger PostgreSQL list (about 11 minutes) runs in its own job, "PostgreSQL General Ledger tests", on its own new database at the same time as "PostgreSQL migration gate", which keeps the main list. `scripts/database-test.sh` takes `DATABASE_TEST_PART` (`ledger`, `main`, or unset for both, as before).
+- **Built.** `.github/workflows/ci.yml`, `scripts/backend-test-shard.py`, `ops/backend-test-times.json`, `scripts/database-test.sh`.
 - **Decision date:** 2026-11-22.
