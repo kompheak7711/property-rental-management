@@ -512,6 +512,12 @@ if [ "$database_test_part" != main ]; then
 fi
 if [ "$database_test_part" != ledger ]; then
   set -- $database_test_suites
+  # DL-269: CI runs the main list as contiguous chunks on their own new databases
+  # (DATABASE_TEST_CHUNK=I/N, scripts/database-test-chunk.py). Left unset, the whole list runs.
+  if [ -n "${DATABASE_TEST_CHUNK:-}" ]; then
+    set -- $(printf '%s\n' "$@" | python3 ../scripts/database-test-chunk.py "$DATABASE_TEST_CHUNK")
+    printf 'PostgreSQL main list chunk %s: %s files\n' "$DATABASE_TEST_CHUNK" "$#"
+  fi
   REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@"
 fi
 exit "$ledger_database_test_status"
