@@ -3662,3 +3662,11 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Technical choices.** Each question first checks in the database that the reader is an active person and the Property is theirs (the same check as the reports); the Owner-only right is checked by the caller in step 5. A wrong input (an unknown building, a day not as YYYY-MM-DD, a range too long) is told back to the AI so it can ask again. At most 50 rows are shown, with the full count. "Free" Units are VACANT or CLEANING today; with `within_days`, a Unit whose Lease ends in that time is free the day after, unless a later Lease or an active Reservation holds it. "Unpaid Rent" is a Rent Invoice still owed after its Due Date (optionally also not yet due). Open problems leave out DONE, CLOSED, NOT_ACCEPTED and JOINED.
 - **Links:** DL-261, DB-AI-001, DB-AI-002.
 - **Decision date:** 2026-11-22.
+
+## DL-268 — Frontend-only changes skip the long backend and database checks
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend").
+- **Rule.** When every file a pull request (or a push to a shared branch) changes is under `frontend/` or `docs/`, the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and the PostgreSQL migration gate skips its steps. Any other changed file runs every check as before.
+- **Shape.** A first job, "Find what changed", compares the pull request's base with its head (or a push with the commit before it). The backend and database jobs still start and report success, so a required check never waits. A run by hand runs everything.
+- **Built.** `.github/workflows/ci.yml`.
+- **Decision date:** 2026-11-22.

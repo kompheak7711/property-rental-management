@@ -20,8 +20,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Owner 22/11/2026 (UI upgrade thread): a change to only frontend files and docs does not need
+  # the long backend suite or the PostgreSQL gate. This job decides; the two jobs still run and
+  # report success, so a required check never waits. A push to a shared branch or a run by hand
+  # compares with the commit before it; anything outside frontend/ and docs/ runs everything.
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.paths.outputs.full }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the backend and database checks are needed
+        id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          full=true
+          range=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="$PR_BASE...$PR_HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          fi
+          if [ -n "$range" ] && changed=$(git diff --name-only "$range"); then
+            printf 'Changed files:\n%s\n' "$changed"
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -Ev '^(frontend|docs)/' | grep -q .; then
+              full=false
+            fi
+          fi
+          echo "Run the full backend and database checks: $full"
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+
   backend:
     name: Backend quality, tests, build, and traceability
+    needs: changes
     runs-on: ubuntu-latest
     # V1.1: the suite passed 60 minutes on 04/11/2026 once the ledger screens joined it.
     timeout-minutes: 90
@@ -50,16 +93,29 @@ jobs:
         run: uv sync --locked --extra dev
 
       - name: Check backend formatting
+        if: needs.changes.outputs.full == 'true'
         run: make backend-format-check
 
       - name: Lint backend
+        if: needs.changes.outputs.full == 'true'
         run: make backend-lint
 
       - name: Type-check backend
+        if: needs.changes.outputs.full == 'true'
         run: make backend-typecheck
 
       - name: Run backend, API, integration, and TEST-117 traceability tests
+        if: needs.changes.outputs.full == 'true'
         run: make backend-test
+
+      # Only frontend files and docs changed: these backend tests read frontend/src (the TEST-FE
+      # list, the Khmer refusal texts, the settlement forms, secret names), so they still run.
+      - name: Run the backend tests that read frontend files
+        if: needs.changes.outputs.full != 'true'
+        working-directory: backend
+        run: >-
+          uv run --extra dev pytest tests/test_traceability.py tests/test_server_text_khmer.py
+          tests/test_settlement_forms_ts.py tests/test_deployment_scaffolding.py
 
       - name: Audit TEST-118 coverage for new material requirements
         env:
@@ -73,6 +129,7 @@ jobs:
           python3 -m json.tool ops/AUTOMATION_TRACEABILITY.json >/dev/null
 
       - name: Build and import backend package
+        if: needs.changes.outputs.full == 'true'
         run: make backend-build backend-import-check
 
       # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
@@ -228,20 +285,28 @@ jobs:
 
   postgresql-migrations:
     name: PostgreSQL migration gate
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      - name: Skip when only frontend files and docs changed
+        if: needs.changes.outputs.full != 'true'
+        run: echo "Only frontend files and docs changed; the PostgreSQL gate is not needed."
+
       - name: Check out repository
+        if: needs.changes.outputs.full == 'true'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
       - name: Set up Python
+        if: needs.changes.outputs.full == 'true'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11.15"
 
       - name: Set up uv
+        if: needs.changes.outputs.full == 'true'
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: "0.12.3"
@@ -249,10 +314,12 @@ jobs:
           cache-dependency-glob: backend/uv.lock
 
       - name: Install locked backend dependencies
+        if: needs.changes.outputs.full == 'true'
         working-directory: backend
         run: uv sync --locked --extra dev
 
       - name: Run isolated PostgreSQL migration verification
+        if: needs.changes.outputs.full == 'true'
         run: make database-test
 
       # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
