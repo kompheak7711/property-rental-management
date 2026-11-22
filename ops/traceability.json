@@ -73541,17 +73541,6 @@
       "notes": "V1.3 bug fix (owner 21/11/2026, Own column): Staff lists show the Employee ID in its own first column, not as a line under the name; on a phone card the name stays the title and the ID is a labelled line."
     },
     {
-      "test_id": "test_migration_is_the_single_head_and_forward_only",
-      "upstream_ids": [
-        "DL-261",
-        "DB-AI-001"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_ai_manager_records_migration.py",
-      "status": "implemented",
-      "notes": "Migration 20270823_449 is the single head after 447 and is forward-only."
-    },
-    {
       "test_id": "test_settings_start_off_with_the_owner_defaults",
       "upstream_ids": [
         "DL-261",
