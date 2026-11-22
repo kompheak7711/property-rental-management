@@ -3633,6 +3633,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-254, DL-258, DB-PARK-001, API-029d.
 - **Decision date:** 2026-11-21.
 
+## DL-261 — AI Manager: the Owner's private, read-only AI bot (step 1, settings and saved messages)
+
+- **Type:** `OWNER DECISION` for the feature (AI staff thread, phases 1 to 5 agreed 21 and 22 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The business gets 4 AI staff, built one at a time: AI Manager, Tenant helper, Front desk, Accountant. The AI Manager is a private Telegram bot for the Owner only. It reads the app and answers questions, sends a morning report at 07:30 every day and warns about an urgent problem report, a payment of $500.00 or more and a missed caretaker patrol. No warnings 22:00 to 06:00 except urgent problems. It never creates, changes, approves or pays anything, never guesses a number, and every message is saved for the Owner to read. AI cost limit $20.00 a month (warn at 80%); the morning report and warnings are made by the app without AI, so they still come at the limit. Model: Claude Opus 5.5 through the Claude API, paid by the API credit of the Owner's Claude Max plan. Later (owner 22 Nov): the AI Manager may suggest tasks for the other AI staff, which the Owner approves one by one; no AI staff member gives orders to another.
+- **Built (step 1).** Migration `20270823_449` (forward-only): `app.ai_manager_settings`, `app.set_ai_manager_settings`, `app.ai_manager_messages` (append-only, cost in micro-dollars), `app.record_ai_manager_message`, `app.ai_manager_history`, `app.ai_manager_month_cost`. See DB-AI-001.
+- **Technical choices.** Instead of a separate read-only database login, the AI may only call fixed read functions (step 2) inside a read-only transaction; this needs no new secret on the office computer. The Owner-only right `ai_manager.manage` and the screens come in step 3, the fourth relay bot in step 4.
+- **Plan and mock-up.** PRD and plan: https://claude.ai/artifact/1LHmXyv3SRym1FTtZEUGkH; mock-up: https://claude.ai/artifact/LVsMEau8zbAge6sD1KT5B8.
+- **Links:** DL-210, DL-219, DB-AI-001.
+
 ## DL-267 — Quiet motion and a button press state (UI upgrade)
 
 - **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: the approved plan "quiet motion and a button press state, CSS only, no new package").
