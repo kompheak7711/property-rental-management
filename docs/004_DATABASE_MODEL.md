@@ -6237,6 +6237,15 @@ Added by DL-241 (owner, 12 Nov 2026, C2; migration `20270803_421` on `20270802_3
 
 Tests: `backend/tests/test_v12_unit_holder_from_dates_migration.py`; the Unit, Reservation, move-in, Lease signing, short-stay and move-out tests read `app.unit_status_on`.
 
+## DB-BS-016 — The business's own ABA QR code for every Invoice (DL-270)
+
+Migration `20270827_453_invoice_qr_picture` (on `20270826_452`). Additive, forward-only.
+
+- `app.invoice_qr_pictures` (append-only; `UPDATE`, `DELETE` and `TRUNCATE` are refused with `SQLSTATE 55000`): `id`, `property_id`, `picture bytea` (a PNG of 100 bytes to 3 MB, checked by its first 8 bytes; null on a removal), `source_type` (`image/jpeg`, `image/png` or `application/pdf`: what was uploaded; null on a removal), `saved_by`, `saved_at`. The newest row of the Property is the QR in use. `prm_runtime` cannot read the table; it uses the functions below.
+- `app.save_invoice_qr_picture(property, actor, id, picture, source_type, authorization)`: needs `settings.manage` (`app.require_settings_actor`). With a picture it saves an upload; with none a removal (nothing is saved when no QR is in use). Writes the audit event `invoice_qr.uploaded` or `invoice_qr.removed` (entity type `invoice_qr_picture`). A picture that is not a PNG, or a picture without a type, is refused with `SQLSTATE 22023`. Answers the details now in use.
+- `app.invoice_qr_picture_details(property)`: `id`, `source_type`, `bytes`, `saved_at`, `saved_by_name` of the QR in use, or null.
+- `app.invoice_qr_picture(property)`: the PNG of the QR in use, or null. The Tenant bot's send job reads it for every Invoice message.
+
 ## DB-SSN-001 — Short-stay guest notices by the Tenant bot (DL-238)
 
 Migration `20270727_414_short_stay_guest_notices` (Leasing range, on the ui-v81 join `20270728_405`). Forward-only. No money, Invoice, booking or Unit status change; nothing made before is changed.
