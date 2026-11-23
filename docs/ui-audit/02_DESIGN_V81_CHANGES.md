@@ -1019,3 +1019,24 @@ The person's name comes from the account that recorded each step (`app.user_acco
 ### Tests and checks
 
 Tests: TEST-FE-2145 (one head, Back on top, History names), TEST-FE-2146 (Reserved on under the Customer, phone-card classes) in `frontend/src/reservations/ReservationsPage.test.tsx`; TEST-FE-2147 (Back ignores a hidden page's heading) in `frontend/src/shell/backNav.test.tsx`. TEST-FE-839 expects "Full Security Deposit". The server test `test_reservation_worker_migration.py` expects the names. The screen check has two new screens, `reservations` and `reservation`, with recorded answers in `frontend/e2e/fixtures/reservations.har.json` (made-up Reservations; one leftover test Unit with a non-Unit number was taken out of the list answer): 20 screens × 5 sizes pass.
+
+## UI upgrade: quiet motion and a button press state (22/11/2026, DL-267)
+
+### What changed
+
+| Part | Before | Now | Where |
+|---|---|---|---|
+| Button pressed | No change on a tap | Plain: `--btn-hover`; green: `--primary-pressed`; Reject: `--danger-pressed`. Colour only, also with reduced motion. Not for disabled, locked or text-link buttons | `shell/motion.css` |
+| Button hover | Colour jumps | Fades in 120 ms (background, edge, shadow) | the same |
+| Dialog | Appears at once | Dimmed back fades in; the dialog fades in and rises 8 px, 180 ms. Closing is instant | the same |
+| Form drawer | Appears at once | Slides in from the right, 200 ms | the same |
+| Home and Reports cards that are links (`a.ui-kpi`, `a.rp-card`) | Edge colour on hover only | With a mouse: soft shadow and 1 px lift, 120 ms. On a touch screen: a pressed tint | the same |
+| Action and load messages (`.ui-notice` with `role="status"` or `role="alert"`) | Appear at once | Fade in, 160 ms, opacity only. Notices with `role="note"` or no role (fixed page text) do not move | the same |
+| Row menu (`.ui-rowmenu-list`) | Appears at once | Fades in, 100 ms | the same |
+| Table rows (`table.ui-table`) | Only clickable rows tinted | Every row tinted on hover with a mouse; the tint sits on the row, so a cell with its own colour keeps it | the same |
+
+All transitions and animations are inside `prefers-reduced-motion: no-preference`. No page or tab fade, no count-up, no scaling, no JavaScript and no new package. Colours, fonts, widths and layout are as before. `motion.css` is imported last in `main.tsx`, so it comes after `shell/screens.css` in the built stylesheet.
+
+### Tests and checks
+
+Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build and the screen check (264 screens and sizes) pass. In the built app, Chromium shows the press colours with and without reduced motion, no animation with reduced motion, the drawer and message animations with full motion, and the 1 px lift only with full motion.

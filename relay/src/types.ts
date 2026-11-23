@@ -30,8 +30,14 @@ export interface R2Bucket {
   delete(keys: string | string[]): Promise<void>;
 }
 
-export type BotCode = "CUSTOMER" | "TENANT" | "STAFF";
-export const BOTS: readonly BotCode[] = ["CUSTOMER", "TENANT", "STAFF"];
+// MANAGER is the Owner's private AI Manager bot (DL-264, manager.ts).
+export type BotCode = "CUSTOMER" | "TENANT" | "STAFF" | "MANAGER";
+export const BOTS: readonly BotCode[] = [
+  "CUSTOMER",
+  "TENANT",
+  "STAFF",
+  "MANAGER",
+];
 
 // Secrets (wrangler secret put ...) and bindings. Nothing here is ever logged.
 export interface Env {
@@ -45,9 +51,11 @@ export interface Env {
   CUSTOMER_BOT_TOKEN?: string;
   TENANT_BOT_TOKEN?: string;
   STAFF_BOT_TOKEN?: string;
+  MANAGER_BOT_TOKEN?: string;
   CUSTOMER_WEBHOOK_SECRET?: string;
   TENANT_WEBHOOK_SECRET?: string;
   STAFF_WEBHOOK_SECRET?: string;
+  MANAGER_WEBHOOK_SECRET?: string;
   TELEGRAM_API?: string; // tests only; production uses https://api.telegram.org
 }
 

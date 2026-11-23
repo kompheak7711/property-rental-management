@@ -68,6 +68,8 @@ const TEXT = {
   ah_settings_removed: ["Settings access removed", "បានដកសិទ្ធិការកំណត់"],
   se_tab_sites: ["Booking sites", "គេហទំព័រកក់"],
   se_tab_health: ["System health", "សុខភាពប្រព័ន្ធ"],
+  // new (AI Manager step 3, DL-263)
+  se_tab_ai: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.
@@ -80,12 +82,6 @@ const TEXT = {
   earlier_note: [
     "This tab is rebuilt in a later step. Until then the earlier forms below still work.",
     "ផ្ទាំងនេះនឹងរៀបចំឡើងវិញនៅជំហានក្រោយ។ រហូតដល់ពេលនោះ ទម្រង់មុនខាងក្រោមនៅតែប្រើបាន។",
-  ],
-  // new: the Users tab is rebuilt; role bundles are not in the mock-up.
-  // Administration review fix 10: the old forms show only under History now. // new
-  earlier_kept: [
-    "The older English forms below do the same things as the tabs above. They go when the old screens are removed.",
-    "ទម្រង់អង់គ្លេសចាស់ខាងក្រោម ធ្វើរឿងដដែលនឹងផ្ទាំងខាងលើ។ វានឹងដកចេញ ពេលអេក្រង់ចាស់ត្រូវដកចេញ។",
   ],
   // new: the Business tab is rebuilt; the earlier forms stay until the old screens go.
   earlier_same: [
@@ -184,6 +180,31 @@ const TEXT = {
   cf_FEATURE_TYPE: ["Feature types", "ប្រភេទលក្ខណៈ"],
   cf_UNIT_FEATURE: ["Unit features", "លក្ខណៈបន្ទប់"],
   cf_ITEM_TYPE: ["Item types", "ប្រភេទរបស់របរ"],
+  // DL-253 (parking step 2), new: the kinds of parking space and the price of each type.
+  cf_PARKING_TYPE: ["Parking Types", "ប្រភេទចំណត"],
+  cf_one_PARKING_TYPE: ["Parking Type", "ប្រភេទចំណត"],
+  pk_type_note: [
+    "Each parking space has one Parking Type. A type used by a space cannot be removed.",
+    "កន្លែងចំណតនីមួយៗមានប្រភេទចំណតមួយ។ ប្រភេទដែលកន្លែងកំពុងប្រើ មិនអាចដកចេញបានទេ។",
+  ],
+  pr_price: ["Price", "តម្លៃ"],
+  pr_a_month: ["{0} a month", "{0} ក្នុងមួយខែ"],
+  pr_none: ["No price", "គ្មានតម្លៃ"],
+  pr_title: ["Price a month", "តម្លៃក្នុងមួយខែ"],
+  pr_box: ["Price a month (USD)", "តម្លៃក្នុងមួយខែ (ដុល្លារ)"],
+  pr_help: [
+    "Leave it empty for no price. Units and spaces that use the type price move to the new price. Leases that already exist do not change.",
+    "ទុកទទេប្រសិនបើគ្មានតម្លៃ។ បន្ទប់ និងកន្លែងដែលប្រើតម្លៃប្រភេទ នឹងប្តូរទៅតម្លៃថ្មី។ កិច្ចសន្យាដែលមានរួចមិនផ្លាស់ប្តូរទេ។",
+  ],
+  pr_clear_note: [
+    "With no price, the Units and spaces that used it keep their last price as their own.",
+    "បើគ្មានតម្លៃ បន្ទប់ និងកន្លែងដែលបានប្រើវា នឹងរក្សាតម្លៃចុងក្រោយជាតម្លៃផ្ទាល់ខ្លួន។",
+  ],
+  pr_e_amount: [
+    "Enter an amount, such as 35.00, or leave it empty.",
+    "បញ្ចូលចំនួនទឹកប្រាក់ ដូចជា 35.00 ឬទុកទទេ។",
+  ],
+  pr_saved: ["The price of {0} was saved.", "បានរក្សាតម្លៃរបស់ {0}។"],
   cf_one_FEATURE_TYPE: ["Feature type", "ប្រភេទលក្ខណៈ"],
   cf_one_UNIT_FEATURE: ["Unit feature", "លក្ខណៈបន្ទប់"],
   cf_one_ITEM_TYPE: ["Item type", "ប្រភេទរបស់របរ"],
@@ -289,7 +310,8 @@ const TEXT = {
   se_role: ["Role", "តួនាទី"],
   // V1.1 part 3: the account type, now that a person has roles.
   se_class: ["Account type", "ប្រភេទគណនី"],
-  se_mfa: ["MFA", "MFA"],
+  // Access review fix 10 (owner 17/11/2026): the same words as the Roles tab.
+  se_mfa: ["Two-step sign-in", "ការចូលពីរជំហាន"],
   ua_col: ["Can change settings", "អាចប្តូរការកំណត់"],
   se_state: ["State", "ស្ថានភាព"],
   ur_col: ["Sign-in help", "ជំនួយការចូល"],
@@ -357,13 +379,15 @@ const TEXT = {
   // new
   no: ["No", "ទេ"],
   se_signin: ["Sign-in rules", "ច្បាប់ចូល"],
+  // Access review fix 12 (owner 17/11/2026): plain words; the two lines about two-step sign-in
+  // are one. The rules are the same. Khmer new, needs the native check.
   se_signin_1: [
-    "Local sign-in with name and password; no first Owner created from the web.",
-    "ចូលក្នុងមូលដ្ឋានដោយឈ្មោះ និងពាក្យសម្ងាត់; គ្មានម្ចាស់ដំបូងបង្កើតពីវេប។",
+    "Each person signs in with a user name and a password. The Owner account cannot be made from the website.",
+    "ម្នាក់ៗចូលដោយឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។ មិនអាចបង្កើតគណនីម្ចាស់ពីគេហទំព័របានទេ។",
   ],
   se_signin_2: [
-    "Owner and Managers must use two-step sign-in, with recovery codes kept safe.",
-    "ម្ចាស់ និងអ្នកគ្រប់គ្រង ត្រូវប្រើកូដទីពីរ (កម្មវិធី MFA) ជាមួយកូដសង្គ្រោះរក្សាសុវត្ថិភាព។",
+    "The Owner and Managers must use two-step sign-in, and so must anyone whose role can change business rules. Keep the recovery codes safe.",
+    "ម្ចាស់ និងអ្នកគ្រប់គ្រង ត្រូវប្រើការចូលពីរជំហាន ហើយអ្នកដែលមានតួនាទីអាចប្តូរច្បាប់អាជីវកម្មក៏ដូចគ្នា។ រក្សាកូដសង្គ្រោះឱ្យមានសុវត្ថិភាព។",
   ],
   se_signin_3: [
     "A session ends after 30 minutes without activity, and always after 24 hours.",
@@ -1132,6 +1156,48 @@ const TEXT = {
   nr_PAYSLIP: ["Payslip", "បង្កាន់ដៃប្រាក់ខែ"], // new
   nr_SALARY_LOAN: ["Salary loan", "ប្រាក់កម្ចីប្រាក់ខែ"], // new
   nr_OVERTIME: ["Overtime", "ម៉ោងបន្ថែម"], // new
+
+  // DL-250 (More buildings step 2): Settings › Unit setup › Buildings.
+  bl_tab: ["Buildings", "អគារ"],
+  bl_one: ["Building", "អគារ"],
+  bl_sub: [
+    "Every Unit is in a building. Building names show in the app only when there are two or more buildings.",
+    "បន្ទប់នីមួយៗស្ថិតនៅក្នុងអគារមួយ។ ឈ្មោះអគារបង្ហាញក្នុងកម្មវិធី តែពេលមានអគារពីរ ឬច្រើនជាងនេះ។",
+  ],
+  bl_short: ["Short stays", "ស្នាក់នៅរយៈពេលខ្លី"],
+  bl_short_on: [
+    "Takes short stays (daily and weekly guests)",
+    "ទទួលការស្នាក់នៅរយៈពេលខ្លី (ភ្ញៀវប្រចាំថ្ងៃ និងប្រចាំសប្តាហ៍)",
+  ],
+  bl_note: [
+    "A building with Units cannot be removed, and the only building always stays. Unit numbers stay different across all buildings.",
+    "អគារដែលមានបន្ទប់ មិនអាចដកចេញបានទេ ហើយអគារតែមួយគត់នៅជានិច្ច។ លេខបន្ទប់មិនដូចគ្នាទេ ទោះនៅអគារផ្សេងក៏ដោយ។",
+  ],
+  bl_loading: ["Reading the buildings…", "កំពុងអានអគារ…"],
+  bl_failed: [
+    "The buildings could not be loaded. Check the connection and try again.",
+    "មិនអាចអានអគារបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_taken: [
+    "Another building already has this name.",
+    "អគារផ្សេងមានឈ្មោះនេះរួចហើយ។",
+  ],
+  bl_has_units: [
+    "This building still has Units, so it cannot be removed.",
+    "អគារនេះនៅមានបន្ទប់ ដូច្នេះមិនអាចដកចេញបានទេ។",
+  ],
+  bl_invalid: [
+    "Check the building details and try again.",
+    "សូមពិនិត្យព័ត៌មានអគារ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_changed: [
+    "Someone changed this building first. The buildings were read again; check and try again.",
+    "មាននរណាម្នាក់បានប្តូរអគារនេះមុន។ អគារត្រូវបានអានម្តងទៀត សូមពិនិត្យ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_read_only: [
+    "You can read the buildings. Only the Owner or a user the Owner allows can change them.",
+    "អ្នកអាចអានអគារ។ មានតែម្ចាស់ ឬអ្នកប្រើដែលម្ចាស់អនុញ្ញាតទេ ដែលអាចប្តូរបាន។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type SettingsTextKey = keyof typeof TEXT;

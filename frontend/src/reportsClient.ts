@@ -37,6 +37,8 @@ export interface HomeCards {
     vacant: number;
     total: number;
   };
+  // DL-256 (parking step 5a): vehicle places held today of all the places staff rent out.
+  parking_taken?: { taken: number; total: number };
   pending_payment?: { amount_usd_cents: number; invoice_count: number };
   overdue?: { amount_usd_cents: number; invoice_count: number };
   // "Paid for this month": the billed fields come with Invoices, the received fields with
@@ -136,6 +138,8 @@ export interface TotalsFilter {
   // dd/mm/yyyy on screen; ISO yyyy-mm-dd here. Only the month of each date counts.
   from?: string;
   to?: string;
+  // DL-250 step 4: the building chosen in the side menu; left out for All buildings.
+  buildingId?: string;
 }
 
 // One year of a Totals table: twelve months, January first; null is a month with no record
@@ -174,7 +178,7 @@ export interface TotalsPage {
     measurement_unit?: "KWH" | "M3";
   };
   chart: {
-    // parts: Income rent, utilities, move_out_and_damage, products_and_services, other;
+    // parts: Income rent, parking (DL-257), utilities, move_out_and_damage, products_and_services, other;
     // Payments paid_to_invoices, deposits, other; Utilities reading, estimate.
     months: { month: string; parts: Record<string, number> }[];
     top_units: {
@@ -202,6 +206,7 @@ export interface RegisterFilter {
   to?: string;
   offset?: number;
   limit?: number;
+  buildingId?: string;
 }
 
 // Every row with a Unit carries unit_id, unit_number and floor.
@@ -406,6 +411,7 @@ export interface ExportRequest {
   unitId?: string;
   from?: string;
   to?: string;
+  buildingId?: string;
 }
 
 export interface AuditExportRequest {
@@ -730,6 +736,7 @@ export const reportsApi = {
             floor: filter.floor,
             from: filter.from,
             to: filter.to,
+            building_id: filter.buildingId,
           }),
       ),
     ),
@@ -747,6 +754,7 @@ export const reportsApi = {
             to: filter.to,
             offset: filter.offset?.toString(),
             limit: filter.limit?.toString(),
+            building_id: filter.buildingId,
           }),
       ),
     ),
@@ -759,6 +767,7 @@ export const reportsApi = {
       unit_id: request.unitId,
       from: request.from,
       to: request.to,
+      building_id: request.buildingId,
     }),
   exportAudit: (propertyId: string, request: AuditExportRequest) =>
     postExport(

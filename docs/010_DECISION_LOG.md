@@ -2862,7 +2862,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 ## DL-201 — Unit Check and Joint Inspection: places, many problems in one check, checks made in the app
 
 - **Type:** `BUSINESS RULE`
-- **Status:** `AGREED BY THE OWNER; NOT BUILT. Built in V1.2 after the design v81 work (owner 7 Nov 2026 10:06); needs a database change.`
+- **Status:** `AGREED BY THE OWNER. (C) the Joint Inspection and (D) for it: BUILT, see DL-243 and DL-244. The Unit Check of (A) and (B): NOT BUILT.`
 - **Source:** the owner's messages of 7 Nov 2026 08:56 to 10:55 (thread "Database v1.2 review"). Technical shape suggested by Claude under the owner's 2026-10-23 22:30 rule.
 - **(A) Places come from the Unit.** A check lists the places of that Unit only, from its Unit features and their count: for a Studio or One Bedroom the kitchen, bathroom, living room or zone, bedroom or sleeping zone and balcony; for a Two Bedroom the kitchen, Bathroom 1 and 2, living room, Bedroom 1 and 2 and balcony. The air conditioner, keys, key cards and remotes are not places: they are Unit inventory items, checked in the place where they are. Once built, this replaces the seven fixed areas of DL-178 (B), and the Telegram Unit Check uses the same places.
 - **(B) Many problems in one check.** Staff choose the Unit once and add as many problems as needed, without a new check and without typing the Unit again. A place can have more than one problem. Each problem has its own number (a Unit problem report, UP...), linked to the check (UC...), so each one is planned, fixed and closed on its own.
@@ -3437,4 +3437,283 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Database:** migration `20270804_415` (DB-HK-002), forward-only; nothing made before is changed. **API:** the Housekeeping list answer gains `problem_found_at` and `problem_found_by_name` (amendment in API-HK-001). **Telegram:** buttons `hk:ok` and `hk:bad`, texts `staff.unit_ok` and `staff.unit_problem` (Khmer); the pull job calls `app.housekeeping_auto_assign`. **Screens:** Housekeeping tab (TEST-FE-1613 changed, TEST-FE-2264).
 - **Open.** A native Khmer check of the new messages and screen words.
 - **Links:** DL-222, DL-236.
+
+## DL-243 — The Joint Inspection at move-in and move-out is built
+
+- **Type:** `OWNER DECISION` (the seven answers) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** The plan of 16 Nov 2026 (thread "Build the Joint Inspection", plan document and design pictures). The owner chose "Yes to all advice" on the decision card at 11:37 UTC and wrote "the Ok is for your 7 questions"; the owner wrote "ok" to the design pictures at 13:49 UTC.
+- **The seven answers the owner approved.**
+  1. The tenant signs with a finger on the tablet; the staff member signs too, and the staff name comes from the login.
+  2. The meter numbers stay on the inspection only. When the Utilities reading of that Meter on the same day differs, the form warns; nothing is copied to Utilities.
+  3. Each Broken or Missing line becomes a Problem report (UP...) when the inspection is finished. At move-out, a line that is the same as at move-in makes no new report.
+  4. At move-out, the lines ticked "Tenant caused" become the damage findings on the Move-out page (the V1 move-out inspection), and the Manager decides the charge there as before (DL-115: an inspection never makes a charge by itself). The short move-out form is not offered for a new move-out; it stays only to correct an older inspection made with it.
+  5. No hard stop. The Lease page warns "Move-in inspection not done"; the Move-out page warns to do the move-out inspection before the Final Settlement.
+  6. The tenant gets a PDF copy by the Tenant bot, and staff can print it. Printing from the screen is built; the PDF by the Tenant bot is built in DL-244.
+  7. A place is Good or Broken; an item is Good, Broken or Missing.
+- **Smaller choices shown in the pictures and approved with them.** Keys are counted as Door keys, Key cards, Mailbox keys and Other (with a note); remotes stay inventory items. Each place has a line "The room itself" with its items under it. At move-out the form warns when fewer keys come back than were given. A move-out line worse than at move-in shows "New since move-in"; only such a line can be ticked "Tenant caused", and then "Caused by a pet" (the V1 finding's pet mark).
+- **How the build reads the rest** (technical, Claude). The number is the app's document number `JIyy000n` (JI260005), not "JI-0005" as drawn. One Draft and one Done inspection of each kind per Lease. Every change saves at once; any change after a signature clears both signatures, so the tenant always signs what is on the screen. The tenant signs first. Finishing needs every line marked, a note on each problem, the four key counts and each meter number. A Done inspection never changes; a Manager or the Owner replaces it with a new one that starts from its marks, keys, meter numbers and photos (never its signatures), with a reason; when the new one is finished the old one shows Replaced, and at move-out it replaces the V1 move-out inspection too. When the Lease's Final Settlement is closed, a move-out inspection cannot be replaced (as the V1 rule). Photos: JPG, PNG or WEBP, at most 10 MB, at most 5 per line, kept in the folder `APP_INSPECTION_FILES_DIRECTORY`.
+- **Rights.** `joint_inspections.record` (Staff, Manager and Owner; given to the existing roles by the migration) starts, marks, signs and finishes. `joint_inspections.replace` (Manager and Owner) starts a replacement. Reading needs `units.read`.
+- **Kept.** The V1 move-out inspection, its findings and charges, and the Final Settlement. Unit Checks during a Lease stay Problem reports (DL-201 (A), (B) are not built).
+- **Database:** migration `20270805_423` (tables `joint_inspections`, `joint_inspection_lines`, `joint_inspection_meters`, `joint_inspection_files`; Problem report source `JOINT_INSPECTION`; number rule `JOINT_INSPECTION`), forward-only, no data changed or deleted. **API:** `GET/POST /api/v1/properties/{id}/joint-inspections`, `GET .../joint-inspections/{id}`, `POST .../{id}/save`, `POST .../{id}/files?role=`, `POST .../{id}/finish` (If-Match), `GET .../joint-inspection-files/{file}`, `POST .../joint-inspection-files/{file}/remove`. **Screen:** Property › Inspections lists the Joint Inspections and opens the tablet form ("#/inspections/ji:<id>"); the Lease page and the Move-out page have a Joint Inspection card.
+- **Open.** A native Khmer check of the new screen words. The owner's own paper forms per Unit type (DL-201 (E)).
+- **Links:** DL-115, DL-132, DL-201.
 - **Decision date:** 2026-11-16.
+
+## DL-244 — The Joint Inspection PDF copy by the Tenant bot, and the Unit page list
+
+- **Type:** `OWNER DECISION` (answer 6 of DL-243, and "what is your recommendation?" answered with this step on 17 Nov 2026) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **The copy.** When a Joint Inspection is Done, the app makes a PDF of it: the number, kind, date, tenant, Unit and Lease; each place and item with its result and note (at move-out, the move-in result when it differs); the keys; the meter numbers; and the two signatures. The photos are not in the PDF, so the file stays small for Telegram; the PDF says "Ask the office for the photos". A replaced inspection says which one replaces it.
+- **By the Tenant bot.** The pull job queues the copy once for each person linked to the inspection's Lease (a link not ended), in the language the person chose (Khmer when none), for inspections Done in the last 3 days. A person who links more than one day after the inspection does not get it. The send job makes the PDF and sends it as a document with a short caption. When the signature files cannot be read (the folder `APP_INSPECTION_FILES_DIRECTORY` is not set), the message is marked failed and is not sent without signatures. A queued copy is never changed or deleted.
+- **Print.** "Print or save PDF" on a Done inspection opens the same PDF (`GET /api/v1/properties/{id}/joint-inspections/{id}/pdf`, right `units.read`); a Draft has no copy.
+- **Unit page.** The Unit page lists the Unit's Joint Inspections, newest first (5 shown, then a link to Property › Inspections).
+- **Database:** migration `20270807_424` (table `telegram_joint_inspection_notices`, append-only; functions `telegram_joint_inspections_queue` and `telegram_joint_inspection_for_outbox`, right `telegram.operate`), forward-only, no data changed or deleted.
+- **Open.** A native Khmer check of the caption and the PDF words.
+- **Links:** DL-201, DL-243.
+- **Decision date:** 2026-11-17.
+
+## DL-245 — Reverse a payment from its Receipt, in one step
+
+- **Type:** `OWNER DECISION` (one step, all or nothing) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** The full test of 17 Nov 2026 (`docs/ui-audit/07_FULL_TEST_RESULTS.md`, finding 3): a payment could be reversed only in the old forms, with internal reference codes and three separate commands. The owner approved the preview ("Reverse payment" on the Receipt) and chose the recommended single server command on 17 Nov 2026.
+- **The rule.**
+  - The Receipt page shows "Reverse payment" to a person who holds `payments.reverse`, `payments.allocations.reverse` and `credits.reverse` (Managers and the Owner). Staff never see it; the server refuses them too.
+  - The window lists what the reversal undoes (each Invoice owed again, the Customer Credit taken back, the payment) and asks for a reason.
+  - `POST /api/v1/payments/{payment_id}/full-reversal` (body `reason`, `expected_status: "RECEIVED"`, header `Idempotency-Key`) runs, inside one database transaction, the existing commands `app.reverse_payment_allocation_command` for each active Allocation, `app.reverse_customer_credit` for each unused Credit, then `app.reverse_payment_command`. If one fails, nothing is written.
+  - Each inner command gets a key derived from the request's key, so the same request sent again reverses once.
+  - A payment that also paid a deposit, whose Credit was already used, or that was refunded is refused with `PAYMENT_REVERSAL_BLOCKED` before anything is written. Those are undone first on their own screens.
+  - The Customer page marks a reversed payment's Receipt "Reversed".
+- **Not changed.** The three separate commands and the old forms stay. No database migration.
+- **Open.** A native Khmer check of the new words.
+- **Links:** UI-073, UI-106, BR-PAY-*.
+- **Decision date:** 2026-11-17.
+
+## DL-246 — Needs check and Home say when the books were last updated
+
+- **Type:** `OWNER DECISION` (fix 1 of the full test, approved 17 Nov 2026) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** The full test of 17 Nov 2026 (`docs/ui-audit/07_FULL_TEST_RESULTS.md`, finding 1): the test app did not run the billing worker, so no Payment or Invoice reached the books, while Books › Needs check said "Nothing to check. Every money record is in the ledger." and Home showed Cash & bank $470.00 against $7,176.14 received. The owner approved the preview and the plan on 17 Nov 2026.
+- **The rule.**
+  - Each posting pass of the billing worker records when it finished, with how many records it posted and how many wait in Needs check: `app.gl_posting_status`, one row per Property, replaced by each pass (`app.gl_record_posting_pass`, money login). Migration `20270808_431`, forward-only; it adds a table and a function and changes no data.
+  - `GET /api/v1/properties/{id}/ledger/needs-check` returns `meta.last_pass` (`at`, `posted`, `needs_check`, `stale`, or null when no pass has run) and `meta.max_age_minutes`.
+  - A pass is stale after `APP_LEDGER_POSTING_MAX_AGE_MINUTES` (default 1560 minutes, a day and two hours; the test app sets 10).
+  - Needs check says "Books updated {time}" or, when stale or never, a warning that newer money is not in the books yet. "Every money record is in the ledger" is no longer said. Home's Financial summary shows "Books updated {time}" and the same warning.
+  - The test app starts the billing worker (`scripts/local/billing-worker.sh`, every 60 seconds).
+- **Not changed.** How records are posted; the Needs check list.
+- **Office server.** `config/deployment/host/prm-billing-worker.service` and `.timer` run the worker every 5 minutes as `prm-ops` with `/etc/prm/billing-worker.env` (owner: add it now, as a separate change). Steps in `docs/V1_059_OPERATIONS_RUNBOOK.md`.
+- **Open.** The worker also reads the booking sites' calendars over HTTPS, which the office server's outbound allowed list (Telegram only) blocks; billing and posting do not depend on it. A native Khmer check of the new words.
+- **Links:** DL-245, UI-073.
+- **Decision date:** 2026-11-17.
+
+## DL-247 — Same day, no Utility charge: a hand-back on the Lease's first day needs no final Utility Invoice
+
+- **Type:** `OWNER DECISION` (the rule) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** The full test of 17 Nov 2026 (`docs/ui-audit/07_FULL_TEST_RESULTS.md`, finding 2): a Lease signed, moved into, terminated and handed back on its Start Date could not finish step 3 of the move-out. The final Utility Invoice command refused with UTILITY_START_READING_MISSING (a Utility period starts the day after its start reading, so there is no day to bill), and the Final Settlement preview kept FINAL_UTILITY_NOT_ISSUED. The owner chose "same day, no Utility charge" (no minimum charge) on 17 Nov 2026.
+- **The rule.** When the hand-back day is on or before the Lease Start Date, there are no final readings and no final Utility Invoice. The Final Settlement does not wait for them, as for a Unit with no Meter (migration 238). Home's "Refund due by" to-do counts such a Lease as billed. Utility periods of the Lease with consumption on no Invoice still block (UTILITY_PERIOD_NOT_BILLED, unchanged).
+- **Built.** Migration `20270809_432` patches `app.final_settlement_preview` and `app.home_page` in place (forward-only, no data changed). The move-out page marks step 3 Done with "Moved in and handed back on {day}: there is no day of electricity or water to bill …" and offers no button.
+- **Not changed.** The final Utility Invoice command; the Rent rules of the hand-back month.
+- **Open.** A native Khmer check of the new words.
+- **Links:** DL-245, DL-246, V1-058 R7b-7 (migration 238).
+- **Decision date:** 2026-11-17.
+
+## DL-248 — The frontend audit blocks on the shipped packages; development tool findings are reported
+
+- **Type:** `OWNER DECISION`.
+- **Source.** On 18 Nov 2026 GitHub published GHSA-fc5q-39xc-vjpf (`picomatch`, high, ReDoS through repeated extglobs) with every version listed as affected and no fixed release. `picomatch` reaches the frontend only through development tools: `vite`, `vitest`, and `typescript-eslint` → `fast-glob` → `micromatch`. `npm audit --omit=dev` finds 0 vulnerabilities. `make frontend-audit` failed on it, and CI's "stop the other jobs" step then cancelled every job of every pull request (pull request 55). The owner chose option 2 of three (wait; audit the shipped packages strictly and report the tools; ignore the one advisory).
+- **The rule.** `make frontend-audit` runs `npm audit --audit-level=moderate --omit=dev`, which fails the build on any moderate or higher finding in the packages the app ships. It then runs the full audit; its findings are printed in the CI log but do not fail the build. The same kind of dev-only risk was accepted once before (DL-067, `braces`).
+- **Follow-up.** When `picomatch` publishes a fixed release, update the lock file (owner's rule of DL-067: only if it changes `package-lock.json` alone) and consider making the full audit blocking again.
+- **Decision date:** 2026-11-18.
+
+## DL-250 — Buildings: the one business can hold more than one building
+
+- **Type:** `OWNER DECISION` (the rules) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** Thread "Add more properties and parking rental", 18 and 19 Nov 2026. The owner has no second building yet but wants the app able to add one later in Settings, with no new code. A new building is the same business as CHETANA, with its own address. Parking stays its own app (`kompheak7711/parking-management`). The owner agreed the PRD, the users and steps, the mock-up and the technical plan, and all three recommendations: the books are not split by building; every building uses the same Lease text with the address of the Unit's building (the lawyer checks the address line); no building name is needed now.
+- **The rules.**
+  - Buildings sit under the one Property; the Property singleton lock stays. Building 1 is made from the Business name and address and takes short stays.
+  - Every Unit is in one building. A Unit number is unique in all buildings.
+  - Reports show each building and all buildings together (step 4). Building names and the Building switch show only when there are two or more buildings (steps 2 and 3).
+  - Each building has a "Takes short stays" switch; a new building starts with it off (step 5 adds the guard).
+  - A building with Units cannot be removed.
+- **Claude's decision (stricter than the PRD).** A Unit can move to another building only while it has had no Lease, Reservation or short-stay booking. Money is counted by the building of each Unit, so moving a Unit with history would move past months' money in reports. A Unit added in the wrong building by mistake can still be moved at once.
+- **Built (step 1).** Migration `20270810_433` (forward-only): table `app.buildings`, `units.building_id` (NOT NULL), building 1 for the Property, the create, update, remove and move functions with audit rows. Routes `GET`/`POST /properties/{id}/buildings`, `PATCH /buildings/{id}`, `POST /buildings/{id}/remove`, `POST /units/{id}/building` (API-029a). No screen yet.
+- **Built (step 2).** Settings › Unit setup has Buildings as its first list: name in English and Khmer, address, description, Takes short stays, the Unit count, Add, Edit, and Remove for an empty building when there are two or more. New Unit shows a Building box only with two or more buildings; a building other than the first is set right after the Unit is saved (reason "Building chosen on New Unit"), before For rent and the Rent terms. The Unit page shows the building only with two or more buildings, with Change building (reason required) for a Unit with no Lease, Reservation or booking. Choosing a building needs Settings access. Every Unit answer now carries `building_id`.
+- **Built (step 3).** One Building switch at the top of the side menu (Claude's design choice, mock-up board 2), shown only with two or more buildings: All buildings, or one building. The choice is kept on the device; a building that is gone falls back to All. The Units, Leases, Invoices, Utilities (readings and meters) and Move-outs lists show only the chosen building's records, filtered in the app by each record's Unit (an Invoice follows its Lease's Unit, else the Customer's newest signed Lease; a record with no known Unit shows under every building). With All buildings the Units list has a Building column, and New Unit starts on the chosen building. With one building nothing more is read and every screen is as before. Payments moved to step 4 with Home and Reports, because its totals are worked out on the server.
+- **Built (step 4).** The Reports follow the Building switch: with one building chosen, the four Totals reports, the nine registers and the report files show only that building's Units (the same way a floor does; money with no Unit counts only under All buildings). The Unit and floor choices list that building's, the scope names the building, and a file's Scope line names it. With All buildings every report is as before.
+- **Claude's decision (step 4): Home and Payments stay whole-business.** Their figures are worked out on the server for the whole business, and the owner's rule is that the books are not split by building. Splitting them would need new money rules (for example, which building a payment with no Unit belongs to). So Home and Payments keep counting all buildings, and while one building is chosen they show the note "These figures are for all buildings. Reports show one building." The money of one building is in Reports (Total Payment, Payments and allocations, Invoice register). This can be changed later if the owner wants Home by building.
+- **Built (step 5).** Migration `20270811_434` (forward-only). A short-stay booking or quote cannot be made for, or moved to, a Unit whose building has Takes short stays off (refused with "This building does not take short stays"; the New booking form says to turn it on in Settings or choose another Unit). A booking made before stays and can be checked in, paid, extended or cancelled. The short-stay Calendar leaves out such Units unless they still have a booking on the shown nights. With two or more buildings, the Invoice (screen and the PDF sent on Telegram) and the Receipt show the Unit's building name (and Khmer name on screen) and address under "CHETANA Residence"; with one building every paper is as before. Other Telegram texts keep the business name, because it is one business. The Lease print waits for the lawyer's text (it will use the address of the Unit's building).
+- **All five steps are built.** Parking can later be added under a building (nothing here blocks it).
+- **Links:** DB-PROP-002, DB-UNIT-001, API-029a.
+- **Decision date:** 2026-11-19.
+
+
+## DL-253 — Parking: parking spaces are Units of this app, rented two ways
+
+- **Type:** `OWNER DECISION` (the rules) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape).
+- **Source.** Thread "Move parking into the rental app", 19 and 20 Nov 2026. The owner moved parking into this app (the old parking app `kompheak7711/parking-management` was never used and is now only a source to copy from). The owner agreed the plan (idea, PRD, users and steps, mock-up, technical plan) on 20 Nov 2026 and answered questions Q1 to Q17.
+- **The owner's rules.**
+  - 95 car spaces (P01 to P95) and one shared Motorbike area with at least 20 places (no spot numbers). 7 tuk-tuk and food cart spaces are rented today.
+  - Room tenants pay for every kind of parking; short-stay guests park free in a few spaces kept for them.
+  - A room tenant's parking is billed on the same Rent Invoice (DL-097). A customer with no room signs a Parking agreement: a Lease on the space, month to month.
+  - Each Parking Type has a default price in Settings and each space may have its own price; the same is wanted for Unit Types (built in step 2).
+  - One month's Security Deposit for new customers; a customer from before the app may start with none, only by a Manager or the Owner, with the reason "Customer from before the app".
+  - The room rules on late payment stay (notices on day 10, 20 and 25, letter on day 30, the 10% late-payment Invoice). No pets, no cleaning, no meters on parking.
+  - A customer who tells the front desk before the 25th stops at the end of that month; the owner may end an agreement with a 30-day letter.
+  - Parking money gets its own General Ledger income account "Parking". The Parking agreement paper is checked by the owner's lawyer. No access cards or stickers yet (an optional sticker number is kept).
+- **Claude's technical choices.** A parking space is a row of `units` with `unit_kind = 'PARKING'`, under a building, with a Parking Type from a new Settings list and a number of places (`parking_capacity`). Both ways of renting write one table, `parking_space_holds`, so a space is never held by more vehicles on one day than its places. Vehicles (`vehicles`) are copied from the old parking app: plate as typed, matched without spaces, dashes, dots and case, never deleted. Each vehicle type fits fixed Parking Types (Car: Covered or Uncovered; Motorbike: Motorbike; Tuk-tuk and food cart: Tuk-Tuk/Food Cart).
+- **Built (step 1).** Migration `20270812_437` (forward-only): `units.unit_kind`, `units.parking_capacity`, `units.kept_for_short_stay_guests`, the Parking Types list with its four types in English and Khmer, `vehicles` with `app.create_vehicle` and `app.update_vehicle` (audited for the Customer's History), `parking_space_holds` with its checks, the append-only `parking_vehicle_changes`, `service_types.needs_parking_space`, and the guards that refuse a parking space for a short stay, Reservation, Joint Inspection, meter, cleaning rate, cleaning task, booking-site calendar, pet or short-stay Lease offer. No screen yet.
+- **Built (step 2).** Migration `20270813_438` (forward-only). Each Unit Type and Parking Type may have a price a month (`unit_setup_items.default_monthly_rent_usd_cents`), set in Settings › Unit setup with Price (Settings access). A Unit or space may use its type price (`units.rent_from_type`) and then moves with it when the price changes; with the price cleared, those Units keep their last price as their own. Existing Leases never change. The Unit page's Rent and Services has "Use the Unit Type price". Settings › Unit setup has a Parking Types tab. Property › Parking lists the spaces (Parking Type, area, places used, price, who holds each today) with count cards (Free, In use, Kept for short-stay guests) and a type filter; New space and Edit space need Units manage access. A space with no own price and no type price is refused ("This Parking Type has no price yet"). Parking spaces are left out of the Units list. Routes in API-029b.
+- **Built (step 3a).** Migration `20270814_439` (forward-only): `app.customer_vehicles`. The Customer page has a Vehicles card: each vehicle (type, plate, colour, brand and model, sticker number) with the space it holds today, Add vehicle and Edit vehicle (Customers manage access; a deactivated Customer takes no new vehicle). A vehicle that holds a space today cannot change to a type that does not fit it. Routes in API-029c.
+- **Owner decision (20 Nov 2026, decision card).** A room tenant pays the price of the space picked (its Parking Type price or its own price) on the Rent Invoice, kept from the day the space is picked; until a space is picked, the parking Service is billed at its Settings rate.
+- **Built (step 3b).** Migration `20270815_440` (forward-only): the hold keeps the space's price; the Rent Invoice, its issue checks and the signing preview use it. The Lease page has a Parking card: each parking Service with its space, vehicle and fixed price, or Pick space (Leases draft access; drafted or signed Lease). Routes in API-029d.
+- **Owner decision (20 Nov 2026, decision card "Pick a space before signing").** A room Lease with parking cannot be signed until each parking Service on it has a space picked. Sign Lease refuses with SIGNING_PARKING_SPACE_MISSING and saves nothing.
+- **Still to build.** Step 4: the Parking agreement (DL-254), Change vehicle, move-out and the agreement paper. Step 5: Home tile, Reports, the Parking ledger account and the bots.
+- **Links:** DB-UNIT-001, DB-PARK-001.
+- **Decision date:** 2026-11-20.
+
+## DL-254 — Parking agreements hold their space with a vehicle (parking step 4a)
+
+- **Type:** `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30: non-money questions are Claude's).
+- **Source.** Thread "Move parking into the rental app", 20 Nov 2026, building the owner's DL-253 rules.
+- **Decision.** A Parking agreement is a Lease on the parking space. It moves in a vehicle, not people: no Occupancy is made on a parking space. The space holds (`app.parking_space_holds`) decide how many agreements a space takes on a day, so the Lease rule "one signed Lease per Unit at a time" leaves out Leases on a parking space (`leases.on_parking_space`). The shared Motorbike area then takes as many agreements as it has places, and a numbered space still takes one.
+- **How staff use it.** On a drafted Parking agreement staff pick the vehicle that parks there; picking again replaces the earlier pick. Sign Lease refuses the agreement until a vehicle is picked for its dates.
+- **Built (step 4a).** Migration `20270816_441` (forward-only): `leases.on_parking_space`, the changed `leases_signed_period_exclusive`, `app.unit_lease_held`, the Occupancy refusal, `app.hold_parking_agreement_space` and the `app.sign_lease` check (HINT `AGREEMENT_VEHICLE_NOT_PICKED`).
+- **Month to month (owner answer Q6).** A Parking agreement may have no end date. The Lease keeps the End Date 31 Dec 2099 so every Lease rule still has a date; `leases.month_to_month` says so and the screens show "Month to month".
+- **Built (step 4b).** Migration `20270817_442` (forward-only): `leases.month_to_month` and the agreement fields of `app.lease_parking`. The Parking page offers New Parking agreement on each space not kept for guests (Leases draft access); the New Lease form for a space has Month to month (ticked first) and leaves out occupants, pets, meters and Services. The Lease page shows the Parking agreement card with the space, its dates and Pick vehicle / Change vehicle on the draft. Routes in API-029d.
+- **Still to build.** Step 4c (DL-255): Change vehicle on a signed agreement, ending an agreement (DL-253 Q15, Q16) and the no-deposit rule for customers from before the app (Q17). Step 4d: the agreement paper.
+- **Links:** DL-253, DB-PARK-001.
+- **Decision date:** 2026-11-20.
+
+## DL-255 — Change vehicle, and a space hold ends with its Lease (parking step 4c)
+
+- **Type:** `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30: non-money questions are Claude's).
+- **Source.** Thread "Move parking into the rental app", 20 Nov 2026, building the owner's DL-253 rules.
+- **Decision.** On a signed Lease staff may change the vehicle that parks in a held space, from a day and with a reason. The space and its price stay the same. Each change is kept (`app.parking_vehicle_changes`, append-only) and audited as `parking.vehicle_changed`. On a draft staff simply pick again.
+- **A space hold ends with its Lease.** When a Lease is terminated, its space holds end on its last day (a hold that would only start after that day is voided). When a Lease draft is cancelled, its holds are voided. The space is then free for the next vehicle. This covers both a room Lease with a parking Service and a Parking agreement. Holds left open by Leases ended before this step are ended the same way.
+- **Built.** Migration `20270818_443` (forward-only): trigger `leases_end_parking_holds` with `app.end_lease_parking_holds()`, and `app.change_parking_vehicle` (HINTs `LEASE_CLOSED`, `CHANGE_DATE`, `CHANGE_REASON`, `VEHICLE_SAME`). Route `POST /leases/{lease_id}/parking-holds/{hold_id}/vehicle-changes` (API-029d). The Parking agreement card on a signed Lease shows Change vehicle.
+- **Still to build.** Ending a month-to-month agreement by notice (DL-253 Q15, Q16) waits for the owner's answer on the Deposit; then the no-deposit rule for customers from before the app (Q17) and the agreement paper (step 4d).
+- **Links:** DL-253, DL-254, DB-PARK-001.
+- **Decision date:** 2026-11-20.
+
+## DL-256 — Parking on Home and on its own ledger line (parking step 5a)
+
+- **Type:** `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30: non-money questions are Claude's). The owner agreed that parking money shows on its own line in reports and in the General Ledger (parking plan, phase 2, 20 Nov 2026).
+- **Home.** "Vacant Units" counts rooms only; a parking space is not a room. A new card "Parking taken" shows the vehicle places held today of all the places staff rent out (for example 18 of 24), with the places free, and opens the Parking page. The Motorbike area counts each of its places. Spaces kept for short-stay guests are left out. With no parking spaces there is no card.
+- **Ledger.** A new income account 4110 "Parking". The Rent of a Parking agreement and the parking Service of a room Lease post to 4110 instead of 4010 Rent and 4020 Services. Rent paid before its month still waits in 2050 until the month starts, then moves to 4110. Records already posted stay as they are.
+- **Built.** Migration `20270819_444` (forward-only): `app.home_page` card `parking_taken`, `app.gl_line_is_parking`, `app.gl_parking_rent_account`, account 4110 in the chart template and every chart already started, and the changed `app.gl_app_record_events`.
+- **Step 5b (DL-257).** Reports and the Tenant bot.
+- **Links:** DL-253, DL-255, DB-PARK-001.
+- **Decision date:** 2026-11-21.
+
+## DL-257 — Parking in Reports, and the Tenant bot for Parking customers (parking step 5b)
+
+- **Type:** `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30). The owner agreed that parking money shows on its own line in reports (parking plan, phase 2, 20 Nov 2026).
+- **Total Income.** Parking money is a part of its own, "Parking": the Rent of a Parking agreement and the parking Service of a room Lease. It no longer counts with Monthly Rent and Services. A missed amount keeps its line's kind.
+- **Unit occupancy.** A parking space is not a room, so it is left out, as on Home. How many vehicle places are taken shows on Home ("Parking taken", DL-256) and on the Parking page.
+- **Tenant bot.** A Parking agreement is a Lease on its space, so its customer links to the Tenant bot like a room tenant (the space number and their name or phone) and gets Invoices, Receipts and notices. No change was needed; a test keeps it so. Staff already report parking problems in the Staff bot (area "Parking").
+- **Built.** Migration `20270820_445` (forward-only): `app.report_income_facts` kind `PARKING_CHARGES` and `app.report_unit_occupancy` without parking spaces. The Total Income chart has the part Parking.
+- **Links:** DL-253, DL-256, DB-PARK-001.
+- **Decision date:** 2026-11-21.
+
+## DL-258 — End a month-to-month Parking agreement by notice (parking step 5c)
+
+- **Type:** `OWNER DECISION` for the rules (parking plan Q15 and Q16, agreed 20 Nov 2026; deposit card 21 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rules.** The customer tells before the 25th of a month: the agreement ends on the last day of that month; told on the 25th or later, on the last day of the next month (Q15). The owner ends it with a letter: it ends 30 days after the letter is given (Q16). The agreement then ends on its own End Date, so it is not an early ending: the Security Deposit goes back, less money owed, in the Final Settlement (owner, 21 Nov 2026; BR-LEASE-021 keeps the deposit only for an early ending).
+- **End agreement.** On a signed month-to-month Parking agreement a Manager or the Owner (`leases.terminate`) records who gave notice, the day and a note. The End Date moves from 31 Dec 2099 to the last day, and the space is free after it. Claude's choices (no money rule changes): a month already billed on an issued Invoice is never cut, so the last day is at least the end of that month; a draft Invoice for a day after the last day must be deleted first; the day told is from the Start Date to today; an agreement ends this way once.
+- **Close agreement.** On or after the End Date the Parking card shows Close agreement: it ends the Lease on its End Date as signed (basis `SIGNED_LEASE_OTHER`, BR-LEASE-023), as Record hand-back does for a room. A Parking agreement has no Occupancy, so the Move-out page skips the hand-back and final readings and goes to the Final Settlement, which the card opens.
+- **Built.** Migration `20270821_446` (forward-only): `app.parking_agreement_endings`, `app.parking_agreement_end_day`, `app.end_parking_agreement`, the changed `app.protect_lease_history` and `app.lease_parking`. Route `POST /leases/{lease_id}/agreement-ending` (API-029d). The Parking agreement card shows End agreement, "Ends on …", Close agreement and Open the Final Settlement.
+- **Still open.** Q17 (start without a deposit for customers from before the app) and the agreement paper (waits for the lawyer's text).
+- **Links:** DL-253, DL-254, DL-255, DB-PARK-001, BR-LEASE-021, BR-LEASE-023.
+- **Decision date:** 2026-11-21.
+
+## DL-259 — A parking customer from before the app starts with no deposit (parking step 5d)
+
+- **Type:** `OWNER DECISION` for the rule (parking plan Q5 and Q17, agreed 20 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** A new parking customer pays a Security Deposit of one month. A customer who parked before the app paid none, so a Manager or the Owner may start that customer's Parking agreement with no deposit, with the reason "Customer from before the app".
+- **No deposit.** On a drafted Parking agreement (not a room Lease, not a renewal, not a draft from a Booking or one that already holds a deposit) a Manager or the Owner (`deposits.manage`) presses No deposit on the Parking card. The record is append-only and audited (`lease.no_deposit_start`). Sign Lease then shows "No Security Deposit: customer from before the app" at $0.00, and the customer pays only the Initial Rent Invoice. The draft's typed deposit amount is not used.
+- **Built.** Migration `20270822_447` (forward-only): `app.lease_no_deposit_starts`, `app.lease_no_deposit_start`, `app.start_lease_without_deposit`, the changed `app.sign_lease_with_payment`. Route `POST /leases/{lease_id}/no-deposit-start` (API-029d); the signing preview adds `no_deposit_start`.
+- **Still open.** The agreement paper (waits for the lawyer's text).
+- **Links:** DL-254, DL-258, DB-PARK-001, API-029d.
+- **Decision date:** 2026-11-21.
+
+## DL-261 — AI Manager: the Owner's private, read-only AI bot (step 1, settings and saved messages)
+
+- **Type:** `OWNER DECISION` for the feature (AI staff thread, phases 1 to 5 agreed 21 and 22 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The business gets 4 AI staff, built one at a time: AI Manager, Tenant helper, Front desk, Accountant. The AI Manager is a private Telegram bot for the Owner only. It reads the app and answers questions, sends a morning report at 07:30 every day and warns about an urgent problem report, a payment of $500.00 or more and a missed caretaker patrol. No warnings 22:00 to 06:00 except urgent problems. It never creates, changes, approves or pays anything, never guesses a number, and every message is saved for the Owner to read. AI cost limit $20.00 a month (warn at 80%); the morning report and warnings are made by the app without AI, so they still come at the limit. Model: Claude Opus 5.5 through the Claude API, paid by the API credit of the Owner's Claude Max plan. Later (owner 22 Nov): the AI Manager may suggest tasks for the other AI staff, which the Owner approves one by one; no AI staff member gives orders to another.
+- **Built (step 1).** Migration `20270823_449` (forward-only): `app.ai_manager_settings`, `app.set_ai_manager_settings`, `app.ai_manager_messages` (append-only, cost in micro-dollars), `app.record_ai_manager_message`, `app.ai_manager_history`, `app.ai_manager_month_cost`. See DB-AI-001.
+- **Technical choices.** Instead of a separate read-only database login, the AI may only call fixed read functions (step 2) inside a read-only transaction; this needs no new secret on the office computer. The Owner-only right `ai_manager.manage` and the screens come in step 3, the fourth relay bot in step 4.
+- **Plan and mock-up.** PRD and plan: https://claude.ai/artifact/1LHmXyv3SRym1FTtZEUGkH; mock-up: https://claude.ai/artifact/LVsMEau8zbAge6sD1KT5B8.
+- **Links:** DL-210, DL-219, DB-AI-001.
+
+## DL-267 — Quiet motion and a button press state (UI upgrade)
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: the approved plan "quiet motion and a button press state, CSS only, no new package").
+- **Why.** The app had almost no motion (only the side menu slide and the loading shimmer). No stylesheet had a `:active` rule and the token `--primary-pressed` was never used, so on a phone or iPad a tap gave no feedback.
+- **Press state.** A pressed button changes colour only, never size: a plain button takes `--btn-hover`, the green button `--primary-pressed`, the Reject (danger) button a slightly deeper red ground (`--danger-pressed`, 10% of `--err` over `--err-bg`, so the red words keep 4.5:1 in light and dark). Not for a disabled button, a locked Manager-only button or a text-link button. It works with reduced motion too.
+- **Motion.** Button hover fades in 120 ms. A dialog's dimmed back fades in and the dialog fades in and rises 8 px in 180 ms; a form drawer slides in from the right in 200 ms; closing stays instant. A Home card or Reports card that is a link gets a soft shadow and lifts 1 px on hover with a mouse (120 ms), and a pressed tint on a touch screen. A message that appears after an action or a load fades in (160 ms, opacity only). The row menu fades in (100 ms). A table row gets a hover tint with a mouse.
+- **Which messages move.** A notice is an action message when it is a live region (`role="status"` or `role="alert"`). Fixed page text has `role="note"` or no role and does not move. A "could not load" notice is a live region too, so it also fades in once.
+- **Limits.** Every transition and animation sits in `prefers-reduced-motion: no-preference`. No fade on a page or tab change, no count-up of numbers or money, no scaling or zooming, no JavaScript animation, no new package. Nothing blocks a tap, a click or Escape while it runs, and all of it ends long before the screen check's 600 ms wait. No colour, font, width or layout changes.
+- **Built.** `frontend/src/shell/motion.css`, imported last in `frontend/src/main.tsx` so it loads after `shell/screens.css`.
+- **Links:** DL-074, UI-101.
+- **Decision date:** 2026-11-22.
+
+## DL-262 — AI Manager step 2: the 8 read-only questions
+
+- **Type:** `OWNER DECISION` for the 8 questions and what they never show (AI staff thread, phase 5 agreed 21 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The AI Manager answers only from 8 fixed questions: unpaid Rent, free Units, money received, Leases ending, open problems, staff reports, today's moves and parking. The AI never writes SQL. The answers never show phone numbers, ID card photos or numbers, bank account numbers, notes, passwords or keys. A new kind of question later is a new question added in code.
+- **Built (step 2).** `backend/src/property_rental/ai_manager_tools.py` (the questions, their inputs as JSON Schema for the Claude API, one read-only transaction per question) and migration `20270824_450` (`app.ai_manager_tool_scope`, `app.ai_manager_tool_staff_day`). See DB-AI-002.
+- **Technical choices.** Each question first checks in the database that the reader is an active person and the Property is theirs (the same check as the reports); the Owner-only right is checked by the caller in step 5. A wrong input (an unknown building, a day not as YYYY-MM-DD, a range too long) is told back to the AI so it can ask again. At most 50 rows are shown, with the full count. "Free" Units are VACANT or CLEANING today; with `within_days`, a Unit whose Lease ends in that time is free the day after, unless a later Lease or an active Reservation holds it. "Unpaid Rent" is a Rent Invoice still owed after its Due Date (optionally also not yet due). Open problems leave out DONE, CLOSED, NOT_ACCEPTED and JOINED.
+- **Links:** DL-261, DB-AI-001, DB-AI-002.
+- **Decision date:** 2026-11-22.
+
+## DL-263 — AI Manager step 3: the Owner's settings card and history page
+
+- **Type:** `OWNER DECISION` for who sees it and what the card holds (AI staff thread, phases 3 and 4 agreed 21 Nov 2026: the AI Manager is for the Owner only), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** Only the Owner sees and changes the AI Manager. A new right `ai_manager.manage` (permission AI_MANAGER, group ADMIN) is given to the Owner bundle only; the Manager bundle never has it, and staff never have it. The card holds: on or off, the Owner's Telegram account number, the morning report time, the big payment warning amount, quiet hours and the monthly AI cost limit, with the month's cost so far. Every change needs a reason. The "AI Manager history" page shows every message to and from the bot, newest first, read only.
+- **Built (step 3).** Migration `20270825_451` (the right, the permission, the seed function's Manager exclusion list, and the right added to existing Owner bundles with a version bump and an audit row). `backend/src/property_rental/ai_manager_api.py`: `GET` and `PUT /properties/{id}/ai-manager` (ETag and `If-Match`, 412 when someone saved first, CSRF on the change) and `GET /properties/{id}/ai-manager/history` (pages of up to 200, `before` a time with its zone). Frontend: Settings tab "AI Manager" (`frontend/src/aimanager/AiManagerCard.tsx`) and the page "AI Manager history" under Administration (`frontend/src/aimanager/AiManagerHistoryPage.tsx`). See DB-AI-003.
+- **Technical choices.** The monthly cost is kept in micro-dollars and shown rounded up to the cent, so the card never shows less than was spent. Turning it on needs the Telegram account number. The cost limit is from $0 to $1,000.00 a month; the big payment amount from $0.01 to $1,000,000.00. A question shows its AI answer beside it; the app's own messages (morning report, warnings) say "Sent by the app". All Khmer words on the card and page are new and need the native check.
+- **Links:** DL-261, DL-262, DB-AI-001, DB-AI-003.
+- **Decision date:** 2026-11-22.
+
+## DL-264 — AI Manager step 4: the fourth bot in the relay
+
+- **Type:** `OWNER DECISION` for what the bot says and how often the app collects it (AI staff thread, phase 5 agreed 21 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The AI Manager is a fourth bot, MANAGER, on the same Cloudflare relay. It answers every message at once (DL-219): "Checking the app..." to the Owner, "This bot is private." to anyone else, and on `/start` the person's own Telegram account number. The office app collects its messages every 10 seconds; the other bots stay at 150 seconds.
+- **Built (step 4).** Relay: `relay/src/manager.ts`, the MANAGER bot code and secrets, `GET /office/items?bot=manager` (and the plain pull leaves Manager items out), `PUT /office/access/manager` (the Owner alone, role OWNER). Office: `backend/src/property_rental/ai_manager_bot.py`, run by the pull job on every run; the relay client's `pull(bot="MANAGER")`; the MANAGER bot is optional in the operations file until the Owner makes it; the Mac setup asks for its token.
+- **Technical choices.** The Manager bot stays out of the shared Telegram tables: its messages are saved only in the Owner-only AI Manager history (DB-AI-001), with the relay item id as the message id, so an item collected twice is saved once. A text from the Owner's account while the AI Manager is on is a QUESTION; any other account's message is BLOCKED and only its account number is kept, never its words; `/start` and messages with no text are not saved. An item that cannot be opened or saved is not confirmed, so the relay keeps it for the next run. The relay hears the Owner's account only while the AI Manager is on, and only when it changes. A failure in this part is logged and never stops the other bots' work.
+- **Links:** DL-219, DL-261, DL-263, DB-AI-001.
+- **Decision date:** 2026-11-22.
+
+## DL-265 — AI Manager step 5: the AI answers and the app sends
+
+- **Type:** `OWNER DECISION` for the AI model, how it is paid and the monthly cost limit (AI staff thread, 21 to 22 Nov 2026: Claude Opus 5.5 through the Claude API, paid with the Max plan's API credit, $20.00 a month by default), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** Each Owner's question gets one reply. The AI only reads the app through the 8 fixed read-only questions (DL-262), run as the app account the bot jobs use, which must hold the Owner-only right `ai_manager.manage` (DL-263). It never changes anything. When the month's AI cost has reached the limit, the Owner gets a LIMIT message instead of an answer. Any failure (no key, a refused key, the Claude API busy, the AI declining) becomes a short NOTICE to the Owner, never silence.
+- **Built (step 5).** Migration `20270826_452` (DB-AI-004); `backend/src/property_rental/ai_manager_answer.py`, run by the pull job every 10 seconds after it collects the Manager bot; the operations file's optional `telegram_bots.ai_manager_api_key_file`; the Mac setup asks for the Claude API key (hidden) and keeps it in `.local/telegram/anthropic_api_key`.
+- **Technical choices.** The AI is asked with Anthropic's server-side fallback on, so a question Opus 5.5 declines can still be answered by the fallback model; a fallback answer is charged at the higher of the two prices. At most 6 rounds of questions, then the AI must answer with what it has. Cost is saved per reply in micro-dollars, rounded up, from Anthropic's list prices; an unknown model is charged at the highest price so the limit is never passed. Questions of the last 30 minutes with no reply are answered, so a question collected just before the app stopped is still answered; the reply id comes from the question id, so it is saved once. Up to 3 earlier questions and answers of the last hour go with a new question, so the Owner can ask a follow-up. Each try to send is saved; a message is sent once, tried at most 5 times and for 24 hours, and long text is cut at 4,000 characters for Telegram. The production outbound list gains the Claude API host (`api.anthropic.com`) only when the AI Manager key file is set.
+- **Links:** DL-261, DL-262, DL-263, DL-264, DB-AI-001, DB-AI-004.
+- **Decision date:** 2026-11-22.
+
+## DL-266 — AI Manager step 6: the morning report and the warnings, without AI
+
+- **Type:** `OWNER DECISION` for what the report holds, when it comes and what is a warning (AI staff thread, phases 1 to 3 agreed 21 Nov 2026: report at 07:30 every day even when nothing is new; warning for a payment of $500.00 or more and for an urgent problem; quiet hours 22:00 to 06:00 except urgent problems; the AI cost warning at 80% of the limit; the report and warnings still come after the limit), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The app makes the morning report and the warnings itself, without the AI, so they cost nothing. The report has: money received yesterday by method, late Rent (top 5 and the total), today's Lease starts and ends and short-stay check-ins and check-outs, free Units today, Leases ending in 30 days, open problems (top 3, urgent first), and staff reports not sent yesterday. A part the app cannot read says so; the rest still comes.
+- **Built (step 6).** `backend/src/property_rental/ai_manager_report.py`, run by the pull job every 10 seconds after the answers and before sending (step 5 sends them). No new table: each report and warning is an AI Manager message (DB-AI-001) of kind MORNING_REPORT or WARNING.
+- **Technical choices.** The report is made once a day from the report time until 4 hours after it, so a report missed while the office computer was off still comes that morning, never in the afternoon. Warnings are looked for at most once a minute: payments of today and yesterday at the big-payment amount or more, urgent problems opened in the last 24 hours, and the month's AI cost reaching 80% (once a month). In the quiet hours only urgent problems are looked for; big payments and the cost warning are picked up when the quiet hours end. Each message's id comes from what it is about (the day, the payment, the problem, the month), so it is saved and sent once even if the app restarts. Everything is read as the Owner's app account through the same read-only questions (DL-262) and the payment register, and nothing is made while the AI Manager is off or that account lacks `ai_manager.manage`.
+- **Links:** DL-261, DL-262, DL-263, DL-265, DB-AI-001.
+- **Decision date:** 2026-11-22.
+
+## DL-268 — Changes that cannot reach the backend or the database skip those long checks
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "why need backend and database check when we just change only frontend", and "apply this all PR and later. I don't want to waste time waiting").
+- **Rule.** `scripts/ci-what-changed.py` reads the files a pull request changes (or a push to a shared branch, against the commit before it). Only files under `frontend/` or `docs/`: the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and both PostgreSQL jobs skip. Backend test files (`backend/tests/test_*.py`) that no PostgreSQL suite imports, for example a fix to an API test after a failure: the whole backend suite runs, the PostgreSQL jobs skip. Anything else (backend code, migrations, a `*_migration.py` suite or a file it imports, a `*_support.py` helper, scripts, CI, packages) runs every check, and so does a run by hand.
+- **Shape.** A first job, "Find what changed", decides. The backend job and the PostgreSQL migration gate still start and report success, so a required check never waits.
+- **Built.** `.github/workflows/ci.yml`, `scripts/ci-what-changed.py`.
+- **Decision date:** 2026-11-22.
+
+## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
+
+- **Type:** `OWNER DECISION` (owner, 22 Nov 2026, UI upgrade thread: "do 1 now, then 2").
+- **Why.** The backend test job took about 55 minutes in one job on GitHub's free machine.
+- **Rule.** The backend tests run as 4 jobs at the same time, "Backend tests (part 1 of 4)" to "(part 4 of 4)", about 15 minutes each. `scripts/backend-test-shard.py` puts every `backend/tests/test_*.py` file in exactly one part, so a new file is never left out; `ops/backend-test-times.json` (seconds per file from a CI run) only balances the parts. The check "Backend quality, tests, build, and traceability" waits for the 4 parts, fails when one did not pass, and still runs the formatting, lint, type, traceability and build checks. It uses about the same GitHub minutes plus a short setup for each part. For a frontend-only change the parts are skipped (DL-268).
+- **Database check.** The General Ledger PostgreSQL list (about 11 minutes) runs in its own job, "PostgreSQL General Ledger tests", on its own new database at the same time as "PostgreSQL migration gate", which keeps the main list. `scripts/database-test.sh` takes `DATABASE_TEST_PART` (`ledger`, `main`, or unset for both, as before).
+- **Main database list in 3 chunks** (owner: "you study 3", 22 Nov 2026; trial on PR #79 passed). The main PostgreSQL list (341 files, about 65 minutes) runs as 3 jobs at the same time, "PostgreSQL main tests (chunk 1 of 3)" to "(chunk 3 of 3)", each on its own new database. `scripts/database-test-chunk.py` cuts the list in run order into 3 parts of about the same time (seconds in `ops/database-test-times.json`; a file not listed counts as the median), so each chunk keeps the order of its files. "PostgreSQL migration gate" keeps its name, waits for the chunks and the General Ledger job, and fails when one did not pass. Trial: 3,427 tests passed, the same number as one list; chunks took 18, 24 and 15 minutes, and the whole run took 25 minutes instead of 59. `DATABASE_TEST_CHUNK=I/N` picks a chunk; unset runs the whole list, as before (Mac and by hand).
+- **Watch for.** A file that needs rows made by an earlier file must stay in the same chunk. If a chunk fails after the list or the times change, but the whole list passes, that is the cause: move the file next to the file it needs, or make it set up its own rows.
+- **Built.** `.github/workflows/ci.yml`, `scripts/backend-test-shard.py`, `ops/backend-test-times.json`, `scripts/database-test.sh`, `scripts/database-test-chunk.py`, `ops/database-test-times.json`.
+- **Decision date:** 2026-11-22.

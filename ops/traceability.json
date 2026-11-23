@@ -5005,7 +5005,7 @@
         "TEST-135"
       ],
       "test_level": "UI component",
-      "test_path": "frontend/src/App.test.tsx",
+      "test_path": "frontend/src/settings/UsersTab.test.tsx",
       "status": "implemented",
       "notes": "Account administration appears only after server capability and recent-authentication checks, and destructive session/account commands require explicit consequence confirmation."
     },
@@ -5032,7 +5032,7 @@
         "TEST-135"
       ],
       "test_level": "UI component",
-      "test_path": "frontend/src/App.test.tsx",
+      "test_path": "frontend/src/settings/UsersTab.test.tsx",
       "status": "implemented",
       "notes": "Owner-authorized Manager/Staff recovery remains server-gated and requires recent authentication, an audit reason, and explicit consequence confirmation before submission."
     },
@@ -48918,7 +48918,7 @@
         "UI-112"
       ],
       "test_level": "UI component",
-      "test_path": "frontend/src/App.test.tsx",
+      "test_path": "frontend/src/settings/UsersTab.test.tsx",
       "status": "implemented",
       "notes": "A new account's first one-time password is shown once with its username and cleared by the button; loading the administration again clears it too (login slice sub-slice L4 review round 2, Q-2026-10-24-185, DL-081)."
     },
@@ -71692,6 +71692,2500 @@
       "test_path": "frontend/src/reports/RegisterView.test.tsx",
       "status": "implemented",
       "notes": "Reports review (owner 16/11/2026, all 7): on a phone each register row is a small card whose cells after the first carry their column heading, and a chart's screen-reader table sits in a hidden box so it never widens the page."
+    },
+    {
+      "test_id": "TEST-FE-2235",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/history/HistoryPage.test.tsx",
+      "status": "implemented",
+      "notes": "Audit log and Staff review (owner 16/11/2026, all 12), fixes 10-12: plain step words without the area code, Staff, Ledger and Telegram tags, no decision-log code in a reason, the audit log's own searches hidden until Show searches is ticked (still saved and exported), and a dash for a record that opens no page."
+    },
+    {
+      "test_id": "TEST-FE-2236",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Audit log and Staff review (owner 16/11/2026, all 12), fixes 1, 2 and 8: the employee page's head is the name (shared record head), each Employment history entry is one block beside its dot, and the ID details have their own card with a dash for an empty value."
+    },
+    {
+      "test_id": "TEST-FE-2237",
+      "upstream_ids": [
+        "DL-211",
+        "DL-214"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/telegram/TelegramPages.test.tsx",
+      "status": "implemented",
+      "notes": "Telegram review (owner 17/11/2026): a fully paid Invoice shows Paid and is not counted for a paper copy; Linked now, Failed link attempts and Ended links are parts of one Links card; Telegram health says who sees it at its foot."
+    },
+    {
+      "test_id": "TEST-FE-2238",
+      "upstream_ids": [
+        "UI-112",
+        "DL-120"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UsersTab.test.tsx",
+      "status": "implemented",
+      "notes": "Users and access review (owner 17/11/2026): on a phone every value of a user and a role is labelled and Edit stays in the role's card; Reset and Disable sit on one line."
+    },
+    {
+      "test_id": "test_migration_423_follows_the_head_and_is_forward_only",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_joint_inspections_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270805_423 is the head and refuses a downgrade."
+    },
+    {
+      "test_id": "test_a_move_in_then_a_move_out_joint_inspection",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_joint_inspections_migration.py",
+      "status": "implemented",
+      "notes": "A move-in Joint Inspection is started by Staff, marked, signed by the tenant first and the staff member, and finished into a Problem report; a change after signing clears both signatures; Done is locked; the move-out shows the move-in result and makes no report for the same problem; a Manager's replacement copies marks, keys and meters (not signatures), marks the old one Replaced and supersedes the V1 move-out inspection."
+    },
+    {
+      "test_id": "test_tenant_caused_lines_become_damage_findings",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_joint_inspections_migration.py",
+      "status": "implemented",
+      "notes": "At move-out a line ticked Tenant caused and Caused by a pet becomes a V1 damage finding with the pet mark, linked from the line."
+    },
+    {
+      "test_id": "test_reading_joint_inspections_needs_units_read",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_joint_inspections_api.py",
+      "status": "implemented",
+      "notes": "The list, one Lease's list and one inspection need units.read, are never cached and answer 404 for another inspection."
+    },
+    {
+      "test_id": "test_starting_needs_the_record_right_and_a_replacement_the_replace_right",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_joint_inspections_api.py",
+      "status": "implemented",
+      "notes": "Starting needs joint_inspections.record and the browser checks; a replacement needs joint_inspections.replace and sends its trimmed reason."
+    },
+    {
+      "test_id": "test_saving_sends_only_what_changed_at_the_version_in_if_match",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_joint_inspections_api.py",
+      "status": "implemented",
+      "notes": "Saving needs If-Match, refuses a bad meter number or key count with 422 and sends only the fields given (an empty note clears it)."
+    },
+    {
+      "test_id": "test_a_photo_is_kept_by_its_hash_and_sent_back",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_joint_inspections_api.py",
+      "status": "implemented",
+      "notes": "A JPG, PNG or WEBP body is kept in the inspection files folder by its SHA-256 under inspections/<id>/, sent back with nosniff, and removed from disk when the database refuses it; without the folder the upload answers 503."
+    },
+    {
+      "test_id": "test_finishing_answers_the_reports_it_made",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_joint_inspections_api.py",
+      "status": "implemented",
+      "notes": "Finishing needs joint_inspections.record and If-Match, answers the inspection with the Problem report numbers made, and a Done one answers 409."
+    },
+    {
+      "test_id": "TEST-FE-2290",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "Property \u203a Inspections lists the Joint Inspections (number, kind, Unit, Lease and tenant, date, problems, status), filters them by kind and status and links each to its form; the older inspections stay linked."
+    },
+    {
+      "test_id": "TEST-FE-2291",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "One tap marks a line; All good marks the room's unmarked lines Good; a place offers Good and Broken only, an item also Missing."
+    },
+    {
+      "test_id": "TEST-FE-2292",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "A Broken line asks for a note, saves it when the box is left, and takes a photo for that line."
+    },
+    {
+      "test_id": "TEST-FE-2293",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "At move-out each line shows its move-in result; a worse line shows New since move-in and alone offers Tenant caused, then Caused by a pet."
+    },
+    {
+      "test_id": "TEST-FE-2294",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "The keys and meter numbers save when the box is left; a bad meter number is explained; fewer keys than at move-in and a Utilities reading that differs are warned."
+    },
+    {
+      "test_id": "TEST-FE-2295",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "An empty pad is not a signature; the tenant signs first, then the staff member; Finish is enabled only then and says which Problem reports it made."
+    },
+    {
+      "test_id": "TEST-FE-2296",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "A form not ready to sign says what is missing and shows no pad; a change made elsewhere (412) says so and reads the form again."
+    },
+    {
+      "test_id": "TEST-FE-2297",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "A Done inspection is read only with its Problem report links and signatures; only a Manager replaces it, with a reason, and the new one opens."
+    },
+    {
+      "test_id": "TEST-FE-2298",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "The Lease card warns Move-in inspection not done, goes on with a Draft and starts an inspection; a role without the right sees no Start button."
+    },
+    {
+      "test_id": "TEST-FE-2299",
+      "upstream_ids": [
+        "DL-243",
+        "DL-201"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads a Problem report from a Joint Inspection and refuses a Joint Inspection of a kind it does not know."
+    },
+    {
+      "test_id": "test_the_copy_shows_rooms_results_keys_meters_and_both_signatures",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: the copy shows rooms results keys meters and both signatures."
+    },
+    {
+      "test_id": "test_a_missing_signature_and_a_replacement_are_said_plainly",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: a missing signature and a replacement are said plainly."
+    },
+    {
+      "test_id": "test_the_caption_names_the_inspection_in_the_persons_language",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: the caption names the inspection in the persons language."
+    },
+    {
+      "test_id": "test_a_copy_goes_as_the_pdf_and_waits_when_it_cannot_be_made",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: a copy goes as the pdf and waits when it cannot be made."
+    },
+    {
+      "test_id": "test_the_copy_reads_both_signatures_and_waits_without_the_folder",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: the copy reads both signatures and waits without the folder."
+    },
+    {
+      "test_id": "test_staff_print_the_same_copy_once_the_inspection_is_done",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_joint_inspection_copy.py",
+      "status": "implemented",
+      "notes": "The Joint Inspection PDF copy: staff print the same copy once the inspection is done."
+    },
+    {
+      "test_id": "test_migration_424_follows_the_head_and_is_forward_only",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_joint_inspection_copy_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270807_424 is the head and refuses a downgrade."
+    },
+    {
+      "test_id": "test_a_done_inspection_goes_once_to_each_person_linked_to_its_lease",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_joint_inspection_copy_migration.py",
+      "status": "implemented",
+      "notes": "A Done Joint Inspection is queued once for each person linked to its Lease in their language, never as a Draft nor to a late link; Staff cannot run the queue; the send job reads the inspection and its two signature files; a queued copy cannot be deleted."
+    },
+    {
+      "test_id": "TEST-FE-2305",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "A Done inspection opens its PDF copy in a new tab to print or save; a Draft has no link."
+    },
+    {
+      "test_id": "TEST-FE-2306",
+      "upstream_ids": [
+        "DL-244",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "The Unit page card lists the Unit's Joint Inspections newest first and leaves out other Units."
+    },
+    {
+      "test_id": "test_full_reversal_needs_all_three_rights",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "The one-step payment reversal needs payments.reverse, payments.allocations.reverse and credits.reverse."
+    },
+    {
+      "test_id": "test_full_reversal_reverses_allocations_then_credit_then_payment_in_one_transaction",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "Allocations, then unused Credit, then the Payment are reversed on one connection that commits once."
+    },
+    {
+      "test_id": "test_the_same_request_key_gives_the_same_inner_keys",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "Each inner command key is derived from the request key, the step and the record, so a replay reverses once."
+    },
+    {
+      "test_id": "test_links_it_does_not_undo_refuse_before_anything_is_written",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "A Payment with a Credit application, deposit receipt, deposit disposition or refund is refused before any write."
+    },
+    {
+      "test_id": "test_a_failed_step_commits_nothing",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "A failed inner command leaves the transaction uncommitted: nothing is reversed."
+    },
+    {
+      "test_id": "test_a_payment_it_may_not_read_is_not_found",
+      "upstream_ids": [
+        "DL-245",
+        "API-060",
+        "UI-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_payment_full_reversal.py",
+      "status": "implemented",
+      "notes": "A Payment the reversal context cannot find answers not found and nothing is written."
+    },
+    {
+      "test_id": "test_each_pass_records_when_the_books_were_last_updated",
+      "upstream_ids": [
+        "DL-246"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_posting_job.py",
+      "status": "implemented",
+      "notes": "Each posting pass records when it finished, with its posted and Needs check counts."
+    },
+    {
+      "test_id": "test_needs_check_says_when_the_books_were_last_updated_and_when_that_is_too_long_ago",
+      "upstream_ids": [
+        "DL-246"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_posting_api.py",
+      "status": "implemented",
+      "notes": "Needs check returns the last posting pass and marks it stale after the configured age."
+    },
+    {
+      "test_id": "test_migration_431_follows_the_head_and_is_forward_only",
+      "upstream_ids": [
+        "DL-246"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_gl_posting_status_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270808_431 follows 20270807_424, is the head and is forward-only."
+    },
+    {
+      "test_id": "test_each_pass_replaces_the_one_status_row_and_only_the_money_login_records_it",
+      "upstream_ids": [
+        "DL-246"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_posting_status_migration.py",
+      "status": "implemented",
+      "notes": "One status row per Property is replaced by each pass; runtime reads but cannot record; negative counts are refused."
+    },
+    {
+      "test_id": "test_migration_432_is_the_head_and_is_forward_only",
+      "upstream_ids": [
+        "DL-247"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_same_day_move_out_utility_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270809_432 follows 20270808_431, is the head and is forward-only."
+    },
+    {
+      "test_id": "test_the_preview_and_home_skip_the_final_utility_invoice_for_a_same_day_hand_back",
+      "upstream_ids": [
+        "DL-247"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_same_day_move_out_utility_migration.py",
+      "status": "implemented",
+      "notes": "The Final Settlement preview and Home skip the final Utility Invoice when the hand-back is on or before the Lease Start Date, before the no-Meter rule."
+    },
+    {
+      "test_id": "test_a_property_id_that_is_not_a_property_records_no_status",
+      "upstream_ids": [
+        "DL-246"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_posting_job.py",
+      "status": "implemented",
+      "notes": "A posting pass for an id that is not a Property posts nothing, records no status row and still ends."
+    },
+    {
+      "test_id": "test_migration_is_the_single_head",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Buildings migration 433 is the single head."
+    },
+    {
+      "test_id": "test_downgrade_is_refused",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Buildings migration 433 is forward-only."
+    },
+    {
+      "test_id": "test_existing_units_go_into_building_one_without_a_new_version",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Upgrade makes building 1 from the Business name and address (short stays on) and puts every Unit in it without a new version."
+    },
+    {
+      "test_id": "test_a_new_property_gets_building_one_and_new_units_go_into_it",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: A new Property gets building 1; a new Unit with no building goes into it."
+    },
+    {
+      "test_id": "test_building_name_is_unique_and_trimmed",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: A building name is trimmed and unique among the Property's buildings, with History."
+    },
+    {
+      "test_id": "test_update_needs_the_current_version_and_writes_audit",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Changing a building needs the current version and writes History."
+    },
+    {
+      "test_id": "test_a_building_with_units_cannot_be_removed",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: A building with Units cannot be removed; moving a new Unit writes History."
+    },
+    {
+      "test_id": "test_an_empty_building_is_removed_and_takes_no_new_units",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: An empty building is removed once and takes no new or moved Unit."
+    },
+    {
+      "test_id": "test_move_needs_a_reason_and_the_current_version",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Moving a Unit needs a reason, the current version and another building."
+    },
+    {
+      "test_id": "test_unit_number_stays_unique_across_buildings",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: A Unit number is unique in all buildings."
+    },
+    {
+      "test_id": "test_runtime_role_reads_buildings_and_writes_only_through_functions",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: The runtime role reads buildings and changes them only through the functions."
+    },
+    {
+      "test_id": "test_buildings_are_read_with_units_read_and_changed_only_with_settings_access",
+      "upstream_ids": [
+        "DL-250",
+        "API-029a"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_buildings_api.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Buildings are read with units.read and changed only with settings.manage, browser checks and If-Match; name taken 409, building with Units 409."
+    },
+    {
+      "test_id": "test_only_a_unit_without_history_moves_and_it_needs_a_reason",
+      "upstream_ids": [
+        "DL-250",
+        "API-029a"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_buildings_api.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Only a Unit without a Lease, Reservation or booking moves (409 otherwise); a reason and the Unit version are needed."
+    },
+    {
+      "test_id": "test_without_a_database_buildings_are_unavailable",
+      "upstream_ids": [
+        "DL-250",
+        "API-029a"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_buildings_api.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 1: Without a database the buildings list answers 503."
+    },
+    {
+      "test_id": "TEST-FE-2307",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: Settings Unit setup: Buildings is the first list; each building shows its Khmer name, address, Short stays and Units; only an empty building, when there are two or more, offers Remove."
+    },
+    {
+      "test_id": "TEST-FE-2308",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: Add building asks a name and refuses one another building has; it saves the address, description and Short stays; Edit saves changes; the buildings are read again."
+    },
+    {
+      "test_id": "TEST-FE-2309",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: Remove building asks first; a building with Units is refused and says so; a building someone changed first closes the form and reads again."
+    },
+    {
+      "test_id": "TEST-FE-2310",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: Without the right to change, Buildings has no buttons and says so; a failed read offers Retry; Khmer words show."
+    },
+    {
+      "test_id": "TEST-FE-2311",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: New Unit shows a Building box only with two or more buildings; another building is set right after the Unit is saved, before Not for rent."
+    },
+    {
+      "test_id": "TEST-FE-2312",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: With one building New Unit has no Building box; a Unit left in the first building is not moved; a failed move says where the Unit was saved."
+    },
+    {
+      "test_id": "TEST-FE-2313",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: The Unit page shows the building only with two or more; Change building asks a reason and moves the Unit; a Unit with renting history is refused and says so."
+    },
+    {
+      "test_id": "test_unit_answer_names_its_building",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001",
+        "API-029a"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 2: the Unit answer carries building_id, before and after a move."
+    },
+    {
+      "test_id": "TEST-FE-2314",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingChoice.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 3: With one building there is no Building switch, the Units are not read and every record shows."
+    },
+    {
+      "test_id": "TEST-FE-2315",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingChoice.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 3: With two buildings the side menu shows the Building switch with All buildings first; a choice filters the lists and is kept on the device; a removed building falls back to All."
+    },
+    {
+      "test_id": "TEST-FE-2316",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingChoice.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 3: Invoices follow the Unit of their Lease, else of the Customer's newest signed Lease; one with neither shows under every building."
+    },
+    {
+      "test_id": "TEST-FE-2317",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 3: With All buildings the Units list has a Building column; a chosen building shows only its Units and starts the New Unit Building box."
+    },
+    {
+      "test_id": "TEST-FE-2318",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 3: The Leases list shows only the Leases of the building chosen in the side menu."
+    },
+    {
+      "test_id": "test_a_building_keeps_the_totals_of_its_units_and_all_buildings_keeps_everything",
+      "upstream_ids": [
+        "DL-250",
+        "DL-079",
+        "DB-UNIT-001"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_buildings.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: a Totals report of one building counts only its Units; money with no Unit counts only under All buildings."
+    },
+    {
+      "test_id": "test_a_building_keeps_the_register_rows_of_its_units",
+      "upstream_ids": [
+        "DL-250",
+        "DL-079",
+        "DB-UNIT-001"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_buildings.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: a register of one building keeps only its Units' rows and names the building."
+    },
+    {
+      "test_id": "test_a_report_file_of_one_building_names_it_in_the_heading",
+      "upstream_ids": [
+        "DL-250",
+        "DL-079",
+        "DB-UNIT-001"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_buildings.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: a report file of one building names it in the Scope line."
+    },
+    {
+      "test_id": "test_report_units_name_their_building",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_buildings_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: the reports read each Unit's building and its name."
+    },
+    {
+      "test_id": "TEST-FE-2319",
+      "upstream_ids": [
+        "DL-250",
+        "DL-079",
+        "DB-UNIT-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/reports/ReportsPage.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: with one building chosen in the side menu, every report and Export ask for that building, and the Unit and floor choices and the scope are that building's."
+    },
+    {
+      "test_id": "TEST-FE-2320",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingChoice.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 4: Home and Payments count all buildings and say so while one building is chosen."
+    },
+    {
+      "test_id": "test_migration_is_the_single_head_and_forward_only",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_building_short_stay_guard_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: migration 20270811_434 is the single head and forward-only."
+    },
+    {
+      "test_id": "test_papers_name_the_building_only_with_two_buildings",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_building_short_stay_guard_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the Unit's building heading exists only with two or more buildings; the Telegram Invoice read adds it; only the wrapper is open to the runtime."
+    },
+    {
+      "test_id": "test_a_building_without_short_stays_refuses_bookings_and_leaves_the_calendar",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_building_short_stay_guard_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: no new or moved booking in a building with Takes short stays off; the Calendar hides its Units unless they still have a booking."
+    },
+    {
+      "test_id": "test_runtime_reads_the_open_calendar_only_through_the_function",
+      "upstream_ids": [
+        "DL-250",
+        "DB-PROP-002",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_building_short_stay_guard_migration.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the runtime may run the open Calendar read but not the guard."
+    },
+    {
+      "test_id": "test_with_two_buildings_the_page_names_the_units_building_under_the_business",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_aba_invoice_qr.py",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the Invoice PDF names the Unit's building and address, escaped, only when given."
+    },
+    {
+      "test_id": "TEST-FE-2321",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingPapers.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the Invoice names the Unit's building under the business name only with two or more buildings."
+    },
+    {
+      "test_id": "TEST-FE-2322",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingPapers.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the Receipt names the Unit's building under the business name only with two or more buildings."
+    },
+    {
+      "test_id": "TEST-FE-2323",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingPapers.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: the papers find a building by Unit number only with two or more buildings."
+    },
+    {
+      "test_id": "TEST-FE-2324",
+      "upstream_ids": [
+        "DL-250"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingPapers.test.tsx",
+      "status": "implemented",
+      "notes": "DL-250 buildings step 5: a booking refused for a building without short stays says how to fix it."
+    },
+    {
+      "test_id": "test_every_property_has_the_four_parking_types_in_english_and_khmer",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: every Property has the four Parking Types in English and Khmer."
+    },
+    {
+      "test_id": "test_a_space_takes_a_parking_type_and_places_and_never_becomes_a_room",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a parking space takes a Parking Type and places, and never becomes a room."
+    },
+    {
+      "test_id": "test_a_parking_type_in_use_counts_spaces_and_a_unit_type_counts_rooms",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a Parking Type in use counts parking spaces only."
+    },
+    {
+      "test_id": "test_a_parking_space_takes_no_short_stay_meter_cleaning_pet_or_reservation",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a parking space takes no short stay, meter, cleaning, pet or Reservation."
+    },
+    {
+      "test_id": "test_vehicles_are_added_corrected_audited_and_never_deleted",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: vehicles are added, corrected, audited for the Customer and never deleted."
+    },
+    {
+      "test_id": "test_a_numbered_space_is_held_by_one_vehicle_a_day",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a numbered space is held by one vehicle a day."
+    },
+    {
+      "test_id": "test_the_shared_motorbike_area_takes_as_many_as_its_places",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: the shared Motorbike area takes as many vehicles as its places."
+    },
+    {
+      "test_id": "test_a_hold_needs_a_fitting_vehicle_of_the_lease_and_a_space_not_kept_for_guests",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a hold needs a fitting vehicle of the Lease and a space not kept for guests."
+    },
+    {
+      "test_id": "test_a_room_lease_holds_a_space_only_through_a_service_that_needs_one",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: a room Lease holds a space only through a Service that needs one; the vehicle changes only by Change vehicle."
+    },
+    {
+      "test_id": "test_the_app_reads_parking_but_writes_vehicles_only_through_functions",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 1: the app reads parking tables and writes vehicles only through functions."
+    },
+    {
+      "test_id": "test_a_type_price_moves_only_the_units_that_use_it",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_type_prices_and_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: a type price moves only the units that use it."
+    },
+    {
+      "test_id": "test_a_parking_space_takes_its_own_price_or_the_parking_type_price",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_type_prices_and_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: a parking space takes its own price or the parking type price."
+    },
+    {
+      "test_id": "test_a_space_changes_type_area_and_places_and_follows_its_new_type_price",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_type_prices_and_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: a space changes type area and places and follows its new type price."
+    },
+    {
+      "test_id": "test_the_parking_list_shows_who_holds_each_space_and_the_units_list_leaves_spaces_out",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_type_prices_and_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: the parking list shows who holds each space and the units list leaves spaces out."
+    },
+    {
+      "test_id": "test_the_app_runs_the_new_functions_only",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001",
+        "DB-UNIT-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_type_prices_and_spaces_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: the app runs the new functions only."
+    },
+    {
+      "test_id": "test_spaces_are_read_with_units_read_and_added_by_a_manager",
+      "upstream_ids": [
+        "DL-253",
+        "API-029b"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: spaces are read with units read and added by a manager."
+    },
+    {
+      "test_id": "test_a_space_is_changed_whole_with_its_version",
+      "upstream_ids": [
+        "DL-253",
+        "API-029b"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: a space is changed whole with its version."
+    },
+    {
+      "test_id": "test_a_type_price_is_set_with_settings_access",
+      "upstream_ids": [
+        "DL-253",
+        "API-029b"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 2: a type price is set with settings access."
+    },
+    {
+      "test_id": "TEST-FE-2331",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Parking page lists each space with its Parking Type, places used, price and who holds it; the count cards and the type filter narrow the table."
+    },
+    {
+      "test_id": "TEST-FE-2332",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "New space checks its boxes and saves with the Parking Type price or its own price; a reader sees no New space or Edit."
+    },
+    {
+      "test_id": "TEST-FE-2333",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "A refused New space says why and stays open; Edit space saves the whole space."
+    },
+    {
+      "test_id": "TEST-FE-2334",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "An Edit refused because the space changed closes and reads again; fewer places than holds is refused; a failed read offers Retry."
+    },
+    {
+      "test_id": "TEST-FE-2335",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "Settings Unit setup shows Parking Types and a price a month for Unit Types and Parking Types; Price saves or clears it."
+    },
+    {
+      "test_id": "TEST-FE-2336",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Use the Unit Type price locks the Rent box and saves the type price; the card says so."
+    },
+    {
+      "test_id": "TEST-FE-2337",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/parkingClient.test.ts",
+      "status": "implemented",
+      "notes": "The parking client reads spaces with holds and sends changes with the browser proof and version."
+    },
+    {
+      "test_id": "TEST-FE-2338",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/parkingClient.test.ts",
+      "status": "implemented",
+      "notes": "The parking client keeps refusal codes; a stale version is Changed; no browser proof sends nothing."
+    },
+    {
+      "test_id": "test_vehicles_are_read_with_customers_read_and_added_with_customers_manage",
+      "upstream_ids": [
+        "DL-253",
+        "API-029c"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_vehicles_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3a: vehicles are read with Customers read and added with Customers manage."
+    },
+    {
+      "test_id": "test_a_vehicle_is_corrected_whole_with_its_version",
+      "upstream_ids": [
+        "DL-253",
+        "API-029c"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_vehicles_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3a: a vehicle is corrected whole with its version; a type that no longer fits its space is refused."
+    },
+    {
+      "test_id": "test_a_vehicle_is_read_with_the_spaces_it_holds_today",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_vehicles_query.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3a: a vehicle is read with the spaces it holds today."
+    },
+    {
+      "test_id": "test_the_app_reads_vehicles_through_the_function",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_vehicles_query.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3a: the app reads vehicles through app.customer_vehicles only."
+    },
+    {
+      "test_id": "TEST-FE-2339",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/customers/VehiclesCard.test.tsx",
+      "status": "implemented",
+      "notes": "The Customer page lists each vehicle with the space it holds today and adds one with only the type and plate needed."
+    },
+    {
+      "test_id": "TEST-FE-2340",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/customers/VehiclesCard.test.tsx",
+      "status": "implemented",
+      "notes": "Edit vehicle keeps the form open with the reason when refused; a reader and a deactivated Customer get no Add."
+    },
+    {
+      "test_id": "TEST-FE-2341",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/vehiclesClient.test.ts",
+      "status": "implemented",
+      "notes": "The vehicles client reads a Customer's vehicles with their spaces and sends changes with the browser proof and version."
+    },
+    {
+      "test_id": "TEST-FE-2342",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/vehiclesClient.test.ts",
+      "status": "implemented",
+      "notes": "The vehicles client keeps the VEHICLE_TYPE code, maps a stale version to Changed and sends nothing without the browser proof."
+    },
+    {
+      "test_id": "test_a_picked_space_is_billed_at_its_price_on_the_rent_invoice",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_room_lease_parking_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3b: a picked space is billed at its price on the Rent Invoice; the price never changes."
+    },
+    {
+      "test_id": "test_a_lease_with_parking_is_signed_only_after_its_space_is_picked",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_room_lease_parking_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3b (owner 20 Nov 2026): a room Lease with parking is signed only after its space is picked."
+    },
+    {
+      "test_id": "test_a_space_is_picked_only_for_an_open_room_lease_with_a_priced_space",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_room_lease_parking_migration.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3b: a space is picked only with a price and a fitting vehicle."
+    },
+    {
+      "test_id": "test_a_drafter_picks_the_space_of_a_lease_parking_service_once",
+      "upstream_ids": [
+        "DL-253",
+        "API-029d"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_lease_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-253 parking step 3b: a drafter picks the space of a Lease parking Service once."
+    },
+    {
+      "test_id": "TEST-FE-2343",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "The Lease Parking card picks a free space and a vehicle, then shows the space at its fixed price."
+    },
+    {
+      "test_id": "TEST-FE-2344",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "A taken space keeps the form open with the reason; a Lease without parking shows no card; a reader cannot pick."
+    },
+    {
+      "test_id": "TEST-FE-2345",
+      "upstream_ids": [
+        "DL-253",
+        "DB-PARK-001"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/leaseParkingClient.test.ts",
+      "status": "implemented",
+      "notes": "The Lease parking client reads, picks with the browser proof and keeps refusal codes."
+    },
+    {
+      "test_id": "test_a_parking_agreement_is_signed_once_its_vehicle_is_picked",
+      "upstream_ids": [
+        "DL-254",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_migration.py",
+      "status": "implemented",
+      "notes": "DL-254 parking step 4a: a Parking agreement is signed only once its vehicle is picked for its dates; people never move into a parking space."
+    },
+    {
+      "test_id": "test_the_motorbike_area_takes_as_many_agreements_as_its_places",
+      "upstream_ids": [
+        "DL-254",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_migration.py",
+      "status": "implemented",
+      "notes": "DL-254 parking step 4a: the shared Motorbike area takes as many agreements as its places; a numbered space takes one."
+    },
+    {
+      "test_id": "test_the_app_picks_the_vehicle_only_through_the_function",
+      "upstream_ids": [
+        "DL-254",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_migration.py",
+      "status": "implemented",
+      "notes": "DL-254 parking step 4a: the app picks the vehicle only through app.hold_parking_agreement_space."
+    },
+    {
+      "test_id": "test_a_drafter_picks_the_vehicle_of_a_parking_agreement",
+      "upstream_ids": [
+        "DL-254",
+        "API-029d"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_lease_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-254 parking step 4b: a drafter picks the vehicle of a Parking agreement; readers, strangers and requests without browser proof are refused."
+    },
+    {
+      "test_id": "test_a_month_to_month_agreement_reads_its_space_and_vehicle",
+      "upstream_ids": [
+        "DL-254",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_migration.py",
+      "status": "implemented",
+      "notes": "DL-254 parking step 4b: a month-to-month Parking agreement reads its space and picked vehicle from app.lease_parking."
+    },
+    {
+      "test_id": "TEST-FE-2346",
+      "upstream_ids": [
+        "DL-254",
+        "API-029d"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "The Parking agreement card shows the space and Month to month, picks the vehicle on the draft, and a signed one shows the plate only."
+    },
+    {
+      "test_id": "TEST-FE-2347",
+      "upstream_ids": [
+        "DL-254",
+        "API-029d"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "New Parking agreement drafts a Lease on the space, month to month by default, with no occupants, pets or Services."
+    },
+    {
+      "test_id": "TEST-FE-2348",
+      "upstream_ids": [
+        "DL-254"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Parking page offers New Parking agreement on spaces not kept for guests to people who may draft Leases."
+    },
+    {
+      "test_id": "TEST-FE-2349",
+      "upstream_ids": [
+        "DL-254",
+        "API-029d"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/leaseParkingClient.test.ts",
+      "status": "implemented",
+      "notes": "The Lease parking client reads a Parking agreement and picks its vehicle with the browser proof."
+    },
+    {
+      "test_id": "test_a_signed_lease_changes_its_vehicle_from_a_day_with_a_reason",
+      "upstream_ids": [
+        "DL-255",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_change_vehicle_migration.py",
+      "status": "implemented",
+      "notes": "DL-255 parking step 4c: on a signed Lease the vehicle of a held space changes from a day, with a reason; the change is kept and audited."
+    },
+    {
+      "test_id": "test_an_ended_lease_frees_its_space_and_a_cancelled_draft_lets_it_go",
+      "upstream_ids": [
+        "DL-255",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_change_vehicle_migration.py",
+      "status": "implemented",
+      "notes": "DL-255 parking step 4c: a terminated Lease ends its space holds on its last day and a cancelled draft voids them, so the space is free again."
+    },
+    {
+      "test_id": "test_the_app_changes_the_vehicle_only_through_the_function",
+      "upstream_ids": [
+        "DL-255",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_change_vehicle_migration.py",
+      "status": "implemented",
+      "notes": "DL-255 parking step 4c: the app changes the vehicle only through app.change_parking_vehicle."
+    },
+    {
+      "test_id": "test_a_drafter_changes_the_vehicle_of_a_held_space_from_a_day",
+      "upstream_ids": [
+        "DL-255",
+        "API-029d"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_lease_parking_api.py",
+      "status": "implemented",
+      "notes": "DL-255 parking step 4c: a drafter changes the vehicle of a held space; readers and requests without browser proof are refused."
+    },
+    {
+      "test_id": "TEST-FE-2350",
+      "upstream_ids": [
+        "DL-255",
+        "API-029d"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "A signed Parking agreement changes its vehicle from a day with a reason; a missing reason is refused on the form."
+    },
+    {
+      "test_id": "TEST-FE-2351",
+      "upstream_ids": [
+        "DL-255",
+        "API-029d"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/leaseParkingClient.test.ts",
+      "status": "implemented",
+      "notes": "The Lease parking client changes the vehicle with the browser proof and keeps refusal codes."
+    },
+    {
+      "test_id": "test_home_counts_rooms_apart_and_the_vehicle_places_taken_today",
+      "upstream_ids": [
+        "DL-256",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_home_and_ledger_migration.py",
+      "status": "implemented",
+      "notes": "DL-256 parking step 5a: Home counts rooms apart from parking spaces and the vehicle places taken today; spaces kept for guests are left out."
+    },
+    {
+      "test_id": "test_parking_money_posts_to_4110",
+      "upstream_ids": [
+        "DL-256",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_home_and_ledger_migration.py",
+      "status": "implemented",
+      "notes": "DL-256 parking step 5a: the parking Service of a room Lease posts to 4110 Parking; parking Rent income goes to 4110 after 2050."
+    },
+    {
+      "test_id": "TEST-FE-2352",
+      "upstream_ids": [
+        "DL-256"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/home/HomeScreen.test.tsx",
+      "status": "implemented",
+      "notes": "Home shows Parking taken after Vacant Units in vehicle places with the places free and opens the Parking page; no spaces, no card."
+    },
+    {
+      "test_id": "test_parking_money_is_its_own_income_part_and_spaces_are_not_rooms",
+      "upstream_ids": [
+        "DL-257",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_reports_migration.py",
+      "status": "implemented",
+      "notes": "DL-257 parking step 5b: parking Services count as Parking in Total Income; Unit occupancy leaves parking spaces out."
+    },
+    {
+      "test_id": "test_a_parking_agreement_customer_may_link_to_the_tenant_bot",
+      "upstream_ids": [
+        "DL-257",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_reports_migration.py",
+      "status": "implemented",
+      "notes": "DL-257 parking step 5b: the customer of a signed Parking agreement may link to the Tenant bot with the space."
+    },
+    {
+      "test_id": "TEST-FE-2353",
+      "upstream_ids": [
+        "DL-257"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/reports/TotalsView.test.tsx",
+      "status": "implemented",
+      "notes": "Total Income shows parking money as its own part of the month chart."
+    },
+    {
+      "test_id": "test_the_last_day_follows_the_owner_rules",
+      "upstream_ids": [
+        "DL-258",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_ending_migration.py",
+      "status": "implemented",
+      "notes": "DL-258 parking step 5c: customer before the 25th ends at month end, else end of next month; owner letter ends 30 days later."
+    },
+    {
+      "test_id": "test_a_customer_notice_ends_the_agreement_and_frees_the_space",
+      "upstream_ids": [
+        "DL-258",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_ending_migration.py",
+      "status": "implemented",
+      "notes": "DL-258: End Date moves to the last day, the hold ends then, a retry answers again, a second ending is refused, and the Lease terminates on its End Date as signed."
+    },
+    {
+      "test_id": "test_only_a_signed_month_to_month_agreement_ends_this_way",
+      "upstream_ids": [
+        "DL-258",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_ending_migration.py",
+      "status": "implemented",
+      "notes": "DL-258: a draft or an agreement with its own End Date is refused; a signed End Date still never changes directly."
+    },
+    {
+      "test_id": "test_an_owner_letter_ends_it_30_days_later_but_never_cuts_a_billed_month",
+      "upstream_ids": [
+        "DL-258",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_ending_migration.py",
+      "status": "implemented",
+      "notes": "DL-258: the owner's letter ends it 30 days later, never before a month billed on an issued Invoice."
+    },
+    {
+      "test_id": "test_the_app_ends_an_agreement_only_through_the_function",
+      "upstream_ids": [
+        "DL-258",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_agreement_ending_migration.py",
+      "status": "implemented",
+      "notes": "DL-258: the runtime role ends an agreement only through app.end_parking_agreement."
+    },
+    {
+      "test_id": "test_a_manager_ends_a_month_to_month_agreement_by_notice",
+      "upstream_ids": [
+        "DL-258",
+        "API-029d"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_lease_parking_api.py",
+      "status": "implemented",
+      "notes": "POST /leases/{id}/agreement-ending needs leases.terminate and browser proof; refusals are 409; can_end on the card."
+    },
+    {
+      "test_id": "TEST-FE-2354",
+      "upstream_ids": [
+        "DL-258"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "End agreement: the last day follows Q15/Q16, the notice is saved and the card shows Ends on."
+    },
+    {
+      "test_id": "TEST-FE-2355",
+      "upstream_ids": [
+        "DL-258",
+        "BR-LEASE-023"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "Close agreement ends the Lease on its End Date (SIGNED_LEASE_OTHER), then the card opens the Final Settlement."
+    },
+    {
+      "test_id": "test_a_customer_from_before_the_app_signs_with_no_deposit",
+      "upstream_ids": [
+        "DL-259",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_no_deposit_start_migration.py",
+      "status": "implemented",
+      "notes": "DL-259 parking step 5d (Q17): a drafted Parking agreement marked 'Customer from before the app' is signed with no Security Deposit; only the Initial Rent Invoice is paid; audited; a retry answers again."
+    },
+    {
+      "test_id": "test_a_new_customer_still_pays_the_deposit_and_rooms_never_skip_it",
+      "upstream_ids": [
+        "DL-259",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_no_deposit_start_migration.py",
+      "status": "implemented",
+      "notes": "DL-259: a new parking customer still pays the deposit; a room Lease or a signed agreement cannot start with no deposit."
+    },
+    {
+      "test_id": "test_the_app_starts_with_no_deposit_only_through_the_function",
+      "upstream_ids": [
+        "DL-259",
+        "DB-PARK-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_parking_no_deposit_start_migration.py",
+      "status": "implemented",
+      "notes": "DL-259: the runtime role records a no-deposit start only through app.start_lease_without_deposit."
+    },
+    {
+      "test_id": "test_a_manager_starts_a_customer_from_before_the_app_with_no_deposit",
+      "upstream_ids": [
+        "DL-259",
+        "API-029d"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_lease_parking_api.py",
+      "status": "implemented",
+      "notes": "POST /leases/{id}/no-deposit-start needs deposits.manage and browser proof; refusals are 409; can_skip_deposit on the card."
+    },
+    {
+      "test_id": "TEST-FE-2356",
+      "upstream_ids": [
+        "DL-259"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "No deposit on a draft Parking agreement: the reason is shown, it is saved, and the card says No deposit."
+    },
+    {
+      "test_id": "TEST-FE-2357",
+      "upstream_ids": [
+        "DL-259"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeaseParkingCard.test.tsx",
+      "status": "implemented",
+      "notes": "Without deposits.manage there is no No deposit button; a refusal shows its reason."
+    },
+    {
+      "test_id": "TEST-FE-2358",
+      "upstream_ids": [
+        "DL-259"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Sign Lease of a no-deposit parking draft shows no Security Deposit and receives only the first Invoice."
+    },
+    {
+      "test_id": "TEST-FE-2371",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "V1.3 bug fix (owner 21/11/2026, Own column): Staff lists show the Employee ID in its own first column, not as a line under the name; on a phone card the name stays the title and the ID is a labelled line."
+    },
+    {
+      "test_id": "test_settings_start_off_with_the_owner_defaults",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager settings start off with the owner's defaults: 07:30 report, $500.00 big payment, quiet 22:00 to 06:00, $20.00 monthly limit."
+    },
+    {
+      "test_id": "test_saving_settings_is_versioned_and_audited",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "Saving AI Manager settings needs the expected version and a reason and is audited as ai_manager.settings.updated; a stale version is refused."
+    },
+    {
+      "test_id": "test_settings_refuse_on_without_an_account_and_bad_values",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "The AI Manager cannot be turned on without the Owner's Telegram account; out-of-range values, an empty reason and an unknown Property are refused."
+    },
+    {
+      "test_id": "test_messages_are_kept_once_and_never_changed",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager messages are append-only; a retry with the same id answers again; a cost needs the model; only an answer replies to an existing question."
+    },
+    {
+      "test_id": "test_history_is_newest_first_and_month_cost_adds_up",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "AI Manager history is newest first and paged; the month's AI cost is the sum of the month's saved messages in micro-dollars."
+    },
+    {
+      "test_id": "test_the_app_reads_and_calls_but_never_writes_the_tables",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "The runtime role reads the AI Manager tables and calls its five functions but cannot write the tables; PUBLIC cannot call them."
+    },
+    {
+      "test_id": "test_only_answers_reply_to_a_question",
+      "upstream_ids": [
+        "DL-261",
+        "DB-AI-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_records_migration.py",
+      "status": "implemented",
+      "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
+    },
+    {
+      "test_id": "test_there_are_eight_fixed_questions_with_closed_inputs",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The AI Manager has exactly 8 fixed questions, each with closed inputs; money is exact USD text from cents."
+    },
+    {
+      "test_id": "test_rent_free_units_and_leases_of_one_building",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Unpaid Rent, free Units (now and soon, not when a next Lease is signed) and Leases ending answer by building and never show a phone number."
+    },
+    {
+      "test_id": "test_open_problems_moves_and_money_received",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Open problems (urgent first, done left out, no description), today's Lease starts and ends, and money received by day and method."
+    },
+    {
+      "test_id": "test_staff_reports_and_parking",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Staff reports of a day and parking places taken, free and ending by building, without phone or plate numbers."
+    },
+    {
+      "test_id": "test_inputs_outside_the_question_are_refused",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Unknown questions, unknown inputs, unknown buildings and bad days or ranges are refused with a message for the AI."
+    },
+    {
+      "test_id": "test_only_an_active_person_of_the_property_may_ask",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "Only an active person of the Property may ask a question (42501)."
+    },
+    {
+      "test_id": "test_the_app_login_runs_every_question_read_only",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login runs all 8 questions in a read-only transaction; PUBLIC cannot call the two new functions."
+    },
+    {
+      "test_id": "test_the_definer_reads_never_write",
+      "upstream_ids": [
+        "DL-262",
+        "DB-AI-002"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tools_migration.py",
+      "status": "implemented",
+      "notes": "The two definer functions are STABLE and contain no write."
+    },
+    {
+      "test_id": "test_only_the_owner_right_reads_and_changes_the_card",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "AI Manager card: without ai_manager.manage the read, change and history answer 403; with it the card reads with its ETag."
+    },
+    {
+      "test_id": "test_saving_needs_the_version_a_reason_and_good_values",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Saving the AI Manager card needs If-Match, a reason, values in range and the account number when on; a stale version answers 412."
+    },
+    {
+      "test_id": "test_history_pages_newest_first_with_cost_text",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-001"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "AI Manager history pages newest first with each message's cost as USD text and the next 'before' time."
+    },
+    {
+      "test_id": "test_no_database_answers_503_and_micro_dollars_round_up",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Without a database the AI Manager routes answer 503; the month's cost in micro-dollars is shown rounded up to the cent."
+    },
+    {
+      "test_id": "test_the_right_is_in_the_catalog_and_shown_under_administration",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_owner_right_migration.py",
+      "status": "implemented",
+      "notes": "ai_manager.manage is in the capability catalog and the AI_MANAGER permission is in the ADMIN group."
+    },
+    {
+      "test_id": "test_existing_owner_role_gets_it_and_the_manager_and_staff_roles_do_not",
+      "upstream_ids": [
+        "DL-263",
+        "DB-AI-003"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_ai_manager_owner_right_migration.py",
+      "status": "implemented",
+      "notes": "Upgrading 450 to 451 gives the right to the Owner bundle only, bumps its version and writes one audit row; Manager and staff bundles do not get it."
+    },
+    {
+      "test_id": "TEST-FE-2381",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: shows the saved values and the month's cost."
+    },
+    {
+      "test_id": "TEST-FE-2382",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: needs the account to turn on and a reason, then saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2383",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: reads the newest settings when someone saved first."
+    },
+    {
+      "test_id": "TEST-FE-2384",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: says only the Owner may see it."
+    },
+    {
+      "test_id": "TEST-FE-2385",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: puts each answer beside its question and pages older messages."
+    },
+    {
+      "test_id": "TEST-FE-2386",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: keeps an answer whose question is on an older page."
+    },
+    {
+      "test_id": "TEST-FE-2387",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: is for the Owner right only."
+    },
+    {
+      "test_id": "TEST-FE-2388",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: turns typed money into cents and back."
+    },
+    {
+      "test_id": "TEST-FE-2389",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: saves with the version and the CSRF token."
+    },
+    {
+      "test_id": "TEST-FE-2390",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager step 3: maps 403 and 412 to their errors."
+    },
+    {
+      "test_id": "test_the_owners_text_is_a_question_and_another_account_is_blocked_without_its_words",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The AI Manager bot's items are pulled alone; the Owner's text is a QUESTION, another account's message is BLOCKED without its words, /start and no-text messages are not saved, other bots' items stay."
+    },
+    {
+      "test_id": "test_while_the_ai_manager_is_off_even_the_owner_is_blocked",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "While the AI Manager is off, a message from the Owner's account is saved as BLOCKED, not a question."
+    },
+    {
+      "test_id": "test_an_item_not_saved_stays_in_the_relay_and_a_failed_pull_never_stops_the_run",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "An AI Manager item that cannot be saved is not confirmed and stays in the relay; a failed Manager pull is logged and does not stop the pull job."
+    },
+    {
+      "test_id": "test_the_relay_hears_the_owners_account_once_and_an_empty_list_when_off",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The relay gets the Owner's account as the Manager bot's access list only when it changes, and an empty list while the AI Manager is off."
+    },
+    {
+      "test_id": "test_the_manager_bot_is_optional_in_the_operations_file_and_the_pull_names_it",
+      "upstream_ids": [
+        "DL-264",
+        "DL-219"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The MANAGER bot is optional in the operations file (the three bots stay required, no other name allowed); the relay pull names only MANAGER."
+    },
+    {
+      "test_id": "test_a_question_waits_for_an_answer_only_until_it_has_a_reply",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "An Owner's question is listed as unanswered, oldest first, until an ANSWER, LIMIT or NOTICE replies to it; BLOCKED tries are never listed."
+    },
+    {
+      "test_id": "test_a_message_is_sent_once_and_stops_after_five_failed_tries",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "An app message is sent once (a second SENT answers ALREADY_SENT) and is no longer offered after 5 failed tries."
+    },
+    {
+      "test_id": "test_only_the_apps_own_messages_are_sent_and_bad_tries_are_refused",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "Questions cannot be sent; an unknown message, a SENT try without Telegram's number, a bad error code or an unknown outcome are refused."
+    },
+    {
+      "test_id": "test_tries_are_never_changed_and_the_app_only_reads_them",
+      "upstream_ids": [
+        "DL-265",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "Send tries are append-only; the runtime role reads the table and runs the three functions, PUBLIC cannot."
+    },
+    {
+      "test_id": "test_the_ai_reads_the_app_through_the_questions_and_the_answer_is_saved_with_its_cost",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The AI runs the read-only questions as the Owner's app account, errors go back to it, and the ANSWER is saved with tools used, tokens, cost and model; fallback and caching are on."
+    },
+    {
+      "test_id": "test_the_limit_the_missing_right_and_the_missing_key_each_give_the_owner_a_message",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "At the monthly limit the Owner gets a LIMIT message; without the Owner-only right or an API key a NOTICE, in Khmer when asked in Khmer."
+    },
+    {
+      "test_id": "test_api_errors_and_refusals_become_notices_and_another_account_gets_nothing",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A refused key, a Claude API failure or a refusal become notices; another account or an AI Manager turned off gets no reply."
+    },
+    {
+      "test_id": "test_after_six_rounds_the_ai_must_answer_without_more_questions",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "After 6 rounds of questions the AI is asked to answer with no more tools."
+    },
+    {
+      "test_id": "test_a_follow_up_question_gets_the_last_hours_questions_and_answers",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Earlier questions and answers of the last hour go with a follow-up question; older ones do not."
+    },
+    {
+      "test_id": "test_cost_is_rounded_up_and_a_fallback_answer_costs_the_higher_price",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Cost in micro-dollars is rounded up, a fallback answer costs the higher price and an unknown model the highest."
+    },
+    {
+      "test_id": "test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "App messages go to the Owner's Telegram; each try is saved as SENT or FAILED with a code, long text is cut to 4,000 characters, nothing is sent while off."
+    },
+    {
+      "test_id": "test_the_api_key_file_must_hold_a_claude_key",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The API key file must hold a Claude key; without one there is no client."
+    },
+    {
+      "test_id": "test_an_answer_id_comes_from_its_question",
+      "upstream_ids": [
+        "DL-265",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The reply id comes from the question id, so a reply is saved once."
+    },
+    {
+      "test_id": "test_the_mac_setup_names_the_api_key_only_once_it_is_saved",
+      "upstream_ids": [
+        "DL-265"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "The Mac setup writes the Claude API key file into the operations file only once the key is saved."
+    },
+    {
+      "test_id": "test_the_claude_api_is_allowed_out_only_with_the_ai_manager_key",
+      "upstream_ids": [
+        "DL-265"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_operations_deployment_config.py",
+      "status": "implemented",
+      "notes": "The production check allows the Claude API host out only when the AI Manager key file is set, and the key needs the MANAGER bot."
+    },
+    {
+      "test_id": "test_the_morning_report_lists_each_part_in_plain_words",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The morning report lists money received yesterday, late Rent (top 5 and how many more), today's moves, free Units, Leases ending in 30 days, open problems and staff reports not sent, under 4,000 characters."
+    },
+    {
+      "test_id": "test_a_part_the_app_cannot_read_says_so_and_the_rest_still_comes",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "A part of the morning report the app cannot read says so and the other parts still come."
+    },
+    {
+      "test_id": "test_the_report_comes_once_a_day_from_the_report_time_and_never_in_the_afternoon",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The morning report is made once a day from the report time until 4 hours after it, saved once even if the status file is lost."
+    },
+    {
+      "test_id": "test_nothing_is_made_while_off_or_without_the_owner_right",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "No report or warning is made while the AI Manager is off or the app account lacks ai_manager.manage."
+    },
+    {
+      "test_id": "test_big_payments_wait_for_the_quiet_hours_to_end_but_urgent_problems_do_not",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "In the quiet hours only urgent problems are warned; big payments are warned when they end; warnings are looked for at most once a minute and saved once."
+    },
+    {
+      "test_id": "test_the_cost_warning_comes_once_a_month_at_80_percent",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The AI cost warning comes once a month when the cost reaches 80% of the limit."
+    },
+    {
+      "test_id": "test_a_database_failure_while_looking_for_warnings_is_logged_and_tried_later",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "A database failure while looking for warnings is logged and tried again later."
+    },
+    {
+      "test_id": "test_quiet_hours_may_pass_midnight",
+      "upstream_ids": [
+        "DL-266",
+        "DL-262"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "Quiet hours may pass midnight; equal start and end means no quiet hours."
+    },
+    {
+      "test_id": "test_the_report_and_warnings_read_the_app_as_the_owner_account",
+      "upstream_ids": [
+        "DL-266",
+        "DB-AI-004"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_answers_migration.py",
+      "status": "implemented",
+      "notes": "The app login reads big payments through the payment register and open urgent problems as the Owner's account, refuses an unknown account, and makes the morning report from the read-only questions."
     }
   ]
 }

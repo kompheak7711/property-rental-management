@@ -25,6 +25,12 @@ from property_rental.access_admin_api import (
     create_access_admin_router,
 )
 from property_rental.access_admin_flow import PostgresAccessAdministrationFlow
+from property_rental.ai_manager_api import (
+    AiManagerFlow,
+    PostgresAiManagerFlow,
+    UnavailableAiManagerFlow,
+    create_ai_manager_router,
+)
 from property_rental.allocation_receipt_api import (
     AllocationReceiptFlow,
     PostgresAllocationReceiptFlow,
@@ -58,6 +64,12 @@ from property_rental.billing_run_api import (
     create_billing_run_router,
 )
 from property_rental.browser_security import signed_in_browser_request
+from property_rental.buildings_api import (
+    BuildingFlow,
+    PostgresBuildingFlow,
+    UnavailableBuildingFlow,
+    create_buildings_router,
+)
 from property_rental.business_rules_api import (
     BusinessRuleFlow,
     PostgresBusinessRuleFlow,
@@ -163,6 +175,12 @@ from property_rental.invoice_api import (
     invoice_idempotency_key_reused_response,
     invoice_line_fully_paid_response,
 )
+from property_rental.joint_inspections_api import (
+    JointInspectionFlow,
+    PostgresJointInspectionFlow,
+    UnavailableJointInspectionFlow,
+    create_joint_inspections_router,
+)
 from property_rental.late_payment import (
     LatePaymentApplicationReversalRequired,
     LatePaymentIdempotencyKeyReused,
@@ -194,6 +212,12 @@ from property_rental.lease_notice_api import (
     create_lease_notice_router,
 )
 from property_rental.lease_notices import PostgresLeaseNoticeService
+from property_rental.lease_parking_api import (
+    LeaseParkingFlow,
+    PostgresLeaseParkingFlow,
+    UnavailableLeaseParkingFlow,
+    create_lease_parking_router,
+)
 from property_rental.lease_signing_api import (
     LeaseSigningFlow,
     PostgresLeaseSigningFlow,
@@ -276,6 +300,12 @@ from property_rental.move_out_api import (
 )
 from property_rental.move_out_inspection import PostgresMoveOutInspectionService
 from property_rental.operations_status_api import create_operations_status_router
+from property_rental.parking_api import (
+    ParkingFlow,
+    PostgresParkingFlow,
+    UnavailableParkingFlow,
+    create_parking_router,
+)
 from property_rental.payment_allocation import AllocationIdempotencyKeyReused
 from property_rental.payment_api import (
     PaymentFlow,
@@ -405,6 +435,12 @@ from property_rental.utility_lease_api import (
     UnavailableUtilityLeaseFlow,
     UtilityLeaseFlow,
     create_utility_lease_router,
+)
+from property_rental.vehicles_api import (
+    PostgresVehicleFlow,
+    UnavailableVehicleFlow,
+    VehicleFlow,
+    create_vehicle_router,
 )
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
@@ -630,6 +666,11 @@ def create_app(
     property_resource_flow: PropertyResourceFlow | None = None,
     unit_resource_flow: UnitResourceFlow | None = None,
     unit_inventory_flow: UnitInventoryFlow | None = None,
+    building_flow: BuildingFlow | None = None,
+    ai_manager_flow: AiManagerFlow | None = None,
+    parking_flow: ParkingFlow | None = None,
+    vehicle_flow: VehicleFlow | None = None,
+    lease_parking_flow: LeaseParkingFlow | None = None,
     customer_resource_flow: CustomerResourceFlow | None = None,
     configuration_flow: ConfigurationFlow | None = None,
     business_rule_flow: BusinessRuleFlow | None = None,
@@ -637,6 +678,7 @@ def create_app(
     product_flow: ProductFlow | None = None,
     quotation_flow: QuotationFlow | None = None,
     problem_report_flow: ProblemReportFlow | None = None,
+    joint_inspection_flow: JointInspectionFlow | None = None,
     staff_meter_reading_flow: StaffMeterReadingFlow | None = None,
     hr_flow: HrFlow | None = None,
     telegram_page_flow: TelegramPageFlow | None = None,
@@ -1341,6 +1383,18 @@ def create_app(
         )
     )
     include_signed_in(
+        create_joint_inspections_router(
+            actor_resolver,
+            joint_inspection_flow
+            or (
+                PostgresJointInspectionFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableJointInspectionFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
         create_staff_meter_readings_router(
             actor_resolver,
             staff_meter_reading_flow
@@ -1549,6 +1603,66 @@ def create_app(
                 PostgresUnitResourceFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableUnitResourceFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_ai_manager_router(
+            actor_resolver,
+            ai_manager_flow
+            or (
+                PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAiManagerFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_buildings_router(
+            actor_resolver,
+            building_flow
+            or (
+                PostgresBuildingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableBuildingFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_parking_router(
+            actor_resolver,
+            parking_flow
+            or (
+                PostgresParkingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableParkingFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_vehicle_router(
+            actor_resolver,
+            vehicle_flow
+            or (
+                PostgresVehicleFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableVehicleFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_lease_parking_router(
+            actor_resolver,
+            lease_parking_flow
+            or (
+                PostgresLeaseParkingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableLeaseParkingFlow()
             ),
             resolved_settings,
         )

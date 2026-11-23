@@ -34,6 +34,7 @@ import {
   pageName,
   queryFromHash,
 } from "../shell/navigation";
+import { AllBuildingsNote } from "../shell/buildingChoice";
 import { CardGrid, PageHeader } from "../shell/layouts";
 import { hashForShow } from "../shell/useHashPage";
 import type { Language } from "../signInText";
@@ -456,6 +457,23 @@ function Cards({
         show="vacant"
         tone="brand"
         value={String(units.vacant)}
+      />,
+    );
+  }
+  const parking = cards.parking_taken;
+  if (parking !== undefined && parking.total > 0) {
+    // DL-256: parking spaces count apart from rooms, in vehicle places.
+    const free = Math.max(parking.total - parking.taken, 0);
+    shown.push(
+      <Card
+        empty={false}
+        icon="car"
+        key="parking"
+        label={hmt(language, "k_park")}
+        note={free === 0 ? undefined : hmt(language, "k_park_s", free)}
+        page="parking"
+        tone="brand"
+        value={hmt(language, "k_park_v", parking.taken, parking.total)}
       />,
     );
   }
@@ -1154,6 +1172,7 @@ export function HomeScreen({
   return (
     <>
       {head}
+      <AllBuildingsNote language={language} />
       <JobsLine language={language} page={page} place="top" />
       {seesOwnerMoney && (
         <OwnerMoney

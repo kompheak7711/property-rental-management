@@ -23,6 +23,8 @@ UNITS_READ_CAPABILITY: Final = "units.read"
 RENT_BELOW_DEFAULT_CAPABILITY: Final = "rent.below_default"
 
 CAPABILITY_CATALOG: Final[dict[str, str]] = {
+    # AI Manager step 3 (migration `20270825_451`, DL-263): the Owner only.
+    "ai_manager.manage": "See and change the AI Manager settings and read its history",
     "audit.export": "Export the audit history",
     "audit.view": "Search and read the audit history",
     "billing.generate": "Start a Rent or Utility billing run and read its status",
@@ -68,6 +70,8 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "invoices.issue": "Issue Invoices",
     "invoices.read": "Read Invoices",
     "invoices.void": "Void an Invoice",
+    "joint_inspections.record": "Do move-in and move-out Joint Inspections",
+    "joint_inspections.replace": "Replace a finished Joint Inspection with a new one",
     "late_payment.charge_correction": "Correct a late-payment charge",
     "late_payment.final_decision": "Record a final late-payment decision",
     "late_payment.review": "Review late payments",
@@ -281,6 +285,9 @@ STAFF_VISIT_REQUEST_CAPABILITIES: Final = frozenset({"visit_requests.read", "vis
 STAFF_SHORT_STAY_CAPABILITIES: Final = frozenset(
     {"short_stays.read", "short_stays.desk", "short_stays.housekeeping"}
 )
+# Joint Inspection (migration `20270805_423`, DL-243): Staff do move-in and move-out Joint
+# Inspections; only the Owner and the Manager replace a finished one.
+STAFF_JOINT_INSPECTION_CAPABILITIES: Final = frozenset({"joint_inspections.record"})
 STAFF_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     STAFF_L1C_BUNDLE_CAPABILITIES
     | STAFF_RENT_LETTER_CAPABILITIES
@@ -291,6 +298,7 @@ STAFF_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     | STAFF_TELEGRAM_CAPABILITIES
     | STAFF_VISIT_REQUEST_CAPABILITIES
     | STAFF_SHORT_STAY_CAPABILITIES
+    | STAFF_JOINT_INSPECTION_CAPABILITIES
 )
 # HRIS phase 1 (migration `20270430_300`, plan VhZTNVv9QHrEF7JXVXVg6W): the Manager sees and
 # manages employees and attendance; salaries, loans and payroll stay with the Owner, who gives
@@ -306,12 +314,16 @@ OWNER_ONLY_HR_CAPABILITIES: Final = frozenset(
         "hr.salaries.read",
     }
 )
+# AI Manager (migration `20270825_451`, DL-263): the AI Manager is the Owner's private bot.
+AI_MANAGER_CAPABILITY: Final = "ai_manager.manage"
+OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
     - OWNER_ONLY_LEDGER_CAPABILITIES
     - OWNER_ONLY_PRODUCT_CAPABILITIES
     - OWNER_ONLY_HR_CAPABILITIES
+    - OWNER_ONLY_AI_MANAGER_CAPABILITIES
 )
 
 

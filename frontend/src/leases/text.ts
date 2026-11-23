@@ -481,6 +481,18 @@ const TEXT = {
   renew: ["Renew", "បន្ត"],
   open_moveout: ["Open move-out", "បើកការចាកចេញ"],
   new_title: ["New Lease", "កិច្ចសន្យាថ្មី"],
+  pa_new_title: ["New Parking agreement", "កិច្ចសន្យាចំណតថ្មី"],
+  pa_new_sub: [
+    "A Lease on the parking space. Pick the vehicle on the draft page.",
+    "កិច្ចសន្យាលើកន្លែងចំណត។ ជ្រើសយានយន្តនៅទំព័រសេចក្តីព្រាង។",
+  ],
+  pa_space: ["Parking space", "កន្លែងចំណត"],
+  pa_mtm: ["Month to month", "ប្រចាំខែ"],
+  pa_mtm_help: [
+    "No end date. It runs until the customer or the owner ends it.",
+    "គ្មានថ្ងៃបញ្ចប់។ វាបន្តរហូតដល់អតិថិជន ឬម្ចាស់បញ្ចប់វា។",
+  ],
+  pa_month_to_month: ["Month to month", "ប្រចាំខែ"],
   // new
   renew_title: ["Renew Lease", "បន្តកិច្ចសន្យា"],
   // new
@@ -1013,6 +1025,10 @@ const TEXT = {
     "ប្រាក់ត្រូវទទួលមុនចុះហត្ថលេខា",
   ],
   sp_deposit: ["Security Deposit", "ប្រាក់កក់សុវត្ថិភាព"],
+  sp_no_deposit: [
+    "No Security Deposit: customer from before the app",
+    "គ្មានប្រាក់កក់សុវត្ថិភាព៖ អតិថិជនពីមុនកម្មវិធី",
+  ],
   sp_deposit_rest: [
     "Rest of the Security Deposit ({0} of {1} received with the Booking)",
     "ប្រាក់កក់សុវត្ថិភាពដែលនៅសល់ (បានទទួល {0} នៃ {1} ជាមួយការកក់)",

@@ -1,3 +1,9 @@
+import type { ReactNode } from "react";
+
+import {
+  BuildingChoiceProvider,
+  BuildingSwitch,
+} from "../shell/buildingChoice";
 import {
   cleanup,
   fireEvent,
@@ -276,6 +282,7 @@ function signing(
   planned: number | null = 50_000,
   held: SigningPreview["held_security_deposit"] = null,
   pet: { required?: boolean; planned?: number | null } = {},
+  noDeposit = false,
 ) {
   const calls = {
     signingPreview: vi.fn<SettlementApi["signingPreview"]>().mockResolvedValue({
@@ -300,6 +307,7 @@ function signing(
       held_security_deposit: held,
       pet_deposit_required: pet.required ?? false,
       planned_pet_deposit_usd_cents: pet.planned ?? null,
+      no_deposit_start: noDeposit,
     }),
     planSecurityDeposit: vi
       .fn<SettlementApi["planSecurityDeposit"]>()
@@ -403,8 +411,12 @@ function show(
       paymentsApi={signingClients.payments}
       {...extra}
     />,
+    menuWrapper === null ? {} : { wrapper: menuWrapper },
   );
 }
+
+/** DL-250 step 3: the next show() sits under the side-menu Building switch when set. */
+let menuWrapper: ((props: { children: ReactNode }) => ReactNode) | null = null;
 
 function rowOf(unit: string): HTMLElement {
   const row = screen.getAllByRole("link", { name: unit })[0]?.closest("tr");
@@ -809,6 +821,45 @@ describe("Lease actions", () => {
     await waitFor(() => {
       expect(get).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("TEST-FE-2358 (DL-259) a parking draft of a customer from before the app is signed with no Security Deposit: only the first Invoice is received", async () => {
+    window.location.hash = "#/leases/lease-sign";
+    const money = signing({}, 50_000, null, {}, true);
+    show(
+      api({ get: vi.fn().mockResolvedValue(signable) }),
+      deposits(),
+      null,
+      undefined,
+      undefined,
+      {},
+      {},
+      {},
+      undefined,
+      money,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Sign Lease/ }));
+    const dialog = screen.getByRole("dialog", { name: "Sign Lease · U301" });
+    await checked(dialog);
+    expect(dialog).toHaveTextContent(
+      "No Security Deposit: customer from before the app$0.00",
+    );
+    expect(dialog).toHaveTextContent("Total to receive$354.84");
+    for (const box of within(dialog).getAllByRole("checkbox"))
+      fireEvent.click(box);
+    fireEvent.change(
+      await within(dialog).findByLabelText("How the money came"),
+      { target: { value: "method-cash" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Receive $354.84 and sign" }),
+    );
+    await waitFor(() => {
+      expect(money.signWithPayment).toHaveBeenCalledTimes(1);
+    });
+    const body = money.signWithPayment.mock.calls[0]?.[3];
+    expect(body?.payment.amount.minor_units).toBe(35_484);
   });
 
   it("TEST-FE-851 after a lost answer Try again sends the very same request with the same key and nothing can be changed; a conflict reads the Lease again", async () => {
@@ -2180,6 +2231,92 @@ describe("New Lease and Renew", () => {
   const pickIn = (label: string, value: string) => {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   };
+
+  it("TEST-FE-2347 New Parking agreement drafts a Lease on the space, month to month by default, with no occupants, pets or Services (DL-254)", async () => {
+    const create = vi
+      .fn<LeaseApi["create"]>()
+      .mockImplementation((_property, source) =>
+        Promise.resolve(
+          lease("P01", { lease_id: source.lease_id, status: "DRAFTED" }),
+        ),
+      );
+    const money = signing();
+    window.location.hash = "#/leases/space:space-P01";
+    show(
+      api({ create }),
+      deposits(),
+      null,
+      undefined,
+      people(),
+      {
+        get: vi.fn<UnitApi["get"]>().mockResolvedValue({
+          unit_id: "space-P01",
+          unit_number: "P01",
+          status: "VACANT",
+          default_monthly_rent_usd_cents: 3500,
+        } as UnitResource),
+      },
+      {},
+      {},
+      undefined,
+      money,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "New Parking agreement" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Parking space")).toHaveValue("P01");
+    expect(screen.queryByLabelText("Other occupants")).toBeNull();
+    expect(
+      screen.queryByRole("checkbox", { name: "A pet is approved" }),
+    ).toBeNull();
+    const monthly = screen.getByRole("checkbox", { name: "Month to month" });
+    expect(monthly).toBeChecked();
+    expect(screen.queryByLabelText("End Date")).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Monthly Rent")).toHaveValue("35.00");
+    });
+    pickIn("Primary Tenant", "customer-a");
+    fireEvent.change(screen.getByLabelText("Start Date"), {
+      target: { value: "2027-01-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Save as draft",
+      }),
+    );
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+    expect(create.mock.calls[0]?.[1]).toMatchObject({
+      unit_id: "space-P01",
+      primary_tenant_id: "customer-a",
+      start_date: "2027-01-01",
+      end_date: "2099-12-31",
+      monthly_rent_usd_cents: 3500,
+      planned_occupant_customer_ids: ["customer-a"],
+      service_terms: [],
+      pet_term: null,
+    });
+    expect(money.planSecurityDeposit.mock.calls[0]?.[1]).toMatchObject({
+      required_usd_cents: 3500,
+    });
+    cleanup();
+
+    // Untick Month to month: the End Date comes back, one year on.
+    window.location.hash = "#/leases/space:space-P01";
+    show(api(), deposits(), null, undefined, people(), {
+      get: vi.fn<UnitApi["get"]>().mockResolvedValue({
+        unit_id: "space-P01",
+        unit_number: "P01",
+        status: "VACANT",
+      } as UnitResource),
+    });
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Month to month" }),
+    );
+    expect(screen.getByLabelText("End Date")).toBeInTheDocument();
+  });
 
   it("TEST-FE-857 New Lease offers open Units, fills a one-year End Date, previews the bill, asks before saving and keeps the Lease id on Try again", async () => {
     const create = vi
@@ -4480,5 +4617,65 @@ describe("Add occupant (DL-102)", () => {
     ).toHaveAttribute("href", "#/leases/lease-U101");
     // A Lease read without a number still names its Unit.
     expect(screen.getByRole("link", { name: "U102" })).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2318 the Leases list shows only the Leases of the building chosen in the side menu (DL-250 step 3)", async () => {
+    const two = (id: string, name: string) => ({
+      building_id: id,
+      property_id: "property-1",
+      name_en: name,
+      name_km: null,
+      address_text: null,
+      description: null,
+      takes_short_stays: false,
+      sort_order: 0,
+      removed: false,
+      unit_count: 1,
+      version: 1,
+    });
+    const buildings = [
+      two("building-1", "CHETANA Residence"),
+      two("building-2", "Building Two"),
+    ];
+    menuWrapper = ({ children }) => (
+      <BuildingChoiceProvider
+        buildingApi={{
+          list: () => Promise.resolve({ items: buildings, can_manage: true }),
+        }}
+        propertyId="property-1"
+        refreshKey="leases"
+        unitApi={{
+          list: () =>
+            Promise.resolve({
+              items: [
+                { unit_id: "unit-U101", building_id: "building-2" },
+                { unit_id: "unit-U102", building_id: "building-1" },
+              ] as UnitResource[],
+              next_cursor: null,
+              can_manage: true,
+            }),
+        }}
+      >
+        <BuildingSwitch language="en" />
+        {children}
+      </BuildingChoiceProvider>
+    );
+    try {
+      show(api());
+      expect(await screen.findByText("Tenant U101")).toBeInTheDocument();
+      expect(screen.getByText("Tenant U102")).toBeInTheDocument();
+      fireEvent.change(await screen.findByLabelText("Building"), {
+        target: { value: "building-2" },
+      });
+      await waitFor(() => {
+        expect(screen.queryByText("Tenant U102")).toBeNull();
+      });
+      expect(screen.getByText("Tenant U101")).toBeInTheDocument();
+      // A Lease whose Unit is not in the Units read (none here) still shows.
+      expect(screen.getByText("Tenant U201")).toBeInTheDocument();
+    } finally {
+      menuWrapper = null;
+      window.localStorage.clear();
+    }
   });
 });

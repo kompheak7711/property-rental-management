@@ -2,6 +2,7 @@
 // and amount again, so these only help the person type the right thing.
 
 import "../shell/screens.css";
+import "./hr.css";
 
 import { type ReactNode, useState } from "react";
 
@@ -269,3 +270,5 @@ export function previousMonth(day: string): string {
   const [year = 0, month = 1] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
 }
+
+export { useCardLabels } from "../shell/cardLabels";

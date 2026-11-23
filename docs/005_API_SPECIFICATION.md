@@ -286,6 +286,49 @@ Amended by DL-081 (login sub-slice L5, owner answers (a) to Q-2026-10-21-151 and
 
 Amended by DL-241 (2026-11-16, migration `20270803_421`, DB-BS-015): every Unit answer has `status` (who holds the Unit today, `RESERVED`, `OCCUPIED` or `SHORT_STAY`, else its condition), `condition` (the stored `VACANT`, `CLEANING`, `UNDER_MAINTENANCE` or `OUT_OF_SERVICE`) and `lease_starts_on` (the Start Date of a Signed Lease that starts later, as `YYYY-MM-DD`, else null). The list filter `status` matches the word shown today. `POST /properties/{property_id}/units` and `PATCH /units/{unit_id}` accept only a condition in `status`; `RESERVED`, `OCCUPIED` or `SHORT_STAY` answers 422.
 
+## API-029a — Buildings
+
+Added by DL-250 (migration `20270810_433`).
+
+- `GET /properties/{property_id}/buildings` (`units.read` or `settings.manage`; `include_removed=true` only with `settings.manage`) answers `items` (each with `building_id`, `name_en`, `name_km`, `address_text`, `description`, `takes_short_stays`, `sort_order`, `removed`, `unit_count`, `version`) and `can_manage`.
+- `POST /properties/{property_id}/buildings` (201), `PATCH /buildings/{building_id}` and `POST /buildings/{building_id}/remove` need `settings.manage`, the configured Origin and the CSRF pair. Changes need `If-Match` with the current version (412 with `current_version` otherwise). A name used by another building gives 409; removing a building that has Units gives 409.
+- `POST /units/{unit_id}/building` (`settings.manage`, Origin and CSRF, `If-Match` with the Unit version) takes `building_id` and `reason` (1 to 500 characters) and answers `unit_id`, `building_id` and the new Unit `version`. A Unit that has had a Lease, Reservation or short-stay booking gives 409.
+- Every Unit answer (list, `GET /units/{unit_id}` and the Unit commands) carries `building_id` (step 2).
+
+## API-029b — Parking spaces and type prices
+
+Added by DL-253 (parking step 2, migration `20270813_438`).
+
+- `GET /properties/{property_id}/parking-spaces?on=YYYY-MM-DD` (`units.read` or `property.manage`; `on` defaults to today in the Property time zone) answers `items` (each with `unit_id`, `unit_number`, `building_id`, `parking_type`, `area`, `parking_capacity`, `kept_for_short_stay_guests`, `default_monthly_rent_usd_cents`, `rent_from_type`, `version`, and `holds` on that day: `hold_id`, `hold_kind`, `lease_id`, `lease_number`, `customer_name`, `room_unit_number`, `plate_text`, `vehicle_type`, `held_from`, `held_until`) and `can_manage`.
+- `POST /properties/{property_id}/parking-spaces` (201; `property.manage`, Origin and CSRF) takes `unit_number` (1 to 20), `parking_type` (a Parking Type code), `area` (1 to 100), `parking_capacity` (1 to 500, default 1), `kept_for_short_stay_guests` (default false), `price_usd_cents` (empty: the space uses its Parking Type price) and optional `building_id`.
+- `PUT /parking-spaces/{unit_id}` (`property.manage`, Origin, CSRF, `If-Match`) takes the same fields without the number and building.
+- Refusals carry an `error.code`: `TYPE_HAS_NO_PRICE` (422: no own price and no type price), `NUMBER_TAKEN` (409), `PARKING_CAPACITY`, `VEHICLE_TYPE` and `PARKING_KEPT_FOR_GUESTS` (409: the change does not fit the space's holds).
+- `PUT /unit-setup/items/{item_id}/price` (`settings.manage`, Origin, CSRF, `If-Match`) takes `default_monthly_rent_usd_cents` (or null) for a Unit Type or Parking Type. The Units that use the type price take the new price; clearing it leaves them on their last price. An existing Lease never changes.
+- `GET /properties/{property_id}/unit-setup` lists `PARKING_TYPE` too; each item carries `default_monthly_rent_usd_cents`. `PUT /units/{unit_id}/rent-terms` takes `uses_type_price` (default false). Every Unit answer carries `unit_kind`, `parking_capacity`, `kept_for_short_stay_guests` and `rent_from_type`. `GET /properties/{property_id}/units` lists rooms only.
+
+## API-029c — Vehicles of a Customer
+
+Added by DL-253 (parking step 3a, migration `20270814_439`).
+
+- `GET /customers/{customer_id}/vehicles` (`customers.read` or `customers.manage`; 404 when neither) answers `items` (each with `vehicle_id`, `customer_id`, `customer_name`, `vehicle_type` CAR, MOTORBIKE, TUK_TUK or FOOD_CART, `plate_text`, `plate_match_key`, `colour`, `brand_model`, `sticker_number`, `version`, and `holds` today: `hold_id`, `hold_kind`, `space_unit_id`, `space_number`, `lease_id`, `lease_number`, `held_from`, `held_until`) and `can_manage`. Answers are `Cache-Control: private, no-store`.
+- `POST /customers/{customer_id}/vehicles` (201; `customers.manage`, Origin and CSRF) takes `vehicle_type`, `plate_text` (1 to 32, as typed), and optional `colour` (to 50), `brand_model` (to 100) and `sticker_number` (to 32). Empty optional text is stored as none.
+- `PUT /vehicles/{vehicle_id}` (`customers.manage`, Origin, CSRF, `If-Match`) takes the same fields. A vehicle that holds a space today keeps a type that fits it: `VEHICLE_TYPE` (409). A vehicle is never deleted.
+
+## API-029d — Parking on a room Lease
+
+Added by DL-253 (parking step 3b, migration `20270815_440`).
+
+- `GET /leases/{lease_id}/parking` (`leases.read` or `leases.draft`; 404 when neither) answers `lease_status`, `terms` (each parking Service term of a room Lease: `lease_service_term_id`, `service_name`, `service_name_km`, `held_from`, `held_until`, `hold` or null, and `free_spaces` that are free on those days with `unit_id`, `unit_number`, `parking_type`, `area`, `monthly_price_usd_cents`), `vehicles` of the people on the Lease, and `can_pick`.
+- `POST /leases/{lease_id}/parking-holds` (201; `leases.draft`, Origin and CSRF) takes `lease_service_term_id`, `space_unit_id` and optional `vehicle_id`. The space's price is copied (`monthly_price_usd_cents`) and never changes. Refusals (409) carry `PARKING_ALREADY_HELD`, `PARKING_SPACE_TAKEN`, `VEHICLE_TYPE`, `VEHICLE_NOT_OF_LEASE`, `PARKING_KEPT_FOR_GUESTS`, `TYPE_HAS_NO_PRICE` or `LEASE_CLOSED`.
+- Sign Lease refuses a room Lease while a parking Service on it has no space picked: `SIGNING_PARKING_SPACE_MISSING` (409; owner decision 20 Nov 2026).
+- DL-254 (parking step 4b, migration `20270817_442`): on a Parking agreement (a Lease on the space itself) `GET /leases/{lease_id}/parking` also answers `on_parking_space`, `month_to_month` (End Date 31 Dec 2099), `space` (`unit_id`, `unit_number`, `parking_type`, `area`, `parking_capacity`) and `agreement_hold` (the active hold with its vehicle, or null).
+- `POST /leases/{lease_id}/agreement-vehicle` (201; `leases.draft`, Origin and CSRF) takes `vehicle_id` and picks the vehicle of a drafted Parking agreement for its dates; picking again replaces the earlier pick. Refusals (409) carry `VEHICLE_TYPE`, `PARKING_SPACE_TAKEN`, `LEASE_CLOSED` or `AGREEMENT_DATES_MISSING`.
+- Sign Lease refuses a Parking agreement until its vehicle is picked for its dates: `SIGNING_AGREEMENT_VEHICLE_MISSING` (409).
+- DL-255 (parking step 4c, migration `20270818_443`): `POST /leases/{lease_id}/parking-holds/{hold_id}/vehicle-changes` (201; `leases.draft`, Origin and CSRF) takes `vehicle_id`, `change_date` and `reason` (1 to 500 characters) and changes the vehicle of a held space on a signed Lease from that day. It answers the hold as `agreement_hold` does. A retry is safe. Refusals (409) carry `LEASE_CLOSED`, `CHANGE_DATE`, `CHANGE_REASON`, `VEHICLE_SAME`, `VEHICLE_TYPE` or `VEHICLE_NOT_OF_LEASE`; 404 when the hold is not on that Lease.
+- DL-258 (parking step 5c, migration `20270821_446`): `POST /leases/{lease_id}/agreement-ending` (201; `leases.terminate`, Origin and CSRF) takes `told_by` (`CUSTOMER` or `OWNER`), `told_on` and an optional `note` (up to 500 characters) and ends a signed month-to-month Parking agreement by notice: its End Date moves to the last day (the customer told before the 25th: the end of that month, else the end of next month; the owner's letter: 30 days later; never before a month billed on an issued Invoice). It answers the Parking card with `ending` (`told_by`, `told_on`, `ends_on`, `note`). Refusals (409) carry `LEASE_NOT_MONTH_TO_MONTH`, `ENDING_ALREADY_SET`, `TOLD_DATE` or `DRAFT_AFTER_END`. `GET /leases/{lease_id}/parking` adds `can_end` (`leases.terminate`) and `ending`. The agreement is then closed on its End Date with the usual `POST /api/v1/leases/{lease_id}/terminate` (basis `SIGNED_LEASE_OTHER`, BR-LEASE-023).
+- DL-259 (parking step 5d, migration `20270822_447`): `POST /leases/{lease_id}/no-deposit-start` (201; `deposits.manage`, Origin and CSRF; no body) marks a drafted Parking agreement of a customer from before the app to be signed with no Security Deposit, with the reason "Customer from before the app". It answers `reason`, `actor_id` and `recorded_at`. Refusals (409) carry `NO_DEPOSIT_ALREADY_SET`, `NOT_A_PARKING_DRAFT` or `DEPOSIT_ALREADY_HELD`. `GET /leases/{lease_id}/parking` adds `can_skip_deposit` (`deposits.manage`) and `no_deposit_start` (or null); the signing preview adds `no_deposit_start`, and Sign Lease then takes only the Initial Rent Invoice.
+- When a Lease is terminated its space holds end on its last day; when a draft is cancelled they are voided, so the space shows free again.
+
 # 10. Customer Endpoints
 
 ## API-030 — Customers
@@ -1686,6 +1729,8 @@ reports from `003`/`006`, bounded parameters, pagination or controlled export, a
 source/as-of metadata.
 
 Amended by DL-072 (owner, 2026-10-04; answer 10 changed 2026-10-20 and 2026-10-21): all 9 reports of UI-088 are supported, with the overdue groups and the monthly money-collected summary of DL-072. Staff may read only reports 1, 2 and 7, without money totals. Ordinary report views write no audit event. Not built yet (V1-057).
+
+Amended by DL-250 step 4 (2026-11-20): the Totals reports, the registers and `POST /properties/{property_id}/exports` take an optional `building_id`. It keeps only the rows of that building's Units, the same way a floor does (money with no Unit counts only when no building is given), and the answer's `filter` then names `building_id` and `building_name`. With no `building_id` every answer is the same as before.
 
 ## API-078 — Export Jobs
 

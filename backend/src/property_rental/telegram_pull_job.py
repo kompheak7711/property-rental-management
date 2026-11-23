@@ -28,12 +28,15 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
-from property_rental import aba_qr, payway
+import psycopg
+
+from property_rental import aba_qr, ai_manager_answer, ai_manager_bot, ai_manager_report, payway
+from property_rental.ai_manager_tools import PostgresAiManagerTools
 from property_rental.operations_config import (
     BOT_CODES,
     OperationsConfigError,
@@ -510,6 +513,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = RelayClient(bots.relay_host, read_pull_key(bots.relay_pull_key_file))
         key = load_office_private_key(bots.office_private_key_file)
+        # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
+        if "MANAGER" in bots.bot_token_files:
+            run_manager(
+                client=client,
+                key=key,
+                store=ai_manager_answer.PostgresAiManagerAnswerStore(
+                    database_url, args.property_id
+                ),
+                status_directory=config.status_directory,
+                answer=manager_answerer(
+                    bots,
+                    database_url,
+                    args.property_id,
+                    args.actor_id,
+                    config.status_directory,
+                ),
+            )
         result = PullResult()
         if items_due(config.status_directory, started, args.items_every):
             result = run_pull(
@@ -532,6 +552,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         store.invoice_reminders()
         # Each new Receipt to the people linked to its Lease or stay (DL-215).
         store.receipts_queue()
+        # The copy of each Done Joint Inspection to the people linked to its Lease (DL-244).
+        store.joint_inspections_queue()
         queue_warnings(store)
         store.visit_requests_remove_old()
         # The 18:00 summary of the staff checklists for the Authorizers, once a day.
@@ -560,6 +582,110 @@ def main(argv: Sequence[str] | None = None) -> int:
     status.update({"last_outcome": "ok", "last_success_at": format_time(utc_now())})
     _write(config.status_directory, status, store)
     return 0
+
+
+def run_manager(
+    *,
+    client: RelayClient,
+    key: Any,
+    store: ai_manager_bot.AiManagerBotStore,
+    status_directory: Path,
+    answer: Callable[[ai_manager_answer.AiManagerAnswerStore], None] | None = None,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> ai_manager_bot.CollectResult | None:
+    """Collect the AI Manager bot's items, send the relay the Owner's account, then answer the
+    questions and send the answers (DL-265). A failure here is logged and tried again in 10
+    seconds; it never stops the other bots' work."""
+    try:
+        ai_manager_bot.push_owner(
+            client=client, store=store, status_directory=status_directory, log=log
+        )
+        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log)
+        if answer is not None:
+            answer(cast(ai_manager_answer.AiManagerAnswerStore, store))
+    except RelayError as error:
+        log(f"ai_manager_bot:failed:{error.code}")
+        return None
+    except psycopg.Error:
+        log("ai_manager_bot:failed:database")
+        return None
+    if result.received:
+        log(
+            f"ai_manager_bot:received={result.received},questions={len(result.questions)},"
+            f"blocked={result.blocked},skipped={result.skipped},refused={result.refused}"
+        )
+    return result
+
+
+def manager_answerer(
+    bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
+) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
+    """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265),
+    makes the morning report and the warnings without AI (DL-266), and sends the app's messages
+    with the AI Manager bot."""
+    from property_rental.telegram_send_job import _post_json, load_bot_tokens
+
+    token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
+    client = ai_manager_answer.claude_client(
+        ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+    )
+    tools = PostgresAiManagerTools(database_url)
+
+    def send(chat: int, text: str) -> tuple[int, bytes]:
+        return _post_json(
+            f"https://{bots.api_host}/bot{token}/sendMessage", {"chat_id": chat, "text": text}
+        )
+
+    def answer(store: ai_manager_answer.AiManagerAnswerStore) -> None:
+        now = utc_now()
+        answered = ai_manager_answer.answer_questions(
+            store=store,
+            tools=tools,
+            client=client,
+            actor_id=actor_id,
+            property_id=property_id,
+            now=now,
+            asked_at=_cambodia_time,
+        )
+        reports = ai_manager_report.run_reports(
+            store=store,
+            tools=tools,
+            warnings=ai_manager_report.PostgresWarningSource(database_url),
+            actor_id=actor_id,
+            property_id=property_id,
+            now=now,
+            status_directory=status_directory,
+        )
+        if token is None:
+            print("ai_manager_send:no_bot_token", flush=True)
+            return
+        sent = ai_manager_answer.deliver(store=store, send=send, now=now)
+        made = int(reports.morning_report) + reports.warnings
+        if (
+            answered.answered
+            or answered.limited
+            or answered.notices
+            or made
+            or sent.sent
+            or sent.failed
+        ):
+            print(
+                f"ai_manager_answer:answered={answered.answered},limited={answered.limited},"
+                f"notices={answered.notices},report={int(reports.morning_report)},"
+                f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed}",
+                flush=True,
+            )
+
+    return answer
+
+
+def _cambodia_time(iso: str) -> str:
+    """A saved time as the Owner reads it (Cambodia, UTC+7, no summer time)."""
+    try:
+        moment = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return (moment.astimezone(UTC) + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")
 
 
 def check_aba(

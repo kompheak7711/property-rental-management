@@ -6,6 +6,14 @@
 // Lease) and DetailLayout (about 60 / 40); the Lease facts in columns; the Customer card under
 // Deposits (design v81).
 
+import type { LeaseParkingApi } from "../leaseParkingClient";
+import { LeaseParkingCard } from "./LeaseParkingCard";
+import { endDayText } from "./monthToMonth";
+import { LeaseJointCard } from "../joint/LeaseJointCard";
+import {
+  type JointApi,
+  jointApi as defaultJointApi,
+} from "../joint/jointClient";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   LatestNote,
@@ -184,6 +192,10 @@ export interface LeaseDetailProps {
   ledgerApi?: Pick<CustomerLedgerApi, "read">;
   actorId?: string;
   reports?: Pick<typeof reportsApi, "customerPaidOnTime">;
+  /** DL-243: the Lease's move-in and move-out Joint Inspections. */
+  jointApi?: JointApi;
+  /** DL-253: the parking spaces of the Lease's parking Services. */
+  parkingApi?: LeaseParkingApi;
 }
 
 export function LeaseDetail({
@@ -205,6 +217,8 @@ export function LeaseDetail({
   ledgerApi,
   actorId,
   reports,
+  jointApi = defaultJointApi,
+  parkingApi,
 }: LeaseDetailProps) {
   const view = useHashView();
   const [lease, setLease] = useState<LeaseResource | null>(null);
@@ -776,7 +790,8 @@ export function LeaseDetail({
           <>
             {lease.primary_tenant_name} ·{" "}
             <span className="ui-num">
-              {dayText(lease.start_date)} – {dayText(lease.end_date)}
+              {dayText(lease.start_date)} –{" "}
+              {endDayText(language, lease.end_date)}
             </span>
             {rent !== null && (
               <>
@@ -877,7 +892,7 @@ export function LeaseDetail({
                     label: lt(language, "end"),
                     value: (
                       <span className="ui-num ui-nowrap">
-                        {dayText(lease.end_date)}
+                        {endDayText(language, lease.end_date)}
                       </span>
                     ),
                     note:
@@ -1002,6 +1017,21 @@ export function LeaseDetail({
                 {lease.status === "DRAFTED" && lt(language, "signers_draft")}
               </p>
             </section>
+            {(lease.status === "SIGNED" || lease.status === "TERMINATED") &&
+              may("units.read") && (
+                <LeaseJointCard
+                  api={jointApi}
+                  kinds={
+                    lease.status === "SIGNED"
+                      ? ["MOVE_IN", "MOVE_OUT"]
+                      : ["MOVE_OUT"]
+                  }
+                  language={language}
+                  leaseId={lease.lease_id}
+                  may={may}
+                  propertyId={propertyId}
+                />
+              )}
             <section aria-labelledby="lease-occupants" className="ui-card">
               <div className="ui-chead">
                 <h2 id="lease-occupants">{lt(language, "occupants")}</h2>
@@ -1206,6 +1236,14 @@ export function LeaseDetail({
                 ]}
               />
             </section>
+            <LeaseParkingCard
+              api={parkingApi}
+              language={language}
+              lease={lease}
+              leaseApi={api}
+              leaseId={leaseId}
+              onLeaseChanged={load}
+            />
           </>
         }
         side={

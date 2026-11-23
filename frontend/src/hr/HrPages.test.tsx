@@ -484,6 +484,33 @@ describe("HRIS phase 6 screens", () => {
     ).toBeInTheDocument();
   });
 
+  it("TEST-FE-2371 (V1.3 bug fix, owner 21/11/2026) the Employee ID has its own column before the name, not a line under the name", async () => {
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const table = await screen.findByRole("table");
+    const heads = within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent);
+    expect(heads.slice(0, 2)).toEqual(["Employee ID", "Name"]);
+    const name = within(table).getByRole("button", { name: "Chan Dara" });
+    const nameCell = name.closest("td");
+    if (nameCell === null) throw new Error("The name is in a cell");
+    expect(nameCell.textContent).toBe("Chan Dara");
+    expect(nameCell.className).toContain("ui-rc-title");
+    const codeCell = nameCell.previousElementSibling;
+    expect(codeCell?.textContent).toBe("E-001");
+    // On a phone card the ID is a labelled line; the name is the title with no label.
+    expect(codeCell?.getAttribute("data-label")).toBe("Employee ID");
+    expect(nameCell.dataset.label).toBeUndefined();
+  });
+
   it("TEST-FE-1300 adds an employee with the salary in whole cents and says it was added", async () => {
     const api = fakeApi();
     render(
@@ -555,6 +582,45 @@ describe("HRIS phase 6 screens", () => {
       expect.objectContaining({ employee_id: "emp-1", version: 3 }),
       { step: "LEAVE", effective_date: "2026-11-05", reason: "Moves away" },
     );
+  });
+
+  it("TEST-FE-2236 Staff review fixes 1, 2 and 8: the employee page's head is the name, each history entry is one block beside its dot, and the ID details have their own card with a dash for an empty value", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi({
+      employee: vi.fn(() =>
+        Promise.resolve({
+          ...DETAIL,
+          identity: { ...ID_DETAILS, nssf_number: null },
+        }),
+      ),
+    });
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Chan Dara" }),
+    ).toBeVisible();
+    const history = screen.getByRole("region", { name: "Employment history" });
+    const entry = within(history).getAllByRole("listitem")[0];
+    expect(entry?.children).toHaveLength(1);
+    expect(entry?.textContent).toContain("New employee");
+    const idCard = screen.getByRole("region", { name: "ID details" });
+    expect(within(idCard).getByText("NSSF number")).toBeVisible();
+    expect(
+      within(idCard).getByRole("button", { name: "Change ID details" }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole("region", { name: "Pay details" })).queryByText(
+        "NSSF number",
+      ),
+    ).toBeNull();
+    expect(within(idCard).getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("TEST-FE-1302 links a Telegram request to an employee with the ticked roles; only the Owner sees Authorizer", async () => {
@@ -1013,7 +1079,8 @@ describe("HRIS phase 6 screens", () => {
     ).toHaveLength(1);
     const caretakerRow = screen.getByRole("row", { name: /Sample Caretaker/ });
     expect(within(caretakerRow).queryByText("Fewer than 1 day off")).toBeNull();
-    expect(within(caretakerRow).getByText(/3 of 2 days off/)).toBeVisible();
+    // Staff review fix 7: one month in the week, so only "3 of 2" under "Days off".
+    expect(within(caretakerRow).getByText("3 of 2")).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Plan · Lim Sokha · 08/11/2026" }),
     );

@@ -28,6 +28,8 @@ OPERATIONS_PATH: Final = CONFIG_ROOT / "production-operations.json"
 TELEGRAM_TOKEN_EXAMPLE_PATH: Final = CONFIG_ROOT / "production-telegram-bot-token.example"
 TELEGRAM_CHAT_IDS_EXAMPLE_PATH: Final = CONFIG_ROOT / "production-telegram-chat-ids.example.json"
 TELEGRAM_HOST: Final = "api.telegram.org"
+# The AI Manager's Claude API (DL-265): allowed out only when its key file is set.
+CLAUDE_API_HOST: Final = "api.anthropic.com"
 TELEGRAM_TOKEN_SHAPE: Final = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
 OPERATIONS_KEYS: Final = {
     "schema_version",
@@ -43,8 +45,12 @@ OPERATIONS_KEYS: Final = {
 }
 # The three Telegram bots (bots plan 03/11/2026, rule R1): when they are on, the relay on
 # Cloudflare is the one more allowed outbound address.
-RELAY_HOST_SHAPE: Final = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9-]{1,63}\.workers\.dev")
+RELAY_HOST_SHAPE: Final = re.compile(
+    r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9-]{1,63}\.workers\.dev"
+)
 BOT_CODES: Final = ("CUSTOMER", "TENANT", "STAFF")
+# The Owner's private AI Manager bot (DL-264), listed once it is made.
+OPTIONAL_BOT_CODES: Final = ("MANAGER",)
 SECRET_WORDS: Final = ("token", "password", "secret", "key", "chat_id")
 
 
@@ -143,7 +149,9 @@ def validate_profile_schema(
         if not isinstance(raw_path, str) or not raw_path.startswith(prefix):
             raise ValidationError("secret source paths must use the protected absolute prefix")
         if ".." in Path(raw_path).parts:
-            raise ValidationError("secret source paths must not traverse outside the protected prefix")
+            raise ValidationError(
+                "secret source paths must not traverse outside the protected prefix"
+            )
         if f"prm_{expected_environment}_" not in raw_path:
             raise ValidationError("secret source path must be namespaced to its environment")
         path = Path(raw_path)
@@ -233,10 +241,12 @@ def check_operations(operations: dict[str, Any], production_profile: dict[str, A
     if not isinstance(relay_host, str) or not RELAY_HOST_SHAPE.fullmatch(relay_host):
         raise ValidationError("the Telegram relay must be a workers.dev address")
     allowed = [TELEGRAM_HOST, relay_host] if bots["enabled"] else [TELEGRAM_HOST]
+    if bots["enabled"] and bots.get("ai_manager_api_key_file") is not None:
+        allowed.append(CLAUDE_API_HOST)
     if operations.get("egress_allowlist") != allowed:
         raise ValidationError(
             "the outbound allowed list must be exactly the Telegram host, and the relay when "
-            "the bots are on"
+            "the bots are on (and the Claude API when the AI Manager key is set)"
         )
     secret_value_keys = _secret_value_keys(operations)
     if secret_value_keys:
@@ -250,8 +260,10 @@ def check_operations(operations: dict[str, Any], production_profile: dict[str, A
     if backup.get("never_delete_last_good_copy") is not True:
         raise ValidationError("retention must never delete the last good backup (DEPLOY-043)")
     offhost = _object(backup.get("offhost"), "backup.offhost")
-    if offhost.get("cloud_storage") is not False or not offhost.get("daily") or not offhost.get(
-        "weekly"
+    if (
+        offhost.get("cloud_storage") is not False
+        or not offhost.get("daily")
+        or not offhost.get("weekly")
     ):
         raise ValidationError("off-host copies must be daily and weekly, with no cloud storage")
     if backup.get("restore_test_interval_days") != 92:
@@ -292,11 +304,17 @@ def check_operations(operations: dict[str, Any], production_profile: dict[str, A
         _production_secret_path(bots.get("office_private_key_file"), "office_private_key_file"),
     ]
     listed = _object(bots.get("bots"), "telegram_bots.bots")
-    if sorted(listed) != sorted(BOT_CODES):
+    if not set(BOT_CODES) <= set(listed) <= set(BOT_CODES + OPTIONAL_BOT_CODES):
         raise ValidationError("telegram_bots.bots must name the Customer, Tenant and Staff bots")
-    for code in BOT_CODES:
+    for code in [code for code in BOT_CODES + OPTIONAL_BOT_CODES if code in listed]:
         entry = _object(listed[code], f"telegram_bots.bots.{code}")
         bot_files.append(_production_secret_path(entry.get("token_file"), "bot token_file"))
+    if bots.get("ai_manager_api_key_file") is not None:
+        if "MANAGER" not in listed:
+            raise ValidationError("the AI Manager key needs the MANAGER bot")
+        bot_files.append(
+            _production_secret_path(bots.get("ai_manager_api_key_file"), "ai_manager_api_key_file")
+        )
     if len(set(bot_files)) != len(bot_files) or set(bot_files) & (
         set(sources.values()) | {token_file, chat_file}
     ):
