@@ -33,8 +33,25 @@ const TEXT = {
   ai_limit: ["Monthly AI cost limit", "កម្រិតថ្លៃ AI ប្រចាំខែ"],
   ai_used: ["Used {0} this month ({1}%)", "ប្រើ {0} ខែនេះ ({1}%)"],
   ai_reason: ["Reason for the change", "មូលហេតុនៃការផ្លាស់ប្ដូរ"],
+  ai_on_help: [
+    "On: the bot answers your questions, sends the morning report and warns you.",
+    "បើក៖ បូតឆ្លើយសំណួររបស់អ្នក ផ្ញើរបាយការណ៍ពេលព្រឹក និងព្រមានអ្នក។",
+  ],
+  ai_off_help: [
+    'Off: the bot answers "This bot is private." to everyone, you too. Tick it, write a reason and save to turn it on.',
+    'បិទ៖ បូតឆ្លើយ "This bot is private." ទៅគ្រប់គ្នា រួមទាំងអ្នក។ សូមធីក សរសេរមូលហេតុ ហើយរក្សាទុក ដើម្បីបើក។',
+  ],
+  ai_required: ["Required", "ត្រូវការ"],
   ai_save: ["Save", "រក្សាទុក"],
-  ai_saved: ["Saved.", "បានរក្សាទុក។"],
+  ai_saving: ["Saving…", "កំពុងរក្សាទុក…"],
+  ai_saved_on: [
+    "Saved. The AI Manager is on: send it a question in Telegram.",
+    "បានរក្សាទុក។ អ្នកគ្រប់គ្រង AI បានបើក៖ សូមផ្ញើសំណួរក្នុង Telegram។",
+  ],
+  ai_saved_off: [
+    "Saved. The AI Manager is off and answers nobody.",
+    "បានរក្សាទុក។ អ្នកគ្រប់គ្រង AI បានបិទ ហើយមិនឆ្លើយនរណាទេ។",
+  ],
   ai_need_account: [
     "To turn the AI Manager on, type the Owner's Telegram account number.",
     "ដើម្បីបើក សូមវាយលេខគណនី Telegram របស់ម្ចាស់។",

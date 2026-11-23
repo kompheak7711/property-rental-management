@@ -73871,6 +73871,26 @@
       "notes": "AI Manager step 3: maps 403 and 412 to their errors."
     },
     {
+      "test_id": "TEST-FE-2391",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager card review: says what Off means and shows $ beside the amounts."
+    },
+    {
+      "test_id": "TEST-FE-2392",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager history review: a dash, not a blank, when there is no answer."
+    },
+    {
       "test_id": "test_the_owners_text_is_a_question_and_another_account_is_blocked_without_its_words",
       "upstream_ids": [
         "DL-264",

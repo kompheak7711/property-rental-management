@@ -105,9 +105,17 @@ describe("AI Manager settings card", () => {
     await screen.findByText("AI Manager settings");
     fireEvent.click(screen.getByLabelText("AI Manager on"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("alert").textContent).toContain(
-      "Telegram account number",
-    );
+    // Every wrong field is marked at once, next to it.
+    const first = screen.getAllByRole("alert").map((n) => n.textContent);
+    expect(first).toEqual([
+      expect.stringContaining("Telegram account number"),
+      "Write a reason.",
+    ]);
+    expect(
+      screen
+        .getByLabelText("Owner's Telegram account number")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
     fireEvent.change(screen.getByLabelText("Owner's Telegram account number"), {
       target: { value: "123456789" },
     });
@@ -116,11 +124,15 @@ describe("AI Manager settings card", () => {
     fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
       target: { value: "25" },
     });
-    fireEvent.change(screen.getByLabelText("Reason for the change"), {
+    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Turn it on" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Saved. The AI Manager is on: send it a question in Telegram.",
+      ),
+    ).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
       enabled: true,
       owner_telegram_user_id: 123456789,
@@ -141,7 +153,7 @@ describe("AI Manager settings card", () => {
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
     await screen.findByText("AI Manager settings");
-    fireEvent.change(screen.getByLabelText("Reason for the change"), {
+    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Change" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -149,6 +161,30 @@ describe("AI Manager settings card", () => {
       "Someone saved these settings first",
     );
     expect(api.read).toHaveBeenCalledTimes(2);
+  });
+
+  it("TEST-FE-2391 says what Off means and shows dollars beside the amounts", async () => {
+    render(
+      <AiManagerSettingsCard
+        active
+        api={fakeApi({
+          read: vi.fn().mockResolvedValue({ ...CARD, enabled: false }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    await screen.findByText("AI Manager settings");
+    expect(
+      screen.getByText(
+        /Off: the bot answers "This bot is private." to everyone/,
+      ),
+    ).toBeTruthy();
+    const big = screen.getByLabelText("Big payment warning from");
+    expect(big.closest(".ui-money")?.textContent).toContain("$");
+    expect(
+      screen.getByLabelText("Monthly AI cost limit").closest(".ui-money"),
+    ).not.toBeNull();
   });
 
   it("TEST-FE-2384 says only the Owner may see it", async () => {
@@ -203,6 +239,30 @@ describe("AI Manager history", () => {
     ).toBeTruthy();
     expect(history).toHaveBeenLastCalledWith("p1", "2026-11-22T00:30:00+00:00");
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
+  });
+
+  it("TEST-FE-2392 shows a dash, not a blank, when a blocked message has no answer", async () => {
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({
+          history: vi.fn().mockResolvedValue({
+            items: [
+              message(
+                "b1",
+                "BLOCKED",
+                "A message from Telegram account 1 was not answered.",
+              ),
+            ],
+            next_before: null,
+          }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("Blocked")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
   });
 
   it("TEST-FE-2386 keeps an answer whose question is on an older page", () => {
