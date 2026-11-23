@@ -4481,8 +4481,11 @@ ul.ui-unitinv li b {
     width: 100%;
     align-items: stretch;
   }
+  /* Owner 23/11/2026 (on the after pictures): icon and caption sit at the top of the button,
+     not in the middle, so a one-line caption lines up with the first line of a two-line one. */
   .ui-pagehead-actions > .ui-homeact {
-    padding-inline: 10px;
+    align-items: flex-start;
+    padding: 10px;
     text-align: center;
     white-space: normal;
     overflow-wrap: anywhere;
