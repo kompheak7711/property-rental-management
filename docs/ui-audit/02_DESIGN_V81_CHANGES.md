@@ -1053,6 +1053,8 @@ Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build 
 | Home buttons (phone) | Two full-width buttons, one under the other | Side by side, equal width and height; a long caption wraps to two lines | `shell/screens.css` (`.ui-homeact`) |
 | Invoice head (phone) | Receive payment, Print Invoice, Adjust, Void as buttons | Receive payment, then "More" (ច្រើនទៀត) with Print Invoice, Adjust and Void, each locked action with "Manager only" beside it and Void red; only when all three are there. Above 640 px all four buttons as before | `invoices/InvoiceDetail.tsx` |
 
+Shorter captions (owner, 23/11/2026): Lease details "Terminate Lease" / "បញ្ចប់កិច្ចសន្យា" → "Terminate" / "បញ្ចប់"; Invoice Void in Khmer "ទុកជាមោឃៈ" → "មោឃៈ"; Receipt Reverse payment in Khmer "ត្រឡប់ការបង់ប្រាក់វិញ" → "បង្វិលការទូទាត់".
+
 New helper classes: `.ui-phoneonly` (hidden at 640 px and up) and `.ui-nophone` (hidden under 640 px). No new colour, package or JavaScript layout; `motion.css` unchanged.
 
 ### Tests and checks

@@ -399,7 +399,8 @@ const TEXT = {
   // new
   iss_done: ["Issued as {0}. Due on {1}.", "បានចេញជា {0}។ ត្រូវបង់ថ្ងៃ {1}។"],
   act_adjust: ["Adjust", "កែតម្រូវ"],
-  act_void: ["Void", "ទុកជាមោឃៈ"],
+  // Owner 23/11/2026 (phone button fixes): Khmer "មោឃៈ" on the Void button.
+  act_void: ["Void", "មោឃៈ"],
   // Owner 23/11/2026 (phone button fixes): the phone's menu for Print, Adjust and Void.
   act_more: ["More", "ច្រើនទៀត"],
   // new

@@ -732,7 +732,7 @@ export function LeaseDetail({
               </a>
             )}
             {/* Owner 23/11/2026 (phone button fixes): the note stays with its button, and
-                Terminate Lease is red like every other destructive button. */}
+                Terminate is red like every other destructive button. */}
             {mayTerminate && (
               <WithNote note={lt(language, "mgr_only")}>
                 <button

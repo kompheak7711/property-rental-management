@@ -745,7 +745,8 @@ const TEXT = {
     "ម៉ាស៊ីនមេបានបដិសេធសេចក្តីព្រាង។ កិច្ចសន្យាផ្សេងប្រហែលគ្របដណ្តប់បន្ទប់នេះសម្រាប់ថ្ងៃទាំងនេះរួចហើយ ឬព័ត៌មានមិនត្រូវតាមច្បាប់។ គ្មានអ្វីបន្ថែមត្រូវបានរក្សាទុកទេ។",
   ],
   // Terminate dialog (mock-up i18n3.js "tg_"; lines marked new are not in the mock-up)
-  terminate: ["Terminate Lease", "បញ្ចប់កិច្ចសន្យា"],
+  // Owner 23/11/2026 (phone button fixes): the button says "Terminate" / "បញ្ចប់".
+  terminate: ["Terminate", "បញ្ចប់"],
   tg_t: ["Terminate the Lease · {0}", "បញ្ចប់កិច្ចសន្យា · {0}"],
   tg_ground: ["Ground", "មូលដ្ឋាន"],
   tg_EARLY: ["Customer leaves early", "អតិថិជនចាកចេញមុនកំណត់"],
