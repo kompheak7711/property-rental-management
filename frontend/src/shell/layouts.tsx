@@ -143,6 +143,36 @@ export function RightNote({ children }: { children: ReactNode }) {
   return <span className="ui-only">{children}</span>;
 }
 
+/**
+ * A button and the note beside it as one unit (owner 23/11/2026, phone button fixes): when the
+ * row wraps on a phone they wrap together, so "Manager only" never ends up beside another
+ * button. Where the line is too short for both, the note goes under its own button. The note
+ * stays plain text outside the button.
+ */
+export function WithNote({
+  children,
+  note,
+  className,
+}: {
+  /** The button. */
+  children: ReactNode;
+  /** The words beside it, such as "Manager only". */
+  note: ReactNode;
+  /** More classes for the unit, such as "ui-nophone". */
+  className?: string;
+}) {
+  return (
+    <span
+      className={
+        className === undefined ? "ui-withnote" : `ui-withnote ${className}`
+      }
+    >
+      {children}
+      <RightNote>{note}</RightNote>
+    </span>
+  );
+}
+
 /** A record page: the main cards on the left (about 60%), the side cards on the right. */
 export function DetailLayout({
   main,

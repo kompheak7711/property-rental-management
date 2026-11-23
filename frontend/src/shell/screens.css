@@ -3657,6 +3657,18 @@ html[lang="km"] .ui-pagehead-title {
   font-size: 0.9rem;
 }
 
+/* Owner 23/11/2026 (phone button fixes, item 1): a button and its "Manager only" note are one
+   unit in a wrapping row, so the note always stays with its own button (the same 10 px gap as
+   the row). Where the row has room it looks as before; when the line is too short for both, the
+   note goes under its own button. */
+.ui-withnote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  max-width: 100%;
+}
+
 @media (max-width: 639px) {
   .ui-pagehead-title {
     font-size: 1.45rem;
@@ -4450,8 +4462,10 @@ ul.ui-unitinv li b {
   }
 }
 
-/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width;
-   on a phone each one fills the width, one under the other. */
+/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width.
+   Owner 23/11/2026 (phone button fixes, item 4): on a phone they share one row, half the width
+   each (this replaces "one under the other", for Home only); a caption that does not fit wraps to
+   two lines, and both buttons keep the same height. */
 .ui-pagehead-actions:has(> .ui-homeact) {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -4465,7 +4479,13 @@ ul.ui-unitinv li b {
 @media (max-width: 639px) {
   .ui-pagehead-row:has(.ui-homeact) > .ui-pagehead-actions {
     width: 100%;
-    grid-auto-flow: row;
+    align-items: stretch;
+  }
+  .ui-pagehead-actions > .ui-homeact {
+    padding-inline: 10px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -4901,4 +4921,39 @@ table.ui-table.ui-prodlist td.ui-lowstock {
     padding-right: 8px;
     padding-left: 8px;
   }
+}
+
+/* Owner 23/11/2026 (phone button fixes): what shows only on a phone (under 640 px), and what
+   shows only above it. The Invoice "More" menu and the Ledger "Report" list use them. */
+@media (min-width: 640px) {
+  .ui-phoneonly {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .ui-nophone {
+    display: none;
+  }
+}
+
+/* Owner 23/11/2026 (phone button fixes, item 5): in a row menu, a button and its "Manager only"
+   note share one line; a red (danger) button keeps its red edge. */
+.ui-rowmenu-list {
+  max-width: calc(100vw - 16px);
+}
+.ui-rowmenu-list > .ui-withnote {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-only {
+  padding-inline-end: 10px;
+  white-space: nowrap;
+}
+.ui-rowmenu-list .ui-btn.danger {
+  border-color: var(--err);
 }

@@ -1089,7 +1089,9 @@ function RequestDetailView({
               .reverse()
               .map((action) => (
                 <button
-                  className={action === "void" ? "ui-btn" : "ui-btn primary"}
+                  className={
+                    action === "void" ? "ui-btn danger" : "ui-btn primary"
+                  }
                   disabled={form === null}
                   key={action}
                   onClick={() => {
@@ -2003,7 +2005,7 @@ function ExpensesTab({
                             </span>
                           ) : (
                             <button
-                              className="ui-btn"
+                              className="ui-btn danger"
                               onClick={() => {
                                 setDone(null);
                                 setVoiding(row);
@@ -2874,7 +2876,7 @@ function BillsTab({
                                 <>
                                   {" "}
                                   <button
-                                    className="ui-btn"
+                                    className="ui-btn danger"
                                     onClick={() => {
                                       setDone(null);
                                       setReversing({ bill, payment });
