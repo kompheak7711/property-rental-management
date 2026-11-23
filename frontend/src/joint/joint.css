@@ -169,7 +169,7 @@
 
 .ji-keys {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
   gap: 12px;
 }
 
@@ -238,4 +238,42 @@
   .ji-nav {
     display: none;
   }
+}
+
+/* Owner 23/11/2026: the form's text boxes had no box (the page is not inside a styled form), so
+   they showed as flat lines. They take the app's usual field look; counts and readings stay
+   narrow so a 2-digit count is not a full-width bar. */
+.ji-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+  line-height: normal;
+}
+
+.ji-input[aria-invalid="true"] {
+  border-color: var(--err);
+  box-shadow: 0 0 0 1px var(--err);
+}
+
+.ji-input:disabled {
+  opacity: 0.7;
+}
+
+.ji-count {
+  max-width: 120px;
+}
+
+.ji-reading {
+  max-width: 240px;
+}
+
+#ji-key-note,
+#ji-reason {
+  max-width: 560px;
 }
