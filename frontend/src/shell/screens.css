@@ -4490,6 +4490,12 @@ ul.ui-unitinv li b {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* The icon is centred on the caption's first line (owner 23/11/2026: aligned with the text,
+     not above it). 1lh is one line of the caption in either language. */
+  .ui-pagehead-actions > .ui-homeact > .shell-icon {
+    margin-top: 2px;
+    margin-top: calc((1lh - 20px) / 2);
+  }
 }
 
 /* A warning about the automatic jobs (no billing run, no ABA rate) is a slim bar under the
