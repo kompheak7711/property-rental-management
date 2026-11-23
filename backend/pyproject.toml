@@ -20,6 +20,8 @@ dependencies = [
   "reportlab>=4.2,<5",
   "weasyprint>=66,<71",
   "anthropic>=0.125,<1",
+  "pypdfium2>=4.30,<6",
+  "pillow>=12,<14",
 ]
 
 [project.scripts]

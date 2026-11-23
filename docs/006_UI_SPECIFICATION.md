@@ -471,6 +471,8 @@ Separate:
 
 Amended by DL-080 (owner, 2026-10-20): the printed Invoice is A4: Khmer above English, dates dd/mm/yyyy, 24-hour times, riel as ៛ after the number, Invoice spelled វិក្កយបត្រ everywhere, no address or phone in the header, the full-colour logo, the ABA KHQR code, and on a reprint the mark "REPRINT · ច្បាប់ចម្លង" with the reprint date. No VAT. "Move-out" is a screen label only; the records keep the DL-020 categories.
 
+Amended by DL-270 (owner, 23 Nov 2026): the ABA KHQR code on the printed Invoice is the business's own QR uploaded in Settings (the picture that came with the app while none is uploaded), with the template words "Pay via QR Code on invoice. Enter $X and write INV… in the payment note." The PDF the Tenant bot sends shows the same QR and words, with no end date.
+
 ## UI-049 — Draft Invoice
 
 Draft entry exposes only fields/categories authorized by API/product requirements.
@@ -991,6 +993,8 @@ bundles. Effective-dated history is visible and protected.
 Amended by DL-074 (owner, 2026-10-20): the Owner, or a user the Owner ticks for "Settings access", may change the settings. Only the Owner gives or removes Settings access, and the Owner always has it. Every change is dated, written to the audit history, and never changes an issued Invoice, Receipt or Refund.
 
 Amended by DL-075 (owner, 2026-10-20): the Settings screens hold the billing calendar, Reservation limits, Payment Methods, number letters and next numbers, Utility Rates (a new Rate starts on a reading day), Services, move-out cleaning rate groups and the Unit setup lists (Floors, Unit Types, Views, Kitchens, Room features), with today's values as defaults.
+
+Amended by DL-270 (owner, 23 Nov 2026): Settings, Business, General has the card "ABA QR code on Invoices" (the whole width, under Payment Methods). It shows the uploaded QR, who uploaded it and when ("From a PDF (its first page)" for a PDF), and the buttons "Upload QR code" (or "Upload a new one") and "Remove" (asks first). The file picker takes JPG, PNG or PDF up to 10 MB; a file of another type or a larger file is refused before it is sent, and a refusal from the server says why in plain words. The note says the QR is printed on every Invoice in the app and on Telegram, has no end date, the tenant enters the amount and the Invoice number, and the staff record each payment in Receive payment.
 
 ## UI-092 — User and Capability Administration
 

@@ -414,7 +414,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(sheet.querySelector(".due .n")?.textContent).toBe("$450.00");
     expect(
       within(sheet).getByRole("img", {
-        name: "ABA KHQR code for CHETANA APARTMENT",
+        name: "ABA KHQR code",
       }),
     ).toBeTruthy();
     expect(

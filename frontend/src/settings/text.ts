@@ -650,6 +650,52 @@ const TEXT = {
     "សូមបើកវិធីនេះសិន ដើម្បីប្រើសម្រាប់ការបង់ប្រាក់តាម ABA QR។",
   ],
   pm_aba_chip: ["ABA QR", "ABA QR"],
+  // DL-270 (owner 23/11/2026): the business's own ABA QR code on every Invoice. new
+  qr_title: ["ABA QR code on Invoices", "ឃ្យូអកូដ ABA លើវិក្កយបត្រ"],
+  qr_upload: ["Upload QR code", "ផ្ទុកឃ្យូអកូដ"],
+  qr_replace: ["Upload a new one", "ផ្ទុកឃ្យូអកូដថ្មី"],
+  qr_remove: ["Remove", "ដកចេញ"],
+  qr_alt: ["Your ABA QR code", "ឃ្យូអកូដ ABA របស់អ្នក"],
+  qr_none: [
+    "No QR code uploaded yet. Upload your ABA QR code so every Invoice shows it.",
+    "មិនទាន់មានឃ្យូអកូដទេ។ សូមផ្ទុកឃ្យូអកូដ ABA របស់អ្នក ដើម្បីឱ្យវិក្កយបត្រទាំងអស់បង្ហាញវា។",
+  ],
+  qr_by: ["Uploaded {0} by {1}", "បានផ្ទុក {0} ដោយ {1}"],
+  qr_at: ["Uploaded {0}", "បានផ្ទុក {0}"],
+  qr_from_pdf: ["From a PDF (its first page)", "ពី PDF (ទំព័រទីមួយ)"],
+  qr_note: [
+    "Printed on every Invoice, in the app and on Telegram. It has no end date. Tenants enter the amount and write the Invoice number in the payment note; staff record each payment in Receive payment. JPG, PNG or PDF, up to 10 MB.",
+    "បោះពុម្ពលើវិក្កយបត្រទាំងអស់ ក្នុងកម្មវិធី និងតាម Telegram។ វាគ្មានថ្ងៃផុតកំណត់ទេ។ អ្នកជួលបញ្ចូលទឹកប្រាក់ ហើយសរសេរលេខវិក្កយបត្រក្នុងកំណត់សម្គាល់; បុគ្គលិកកត់ត្រាការបង់នីមួយៗក្នុង ទទួលការបង់ប្រាក់។ JPG, PNG ឬ PDF មិនលើស 10 MB។",
+  ],
+  qr_saved: [
+    "QR code saved. Every Invoice uses it now.",
+    "បានរក្សាទុកឃ្យូអកូដ។ វិក្កយបត្រទាំងអស់ប្រើវាឥឡូវនេះ។",
+  ],
+  qr_removed: ["QR code removed.", "បានដកឃ្យូអកូដចេញ។"],
+  qr_remove_q: [
+    "Remove the QR code? Invoices go back to how they were before you uploaded one.",
+    "ដកឃ្យូអកូដចេញ? វិក្កយបត្រនឹងត្រឡប់ទៅដូចមុនពេលអ្នកផ្ទុកវា។",
+  ],
+  qr_e_type: ["Use a JPG, PNG or PDF file.", "សូមប្រើឯកសារ JPG, PNG ឬ PDF។"],
+  qr_e_big: ["The file is larger than 10 MB.", "ឯកសារធំជាង 10 MB។"],
+  qr_e_read: [
+    "The file cannot be read. Try another picture of the QR code.",
+    "មិនអាចអានឯកសារបានទេ។ សូមសាករូបឃ្យូអកូដផ្សេង។",
+  ],
+  qr_e_small: [
+    "The picture is too small for a QR code.",
+    "រូបតូចពេកសម្រាប់ឃ្យូអកូដ។",
+  ],
+  qr_e_blank: ["The picture is empty.", "រូបនេះទទេ។"],
+  qr_e_failed: [
+    "The QR code was not saved. Try again.",
+    "មិនបានរក្សាទុកឃ្យូអកូដទេ។ សូមព្យាយាមម្តងទៀត។",
+  ],
+  qr_e_allowed: [
+    "Only a person who can change Settings can do this.",
+    "មានតែអ្នកដែលអាចប្តូរការកំណត់ទេ ដែលអាចធ្វើបាន។",
+  ],
+  qr_cannot: ["The QR code could not be loaded.", "មិនអាចអានឃ្យូអកូដបានទេ។"],
   pm_e_last: [
     "Keep at least one method turned on.",
     "ត្រូវបើកយ៉ាងហោចណាស់មួយវិធី។",

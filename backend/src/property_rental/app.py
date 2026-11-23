@@ -175,6 +175,12 @@ from property_rental.invoice_api import (
     invoice_idempotency_key_reused_response,
     invoice_line_fully_paid_response,
 )
+from property_rental.invoice_qr_api import (
+    InvoiceQrFlow,
+    PostgresInvoiceQrFlow,
+    UnavailableInvoiceQrFlow,
+    create_invoice_qr_router,
+)
 from property_rental.joint_inspections_api import (
     JointInspectionFlow,
     PostgresJointInspectionFlow,
@@ -664,6 +670,7 @@ def create_app(
     access_administration_flow: AccessAdministrationFlow | None = None,
     audit_query_flow: AuditEventQueryFlow | None = None,
     property_resource_flow: PropertyResourceFlow | None = None,
+    invoice_qr_flow: InvoiceQrFlow | None = None,
     unit_resource_flow: UnitResourceFlow | None = None,
     unit_inventory_flow: UnitInventoryFlow | None = None,
     building_flow: BuildingFlow | None = None,
@@ -1311,6 +1318,18 @@ def create_app(
                 PostgresPropertyResourceFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailablePropertyResourceFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_invoice_qr_router(
+            actor_resolver,
+            invoice_qr_flow
+            or (
+                PostgresInvoiceQrFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableInvoiceQrFlow()
             ),
             resolved_settings,
         )
