@@ -117,6 +117,14 @@ class TelegramStore(Protocol):
 
     def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]: ...
 
+    def front_desk_ai_on(self) -> bool: ...
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]: ...
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None: ...
+
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
     def visit_request_add(
@@ -568,6 +576,44 @@ class PostgresTelegramStore:
         )
         assert isinstance(result, dict)
         return result
+
+    def front_desk_ai_on(self) -> bool:
+        """The Owner turned the Front desk AI on (DL-278, DL-279)."""
+        result = self._one("SELECT app.front_desk_ai_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]:
+        """Saves a new customer's own words as a question for the Front desk AI (DL-278)."""
+        result = self._one(
+            "SELECT app.front_desk_ai_ask(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            user,
+            chat,
+            sender,
+            words,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None:
+        """Marks the inquiry saved from this message as one the Front desk AI filled (DL-278)."""
+        self._one(
+            "SELECT app.front_desk_ai_mark_request(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            card.get("kind"),
+            card.get("check_in"),
+            card.get("check_out"),
+            card.get("guests"),
+            card.get("price_usd_cents"),
+            card.get("note_en"),
+            card.get("note_km"),
+        )
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         result = self._one(
