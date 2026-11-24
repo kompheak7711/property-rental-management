@@ -2,17 +2,24 @@
 
 The owner uploads the general ABA QR code in Settings as a JPG, PNG or PDF. Each upload is made
 into one PNG picture here before it is saved: the first page of a PDF is drawn as a picture, the
-white margin around the code is cut off (an ABA QR saved as a full page would otherwise print
-tiny), and the picture is made no larger than the Invoice needs. Pillow reads the pictures and
-pypdfium2 draws the PDF page; nothing here reads the database.
+white margin around it is cut off, and the picture is made no larger than needed. An upload with
+no QR code that can be read is refused.
+
+DL-271 (owner 25 Nov 2026): the upload is the full ABA sticker (ABA above the code, the business
+name under it). The Tenant bot's "Pay with ABA QR" sends it as it is; every Invoice prints only
+the QR code, cut out of it here (``qr_only``), so the code prints big enough to scan. Pillow reads
+the pictures, pypdfium2 draws the PDF page and zxing-cpp finds the QR code; nothing here reads
+the database.
 """
 
 from __future__ import annotations
 
 import io
+from functools import lru_cache
 from typing import Final
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
+import zxingcpp
 from PIL import Image, ImageChops, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES: Final = 10 * 1024 * 1024
@@ -20,6 +27,8 @@ MAX_SIDE: Final = 1600  # pixels: sharp at the QR box size on an A4 page
 MIN_SIDE: Final = 100  # a smaller picture cannot hold a readable QR code
 MAX_PIXELS: Final = 40_000_000  # a larger picture is refused before it is read
 MARGIN: Final = 24  # white kept around the trimmed picture, in pixels
+QUIET_ZONE: Final = 0.12  # white put around the cut-out QR code, as a part of its side
+QR_ONLY: Final = zxingcpp.barcode_formats_from_str("QRCode")
 SOURCE_TYPES: Final = {
     "image/jpeg": b"\xff\xd8\xff",
     "image/png": b"\x89PNG\r\n\x1a\n",
@@ -74,6 +83,62 @@ def to_png(content: bytes, source_type: str) -> bytes:
     if min(picture.size) < MIN_SIDE:
         raise InvoiceQrPictureError("picture_too_small")
     picture.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    if _qr_box(picture) is None:
+        raise InvoiceQrPictureError("qr_not_found")
+    return _png(picture)
+
+
+@lru_cache(maxsize=8)
+def qr_only(png: bytes) -> bytes:
+    """The QR code alone, cut out of a saved picture (a full ABA sticker) with white around it,
+    as printed on every Invoice (DL-271). A picture where no code is found is given back as it
+    is."""
+    try:
+        with Image.open(io.BytesIO(png)) as opened:
+            picture = opened.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return png
+    box = _qr_box(picture)
+    if box is None:
+        return png
+    left, top, right, bottom = box
+    code = picture.crop(box)
+    quiet = max(8, round(max(right - left, bottom - top) * QUIET_ZONE))
+    framed = Image.new("RGB", (code.width + 2 * quiet, code.height + 2 * quiet), (255, 255, 255))
+    framed.paste(code, (quiet, quiet))
+    return _png(framed)
+
+
+def _qr_box(picture: Image.Image) -> tuple[int, int, int, int] | None:
+    """The box around the largest QR code that can be read in the picture, or None."""
+    found = zxingcpp.read_barcodes(picture, formats=QR_ONLY)
+    boxes: list[tuple[int, int, int, int]] = []
+    for code in found:
+        if not code.valid:
+            continue
+        corners = (
+            code.position.top_left,
+            code.position.top_right,
+            code.position.bottom_right,
+            code.position.bottom_left,
+        )
+        xs = [corner.x for corner in corners]
+        ys = [corner.y for corner in corners]
+        # One pixel more on each side, so the edge modules are never cut.
+        boxes.append(
+            (
+                max(0, min(xs) - 1),
+                max(0, min(ys) - 1),
+                min(picture.width, max(xs) + 2),
+                min(picture.height, max(ys) + 2),
+            )
+        )
+    if not boxes:
+        return None
+    return max(boxes, key=lambda box: (box[2] - box[0]) * (box[3] - box[1]))
+
+
+def _png(picture: Image.Image) -> bytes:
     saved = io.BytesIO()
     picture.save(saved, format="PNG", optimize=True)
     return saved.getvalue()

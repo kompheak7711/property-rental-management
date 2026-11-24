@@ -996,6 +996,8 @@ Amended by DL-075 (owner, 2026-10-20): the Settings screens hold the billing cal
 
 Amended by DL-270 (owner, 23 Nov 2026): Settings, Business, General has the card "ABA QR code on Invoices" (the whole width, under Payment Methods). It shows the uploaded QR, who uploaded it and when ("From a PDF (its first page)" for a PDF), and the buttons "Upload QR code" (or "Upload a new one") and "Remove" (asks first). The file picker takes JPG, PNG or PDF up to 10 MB; a file of another type or a larger file is refused before it is sent, and a refusal from the server says why in plain words. The note says the QR is printed on every Invoice in the app and on Telegram, has no end date, the tenant enters the amount and the Invoice number, and the staff record each payment in Receive payment.
 
+Amended by DL-271 (owner, 25 Nov 2026): the card is named "ABA QR code for payments" and takes the full ABA sticker. It shows two pictures: "Tenant bot shows" (the sticker as uploaded, which the Tenant bot's Pay with ABA QR sends) and "Invoices print" (only the QR code, cut out by the app). The printed Invoice shows the cut-out QR code. A file with no QR code that can be read is refused: "No QR code can be read in this file. Try a clearer picture of the sticker." The note says to upload the full ABA sticker and what each place shows.
+
 ## UI-092 — User and Capability Administration
 
 Authorized administrators may create/disable accounts, configure role bundles and

@@ -44,7 +44,7 @@ InvoiceDocuments = Callable[[str], "aba_qr.InvoiceDocument | None"]
 # The Joint Inspection copy for an outbox message (DL-244), or None for a message without one.
 InspectionDocuments = Callable[[str], "InspectionDocument | None"]
 INSPECTION_MESSAGES: Final = frozenset({"tenant.joint_inspection"})
-# Pay with ABA QR (DL-272): the business's own QR code from Settings goes as a picture.
+# Pay with ABA QR (DL-272): the full ABA sticker saved in Settings goes as a picture (DL-271).
 PHOTO_MESSAGES: Final = frozenset({"tenant.helper_pay"})
 # The business's own ABA QR code (PNG), or None when none is saved.
 QrPicture = Callable[[], "bytes | None"]

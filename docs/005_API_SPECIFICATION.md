@@ -82,6 +82,8 @@ Amended by DL-227 (13 Nov 2026; migration `20270723_392`, DB-BS-004): each metho
 
 Amended by DL-270 (23 Nov 2026; migration `20270827_453`, DB-BS-016): the business's own ABA QR code for every Invoice. `GET /properties/{property_id}/invoice-qr` (`property.read`) answers `data` with `id`, `source_type`, `bytes`, `saved_at` and `saved_by_name` of the QR in use, or `data: null`. `GET /properties/{property_id}/invoice-qr/picture` (`property.read`) answers the PNG (`Cache-Control: private, no-cache`), or 404 when none is saved. `PUT /properties/{property_id}/invoice-qr/picture` (`settings.manage`, browser Origin and CSRF pair) takes the file itself as the request body with its `Content-Type` (`image/jpeg`, `image/png` or `application/pdf`, at most 10 MB); the server makes it one PNG and answers the details. Another type answers 415 `INVOICE_QR_FILE_TYPE_NOT_ALLOWED`; a file it cannot use answers 422 with a fixed code (`INVOICE_QR_FILE_EMPTY`, `_FILE_TOO_LARGE`, `_FILE_NOT_ITS_TYPE`, `_FILE_UNREADABLE`, `_PDF_NO_PAGE`, `_PICTURE_BLANK`, `_PICTURE_TOO_SMALL`, `_PICTURE_TOO_LARGE`). `DELETE /properties/{property_id}/invoice-qr/picture` (`settings.manage`, Origin and CSRF) removes it and answers `data: null`.
 
+Amended by DL-271 (25 Nov 2026): the upload is the full ABA sticker. `GET /properties/{property_id}/invoice-qr/picture?part=qr` answers only the QR code cut out of the saved picture, with white around it, as every Invoice prints it; `part=full` (the default) answers the saved picture as it is (the Tenant bot sends it); another `part` answers 422. An upload with no QR code that can be read answers 422 `INVOICE_QR_QR_NOT_FOUND`.
+
 ## API-009 — Capability Checks
 
 Each endpoint declares a capability family. The server checks capability, Property

@@ -99,3 +99,26 @@ def test_a_draft_or_void_invoice_is_never_made_with_the_general_qr() -> None:
                 unit=None,
                 qr=GeneralQr(PICTURE),
             )
+
+
+def test_the_invoice_pdf_prints_only_the_qr_cut_out_of_the_sticker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """DL-271 (owner 25 Nov 2026): the saved picture is the full ABA sticker (the Tenant bot's
+    Pay with ABA QR sends it as it is); the Invoice PDF gets only the QR code cut out of it."""
+    from property_rental.invoice_qr_picture import qr_only, to_png
+    from test_invoice_qr_api import sticker
+
+    whole = to_png(sticker("PNG"), "image/png")
+    printed: list[object] = []
+
+    def capture(invoice: dict[str, Any], **parts: Any) -> bytes:
+        printed.append(parts["qr"])
+        return b"%PDF-1.7 made"
+
+    monkeypatch.setattr(aba_qr, "invoice_pdf", capture)
+    made = invoice_documents(FakeQrStore(invoice_info(), whole), None)("m1")
+    assert made is not None and made.pdf == b"%PDF-1.7 made"
+    [qr_printed] = printed
+    assert qr_printed == GeneralQr(qr_only(whole))
+    assert qr_only(whole) != whole
