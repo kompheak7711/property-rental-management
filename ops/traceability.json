@@ -76248,6 +76248,28 @@
       "notes": "The sender and those who see the bill read what the AI read from its photo; another Staff member is refused; a typed bill or No bill has nothing."
     },
     {
+      "test_id": "test_a_form_with_money_spent_carries_its_bill",
+      "upstream_ids": [
+        "DL-281",
+        "API-GL-002"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: an Expense report, a bill brought back and an expense recorded straight need their bill (at most 5 photos, or No bill with a reason); a request before spending has none; the bill refusals keep their BILL_ codes."
+    },
+    {
+      "test_id": "test_the_forms_send_their_bill_in_the_same_transaction",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: the form flow joins the bill to the record it makes in the same transaction; a repeat without a reason, an unknown photo or no bill is refused with its code and writes nothing."
+    },
+    {
       "test_id": "test_a_waiting_bill_is_read_with_the_photo_and_the_lists_only",
       "upstream_ids": [
         "DL-281",
@@ -76356,6 +76378,116 @@
       "test_path": "backend/tests/test_accountant_ai_api.py",
       "status": "implemented",
       "notes": "Without the database the bill routes answer 503."
+    },
+    {
+      "test_id": "TEST-FE-2456",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: Read the bill on an Expense report fills the day, account, Unit, amount, supplier and bill number, marks each AI read, shows the account reason and items, never fills the reason, and sends the bill with its number after the repeat check."
+    },
+    {
+      "test_id": "TEST-FE-2457",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: a field the person changes loses its AI read mark (and the account reason goes with the account); the other marks stay."
+    },
+    {
+      "test_id": "TEST-FE-2458",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: an Expense report needs a bill photo or No bill with a reason; I have a bill after all goes back; No bill sends the reason and no photo."
+    },
+    {
+      "test_id": "TEST-FE-2459",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: a bill that looks entered already shows the warning with the record, is not sent, needs Why send it again, and is sent with that reason."
+    },
+    {
+      "test_id": "TEST-FE-2460",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: when the app refuses with BILL_REPEATED at the last moment, the form shows the same-bill-number warning and asks for a reason."
+    },
+    {
+      "test_id": "TEST-FE-2461",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: the form waits for a WAITING or READING reading; cannot read, AI off, limit reached, an error and no answer in time each say so in plain words and keep the photo."
+    },
+    {
+      "test_id": "TEST-FE-2462",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: with the Accountant AI off the photo is added without Read the bill; a wrong file type is refused; Remove takes a photo off; an upload refusal says why; a used limit disables Read the bill."
+    },
+    {
+      "test_id": "TEST-FE-2463",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: Bring the bill needs a bill; a riel bill fills the bill amount at the form's rate and the reference, and the repeat check skips the request itself."
+    },
+    {
+      "test_id": "TEST-FE-2464",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: a supplier bill to pay later is read with the SUPPLIER_BILL form; the bill date sets the due date and the bill is sent."
+    },
+    {
+      "test_id": "TEST-FE-2465",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: the approver sees the bill photo, the sent-again reason and, per field, AI read or what the AI said and who changed it."
+    },
+    {
+      "test_id": "TEST-FE-2466",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI step 3: the approver sees No bill with its reason, and Typed by hand when the AI did not read the bill."
     }
   ]
 }

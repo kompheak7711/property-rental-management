@@ -2,6 +2,7 @@
 // bills. Every role sends requests; the server checks each right, the Expense limit and every
 // number, and makes each journal entry. This client only reads and sends.
 
+import { type BillApi, type BillSent, billApi } from "./billClient";
 import {
   LedgerError,
   csrfToken,
@@ -91,6 +92,8 @@ export interface RequestDetail extends ExpenseRequest {
     from_code: string | null;
   } | null;
   expenses: {
+    /** Its bill brought back: read with `bill.billOf({ expense_id })`. */
+    id: string | null;
     expense_number: string;
     expense_date: string;
     amount_cents: number;
@@ -181,6 +184,8 @@ export interface NewRequest {
   spent_on: string | null;
   paid_how: PaidHow;
   paid_from_code: string | null;
+  /** An Expense report's bill; a request before spending has none (DL-281). */
+  bill: BillSent | null;
 }
 
 export interface NewExpense {
@@ -193,6 +198,7 @@ export interface NewExpense {
   bill_number: string | null;
   due_date: string | null;
   unit_id: string | null;
+  bill: BillSent;
 }
 
 export interface SpendingApi {
@@ -227,6 +233,7 @@ export interface SpendingApi {
       bill_number: string | null;
       supplier_id: string | null;
       due_date: string | null;
+      bill: BillSent;
     },
   ) => Promise<string>;
   payBack: (
@@ -256,6 +263,8 @@ export interface SpendingApi {
     paymentId: string,
     reason: string,
   ) => Promise<string>;
+  /** Bill photos, Read the bill and the repeat warning (Accountant AI, DL-281). */
+  bill: BillApi;
 }
 
 function root(propertyId: string): string {
@@ -366,6 +375,7 @@ function detailOf(value: unknown): RequestDetail {
     expenses: list(row.expenses).map((item) => {
       const expense = record(item);
       return {
+        id: maybeText(expense.id),
         expense_number: text(expense.expense_number),
         expense_date: text(expense.expense_date),
         amount_cents: whole(expense.amount_cents),
@@ -472,6 +482,7 @@ function id(value: string): string {
 }
 
 export const spendingApi: SpendingApi = {
+  bill: billApi,
   async form(propertyId) {
     const data = record(
       await request(`${root(propertyId)}/expense-requests/form`),

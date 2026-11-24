@@ -22,8 +22,9 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from property_rental.ledger_money_api import ACTIONS, LedgerMoneyInvalid, PostgresLedgerMoneyFlow
 from test_default_role_bundles_migration import SEED_QUERY
-from test_gl_money_records_migration import Books
+from test_gl_money_records_migration import Books, Borrowed
 from test_migrations import _run_alembic, _temporary_migration_database
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_move_in_migration import runtime_database_url
@@ -505,3 +506,87 @@ def test_the_runtime_login_reads_bill_checks_but_never_the_pictures(
             "has_function_privilege('app.gl_sees_bills(uuid,uuid)', 'EXECUTE')"
         ).fetchone()
         assert privileges == (True, False, False, True, False, True, False, False)
+
+
+def test_the_forms_send_their_bill_in_the_same_transaction(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 3: an Expense report, a bill brought back and an expense recorded straight carry
+    their bill; a refused bill writes nothing (the record and the bill go together)."""
+    monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(books.connection))
+    flow = PostgresLedgerMoneyFlow("postgresql://unused")
+    prop, day = books.property_id, books.today.isoformat()
+    shop = supplier(books, "Mony Tools")
+
+    def write(action: str, actor: UUID, target: UUID | None = None, **values: Any) -> UUID:
+        fields: dict[str, Any] = {name: values.get(name) for name in ACTIONS[action].fields}
+        made = flow.write(action, prop, str(actor), fields | {"bill": values["bill"]}, target)
+        assert made is not None
+        return made
+
+    def counted() -> tuple[int, int]:
+        row = books.connection.execute(
+            "SELECT (SELECT count(*) FROM app.gl_expense_requests WHERE property_id = %s), "
+            "(SELECT count(*) FROM app.gl_expenses WHERE property_id = %s)",
+            (prop, prop),
+        ).fetchone()
+        assert row is not None
+        return int(row[0]), int(row[1])
+
+    urgent = {
+        "kind": "URGENT_REPORT",
+        "account_code": "6050",
+        "description": "Tap washers",
+        "reason": "The tap leaked",
+        "amount_cents": 1_250,
+        "currency": "USD",
+        "supplier_id": shop,
+        "spent_on": day,
+        "paid_how": "OWN_MONEY",
+    }
+    photo = add_photo(books, books.staff, 40)
+    report_id = write(
+        "submit_request",
+        books.staff,
+        **urgent,
+        bill={"photo_ids": [photo], "bill_number": "R-9", "repeat_reason": "ignored"},
+    )
+    seen = books.scalar(BILL_OF, (prop, books.staff, report_id, None))
+    assert [item["id"] for item in seen["photos"]] == [str(photo)]
+    assert seen["bill_number"] == "R-9" and seen["repeat_reason"] is None
+    # The same report again: a repeat without a reason, an unknown photo or no bill at all
+    # is refused with its code, and no Expense report is written.
+    before = counted()
+    second = add_photo(books, books.staff, 41)
+    for bill, code in (
+        ({"photo_ids": [second]}, "BILL_REPEATED"),
+        ({"photo_ids": [uuid4()], "repeat_reason": "Two bills"}, "BILL_PHOTO_NOT_FOUND"),
+        ({"photo_ids": []}, "BILL_NEEDED"),
+    ):
+        with pytest.raises(LedgerMoneyInvalid) as caught:
+            write("submit_request", books.staff, **urgent, bill=bill)
+        assert caught.value.code == code
+    assert counted() == before
+    again = write(
+        "submit_request",
+        books.staff,
+        **urgent,
+        bill={"photo_ids": [second], "repeat_reason": "Two taps were fixed"},
+    )
+    assert books.scalar(BILL_OF, (prop, books.staff, again, None))["repeat_reason"] == (
+        "Two taps were fixed"
+    )
+    # An expense recorded straight with No bill and its reason.
+    expense = write(
+        "record_expense",
+        books.manager,
+        expense_date=day,
+        account_code="6050",
+        description="Market fruit",
+        amount_cents=700,
+        currency="USD",
+        paid_from_code="1010",
+        bill={"no_bill_reason": "Market stall gives no bill"},
+    )
+    seen = books.scalar(BILL_OF, (prop, books.manager, None, expense))
+    assert seen["photos"] == [] and seen["no_bill_reason"] == "Market stall gives no bill"
