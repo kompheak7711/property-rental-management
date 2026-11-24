@@ -30,7 +30,7 @@ import json
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, Final, Protocol, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -169,6 +169,8 @@ class TenantHelperStore(Protocol):
 
     def send_copy(self, question: str, number: str) -> dict[str, Any]: ...
 
+    def office(self, at: datetime) -> dict[str, Any]: ...
+
 
 class PostgresTenantHelperStore:
     """Reads and saves through the functions of migrations 20270828_455 to 20270830_457, as the
@@ -305,6 +307,11 @@ class PostgresTenantHelperStore:
         )
         return cast(dict[str, Any], found) if isinstance(found, dict) else {}
 
+    def office(self, at: datetime) -> dict[str, Any]:
+        """The office days shared with the Front desk AI (migration 20270905_461, DL-278)."""
+        found = self._one("SELECT app.office_open_at(%s, %s)", (self._property, at))
+        return cast(dict[str, Any], found) if isinstance(found, dict) else {}
+
 
 @dataclass
 class AnswerResult:
@@ -361,7 +368,25 @@ def opens_on_monday(now: datetime) -> bool:
     return local.weekday() == SUNDAY or after_saturday
 
 
-def passed_message(now: datetime) -> dict[str, Any]:
+def passed_message(now: datetime, office: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """ "Passed to our office", with when it opens next. `office` is the office days setting
+    shared with the Front desk AI (`app.office_open_at`); without it, the fixed hours."""
+    if office is not None and isinstance(office.get("open"), bool):
+        if office["open"]:
+            return _say("tenant.helper_passed_soon")
+        opens = str(office.get("next_opens_local") or "")
+        shown = opens[11:16] or OFFICE_HOURS[0][0].strftime("%H:%M")
+        today = now.astimezone(CAMBODIA).date()
+        try:
+            day = date.fromisoformat(opens[:10])
+        except ValueError:
+            return _say("tenant.helper_passed_later", opens=shown)
+        if day != today and office.get("next_opens_weekday") == 1 and (day - today).days <= 2:
+            return _say("tenant.helper_passed_monday", opens=shown)
+        if (day - today).days > 1:
+            # Closed for more than a night (a closed day in the office days): the date too.
+            shown = f"{day:%d/%m} {shown}"
+        return _say("tenant.helper_passed_later", opens=shown)
     is_open, opens = office_open(now)
     if is_open:
         return _say("tenant.helper_passed_soon")
@@ -711,7 +736,11 @@ def _answer_one(
     asked = _time(question.get("asked_at")) or now
 
     def hand_over(reason: str, summary: str, spent: Mapping[str, Any] | None = None) -> None:
-        said = passed_message(now)
+        try:
+            office: dict[str, Any] | None = store.office(now)
+        except psycopg.Error:
+            office = None
+        said = passed_message(now, office)
         store.reply(user, language, [said], question_id)
         message = reply | dict(spent or {}) | {"kind": "HANDOFF", "reason": reason}
         message["body"] = _plain(said, language)

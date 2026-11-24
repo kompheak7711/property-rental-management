@@ -50,6 +50,8 @@ class FakeStore:
         self.cards: list[tuple[int, dict[str, Any]]] = []
         self.memory: list[dict[str, Any]] = []
         self.fail_card = False
+        self.photos: dict[str, list[str]] = {}
+        self.purged: list[datetime] = []
 
     def ask(
         self, body: str, *, first: bool = False, asked: datetime = NOW, language: str = "en"
@@ -138,6 +140,13 @@ class FakeStore:
         if self.fail_card:
             raise RelayError("unreachable")
         self.cards.append((user, card))
+
+    def type_photos(self, unit_type: str) -> dict[str, Any]:
+        return STUDIO | {"code": unit_type, "photo_ids": self.photos.get(unit_type, [])}
+
+    def remove_old_chats(self, at: datetime) -> int:
+        self.purged.append(at)
+        return 0
 
 
 def _answer(store: FakeStore, client: FakeClient | None, now: datetime = NOW) -> Any:
@@ -421,3 +430,56 @@ def test_the_pull_job_logs_and_keeps_going_when_the_database_fails() -> None:
     result = run_front_desk_ai(store, lambda: None, lambda: NOW, lines.append)
     assert result is not None and result.limited == 1
     assert lines[-1].startswith("front_desk_ai_answer:answered=0,cards=0")
+    assert store.purged == [NOW]
+
+
+def test_the_ai_sends_the_owners_photos_of_a_unit_type_after_its_answer() -> None:
+    """Step 5: the photos from Settings follow the answer; the AI's memory says they went."""
+    store = FakeStore()
+    store.photos["STUDIO"] = ["p1", "p2"]
+    store.ask("Can I see the studio?", language="km")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("send_photos", {"unit_type": "STUDIO"})]),
+            _response("end_turn", [_text("Here are photos of our Studio.")]),
+        ]
+    )
+    result, _lines = _answer(store, client)
+    assert result.answered == 1
+    assert _codes(store) == [["customer.ai_answer", "customer.ai_photos"]]
+    photos = store.replies[0]["messages"][1]
+    assert photos["details"] == {"type": "ស្ទូឌីយោ", "photo_ids": ["p1", "p2"]}
+    assert "keyboard" not in photos
+    said = client.requests[1]["messages"][-1]["content"][0]
+    assert said["content"] == "2 photos will be sent after your answer."
+    assert store.saved[0]["body"].endswith(render("customer.ai_photos", "km", {"type": "ស្ទូឌីយោ"}))
+
+
+def test_a_type_with_no_photos_sends_none_and_photos_alone_still_answer() -> None:
+    store = FakeStore()
+    store.ask("Photos of the studio?")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("send_photos", {"unit_type": "STUDIO"})]),
+            _response("end_turn", [_text("We have no photos yet.")]),
+        ]
+    )
+    _answer(store, client)
+    assert _codes(store) == [["customer.ai_answer"]]
+    assert client.requests[1]["messages"][-1]["content"][0]["content"].startswith(
+        "There are no photos"
+    )
+    store = FakeStore()
+    store.photos["STUDIO"] = ["p1", "p2", "p3", "p4", "p5", "p6"]
+    store.ask("Show me")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("send_photos", {"unit_type": "STUDIO"})]),
+            _response("end_turn", []),
+        ]
+    )
+    result, _lines = _answer(store, client)
+    assert result.answered == 1 and result.handed_over == 0
+    assert _codes(store) == [["customer.ai_photos"]]
+    assert store.replies[0]["messages"][0]["details"]["photo_ids"] == ["p1", "p2", "p3", "p4", "p5"]
+    assert store.saved[0]["body"].startswith("📷 Photos of our Studio Units.")

@@ -6437,3 +6437,16 @@ Added by DL-278 (migration `20270907_463`, Front desk AI step 4). Each function 
 - **`app.front_desk_ai_mark_request(property, actor, inbound, kind, check in, check out, guests, price, note in English, note in Khmer)`**: marks the inquiry saved from that Customer bot message (`P0002` when none) once; a later mark changes nothing; a shape that does not fit `22023`.
 
 Tests: `backend/tests/test_front_desk_ai_answer_migration.py`.
+
+## DB-AI-013 — Front desk AI photos of each Unit type (DL-278)
+
+Added by DL-278 (migration `20270908_464`, Front desk AI step 5). The app checks the Owner's right (`front_desk_ai.manage`, step 6) before the Settings functions, like the settings; the AI's read needs `telegram.operate`. The app account reads the table only through the functions.
+
+- **`app.front_desk_ai_photos`**: `id`, `property_id`, `unit_type_item_id` (a `UNIT_TYPE` item of `app.unit_setup_items`), `picture` (a JPEG the app makes from the upload, 100 bytes to 3 MB), `sha256`, `width` and `height` (100 to 1600 pixels), `created_at`, `created_by`, `removed_at` and `removed_by` (both or neither). Only Remove may change a row, once; never deleted. At most one shown row per type and picture.
+- **`app.add_front_desk_ai_photo(property, actor, Unit type code, picture, width, height, reason)`**: adds a photo to a shown Unit type of the Property (else `P0002`); at most 5 shown a type (`22023`, hint `TOO_MANY`); the same picture again `SAME_PHOTO`; not a JPEG or a side out of range `OUT_OF_RANGE`; no reason `22023`. Audited `front_desk_ai.photo.added` (no picture bytes in the history).
+- **`app.remove_front_desk_ai_photo(property, actor, photo, reason)`**: hides a shown photo (else `P0002`); audited `front_desk_ai.photo.removed`.
+- **`app.front_desk_ai_photo_list(property)`**: each shown Unit type with its shown photos (id, size, when and who added), oldest first.
+- **`app.front_desk_ai_photo(property, photo)`**: the JPEG of a shown photo, NULL once removed (Settings and the send job).
+- **`app.front_desk_ai_type_photos(property, actor, Unit type code)`**: the type's code and names with its shown photo ids, for the AI's `send_photos`.
+
+Tests: `backend/tests/test_front_desk_ai_photos_migration.py`.

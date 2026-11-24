@@ -710,6 +710,15 @@ def run_front_desk_ai(
             f"front_desk_ai_answer:answered={result.answered},cards={result.cards},"
             f"handed_over={result.handed_over},limited={result.limited},failed={result.failed}"
         )
+    # The 12-month clean-up of the saved chats (owner: kept 12 months, then deleted), each run
+    # like the other clean-ups here; it finds nothing to delete almost every time.
+    try:
+        removed = store.remove_old_chats(now())
+    except psycopg.Error:
+        log("front_desk_ai_answer:clean_up_failed:database")
+    else:
+        if removed:
+            log(f"front_desk_ai_answer:removed_old={removed}")
     return result
 
 

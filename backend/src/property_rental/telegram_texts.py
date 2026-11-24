@@ -1549,6 +1549,13 @@ TEXTS.update(
                 "연락드리면 좋을지 알려 주세요."
             ),
         },
+        # The photos of a Unit type from Settings (step 5): the caption of the first photo.
+        "customer.ai_photos": {
+            "km": "📷 រូបថតបន្ទប់ប្រភេទ {type} របស់យើង។ បន្ទប់ដែលលោកអ្នកជួលអាចមើលទៅខុសគ្នាបន្តិច។",
+            "en": ("📷 Photos of our {type} Units. The Unit you rent may look a little different."),
+            "zh": "📷 我们的{type}房型照片。您租的房间可能略有不同。",
+            "ko": "📷 저희 {type} 객실 사진입니다. 임대하실 객실은 조금 다를 수 있습니다.",
+        },
     }
 )
 

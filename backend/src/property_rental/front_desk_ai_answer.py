@@ -83,6 +83,8 @@ told you. The app then asks how to contact them, their phone (with the Share but
 name; they check the request and tap Send. Our front desk calls them back. Give a call note in \
 English and in Khmer. After fill_request, \
 answer in one or two lines; do not ask for the phone number yourself.
+- When the person asks to see a Unit type, use send_photos; the app sends the Owner's photos of \
+that type after your answer. Never describe what is in a photo.
 - Use hand_to_office, and do not answer yourself, when: you do not know or the tools cannot \
 answer (NOT_KNOWN); the person asks for a lower price or a discount the FAQ does not give \
 (DISCOUNT); a complaint (COMPLAINT); a legal question (LEGAL); several Units or a group or a \
@@ -126,6 +128,7 @@ READS: Final[dict[str, tuple[str, dict[str, Any], list[str]]]] = {
 }
 HAND_TO_OFFICE: Final = "hand_to_office"
 FILL_REQUEST: Final = "fill_request"
+SEND_PHOTOS: Final = "send_photos"
 
 
 class FrontDeskStore(Protocol):
@@ -159,6 +162,10 @@ class FrontDeskStore(Protocol):
     ) -> None: ...
 
     def set_card(self, user: int, card: dict[str, Any]) -> None: ...
+
+    def type_photos(self, unit_type: str) -> dict[str, Any]: ...
+
+    def remove_old_chats(self, at: datetime) -> int: ...
 
 
 class PostgresFrontDeskStore:
@@ -320,6 +327,19 @@ class PostgresFrontDeskStore:
             raise RelayError("no_relay")
         self._relay.set_card(user, card)
 
+    def type_photos(self, unit_type: str) -> dict[str, Any]:
+        found = self._one(
+            "SELECT app.front_desk_ai_type_photos(%s, %s, %s)",
+            (self._property, self._actor, unit_type),
+        )
+        return cast(dict[str, Any], found) if isinstance(found, dict) else {}
+
+    def remove_old_chats(self, at: datetime) -> int:
+        # Chats older than the kept months (12, owner) are deleted, with their marks.
+        return int(
+            self._one("SELECT app.purge_front_desk_ai_messages(%s, %s)", (self._property, at)) or 0
+        )
+
 
 @dataclass
 class AnswerResult:
@@ -335,6 +355,7 @@ class _Conversation:
     text: str = ""
     handoff: tuple[str, str, dict[str, str]] | None = None
     card: dict[str, Any] | None = None
+    photos: dict[str, Any] | None = None
     tools_used: list[str] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
@@ -455,6 +476,26 @@ def _tool_definitions() -> list[dict[str, Any]]:
                     },
                 },
                 "required": ["reason", "summary", "draft"],
+                "additionalProperties": False,
+            },
+        }
+    )
+    tools.append(
+        {
+            "name": SEND_PHOTOS,
+            "description": (
+                "Send the Owner's photos of one Unit type to the person, after your answer. "
+                "Photos show the type, never a Unit number."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "unit_type": {
+                        "type": "string",
+                        "description": "The Unit type code from facts.",
+                    },
+                },
+                "required": ["unit_type"],
                 "additionalProperties": False,
             },
         }
@@ -723,6 +764,8 @@ def ask_ai(
                     talk.handoff = handoff
                     return talk
                 content, failed = "Give a reason from the list and a short summary.", True
+            elif call.name == SEND_PHOTOS:
+                content, failed = _pick_photos(store, talk, call.input)
             elif call.name == FILL_REQUEST:
                 try:
                     card, problem = build_card(store, call.input, today)
@@ -749,6 +792,23 @@ def ask_ai(
             results.append(result)
         messages.append({"role": "user", "content": results})
     return talk
+
+
+def _pick_photos(store: FrontDeskStore, talk: _Conversation, arguments: object) -> tuple[str, bool]:
+    """The shown photos of the type, sent after the answer (one type an answer, at most 5)."""
+    unit_type = arguments.get("unit_type") if isinstance(arguments, dict) else None
+    if not isinstance(unit_type, str) or not unit_type.strip():
+        return "Give a Unit type code from facts.", True
+    try:
+        found = store.type_photos(unit_type.strip()[:40])
+    except psycopg.Error:
+        return "The app cannot find the photos now.", True
+    ids = [str(item) for item in found.get("photo_ids") or [] if isinstance(item, str)][:5]
+    if not ids:
+        return "There are no photos of this Unit type. Do not promise photos.", False
+    talk.photos = {"type_names": {key: found.get(key) for key in ("code", "name_en", "name_km")}}
+    talk.photos["photo_ids"] = ids
+    return f"{len(ids)} photos will be sent after your answer.", False
 
 
 def _time(value: object) -> datetime | None:
@@ -879,7 +939,7 @@ def _answer_one(
     if talk.handoff is not None:
         hand_over(talk.handoff[0], talk.handoff[1], spent, talk.handoff[2])
         return
-    if talk.refused or (not talk.text and talk.card is None):
+    if talk.refused or (not talk.text and talk.card is None and talk.photos is None):
         hand_over("NOT_KNOWN", "The AI did not answer this question.", spent)
         return
     text = talk.text[:MAX_ANSWER]
@@ -888,6 +948,8 @@ def _answer_one(
         said.append(_say("customer.ai_hello"))
     if text:
         said.append(_say("customer.ai_answer", "customer.menu", reply=text))
+    if talk.photos is not None:
+        said.append(_photos_message(talk.photos, language))
     step, data = "menu", None
     if talk.card is not None:
         card = {key: value for key, value in talk.card.items() if key != "type_names"}
@@ -902,6 +964,9 @@ def _answer_one(
             result.cards += 1
     if not text:
         text = _plain(said[-1], language)
+    elif talk.photos is not None:
+        # The AI's memory shows the photos went (the next answer need not send them again).
+        text = f"{text}\n{_plain(_photos_message(talk.photos, language), language)}"[:MAX_ANSWER]
     store.reply(user, chat, language, said, question_id, step=step, data=data)
     store.record(reply | spent | {"kind": "ANSWER", "body": text})
     result.answered += 1
@@ -912,10 +977,7 @@ def _card_message(card: Mapping[str, Any], language: str) -> dict[str, Any]:
     Customer bot's own "How should we contact you?" buttons."""
     from property_rental.telegram_texts import render
 
-    names = card.get("type_names")
-    names = names if isinstance(names, dict) else {}
-    kind = str(names.get("name_km" if language == "km" else "name_en") or "")
-    kind = kind or str(names.get("name_en") or card.get("unit_type") or "")
+    kind = _type_name(card.get("type_names"), card.get("unit_type"), language)
     ai = card.get("ai")
     ai = ai if isinstance(ai, dict) else {}
     if ai.get("kind") == "SHORT_STAY":
@@ -928,6 +990,23 @@ def _card_message(card: Mapping[str, Any], language: str) -> dict[str, Any]:
     else:
         when = f"{str(card.get('move_in'))[5:7]}/{str(card.get('move_in'))[:4]}"
     return _say("customer.ai_card", "customer.how", type=kind, when=when)
+
+
+def _type_name(names: object, fallback: object, language: str) -> str:
+    names = names if isinstance(names, dict) else {}
+    kind = str(names.get("name_km" if language == "km" else "name_en") or "")
+    return kind or str(names.get("name_en") or fallback or "")
+
+
+def _photos_message(photos: Mapping[str, Any], language: str) -> dict[str, Any]:
+    """The photos of a Unit type; the send job sends the pictures with this caption."""
+    names = photos.get("type_names")
+    code = names.get("code") if isinstance(names, dict) else None
+    return _say(
+        "customer.ai_photos",
+        type=_type_name(names, code, language),
+        photo_ids=list(photos.get("photo_ids") or []),
+    )
 
 
 def _plain(said: Mapping[str, Any], language: str) -> str:
