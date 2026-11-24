@@ -26,6 +26,7 @@ from alembic.script import ScriptDirectory
 from property_rental.access_control import (
     BUNDLE_CAPABILITIES,
     MANAGER_DEFAULT_BUNDLE_CAPABILITIES,
+    OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES,
     OWNER_ONLY_AI_MANAGER_CAPABILITIES,
     OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES,
     OWNER_ONLY_HR_CAPABILITIES,
@@ -161,6 +162,7 @@ def test_the_default_bundles_hold_the_approved_capabilities(migrated_database_ur
             | OWNER_ONLY_AI_MANAGER_CAPABILITIES
             | OWNER_ONLY_TENANT_HELPER_CAPABILITIES
             | OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES
+            | OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES
         )
         assert bundle_capabilities(connection, staff_bundle) == set(
             STAFF_DEFAULT_BUNDLE_CAPABILITIES
