@@ -1041,7 +1041,7 @@ All transitions and animations are inside `prefers-reduced-motion: no-preference
 
 Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build and the screen check (264 screens and sizes) pass. In the built app, Chromium shows the press colours with and without reduced motion, no animation with reduced motion, the drawer and message animations with full motion, and the 1 px lift only with full motion.
 
-## Phone button fixes (23/11/2026, DL-270)
+## Phone button fixes (23/11/2026, DL-277)
 
 ### What changed
 

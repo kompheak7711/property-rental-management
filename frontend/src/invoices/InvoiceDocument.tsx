@@ -142,7 +142,7 @@ export function InvoiceDocument({
     <article className="doc a4" lang="en">
       {(draft || voided) && (
         <div aria-hidden="true" className="stamp">
-          {draft ? "DRAFT · សេចក្តីព្រាង" : "VOID · ទុកជាមោឃៈ"}
+          {draft ? "DRAFT · សេចក្តីព្រាង" : "VOID · មោឃៈ"}
         </div>
       )}
       <div className="top">

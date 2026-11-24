@@ -78,7 +78,7 @@ const TEXT = {
   voided_n: [
     "Invoice {0} was voided. The items went back to stock.",
     // new
-    "វិក្កយបត្រ {0} ត្រូវបានទុកជាមោឃៈ។ ទំនិញត្រឡប់ទៅស្តុកវិញ។",
+    "វិក្កយបត្រ {0} ត្រូវបានមោឃៈ។ ទំនិញត្រឡប់ទៅស្តុកវិញ។",
   ],
   refused_n: ["The Customer declined: {0}", "អតិថិជនបដិសេធ៖ {0}"],
   cust_t: ["Customer", "អតិថិជន"],

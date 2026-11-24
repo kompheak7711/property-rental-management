@@ -75,7 +75,7 @@ const TEXT = {
     "សេចក្តីព្រាង 1 មិនទាន់រាប់ រហូតដល់ចេញ។",
   ],
   // new
-  ic_voids: ["{0} void, not counted", "ទុកជាមោឃៈ {0} មិនរាប់"],
+  ic_voids: ["{0} void, not counted", "មោឃៈ {0} មិនរាប់"],
   ic_showing: ["Showing: {0}.", "កំពុងបង្ហាញ៖ {0}។"],
   pc_clear: ["Show all", "បង្ហាញទាំងអស់"],
   for_who: ["Showing only {0}", "បង្ហាញតែ {0}"],
@@ -100,7 +100,7 @@ const TEXT = {
   st_unpaid: ["Not paid", "មិនទាន់បង់"],
   st_overdue: ["Overdue", "ហួសកំណត់"],
   // new
-  st_void: ["Void", "ទុកជាមោឃៈ"],
+  st_void: ["Void", "មោឃៈ"],
   // new
   unknown_customer: ["Customer not shown", "មិនបង្ហាញអតិថិជន"],
   back: ["Back to Invoices", "ត្រឡប់ទៅវិក្កយបត្រ"],
@@ -120,7 +120,7 @@ const TEXT = {
   // new
   void_banner: [
     "This Invoice is void. Nobody owes it. It stays here with its history.",
-    "វិក្កយបត្រនេះទុកជាមោឃៈ។ គ្មាននរណាជំពាក់វាទេ។ វានៅទីនេះជាមួយប្រវត្តិរបស់វា។",
+    "វិក្កយបត្រនេះមោឃៈ។ គ្មាននរណាជំពាក់វាទេ។ វានៅទីនេះជាមួយប្រវត្តិរបស់វា។",
   ],
   // new
   draft_banner: [
@@ -153,7 +153,7 @@ const TEXT = {
   // new
   h_adjusted: ["Adjusted: {0}", "បានកែតម្រូវ៖ {0}"],
   // new
-  h_voided: ["Voided: {0}", "ទុកជាមោឃៈ៖ {0}"],
+  h_voided: ["Voided: {0}", "មោឃៈ៖ {0}"],
   // UI v81 module batch 3 (Invoices): History names the person for every step.
   h_issued_by: ["Issued by {0}", "ចេញដោយ {0}"], // new
   h_issued_app: [
@@ -162,7 +162,7 @@ const TEXT = {
   ], // new
   h_draft_by: ["Draft saved by {0}", "សេចក្តីព្រាងរក្សាទុកដោយ {0}"], // new
   h_adjusted_by: ["Adjusted by {0}: {1}", "កែតម្រូវដោយ {0}៖ {1}"], // new
-  h_voided_by: ["Voided by {0}: {1}", "ទុកជាមោឃៈដោយ {0}៖ {1}"], // new
+  h_voided_by: ["Voided by {0}: {1}", "មោឃៈដោយ {0}៖ {1}"], // new
   cust_t: ["Customer", "អតិថិជន"],
   // new
   open_customer: ["Open Customer", "បើកអតិថិជន"],
@@ -343,7 +343,7 @@ const TEXT = {
   ],
   ni_not_editable: [
     "Only a Draft made with Create Invoice can be edited here. An issued Invoice is changed with Adjust or Void.",
-    "មានតែសេចក្តីព្រាងដែលបង្កើតដោយ បង្កើតវិក្កយបត្រ ទើបអាចកែនៅទីនេះ។ វិក្កយបត្រដែលបានចេញ ត្រូវកែដោយ កែតម្រូវ ឬ ទុកជាមោឃៈ។",
+    "មានតែសេចក្តីព្រាងដែលបង្កើតដោយ បង្កើតវិក្កយបត្រ ទើបអាចកែនៅទីនេះ។ វិក្កយបត្រដែលបានចេញ ត្រូវកែដោយ កែតម្រូវ ឬ មោឃៈ។",
   ],
   ni_back_one: ["Back to the Invoice", "ត្រឡប់ទៅវិក្កយបត្រ"],
   ni_to_list: ["Back to Invoices", "ត្រឡប់ទៅវិក្កយបត្រ"],
@@ -373,7 +373,7 @@ const TEXT = {
   // new
   iss_b: [
     "It gets its Invoice number now, and {0} owes {1}. An issued Invoice cannot be changed, only adjusted or voided.",
-    "វាទទួលលេខវិក្កយបត្រឥឡូវនេះ ហើយ {0} ជំពាក់ {1}។ វិក្កយបត្រដែលបានចេញមិនអាចកែបានទេ មានតែកែតម្រូវ ឬទុកជាមោឃៈ។",
+    "វាទទួលលេខវិក្កយបត្រឥឡូវនេះ ហើយ {0} ជំពាក់ {1}។ វិក្កយបត្រដែលបានចេញមិនអាចកែបានទេ មានតែកែតម្រូវ ឬមោឃៈ។",
   ],
   // new
   iss_rule: [
@@ -471,19 +471,19 @@ const TEXT = {
   // new
   void_paid: [
     "Money was already paid toward this Invoice, so it cannot be voided. Move or return that payment first.",
-    "មានប្រាក់បានបង់សម្រាប់វិក្កយបត្រនេះរួចហើយ ដូច្នេះមិនអាចទុកជាមោឃៈបានទេ។ សូមផ្លាស់ ឬប្រគល់ការបង់ប្រាក់នោះជាមុនសិន។",
+    "មានប្រាក់បានបង់សម្រាប់វិក្កយបត្រនេះរួចហើយ ដូច្នេះមិនអាចមោឃៈបានទេ។ សូមផ្លាស់ ឬប្រគល់ការបង់ប្រាក់នោះជាមុនសិន។",
   ],
   // new
   void_save: ["Void Invoice", "ទុកវិក្កយបត្រជាមោឃៈ"],
   // new
   void_err_reason: [
     "Write why this Invoice is voided.",
-    "សូមសរសេរហេតុអ្វីវិក្កយបត្រនេះទុកជាមោឃៈ។",
+    "សូមសរសេរហេតុអ្វីវិក្កយបត្រនេះមោឃៈ។",
   ],
   // new
   adj_done: ["Adjustment saved.", "បានរក្សាទុកការកែតម្រូវ។"],
   // new
-  void_done: ["The Invoice is void.", "វិក្កយបត្រទុកជាមោឃៈហើយ។"],
+  void_done: ["The Invoice is void.", "វិក្កយបត្រមោឃៈហើយ។"],
   // D6 (DL-239): a Draft made by a person may be deleted; it was never owed.
   act_delete_draft: ["Delete Draft", "លុបសេចក្តីព្រាង"],
   del_t: ["Delete this Draft?", "លុបសេចក្តីព្រាងនេះ?"],
@@ -496,7 +496,7 @@ const TEXT = {
     "This Draft is used by another record, or the app made it by itself, so it cannot be deleted. Make it Void instead.",
     "សេចក្តីព្រាងនេះត្រូវបានប្រើដោយកំណត់ត្រាផ្សេង ឬកម្មវិធីបានបង្កើតវាដោយខ្លួនឯង ដូច្នេះមិនអាចលុបបានទេ។ សូមទុកវាជាមោឃៈជំនួសវិញ។",
   ],
-  del_void: ["Void instead", "ទុកជាមោឃៈជំនួសវិញ"],
+  del_void: ["Void instead", "មោឃៈជំនួសវិញ"],
   open_lease: ["Open Lease", "បើកកិច្ចសន្យា"],
   // UI v81 (owner 08/11/2026): the Lease number where a Lease is named.
   open_lease_no: ["Open Lease {0}", "បើកកិច្ចសន្យា {0}"],
@@ -563,7 +563,7 @@ const TEXT = {
   // L1 (DL-233): the charge is an Invoice of its own; {0} is the link to it.
   lt_inv: [
     "This charge is a Late-payment Invoice. Receive money for it, lower it or make it Void on that Invoice:",
-    "ថ្លៃពិន័យនេះជាវិក្កយបត្រថ្លៃពិន័យបង់យឺត។ ទទួលប្រាក់ កាត់បន្ថយ ឬទុកជាមោឃៈ នៅលើវិក្កយបត្រនោះ៖",
+    "ថ្លៃពិន័យនេះជាវិក្កយបត្រថ្លៃពិន័យបង់យឺត។ ទទួលប្រាក់ កាត់បន្ថយ ឬមោឃៈ នៅលើវិក្កយបត្រនោះ៖",
   ],
   lt_pay: ["Receive payment", "ទទួលការបង់ប្រាក់"],
   // UI v81 (owner 07/11): short button caption; the role shows beside it.

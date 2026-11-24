@@ -655,7 +655,7 @@ describe("Invoices page (V1-058 R5)", () => {
     cleanup();
 
     sheet = await sheetOf("inv-v1");
-    expect(within(sheet).getByText("VOID · ទុកជាមោឃៈ")).toBeTruthy();
+    expect(within(sheet).getByText("VOID · មោឃៈ")).toBeTruthy();
     expect(sheet.querySelector(".due .n")?.textContent).toBe("$0.00");
     expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
   });
