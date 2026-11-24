@@ -76025,7 +76025,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
       "status": "implemented",
-      "notes": "Migrations 20270910_467 and 20270911_468 follow 465 in order, 468 is the single head, both are forward-only."
+      "notes": "Migrations 20270910_467 and 20270911_468 follow 465 in order, there is one head, both are forward-only."
     },
     {
       "test_id": "test_the_two_rights_are_in_the_catalog_under_administration_and_ledger",
@@ -76147,6 +76147,215 @@
       "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
       "status": "implemented",
       "notes": "The app account may read bill checks and the settings but cannot read pictures, write the tables or run the internal repeat finder."
+    },
+    {
+      "test_id": "test_accountant_ai_migration_469_follows_468_and_is_forward_only",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270912_469 follows 468, is the head and is forward-only."
+    },
+    {
+      "test_id": "test_read_the_bill_waits_for_the_office_job_and_fills_the_checked_fields",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "Read the bill: the reading waits, a second tap gives the same reading, the office job takes it, reads the photo and the lists (supplier names, spend accounts, Unit numbers), and the checked fields fill the form of the person who asked."
+    },
+    {
+      "test_id": "test_a_field_that_fails_the_checks_stays_empty",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "A future date, an unknown supplier, account or Unit, a long bill number or a total that is not whole minor units stays empty and is named in dropped; an unreadable bill keeps why."
+    },
+    {
+      "test_id": "test_off_or_at_the_limit_nothing_is_read",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "Off or at the month's limit a reading finishes unread (OFF, LIMIT), also for one already waiting."
+    },
+    {
+      "test_id": "test_an_old_or_unanswered_reading_fails_so_the_person_types_it",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "A reading waiting over 5 minutes or taken twice without an answer fails; a late answer keeps only its cost."
+    },
+    {
+      "test_id": "test_only_the_office_job_reads_photos_and_only_senders_ask",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "Only telegram.operate takes readings, reads photos and saves answers; Record expense and supplier bill readings need expenses.record; at most 5 readings wait for one person."
+    },
+    {
+      "test_id": "test_readings_are_kept_12_months_and_a_removed_photo_keeps_the_cost",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "Readings are deleted after 12 months; an unsent photo removed after 30 days leaves its reading and cost."
+    },
+    {
+      "test_id": "test_the_runtime_login_uses_only_the_functions",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "The app account cannot read the readings table or the internal helpers; it runs the granted functions."
+    },
+    {
+      "test_id": "test_the_approver_sees_what_the_ai_read_from_the_bill",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_readings_migration.py",
+      "status": "implemented",
+      "notes": "The sender and those who see the bill read what the AI read from its photo; another Staff member is refused; a typed bill or No bill has nothing."
+    },
+    {
+      "test_id": "test_a_waiting_bill_is_read_with_the_photo_and_the_lists_only",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "The office job sends Claude the photo and the lists only, asks for fixed fields (structured output, low effort, fallback), and saves the total as whole cents with the cost."
+    },
+    {
+      "test_id": "test_totals_become_whole_cents_or_whole_riel_and_others_are_dropped",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "Totals become whole cents (USD) or whole riel (KHR); a minus, more than 2 decimals or riel cents is dropped."
+    },
+    {
+      "test_id": "test_a_bill_that_cannot_be_read_or_a_refusal_finishes_at_once",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "Blurred, not a bill or two totals finish as could not be read; a refusal or a cut answer fails; 3 readings a run; each answer's cost is kept."
+    },
+    {
+      "test_id": "test_no_key_no_photo_or_an_api_error_fails_the_reading",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "No key, no photo or an API error fails the reading at once; nothing waiting makes no client."
+    },
+    {
+      "test_id": "test_the_office_job_logs_a_database_failure_and_cleans_up_each_run",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "The office job logs a database failure without stopping and runs the reading and photo clean-ups each run."
+    },
+    {
+      "test_id": "test_a_bill_photo_or_pdf_becomes_one_jpeg",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "A bill photo or the first page of a PDF becomes one JPEG of at most 1600 pixels a side; a broken file answers a fixed code."
+    },
+    {
+      "test_id": "test_a_sender_uploads_a_bill_photo_and_reads_it",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_api.py",
+      "status": "implemented",
+      "notes": "A sender sees Read the bill is on, uploads a photo (made a JPEG), sees it, asks a reading and polls it; another person cannot."
+    },
+    {
+      "test_id": "test_a_refused_upload_answers_a_bill_code",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_api.py",
+      "status": "implemented",
+      "notes": "A refused upload answers a BILL_ code (file type, unreadable, too small, too many)."
+    },
+    {
+      "test_id": "test_only_senders_use_the_bill_routes_and_the_warning_search",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_api.py",
+      "status": "implemented",
+      "notes": "Only expenses.request or expenses.record use the bill routes and the repeated bill search; the approver's bill view names one record."
+    },
+    {
+      "test_id": "test_the_bill_routes_answer_503_without_the_database",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_api.py",
+      "status": "implemented",
+      "notes": "Without the database the bill routes answer 503."
     },
     {
       "test_id": "TEST-FE-2476",

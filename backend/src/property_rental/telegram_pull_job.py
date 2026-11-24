@@ -37,6 +37,7 @@ import psycopg
 
 from property_rental import (
     aba_qr,
+    accountant_ai_read,
     ai_manager_answer,
     ai_manager_bot,
     ai_manager_report,
@@ -591,6 +592,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
                 ),
             )
+        # The Accountant AI reads the bills waiting on Expense forms (DL-281), on every run.
+        run_bill_readings(
+            accountant_ai_read.PostgresBillReaderStore(
+                database_url, args.property_id, args.actor_id
+            ),
+            lambda: ai_manager_answer.claude_client(
+                ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+            ),
+        )
         store.remove_old_payloads()
         store.tenant_end_finished_links()
         store.remove_old_link_attempts()
@@ -719,6 +729,35 @@ def run_front_desk_ai(
     else:
         if removed:
             log(f"front_desk_ai_answer:removed_old={removed}")
+    return result
+
+
+def run_bill_readings(
+    store: accountant_ai_read.BillReaderStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> accountant_ai_read.ReadResult | None:
+    """Read the bills waiting on Expense forms (DL-281). A failure is logged and tried again in 10
+    seconds; it never stops the other work."""
+    try:
+        result = accountant_ai_read.read_bills(store=store, client=client, now=now(), log=log)
+    except psycopg.Error:
+        log("accountant_ai_read:failed:database")
+        return None
+    if result.read or result.unreadable or result.failed:
+        log(
+            f"accountant_ai_read:read={result.read},unreadable={result.unreadable},"
+            f"failed={result.failed}"
+        )
+    # Readings are kept 12 months; photos never sent with a form go after 30 days.
+    try:
+        readings, photos = store.clean_up(now())
+    except psycopg.Error:
+        log("accountant_ai_read:clean_up_failed:database")
+    else:
+        if readings or photos:
+            log(f"accountant_ai_read:removed_readings={readings},removed_photos={photos}")
     return result
 
 
