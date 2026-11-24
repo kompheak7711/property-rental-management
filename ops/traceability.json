@@ -74473,6 +74473,61 @@
       "test_path": "backend/tests/test_tenant_helper_records_migration.py",
       "status": "implemented",
       "notes": "The app may read the Tenant helper tables and call their functions, but never writes the tables directly."
+    },
+    {
+      "test_id": "test_tenant_helper_read_migration_follows_455_and_is_forward_only",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-006"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_read_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper read migration 20270829_456 follows 20270828_455, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_tenant_helper_knows_who_wrote",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-006"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_read_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper finds who wrote: a linked tenant (kind, Unit, language, today, time, no name), a tenant whose Lease ended, or a stranger; the ended person gets no other answer."
+    },
+    {
+      "test_id": "test_tenant_helper_shows_only_the_tenants_own_money",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-006"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_read_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper shows the tenant only their own unpaid Invoices with the amount owed, the days late and the Customer Credit left, never another tenant's."
+    },
+    {
+      "test_id": "test_tenant_helper_reads_the_lease_documents_and_parking",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-006"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_read_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper reads the tenant's Lease (dates, Rent, Deposit held), the Invoices sent to them on Telegram and their parking agreement with its fee."
+    },
+    {
+      "test_id": "test_tenant_helper_questions_need_the_telegram_right",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-006"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_read_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper questions need telegram.operate; the app may call them, the inner helpers are not callable."
     }
   ]
 }
