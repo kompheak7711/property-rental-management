@@ -113,6 +113,10 @@ class TelegramStore(Protocol):
 
     def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]: ...
 
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]: ...
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]: ...
+
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
     def visit_request_add(
@@ -536,6 +540,31 @@ class PostgresTelegramStore:
             inbound_id,
             user,
             words,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]:
+        """Pay with ABA QR for one of the person's unpaid Invoices (DL-272)."""
+        result = self._one(
+            "SELECT app.tenant_helper_pay(%s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            user,
+            number,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]:
+        """The tenant sent the Problem report the Tenant helper filled (DL-272)."""
+        result = self._one(
+            "SELECT app.tenant_helper_report_sent(%s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            draft,
+            user,
+            report,
         )
         assert isinstance(result, dict)
         return result

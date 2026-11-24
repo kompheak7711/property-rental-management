@@ -74686,6 +74686,135 @@
       "notes": "A question the relay passed is saved for the AI without another answer; a person no longer linked is told to link first."
     },
     {
+      "test_id": "test_tenant_helper_buttons_migration_follows_457_and_is_forward_only",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270831_458 follows 20270830_457, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_ai_fills_a_report_once_and_a_safety_problem_is_always_urgent",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "The AI's filled report is saved once per question; a safety type is always urgent; a wrong kind, type or empty words, an ended Lease, an unknown question and a staff account are refused."
+    },
+    {
+      "test_id": "test_the_report_the_tenant_sends_is_linked_to_the_filled_one_within_30_minutes",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "A report the same person sends within 30 minutes is linked once; another person, an unknown report or a late send is not; the link is never changed."
+    },
+    {
+      "test_id": "test_pay_with_aba_qr_shows_the_persons_own_unpaid_invoice_only",
+      "upstream_ids": [
+        "DL-272",
+        "DL-270",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "Pay with ABA QR gives the amount owed and whether a QR is saved for the person's own unpaid Invoice only."
+    },
+    {
+      "test_id": "test_a_copy_of_a_sent_invoice_is_queued_once_and_goes_as_its_pdf",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "An Invoice sent to the person is queued again once per question and the send job finds its Invoice for the PDF; another tenant's or an unknown number is not."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_tenant_helper_button_tables",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "The app account may read the three tables and never insert, update or delete."
+    },
+    {
+      "test_id": "test_pay_with_aba_qr_sends_the_amount_and_number_or_says_to_pay_at_the_office",
+      "upstream_ids": [
+        "DL-272",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "A Pay with ABA QR tap gets the approved words with the amount and number, or Please pay at the office, nothing left to pay, or link first; other taps are ignored."
+    },
+    {
+      "test_id": "test_the_pay_and_draft_buttons_are_built_from_the_message",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "Pay buttons carry the Invoice number (64 bytes at most); Send and Change open the tenant form with the filled choices."
+    },
+    {
+      "test_id": "test_a_report_sent_from_the_helpers_filled_report_is_linked_to_it",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The form's draft id is taken off the report and the sent report is linked to the filled one; a bad id is ignored."
+    },
+    {
+      "test_id": "test_pay_with_aba_qr_goes_as_the_qr_picture_with_the_words_as_its_caption",
+      "upstream_ids": [
+        "DL-272",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The send job sends the saved QR code as a picture with the words as caption, or the words alone when no QR is saved."
+    },
+    {
+      "test_id": "test_the_ai_fills_a_problem_report_and_the_tenant_gets_send_and_change",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The AI reads the problem types and fills the report; a wrong type is asked again; the answer is followed by the filled report with Send and Change."
+    },
+    {
+      "test_id": "test_the_ai_sends_a_sent_invoice_again_and_cannot_send_another",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The AI sends a sent Invoice again; a number never sent to the person is refused."
+    },
+    {
       "test_id": "test_front_desk_ai_records_migration_is_the_single_head",
       "upstream_ids": [
         "DL-278",

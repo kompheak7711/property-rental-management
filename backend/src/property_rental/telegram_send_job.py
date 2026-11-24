@@ -44,6 +44,10 @@ InvoiceDocuments = Callable[[str], "aba_qr.InvoiceDocument | None"]
 # The Joint Inspection copy for an outbox message (DL-244), or None for a message without one.
 InspectionDocuments = Callable[[str], "InspectionDocument | None"]
 INSPECTION_MESSAGES: Final = frozenset({"tenant.joint_inspection"})
+# Pay with ABA QR (DL-272): the business's own QR code from Settings goes as a picture.
+PHOTO_MESSAGES: Final = frozenset({"tenant.helper_pay"})
+# The business's own ABA QR code (PNG), or None when none is saved.
+QrPicture = Callable[[], "bytes | None"]
 CAPTION_LIMIT: Final = 1024  # Telegram's longest caption
 
 
@@ -67,7 +71,8 @@ def _post_json(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
 def _post_document(
     address: str, fields: dict[str, str], document: tuple[str, bytes]
 ) -> tuple[int, bytes]:
-    """multipart/form-data with the fields and the PDF, as Telegram's sendDocument takes it."""
+    """multipart/form-data with the fields and the PDF, as Telegram's sendDocument takes it (or
+    a PNG picture, as sendPhoto takes it)."""
     boundary = uuid.uuid4().hex
     parts: list[bytes] = []
     for name, value in fields.items():
@@ -77,9 +82,12 @@ def _post_document(
             + b"\r\n"
         )
     file_name, data = document
+    field, kind = (
+        ("photo", "image/png") if file_name.endswith(".png") else ("document", "application/pdf")
+    )
     parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="document"; '
-        f'filename="{file_name}"\r\nContent-Type: application/pdf\r\n\r\n'.encode()
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
+        f'filename="{file_name}"\r\nContent-Type: {kind}\r\n\r\n'.encode()
         + data
         + b"\r\n"
     )
@@ -193,6 +201,7 @@ def run_send(
     app_host: str | None = None,
     invoice_documents: InvoiceDocuments | None = None,
     inspection_documents: InspectionDocuments | None = None,
+    qr_picture: QrPicture | None = None,
     post_document: PostDocument = _post_document,
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
@@ -260,8 +269,25 @@ def run_send(
                 result.failed += outcome == "FAILED"
                 log(f"telegram_send:failed:invoice_pdf_failed:{type(error).__name__}")
                 continue
+        photo: bytes | None = None
+        if qr_picture is not None and message.get("text_code") in PHOTO_MESSAGES:
+            try:
+                photo = qr_picture()
+            except Exception as error:
+                outcome = store.record_attempt(message["id"], "FAILED", "qr_picture_failed", None)
+                result.gave_up += outcome == "GAVE_UP"
+                result.failed += outcome == "FAILED"
+                log(f"telegram_send:failed:qr_picture_failed:{type(error).__name__}")
+                continue
         try:
-            if invoice_file is not None:
+            if photo is not None:
+                fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
+                if "reply_markup" in body:
+                    fields["reply_markup"] = json.dumps(body["reply_markup"])
+                status, answer = post_document(
+                    f"https://{api_host}/bot{token}/sendPhoto", fields, ("aba-qr.png", photo)
+                )
+            elif invoice_file is not None:
                 fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
                 if "reply_markup" in body:
                     fields["reply_markup"] = json.dumps(body["reply_markup"])
@@ -444,6 +470,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         app_host=bots.relay_host,
         invoice_documents=documents,
         inspection_documents=inspections,
+        qr_picture=qr_store.invoice_qr_picture,
     )
     print(
         f"telegram_send:sent={result.sent},failed={result.failed},gave_up={result.gave_up},"

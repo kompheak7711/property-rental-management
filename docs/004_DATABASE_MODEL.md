@@ -6375,6 +6375,21 @@ Added by DL-272 (migration `20270830_457`, Tenant helper step 4). Every function
 
 Tests: `backend/tests/test_tenant_helper_answer_migration.py`.
 
+## DB-AI-008 — Tenant helper filled reports, Pay with ABA QR and copies (DL-272)
+
+Added by DL-272 (migration `20270831_458`, Tenant helper step 5). Every function needs `telegram.operate` for the actor (else `42501`). The app reads the three tables; only the functions write them, and none is ever changed.
+
+- **`app.tenant_helper_report_drafts`** (append-only): the Problem report the AI filled for one question (`question_id`, primary key): `kind` (`UNIT` or `BUILDING`), `problem_type_id`, `urgent`, `description` (1 to 300 letters). It makes no report.
+- **`app.tenant_helper_report_sends`** (append-only): `question_id` (primary key) and the unique `report_id` the tenant then sent from the form opened by Send or Change.
+- **`app.tenant_helper_copies`** (append-only): `outbox_id` (primary key, the copy), `original_outbox_id` (the Invoice or Receipt message sent before) and `question_id`.
+- **`app.tenant_helper_problem_types(property, actor)`**: the active types (code, English and Khmer name, always urgent), in the form's order.
+- **`app.tenant_helper_fill_report(property, actor, question, kind, type, urgent, description)`**: `SAVED` with the filled report (a safety type is always urgent), once per question (a second call returns the first); `INVALID` for an unknown kind or type or empty words; `NOT_LINKED` when the person's link is not live; an unknown question `P0002`.
+- **`app.tenant_helper_report_sent(property, actor, question, user, report)`**: `SENT` (once) when the same person sends a report within 30 minutes of the filled one; `TOO_LATE` after that; `NOT_FOUND` for another person or an unknown report.
+- **`app.tenant_helper_send_copy(property, actor, question, number)`**: queues once per question a copy of the person's issued Invoice (not Void) or Receipt message with that number, in the person's language now; `NOT_FOUND` otherwise; `NOT_LINKED` when the link is not live.
+- **`app.tenant_helper_pay(property, actor, user, number)`**: `OK` with the amount still owed in cents and whether a QR code is saved (`qr`) for one of the person's unpaid Invoices; `NOT_OWED` for any other number; `NOT_LINKED`.
+- **`app.aba_invoice_for_outbox`** (replaced, same signature): a copy finds its original's Invoice, so it goes as the same PDF.
+
+Tests: `backend/tests/test_tenant_helper_buttons_migration.py`.
 ## DB-AI-010 — Front desk AI settings, saved chats, office days and 4 chat languages (DL-278)
 
 Added by DL-278 (migration `20270905_461`, Front desk AI step 1). The Front desk AI is AI inside the Customer bot for new customers; it never changes a business record.

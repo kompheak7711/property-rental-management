@@ -100,7 +100,7 @@ def test_front_desk_ai_records_migration_is_the_single_head() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
     assert scripts.get_heads() == ["20270906_462"]
     revision = scripts.get_revision(REVISION)
-    assert revision is not None and revision.down_revision == "20270830_457"
+    assert revision is not None and revision.down_revision == "20270831_458"
     with pytest.raises(RuntimeError, match="forward-only"):
         revision.module.downgrade()
 

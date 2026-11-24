@@ -36,10 +36,12 @@ the tenant hears the database's answer only when it differs from the relay's.
 from __future__ import annotations
 
 import re
+import uuid
 from typing import Any, Final
 
+from property_rental.ai_manager_tools import usd
 from property_rental.telegram_store import TelegramStore
-from property_rental.telegram_texts import TEXTS, button_tapped, render
+from property_rental.telegram_texts import HELPER_PAY_TAP, TEXTS, button_tapped, render
 
 BOT: Final = "TENANT"
 MAX_NAME: Final = 120
@@ -71,6 +73,53 @@ def _message(plain: dict[str, Any]) -> dict[str, Any] | None:
     return message
 
 
+def _helper_tap(plain: dict[str, Any]) -> str | None:
+    """The Invoice number of a "Pay with ABA QR" tap under a Tenant helper answer (DL-272), in
+    the person's own private chat, or None."""
+    payload = plain.get("payload")
+    tap = payload.get("callback_query") if isinstance(payload, dict) else None
+    if not isinstance(tap, dict):
+        return None
+    data, sender = tap.get("data"), tap.get("from")
+    message = tap.get("message")
+    chat = message.get("chat") if isinstance(message, dict) else None
+    if not (
+        isinstance(data, str)
+        and data.startswith(HELPER_PAY_TAP)
+        and isinstance(sender, dict)
+        and isinstance(chat, dict)
+        and chat.get("type") == "private"
+        and chat.get("id") == sender.get("id") == plain.get("telegram_user_id")
+    ):
+        return None
+    number = data.removeprefix(HELPER_PAY_TAP).strip()
+    return number or None
+
+
+def _pay_answer(
+    number: str, plain: dict[str, Any], saved: dict[str, Any], store: TelegramStore
+) -> None:
+    """Pay with ABA QR (owner, Flow 2; no AI): the business's own QR code from Settings with
+    the amount and the Invoice number to type, sent as the picture by the send job; with no QR
+    saved, "Please pay at the office"."""
+    user = int(plain["telegram_user_id"])
+    found = store.tenant_helper_pay(user, number)
+    outcome = found.get("result")
+    if outcome == "OK" and found.get("qr") is True:
+        owed = int(found.get("owed_usd_cents") or 0)
+        answer = _say("tenant.helper_pay", amount=usd(owed), invoice=str(found.get("invoice")))
+    elif outcome == "OK":
+        answer = _say("tenant.helper_pay_office")
+    elif outcome == "NOT_OWED":
+        answer = _say("tenant.helper_paid", invoice=number)
+    else:
+        answer = _say("tenant.link_first", "tenant.start")
+    language = store.bot_state(BOT, user).get("language") or "km"
+    store.bot_reply(
+        BOT, user, user, None, None, language, [answer], reply_to=saved.get("inbound_id")
+    )
+
+
 def _own_contact(message: dict[str, Any]) -> bool:
     contact = message.get("contact")
     sender = message.get("from")
@@ -92,6 +141,10 @@ def handle_tenant_update(
     bot: str, plain: dict[str, Any], saved: dict[str, Any], store: TelegramStore
 ) -> None:
     if bot != BOT:
+        return
+    tap = _helper_tap(plain)
+    if tap is not None:
+        _pay_answer(tap, plain, saved, store)
         return
     message = _message(plain)
     user = plain.get("telegram_user_id")
@@ -376,21 +429,36 @@ def handle_tenant_form(
         return
     if not isinstance(inbound, str) or not isinstance(payload, dict):
         return
-    form = payload.get("form")
+    form = dict(payload.get("form") or {}) if isinstance(payload.get("form"), dict) else {}
+    # DL-272: the form opened from Send or Change under a report the Tenant helper filled names
+    # that report; the report itself is made exactly as from the menu.
+    draft = form.pop("draft", None)
     media = saved.get("media_ids")
     relay = plain.get("relay")
     result = store.tenant_problem_report(
         inbound,
-        form if isinstance(form, dict) else {},
+        form,
         [str(media_id) for media_id in media] if isinstance(media, list) else [],
         relay_alerted=isinstance(relay, dict) and relay.get("alerted") is True,
     )
+    if _is_id(draft) and result.get("result") == "ADDED" and result.get("report_id"):
+        store.tenant_helper_report_sent(str(draft), user, str(result["report_id"]))
     if result.get("repeated") is True:
         return
     language = store.bot_state(BOT, user).get("language") or "km"
     store.bot_reply(
         BOT, user, chat, "menu", None, language, [_report_answer(result)], reply_to=inbound
     )
+
+
+def _is_id(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _report_answer(result: dict[str, Any]) -> dict[str, Any]:
