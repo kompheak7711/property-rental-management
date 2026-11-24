@@ -190,6 +190,9 @@ def test_the_report_and_warnings_read_the_app_as_the_owner_account(
     assert problem[0] in [row["id"] for row in urgent]
     with pytest.raises(psycopg.Error):
         source.big_payments(uuid4(), prop, today, 1)
+    # Tenant helper step 6 (DL-274): its settings and its cost this month, for the warnings.
+    helper, helper_cost = source.tenant_helper_cost(prop)
+    assert helper["monthly_limit_usd_cents"] == 3000 and helper_cost >= 0
     text = morning_report(PostgresAiManagerTools(runtime_database_url()), actor, prop, today)
     assert text.startswith("Good morning.") and "could not answer" not in text
     assert "Open problems:" in text and "URGENT" in text

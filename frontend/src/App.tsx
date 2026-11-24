@@ -112,6 +112,8 @@ import {
 import { type HistoryExportApi, HistoryPage } from "./history/HistoryPage";
 import { AiManagerHistoryPage } from "./aimanager/AiManagerHistoryPage";
 import { aiManagerApi } from "./aimanager/aiManagerClient";
+import { TenantHelperHistoryPage } from "./tenanthelper/TenantHelperHistoryPage";
+import { tenantHelperApi } from "./tenanthelper/tenantHelperClient";
 import { settlementApi, type SettlementApi } from "./settlementClient";
 import {
   type HealthApi,
@@ -2426,6 +2428,20 @@ export function App({
           <AiManagerHistoryPage
             active={shown("aihistory")}
             api={aiManagerApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="helperhistory"
+          hidden={!shown("helperhistory")}
+        >
+          <TenantHelperHistoryPage
+            active={shown("helperhistory")}
+            api={tenantHelperApi}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")

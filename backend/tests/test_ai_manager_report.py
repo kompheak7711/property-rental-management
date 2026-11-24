@@ -101,6 +101,8 @@ class FakeWarnings:
         self.problems: list[dict[str, Any]] = []
         self.asked: list[str] = []
         self.fail = False
+        self.helper: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 3000}
+        self.helper_cost = 0
 
     def big_payments(
         self, actor_id: UUID, property_id: UUID, since: date, min_cents: int
@@ -117,6 +119,9 @@ class FakeWarnings:
         if self.fail:
             raise psycopg.OperationalError("down")
         return self.problems
+
+    def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        return dict(self.helper), self.helper_cost
 
 
 class FakeStore:
@@ -289,6 +294,32 @@ def test_the_cost_warning_comes_once_a_month_at_80_percent(tmp_path: Path) -> No
     [warning] = [m for m in store.saved.values() if m["kind"] == "WARNING"]
     assert "80% of this month's limit of $20.00" in warning["body"]
     assert warning["id"] == report.message_id(PROPERTY, "cost-80", "2026-11")
+
+
+def test_the_tenant_helper_cost_warns_at_80_percent_and_when_used_up(tmp_path: Path) -> None:
+    # DL-274: the Owner hears about the Tenant helper's own $30 limit in the AI Manager bot.
+    store, warnings = FakeStore(), FakeWarnings()
+    warnings.helper_cost = 29_000_000
+    assert run(store, warnings, cambodia(9, 0), tmp_path).warnings == 0  # helper is off
+    warnings.helper = {"enabled": True, "monthly_limit_usd_cents": 3000}
+    warnings.helper_cost = 23_999_999
+    assert run(store, warnings, cambodia(9, 5), tmp_path).warnings == 0
+    warnings.helper_cost = 24_000_000
+    assert run(store, warnings, cambodia(9, 10), tmp_path).warnings == 1
+    assert run(store, warnings, cambodia(9, 15), tmp_path).warnings == 0
+    warnings.helper_cost = 30_000_000
+    assert run(store, warnings, cambodia(9, 20), tmp_path).warnings == 1
+    assert run(store, warnings, cambodia(9, 25), tmp_path).warnings == 0
+    eighty = store.saved[report.message_id(PROPERTY, "helper-cost-80", "2026-11")]
+    assert "Tenant helper has used 80% of this month's limit of $30.00" in eighty["body"]
+    used = store.saved[report.message_id(PROPERTY, "helper-cost-100", "2026-11")]
+    assert "menu buttons only" in used["body"] and used["kind"] == "WARNING"
+    assert (
+        report.tenant_helper_warnings(
+            {"enabled": True, "monthly_limit_usd_cents": 0}, 99, PROPERTY, "2026-11"
+        )
+        == []
+    )
 
 
 def test_a_database_failure_while_looking_for_warnings_is_logged_and_tried_later(

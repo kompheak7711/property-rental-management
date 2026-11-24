@@ -54,6 +54,8 @@ import {
 } from "./telegramClient";
 import { openPageInAddress, useShowFromAddress } from "../shell/useHashPage";
 import { hasText, type TelegramTextKey, tt } from "./text";
+import { helperReason } from "../tenanthelper/tenantHelperClient";
+import { type HelperTextKey, tht } from "../tenanthelper/text";
 import { PageHead } from "../shell/pageHead";
 import { useCardLabels } from "../shell/cardLabels";
 
@@ -1801,7 +1803,27 @@ export function ContactOfficePage({
                     </td>
                     <td className="ui-wide ui-num">{message.phone ?? ""}</td>
                     <td>
+                      {message.helper !== null && (
+                        <span className="ui-sub2">
+                          <Chip tone="info">
+                            {tht(language, "from_helper")}
+                          </Chip>
+                          {helperReason(message.helper.reason) !== null && (
+                            <Chip tone="warn">
+                              {tht(
+                                language,
+                                `r_${message.helper.reason}` as HelperTextKey,
+                              )}
+                            </Chip>
+                          )}
+                        </span>
+                      )}
                       {message.message}
+                      {message.helper !== null && (
+                        <span className="ui-sub2">
+                          {tht(language, "ai_summary", message.helper.summary)}
+                        </span>
+                      )}
                       {message.answer !== null && (
                         <span className="ui-sub2">
                           {tt(
