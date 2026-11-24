@@ -126,6 +126,12 @@ Result = TypeVar("Result")
 SIGN_IN_CODE_MESSAGE: Final = (
     "A Staff account gets Settings access only after it has set up its sign-in code."
 )
+# DL-276: the refusal when the cloud server is asked to turn an account's sign-in code off.
+EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE: Final = (
+    409,
+    "SIGN_IN_CODE_REQUIRED",
+    "On this server every account needs its sign-in code; it cannot be turned off.",
+)
 KNOWN_REFUSALS: Final[dict[str, tuple[int, str, str]]] = {
     "user_accounts_normalized_username_key": (
         409,
@@ -399,9 +405,14 @@ def _account_class(value: object) -> AccountClass | None:
 class PostgresAccessAdministrationFlow:
     """`AccessAdministrationFlow` on PostgreSQL through the audited `app.admin_*` functions."""
 
-    def __init__(self, database_url: str) -> None:
+    def __init__(
+        self, database_url: str, *, every_account_needs_sign_in_code: bool = False
+    ) -> None:
         self._database_url = database_url
         self._password_service = PasswordHashService()
+        # DL-276: on the cloud server a new Staff account needs the sign-in code too, and no
+        # account's code can be turned off.
+        self._every_account_needs_sign_in_code = every_account_needs_sign_in_code
 
     @contextmanager
     def _transaction(self) -> Iterator[Connection]:
@@ -561,6 +572,27 @@ class PostgresAccessAdministrationFlow:
                 or account.audit_name != normalized_name(audit_name)
             ):
                 raise AccessAdministrationUnavailable
+            if self._every_account_needs_sign_in_code and account.mfa_policy_class != "required":
+                # DL-276: through the same audited change as turning the code on in Users, in
+                # this step, so the account never exists without it. It sets the code up at
+                # its first sign-in, after the one-time password.
+                self._call(
+                    connection,
+                    "SELECT app.admin_update_account(%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        owner,
+                        account.user_id,
+                        account.version,
+                        None,
+                        None,
+                        False,
+                        "required",
+                        correlation_id(audit_context.request_id),
+                    ),
+                )
+                account = self._account(connection, owner, account.user_id)
+                if account.mfa_policy_class != "required":
+                    raise AccessAdministrationUnavailable
             # Q-2026-10-21-153 (a): the first password is a one-time password, in the same step.
             issued = self._issue_one_time_password(
                 connection,
@@ -601,6 +633,8 @@ class PostgresAccessAdministrationFlow:
         # The database function revokes the sessions of a disabled account in the same step.
         del revoke_applicable_sessions_if_disabled
         owner = _owner(audit_context.actor_id)
+        if self._every_account_needs_sign_in_code and mfa_policy_class == "optional":
+            raise AccessAdministrationRejected(*EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE)
         # The slow hashing comes before the locks (review round 1); unused unless MFA was required.
         prepared = self._new_one_time_password() if mfa_policy_class == "optional" else None
         with self._transaction() as connection:

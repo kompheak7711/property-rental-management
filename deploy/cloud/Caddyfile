@@ -1,0 +1,51 @@
+# The cloud server's screen server (deploy/cloud/web.Dockerfile, DL-275). It listens only inside
+# Docker, on plain HTTP port 8080, and has no published port: the one way in is Cloudflare
+# Tunnel (the cloudflared container), and Cloudflare gives the HTTPS certificate for
+# https://{$PRM_DOMAIN}. Nothing on the internet can connect to the server itself.
+{
+	admin off
+	auto_https off
+	servers {
+		# Only the cloudflared container (a private Docker address) may say who the visitor is,
+		# and only with Cloudflare's own header, which Cloudflare always replaces.
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip
+		protocols h1 h2c
+	}
+}
+
+:8080 {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# The same two forwards as frontend/vite.config.ts: /api, and the Property, Unit, Unit setup
+	# and Reservation routes that have no /api/v1 prefix yet. X-Forwarded-For is set to the one
+	# visitor address (never a list a visitor could add to), so sign-in waits and the audit see
+	# each device.
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto https
+		}
+	}
+	@routes path_regexp ^/(properties|units|unit-setup|reservations)/
+	handle @routes {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle {
+		root * /srv
+		encode gzip
+		try_files {path} /index.html
+		file_server
+	}
+}

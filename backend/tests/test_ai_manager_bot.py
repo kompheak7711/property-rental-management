@@ -142,7 +142,9 @@ def test_the_owners_text_is_a_question_and_another_account_is_blocked_without_it
         "telegram_user_id": 5555,
         "body": "A message from Telegram account 5555 was not answered.",
     }
-    assert "012" not in json.dumps(store.saved)
+    # The stranger's words (a phone number) are never kept; the whole phrase, because a
+    # random message id can hold "012" by chance.
+    assert "012 345 678" not in json.dumps(store.saved)
     assert list(relay.items) == [other_bot]
 
 

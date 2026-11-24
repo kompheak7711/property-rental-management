@@ -3761,6 +3761,36 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-263, DL-266, DL-272, DB-AI-005, DB-AI-007, DB-AI-008, DB-AI-009.
 - **Decision date:** 2026-11-24.
 
+## DL-275 — The live app runs on one cloud server; the Mac mini becomes the test app and a backup copy
+
+- **Type:** `OWNER DECISION` (owner, 24 Nov 2026, thread "Put the app online as a cloud web app"): "I want this application run on local and a cloud server, so I, staff, and ai staff can access it in any browser", because the owner travels and the AI staff work 24/7. Phases 1 to 5 agreed the same day: option A (the cloud is the one main app; the Mac mini keeps the test app and a read-only backup copy; two-way sync refused, because money records would clash and break append-only), a budget up to $50 a month (planned about $35), logins for the Owner and all staff from day one, the address `app.chetana-residence.com` (domain bought by the owner at Cloudflare; `www` kept for the website), DigitalOcean Singapore (chosen over Google Cloud and Oracle), Cloudflare Tunnel "yes", the weekly whole-server backup "yes". Real data is tried on the Mac mini first; go-live is a clean start (empty database and the first setup again), so no data moves from the Mac.
+- **Rules changed.** DEPLOY-004 (local-first, DL-049): the live app is on the cloud server; the Mac mini app is for tests only and takes no real entries after the switch day. DEPLOY-012 (LAN entry point, DL-081) and DEPLOY-015 (remote access off, DL-071): the app is reached over the internet at one HTTPS address, with a password and the 6-digit sign-in code. **Rules kept.** DEPLOY-001 (one stack), DEPLOY-013 (database and internal ports never on the internet), DEPLOY-016 (outbound list; enforced on the server in a later step) and every money and audit rule.
+- **How the server is built** (technical choices by Claude, owner's 2026-10-23 22:30 rule), folder `deploy/cloud`:
+  - One Ubuntu 24.04 server. Docker runs five parts: PostgreSQL 17.6 (`db.Dockerfile`, the same five-role set-up as `compose.yaml`), the migration step, the API, the screens (Caddy serving the built screens and passing `/api` to the API, `web.Dockerfile`) and `cloudflared` (Cloudflare Tunnel, pinned version).
+  - **Nothing on the internet connects in.** The tunnel calls out to Cloudflare; Cloudflare gives the HTTPS certificate and sends visitors to `http://web:8080` inside Docker. The screens and the API are on an internal Docker network with no way out; only the API (ABA PayWay, Telegram) and the tunnel can reach the internet. The database is published on the server's own 127.0.0.1 only, for the backup jobs. The firewall refuses every incoming connection except SSH, which is closed once SSH through Cloudflare works.
+  - **Visitor address.** Caddy trusts the address only from Cloudflare's `Cf-Connecting-Ip` header on the private tunnel network and replaces any `X-Forwarded-For` a visitor sends, so sign-in waits and audit lines see each real device and none can claim another's.
+  - **Secrets.** `container/make-secrets.py` makes the database passwords (root and the database group only, 0440), the API's database addresses (the app user only, 0400) and the sign-in code key (root only, 0600, in a 0700 folder) under `/etc/prm`. It only ever creates a file new and never replaces one: a new key would lock every account out. The tunnel token is typed once, not shown, and kept root-only. Nothing secret is in the repository, a command line or a log.
+  - **The API** starts as root only to open the key file, passes it on descriptor 4 (the same helper as the Mac, SEC-073) and runs as user 10001, with `APP_ENVIRONMENT=production` and the one browser address `https://app.chetana-residence.com`.
+  - **Setup jobs:** `server-setup.sh <address>` (once, safe to run again) and `owner-setup.sh` (the first Owner account, at go-live). Guide: `docs/CLOUD_SERVER.md`.
+- **Later steps of the same plan:** the sign-in code required for every account on the cloud (step 2, DL-276); nightly backup copies to DigitalOcean Spaces and to the Mac mini, with the backup, check, Telegram and billing jobs on the server and the health alerts to the Owner only (step 3); an "Update cloud" workflow that the Owner approves, with a backup first and the old version kept if the new one fails (step 4).
+- **Tests:** `backend/tests/test_cloud_deployment_files.py` (file checks, no Docker). Checked by hand in Docker: the stack starts healthy, migrations run to the head, a sign-in from the app's address is answered and one from another address is refused (403), and a forged `X-Forwarded-For` is replaced by Cloudflare's visitor address.
+- **Links:** DL-049, DL-071, DL-081, DL-125, SEC-073.
+- **Decision date:** 2026-11-24.
+
+## DL-276 — On the cloud server every account needs the 6-digit sign-in code
+
+- **Type:** `OWNER DECISION` (owner, 24 Nov 2026, thread "Put the app online as a cloud web app": "Ok" to the PRD, whose decision 1 was "the sign-in code required for every account on the cloud"). The cloud app is reached from the internet (DL-275), so a stolen password alone must not open any account.
+- **Before.** SEC-013 and DL-056: the code is required for the Owner and the Manager and optional for Staff; a new Staff account is made without it, and the Owner can turn a Staff account's code on or off.
+- **Now, on the cloud server only** (server setting `APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE=true`, set by `deploy/cloud/container/start-api.sh`):
+  - A new Staff account is made with the code required, in the same step as the account, through the same audited change as turning the code on in Users. At the first sign-in the person changes the one-time password and then sets up the code in Google Authenticator and keeps the recovery codes, the same screens a Manager uses today.
+  - Turning an account's code off is refused: `409 SIGN_IN_CODE_REQUIRED`, "On this server every account needs its sign-in code; it cannot be turned off." The Users screen has no such switch, so nothing changes on screen.
+  - A lost phone is handled as today: Users, Reset, "Sign-in code", and the person sets up a new code at the next sign-in.
+- **Unchanged.** The Mac mini test app keeps the setting off, so Staff there work as before. Go-live is a clean start (DL-275), so no older Staff account without the code exists on the cloud.
+- **Technical choices by Claude** (owner's 2026-10-23 22:30 rule): a setting, not a migration, so the same code runs on both computers; the database rules and the sign-in steps are unchanged.
+- **Tests:** `test_on_the_cloud_server_every_new_account_needs_its_sign_in_code` (`backend/tests/test_access_admin_flow_migration.py`) and the start-up check in `backend/tests/test_cloud_deployment_files.py`.
+- **Links:** DL-056, DL-081, DL-275, SEC-013, OOD-SEC-002.
+- **Decision date:** 2026-11-24.
+
 ## DL-277 — Phone button fixes: "Manager only" with its button, red destructive buttons, phone menus, Home buttons side by side
 
 - **Type:** `OWNER DECISION` (owner, 23 Nov 2026, UI motion thread: the approved plan "Phone button fixes", with the answers "Yes. Fix the Lease details hint the same way", "Supplier bill Reverse payment and Move-out Void: make those red now", "show the More menu only when Print Invoice, Adjust and Void are all present", Khmer "More" = ច្រើនទៀត).
