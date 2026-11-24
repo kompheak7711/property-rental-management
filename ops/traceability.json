@@ -74528,6 +74528,87 @@
       "test_path": "backend/tests/test_tenant_helper_read_migration.py",
       "status": "implemented",
       "notes": "The Tenant helper questions need telegram.operate; the app may call them, the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "On the cloud server only PostgreSQL is published, and only on 127.0.0.1 for the backup jobs; nothing else has a port."
+    },
+    {
+      "test_id": "test_the_screens_and_the_api_sit_on_the_internal_network",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-016"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The screens, the API and the migration step are on an internal Docker network; only the API and Cloudflare Tunnel can go out."
+    },
+    {
+      "test_id": "test_secrets_come_from_root_only_host_folders_never_from_the_repository",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Database passwords, the API's database addresses, the sign-in code key and the tunnel token come from root-only folders under /etc/prm, never from the repository."
+    },
+    {
+      "test_id": "test_images_are_pinned_to_a_version",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-001"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Every image of the cloud server is pinned to a version, never latest."
+    },
+    {
+      "test_id": "test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Caddy trusts the visitor address only from Cloudflare's Cf-Connecting-Ip on the private tunnel network and replaces any X-Forwarded-For a visitor sends."
+    },
+    {
+      "test_id": "test_the_api_starts_with_the_one_app_address_and_production_settings",
+      "upstream_ids": [
+        "DL-275",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The cloud API starts with production settings, the one browser address from PRM_DOMAIN and the protected key on a descriptor."
+    },
+    {
+      "test_id": "test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
     }
   ]
 }
