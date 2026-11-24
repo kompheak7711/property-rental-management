@@ -36,7 +36,9 @@ import {
 } from "./offline.ts";
 import {
   customerAnswer,
+  MAX_CARD_CHARS,
   offlineBody,
+  saveCustomerCard,
   staffAnswer,
   staffFormAnswers,
   type BotFacts,
@@ -846,6 +848,30 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     }
     await env.DB.batch(statements);
     return json({ count: (users as unknown[]).length });
+  }
+  if (what === "card" && which === "customer" && request.method === "PUT") {
+    // DL-278: the Front desk AI filled a request card for this person.
+    let sent: { user_id?: unknown; card?: unknown };
+    try {
+      sent = JSON.parse(new TextDecoder().decode(body)) as typeof sent;
+    } catch {
+      return json({ error: "not_json" }, 400);
+    }
+    const user = sent?.user_id;
+    const card = sent?.card;
+    if (
+      typeof user !== "number" ||
+      !Number.isSafeInteger(user) ||
+      user <= 0 ||
+      typeof card !== "object" ||
+      card === null ||
+      Array.isArray(card) ||
+      JSON.stringify(card).length > MAX_CARD_CHARS
+    ) {
+      return json({ error: "card" }, 400);
+    }
+    await saveCustomerCard(env, user, card as Record<string, unknown>, now);
+    return json({ saved: true });
   }
   if (what === "choices" && request.method === "PUT") {
     const bot = botFromPath(which);

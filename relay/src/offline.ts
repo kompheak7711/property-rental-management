@@ -199,7 +199,7 @@ export async function noteOfficeAsk(env: Env, now: number): Promise<void> {
     .run();
 }
 
-async function officeAsksNow(env: Env, now: number): Promise<boolean> {
+export async function officeAsksNow(env: Env, now: number): Promise<boolean> {
   const seen = await env.DB.prepare(
     "SELECT at FROM office_seen WHERE what = 'ask'",
   ).first<{ at: number }>();
@@ -338,12 +338,17 @@ export async function noteLanguage(
     return;
   }
   const tapped = tappedButton(texts, typed);
+  // DL-279: the Customer bot also has Chinese and Korean (the Tenant bot shows no such buttons).
   const language =
     tapped === "button.khmer"
       ? "km"
       : tapped === "button.english"
         ? "en"
-        : null;
+        : tapped === "button.chinese" && bot === "CUSTOMER"
+          ? "zh"
+          : tapped === "button.korean" && bot === "CUSTOMER"
+            ? "ko"
+            : null;
   if (language) {
     await env.DB.prepare(
       "INSERT INTO chats (bot, user_id, language, updated_at) VALUES (?, ?, ?, ?) " +

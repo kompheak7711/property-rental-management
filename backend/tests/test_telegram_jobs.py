@@ -132,6 +132,9 @@ class FakeStore:
         self.pays: list[tuple[int, str]] = []
         self.pay_answer: dict[str, Any] = {"result": "NOT_LINKED"}
         self.drafts_sent: list[tuple[str, int, str]] = []
+        self.desk_asks: list[tuple[str, int, str]] = []
+        self.marked: list[tuple[str, dict[str, Any]]] = []
+        self.front_desk = False
         self.relay_alerted: list[bool] = []
         # The tenant's check and My requests (migration 20270523_285).
         self.check_answers: list[dict[str, Any]] = []
@@ -356,6 +359,20 @@ class FakeStore:
     def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]:
         self.drafts_sent.append((draft, user, report))
         return {"result": "SENT"}
+
+    def front_desk_ai_on(self) -> bool:
+        return self.front_desk
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]:
+        self.desk_asks.append((inbound_id, user, words))
+        if user in self.links:
+            return {"result": "TENANT", "language": "en"}
+        return {"result": "SAVED", "id": inbound_id, "language": "en"}
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None:
+        self.marked.append((inbound_id, card))
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         return self.choices
@@ -890,3 +907,15 @@ def test_the_tenant_helpers_questions_come_every_run_only_while_it_is_on(
         is None
     )
     assert lines[-1].startswith("tenant_helper_asks:failed:")
+
+
+def test_the_front_desk_ais_questions_come_every_run_while_only_it_is_on(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    # DL-279: the same quick lane collects the Front desk AI's questions.
+    relay, store = FakeRelay(office_key), FakeStore()
+    relay.add("item-0002", _update("Do you have a studio?", 22))
+    store.front_desk = True
+    result = run_asks(client=_client(relay), key=office_key, store=store, media_directory=tmp_path)
+    assert result is not None and result.received == 1
+    assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"
