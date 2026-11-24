@@ -73871,6 +73871,26 @@
       "notes": "AI Manager step 3: maps 403 and 412 to their errors."
     },
     {
+      "test_id": "TEST-FE-2391",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager card review: says what Off means and shows $ beside the amounts."
+    },
+    {
+      "test_id": "TEST-FE-2392",
+      "upstream_ids": [
+        "DL-263"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "AI Manager history review: a dash, not a blank, when there is no answer."
+    },
+    {
       "test_id": "test_the_owners_text_is_a_question_and_another_account_is_blocked_without_its_words",
       "upstream_ids": [
         "DL-264",
@@ -74186,6 +74206,273 @@
       "test_path": "backend/tests/test_ai_manager_answers_migration.py",
       "status": "implemented",
       "notes": "The app login reads big payments through the payment register and open urgent problems as the Owner's account, refuses an unknown account, and makes the morning report from the read-only questions."
+    },
+    {
+      "test_id": "test_upload_replace_and_remove_the_invoice_qr",
+      "upstream_ids": [
+        "DL-270",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "An upload in Settings is the Invoice QR in use, a newer upload replaces it, a removal leaves none (a removal with none saved changes nothing), and each change writes an audit event."
+    },
+    {
+      "test_id": "test_only_settings_and_only_png_pictures_are_saved_and_rows_never_change",
+      "upstream_ids": [
+        "DL-270",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "Only settings.manage saves the Invoice QR, only a PNG with its type is kept, and the saved rows cannot be changed or deleted."
+    },
+    {
+      "test_id": "test_the_app_reads_and_saves_only_through_the_functions",
+      "upstream_ids": [
+        "DL-270",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "The runtime role cannot read the Invoice QR table and may only run its three functions; PUBLIC cannot run them."
+    },
+    {
+      "test_id": "test_each_upload_becomes_one_trimmed_png",
+      "upstream_ids": [
+        "DL-270",
+        "DB-BS-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_api.py",
+      "status": "implemented",
+      "notes": "A JPG, PNG or PDF of the QR becomes one PNG with the white page around the code cut off."
+    },
+    {
+      "test_id": "test_wrong_or_broken_files_are_refused_with_a_code",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_api.py",
+      "status": "implemented",
+      "notes": "Another file type, a file that is not its type, a broken PDF, an empty file or a blank picture is refused with a fixed code."
+    },
+    {
+      "test_id": "test_settings_uploads_reads_and_removes_the_invoice_qr",
+      "upstream_ids": [
+        "DL-270",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_qr_api.py",
+      "status": "implemented",
+      "notes": "Settings uploads a PDF of the QR, the PNG and the details are read, and the QR is removed."
+    },
+    {
+      "test_id": "test_a_bad_file_or_a_person_without_settings_is_refused",
+      "upstream_ids": [
+        "DL-270",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_qr_api.py",
+      "status": "implemented",
+      "notes": "A GIF answers 415 and a broken file 422 with its code; no CSRF pair or no settings.manage answers 403; nothing is saved."
+    },
+    {
+      "test_id": "test_the_page_with_the_general_qr_asks_for_the_amount_and_has_no_end_date",
+      "upstream_ids": [
+        "DL-270",
+        "DL-180"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "The Invoice page with the business's own QR has the template words (enter the amount and write the Invoice number) and no end date; the PayWay page is unchanged."
+    },
+    {
+      "test_id": "test_a_saved_qr_goes_on_the_pdf_and_payway_is_not_asked",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "With a QR saved in Settings the Invoice message goes as the PDF with it and no PayWay QR is made."
+    },
+    {
+      "test_id": "test_a_paid_invoice_goes_as_text_even_with_a_saved_qr",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "A paid Invoice, or a message not about an Invoice, goes as text even with a saved QR."
+    },
+    {
+      "test_id": "test_without_a_saved_qr_the_invoice_goes_as_before",
+      "upstream_ids": [
+        "DL-270",
+        "DL-180"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "Without a saved QR the Invoice goes as before (text, or the PayWay QR, which waits while PayWay is not ready); a saved QR is used even then."
+    },
+    {
+      "test_id": "test_a_draft_or_void_invoice_is_never_made_with_the_general_qr",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "A Draft or Void Invoice is never made into a PDF with the business's own QR."
+    },
+    {
+      "test_id": "TEST-FE-2396",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Settings uploads a PDF of the ABA QR and shows it with who uploaded it and when."
+    },
+    {
+      "test_id": "TEST-FE-2397",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Another file type or a file over 10 MB is refused before sending; a file with no type uses its name; the server's refusal code and a 403 are said in plain words."
+    },
+    {
+      "test_id": "TEST-FE-2398",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Remove asks first, then removes the QR."
+    },
+    {
+      "test_id": "TEST-FE-2399",
+      "upstream_ids": [
+        "DL-270",
+        "API-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "The client sends the file itself with its type and the CSRF token, and reads the server's refusal code."
+    },
+    {
+      "test_id": "TEST-FE-2400",
+      "upstream_ids": [
+        "DL-270"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "The printed Invoice shows the uploaded QR, and the picture that came with the app while none is saved or it cannot be read."
+    },
+    {
+      "test_id": "test_tenant_helper_records_migration_is_the_single_head",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper records migration 20270828_455 follows 20270827_453, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_start_off_with_the_owner_defaults",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings start off, with the owner's defaults: $30.00 monthly AI limit and 20 AI answers per tenant per day."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_are_versioned_and_audited",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings save with the expected version and a reason, audited as tenant_helper.settings.updated; a stale page is refused."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_refuse_bad_values",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings refuse a limit outside $0.00 to $1,000.00, a daily answer count outside 1 to 200, an empty reason and an unknown Property."
+    },
+    {
+      "test_id": "test_tenant_helper_messages_are_kept_once_and_never_changed",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper questions and replies are saved once per id and never changed or deleted."
+    },
+    {
+      "test_id": "test_tenant_helper_message_shape_is_checked",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "A Tenant helper reply needs its question of the same tenant link; a hand-over keeps a known reason; a cost needs the model; the person must be the link's."
+    },
+    {
+      "test_id": "test_tenant_helper_history_month_cost_and_answers_today",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper history is newest first with the Unit and tenant name and an optional Unit filter; the month cost and each person's AI answers today add up from the saved messages."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_tenant_helper_tables",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "The app may read the Tenant helper tables and call their functions, but never writes the tables directly."
     }
   ]
 }

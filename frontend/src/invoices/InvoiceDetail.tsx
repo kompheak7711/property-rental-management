@@ -6,6 +6,7 @@
 // a Draft made with Create Invoice again (DL-103). D6 (DL-239): Delete Draft takes a Draft made by
 // a person out of the list; one that another record uses is made Void instead.
 
+import type { InvoiceQrApi } from "../invoiceQrClient";
 import { useBuildingChoice } from "../shell/buildingChoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "../shell/backNav";
@@ -25,7 +26,11 @@ import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
-import { InvoiceDocument, SheetFrame } from "./InvoiceDocument";
+import {
+  InvoiceDocument,
+  SheetFrame,
+  useInvoiceQrSrc,
+} from "./InvoiceDocument";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -239,6 +244,7 @@ export function InvoiceDetail({
   onChanged,
   lateApi,
   payerCard,
+  invoiceQrApi,
 }: {
   language: Language;
   api: Pick<
@@ -249,6 +255,8 @@ export function InvoiceDetail({
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
   /** The reads of the shared Customer card (design v81); none shows the short card. */
   payerCard?: PayerCardReads;
+  /** DL-270: the business's own ABA QR code from Settings; none keeps the bundled one. */
+  invoiceQrApi?: Pick<InvoiceQrApi, "load">;
   /** Something was saved; the list reads again. */
   onChanged: () => void;
   invoiceId: string;
@@ -260,6 +268,7 @@ export function InvoiceDetail({
   capabilities: ReadonlySet<string> | null;
 }) {
   const { buildingOfUnitNumber } = useBuildingChoice();
+  const qrSrc = useInvoiceQrSrc(invoiceQrApi, propertyId);
   const [invoice, setInvoice] = useState<InvoiceResource | null>(null);
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
@@ -774,6 +783,7 @@ export function InvoiceDetail({
               name={name}
               phone={data?.phones.get(invoice.customer_id) ?? null}
               building={buildingOfUnitNumber(unit)}
+              qrSrc={qrSrc}
               unit={unit}
             />
           </SheetFrame>

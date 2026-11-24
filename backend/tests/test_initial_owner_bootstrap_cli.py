@@ -769,6 +769,8 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/api/v1/{resource_family}/{resource_id}/audit-events": {"get"},
         "/properties/{property_id}": {"get", "patch"},
         "/properties/{property_id}/configuration": {"get", "patch"},
+        "/properties/{property_id}/invoice-qr": {"get"},
+        "/properties/{property_id}/invoice-qr/picture": {"get", "put", "delete"},
         "/api/v1/properties/{property_id}/configuration-capabilities": {"get"},
         "/api/v1/properties/{property_id}/configured-services": {"get"},
         "/api/v1/properties/{property_id}/service-rates": {"get", "post"},

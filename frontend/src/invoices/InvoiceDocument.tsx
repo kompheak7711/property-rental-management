@@ -7,11 +7,12 @@ import type { Building } from "../buildingClient";
 import { BuildingLines } from "../shell/buildingChoice";
 import "./invoiceDocument.css";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import qrUrl from "../../assets/brand/ABA_KHQR_CHETANA_APARTMENT.png";
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_FullColor.svg";
 import type { InvoiceLine, InvoiceResource, JsonValue } from "../invoiceClient";
+import { type InvoiceQrApi, invoiceQrPictureUrl } from "../invoiceQrClient";
 import { dayText, usdFromCents } from "../shell/format";
 import { cents, paidOf } from "./invoicesData";
 
@@ -112,12 +113,40 @@ function Label({ kh, en }: { kh: string; en: string }) {
   );
 }
 
+/**
+ * DL-270 (owner 23/11/2026): the address of the business's own ABA QR code saved in Settings, or
+ * the QR picture that came with the app while none is saved or it cannot be read.
+ */
+export function useInvoiceQrSrc(
+  api: Pick<InvoiceQrApi, "load"> | undefined,
+  propertyId: string,
+): string {
+  const [src, setSrc] = useState<string>(qrUrl);
+  useEffect(() => {
+    let current = true;
+    setSrc(qrUrl);
+    if (api === undefined || propertyId === "") return undefined;
+    api.load(propertyId).then(
+      (qr) => {
+        if (current && qr !== null)
+          setSrc(invoiceQrPictureUrl(propertyId, qr.id));
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, propertyId]);
+  return src;
+}
+
 export function InvoiceDocument({
   invoice,
   name,
   phone,
   unit,
   building,
+  qrSrc = qrUrl,
 }: {
   invoice: InvoiceResource;
   name: string | null;
@@ -125,6 +154,8 @@ export function InvoiceDocument({
   unit: string;
   /** DL-250 step 5: the Unit's building, only with two or more buildings. */
   building?: Building | null;
+  /** DL-270: the business's own ABA QR code from Settings (useInvoiceQrSrc). */
+  qrSrc?: string;
 }) {
   const draft = invoice.status === "DRAFT";
   const voided = invoice.status === "VOID";
@@ -245,7 +276,7 @@ export function InvoiceDocument({
       <div className="push" />
       {!draft && !voided && owed > 0 && (
         <section className="pay">
-          <img alt="ABA KHQR code for CHETANA APARTMENT" src={qrUrl} />
+          <img alt="ABA KHQR code" src={qrSrc} />
           <div>
             <p>
               <span className="kh">

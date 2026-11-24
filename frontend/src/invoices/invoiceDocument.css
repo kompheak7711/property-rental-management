@@ -219,9 +219,12 @@
   border-radius: 2mm;
   align-items: center;
 }
+/* DL-270: the business's own QR may be a taller ABA card; it keeps its shape. */
 .doc .pay img {
   width: 34mm;
-  height: 34mm;
+  height: auto;
+  max-height: 56mm;
+  object-fit: contain;
   display: block;
 }
 .doc .pay h4 {

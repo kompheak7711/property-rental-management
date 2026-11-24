@@ -475,7 +475,7 @@ export function SettingsPage({
               testApp={testApp}
             />
           )}
-          {tab !== undefined && tab !== "health" && (
+          {tab !== undefined && tab !== "health" && tab !== "aimanager" && (
             <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
           )}
           {noProperty && (

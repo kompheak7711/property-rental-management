@@ -147,7 +147,7 @@ export function AiManagerHistoryPage({
                         : message.kind === "MORNING_REPORT" ||
                             message.kind === "WARNING"
                           ? ait(language, "ah_sent_by_app")
-                          : ""}
+                          : "–"}
                     </td>
                     <td className="ui-num num">
                       {answer !== null ? answer.cost : message.cost}

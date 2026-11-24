@@ -4,6 +4,7 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
+import { FieldError } from "../settings/BusinessTab";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
 import {
@@ -44,6 +45,10 @@ function draftOf(card: Card): Draft {
   };
 }
 
+type FieldErrors = Partial<
+  Record<"account" | "big" | "limit" | "reason", string>
+>;
+
 export function AiManagerSettingsCard({
   api,
   language,
@@ -61,6 +66,7 @@ export function AiManagerSettingsCard({
     "loading" | "ready" | "failed" | "forbidden"
   >("loading");
   const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -93,22 +99,23 @@ export function AiManagerSettingsCard({
     event.preventDefault();
     if (card === null || draft === null) return;
     const account = draft.account.trim();
-    if (account !== "" && !/^\d{1,13}$/.test(account)) {
-      setProblem(ait(language, "ai_need_account"));
-      return;
-    }
-    if (draft.enabled && account === "") {
-      setProblem(ait(language, "ai_need_account"));
-      return;
-    }
     const big = centsFromText(draft.big);
     const limit = centsFromText(draft.limit);
-    if (big === null || limit === null) {
-      setProblem(ait(language, "ai_bad_money"));
-      return;
+    // Every wrong field is marked at once, next to the field (screen checklist rule 13i).
+    const found: FieldErrors = {};
+    if (
+      (account !== "" && !/^\d{1,13}$/.test(account)) ||
+      (draft.enabled && account === "")
+    ) {
+      found.account = ait(language, "ai_need_account");
     }
-    if (draft.reason.trim() === "") {
-      setProblem(ait(language, "ai_need_reason"));
+    if (big === null) found.big = ait(language, "ai_bad_money");
+    if (limit === null) found.limit = ait(language, "ai_bad_money");
+    if (draft.reason.trim() === "")
+      found.reason = ait(language, "ai_need_reason");
+    setErrors(found);
+    if (Object.keys(found).length > 0 || big === null || limit === null) {
+      setProblem(null);
       return;
     }
     setProblem(null);
@@ -179,21 +186,37 @@ export function AiManagerSettingsCard({
         <h2 id="ai-card-title">{ait(language, "ai_card_title")}</h2>
         <p className="ui-small ui-muted">{ait(language, "ai_card_sub")}</p>
       </header>
-      <form noValidate onSubmit={(event) => void submit(event)}>
-        <label className="ui-chk">
-          <input
-            checked={draft.enabled}
-            onChange={(event) => {
-              change({ enabled: event.target.checked });
-            }}
-            type="checkbox"
-          />
-          {ait(language, "ai_on")}
-        </label>
+      <form
+        className="ui-formpage ui-form"
+        noValidate
+        onSubmit={(event) => void submit(event)}
+      >
+        <div className="ui-field">
+          <label className="ui-chk">
+            <input
+              aria-describedby="ai-on-help"
+              checked={draft.enabled}
+              onChange={(event) => {
+                change({ enabled: event.target.checked });
+              }}
+              type="checkbox"
+            />
+            {ait(language, "ai_on")}
+          </label>
+          <p className="help" id="ai-on-help">
+            {ait(language, card.enabled ? "ai_on_help" : "ai_off_help")}
+          </p>
+        </div>
         <div className="ui-field">
           <label htmlFor="ai-account">{ait(language, "ai_account")}</label>
           <input
-            aria-describedby="ai-account-help"
+            aria-describedby={
+              errors.account === undefined
+                ? "ai-account-help"
+                : "ai-account-help ai-account-e"
+            }
+            aria-invalid={errors.account !== undefined}
+            autoComplete="off"
             id="ai-account"
             inputMode="numeric"
             onChange={(event) => {
@@ -201,9 +224,10 @@ export function AiManagerSettingsCard({
             }}
             value={draft.account}
           />
-          <p className="ui-small ui-muted" id="ai-account-help">
+          <p className="help" id="ai-account-help">
             {ait(language, "ai_account_help")}
           </p>
+          <FieldError id="ai-account-e" text={errors.account ?? null} />
         </div>
         <div className="ui-row2">
           <div className="ui-field">
@@ -219,59 +243,88 @@ export function AiManagerSettingsCard({
           </div>
           <div className="ui-field">
             <label htmlFor="ai-big">{ait(language, "ai_big")}</label>
-            <input
-              id="ai-big"
-              inputMode="decimal"
-              onChange={(event) => {
-                change({ big: event.target.value });
-              }}
-              value={draft.big}
-            />
+            <div className="ui-money">
+              <span aria-hidden="true">$</span>
+              <input
+                aria-describedby={
+                  errors.big === undefined ? undefined : "ai-big-e"
+                }
+                aria-invalid={errors.big !== undefined}
+                id="ai-big"
+                inputMode="decimal"
+                onChange={(event) => {
+                  change({ big: event.target.value });
+                }}
+                value={draft.big}
+              />
+            </div>
+            <FieldError id="ai-big-e" text={errors.big ?? null} />
           </div>
         </div>
-        <fieldset className="ui-field">
+        <fieldset className="ui-radios">
           <legend>{ait(language, "ai_quiet")}</legend>
           <div className="ui-row2">
-            <label>
-              {ait(language, "ai_quiet_from")}{" "}
+            <div className="ui-field">
+              <label htmlFor="ai-quiet-from">
+                {ait(language, "ai_quiet_from")}
+              </label>
               <input
+                id="ai-quiet-from"
                 onChange={(event) => {
                   change({ quietFrom: event.target.value });
                 }}
                 type="time"
                 value={draft.quietFrom}
               />
-            </label>
-            <label>
-              {ait(language, "ai_quiet_until")}{" "}
+            </div>
+            <div className="ui-field">
+              <label htmlFor="ai-quiet-until">
+                {ait(language, "ai_quiet_until")}
+              </label>
               <input
+                id="ai-quiet-until"
                 onChange={(event) => {
                   change({ quietUntil: event.target.value });
                 }}
                 type="time"
                 value={draft.quietUntil}
               />
-            </label>
+            </div>
           </div>
         </fieldset>
         <div className="ui-field">
           <label htmlFor="ai-limit">{ait(language, "ai_limit")}</label>
-          <input
-            aria-describedby="ai-used"
-            id="ai-limit"
-            inputMode="decimal"
-            onChange={(event) => {
-              change({ limit: event.target.value });
-            }}
-            value={draft.limit}
-          />
-          <p className="ui-small ui-muted" id="ai-used">
+          <div className="ui-money">
+            <span aria-hidden="true">$</span>
+            <input
+              aria-describedby={
+                errors.limit === undefined ? "ai-used" : "ai-used ai-limit-e"
+              }
+              aria-invalid={errors.limit !== undefined}
+              id="ai-limit"
+              inputMode="decimal"
+              onChange={(event) => {
+                change({ limit: event.target.value });
+              }}
+              value={draft.limit}
+            />
+          </div>
+          <p className="help" id="ai-used">
             {ait(language, "ai_used", card.month_cost, card.month_used_percent)}
           </p>
+          <FieldError id="ai-limit-e" text={errors.limit ?? null} />
         </div>
         <div className="ui-field">
-          <label htmlFor="ai-reason">{ait(language, "ai_reason")}</label>
+          <label htmlFor="ai-reason">
+            {ait(language, "ai_reason")}
+            <span className="req">{ait(language, "ai_required")}</span>
+          </label>
           <input
+            aria-describedby={
+              errors.reason === undefined ? undefined : "ai-reason-e"
+            }
+            aria-invalid={errors.reason !== undefined}
+            autoComplete="off"
             id="ai-reason"
             maxLength={500}
             onChange={(event) => {
@@ -279,6 +332,7 @@ export function AiManagerSettingsCard({
             }}
             value={draft.reason}
           />
+          <FieldError id="ai-reason-e" text={errors.reason ?? null} />
         </div>
         {problem !== null && (
           <p className="ui-error" role="alert">
@@ -286,13 +340,18 @@ export function AiManagerSettingsCard({
           </p>
         )}
         {saved && (
-          <p className="ui-small" role="status">
-            {ait(language, "ai_saved")}
-          </p>
+          <div className="ui-notice info" role="status">
+            <Icon name="check" />
+            <p>
+              {ait(language, card.enabled ? "ai_saved_on" : "ai_saved_off")}
+            </p>
+          </div>
         )}
-        <button className="ui-btn primary" disabled={busy} type="submit">
-          {ait(language, "ai_save")}
-        </button>
+        <div className="ui-actions">
+          <button className="ui-btn primary" disabled={busy} type="submit">
+            {ait(language, busy ? "ai_saving" : "ai_save")}
+          </button>
+        </div>
       </form>
     </section>
   );

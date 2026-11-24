@@ -1430,6 +1430,28 @@ table.ui-table a.ui-no {
   white-space: nowrap;
 }
 
+/* DL-270: the business's own ABA QR code in Settings, beside who uploaded it and when. */
+.ui-invoice-qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ui-invoice-qr img {
+  object-fit: contain;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ui-invoice-qr .ui-sub2 {
+  display: block;
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;

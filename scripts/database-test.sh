@@ -384,6 +384,8 @@ database_test_suites='
   tests/test_ai_manager_tools_migration.py
   tests/test_ai_manager_owner_right_migration.py
   tests/test_ai_manager_answers_migration.py
+  tests/test_invoice_qr_picture_migration.py
+  tests/test_tenant_helper_records_migration.py
   tests/test_type_prices_and_spaces_migration.py
   tests/test_hr_employees_migration.py
   tests/test_hr_payroll_migration.py
