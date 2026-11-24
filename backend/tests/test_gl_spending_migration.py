@@ -82,6 +82,8 @@ def test_one_request_shows_its_steps_advance_bill_and_entries(borrowed: Books) -
     assert done["expenses"][0]["amount_cents"] == 4_000
     assert done["expenses"][0]["bill_number"] == "INV-7"
     assert done["expenses"][0]["entry_number"]
+    # The bill brought back is read by its expense id (Accountant AI, DL-281).
+    assert UUID(done["expenses"][0]["id"])
     assert done["paybacks"] == []
     # A Staff member reads only their own requests.
     with pytest.raises(LedgerMoneyNotFound):
