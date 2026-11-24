@@ -49,8 +49,10 @@ WAITING_WINDOW: Final = timedelta(days=7)
 ANSWER_AGE: Final = timedelta(hours=12)
 CONTEXT_WINDOW: Final = timedelta(hours=1)
 CAMBODIA: Final = ZoneInfo("Asia/Phnom_Penh")
-# Office hours (owner, 24 Nov 2026), every day until the Owner names closed days.
+# Office hours (owner, 24 Nov 2026), Monday to Saturday; Sunday is closed (owner, 24 Nov 2026,
+# Front desk thread: one "office days" setting for the AI staff, starting Monday to Saturday).
 OFFICE_HOURS: Final = ((time(7, 0), time(11, 0)), (time(13, 0), time(17, 0)))
+SUNDAY: Final = 6
 HANDOFF_REASONS: Final = (
     "NOT_KNOWN",
     "COMPLAINT",
@@ -341,20 +343,30 @@ def _say(code: str, keyboard: str | None = None, **details: object) -> dict[str,
 
 def office_open(now: datetime) -> tuple[bool, str]:
     """Whether the office is open now (Cambodia time), and else when it opens next ("07:00")."""
-    local = now.astimezone(CAMBODIA).time()
-    for start, end in OFFICE_HOURS:
-        if start <= local < end:
-            return True, ""
-    for start, _end in OFFICE_HOURS:
-        if local < start:
-            return False, start.strftime("%H:%M")
+    local = now.astimezone(CAMBODIA)
+    if local.weekday() != SUNDAY:
+        for start, end in OFFICE_HOURS:
+            if start <= local.time() < end:
+                return True, ""
+        for start, _end in OFFICE_HOURS:
+            if local.time() < start:
+                return False, start.strftime("%H:%M")
     return False, OFFICE_HOURS[0][0].strftime("%H:%M")
+
+
+def opens_on_monday(now: datetime) -> bool:
+    """Whether the office next opens on Monday: on Sunday, or on Saturday after the last hours."""
+    local = now.astimezone(CAMBODIA)
+    after_saturday = local.weekday() == SUNDAY - 1 and local.time() >= OFFICE_HOURS[-1][1]
+    return local.weekday() == SUNDAY or after_saturday
 
 
 def passed_message(now: datetime) -> dict[str, Any]:
     is_open, opens = office_open(now)
     if is_open:
         return _say("tenant.helper_passed_soon")
+    if opens_on_monday(now):
+        return _say("tenant.helper_passed_monday", opens=opens)
     return _say("tenant.helper_passed_later", opens=opens)
 
 

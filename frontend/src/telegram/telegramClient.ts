@@ -211,6 +211,13 @@ export interface ContactMessage {
   message: string;
   received_at: string;
   answer: ContactAnswer | null;
+  /** Tenant helper step 6 (DL-274): the "From Tenant helper" mark of a message the AI passed on. */
+  helper: ContactHelperMark | null;
+}
+
+export interface ContactHelperMark {
+  reason: string;
+  summary: string;
 }
 
 export interface ContactPage {
@@ -764,6 +771,8 @@ function contactMessageOf(value: unknown): ContactMessage {
   const row = record(value);
   const answer =
     row.answer === null || row.answer === undefined ? null : record(row.answer);
+  const helper =
+    row.helper === null || row.helper === undefined ? null : record(row.helper);
   return {
     id: text(row.id),
     bot: text(row.bot),
@@ -781,6 +790,10 @@ function contactMessageOf(value: unknown): ContactMessage {
             at: text(answer.at),
             by: maybeText(answer.by),
           },
+    helper:
+      helper === null
+        ? null
+        : { reason: text(helper.reason), summary: text(helper.summary) },
   };
 }
 

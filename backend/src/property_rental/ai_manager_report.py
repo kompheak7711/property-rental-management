@@ -12,7 +12,8 @@ The pull job calls this on every run (every 10 seconds):
    report missed while the app was closed still comes that morning, never in the afternoon);
 2. the warnings are looked for at most once a minute: payments of today and yesterday of the
    big-payment amount or more, urgent problems opened in the last 24 hours, and the month's AI
-   cost passing 80% of the limit (once a month);
+   cost passing 80% of the limit (once a month); from Tenant helper step 6 (DL-274) also the
+   Tenant helper's month cost passing 80% of its own limit and reaching it (once a month each);
 3. each one is saved in the AI Manager history with an id made from what it is about (the day,
    the payment, the problem, the month), so it is saved and sent once; step 5 sends it.
 """
@@ -67,6 +68,8 @@ class WarningSource(Protocol):
         self, actor_id: UUID, property_id: UUID, since: datetime
     ) -> list[dict[str, Any]]: ...
 
+    def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
+
 
 @dataclass(frozen=True, slots=True)
 class PostgresWarningSource:
@@ -110,6 +113,44 @@ class PostgresWarningSource:
             "AND report.created_at >= %s ORDER BY report.created_at, report.report_number",
             (property_id, since),
         )
+
+    def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        """The Tenant helper settings and its cost this month, in micro-dollars (DL-274)."""
+        [row] = self._rows(
+            "SELECT app.tenant_helper_settings(%s) AS settings, "
+            "app.tenant_helper_month_cost(%s, NULL) AS cost",
+            (property_id, property_id),
+        )
+        return dict(row["settings"] or {}), int(row["cost"] or 0)
+
+
+def tenant_helper_warnings(
+    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+) -> list[tuple[str, str]]:
+    """The Tenant helper cost warnings (DL-274): at 80% of its monthly limit, then when the
+    limit is used up and tenants get the menu buttons only. Once a month each."""
+    limit = int(settings.get("monthly_limit_usd_cents") or 0)
+    if not settings.get("enabled") or limit <= 0:
+        return []
+    found: list[tuple[str, str]] = []
+    if cost_micro * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
+        found.append(
+            (
+                message_id(property_id, "helper-cost-80", month),
+                f"The Tenant helper has used {COST_WARNING_PERCENT}% of this month's limit of "
+                f"{usd(limit)}. The Owner can raise it in the app: Settings, Tenant helper.",
+            )
+        )
+    if cost_micro >= limit * 10_000:
+        found.append(
+            (
+                message_id(property_id, "helper-cost-100", month),
+                f"The Tenant helper has used this month's limit of {usd(limit)}. Until the "
+                "next month, tenants get the menu buttons only. The Owner can raise it in the "
+                "app: Settings, Tenant helper.",
+            )
+        )
+    return found
 
 
 @dataclass
@@ -424,6 +465,12 @@ def run_reports(
                             "Settings, AI Manager.",
                         )
                     )
+                helper, helper_cost = warnings.tenant_helper_cost(property_id)
+                found.extend(
+                    tenant_helper_warnings(
+                        helper, helper_cost, property_id, local.strftime("%Y-%m")
+                    )
+                )
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")
             found = []

@@ -181,6 +181,7 @@ const CONTACT: ContactPage = {
       message: "The light in my bathroom is weak.",
       received_at: "2026-11-05T01:00:00Z",
       answer: null,
+      helper: null,
     },
   ],
   answered: [
@@ -198,6 +199,7 @@ const CONTACT: ContactPage = {
         at: "2026-11-04T02:00:00Z",
         by: "Mony",
       },
+      helper: null,
     },
   ],
 };
@@ -1297,6 +1299,40 @@ describe("Office › Telegram", () => {
     expect(
       screen.queryByRole("button", { name: "Add the 15 starter questions" }),
     ).toBeNull();
+  });
+
+  it("TEST-FE-2421 Contact office marks a message the Tenant helper passed on, with its reason and the AI summary", async () => {
+    const first = CONTACT.waiting[0];
+    if (first === undefined) throw new Error("fixture missing");
+    const marked: ContactPage = {
+      waiting: [
+        {
+          ...first,
+          id: "c-2",
+          message: "Can I pay next week?",
+          helper: {
+            reason: "MONEY_DISPUTE",
+            summary: "Asks to pay INV-2611-0205 next week.",
+          },
+        },
+      ],
+      answered: [],
+    };
+    render(
+      <ContactOfficePage
+        active
+        api={fakeApi({ contact: vi.fn(() => Promise.resolve(marked)) })}
+        capabilities={new Set(["telegram.contact"])}
+        language="en"
+        propertyId="prop-1"
+      />,
+    );
+    expect(await screen.findByText("Can I pay next week?")).toBeTruthy();
+    expect(screen.getByText("From Tenant helper")).toBeTruthy();
+    expect(screen.getByText("Money dispute")).toBeTruthy();
+    expect(
+      screen.getByText("AI summary: Asks to pay INV-2611-0205 next week."),
+    ).toBeTruthy();
   });
 
   it("TEST-FE-1508 the Owner approves the version waiting and saves at once; Staff with only telegram.contact read the FAQ and change nothing", async () => {
