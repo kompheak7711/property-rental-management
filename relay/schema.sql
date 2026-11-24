@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS items (
 );
 CREATE INDEX IF NOT EXISTS items_received ON items (received_at);
 
+-- The items that are questions for the Tenant helper (DL-273): the office collects them every
+-- 10 seconds. Removed with their item.
+CREATE TABLE IF NOT EXISTS asks (
+  item_id TEXT PRIMARY KEY
+);
+
 -- Photos, videos and voice notes of an item; the sealed bytes are in R2 under "m/<id>".
 CREATE TABLE IF NOT EXISTS media (
   id TEXT PRIMARY KEY,

@@ -619,6 +619,16 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": "លោកអ្នកមិនមានសំណើដែលកំពុងបើកទេឥឡូវនេះ។",
         "en": "You have no open requests now.",
     },
+    # DL-273 (Tenant helper, AI staff 2): the relay's answer to a linked person's own words.
+    # The Khmer needs the owner's check.
+    "tenant.helper_checking": {
+        "km": "កំពុងពិនិត្យ...",
+        "en": "Checking...",
+    },
+    "tenant.helper_closed": {
+        "km": "ការិយាល័យរបស់យើងបិទឥឡូវនេះ។ យើងនឹងឆ្លើយលោកអ្នក នៅពេលការិយាល័យបើក។",
+        "en": "Our office is closed now. We will answer you when the office opens.",
+    },
     "tenant.my_line": {
         "km": "{number} · {type}៖ {status}",
         "en": "{number} · {type}: {status}",
