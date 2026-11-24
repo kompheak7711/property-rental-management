@@ -74385,6 +74385,94 @@
       "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
       "status": "implemented",
       "notes": "The printed Invoice shows the uploaded QR, and the picture that came with the app while none is saved or it cannot be read."
+    },
+    {
+      "test_id": "test_tenant_helper_records_migration_is_the_single_head",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper records migration 20270828_455 follows 20270827_453, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_start_off_with_the_owner_defaults",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings start off, with the owner's defaults: $30.00 monthly AI limit and 20 AI answers per tenant per day."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_are_versioned_and_audited",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings save with the expected version and a reason, audited as tenant_helper.settings.updated; a stale page is refused."
+    },
+    {
+      "test_id": "test_tenant_helper_settings_refuse_bad_values",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper settings refuse a limit outside $0.00 to $1,000.00, a daily answer count outside 1 to 200, an empty reason and an unknown Property."
+    },
+    {
+      "test_id": "test_tenant_helper_messages_are_kept_once_and_never_changed",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper questions and replies are saved once per id and never changed or deleted."
+    },
+    {
+      "test_id": "test_tenant_helper_message_shape_is_checked",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "A Tenant helper reply needs its question of the same tenant link; a hand-over keeps a known reason; a cost needs the model; the person must be the link's."
+    },
+    {
+      "test_id": "test_tenant_helper_history_month_cost_and_answers_today",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "Tenant helper history is newest first with the Unit and tenant name and an optional Unit filter; the month cost and each person's AI answers today add up from the saved messages."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_tenant_helper_tables",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-005"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_records_migration.py",
+      "status": "implemented",
+      "notes": "The app may read the Tenant helper tables and call their functions, but never writes the tables directly."
     }
   ]
 }
