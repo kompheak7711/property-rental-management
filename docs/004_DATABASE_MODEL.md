@@ -6349,3 +6349,16 @@ Added by DL-272 (migration `20270828_455`, Tenant helper step 1). The Tenant hel
 - **`app.record_tenant_helper_message(...)`** saves one message; a retry with the same id and text answers again, other text under the same id is refused (`23505`). **`app.tenant_helper_history(property, unit, limit, before)`** returns a page newest first (1 to 200, default 50) with the Unit number and the tenant's name; `unit` NULL means all Units. **`app.tenant_helper_month_cost(property, at)`** returns the calendar month's cost in micro-dollars, in the Property's time zone. **`app.tenant_helper_answers_today(property, telegram user, at)`** counts the replies the AI wrote for that person today (a `LIMIT` or `NOTICE` made without the AI does not count).
 
 Tests: `backend/tests/test_tenant_helper_records_migration.py`.
+
+## DB-AI-006 — Tenant helper read-only questions about one tenant (DL-272)
+
+Added by DL-272 (migration `20270829_456`, Tenant helper step 2). Each function is `(property, telegram user, actor)`, needs `telegram.operate` for the actor (else `42501`), finds the person's live link with `app.tenant_active_link` and returns `{"result": "NOT_LINKED"}` when there is none. None returns a name, a phone number, an ID card, a bank account or a staff note. Money is in integer USD cents.
+
+- **`app.tenant_helper_person`**: `LINKED` with `link_id`, `kind` (`LEASE` or `SHORT_STAY`), `unit`, `language` (the last Tenant bot choice, `km` when none), `today`, `weekday` and `time` (Property time); `ENDED` with `link_id` and `language` when the newest link that was not removed or replaced has a stay that is over; or `NOT_LINKED`.
+- **`app.tenant_helper_owed`**: the person's issued Invoices (`UNPAID` or `PARTIALLY_PAID`) with an amount still owed: those of the link's Lease, of the link's Customer and of the link's short stay. Each has `invoice`, `category`, the billing period, `due_date`, `total_usd_cents`, `owed_usd_cents` and `days_late`; plus `total_owed_usd_cents` and `credit_usd_cents` (the Customer Credit left at this Property).
+- **`app.tenant_helper_documents`**: the newest 12 issued Invoices (not void) and the newest 12 Receipts sent to this Telegram account, with the day each was sent.
+- **`app.tenant_helper_stay`**: the Lease (`lease` number, `unit`, `status`, `start_date`, `end_date`, `month_to_month`, `monthly_rent_usd_cents`, `deposit_held_usd_cents`) or the short stay (`booking` number, `unit`, `status`, `check_in_on`, `check_out_on`, `nights`, `total_usd_cents`).
+- **`app.tenant_helper_parking`**: the person's signed parking agreements still running, each with `space`, `start_date`, `end_date`, `monthly_fee_usd_cents` and `owed_usd_cents`.
+- Inner helpers `app.tenant_helper_invoice_owed(invoice)` and `app.tenant_helper_link_invoices(property, link)` are not callable by the app.
+
+Tests: `backend/tests/test_tenant_helper_read_migration.py`.
