@@ -393,6 +393,7 @@ database_test_suites='
   tests/test_front_desk_ai_records_migration.py
   tests/test_front_desk_ai_read_migration.py
   tests/test_front_desk_ai_answer_migration.py
+  tests/test_front_desk_ai_photos_migration.py
   tests/test_type_prices_and_spaces_migration.py
   tests/test_hr_employees_migration.py
   tests/test_hr_payroll_migration.py

@@ -51,6 +51,8 @@ class FakeStore:
         self.fail_reply = False
         self.filled: list[tuple[str, str, str, bool, str]] = []
         self.copies: list[tuple[str, str]] = []
+        # The shared office days (DL-278); empty means the fixed hours are used.
+        self.office_days: dict[str, Any] = {}
 
     def ask(self, body: str, *, first: bool = False, asked: datetime = NOW) -> str:
         question = str(uuid.uuid4())
@@ -126,6 +128,9 @@ class FakeStore:
             "urgent": urgent,
             "description": description,
         }
+
+    def office(self, at: datetime) -> dict[str, Any]:
+        return dict(self.office_days)
 
     def send_copy(self, question: str, number: str) -> dict[str, Any]:
         self.copies.append((question, number))
@@ -235,6 +240,51 @@ def test_the_ai_hands_a_money_dispute_to_the_office_with_office_hours_wording() 
     assert helper.passed_message(sunday_noon)["text_code"] == "tenant.helper_passed_monday"
     assert helper.passed_message(monday_early)["text_code"] == "tenant.helper_passed_later"
     assert helper.office_open(datetime(2026, 11, 28, 2, 0, tzinfo=UTC)) == (True, "")
+
+
+def test_the_hand_over_says_when_the_shared_office_days_open_next() -> None:
+    """Front desk AI step 5 (DL-278): the Tenant helper reads the office days shared with the
+    Front desk AI, so a closed day the Owner sets is told with its date."""
+    tuesday_evening = datetime(2026, 11, 24, 11, 0, tzinfo=UTC)  # 18:00 in Cambodia
+    said = helper.passed_message(tuesday_evening, {"open": True})
+    assert said["text_code"] == "tenant.helper_passed_soon"
+    tomorrow = {"open": False, "next_opens_local": "2026-11-25T07:00", "next_opens_weekday": 3}
+    said = helper.passed_message(tuesday_evening, tomorrow)
+    assert (said["text_code"], said["details"]) == (
+        "tenant.helper_passed_later",
+        {"opens": "07:00"},
+    )
+    later = {"open": False, "next_opens_local": "2026-11-27T13:00", "next_opens_weekday": 5}
+    said = helper.passed_message(tuesday_evening, later)
+    assert said["details"] == {"opens": "27/11 13:00"}
+    saturday_evening = datetime(2026, 11, 28, 11, 0, tzinfo=UTC)
+    monday = {"open": False, "next_opens_local": "2026-11-30T07:00", "next_opens_weekday": 1}
+    said = helper.passed_message(saturday_evening, monday)
+    assert (said["text_code"], said["details"]) == (
+        "tenant.helper_passed_monday",
+        {"opens": "07:00"},
+    )
+    assert helper.passed_message(saturday_evening, {})["text_code"] == "tenant.helper_passed_monday"
+    store = FakeStore()
+    store.office_days = later
+    store.ask("Please call me", asked=tuesday_evening)
+    client = FakeClient(
+        [
+            _response(
+                "tool_use",
+                [
+                    _call(
+                        "hand_to_office", {"reason": "ASKED_FOR_PERSON", "summary": "Wants a call."}
+                    )
+                ],
+            )
+        ]
+    )
+    helper.answer_questions(store=store, client=lambda: client, now=tuesday_evening)
+    assert store.handed[0][0]["body"] == (
+        "I have passed your message to our office. Our office opens at 27/11 13:00. "
+        "We will answer you then."
+    )
 
 
 def test_ended_lease_old_question_and_ai_failures_go_to_the_office_without_a_silent_drop() -> None:

@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any, Final, Protocol
 from uuid import UUID
 
+import psycopg
+
 from property_rental import aba_qr, payway
 from property_rental.invoice_pdf import InvoicePdfError
 from property_rental.joint_inspection_pdf import file_name as joint_inspection_file_name
@@ -48,6 +50,13 @@ INSPECTION_MESSAGES: Final = frozenset({"tenant.joint_inspection"})
 PHOTO_MESSAGES: Final = frozenset({"tenant.helper_pay"})
 # The business's own ABA QR code (PNG), or None when none is saved.
 QrPicture = Callable[[], "bytes | None"]
+# A Unit type's photos from Settings (Front desk AI step 5, DL-278): each shown photo's JPEG by
+# its id, or None when it was removed since the answer.
+UNIT_PHOTO_MESSAGES: Final = frozenset({"customer.ai_photos"})
+UnitPhotos = Callable[[str], "bytes | None"]
+# A files sender posts form fields and files (field, file name, type, bytes); tests replace it.
+PostFiles = Callable[[str, dict[str, str], list[tuple[str, str, str, bytes]]], tuple[int, bytes]]
+MAX_GROUP: Final = 10  # Telegram's largest photo group
 CAPTION_LIMIT: Final = 1024  # Telegram's longest caption
 
 
@@ -73,6 +82,18 @@ def _post_document(
 ) -> tuple[int, bytes]:
     """multipart/form-data with the fields and the PDF, as Telegram's sendDocument takes it (or
     a PNG picture, as sendPhoto takes it)."""
+    file_name, data = document
+    field, kind = (
+        ("photo", "image/png") if file_name.endswith(".png") else ("document", "application/pdf")
+    )
+    return _post_files(address, fields, [(field, file_name, kind, data)])
+
+
+def _post_files(
+    address: str, fields: dict[str, str], files: list[tuple[str, str, str, bytes]]
+) -> tuple[int, bytes]:
+    """multipart/form-data with the fields and the files, as Telegram's sendPhoto,
+    sendDocument and sendMediaGroup take them."""
     boundary = uuid.uuid4().hex
     parts: list[bytes] = []
     for name, value in fields.items():
@@ -81,16 +102,13 @@ def _post_document(
             + value.encode("utf-8")
             + b"\r\n"
         )
-    file_name, data = document
-    field, kind = (
-        ("photo", "image/png") if file_name.endswith(".png") else ("document", "application/pdf")
-    )
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
-        f'filename="{file_name}"\r\nContent-Type: {kind}\r\n\r\n'.encode()
-        + data
-        + b"\r\n"
-    )
+    for field, file_name, kind, data in files:
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
+            f'filename="{file_name}"\r\nContent-Type: {kind}\r\n\r\n'.encode()
+            + data
+            + b"\r\n"
+        )
     parts.append(f"--{boundary}--\r\n".encode())
     request = urllib.request.Request(
         address,
@@ -203,6 +221,8 @@ def run_send(
     inspection_documents: InspectionDocuments | None = None,
     qr_picture: QrPicture | None = None,
     post_document: PostDocument = _post_document,
+    unit_photos: UnitPhotos | None = None,
+    post_files: PostFiles = _post_files,
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> SendResult:
@@ -279,8 +299,39 @@ def run_send(
                 result.failed += outcome == "FAILED"
                 log(f"telegram_send:failed:qr_picture_failed:{type(error).__name__}")
                 continue
+        pictures: list[bytes] = []
+        if unit_photos is not None and message.get("text_code") in UNIT_PHOTO_MESSAGES:
+            try:
+                pictures = unit_type_pictures(details, unit_photos)
+            except Exception as error:
+                outcome = store.record_attempt(message["id"], "FAILED", "photos_failed", None)
+                result.gave_up += outcome == "GAVE_UP"
+                result.failed += outcome == "FAILED"
+                log(f"telegram_send:failed:photos_failed:{type(error).__name__}")
+                continue
         try:
-            if photo is not None:
+            if len(pictures) == 1:
+                fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
+                status, answer = post_files(
+                    f"https://{api_host}/bot{token}/sendPhoto",
+                    fields,
+                    [("photo", "unit-photo.jpg", "image/jpeg", pictures[0])],
+                )
+            elif pictures:
+                group = [
+                    {"type": "photo", "media": f"attach://photo{number}"}
+                    | ({"caption": caption_of(text)} if number == 0 else {})
+                    for number in range(len(pictures))
+                ]
+                status, answer = post_files(
+                    f"https://{api_host}/bot{token}/sendMediaGroup",
+                    {"chat_id": str(message["chat_id"]), "media": json.dumps(group)},
+                    [
+                        (f"photo{number}", f"photo{number}.jpg", "image/jpeg", picture)
+                        for number, picture in enumerate(pictures)
+                    ],
+                )
+            elif photo is not None:
                 fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
                 if "reply_markup" in body:
                     fields["reply_markup"] = json.dumps(body["reply_markup"])
@@ -304,7 +355,10 @@ def run_send(
         if status == 200:
             try:
                 document = json.loads(answer)
-                candidate = document["result"]["message_id"] if document.get("ok") else None
+                sent = document["result"] if document.get("ok") else None
+                # A photo group answers with each photo's message; the first one is kept.
+                sent = sent[0] if isinstance(sent, list) and sent else sent
+                candidate = sent["message_id"] if isinstance(sent, dict) else None
                 if isinstance(candidate, int) and candidate > 0:
                     message_id = candidate
             except (ValueError, KeyError, TypeError):
@@ -323,6 +377,35 @@ def run_send(
             result.failed += 1
         log(f"telegram_send:failed:{code}")
     return result
+
+
+def unit_type_pictures(details: dict[str, Any], unit_photos: UnitPhotos) -> list[bytes]:
+    """The JPEGs of a Unit type's photos message, in order; a photo removed since the answer
+    is left out (with none left, the caption goes as text)."""
+    ids = details.get("photo_ids")
+    pictures: list[bytes] = []
+    for photo_id in ids if isinstance(ids, list) else []:
+        picture = unit_photos(str(photo_id))
+        if picture:
+            pictures.append(picture)
+    return pictures[:MAX_GROUP]
+
+
+def unit_photo_reader(database_url: str, property_id: UUID) -> UnitPhotos:
+    """Reads one shown Unit type photo from the database (migration 20270908_464)."""
+
+    def read(photo_id: str) -> bytes | None:
+        try:
+            UUID(photo_id)
+        except ValueError:
+            return None
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
+            row = connection.execute(
+                "SELECT app.front_desk_ai_photo(%s, %s)", (property_id, photo_id)
+            ).fetchone()
+        return bytes(row[0]) if row is not None and row[0] is not None else None
+
+    return read
 
 
 BOT_NAMES_FILE: Final = "telegram-bot-names.day"
@@ -471,6 +554,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         invoice_documents=documents,
         inspection_documents=inspections,
         qr_picture=qr_store.invoice_qr_picture,
+        unit_photos=unit_photo_reader(database_url, args.property_id),
     )
     print(
         f"telegram_send:sent={result.sent},failed={result.failed},gave_up={result.gave_up},"

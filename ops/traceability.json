@@ -75514,6 +75514,80 @@
       "notes": "The pull job logs a database failure and keeps going."
     },
     {
+      "test_id": "test_front_desk_ai_photos_migration_follows_463_and_is_forward_only",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-013"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_photos_migration.py",
+      "status": "implemented",
+      "notes": "Migration 464 follows 463, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_owner_adds_at_most_five_photos_a_type_and_the_ai_reads_them",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-013"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_photos_migration.py",
+      "status": "implemented",
+      "notes": "JPEG photos per Unit type, at most 5 shown, the same picture once a type; Remove hides one and keeps who and when; the AI reads the ids with telegram.operate; added and removed are in the history without picture bytes."
+    },
+    {
+      "test_id": "test_a_photo_is_never_changed_or_deleted_and_the_app_reads_only_through_functions",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-013"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_photos_migration.py",
+      "status": "implemented",
+      "notes": "A photo row refuses update, delete and truncate; the app account reads only through the functions."
+    },
+    {
+      "test_id": "test_the_ai_sends_the_owners_photos_of_a_unit_type_after_its_answer",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "send_photos queues the type's photos after the answer with the type's name in the person's language; the saved answer says the photos went."
+    },
+    {
+      "test_id": "test_a_type_with_no_photos_sends_none_and_photos_alone_still_answer",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "A type with no photos sends none; photos with no words still count as an answer; at most 5 photos."
+    },
+    {
+      "test_id": "test_a_unit_types_photos_go_as_one_photo_group_with_the_caption_on_the_first",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_customer_bot.py",
+      "status": "implemented",
+      "notes": "The send job sends 2 or more photos as one group, one photo alone, and the words as text when every photo was removed."
+    },
+    {
+      "test_id": "test_the_hand_over_says_when_the_shared_office_days_open_next",
+      "upstream_ids": [
+        "DL-278",
+        "DL-273"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The Tenant helper reads the office days shared with the Front desk AI; a later open day is told with its date."
+    },
+    {
       "test_id": "test_a_customer_question_the_relay_passed_to_the_front_desk_ai_waits_for_the_ai",
       "upstream_ids": [
         "DL-278"

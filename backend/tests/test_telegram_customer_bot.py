@@ -3,6 +3,7 @@ and Contact office."""
 
 from __future__ import annotations
 
+import json
 from typing import Any, cast
 
 from property_rental.telegram_customer_bot import CUSTOMER_STEPS, handle_customer_update
@@ -322,3 +323,63 @@ def test_a_card_the_front_desk_ai_filled_goes_from_the_name_to_the_check() -> No
     store.inquiry_answers.append({"result": "ADDED", "number": "VR260020", "main_number": None})
     say(store, "Send an inquiry")
     assert store.marked == [("in-9", card["ai"])]
+
+
+def test_a_unit_types_photos_go_as_one_photo_group_with_the_caption_on_the_first() -> None:
+    """Front desk AI step 5 (DL-278): the Owner's photos of a type, read at sending time; a photo
+    removed meanwhile is left out, one photo goes alone, none leaves the words as text."""
+    from property_rental.telegram_send_job import run_send
+
+    store = FakeStore()
+    photos = {
+        "bot": "CUSTOMER",
+        "chat_id": USER,
+        "text_code": "customer.ai_photos",
+        "language": "zh",
+    }
+    store.due = [
+        photos | {"id": "m1", "details": {"type": "Studio", "photo_ids": ["a", "gone", "b"]}},
+        photos | {"id": "m2", "details": {"type": "Studio", "photo_ids": ["a"]}},
+        photos | {"id": "m3", "details": {"type": "Studio", "photo_ids": ["gone"]}},
+    ]
+    saved = {"a": b"\xff\xd8\xff-a", "b": b"\xff\xd8\xff-b"}
+    sent: list[tuple[str, dict[str, str], list[tuple[str, str, str, bytes]]]] = []
+    texts: list[dict[str, Any]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        texts.append(body)
+        return 200, b'{"ok": true, "result": {"message_id": 9}}'
+
+    def post_files(
+        address: str, fields: dict[str, str], files: list[tuple[str, str, str, bytes]]
+    ) -> tuple[int, bytes]:
+        sent.append((address, fields, files))
+        if address.endswith("/sendMediaGroup"):
+            return 200, b'{"ok": true, "result": [{"message_id": 7}, {"message_id": 8}]}'
+        return 200, b'{"ok": true, "result": {"message_id": 6}}'
+
+    result = run_send(
+        store=store,
+        api_host="api.telegram.org",
+        tokens={"CUSTOMER": "1:x"},
+        post_json=post,
+        unit_photos=saved.get,
+        post_files=post_files,
+        log=lambda line: None,
+    )
+    caption = render("customer.ai_photos", "zh", {"type": "Studio"})
+    assert result.sent == 3
+    assert [attempt[3] for attempt in store.attempts] == [7, 6, 9]
+    (group, fields, files), (single, one_fields, one_file) = sent
+    assert group.endswith("/sendMediaGroup")
+    assert json.loads(fields["media"]) == [
+        {"type": "photo", "media": "attach://photo0", "caption": caption},
+        {"type": "photo", "media": "attach://photo1"},
+    ]
+    assert files == [
+        ("photo0", "photo0.jpg", "image/jpeg", saved["a"]),
+        ("photo1", "photo1.jpg", "image/jpeg", saved["b"]),
+    ]
+    assert single.endswith("/sendPhoto") and one_fields["caption"] == caption
+    assert one_file == [("photo", "unit-photo.jpg", "image/jpeg", saved["a"])]
+    assert texts == [{"chat_id": USER, "text": caption}]
