@@ -75709,6 +75709,257 @@
       "test_path": "backend/tests/test_access_admin_flow_migration.py",
       "status": "implemented",
       "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
+    },
+    {
+      "test_id": "test_only_the_owner_right_reads_and_changes_the_settings_and_office_days",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-010"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_front_desk_ai_api.py",
+      "status": "implemented",
+      "notes": "Front desk AI tab: only front_desk_ai.manage reads and changes the settings and the office days, with ETag, If-Match and 412 when someone saved first."
+    },
+    {
+      "test_id": "test_the_owner_adds_shows_and_removes_unit_type_photos",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-013"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_front_desk_ai_api.py",
+      "status": "implemented",
+      "notes": "Front desk AI photos: the Owner adds a photo (made a JPEG), sees it, reads the picture and removes it; a refused photo answers a FRONT_DESK_PHOTO code."
+    },
+    {
+      "test_id": "test_the_owner_and_the_manager_read_the_history_by_language",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-010"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_front_desk_ai_api.py",
+      "status": "implemented",
+      "notes": "Front desk AI history: front_desk_ai.history reads the chats newest first, by language, with the cost; others get 403."
+    },
+    {
+      "test_id": "test_the_front_desk_discards_a_draft_with_a_reason",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_front_desk_ai_api.py",
+      "status": "implemented",
+      "notes": "Contact office: telegram.contact discards the Front desk AI draft with a reason; without it 403."
+    },
+    {
+      "test_id": "test_the_photo_is_made_a_turned_jpeg_without_the_cameras_details",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-013"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_api.py",
+      "status": "implemented",
+      "notes": "Photo upload: a JPG, PNG or WebP is made one JPEG of at most 1600 pixels a side, turned the way the camera held it, without the camera details; wrong, empty, too small or thin pictures are refused with a code."
+    },
+    {
+      "test_id": "test_front_desk_ai_screens_migration_follows_464_and_is_forward_only",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_screens_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270909_465 follows 464, is the single head and is forward-only."
+    },
+    {
+      "test_id": "test_contact_office_shows_the_ai_mark_and_the_front_desk_discards_the_draft",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_screens_migration.py",
+      "status": "implemented",
+      "notes": "Contact office page gives the From Front desk AI mark; the draft discard needs a reason and a draft, is kept and audited, and cannot be changed."
+    },
+    {
+      "test_id": "test_visit_requests_show_the_inquiry_the_ai_filled",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_screens_migration.py",
+      "status": "implemented",
+      "notes": "Visit requests card gives the Filled by Front desk AI mark with the short-stay dates, guests, price and call note."
+    },
+    {
+      "test_id": "test_the_front_desk_ai_cost_warns_at_80_percent_and_when_used_up",
+      "upstream_ids": [
+        "DL-280",
+        "DL-266"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The AI Manager bot warns the Owner once a month when the Front desk AI reaches 80% of its limit and once when it is used up; nothing while it is off."
+    },
+    {
+      "test_id": "TEST-FE-2436",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: shows the saved values, the month's cost and what Off means."
+    },
+    {
+      "test_id": "TEST-FE-2437",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: marks every wrong field at once, then saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2438",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: reads the newest settings when someone saved first, and refuses a person without the right."
+    },
+    {
+      "test_id": "TEST-FE-2439",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: office days: picks the days and hours, refuses no day, times out of order or no reason, saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2440",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: photos: shows each Unit type with its photos, adds a photo with a reason, and a full type cannot add."
+    },
+    {
+      "test_id": "TEST-FE-2441",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: photos: a refused photo says why in plain words; Remove asks a reason and removes."
+    },
+    {
+      "test_id": "TEST-FE-2442",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: shows Khmer words when the person picked Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2443",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: puts each reply beside its question with the person, language, marks and cost."
+    },
+    {
+      "test_id": "TEST-FE-2444",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: filters by language, says when a language has no chats, and pages older chats."
+    },
+    {
+      "test_id": "TEST-FE-2445",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: keeps a reply whose question is on an older page; a limit is marked."
+    },
+    {
+      "test_id": "TEST-FE-2446",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: the history is for the Owner and the Manager right; the Settings tab for the Owner right."
+    },
+    {
+      "test_id": "TEST-FE-2447",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: saves with the version and the CSRF token, sends a photo as base64 and reads the refusal code."
+    },
+    {
+      "test_id": "TEST-FE-2448",
+      "upstream_ids": [
+        "DL-280"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: maps 403 and 412 to their errors and discards a draft with its reason."
+    },
+    {
+      "test_id": "TEST-FE-2449",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/telegram/TelegramPages.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: Contact office marks a message the Front desk AI passed on; Use draft fills the reply and Discard draft asks why."
+    },
+    {
+      "test_id": "TEST-FE-2450",
+      "upstream_ids": [
+        "DL-280",
+        "DB-AI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/telegram/TelegramPages.test.tsx",
+      "status": "implemented",
+      "notes": "Front desk AI step 6: Visit requests marks a request the Front desk AI filled, with the short-stay dates, guests, price shown and call note."
     }
   ]
 }

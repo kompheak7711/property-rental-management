@@ -6450,3 +6450,15 @@ Added by DL-278 (migration `20270908_464`, Front desk AI step 5). The app checks
 - **`app.front_desk_ai_type_photos(property, actor, Unit type code)`**: the type's code and names with its shown photo ids, for the AI's `send_photos`.
 
 Tests: `backend/tests/test_front_desk_ai_photos_migration.py`.
+
+## DB-AI-014 — Front desk AI rights, draft discards and the front desk's marks (DL-280)
+
+Added by DL-280 (migration `20270909_465`, Front desk AI step 6).
+
+- **Rights.** Catalog rows `front_desk_ai.manage` and `front_desk_ai.history` (family `front_desk_ai`, grant path `bundle`), permissions `FRONT_DESK_AI` and `FRONT_DESK_AI_HISTORY` (group `ADMIN`). Every Property's Owner bundle gets both and its Manager bundle gets `front_desk_ai.history`, each with a new bundle version and an `identity.role_bundle.updated` audit row; `app.seed_default_role_bundles` leaves `front_desk_ai.manage` out of a new Manager bundle. The API checks the rights before the settings, office days, photo and history functions.
+- **`app.front_desk_ai_draft_discards`**: `contact_message_id` (key; the hand-over's Contact office message, removed with it), `reason`, `discarded_at`, `discarded_by`. Never changed. The app account cannot write it directly.
+- **`app.front_desk_ai_discard_draft(property, actor, message, reason)`**: needs `telegram.contact`; no reason `22023`; no message with a draft `P0002`; a second discard answers the first (`DISCARDED`). Audited `front_desk_ai.draft.discarded`.
+- **`app.telegram_contact_page`** (replaced, same signature, key added): each message also has `front_desk`, the "From Front desk AI" mark (`reason`, `summary`, `message_en`, `message_km`, `draft` (null once discarded), `draft_discarded`, `late` (not answered after 2 working hours)) or null.
+- **`app.visit_request_card`** (replaced, same signature, key added): each request also has `front_desk`, what the AI filled (`kind`, `check_in_on`, `check_out_on`, `guest_count`, `price_shown_usd_cents`, `call_note_en`, `call_note_km`) or null.
+
+Tests: `backend/tests/test_front_desk_ai_screens_migration.py`.

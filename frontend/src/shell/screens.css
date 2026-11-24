@@ -1452,6 +1452,32 @@ table.ui-table a.ui-no {
   display: block;
 }
 
+/* Front desk AI step 6 (DL-280): the photos of one Unit type, each with Remove under it. */
+.ui-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-photos li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.ui-photos img {
+  width: 160px;
+  max-width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2, #f4f4f5);
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;

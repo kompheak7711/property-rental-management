@@ -51,6 +51,10 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "expenses.request": "Send an Expense request or an Expense report",
     "final_settlements.prepare": "Prepare Final Settlement and correction drafts",
     "financial.approve": "Confirm financial drafts",
+    # Front desk AI step 6 (migration `20270909_465`, DL-280): settings, office days and photos
+    # for the Owner only, history for the Owner and the Manager.
+    "front_desk_ai.history": "Read the Front desk AI history",
+    "front_desk_ai.manage": "See and change the Front desk AI settings, office days and photos",
     "hr.attendance.manage": "Enter and fix attendance, plan shifts, ask for overtime",
     "hr.attendance.read": "See the attendance sheet, weekly plan and overtime",
     "hr.employees.manage": "Add employees, change job or shift, leaving, Telegram links",
@@ -326,6 +330,11 @@ OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
 TENANT_HELPER_MANAGE_CAPABILITY: Final = "tenant_helper.manage"
 TENANT_HELPER_HISTORY_CAPABILITY: Final = "tenant_helper.history"
 OWNER_ONLY_TENANT_HELPER_CAPABILITIES: Final = frozenset({TENANT_HELPER_MANAGE_CAPABILITY})
+# Front desk AI (migration `20270909_465`, DL-280): the Owner changes the settings, the office
+# days and the photos; the Owner and the Manager read the history.
+FRONT_DESK_AI_MANAGE_CAPABILITY: Final = "front_desk_ai.manage"
+FRONT_DESK_AI_HISTORY_CAPABILITY: Final = "front_desk_ai.history"
+OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES: Final = frozenset({FRONT_DESK_AI_MANAGE_CAPABILITY})
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
@@ -334,6 +343,7 @@ MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     - OWNER_ONLY_HR_CAPABILITIES
     - OWNER_ONLY_AI_MANAGER_CAPABILITIES
     - OWNER_ONLY_TENANT_HELPER_CAPABILITIES
+    - OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES
 )
 
 

@@ -103,6 +103,8 @@ class FakeWarnings:
         self.fail = False
         self.helper: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 3000}
         self.helper_cost = 0
+        self.desk: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 2000}
+        self.desk_cost = 0
 
     def big_payments(
         self, actor_id: UUID, property_id: UUID, since: date, min_cents: int
@@ -122,6 +124,9 @@ class FakeWarnings:
 
     def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
         return dict(self.helper), self.helper_cost
+
+    def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        return dict(self.desk), self.desk_cost
 
 
 class FakeStore:
@@ -320,6 +325,26 @@ def test_the_tenant_helper_cost_warns_at_80_percent_and_when_used_up(tmp_path: P
         )
         == []
     )
+
+
+def test_the_front_desk_ai_cost_warns_at_80_percent_and_when_used_up(tmp_path: Path) -> None:
+    # DL-280: the Owner hears about the Front desk AI's own $20 limit in the AI Manager bot.
+    store, warnings = FakeStore(), FakeWarnings()
+    warnings.desk_cost = 19_000_000
+    assert run(store, warnings, cambodia(9, 0), tmp_path).warnings == 0  # it is off
+    warnings.desk = {"enabled": True, "monthly_limit_usd_cents": 2000}
+    warnings.desk_cost = 15_999_999
+    assert run(store, warnings, cambodia(9, 5), tmp_path).warnings == 0
+    warnings.desk_cost = 16_000_000
+    assert run(store, warnings, cambodia(9, 10), tmp_path).warnings == 1
+    assert run(store, warnings, cambodia(9, 15), tmp_path).warnings == 0
+    warnings.desk_cost = 20_000_000
+    assert run(store, warnings, cambodia(9, 20), tmp_path).warnings == 1
+    eighty = store.saved[report.message_id(PROPERTY, "front-desk-cost-80", "2026-11")]
+    assert "Front desk AI has used 80% of this month's limit of $20.00" in eighty["body"]
+    used = store.saved[report.message_id(PROPERTY, "front-desk-cost-100", "2026-11")]
+    assert "new customers get the menu buttons only" in used["body"]
+    assert report.front_desk_warnings({"enabled": False}, 99, PROPERTY, "2026-11") == []
 
 
 def test_a_database_failure_while_looking_for_warnings_is_logged_and_tried_later(
