@@ -29,12 +29,16 @@ from property_rental.products_api import (
     ProductStale,
 )
 from property_rental.settings import Settings
+from property_rental.totp_qr import employee_card_qr_svg
 
 HEADERS = {
     "Origin": "https://localhost",
     "Cookie": "__Host-prm_csrf=hr-token",
     "X-CSRF-Token": "hr-token",
 }
+
+
+CARD_CODE = "CHETANA-E-" + "0123456789abcdef" * 4
 
 
 @dataclass
@@ -54,8 +58,10 @@ class InMemoryHr:
             raise self.refuse
         if function in ("hr_employee_document_file", "hr_scan_photo_file"):
             return self.file
-        if function in ("hr_new_place_qr", "hr_new_card_qr"):
+        if function == "hr_new_place_qr":
             return "CHETANA-P-sample"
+        if function == "hr_new_card_qr":
+            return CARD_CODE
         if function.startswith(("hr_add", "hr_make", "hr_pay", "hr_reverse")) and not (
             function.endswith("_read")
         ):
@@ -269,6 +275,23 @@ def test_qr_codes_come_back_once_and_are_not_cached() -> None:
     assert answer.status_code == 201
     assert answer.json()["data"]["code"] == "CHETANA-P-sample"
     assert answer.headers["Cache-Control"] == "private, no-store"
+
+
+def test_a_new_card_code_comes_with_its_qr_picture_once() -> None:
+    # DL-284: the card is printed while its one-time code is on screen; the QR picture of the
+    # code comes in the same answer and is never cached or stored.
+    flow = InMemoryHr()
+    manager = client(flow, "hr.attendance.manage")
+    url = f"{base(flow)}/employees/{flow.employee_id}/card-qr"
+    answer = manager.post(url, json={"reason": "Card lost"}, headers=HEADERS)
+    assert answer.status_code == 201
+    data = answer.json()["data"]
+    assert data["code"] == CARD_CODE
+    assert data["qr_svg"] == employee_card_qr_svg(CARD_CODE)
+    assert data["qr_svg"].startswith("<svg") and "<script" not in data["qr_svg"]
+    assert answer.headers["Cache-Control"] == "private, no-store"
+    reader = client(flow, "hr.attendance.read")
+    assert reader.post(url, json={"reason": "Card lost"}, headers=HEADERS).status_code == 403
 
 
 def test_documents_are_saved_with_their_hash(tmp_path: Path) -> None:

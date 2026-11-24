@@ -8,7 +8,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { AttendancePage } from "./AttendancePage";
 import { failureText } from "./common";
@@ -21,6 +29,7 @@ import {
   type HrApi,
   type HrChoices,
   HrError,
+  hrApi,
   type LoanList,
   type OvertimeList,
   type PayrollDetail,
@@ -29,8 +38,13 @@ import {
 } from "./hrClient";
 import { LoansPage } from "./LoansPage";
 import { PayrollPage } from "./PayrollPage";
+import { stripeColour } from "./StaffCardPrint";
 
 const PROPERTY = "prop-1";
+// DL-284: a sample card code and a tiny sample QR picture; the real picture comes from the server.
+const CARD_CODE = `CHETANA-E-${"0123456789abcdef".repeat(4)}`;
+const CARD_QR =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#fff"/></svg>';
 
 const CLEANER = {
   id: "job-1",
@@ -419,7 +433,7 @@ function fakeApi(overrides: Partial<HrApi> = {}): HrApi {
         cards: [],
       }),
     ),
-    newCard: vi.fn(() => Promise.resolve("CARD-CODE")),
+    newCard: vi.fn(() => Promise.resolve({ code: CARD_CODE, qrSvg: CARD_QR })),
     loans: vi.fn(() => Promise.resolve(LOANS)),
     addLoan: vi.fn(() => Promise.resolve()),
     decideLoan: vi.fn(() => Promise.resolve()),
@@ -456,6 +470,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 function dialog(): HTMLElement {
@@ -1148,5 +1163,188 @@ describe("HRIS phase 6 screens", () => {
     expect(failureText("en", new Error("x"))).toBe(
       "This was not saved. Try again.",
     );
+  });
+  it("TEST-FE-2476 Create card opens the print window at once: the front has the name, job and Staff ID in both languages, the back has the QR of the new code", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Create card" }));
+    const ask = await screen.findByRole("dialog");
+    fireEvent.change(within(ask).getByRole("textbox"), {
+      target: { value: "First card" },
+    });
+    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Print card E-001",
+    });
+    expect(api.newCard).toHaveBeenCalledWith(PROPERTY, "emp-1", "First card");
+    const preview = within(dialog).getByRole("group", {
+      name: "Card front and back",
+    });
+    const faces = within(preview);
+    expect(faces.getByText("Chan Dara")).toBeVisible();
+    expect(faces.getByText("ចាន់ ដារ៉ា")).toBeVisible();
+    expect(faces.getByText("Cleaner")).toBeVisible();
+    expect(faces.getByText("អ្នកសម្អាត")).toBeVisible();
+    expect(faces.getByText("E-001")).toBeVisible();
+    expect(faces.getByText("Scan at the office for attendance")).toBeVisible();
+    expect(faces.getByRole("img", { name: "QR" })).toHaveAttribute(
+      "src",
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(CARD_QR)}`,
+    );
+    // A cleaner's card has the greige strip at the foot.
+    const front = preview.querySelector('[data-side="front"] .sc-stripe');
+    expect(front).toHaveStyle({ background: "#B9B0A3" });
+    // Closed by mistake: the yellow box keeps the code and opens the print window again.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByText(new RegExp(CARD_CODE))).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Print card" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Print card E-001" }),
+    ).toBeVisible();
+  });
+
+  it("TEST-FE-2477 Print card prints only the card, one side per bank-card page, and the page is as before afterwards", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Create card" }));
+    const ask = await screen.findByRole("dialog");
+    fireEvent.change(within(ask).getByRole("textbox"), {
+      target: { value: "First card" },
+    });
+    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Print card E-001",
+    });
+    const sheet = document.body.querySelector(":scope > .sc-sheet");
+    expect(sheet?.querySelectorAll(".sc-card")).toHaveLength(2);
+    // The back holds only the QR of the code, not the code as text (it is 74 letters long).
+    expect(
+      sheet?.querySelector('[data-side="back"] .sc-qr img'),
+    ).not.toBeNull();
+    expect(sheet?.textContent).not.toContain(CARD_CODE);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Print card" }));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(document.body).toHaveClass("sc-printing");
+    const size = Array.from(document.head.querySelectorAll("style")).find(
+      (one) => one.textContent.includes("54mm 85.6mm"),
+    );
+    expect(size).toBeDefined();
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.body).not.toHaveClass("sc-printing");
+    expect(size?.isConnected).toBe(false);
+  });
+
+  it("TEST-FE-2478 a photo picked for the card shows on the front and is not sent to the server", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const made = vi.fn(() => "blob:card-photo");
+    const gone = vi.fn();
+    const kept = Object.getOwnPropertyDescriptors(URL);
+    Object.assign(URL, { createObjectURL: made, revokeObjectURL: gone });
+    onTestFinished(() => {
+      Object.defineProperties(URL, kept);
+    });
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Create card" }));
+    const ask = await screen.findByRole("dialog");
+    fireEvent.change(within(ask).getByRole("textbox"), {
+      target: { value: "First card" },
+    });
+    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Print card E-001",
+    });
+    expect(within(dialog).getByText("PHOTO")).toBeVisible();
+    fireEvent.change(within(dialog).getByLabelText("Photo (optional)"), {
+      target: {
+        files: [new File(["face"], "face.jpg", { type: "image/jpeg" })],
+      },
+    });
+    expect(within(dialog).queryByText("PHOTO")).toBeNull();
+    expect(
+      dialog.querySelector('[data-side="front"] .sc-photo img'),
+    ).toHaveAttribute("src", "blob:card-photo");
+    expect(api.addDocument).not.toHaveBeenCalled();
+    expect(api.employeeStep).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(gone).toHaveBeenCalledWith("blob:card-photo");
+    });
+  });
+
+  it("TEST-FE-2479 the client asks for a new card with the CSRF token and refuses an answer without the QR picture", async () => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      value: "__Host-prm_csrf=token-1",
+      writable: true,
+    });
+    const calls: [string, RequestInit | undefined][] = [];
+    const answers = [
+      { data: { employee_id: "emp-1", code: CARD_CODE, qr_svg: CARD_QR } },
+      { data: { employee_id: "emp-1", code: CARD_CODE } },
+      { data: { employee_id: "emp-1", code: CARD_CODE, qr_svg: "<img>" } },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        calls.push([path, init]);
+        return Promise.resolve(
+          new Response(JSON.stringify(answers.shift()), { status: 201 }),
+        );
+      }),
+    );
+    expect(await hrApi.newCard(PROPERTY, "emp-1", "Card lost")).toEqual({
+      code: CARD_CODE,
+      qrSvg: CARD_QR,
+    });
+    const [path, init] = calls[0] ?? ["", undefined];
+    expect(path).toBe("/api/v1/properties/prop-1/hr/employees/emp-1/card-qr");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe("token-1");
+    expect(JSON.parse(init?.body as string)).toEqual({ reason: "Card lost" });
+    await expect(hrApi.newCard(PROPERTY, "emp-1", "x")).rejects.toThrow(
+      HrError,
+    );
+    await expect(hrApi.newCard(PROPERTY, "emp-1", "x")).rejects.toThrow(
+      HrError,
+    );
+  });
+
+  it("TEST-FE-2480 the strip at the foot of the card follows the job: greige cleaner, charcoal technician, green for every other job", () => {
+    expect(stripeColour("CLEANER")).toBe("#B9B0A3");
+    expect(stripeColour("TECHNICIAN")).toBe("#252A28");
+    expect(stripeColour("CARETAKER")).toBe("#4D6153");
+    expect(stripeColour("FRONT_DESK")).toBe("#4D6153");
+    expect(stripeColour(undefined)).toBe("#4D6153");
   });
 });

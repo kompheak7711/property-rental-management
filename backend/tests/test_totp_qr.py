@@ -6,7 +6,11 @@ import pytest
 import qrcode  # type: ignore[import-untyped]
 from qrcode.constants import ERROR_CORRECT_M  # type: ignore[import-untyped]
 
-from property_rental.totp_qr import QR_QUIET_ZONE_MODULES, provisioning_qr_svg
+from property_rental.totp_qr import (
+    QR_QUIET_ZONE_MODULES,
+    employee_card_qr_svg,
+    provisioning_qr_svg,
+)
 
 LINK = (
     "otpauth://totp/CHETANA%20Residence:sokha?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
@@ -68,3 +72,25 @@ def test_the_picture_is_plain_svg_without_a_script_a_link_or_the_secret_as_text(
 def test_the_picture_is_refused_for_anything_but_a_totp_link(link: str) -> None:
     with pytest.raises(ValueError, match="invalid TOTP provisioning material"):
         provisioning_qr_svg(link)
+
+
+CARD = "CHETANA-E-" + "0123456789abcdef" * 4
+
+
+def test_the_employee_card_picture_draws_the_card_code_and_nothing_else() -> None:
+    # DL-284: the printed card's QR holds exactly the one-time card code.
+    code = qrcode.QRCode(error_correction=ERROR_CORRECT_M, border=QR_QUIET_ZONE_MODULES)
+    code.add_data(CARD)
+    code.make(fit=True)
+    expected = {
+        (column, row)
+        for row, cells in enumerate(code.get_matrix())
+        for column, dark in enumerate(cells)
+        if dark
+    }
+    svg = employee_card_qr_svg(CARD)
+    assert dark_squares(svg) == expected
+    assert "<script" not in svg and "href" not in svg and CARD not in svg
+    for wrong in ("", "CHETANA-P-" + "0" * 64, CARD + "0", CARD.upper(), CARD[:-1], f" {CARD}"):
+        with pytest.raises(ValueError, match="invalid employee card code"):
+            employee_card_qr_svg(wrong)

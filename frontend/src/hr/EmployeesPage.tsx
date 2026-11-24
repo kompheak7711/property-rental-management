@@ -35,12 +35,14 @@ import {
   type HrApi,
   hrApi as defaultHrApi,
   type HrChoices,
+  type NewCardCode,
   type PayMethod,
   type ReportRole,
   type CaretakerShift,
   type ShiftCode,
   type StaffRequest,
 } from "./hrClient";
+import { PrintCardDialog } from "./StaffCardPrint";
 import { codeText, ht } from "./text";
 import { PageHeader } from "../shell/layouts";
 import { PageHead } from "../shell/pageHead";
@@ -1227,7 +1229,9 @@ function EmployeeView({
   const card = useRead<EmployeeCard>(true, readCard);
   const [opened, setOpened] = useState<Opened>(null);
   const [done, setDone] = useState<string | null>(null);
-  const [newCode, setNewCode] = useState<string | null>(null);
+  // DL-284: the new card code and its QR, kept only in this page's memory while it is open.
+  const [newCode, setNewCode] = useState<NewCardCode | null>(null);
+  const [printing, setPrinting] = useState(false);
   const may = (right: string) =>
     capabilities === null || capabilities.has(right);
   const canManage = choices?.can_manage ?? may("hr.employees.manage");
@@ -1317,8 +1321,27 @@ function EmployeeView({
       {newCode !== null && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
-          <p>{ht(language, "c_new_code", newCode)}</p>
+          <p>{ht(language, "c_new_code", newCode.code)}</p>
+          <button
+            className="ui-btn primary"
+            onClick={() => {
+              setPrinting(true);
+            }}
+            type="button"
+          >
+            {ht(language, "c_print")}
+          </button>
         </div>
+      )}
+      {newCode !== null && printing && (
+        <PrintCardDialog
+          card={newCode}
+          language={language}
+          onClose={() => {
+            setPrinting(false);
+          }}
+          person={person}
+        />
       )}
       <div className="ui-split">
         <div className="ui-stack">
@@ -1497,8 +1520,8 @@ function EmployeeView({
           onSave={(reason) =>
             api
               .newCard(propertyId, person.employee_id, reason ?? "")
-              .then((code) => {
-                setNewCode(code);
+              .then((made) => {
+                setNewCode(made);
                 return ht(language, "e_saved", ht(language, "c_title"));
               })
           }
@@ -1506,6 +1529,8 @@ function EmployeeView({
             setOpened(null);
             setDone(text);
             card.reload();
+            // DL-284: the print window opens at once, while the one-time code is on screen.
+            setPrinting(true);
           }}
           submitLabel={ht(language, "c_replace")}
           title={ht(language, "c_replace_t", name)}

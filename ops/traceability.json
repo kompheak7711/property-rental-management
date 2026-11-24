@@ -76015,6 +76015,76 @@
       "test_path": "frontend/src/telegram/TelegramPages.test.tsx",
       "status": "implemented",
       "notes": "Front desk AI step 6: Visit requests marks a request the Front desk AI filled, with the short-stay dates, guests, price shown and call note."
+    },
+    {
+      "test_id": "TEST-FE-2476",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Print card: Create card opens the print window at once; the front shows the name, job and Staff ID in both languages and the job strip, the back the server-made QR; the yellow box reopens it."
+    },
+    {
+      "test_id": "TEST-FE-2477",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Print card: prints only the card sheet, one side per 54 x 85.6 mm page, without the code as text, and the page is as before after printing."
+    },
+    {
+      "test_id": "TEST-FE-2478",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Print card: a photo picked for the card shows on the front, is not sent to the server and is released when the window closes."
+    },
+    {
+      "test_id": "TEST-FE-2479",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Print card: the HR client posts card-qr with the CSRF token, returns the code and QR picture, and refuses an answer without a plain SVG."
+    },
+    {
+      "test_id": "TEST-FE-2480",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Print card: the strip at the foot of the card follows the job (greige cleaner, charcoal technician, green otherwise)."
+    },
+    {
+      "test_id": "test_a_new_card_code_comes_with_its_qr_picture_once",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_hr_api.py",
+      "status": "implemented",
+      "notes": "Print card: the new card answer carries the server-made QR picture of the one-time code, not cached; reading rights cannot make a card."
+    },
+    {
+      "test_id": "test_the_employee_card_picture_draws_the_card_code_and_nothing_else",
+      "upstream_ids": [
+        "DL-284"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_totp_qr.py",
+      "status": "implemented",
+      "notes": "Print card: the QR picture draws exactly the card code and refuses anything that is not CHETANA-E- and 64 hex letters."
     }
   ]
 }
