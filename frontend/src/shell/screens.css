@@ -4561,14 +4561,32 @@ ul.ui-unitinv li b {
   .shell-page:is([data-page="settings"], [data-page="access"])
     .ui-subtabs
     > :is(a, [role="tab"]) {
+    /* Rule 17 (owner 23/11/2026): a caption starts at the top of its tab, not in the middle,
+       so a one-line caption lines up with the first line of a two-line one. */
+    align-items: flex-start;
     justify-content: center;
     min-width: 0;
-    padding: 6px 10px;
+    padding: 10px;
     border: 1px solid var(--btn-edge);
     border-radius: 8px;
     background: var(--btn-bg);
     text-align: center;
     white-space: normal;
+  }
+
+  /* The icon is centred on the caption's first line (rule 17). 1lh is one line of the caption. */
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon {
+    margin-top: calc((1lh - 20px) / 2);
+  }
+
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon.small {
+    margin-top: calc((1lh - 16px) / 2);
   }
 
   .shell-page:is([data-page="settings"], [data-page="access"])
