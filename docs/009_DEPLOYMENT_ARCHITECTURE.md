@@ -49,6 +49,8 @@ Routine property-management workflows remain available on the configured LAN
 without requiring public Internet access, except optional external functions such
 as automatic ABA reference-rate retrieval.
 
+Amended by DL-275 (owner, 2026-11-24): the live app runs on one cloud server (DigitalOcean Singapore, `deploy/cloud`) so the Owner, staff and AI staff can use it from anywhere. The Mac mini keeps the test app and a backup copy and takes no real entries after the switch day.
+
 ## DEPLOY-005 — Recoverability Before Optimization
 
 Deployment changes must preserve database history, migration safety, backup
@@ -117,6 +119,8 @@ backups. The application connects through a least-privilege runtime identity.
 Ordinary users access one stable HTTPS hostname or address on the Property's LAN.
 Only the reverse-proxy port is exposed to user devices.
 
+Amended by DL-275 (owner, 2026-11-24): on the cloud server the one entry point is `https://app.chetana-residence.com` through Cloudflare Tunnel. No port of the server is open to the internet for the app; Cloudflare gives TLS (DEPLOY-014) and passes visitors to the screen server inside Docker.
+
 ## DEPLOY-013 — Internal Ports
 
 Backend, PostgreSQL, worker-control, metrics, and administration ports are bound
@@ -138,6 +142,8 @@ MFA capability, and audit logging. PostgreSQL and internal service ports are nev
 published directly to the Internet.
 
 Amended by DL-071 (owner, 2026-10-05): remote access is off in V1; the system is reached only on the office network (resolves `OOD-DEPLOY-003` for V1).
+
+Amended by DL-275 (owner, 2026-11-24): remote access is on, through Cloudflare Tunnel to the cloud server, with a password and the 6-digit sign-in code for every account. PostgreSQL and the internal ports are still never published to the internet (the database listens on the server's own 127.0.0.1 only). `remote_access.enabled` in `production-operations.json` describes the office install and is updated with the cloud host jobs (DL-275, step 3).
 
 Built in V1-059 part A (2026-10-24): `config/deployment/production-operations.json` says `remote_access.enabled: false`, and `scripts/validate-deployment-config.py check-examples` refuses any other value. Runbook: `docs/V1_059_OPERATIONS_RUNBOOK.md`.
 
