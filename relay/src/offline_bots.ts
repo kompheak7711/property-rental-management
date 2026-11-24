@@ -22,6 +22,7 @@ import {
   fill,
   message,
   object,
+  officeAsksNow,
   saveChat,
   tappedButton,
   type Chat,
@@ -33,12 +34,22 @@ import type { Env } from "./types.ts";
 
 type Json = Record<string, unknown>;
 
+// DL-279 (owner 24 Nov 2026): the Customer bot speaks Khmer, English, Chinese and Korean.
+const LANGUAGE_OF: Record<string, string> = {
+  "button.khmer": "km",
+  "button.english": "en",
+  "button.chinese": "zh",
+  "button.korean": "ko",
+};
+
 export interface CustomerTexts {
   messages: Record<string, Record<string, Said>>;
   buttons: Record<string, string[]>;
   words: Record<string, Record<string, string>>;
   unit_types: { code: string; name_en: string; name_km: string }[];
   faq: FaqEntry[];
+  // DL-279: the Front desk AI is on, so a new customer's own words go to the office's AI.
+  ai?: boolean;
   weekdays: Record<string, string[]>;
   months: Record<string, string[]>;
   utc_offset_minutes: number;
@@ -74,6 +85,8 @@ export interface BotFacts {
   contact?: boolean;
   inquiry?: Json;
   alerted?: boolean;
+  // DL-279: a question for the Front desk AI; closed when the relay said the office is closed.
+  ask?: { closed: boolean };
 }
 
 export async function offlineBody<T>(env: Env, bot: string): Promise<T | null> {
@@ -340,16 +353,15 @@ export async function customerAnswer(
       monthLabel(texts, value, language ?? "km"),
     );
 
+  const chosen = tapped === null ? undefined : LANGUAGE_OF[tapped];
   if (
     typed.startsWith("/start") ||
-    (language === null &&
-      tapped !== "button.khmer" &&
-      tapped !== "button.english")
+    (language === null && chosen === undefined)
   ) {
     return answer("welcome", "language");
   }
-  if (tapped === "button.khmer" || tapped === "button.english") {
-    language = tapped === "button.khmer" ? "km" : "en";
+  if (chosen !== undefined) {
+    language = chosen;
     return answer("menu", "menu", { language });
   }
   const step = fresh ? (saved?.step ?? "menu") : "menu";
@@ -374,6 +386,25 @@ export async function customerAnswer(
     return typed
       ? answer("contact_saved", "menu", { contact: true })
       : answer("contact_text_only", "contact");
+  }
+  // DL-279: with the Front desk AI on, a new customer's own words (not a button, a command, a
+  // FAQ number or a step of Send an inquiry) go to the office's AI. The relay says
+  // "Checking..." while the office collects questions, else that the office is closed; the
+  // office answers either way (a question under 12 hours old, when it opens).
+  if (
+    texts.ai === true &&
+    typed !== "" &&
+    tapped === null &&
+    !typed.startsWith("/") &&
+    !step.startsWith("ask.") &&
+    !(step === "faq" && FAQ_NUMBER.test(typed)) &&
+    texts.messages.ai_checking &&
+    texts.messages.ai_closed
+  ) {
+    const open = await officeAsksNow(env, now);
+    return answer(open ? "ai_checking" : "ai_closed", "menu", {
+      ask: { closed: !open },
+    });
   }
   if (tapped === "button.faq" || (step === "faq" && tapped === null && typed)) {
     if (texts.faq.length === 0) {

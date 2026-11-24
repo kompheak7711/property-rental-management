@@ -4,6 +4,7 @@ office sends the relay, and how the app saves what the relay answered without an
 
 from __future__ import annotations
 
+import string
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from property_rental.telegram_offline import (
 )
 from property_rental.telegram_staff_bot import handle_staff_form, handle_staff_update
 from property_rental.telegram_tenant_bot import handle_tenant_form, handle_tenant_update
+from property_rental.telegram_texts import TEXTS, text_fields
 from test_telegram_jobs import FakeRelay, FakeStore, _client
 from test_telegram_jobs import office_key as office_key
 
@@ -280,7 +282,7 @@ def test_the_customer_body_has_every_step_the_unit_types_the_faq_and_the_clock()
     texts = customer_offline_texts(TYPES, faq, CLOCK, RELAY)
     assert set(texts["messages"]) == set(CUSTOMER_MESSAGES)
     for name, languages in texts["messages"].items():
-        assert set(languages) == {"km", "en"}, name
+        assert set(languages) == {"km", "en", "zh", "ko"}, name
     # The choice keyboards get their choice rows from the relay, in front of the fixed rows.
     assert texts["messages"]["ask_type"]["en"]["choices"] is True
     assert "choices" not in texts["messages"]["ask_name"]["en"]
@@ -455,3 +457,60 @@ def test_a_staff_report_the_relay_alerted_is_saved_without_a_second_alert() -> N
     assert store.relay_alerted == [True, False, False]
     # The office still sends the report's number.
     assert [reply["text_code"] for reply in store.replies] == ["staff.report_urgent"] * 3
+
+
+def test_the_customer_body_speaks_four_languages_and_knows_whether_the_front_desk_ai_is_on(
+    tmp_path: Path, office_key: Any
+) -> None:
+    # DL-279: every Customer bot message the relay says has its own Chinese and Korean text,
+    # with the same fields and lines as the English; the language buttons are four.
+    texts = customer_offline_texts(TYPES, [], CLOCK, RELAY)
+    assert texts["ai"] is False
+    for name, (code, _) in CUSTOMER_MESSAGES.items():
+        english = TEXTS[code]["en"]
+        for language in ("zh", "ko"):
+            said = TEXTS[code][language]
+            assert said != english or code == "customer.welcome", (name, language)
+            assert text_fields(code) == {
+                field for _, field, _, _ in string.Formatter().parse(said) if field
+            }, (name, language)
+            assert said.count("\n") == english.count("\n") or code == "customer.welcome"
+            assert texts["messages"][name][language]["text"] == said
+    assert texts["messages"]["ai_checking"]["zh"] == {"text": "正在查询..."}
+    assert texts["messages"]["ai_closed"]["ko"]["text"].startswith("지금은")
+    welcome = texts["messages"]["welcome"]["km"]["markup"]["keyboard"]
+    assert welcome == [
+        [{"text": "ភាសាខ្មែរ"}, {"text": "English"}],
+        [{"text": "中文"}, {"text": "한국어"}],
+    ]
+    assert texts["buttons"]["button.chinese"] == ["中文"]
+    assert texts["buttons"]["button.back_menu"] == sorted(
+        ["ត្រឡប់ទៅម៉ឺនុយ", "Back to menu", "返回菜单", "메뉴로 돌아가기"]
+    )
+    assert texts["words"]["customer.no_day"]["ko"] == "아직 선택하지 않음"
+    # The Owner turns the Front desk AI on: only the Customer bot's body goes again.
+    relay, store = FakeRelay(office_key), FakeStore()
+    store.offline_data = DATA
+    kwargs: dict[str, Any] = {
+        "client": _client(relay),
+        "store": store,
+        "relay_host": RELAY,
+        "link_key_file": None,
+        "status_directory": tmp_path,
+    }
+    assert push_offline(**kwargs) is True
+    store.front_desk = True
+    assert push_offline(**kwargs) is True
+    assert [path for path, _ in relay.pushed[3:]] == ["/office/offline/customer"]
+    assert relay.pushed[-1][1]["texts"]["ai"] is True
+
+
+def test_a_question_the_relay_passed_to_the_front_desk_ai_is_saved_without_another_answer() -> None:
+    store = FakeStore()
+    store.languages[CUSTOMER] = "zh"
+    relay = {"answered": True, "step": "menu", "ask": {"closed": False}}
+    assert customer_said(store, relay, "有一室的房间吗") == []
+    assert store.contacts == [] and store.languages[CUSTOMER] == "zh"
+    # Chinese and Korean taps the relay answered are kept as the person's language.
+    customer_said(store, {"answered": True, "step": "menu", "language": "ko"}, "한국어")
+    assert store.languages[CUSTOMER] == "ko"

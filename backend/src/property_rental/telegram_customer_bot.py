@@ -1,12 +1,12 @@
 """The Customer bot conversation (bots step 3a, DL-171).
 
-Owner-approved CRM mock-up (customer bot view) and the owner's rules of 28 Oct to 2 Nov 2026:
-Start greets the person and asks for Khmer or English, then shows Send an inquiry, FAQ and
-Contact office. Send an inquiry asks, one step at a time: how to contact them, their own phone
-(Telegram's share button, skipped when they shared it before), the email when they chose Email,
-their name, the Unit Type, the visit day (2 to 30 days ahead, Monday to Saturday, or Skip) and
-Morning or Afternoon, the move-in month (or Later) and a note they may skip. The bot then shows
-the request to check, and "Send an inquiry" saves it as a Visit request (migration
+Owner-approved CRM mock-up (customer bot view) and the owner's rules of 28 Oct to 2 Nov 2026: Start
+greets the person and asks for Khmer or English (DL-279: or Chinese or Korean), then shows Send an
+inquiry, FAQ and Contact office. Send an inquiry asks, one step at a time: how to contact them,
+their own phone (Telegram's share button, skipped when they shared it before), the email when they
+chose Email, their name, the Unit Type, the visit day (2 to 30 days ahead, Monday to Saturday, or
+Skip) and Morning or Afternoon, the move-in month (or Later) and a note they may skip. The bot then
+shows the request to check, and "Send an inquiry" saves it as a Visit request (migration
 20270525_287); the bot answers with its number. The bot never says which Units are free.
 
 FAQ shows the questions the Owner approved for the Customer bot. Contact office asks for the
@@ -40,6 +40,12 @@ from property_rental.telegram_tenant_bot import (
 from property_rental.telegram_texts import button_tapped, render
 
 BOT: Final = "CUSTOMER"
+# DL-279 (Front desk AI): the Customer bot speaks Khmer, English, Chinese and Korean.
+CUSTOMER_LANGUAGE_BUTTONS: Final = {
+    **LANGUAGE_BUTTONS,
+    "button.chinese": "zh",
+    "button.korean": "ko",
+}
 # The chat steps this bot saves (telegram_chat_steps.step).
 CUSTOMER_STEPS: Final = frozenset(
     {
@@ -159,11 +165,11 @@ def handle_customer_update(
             reply_to=saved.get("inbound_id"),
         )
 
-    if typed.startswith("/start") or (language is None and tapped not in LANGUAGE_BUTTONS):
-        reply("language", _say("customer.welcome", "tenant.language"))
+    if typed.startswith("/start") or (language is None and tapped not in CUSTOMER_LANGUAGE_BUTTONS):
+        reply("language", _say("customer.welcome", "customer.language"))
         return
-    if tapped in LANGUAGE_BUTTONS:
-        chosen = LANGUAGE_BUTTONS[tapped]
+    if tapped in CUSTOMER_LANGUAGE_BUTTONS:
+        chosen = CUSTOMER_LANGUAGE_BUTTONS[tapped]
         store.choose_language(BOT, user, chosen)
         reply("menu", _say("customer.menu", "customer.menu"), chosen=chosen)
         return
@@ -232,7 +238,7 @@ def _after_relay(
     """Save what the relay answered while the office was away (DL-213). Only a sent inquiry gets
     an answer, with the request's number."""
     chosen = relay.get("language")
-    if chosen in LANGUAGE_BUTTONS.values():
+    if chosen in CUSTOMER_LANGUAGE_BUTTONS.values():
         store.choose_language(BOT, user, str(chosen))
     language = str(chosen or store.bot_state(BOT, user).get("language") or "km")
     inbound = saved.get("inbound_id")

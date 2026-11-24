@@ -75305,6 +75305,46 @@
       "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
       "status": "implemented",
       "notes": "Staff cannot call the questions; all 8 functions are read-only and only the 4 questions are callable by the app."
+    },
+    {
+      "test_id": "test_a_chinese_or_korean_speaker_gets_the_bot_in_their_language_and_the_faq_in_english",
+      "upstream_ids": [
+        "DL-279"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_customer_bot.py",
+      "status": "implemented",
+      "notes": "The Customer bot offers 4 languages; Chinese and Korean speakers get their own menu and buttons, the FAQ in English, and English where a text has no Chinese or Korean."
+    },
+    {
+      "test_id": "test_the_customer_body_speaks_four_languages_and_knows_whether_the_front_desk_ai_is_on",
+      "upstream_ids": [
+        "DL-279"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "Every Customer bot message the relay says has Chinese and Korean with the same fields and lines as English; turning the Front desk AI on sends only the Customer body again."
+    },
+    {
+      "test_id": "test_a_question_the_relay_passed_to_the_front_desk_ai_is_saved_without_another_answer",
+      "upstream_ids": [
+        "DL-279"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "A question the relay passed to the Front desk AI gets no second answer from the office, and a Korean tap the relay answered is kept."
+    },
+    {
+      "test_id": "test_the_front_desk_ais_questions_come_every_run_while_only_it_is_on",
+      "upstream_ids": [
+        "DL-279"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "The quick lane collects questions while only the Front desk AI is on."
     }
   ]
 }

@@ -549,3 +549,88 @@ test("staff forms at night: 'received' at once, and an urgent report reaches the
   );
   assert.equal((await sealedItems(env)).at(-1).relay.answered, true);
 });
+
+test("DL-279: Chinese and Korean, and with the Front desk AI on a typed question says Checking... and goes to the fast lane", async () => {
+  const env = await setUp();
+  const four = (text: string) => ({
+    ...said(text),
+    zh: { text: `zh ${text}` },
+    ko: { text: `ko ${text}` },
+  });
+  const aiTexts: CustomerTexts = {
+    ...CUSTOMER_TEXTS,
+    ai: true,
+    messages: {
+      ...CUSTOMER_TEXTS.messages,
+      menu: four("menu"),
+      faq_list: four("questions"),
+      ai_checking: four("Checking..."),
+      ai_closed: four("office closed"),
+    },
+    buttons: {
+      ...CUSTOMER_TEXTS.buttons,
+      "button.chinese": ["中文"],
+      "button.korean": ["한국어"],
+      "button.faq": ["FAQ", "常见问题"],
+    },
+  };
+  await handle(
+    await officeRequest("PUT", "/office/offline/customer", NOW - 900, {
+      texts: aiTexts,
+      links: {},
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const say = (fields: Record<string, unknown>, at = NOW) =>
+    sendUpdate(env, "customer", message(CUSTOMER, fields), fetcher, at);
+  const pull = async (query: string, at: number) => {
+    const answer = await handle(
+      await officeRequest("GET", `/office/items?${query}`, at),
+      env,
+      () => at,
+    );
+    return (await answer.json()) as { items: { id: string }[] };
+  };
+  await say({ text: "中文" });
+  assert.equal(sent.at(-1)?.text, "zh menu");
+  // The office has not collected questions yet: the office is closed.
+  await say({ text: "有一室的房间吗" });
+  assert.equal(sent.at(-1)?.text, "zh office closed");
+  // The office collects questions (every 10 seconds): the next one hears Checking...
+  await pull("limit=50&bot=ask", NOW);
+  await say({ text: "多少钱" }, NOW + 50);
+  assert.equal(sent.at(-1)?.text, "zh Checking...");
+  // A button, a command, a FAQ number and Send an inquiry are not questions for the AI.
+  await say({ text: "常见问题" }, NOW + 51);
+  assert.equal(sent.at(-1)?.text, "zh questions");
+  await say({ text: "1" }, NOW + 52);
+  await say({ text: "/help" }, NOW + 53);
+  await say({ text: "Send an inquiry" }, NOW + 54);
+  await say({ text: "my own words" }, NOW + 55);
+  assert.equal(sent.at(-1)?.text, "km how?");
+  // Korean is kept too.
+  await say({ text: "한국어" }, NOW + 56);
+  assert.equal(sent.at(-1)?.text, "ko menu");
+  const items = await sealedItems(env);
+  assert.deepEqual(
+    items.map((item) => item.relay.ask ?? null),
+    [
+      null,
+      { closed: true },
+      { closed: false },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ],
+  );
+  assert.equal(items[0].relay.language, "zh");
+  assert.equal(items.at(-1).relay.language, "ko");
+  // The fast lane hands over only the AI's questions.
+  const asks = await pull("limit=50&bot=ask", NOW + 60);
+  assert.equal(asks.items.length, 2);
+});

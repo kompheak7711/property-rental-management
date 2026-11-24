@@ -3,7 +3,7 @@ and Contact office."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from property_rental.telegram_customer_bot import CUSTOMER_STEPS, handle_customer_update
 from property_rental.telegram_texts import keyboard_markup, render
@@ -44,8 +44,8 @@ def english_store() -> FakeStore:
 
 def test_start_asks_for_the_language_then_shows_the_three_choices() -> None:
     store = FakeStore()
-    assert codes(say(store, "/start")) == [("customer.welcome", "tenant.language")]
-    assert codes(say(store, "hello")) == [("customer.welcome", "tenant.language")]
+    assert codes(say(store, "/start")) == [("customer.welcome", "customer.language")]
+    assert codes(say(store, "hello")) == [("customer.welcome", "customer.language")]
     answer = say(store, "ភាសាខ្មែរ")
     assert codes(answer) == [("customer.menu", "customer.menu")]
     assert answer[0]["language"] == "km" and answer[0]["bot"] == "CUSTOMER"
@@ -272,3 +272,32 @@ def test_each_answer_names_the_message_it_answers_so_the_outbox_keeps_it_once() 
     store = FakeStore()
     say(store, "/start")
     assert store.reply_to == ["in-9"]
+
+
+def test_a_chinese_or_korean_speaker_gets_the_bot_in_their_language_and_the_faq_in_english() -> (
+    None
+):
+    # DL-279 (owner 24 Nov 2026): Khmer, English, Chinese and Korean.
+    store = FakeStore()
+    welcome = keyboard_markup("customer.language", "km")
+    assert welcome is not None
+    assert cast(list[Any], welcome["keyboard"])[1] == [{"text": "中文"}, {"text": "한국어"}]
+    say(store, "/start")
+    answer = say(store, "中文")
+    assert codes(answer) == [("customer.menu", "customer.menu")]
+    assert answer[0]["language"] == "zh" and store.languages[USER] == "zh"
+    assert render("customer.menu", "zh", {}) == "今天有什么可以帮您？"  # noqa: RUF001
+    menu = keyboard_markup("customer.menu", "zh")
+    assert menu is not None
+    assert cast(list[Any], menu["keyboard"])[0] == [{"text": "发送咨询"}]
+    # A Chinese button is understood; the FAQ the Owner approved shows its English.
+    store.faq = [{"number": 1, "question_en": "Pets?", "question_km": "សត្វ?", "answer_en": "No"}]
+    faq = say(store, "常见问题")
+    assert faq[0]["text_code"] == "tenant.faq_list"
+    assert faq[0]["details"]["choices"] == ["1. Pets?"]
+    korean = say(store, "한국어")
+    assert korean[0]["language"] == "ko"
+    # A text the Customer bot never says in Korean shows English, not Khmer.
+    assert render("tenant.hello", "ko", {"unit": "305"}) == render(
+        "tenant.hello", "en", {"unit": "305"}
+    )

@@ -108,7 +108,7 @@ RELAY_FIELDS: Final = frozenset({"unit", "tries_left", "question", "answer", "nu
 # them. A message whose keyboard starts with choices (FAQ questions, Unit Types, days, months)
 # carries "choices": true; the relay puts those buttons above the fixed rows.
 CUSTOMER_MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
-    "welcome": ("customer.welcome", "tenant.language"),
+    "welcome": ("customer.welcome", "customer.language"),
     "menu": ("customer.menu", "customer.menu"),
     "contact_phone": ("customer.contact_phone", "customer.share_phone"),
     "contact_ask": ("customer.contact_ask", "tenant.back"),
@@ -132,6 +132,9 @@ CUSTOMER_MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
     "ask_note": ("customer.ask_note", "customer.skip"),
     "check": ("customer.check", "customer.send"),
     "received": ("customer.inquiry_offline", "customer.menu"),
+    # DL-279: a new customer's own words while the Front desk AI is on.
+    "ai_checking": ("customer.ai_checking", None),
+    "ai_closed": ("customer.ai_closed", None),
 }
 CUSTOMER_FIELDS: Final = frozenset(
     {"question", "answer", "name", "phone", "contact", "type", "visit", "move", "note"}
@@ -139,6 +142,8 @@ CUSTOMER_FIELDS: Final = frozenset(
 CUSTOMER_BUTTONS: Final = (
     "button.khmer",
     "button.english",
+    "button.chinese",
+    "button.korean",
     "button.back_menu",
     "button.contact",
     "button.faq",
@@ -189,6 +194,8 @@ BUTTONS: Final = (
 )
 STAFF_ALERT: Final = "staff.urgent_offline"
 LANGUAGES: Final = ("km", "en")
+# DL-279: the Customer bot's messages and words also come in Chinese and Korean.
+CUSTOMER_LANGUAGES: Final = ("km", "en", "zh", "ko")
 
 
 class LinkKeyError(ValueError):
@@ -212,17 +219,21 @@ def link_code(key: str, phone: str, unit_key: str, name_form: str) -> str:
 
 
 def _messages(
-    table: dict[str, tuple[str, str | None]], fields: frozenset[str], relay_host: str
+    table: dict[str, tuple[str, str | None]],
+    fields: frozenset[str],
+    relay_host: str,
+    languages: tuple[str, ...] = LANGUAGES,
 ) -> dict[str, dict[str, dict[str, Any]]]:
-    """Each message's text and keyboard in both languages, as the office would send them."""
+    """Each message's text and keyboard in each language, as the office would send them."""
     messages: dict[str, dict[str, dict[str, Any]]] = {}
     for name, (code, keyboard) in table.items():
         extra = text_fields(code) - fields
         if extra:
             raise KeyError(f"{code} needs {sorted(extra)}")
         messages[name] = {}
-        for language in LANGUAGES:
-            said: dict[str, Any] = {"text": TEXTS[code][language]}
+        for language in languages:
+            # A text with no Chinese or Korean shows English (DL-279).
+            said: dict[str, Any] = {"text": TEXTS[code].get(language) or TEXTS[code]["en"]}
             choices = keyboard in CHOICE_KEYBOARDS
             markup = keyboard_markup(
                 keyboard, language, relay_host, {"choices": []} if choices else None
@@ -281,13 +292,18 @@ def customer_offline_texts(
     faq: list[dict[str, Any]],
     clock: dict[str, Any],
     relay_host: str,
+    ai: bool = False,
 ) -> dict[str, Any]:
-    """The Customer bot's body (DL-213): texts, buttons, words, Unit Types, FAQ and the clock."""
+    """The Customer bot's body (DL-213): texts, buttons, words, Unit Types, FAQ and the clock,
+    in Khmer, English, Chinese and Korean (DL-279), and whether the Front desk AI is on."""
     offset = clock.get("utc_offset_minutes")
     return {
-        "messages": _messages(CUSTOMER_MESSAGES, CUSTOMER_FIELDS, relay_host),
+        "messages": _messages(CUSTOMER_MESSAGES, CUSTOMER_FIELDS, relay_host, CUSTOMER_LANGUAGES),
         "buttons": {code: sorted(set(TEXTS[code].values())) for code in CUSTOMER_BUTTONS},
-        "words": {code: {lang: TEXTS[code][lang] for lang in LANGUAGES} for code in CUSTOMER_WORDS},
+        "words": {
+            code: {lang: TEXTS[code].get(lang) or TEXTS[code]["en"] for lang in CUSTOMER_LANGUAGES}
+            for code in CUSTOMER_WORDS
+        },
         "unit_types": [
             {
                 "code": str(item.get("code") or ""),
@@ -313,6 +329,7 @@ def customer_offline_texts(
             "max_choices": MAX_CHOICES,
             "max_choice_chars": MAX_CHOICE_CHARACTERS,
         },
+        "ai": ai,
     }
 
 
@@ -424,6 +441,7 @@ def push_offline(
         store.faq_for_bot("CUSTOMER"),
         store.offline_clock(),
         relay_host,
+        ai=store.front_desk_ai_on(),
     )
     sent = _send_when_changed(client, "CUSTOMER", customer, {}, status_directory, log) or sent
     staff = staff_offline_texts(data, relay_host)

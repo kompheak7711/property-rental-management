@@ -546,8 +546,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     config.status_directory,
                 ),
             )
-        # The Tenant helper's questions (DL-273): on every run (every 10 seconds) while it is on.
-        if "TENANT" in bots.bot_token_files:
+        # The Tenant helper's and the Front desk AI's questions (DL-273, DL-279): on every run
+        # (every 10 seconds) while either is on.
+        if "TENANT" in bots.bot_token_files or "CUSTOMER" in bots.bot_token_files:
             run_asks(
                 client=client,
                 key=key,
@@ -628,11 +629,12 @@ def run_asks(
     hr_files_directory: Path | None = None,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> PullResult | None:
-    """Collect the Tenant helper's questions while the Owner has it on (DL-273). Collecting tells
-    the relay the office is open, so it says "Checking..." and not that the office is closed. A
-    failure here is logged and tried again in 10 seconds; it never stops the other work."""
+    """Collect the Tenant helper's and the Front desk AI's questions while the Owner has either
+    on (DL-273, DL-279). Collecting tells the relay the office is open, so it says "Checking..."
+    and not that the office is closed. A failure here is logged and tried again in 10 seconds; it
+    never stops the other work."""
     try:
-        if not store.tenant_helper_on():
+        if not (store.tenant_helper_on() or store.front_desk_ai_on()):
             return None
         result = run_pull(
             client=client,

@@ -117,6 +117,8 @@ class TelegramStore(Protocol):
 
     def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]: ...
 
+    def front_desk_ai_on(self) -> bool: ...
+
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
     def visit_request_add(
@@ -568,6 +570,11 @@ class PostgresTelegramStore:
         )
         assert isinstance(result, dict)
         return result
+
+    def front_desk_ai_on(self) -> bool:
+        """The Owner turned the Front desk AI on (DL-278, DL-279)."""
+        result = self._one("SELECT app.front_desk_ai_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         result = self._one(
