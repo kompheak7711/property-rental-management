@@ -3526,7 +3526,7 @@ describe("New Lease and Renew", () => {
     show(api({ terminate }));
     // UI v81 pilot: "Manager only" is text beside the button, never inside it.
     const button = await screen.findByRole("button", {
-      name: "Terminate Lease",
+      name: "Terminate",
     });
     expect(button).not.toHaveTextContent("Manager");
     expect(screen.getByText("Manager only")).toBeInTheDocument();

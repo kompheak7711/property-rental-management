@@ -295,7 +295,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   needscheck: ["Needs check", "ត្រូវពិនិត្យ"],
   chart: ["Chart of accounts", "តារាងគណនី"],
   statements: ["Financial statements", "របាយការណ៍ហិរញ្ញវត្ថុ"],
-  budget: ["Budget", "ថវិកា"],
+  // Owner 23/11/2026: Khmer "គម្រោងថវិកា" (budget plan).
+  budget: ["Budget", "គម្រោងថវិកា"],
   fassets: ["Fixed assets", "ទ្រព្យសកម្មរយៈពេលវែង"],
   bankcash: ["Bank and cash", "ធនាគារ និងសាច់ប្រាក់"],
   lclose: ["Month-end close", "ការបិទចុងខែ"],

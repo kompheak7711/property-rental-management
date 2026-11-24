@@ -85,12 +85,7 @@ import {
   leaseNo,
 } from "./leasesData";
 import { hasLeaseText, lt } from "./text";
-import {
-  DetailLayout,
-  FactList,
-  PageHeader,
-  RightNote,
-} from "../shell/layouts";
+import { DetailLayout, FactList, PageHeader, WithNote } from "../shell/layouts";
 import type { CustomerLedgerApi } from "../customerLedgerClient";
 import type { reportsApi } from "../reportsClient";
 import { LeaseCustomerCard } from "./LeaseCustomerCard";
@@ -736,10 +731,12 @@ export function LeaseDetail({
                 {lt(language, "renew")}
               </a>
             )}
+            {/* Owner 23/11/2026 (phone button fixes): the note stays with its button, and
+                Terminate is red like every other destructive button. */}
             {mayTerminate && (
-              <>
+              <WithNote note={lt(language, "mgr_only")}>
                 <button
-                  className="ui-btn"
+                  className="ui-btn danger"
                   onClick={() => {
                     setDraft(terminateDraft(null));
                     open("terminate");
@@ -749,8 +746,7 @@ export function LeaseDetail({
                   <Icon name="x" />
                   {lt(language, "terminate")}
                 </button>
-                <RightNote>{lt(language, "mgr_only")}</RightNote>
-              </>
+              </WithNote>
             )}
             {/* A renewal continues the earlier Lease's Occupancies, and a move-in is recorded
                 from the Start Date, so neither shows the button. */}

@@ -1699,9 +1699,12 @@ function StatementsTab({
             </span>
           )}
         </PageHead>
+        {/* Owner 23/11/2026 (phone button fixes, item 3): on a phone the 8 report choices are
+            one native list, "Report"; above 640 px the buttons stay. Both set the same report
+            and the same address. */}
         <div
           aria-label={lt(language, "r_title")}
-          className="ui-seg"
+          className="ui-seg ui-nophone"
           role="group"
         >
           {STATEMENTS.map((statement) => (
@@ -1720,6 +1723,29 @@ function StatementsTab({
           ))}
         </div>
         <div className="ui-qa">
+          <div className="ui-field ui-phoneonly">
+            <label htmlFor="st-report">{lt(language, "b_report")}</label>
+            <select
+              className="ui-sel"
+              id="st-report"
+              onChange={(event) => {
+                const next = STATEMENTS.find(
+                  (statement) => statement === event.target.value,
+                );
+                if (next === undefined) return;
+                setNotice(null);
+                setFailure(null);
+                setChosen(next);
+              }}
+              value={chosen}
+            >
+              {STATEMENTS.map((statement) => (
+                <option key={statement} value={statement}>
+                  {statementTitle(language, statement)}
+                </option>
+              ))}
+            </select>
+          </div>
           {"month" in values && (
             <div className="ui-field">
               <label htmlFor="st-month">{lt(language, "month")}</label>

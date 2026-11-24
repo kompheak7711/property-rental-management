@@ -804,5 +804,23 @@ describe("Financial statements", () => {
         .getByRole("button", { name: "Budget vs actual" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+
+    // Owner 23/11/2026 (phone button fixes, item 3): on a phone the same choice is one list,
+    // "Report", which follows the address and keeps it in the same way.
+    const list = screen.getByRole("combobox", { name: "Report" });
+    expect(list).toHaveValue("budget");
+    expect(list.closest(".ui-phoneonly")).not.toBeNull();
+    expect(
+      screen.getByRole("group", { name: "Financial statements" }),
+    ).toHaveClass("ui-nophone");
+    fireEvent.change(list, { target: { value: "cash-flow" } });
+    expect(window.location.hash).toBe("#/statements?show=cash-flow");
+    expect(
+      screen
+        .getByRole("button", { name: "Cash flow" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.change(list, { target: { value: "profit-and-loss" } });
+    expect(window.location.hash).toBe("#/statements");
   });
 });

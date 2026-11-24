@@ -541,7 +541,7 @@ export function ReceiptPage({
               api.reversePayment !== undefined &&
               receipt.status === "RECEIVED" && (
                 <button
-                  className="ui-btn"
+                  className="ui-btn danger"
                   onClick={() => {
                     setReversing(true);
                   }}
