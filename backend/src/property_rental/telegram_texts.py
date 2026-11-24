@@ -667,6 +667,16 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "answer you then."
         ),
     },
+    "tenant.helper_passed_monday": {
+        "km": (
+            "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅការិយាល័យរបស់យើងហើយ។ ការិយាល័យបើកនៅថ្ងៃច័ន្ទ ម៉ោង {opens}។ "
+            "យើងនឹងឆ្លើយលោកអ្នកនៅពេលនោះ។"
+        ),
+        "en": (
+            "I have passed your message to our office. Our office opens on Monday at "
+            "{opens}. We will answer you then."
+        ),
+    },
     "tenant.helper_limit": {
         "km": "លោកអ្នកបានសួរសំណួរច្រើនហើយថ្ងៃនេះ។ សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
         "en": (

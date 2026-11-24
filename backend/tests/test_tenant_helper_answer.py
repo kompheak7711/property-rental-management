@@ -225,6 +225,16 @@ def test_the_ai_hands_a_money_dispute_to_the_office_with_office_hours_wording() 
         "We will answer you then."
     )
     assert helper.office_open(datetime(2026, 11, 24, 5, 0, tzinfo=UTC)) == (False, "13:00")
+    # Sunday is closed (owner, 24 Nov 2026): Saturday evening and Sunday point to Monday.
+    saturday_evening = datetime(2026, 11, 28, 11, 0, tzinfo=UTC)  # 18:00 in Cambodia
+    sunday_noon = datetime(2026, 11, 29, 3, 0, tzinfo=UTC)  # 10:00 in Cambodia
+    monday_early = datetime(2026, 11, 29, 23, 0, tzinfo=UTC)  # Monday 06:00 in Cambodia
+    assert helper.office_open(sunday_noon) == (False, "07:00")
+    assert helper.passed_message(saturday_evening)["text_code"] == "tenant.helper_passed_monday"
+    assert helper.passed_message(sunday_noon)["details"] == {"opens": "07:00"}
+    assert helper.passed_message(sunday_noon)["text_code"] == "tenant.helper_passed_monday"
+    assert helper.passed_message(monday_early)["text_code"] == "tenant.helper_passed_later"
+    assert helper.office_open(datetime(2026, 11, 28, 2, 0, tzinfo=UTC)) == (True, "")
 
 
 def test_ended_lease_old_question_and_ai_failures_go_to_the_office_without_a_silent_drop() -> None:
