@@ -74530,16 +74530,6 @@
       "notes": "The Tenant helper questions need telegram.operate; the app may call them, the inner helpers are not callable."
     },
     {
-      "test_id": "DL-273: with the Tenant helper on, a typed question says Checking... and waits for the fast lane",
-      "upstream_ids": [
-        "DL-273"
-      ],
-      "test_level": "unit",
-      "test_path": "relay/test/offline.test.ts",
-      "status": "implemented",
-      "notes": "With the helper on, a linked person's own words get Checking... while the office collects questions, the office-closed text after 2 minutes without it, and the menu when off; only questions come on the ask lane and are removed on confirm."
-    },
-    {
       "test_id": "test_the_relay_knows_whether_the_tenant_helper_is_on",
       "upstream_ids": [
         "DL-273"
