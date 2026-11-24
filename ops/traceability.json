@@ -76017,6 +76017,138 @@
       "notes": "Front desk AI step 6: Visit requests marks a request the Front desk AI filled, with the short-stay dates, guests, price shown and call note."
     },
     {
+      "test_id": "test_accountant_ai_migrations_follow_465_and_are_forward_only",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "Migrations 20270910_467 and 20270911_468 follow 465 in order, 468 is the single head, both are forward-only."
+    },
+    {
+      "test_id": "test_the_two_rights_are_in_the_catalog_under_administration_and_ledger",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "accountant_ai.manage (ACCOUNTANT_AI, Administration) and accountant_ai.books_check (GL_BOOKS_CHECK, Ledger) are bundle rights in the catalog."
+    },
+    {
+      "test_id": "test_the_owner_role_gets_both_rights_and_the_manager_role_neither",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "Upgrading adds both Accountant AI rights to the Owner bundle only, with one audit reason; a new Property's Manager bundle leaves both out."
+    },
+    {
+      "test_id": "test_the_settings_start_off_at_20_dollars_and_save_with_a_version",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "Accountant AI settings read off at $20.00 before the first save; saving needs the version and a reason, refuses out-of-range limits and is audited."
+    },
+    {
+      "test_id": "test_the_warning_rules_are_ledger_business_rules_in_range",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "EXPENSE_REPEAT_DAYS 3, EXPENSE_UNUSUAL_PCT 200% and EXPENSE_UNUSUAL_MIN $20.00 are Ledger Business rules; values outside the allowed range are refused."
+    },
+    {
+      "test_id": "test_a_bill_photo_is_uploaded_once_and_kept_with_the_expense_report",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "A bill photo upload is one JPEG (the same picture gives the same photo), joins its Expense report once, is seen by the sender and ledger readers only, and is never changed or deleted; audited ledger.bill.added."
+    },
+    {
+      "test_id": "test_no_bill_needs_a_reason_and_only_a_bill_form_takes_one",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "A bill needs a photo or a No bill reason (not both); only the sender's own photos and the record they just sent; a request before spending takes no bill."
+    },
+    {
+      "test_id": "test_a_repeated_bill_warns_and_needs_a_reason",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "The same supplier and amount within 3 days, or the same bill number, is a repeated bill: refused with REPEATED_BILL and the list until the sender gives a reason; void expenses and other amounts or suppliers do not repeat."
+    },
+    {
+      "test_id": "test_a_bill_never_repeats_its_own_request",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "The Owner's own Expense report and the bill brought back for a request never repeat their own request; an expense from a report shows the report's photos."
+    },
+    {
+      "test_id": "test_riel_bills_repeat_by_their_riel_amount",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "A riel bill repeats another riel bill of the same riel amount, not a dollar one."
+    },
+    {
+      "test_id": "test_photos_never_sent_with_a_form_go_after_30_days",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "Only photos never joined to a record are removed, after 30 days, by app.gl_purge_unlinked_bill_photos."
+    },
+    {
+      "test_id": "test_the_runtime_login_reads_bill_checks_but_never_the_pictures",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-015"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_bills_migration.py",
+      "status": "implemented",
+      "notes": "The app account may read bill checks and the settings but cannot read pictures, write the tables or run the internal repeat finder."
+    },
+    {
       "test_id": "TEST-FE-2476",
       "upstream_ids": [
         "DL-284"
