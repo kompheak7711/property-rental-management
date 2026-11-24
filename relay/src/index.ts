@@ -26,6 +26,7 @@ import {
   formAnswers,
   LINK_BLOCK_SECONDS,
   noteLanguage,
+  noteOfficeAsk,
   noteOfficePull,
   offlineTexts,
   send,
@@ -342,6 +343,12 @@ async function webhook(
     { ...plain, ...(relay ? { relay } : {}) },
     now,
   );
+  if (relay && "ask" in relay && relay.ask) {
+    // DL-273: the office collects the Tenant helper's questions every 10 seconds.
+    await env.DB.prepare("INSERT INTO asks (item_id) VALUES (?)")
+      .bind(itemId)
+      .run();
+  }
   for (const message of outgoing) {
     await send(env, message, fetcher);
   }
@@ -619,11 +626,15 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
   }
   const [what, which] = path;
   if (what === "items" && request.method === "GET") {
-    // The AI Manager bot's items alone (?bot=manager), collected every 10 seconds; the other
-    // bots' items without them, every 150 seconds (DL-219, DL-264).
-    const onlyManager =
-      new URL(request.url).searchParams.get("bot") === "manager";
-    if (!onlyManager) {
+    // The AI Manager bot's items alone (?bot=manager) and the Tenant helper's questions alone
+    // (?bot=ask), each collected every 10 seconds; every bot's items but the AI Manager's,
+    // every 150 seconds (DL-219, DL-264, DL-273).
+    const lane = new URL(request.url).searchParams.get("bot");
+    const onlyManager = lane === "manager";
+    const onlyAsks = lane === "ask";
+    if (onlyAsks) {
+      await noteOfficeAsk(env, now);
+    } else if (!onlyManager) {
       await noteOfficePull(env, now);
     }
     const limit = Math.max(
@@ -634,8 +645,11 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
       ),
     );
     const rows = await env.DB.prepare(
-      "SELECT id, bot, kind, received_at, sealed FROM items " +
-        `WHERE bot ${onlyManager ? "=" : "<>"} 'MANAGER' ORDER BY received_at, id LIMIT ?`,
+      "SELECT id, bot, kind, received_at, sealed FROM items WHERE " +
+        (onlyAsks
+          ? "id IN (SELECT item_id FROM asks)"
+          : `bot ${onlyManager ? "=" : "<>"} 'MANAGER'`) +
+        " ORDER BY received_at, id LIMIT ?",
     )
       .bind(limit)
       .all<{
@@ -854,6 +868,9 @@ async function removeItems(env: Env, ids: string[]): Promise<number> {
     ).bind(list),
     env.DB.prepare(
       "DELETE FROM items WHERE id IN (SELECT value FROM json_each(?))",
+    ).bind(list),
+    env.DB.prepare(
+      "DELETE FROM asks WHERE item_id IN (SELECT value FROM json_each(?))",
     ).bind(list),
   ]);
   return before?.n ?? 0;

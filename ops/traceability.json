@@ -74528,6 +74528,36 @@
       "test_path": "backend/tests/test_tenant_helper_read_migration.py",
       "status": "implemented",
       "notes": "The Tenant helper questions need telegram.operate; the app may call them, the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_the_relay_knows_whether_the_tenant_helper_is_on",
+      "upstream_ids": [
+        "DL-273"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "The Tenant bot's offline body carries the helper flag and both texts; turning the helper on sends only the Tenant body again."
+    },
+    {
+      "test_id": "test_a_question_the_relay_passed_to_the_tenant_helper_is_saved_without_another_answer",
+      "upstream_ids": [
+        "DL-273"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "A question the relay already answered with Checking... is saved without a second answer or a Contact office message."
+    },
+    {
+      "test_id": "test_the_tenant_helpers_questions_come_every_run_only_while_it_is_on",
+      "upstream_ids": [
+        "DL-273"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "The quick lane asks the relay for questions only while the helper is on, is not kept as a pull run, and logs a relay failure without stopping the run."
     }
   ]
 }

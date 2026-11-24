@@ -98,6 +98,9 @@ MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
     "my_none": ("tenant.my_none", "tenant.menu"),
     "report_sent": ("tenant.report_sent_offline", None),
     "report_sent_urgent": ("tenant.report_sent_offline_urgent", None),
+    # DL-273: a linked person's own words while the Tenant helper is on.
+    "helper_checking": ("tenant.helper_checking", None),
+    "helper_closed": ("tenant.helper_closed", None),
 }
 # The fields the relay fills in itself.
 RELAY_FIELDS: Final = frozenset({"unit", "tries_left", "question", "answer", "number", "list"})
@@ -238,9 +241,13 @@ def _alert(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def offline_texts(
-    data: dict[str, Any], relay_host: str, faq: list[dict[str, Any]] | None = None
+    data: dict[str, Any],
+    relay_host: str,
+    faq: list[dict[str, Any]] | None = None,
+    helper: bool = False,
 ) -> dict[str, Any]:
-    """The texts, buttons, types, places, alert list and FAQ (DL-219) the relay answers with."""
+    """The texts, buttons, types, places, alert list and FAQ (DL-219) the relay answers with,
+    and whether the Tenant helper (AI) is on (DL-273)."""
     return {
         "messages": _messages(MESSAGES, RELAY_FIELDS, relay_host),
         "buttons": {code: sorted(set(TEXTS[code].values())) for code in BUTTONS},
@@ -249,6 +256,7 @@ def offline_texts(
         "alert": _alert(data),
         "staff_urgent": TEXTS[STAFF_ALERT]["km"],
         "faq": _faq(faq or []),
+        "helper": helper,
     }
 
 
@@ -407,7 +415,9 @@ def push_offline(
             log(f"telegram_pull:offline_{error}")
     data = store.tenant_offline_data()
     links = offline_links(data, key, store.link_codes_offline())
-    texts = offline_texts(data, relay_host, store.faq_for_bot("TENANT"))
+    texts = offline_texts(
+        data, relay_host, store.faq_for_bot("TENANT"), helper=store.tenant_helper_on()
+    )
     sent = _send_when_changed(client, "TENANT", texts, links, status_directory, log)
     customer = customer_offline_texts(
         store.customer_choices(0).get("unit_types") or [],

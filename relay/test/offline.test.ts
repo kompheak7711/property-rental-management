@@ -663,3 +663,116 @@ test("a QR scan at night links at once, only once, and not after it stops workin
   });
   assert.deepEqual(items[1].relay.code, { outcome: "BAD" });
 });
+
+test("DL-273: with the Tenant helper on, a typed question says Checking... and waits for the fast lane", async () => {
+  const env = await setUp();
+  const helperTexts = {
+    ...TEXTS,
+    helper: true,
+    messages: {
+      ...TEXTS.messages,
+      helper_checking: said("Checking..."),
+      helper_closed: said("Our office is closed now."),
+    },
+  };
+  await handle(
+    await officeRequest("PUT", "/office/offline/tenant", NOW - 900, {
+      texts: helperTexts,
+      links: await links(),
+    }),
+    env,
+    () => NOW - 900,
+  );
+  await handle(
+    await officeRequest("PUT", "/office/access/tenant", NOW - 900, {
+      users: [
+        { id: TENANT, role: "TENANT", data: { unit: "305", places: [] } },
+      ],
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const pull = async (query: string, at: number) => {
+    const answer = await handle(
+      await officeRequest("GET", `/office/items?${query}`, at),
+      env,
+      () => at,
+    );
+    return (await answer.json()) as { items: { id: string }[] };
+  };
+  await sendUpdate(env, message(1, { text: "English" }), fetcher);
+  // The office has not collected questions yet: the office is closed.
+  await sendUpdate(env, message(2, { text: "How much do I owe?" }), fetcher);
+  assert.equal(sent.at(-1)?.text, "Our office is closed now.");
+  // The office collects questions (every 10 seconds): the next one hears Checking...
+  const first = await pull("limit=50&bot=ask", NOW);
+  assert.equal(first.items.length, 1);
+  await sendUpdate(
+    env,
+    message(3, { text: "When does my Lease end?" }),
+    fetcher,
+    NOW + 100,
+  );
+  assert.equal(sent.at(-1)?.text, "Checking...");
+  // A button and a command are not questions.
+  await sendUpdate(
+    env,
+    message(4, { text: "My requests" }),
+    fetcher,
+    NOW + 101,
+  );
+  await sendUpdate(env, message(5, { text: "/help" }), fetcher, NOW + 102);
+  assert.equal(sent.at(-1)?.text, "menu");
+  // Two minutes without the office: closed again.
+  await sendUpdate(
+    env,
+    message(6, { text: "Is the gym open?" }),
+    fetcher,
+    NOW + 121,
+  );
+  assert.equal(sent.at(-1)?.text, "Our office is closed now.");
+  const items = await sealedItems(env);
+  assert.deepEqual(
+    items.map((item) => item.relay.ask ?? null),
+    [null, { closed: true }, { closed: false }, null, null, { closed: true }],
+  );
+  // The fast lane hands over only the questions not yet confirmed; the regular lane gets all.
+  const asks = await pull("limit=50&bot=ask", NOW + 130);
+  assert.equal(asks.items.length, 3);
+  const all = await pull("limit=50", NOW + 130);
+  assert.equal(all.items.length, 6);
+  const confirm = await handle(
+    await officeRequest("POST", "/office/confirm", NOW + 131, {
+      ids: asks.items.map((item) => item.id),
+    }),
+    env,
+    () => NOW + 131,
+  );
+  assert.equal(confirm.status, 200);
+  assert.equal((await pull("limit=50&bot=ask", NOW + 132)).items.length, 0);
+  assert.equal(
+    (
+      env.DB.sqlite.prepare("SELECT count(*) AS n FROM asks").get() as {
+        n: number;
+      }
+    ).n,
+    0,
+  );
+  // With the helper off, a typed message gets the menu, as before.
+  await handle(
+    await officeRequest("PUT", "/office/offline/tenant", NOW + 140, {
+      texts: { ...helperTexts, helper: false },
+      links: await links(),
+    }),
+    env,
+    () => NOW + 140,
+  );
+  await sendUpdate(
+    env,
+    message(7, { text: "How much do I owe?" }),
+    fetcher,
+    NOW + 141,
+  );
+  assert.equal(sent.at(-1)?.text, "menu");
+});

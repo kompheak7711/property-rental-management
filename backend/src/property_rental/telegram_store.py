@@ -109,6 +109,8 @@ class TelegramStore(Protocol):
 
     def faq_for_bot(self, bot: str) -> list[dict[str, Any]]: ...
 
+    def tenant_helper_on(self) -> bool: ...
+
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
     def visit_request_add(
@@ -517,6 +519,11 @@ class PostgresTelegramStore:
         )
         assert isinstance(result, list)
         return [entry for entry in result if isinstance(entry, dict)]
+
+    def tenant_helper_on(self) -> bool:
+        """The Owner turned the Tenant helper (AI) on (DL-272, DL-273)."""
+        result = self._one("SELECT app.tenant_helper_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         result = self._one(

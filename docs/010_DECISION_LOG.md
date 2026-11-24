@@ -3741,6 +3741,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-210, DL-219, DL-261, DL-265, DL-270, DB-AI-005, DB-AI-006.
 - **Decision date:** 2026-11-24.
 
+## DL-273 — Tenant helper step 3: the relay passes a tenant's own words to the office's AI
+
+- **Type:** `OWNER DECISION` for the behaviour (AI staff thread, phase 5 plan agreed 24 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** While the Owner has the Tenant helper on, a linked person who types their own words in the Tenant bot (not a button, not a command such as /start) hears "Checking..." at once from the relay, and the office collects that question within 10 seconds. If the office has not collected questions for 2 minutes (the app on the office computer is closed), the relay says "Our office is closed now. We will answer you when the office opens." instead; the office still answers a question under 12 hours old when it opens (step 4). With the helper off, a typed message gets the menu, exactly as before (DL-219). Buttons, FAQ, My requests, Fixed or Not fixed, Contact office and the Problem report form are unchanged and use no AI.
+- **Built (step 3).** Relay: the office's Tenant bot body carries `helper` (on or off) and the two texts; the relay marks a question in a new D1 table `asks` (removed with its item), tells the office inside the sealed item (`relay.ask`, with `closed` when it said the office is closed), and hands the questions alone on `GET /office/items?bot=ask`, which also notes when the office last collected them. Office: the pull job collects that lane on every run (every 10 seconds) while the helper is on; these quick runs are not kept as pull runs; a failure is logged and tried again on the next run. The relay's schema needs `schema.sql` applied once (`npx wrangler d1 execute chetana-relay --remote --file schema.sql`) and the relay deployed again.
+- **Technical choices.** A separate D1 table rather than a new item kind or column: the office's handlers and the stored inbound kinds stay as they are, and `CREATE TABLE IF NOT EXISTS` lets the schema file run again safely. The regular 150-second pull still takes every item, so a question is never lost if the helper is turned off.
+- **Links:** DL-210, DL-219, DL-264, DL-272.
+- **Decision date:** 2026-11-24.
+
 ## DL-277 — Phone button fixes: "Manager only" with its button, red destructive buttons, phone menus, Home buttons side by side
 
 - **Type:** `OWNER DECISION` (owner, 23 Nov 2026, UI motion thread: the approved plan "Phone button fixes", with the answers "Yes. Fix the Lease details hint the same way", "Supplier bill Reverse payment and Move-out Void: make those red now", "show the More menu only when Print Invoice, Adjust and Void are all present", Khmer "More" = ច្រើនទៀត).

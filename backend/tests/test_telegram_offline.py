@@ -135,6 +135,40 @@ def test_the_offline_body_is_sent_once_and_again_only_when_it_changes(
         read_link_key(tmp_path / "missing.key")
 
 
+def test_the_relay_knows_whether_the_tenant_helper_is_on(tmp_path: Path, office_key: Any) -> None:
+    # DL-273: "Checking..." and "the office is closed" in both languages, and the on or off flag.
+    texts = offline_texts(DATA, RELAY)
+    assert texts["helper"] is False
+    assert texts["messages"]["helper_checking"]["en"] == {"text": "Checking..."}
+    assert texts["messages"]["helper_closed"]["km"]["text"]
+    relay, store = FakeRelay(office_key), FakeStore()
+    store.offline_data = DATA
+    kwargs: dict[str, Any] = {
+        "client": _client(relay),
+        "store": store,
+        "relay_host": RELAY,
+        "link_key_file": None,
+        "status_directory": tmp_path,
+    }
+    assert push_offline(**kwargs) is True
+    assert relay.pushed[0][1]["texts"]["helper"] is False
+    # The Owner turns it on: the Tenant bot's body goes again, the others do not.
+    store.helper = True
+    assert push_offline(**kwargs) is True
+    assert [path for path, _ in relay.pushed[3:]] == ["/office/offline/tenant"]
+    assert relay.pushed[-1][1]["texts"]["helper"] is True
+
+
+def test_a_question_the_relay_passed_to_the_tenant_helper_is_saved_without_another_answer() -> None:
+    store = FakeStore()
+    relay_said(
+        store,
+        {"answered": True, "step": "menu", "ask": {"closed": False}},
+        "How much do I owe?",
+    )
+    assert store.replies == [] and store.contacts == []
+
+
 def relay_said(
     store: FakeStore, relay: dict[str, Any], text: str | None = None, **extra: Any
 ) -> None:
