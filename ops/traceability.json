@@ -74528,6 +74528,149 @@
       "test_path": "backend/tests/test_tenant_helper_read_migration.py",
       "status": "implemented",
       "notes": "The Tenant helper questions need telegram.operate; the app may call them, the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_front_desk_ai_records_migration_is_the_single_head",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Front desk AI records migration 20270905_461 follows 20270829_456, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_front_desk_ai_settings_start_off_with_the_owner_defaults",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Front desk AI settings start off with the owner's defaults: $20.00 a month, 15 AI answers per person per day, 7 days of memory, chats kept 12 months."
+    },
+    {
+      "test_id": "test_front_desk_ai_settings_are_versioned_and_audited",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Front desk AI settings save with the expected version and a reason, audited as front_desk_ai.settings.updated; a stale page is refused."
+    },
+    {
+      "test_id": "test_front_desk_ai_settings_refuse_bad_values",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Front desk AI settings refuse a limit, daily answers, memory days or kept months out of range, an empty reason and an unknown Property."
+    },
+    {
+      "test_id": "test_front_desk_ai_messages_are_kept_once_and_never_changed",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "A Front desk AI message is saved once (a retry answers again, other text under the same id is refused) and can never be updated or deleted directly."
+    },
+    {
+      "test_id": "test_front_desk_ai_message_shape_is_checked",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Replies need a question of the same person, only a hand-over has a reason, a cost needs a model, and only Khmer, English, Chinese and Korean are allowed."
+    },
+    {
+      "test_id": "test_front_desk_ai_history_chat_month_cost_and_answers_today",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "History pages newest first with a language filter; the AI's memory is the person's last 7 days; month cost and the day's AI answers count only AI replies."
+    },
+    {
+      "test_id": "test_old_chats_are_deleted_whole_after_the_kept_months",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "The nightly purge deletes chats older than 12 months together with their replies, and the rows are protected again afterwards."
+    },
+    {
+      "test_id": "test_office_days_default_to_monday_to_saturday",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Office days default to Monday to Saturday, 07:00 to 11:00 and 13:00 to 17:00, shared by the Tenant helper and the Front desk AI."
+    },
+    {
+      "test_id": "test_office_days_are_versioned_audited_and_checked",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "Office days save with the expected version and a reason, audited as office_days.updated; bad weekdays or hours out of order are refused."
+    },
+    {
+      "test_id": "test_office_open_at_says_open_now_and_the_next_opening",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "office_open_at says if the office is open now and when it next opens: after lunch at 13:00, the next morning at 07:00, and Monday after a Saturday."
+    },
+    {
+      "test_id": "test_customer_bot_tables_and_functions_allow_chinese_and_korean",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "The Customer bot's Telegram tables and functions allow Chinese and Korean; the Tenant helper stays Khmer and English; the app can still call the functions."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_front_desk_ai_tables",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
+      "status": "implemented",
+      "notes": "The app reads the Front desk AI and office days tables but never writes them; only the functions do, and the public cannot call them."
     }
   ]
 }
