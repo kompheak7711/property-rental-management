@@ -147,12 +147,15 @@ class RelayClient:
 
     def pull(self, limit: int = 50, bot: str | None = None) -> RelayBatch:
         """What waits in the relay. Without `bot`, every bot's items but the AI Manager's; with
-        bot="MANAGER", the AI Manager bot's alone (DL-264)."""
+        bot="MANAGER", the AI Manager bot's alone (DL-264); with bot="ASK", the Tenant helper's
+        questions alone (DL-273)."""
         import base64
 
         query = f"limit={max(1, min(limit, 100))}"
         if bot == "MANAGER":
             query += "&bot=manager"
+        elif bot == "ASK":
+            query += "&bot=ask"
         elif bot is not None:
             raise RelayError("relay_bot_unknown")
         document = self._json("GET", f"/office/items?{query}")

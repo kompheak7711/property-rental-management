@@ -19,6 +19,9 @@ import type { BotCode, Env } from "./types.ts";
 export const CHAT_STEP_SECONDS = 30 * 60; // a link step left for 30 minutes starts again
 export const LINK_TRIES = 5; // owner rule (2 Nov 2026): 5 wrong tries = 24 hours blocked
 export const LINK_BLOCK_SECONDS = 24 * 60 * 60;
+// DL-273: the office collects the Tenant helper's questions every 10 seconds; not seen for 2
+// minutes means the app on the office computer is closed.
+export const ASK_SEEN_SECONDS = 120;
 // The Start of a QR scan (DL-214): 40 lower-case hex letters made by the office's database.
 const START_CODE = /^\/start\s+([0-9a-f]{40})$/;
 const CODE_CHARS = 32;
@@ -52,6 +55,8 @@ export interface OfflineTexts {
   staff_urgent: string;
   // DL-219: the FAQ the Owner approved for the Tenant bot.
   faq?: FaqEntry[];
+  // DL-273: the Tenant helper (AI) is on, so a linked person's own words go to the office's AI.
+  helper?: boolean;
 }
 
 export interface OfflineLinks {
@@ -77,6 +82,8 @@ export interface RelayFacts {
   code?: { outcome: "LINKED" | "BAD" };
   // DL-219: Fixed or Not fixed, and the report the relay named (null: nothing to check).
   check?: { fixed: boolean; number: string | null };
+  // DL-273: a question for the Tenant helper; closed when the relay said the office is closed.
+  ask?: { closed: boolean };
 }
 
 export interface Outgoing {
@@ -178,6 +185,23 @@ export async function noteOfficePull(env: Env, now: number): Promise<void> {
   )
     .bind(now)
     .run();
+}
+
+// The office collected the Tenant helper's questions (DL-273).
+export async function noteOfficeAsk(env: Env, now: number): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO office_seen (what, at) VALUES ('ask', ?) " +
+      "ON CONFLICT (what) DO UPDATE SET at = excluded.at",
+  )
+    .bind(now)
+    .run();
+}
+
+async function officeAsksNow(env: Env, now: number): Promise<boolean> {
+  const seen = await env.DB.prepare(
+    "SELECT at FROM office_seen WHERE what = 'ask'",
+  ).first<{ at: number }>();
+  return seen !== null && now - seen.at <= ASK_SEEN_SECONDS;
 }
 
 export async function offlineTexts(
@@ -536,6 +560,24 @@ export async function tenantAnswer(
           { unit: String(person.unit ?? ""), list: lines },
         )
       : answer("my_none", { step: "menu" });
+  }
+  // DL-273: with the Tenant helper on, a linked person's own words go to the office's AI. The
+  // relay says "Checking..." while the office collects questions, else that the office is
+  // closed; the office answers either way (a question under 12 hours old, when it opens).
+  if (
+    texts.helper === true &&
+    typed !== "" &&
+    tapped === null &&
+    !typed.startsWith("/") &&
+    texts.messages.helper_checking &&
+    texts.messages.helper_closed
+  ) {
+    const open = await officeAsksNow(env, now);
+    return answer(
+      open ? "helper_checking" : "helper_closed",
+      { step: "menu" },
+      { ask: { closed: !open } },
+    );
   }
   // Anything else a linked person types: the menu again, as the office answers.
   return answer("menu", { step: "menu" });

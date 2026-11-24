@@ -383,12 +383,17 @@ def run_pull(
     limit: int = 50,
     now: Callable[[], datetime] = utc_now,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
+    lane: str | None = None,
 ) -> PullResult:
+    """Collect, save and answer what waits in the relay. `lane` "ASK" collects only the Tenant
+    helper's questions (DL-273), every 10 seconds; those quick runs are not kept as pull runs."""
     started = now()
     result = PullResult()
     try:
-        batch = client.pull(limit)
+        batch = client.pull(limit, lane)
     except RelayError as error:
+        if lane is not None:
+            raise
         store.record_run(
             {
                 "started_at": format_time(started),
@@ -439,6 +444,10 @@ def run_pull(
     except RelayError as error:
         # The items are saved; the next pull gets them again and saves each once.
         error_code = error.code
+    if lane is not None:
+        if error_code:
+            raise RelayError(error_code)
+        return result
     store.record_run(
         {
             "started_at": format_time(started),
@@ -530,6 +539,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                     config.status_directory,
                 ),
             )
+        # The Tenant helper's questions (DL-273): on every run (every 10 seconds) while it is on.
+        if "TENANT" in bots.bot_token_files:
+            run_asks(
+                client=client,
+                key=key,
+                store=store,
+                media_directory=bots.media_directory,
+                hr_files_directory=hr_files,
+            )
         result = PullResult()
         if items_due(config.status_directory, started, args.items_every):
             result = run_pull(
@@ -582,6 +600,41 @@ def main(argv: Sequence[str] | None = None) -> int:
     status.update({"last_outcome": "ok", "last_success_at": format_time(utc_now())})
     _write(config.status_directory, status, store)
     return 0
+
+
+def run_asks(
+    *,
+    client: RelayClient,
+    key: Any,
+    store: TelegramStore,
+    media_directory: Path,
+    hr_files_directory: Path | None = None,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> PullResult | None:
+    """Collect the Tenant helper's questions while the Owner has it on (DL-273). Collecting tells
+    the relay the office is open, so it says "Checking..." and not that the office is closed. A
+    failure here is logged and tried again in 10 seconds; it never stops the other work."""
+    try:
+        if not store.tenant_helper_on():
+            return None
+        result = run_pull(
+            client=client,
+            key=key,
+            store=store,
+            media_directory=media_directory,
+            hr_files_directory=hr_files_directory,
+            log=log,
+            lane="ASK",
+        )
+    except RelayError as error:
+        log(f"tenant_helper_asks:failed:{error.code}")
+        return None
+    except psycopg.Error:
+        log("tenant_helper_asks:failed:database")
+        return None
+    if result.received:
+        log(f"tenant_helper_asks:received={result.received},saved={result.saved}")
+    return result
 
 
 def run_manager(
