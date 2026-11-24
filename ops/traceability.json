@@ -13810,99 +13810,6 @@
       "notes": "The local development server disables Uvicorn request-target access logging so Customer search terms in authorized query parameters are not copied into ordinary logs."
     },
     {
-      "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-013",
-        "DEPLOY-015"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "On the cloud server only PostgreSQL is published, and only on 127.0.0.1 for the backup jobs; nothing else has a port."
-    },
-    {
-      "test_id": "test_the_screens_and_the_api_sit_on_the_internal_network",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-013",
-        "DEPLOY-016"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "The screens, the API and the migration step are on an internal Docker network; only the API and Cloudflare Tunnel can go out."
-    },
-    {
-      "test_id": "test_secrets_come_from_root_only_host_folders_never_from_the_repository",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-019",
-        "SEC-073"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "Database passwords, the API's database addresses, the sign-in code key and the tunnel token come from root-only folders under /etc/prm, never from the repository."
-    },
-    {
-      "test_id": "test_images_are_pinned_to_a_version",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-001"
-      ],
-      "test_level": "operational",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "Every image of the cloud server is pinned to a version, never latest."
-    },
-    {
-      "test_id": "test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-014"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "Caddy trusts the visitor address only from Cloudflare's Cf-Connecting-Ip on the private tunnel network and replaces any X-Forwarded-For a visitor sends."
-    },
-    {
-      "test_id": "test_the_api_starts_with_the_one_app_address_and_production_settings",
-      "upstream_ids": [
-        "DL-275",
-        "SEC-073"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "The cloud API starts with production settings, the one browser address from PRM_DOMAIN and the protected key on a descriptor."
-    },
-    {
-      "test_id": "test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes",
-      "upstream_ids": [
-        "DL-275",
-        "DEPLOY-019",
-        "SEC-073"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
-      "status": "implemented",
-      "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
-    },
-    {
-      "test_id": "test_on_the_cloud_server_every_new_account_needs_its_sign_in_code",
-      "upstream_ids": [
-        "DL-276",
-        "SEC-013",
-        "SEC-014"
-      ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_access_admin_flow_migration.py",
-      "status": "implemented",
-      "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
-    },
-    {
       "test_id": "test_configuration_tables_are_history_safe_and_runtime_read_only",
       "upstream_ids": [
         "DB-SVC-001",
@@ -74906,6 +74813,99 @@
       "test_path": "backend/tests/test_tenant_helper_answer.py",
       "status": "implemented",
       "notes": "The AI sends a sent Invoice again; a number never sent to the person is refused."
+    },
+    {
+      "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "On the cloud server only PostgreSQL is published, and only on 127.0.0.1 for the backup jobs; nothing else has a port."
+    },
+    {
+      "test_id": "test_the_screens_and_the_api_sit_on_the_internal_network",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-016"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The screens, the API and the migration step are on an internal Docker network; only the API and Cloudflare Tunnel can go out."
+    },
+    {
+      "test_id": "test_secrets_come_from_root_only_host_folders_never_from_the_repository",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Database passwords, the API's database addresses, the sign-in code key and the tunnel token come from root-only folders under /etc/prm, never from the repository."
+    },
+    {
+      "test_id": "test_images_are_pinned_to_a_version",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-001"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Every image of the cloud server is pinned to a version, never latest."
+    },
+    {
+      "test_id": "test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Caddy trusts the visitor address only from Cloudflare's Cf-Connecting-Ip on the private tunnel network and replaces any X-Forwarded-For a visitor sends."
+    },
+    {
+      "test_id": "test_the_api_starts_with_the_one_app_address_and_production_settings",
+      "upstream_ids": [
+        "DL-275",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The cloud API starts with production settings, the one browser address from PRM_DOMAIN and the protected key on a descriptor."
+    },
+    {
+      "test_id": "test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
+    },
+    {
+      "test_id": "test_on_the_cloud_server_every_new_account_needs_its_sign_in_code",
+      "upstream_ids": [
+        "DL-276",
+        "SEC-013",
+        "SEC-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_access_admin_flow_migration.py",
+      "status": "implemented",
+      "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
     }
   ]
 }
