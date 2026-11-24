@@ -74694,7 +74694,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "Migration 20270831_458 follows 20270830_457, is the single head and cannot be undone."
+      "notes": "Migration 20270831_458 follows 20270830_457 and cannot be undone."
     },
     {
       "test_id": "test_the_ai_fills_a_report_once_and_a_safety_problem_is_always_urgent",
@@ -74813,6 +74813,278 @@
       "test_path": "backend/tests/test_tenant_helper_answer.py",
       "status": "implemented",
       "notes": "The AI sends a sent Invoice again; a number never sent to the person is refused."
+    },
+    {
+      "test_id": "test_tenant_helper_screens_migration_follows_458_and_is_forward_only",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_screens_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270901_459 follows 20270831_458, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_two_rights_are_in_the_catalog_and_shown_under_administration",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_screens_migration.py",
+      "status": "implemented",
+      "notes": "tenant_helper.manage and tenant_helper.history are bundle rights shown under Administration as Tenant helper (settings) and Tenant helper history."
+    },
+    {
+      "test_id": "test_the_owner_role_gets_both_rights_and_the_manager_role_the_history_only",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_screens_migration.py",
+      "status": "implemented",
+      "notes": "Upgrading gives the existing Owner bundle both rights and the Manager bundle the history right only, with an audit row."
+    },
+    {
+      "test_id": "test_the_history_shows_the_filled_report_and_the_hand_over_marks",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009",
+        "DB-AI-008",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_screens_migration.py",
+      "status": "implemented",
+      "notes": "The history gives a question's filled report (sent with its number, or not), a hand-over's summary and the Units filter; Contact office gives the From Tenant helper mark only on the passed message."
+    },
+    {
+      "test_id": "test_the_history_units_function_is_for_the_app_only",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_screens_migration.py",
+      "status": "implemented",
+      "notes": "Only the app account may call app.tenant_helper_history_units."
+    },
+    {
+      "test_id": "test_only_the_owner_right_reads_and_changes_the_settings",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-005"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_helper_api.py",
+      "status": "implemented",
+      "notes": "Tenant helper tab: without tenant_helper.manage, or for another Property, the read and change answer 403; with it the tab reads with its ETag and the month's cost."
+    },
+    {
+      "test_id": "test_saving_the_tenant_helper_needs_the_version_a_reason_and_good_values",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-005"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_helper_api.py",
+      "status": "implemented",
+      "notes": "Saving the Tenant helper tab needs If-Match, a reason and values in range; a stale version answers 412."
+    },
+    {
+      "test_id": "test_the_owner_and_the_manager_read_the_history_by_unit",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_helper_api.py",
+      "status": "implemented",
+      "notes": "Tenant helper history needs tenant_helper.history; it pages newest first with USD cost text, gives the Units and filters by Unit."
+    },
+    {
+      "test_id": "test_no_database_answers_503",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_helper_api.py",
+      "status": "implemented",
+      "notes": "Without a database the Tenant helper routes answer 503."
+    },
+    {
+      "test_id": "test_the_tenant_helper_cost_warns_at_80_percent_and_when_used_up",
+      "upstream_ids": [
+        "DL-274",
+        "DL-266"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The AI Manager bot warns the Owner once a month when the Tenant helper reaches 80% of its limit and once when it is used up; nothing while it is off."
+    },
+    {
+      "test_id": "TEST-FE-2406",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab shows the saved values, the month's cost and what Off means."
+    },
+    {
+      "test_id": "TEST-FE-2407",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab marks every wrong field at once, then saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2408",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab reads the newest settings when someone saved first."
+    },
+    {
+      "test_id": "TEST-FE-2409",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab says the person has no right when the server refuses."
+    },
+    {
+      "test_id": "TEST-FE-2410",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab shows Khmer words when the person picked Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2411",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history puts each reply beside its question with the Unit, tenant, marks and cost."
+    },
+    {
+      "test_id": "TEST-FE-2412",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history marks a filled report as sent, not sent or waiting, urgent, and a limit reply."
+    },
+    {
+      "test_id": "TEST-FE-2413",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history filters by Unit and says when a Unit has no chats."
+    },
+    {
+      "test_id": "TEST-FE-2414",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history pages older chats."
+    },
+    {
+      "test_id": "TEST-FE-2415",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history keeps a reply whose question is on an older page."
+    },
+    {
+      "test_id": "TEST-FE-2416",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper history shows no chats yet, and the refusal without the right."
+    },
+    {
+      "test_id": "TEST-FE-2417",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: The history page needs tenant_helper.history; Settings opens with tenant_helper.manage."
+    },
+    {
+      "test_id": "TEST-FE-2418",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper tab reads whole answers per day from 1 to 200 only."
+    },
+    {
+      "test_id": "TEST-FE-2419",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper client saves with the version and the CSRF token and reads the history by Unit."
+    },
+    {
+      "test_id": "TEST-FE-2420",
+      "upstream_ids": [
+        "DL-274"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Tenant helper client maps 403 and 412 to their errors."
+    },
+    {
+      "test_id": "TEST-FE-2421",
+      "upstream_ids": [
+        "DL-274",
+        "DB-AI-009"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/telegram/TelegramPages.test.tsx",
+      "status": "implemented",
+      "notes": "Tenant helper step 6: Contact office marks a message the AI passed on From Tenant helper, with its reason and the AI summary."
     },
     {
       "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",

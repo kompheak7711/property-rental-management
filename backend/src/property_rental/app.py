@@ -415,6 +415,12 @@ from property_rental.telegram_api import (
     UnavailableTelegramPageFlow,
     create_telegram_router,
 )
+from property_rental.tenant_helper_api import (
+    PostgresTenantHelperFlow,
+    TenantHelperFlow,
+    UnavailableTenantHelperFlow,
+    create_tenant_helper_router,
+)
 from property_rental.unit_api import (
     PostgresUnitResourceFlow,
     UnavailableUnitResourceFlow,
@@ -675,6 +681,7 @@ def create_app(
     unit_inventory_flow: UnitInventoryFlow | None = None,
     building_flow: BuildingFlow | None = None,
     ai_manager_flow: AiManagerFlow | None = None,
+    tenant_helper_flow: TenantHelperFlow | None = None,
     parking_flow: ParkingFlow | None = None,
     vehicle_flow: VehicleFlow | None = None,
     lease_parking_flow: LeaseParkingFlow | None = None,
@@ -1639,6 +1646,18 @@ def create_app(
                 PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableAiManagerFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_tenant_helper_router(
+            actor_resolver,
+            tenant_helper_flow
+            or (
+                PostgresTenantHelperFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableTenantHelperFlow()
             ),
             resolved_settings,
         )

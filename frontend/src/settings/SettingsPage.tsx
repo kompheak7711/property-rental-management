@@ -34,6 +34,11 @@ import {
 import { type SettingsTextKey, sst } from "./text";
 import { AiManagerSettingsCard } from "../aimanager/AiManagerCard";
 import { type AiManagerApi, aiManagerApi } from "../aimanager/aiManagerClient";
+import { TenantHelperSettingsCard } from "../tenanthelper/TenantHelperCard";
+import {
+  type TenantHelperApi,
+  tenantHelperApi,
+} from "../tenanthelper/tenantHelperClient";
 import { type BusinessApi, BusinessTab } from "./BusinessTab";
 import { type RatesApi, RatesTab } from "./RatesTab";
 import { type SetupApi, UnitSetupTab } from "./UnitSetupTab";
@@ -50,7 +55,8 @@ export type SettingsTab =
   | "users"
   | "sites"
   | "health"
-  | "aimanager";
+  | "aimanager"
+  | "tenanthelper";
 
 /** UI v81: the sub-tabs of the Users and access page (moved out of Settings). */
 export type AccessTab = "users" | "roles" | "signin" | "history";
@@ -119,6 +125,13 @@ const TABS: readonly {
     icon: "send",
     needs: ["ai_manager.manage"],
   },
+  // Tenant helper step 6 (DL-274, mock-up phase 4): the Owner only.
+  {
+    tab: "tenanthelper",
+    label: "se_tab_helper",
+    icon: "send",
+    needs: ["tenant_helper.manage"],
+  },
 ];
 
 export interface SettingsPageProps {
@@ -148,6 +161,8 @@ export interface SettingsPageProps {
   stayApi?: ShortStaysApi;
   /** The AI Manager tab (tests pass a fake). */
   aiApi?: AiManagerApi;
+  /** The Tenant helper tab (tests pass a fake). */
+  helperApi?: TenantHelperApi;
 }
 
 function Earlier({
@@ -400,6 +415,7 @@ export function SettingsPage({
   testApp = false,
   stayApi = shortStaysApi,
   aiApi = aiManagerApi,
+  helperApi = tenantHelperApi,
 }: SettingsPageProps) {
   const detail = useHashDetail(mode === "access" ? "access" : "settings");
   // UI v81: Users and sign-in moved to its own menu item; an old address goes there.
@@ -475,9 +491,12 @@ export function SettingsPage({
               testApp={testApp}
             />
           )}
-          {tab !== undefined && tab !== "health" && tab !== "aimanager" && (
-            <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
-          )}
+          {tab !== undefined &&
+            tab !== "health" &&
+            tab !== "aimanager" &&
+            tab !== "tenanthelper" && (
+              <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
+            )}
           {noProperty && (
             <div className="ui-notice warn" role="status">
               <Icon name="alert" />
@@ -497,6 +516,14 @@ export function SettingsPage({
             <AiManagerSettingsCard
               active={active}
               api={aiApi}
+              language={language}
+              propertyId={propertyId}
+            />
+          )}
+          {tab === "tenanthelper" && !noProperty && (
+            <TenantHelperSettingsCard
+              active={active}
+              api={helperApi}
               language={language}
               propertyId={propertyId}
             />
