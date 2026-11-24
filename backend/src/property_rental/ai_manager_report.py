@@ -70,6 +70,8 @@ class WarningSource(Protocol):
 
     def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
 
+    def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
+
 
 @dataclass(frozen=True, slots=True)
 class PostgresWarningSource:
@@ -122,6 +124,44 @@ class PostgresWarningSource:
             (property_id, property_id),
         )
         return dict(row["settings"] or {}), int(row["cost"] or 0)
+
+    def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        """The Front desk AI settings and its cost this month, in micro-dollars (DL-280)."""
+        [row] = self._rows(
+            "SELECT app.front_desk_ai_settings(%s) AS settings, "
+            "app.front_desk_ai_month_cost(%s, NULL) AS cost",
+            (property_id, property_id),
+        )
+        return dict(row["settings"] or {}), int(row["cost"] or 0)
+
+
+def front_desk_warnings(
+    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+) -> list[tuple[str, str]]:
+    """The Front desk AI cost warnings (owner, 24 Nov 2026): at 80% of its monthly limit, then
+    when the limit is used up and new customers get the menu buttons only. Once a month each."""
+    limit = int(settings.get("monthly_limit_usd_cents") or 0)
+    if not settings.get("enabled") or limit <= 0:
+        return []
+    found: list[tuple[str, str]] = []
+    if cost_micro * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
+        found.append(
+            (
+                message_id(property_id, "front-desk-cost-80", month),
+                f"The Front desk AI has used {COST_WARNING_PERCENT}% of this month's limit of "
+                f"{usd(limit)}. The Owner can raise it in the app: Settings, Front desk AI.",
+            )
+        )
+    if cost_micro >= limit * 10_000:
+        found.append(
+            (
+                message_id(property_id, "front-desk-cost-100", month),
+                f"The Front desk AI has used this month's limit of {usd(limit)}. Until the "
+                "next month, new customers get the menu buttons only. The Owner can raise it "
+                "in the app: Settings, Front desk AI.",
+            )
+        )
+    return found
 
 
 def tenant_helper_warnings(
@@ -470,6 +510,10 @@ def run_reports(
                     tenant_helper_warnings(
                         helper, helper_cost, property_id, local.strftime("%Y-%m")
                     )
+                )
+                desk, desk_cost = warnings.front_desk_cost(property_id)
+                found.extend(
+                    front_desk_warnings(desk, desk_cost, property_id, local.strftime("%Y-%m"))
                 )
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")

@@ -72,6 +72,8 @@ const TEXT = {
   se_tab_ai: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
   // new (Tenant helper step 6, DL-274)
   se_tab_helper: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
+  // new (Front desk AI step 6, DL-280)
+  se_tab_desk: ["Front desk AI", "ផ្នែកទទួលភ្ញៀវ AI"],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.

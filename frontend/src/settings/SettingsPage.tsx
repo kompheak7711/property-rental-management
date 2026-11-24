@@ -34,6 +34,11 @@ import {
 import { type SettingsTextKey, sst } from "./text";
 import { AiManagerSettingsCard } from "../aimanager/AiManagerCard";
 import { type AiManagerApi, aiManagerApi } from "../aimanager/aiManagerClient";
+import { FrontDeskAiTab } from "../frontdeskai/FrontDeskAiCard";
+import {
+  type FrontDeskAiApi,
+  frontDeskAiApi,
+} from "../frontdeskai/frontDeskAiClient";
 import { TenantHelperSettingsCard } from "../tenanthelper/TenantHelperCard";
 import {
   type TenantHelperApi,
@@ -56,7 +61,8 @@ export type SettingsTab =
   | "sites"
   | "health"
   | "aimanager"
-  | "tenanthelper";
+  | "tenanthelper"
+  | "frontdeskai";
 
 /** UI v81: the sub-tabs of the Users and access page (moved out of Settings). */
 export type AccessTab = "users" | "roles" | "signin" | "history";
@@ -132,6 +138,13 @@ const TABS: readonly {
     icon: "send",
     needs: ["tenant_helper.manage"],
   },
+  // Front desk AI step 6 (DL-280, mock-up phase 4): the Owner only.
+  {
+    tab: "frontdeskai",
+    label: "se_tab_desk",
+    icon: "send",
+    needs: ["front_desk_ai.manage"],
+  },
 ];
 
 export interface SettingsPageProps {
@@ -163,6 +176,8 @@ export interface SettingsPageProps {
   aiApi?: AiManagerApi;
   /** The Tenant helper tab (tests pass a fake). */
   helperApi?: TenantHelperApi;
+  /** The Front desk AI tab (tests pass a fake). */
+  deskApi?: FrontDeskAiApi;
 }
 
 function Earlier({
@@ -416,6 +431,7 @@ export function SettingsPage({
   stayApi = shortStaysApi,
   aiApi = aiManagerApi,
   helperApi = tenantHelperApi,
+  deskApi = frontDeskAiApi,
 }: SettingsPageProps) {
   const detail = useHashDetail(mode === "access" ? "access" : "settings");
   // UI v81: Users and sign-in moved to its own menu item; an old address goes there.
@@ -494,7 +510,8 @@ export function SettingsPage({
           {tab !== undefined &&
             tab !== "health" &&
             tab !== "aimanager" &&
-            tab !== "tenanthelper" && (
+            tab !== "tenanthelper" &&
+            tab !== "frontdeskai" && (
               <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
             )}
           {noProperty && (
@@ -524,6 +541,14 @@ export function SettingsPage({
             <TenantHelperSettingsCard
               active={active}
               api={helperApi}
+              language={language}
+              propertyId={propertyId}
+            />
+          )}
+          {tab === "frontdeskai" && !noProperty && (
+            <FrontDeskAiTab
+              active={active}
+              api={deskApi}
               language={language}
               propertyId={propertyId}
             />

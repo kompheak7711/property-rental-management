@@ -148,6 +148,8 @@ def test_the_catalog_table_holds_exactly_the_application_catalog(
             if capability.startswith("ai_manager.")
             else "tenant-helper-step-6"
             if capability.startswith("tenant_helper.")
+            else "front-desk-ai-step-6"
+            if capability.startswith("front_desk_ai.")
             else "login-slice-capability-catalog"
         )
         assert provenance == expected and finite is True

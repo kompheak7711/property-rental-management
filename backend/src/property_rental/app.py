@@ -149,6 +149,12 @@ from property_rental.financial_reference_api import (
     FinancialReferenceFlow,
     create_financial_reference_router,
 )
+from property_rental.front_desk_ai_api import (
+    FrontDeskFlow,
+    PostgresFrontDeskFlow,
+    UnavailableFrontDeskFlow,
+    create_front_desk_ai_router,
+)
 from property_rental.hr_api import (
     HrFlow,
     PostgresHrFlow,
@@ -682,6 +688,7 @@ def create_app(
     building_flow: BuildingFlow | None = None,
     ai_manager_flow: AiManagerFlow | None = None,
     tenant_helper_flow: TenantHelperFlow | None = None,
+    front_desk_flow: FrontDeskFlow | None = None,
     parking_flow: ParkingFlow | None = None,
     vehicle_flow: VehicleFlow | None = None,
     lease_parking_flow: LeaseParkingFlow | None = None,
@@ -1646,6 +1653,18 @@ def create_app(
                 PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableAiManagerFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_front_desk_ai_router(
+            actor_resolver,
+            front_desk_flow
+            or (
+                PostgresFrontDeskFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableFrontDeskFlow()
             ),
             resolved_settings,
         )
