@@ -24,6 +24,7 @@ import {
 import {
   CHAT_STEP_SECONDS,
   formAnswers,
+  HELPER_TAP,
   LINK_BLOCK_SECONDS,
   noteLanguage,
   noteOfficeAsk,
@@ -352,7 +353,42 @@ async function webhook(
   for (const message of outgoing) {
     await send(env, message, fetcher);
   }
+  await answerTap(env, bot, token, update, fetcher);
   return new Response("ok");
+}
+
+// DL-272: a tapped Tenant helper button stops its "loading" sign at once; the answer comes as a
+// message.
+async function answerTap(
+  env: Env,
+  bot: BotCode,
+  token: string,
+  update: Record<string, unknown>,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const tap = update.callback_query as Record<string, unknown> | undefined;
+  if (
+    bot !== "TENANT" ||
+    typeof tap !== "object" ||
+    tap === null ||
+    typeof tap.id !== "string" ||
+    typeof tap.data !== "string" ||
+    !tap.data.startsWith(HELPER_TAP)
+  ) {
+    return;
+  }
+  try {
+    await fetcher(
+      `${env.TELEGRAM_API ?? DEFAULT_API}/bot${token}/answerCallbackQuery`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callback_query_id: tap.id }),
+      },
+    );
+  } catch {
+    // Telegram stops the sign by itself after a while.
+  }
 }
 
 function corsHeaders(request: Request): Record<string, string> {

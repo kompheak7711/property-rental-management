@@ -5,7 +5,7 @@ Contact office and FAQ (DL-170, step 2d part 2)."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -467,3 +467,142 @@ def test_each_answer_names_the_message_it_answers_so_the_outbox_keeps_it_once() 
         },
     )
     assert store.reply_to == ["in-1", "in-1"]
+
+
+def tap(store: FakeStore, data: str, chat: int = USER) -> list[dict[str, Any]]:
+    before = len(store.replies)
+    plain = {
+        "telegram_user_id": USER,
+        "chat_id": chat,
+        "payload": {
+            "callback_query": {
+                "id": "tap-1",
+                "from": {"id": USER},
+                "message": {"message_id": 3, "chat": {"id": chat, "type": "private"}},
+                "data": data,
+            }
+        },
+        "relay": {"answered": False, "ask": {"closed": False}},
+    }
+    handle_tenant_update("TENANT", plain, {"saved": True, "inbound_id": "in-7"}, store)
+    return store.replies[before:]
+
+
+def test_pay_with_aba_qr_sends_the_amount_and_number_or_says_to_pay_at_the_office() -> None:
+    """DL-272 (owner, Flow 2): no AI; the QR picture goes with the approved words."""
+    store = linked_store()
+    store.pay_answer = {
+        "result": "OK",
+        "invoice": "INV-20261101-0042",
+        "owed_usd_cents": 80050,
+        "qr": True,
+    }
+    [reply] = tap(store, "th:pay:INV-20261101-0042")
+    assert store.pays == [(USER, "INV-20261101-0042")]
+    assert reply["text_code"] == "tenant.helper_pay" and store.reply_to[-1] == "in-7"
+    assert render("tenant.helper_pay", "en", reply["details"]) == (
+        "Pay via QR Code on invoice. Enter $800.50 and write INV-20261101-0042 in the payment note."
+    )
+    store.pay_answer = store.pay_answer | {"qr": False}
+    assert codes(tap(store, "th:pay:INV-20261101-0042")) == [("tenant.helper_pay_office", None)]
+    store.pay_answer = {"result": "NOT_OWED", "invoice": "INV-1"}
+    assert codes(tap(store, "th:pay:INV-1")) == [("tenant.helper_paid", None)]
+    store.pay_answer = {"result": "NOT_LINKED"}
+    assert codes(tap(store, "th:pay:INV-1")) == [("tenant.link_first", "tenant.start")]
+    # Another button, or a tap in a group, is not the helper's.
+    assert tap(store, "other") == [] and tap(store, "th:pay:INV-1", chat=-100) == []
+    assert len(store.pays) == 4
+
+
+def test_the_pay_and_draft_buttons_are_built_from_the_message() -> None:
+    pay = keyboard_markup("tenant.helper_pay", "en", None, {"pay": ["INV-1", "INV-2", "x" * 70]})
+    assert pay == {
+        "inline_keyboard": [
+            [{"text": "Pay with ABA QR · INV-1", "callback_data": "th:pay:INV-1"}],
+            [{"text": "Pay with ABA QR · INV-2", "callback_data": "th:pay:INV-2"}],
+        ]
+    }
+    draft = {
+        "draft": "11111111-1111-4111-8111-111111111111",
+        "form": "unit",
+        "type_code": "AIR_CONDITIONER",
+        "urgent_on": False,
+        "text": "Air-con drips & leaks",
+    }
+    markup = keyboard_markup("tenant.helper_draft", "km", "relay.example.workers.dev", draft)
+    assert markup is not None
+    [[send, change]] = cast(list[list[dict[str, Any]]], markup["inline_keyboard"])
+    page = (
+        "https://relay.example.workers.dev/app/tenant?form=unit&lang=km"
+        "&draft=11111111-1111-4111-8111-111111111111&type=AIR_CONDITIONER&urgent=no"
+        "&text=Air-con+drips+%26+leaks"
+    )
+    assert send == {"text": "ផ្ញើ", "web_app": {"url": page + "&go=send"}}
+    assert change == {"text": "កែប្រែ", "web_app": {"url": page}}
+    with pytest.raises(TextError):
+        keyboard_markup("tenant.helper_draft", "en", None, draft)
+    with pytest.raises(TextError):
+        keyboard_markup("tenant.helper_pay", "en", None, {})
+
+
+def test_a_report_sent_from_the_helpers_filled_report_is_linked_to_it() -> None:
+    store = FakeStore()
+    added = {"result": "ADDED", "report_id": "r-1", "report_number": "UP260231", "kind": "UNIT"}
+    store.report_answers.append(added | {"urgent": False, "plan_workdays": 1})
+    draft = "11111111-1111-4111-8111-111111111111"
+    plain = {
+        "telegram_user_id": USER,
+        "chat_id": USER,
+        "payload": {"form": {"kind": "UNIT", "draft": draft}, "role": "TENANT"},
+    }
+    handle_tenant_form("TENANT", plain, {"saved": True, "inbound_id": "in-1"}, store)
+    # The report is made as from the menu; the filled report only gets its link.
+    assert store.reports[-1][1] == {"kind": "UNIT"}
+    assert store.drafts_sent == [(draft, USER, "r-1")]
+    store.report_answers.append(added | {"urgent": False, "plan_workdays": 1})
+    plain["payload"] = {"form": {"kind": "UNIT", "draft": "not-an-id"}, "role": "TENANT"}
+    handle_tenant_form("TENANT", plain, {"saved": True, "inbound_id": "in-2"}, store)
+    assert len(store.drafts_sent) == 1
+
+
+def test_pay_with_aba_qr_goes_as_the_qr_picture_with_the_words_as_its_caption() -> None:
+    store = FakeStore()
+    pay = {
+        "bot": "TENANT",
+        "chat_id": USER,
+        "text_code": "tenant.helper_pay",
+        "language": "en",
+        "details": {"amount": "$800.00", "invoice": "INV-1"},
+    }
+    store.due = [pay | {"id": "m1"}, pay | {"id": "m2"}]
+    pictures: list[bytes | None] = [b"\x89PNG-qr", None]
+    photos: list[tuple[str, dict[str, str], tuple[str, bytes]]] = []
+    texts: list[dict[str, Any]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        texts.append(body)
+        return 200, b'{"ok": true, "result": {"message_id": 6}}'
+
+    def post_photo(
+        address: str, fields: dict[str, str], document: tuple[str, bytes]
+    ) -> tuple[int, bytes]:
+        photos.append((address, fields, document))
+        return 200, b'{"ok": true, "result": {"message_id": 5}}'
+
+    result = run_send(
+        store=store,
+        api_host="api.telegram.org",
+        tokens={"TENANT": "1:x"},
+        post_json=post,
+        post_document=post_photo,
+        qr_picture=lambda: pictures.pop(0),
+        log=lambda line: None,
+    )
+    assert result.sent == 2
+    [(address, fields, document)] = photos
+    assert address.endswith("/sendPhoto") and document == ("aba-qr.png", b"\x89PNG-qr")
+    assert fields["caption"] == (
+        "Pay via QR Code on invoice. Enter $800.00 and write INV-1 in the payment note."
+    )
+    # The QR was removed from Settings meanwhile: the words still go, as text.
+    assert texts[0]["text"] == fields["caption"]

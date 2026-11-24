@@ -776,3 +776,72 @@ test("DL-273: with the Tenant helper on, a typed question says Checking... and w
   );
   assert.equal(sent.at(-1)?.text, "menu");
 });
+
+test("DL-272: Pay with ABA QR is a tap for the office's fast lane, answered at once", async () => {
+  const env = await setUp();
+  const helperTexts = {
+    ...TEXTS,
+    helper: true,
+    messages: {
+      ...TEXTS.messages,
+      helper_checking: said("Checking..."),
+      helper_closed: said("Our office is closed now."),
+    },
+  };
+  await handle(
+    await officeRequest("PUT", "/office/offline/tenant", NOW - 900, {
+      texts: helperTexts,
+      links: await links(),
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const answered: string[] = [];
+  const watching = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/answerCallbackQuery")) {
+      answered.push(JSON.parse(String(init?.body)).callback_query_id);
+      return Response.json({ ok: true, result: true });
+    }
+    return fetcher(input, init);
+  }) as typeof fetch;
+  const tap = (update: number, data: string, chat = TENANT) => ({
+    update_id: update,
+    callback_query: {
+      id: `tap-${update}`,
+      from: { id: TENANT },
+      message: { message_id: 1, chat: { id: chat, type: "private" } },
+      data,
+    },
+  });
+  await sendUpdate(env, message(1, { text: "English" }), watching);
+  const before = sent.length;
+  // The office has not collected questions lately: the relay says it is closed.
+  await sendUpdate(env, tap(2, "th:pay:INV-20261101-0042"), watching);
+  assert.equal(sent.at(-1)?.text, "Our office is closed now.");
+  await handle(
+    await officeRequest("GET", "/office/items?limit=50&bot=ask", NOW),
+    env,
+    () => NOW,
+  );
+  // The office collects questions: the tap waits for it, with no message from the relay.
+  await sendUpdate(env, tap(3, "th:pay:INV-20261101-0042"), watching, NOW + 5);
+  assert.equal(sent.length, before + 1);
+  // Another button, or a tap in a group chat, is not the helper's.
+  await sendUpdate(env, tap(4, "other"), watching, NOW + 6);
+  await sendUpdate(env, tap(5, "th:pay:INV-1", -100), watching, NOW + 7);
+  assert.deepEqual(answered, ["tap-2", "tap-3", "tap-5"]);
+  const items = await sealedItems(env);
+  assert.deepEqual(
+    items.map((item) => item.relay?.ask ?? null),
+    [null, { closed: true }, { closed: false }, null, null],
+  );
+  assert.equal(
+    (
+      env.DB.sqlite.prepare("SELECT count(*) AS n FROM asks").get() as {
+        n: number;
+      }
+    ).n,
+    2,
+  );
+});

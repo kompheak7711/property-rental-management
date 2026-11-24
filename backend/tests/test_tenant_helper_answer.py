@@ -49,6 +49,8 @@ class FakeStore:
         self.replies: list[tuple[int, str, list[dict[str, Any]], str]] = []
         self.pairs: list[dict[str, Any]] = []
         self.fail_reply = False
+        self.filled: list[tuple[str, str, str, bool, str]] = []
+        self.copies: list[tuple[str, str]] = []
 
     def ask(self, body: str, *, first: bool = False, asked: datetime = NOW) -> str:
         question = str(uuid.uuid4())
@@ -87,6 +89,10 @@ class FakeStore:
 
     def read(self, name: str, user: int) -> Any:
         self.reads.append(name)
+        if name == "problem_types":
+            return [
+                {"code": "AIR_CONDITIONER", "name_en": "Air conditioner", "always_urgent": False}
+            ]
         if name == "my_money":
             return {
                 "result": "OK",
@@ -103,6 +109,29 @@ class FakeStore:
     def hand_over(self, message: dict[str, Any], summary: str) -> dict[str, Any]:
         self.handed.append((message, summary))
         return {"id": message["id"], "contact_message_id": "c1"}
+
+    def fill_report(
+        self, question: str, kind: str, code: str, urgent: bool, description: str
+    ) -> dict[str, Any]:
+        self.filled.append((question, kind, code, urgent, description))
+        if code != "AIR_CONDITIONER":
+            return {"result": "INVALID"}
+        return {
+            "result": "SAVED",
+            "question_id": question,
+            "kind": kind,
+            "type": code,
+            "type_name_en": "Air conditioner",
+            "type_name_kh": "ម៉ាស៊ីនត្រជាក់",
+            "urgent": urgent,
+            "description": description,
+        }
+
+    def send_copy(self, question: str, number: str) -> dict[str, Any]:
+        self.copies.append((question, number))
+        if number != "INV-0042":
+            return {"result": "NOT_FOUND"}
+        return {"result": "QUEUED", "document": number}
 
     def reply(
         self, user: int, language: str, messages: list[dict[str, Any]], reply_to: str
@@ -145,6 +174,9 @@ def test_the_ai_answers_from_the_tenants_own_money_with_the_ai_mark_and_a_first_
     assert _codes(store) == [["tenant.helper_hello", "tenant.helper_answer"]]
     shown = render("tenant.helper_answer", "en", messages[1]["details"])
     assert shown == "You owe $800.00 on INV-0042.\n\n🤖 AI"
+    # Step 5 (owner, Flow 2): a Pay with ABA QR button for the unpaid Invoice the AI read.
+    assert messages[1]["keyboard"] == "tenant.helper_pay"
+    assert messages[1]["details"]["pay"] == ["INV-0042"]
     [saved] = store.saved
     assert saved["kind"] == "ANSWER" and saved["reply_to"] == question
     assert saved["id"] == helper.reply_id(question) and saved["tools_used"] == ["my_money"]
@@ -264,7 +296,7 @@ def test_a_follow_up_sees_the_last_answers_and_a_bad_hand_over_is_asked_again() 
     # The rules and the tools are cached; the AI may never write the database.
     assert "cache_control" in client.requests[0]["tools"][-1]
     names = {tool["name"] for tool in client.requests[0]["tools"]}
-    assert names == set(helper.READS) | {"hand_to_office"}
+    assert names == set(helper.READS) | {"hand_to_office", "fill_problem_report", "send_copy"}
 
 
 def test_a_database_failure_is_tried_again_on_the_next_run() -> None:
@@ -282,3 +314,73 @@ def test_a_database_failure_is_tried_again_on_the_next_run() -> None:
     assert run_tenant_helper(store, lambda: None, now=lambda: NOW, log=lines.append) is not None
     assert lines == ["tenant_helper_answer:answered=0,handed_over=0,limited=1,failed=0"]
     assert json.dumps(store.saved[-1], default=str)
+
+
+def test_the_ai_fills_a_problem_report_and_the_tenant_gets_send_and_change() -> None:
+    """Step 5 (owner, Flow 3): the AI fills; only the tenant's Send makes the report."""
+    store = FakeStore()
+    question = store.ask("The air-con in my room is dripping water.")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("problem_types", {})]),
+            _response(
+                "tool_use",
+                [_call("fill_problem_report", {"kind": "UNIT", "type": "ROCKET", "urgent": False,
+                                               "description": "Drips"})],
+            ),
+            _response(
+                "tool_use",
+                [_call("fill_problem_report", {"kind": "UNIT", "type": "AIR_CONDITIONER",
+                                               "urgent": False,
+                                               "description": " The air-con drips water. "})],
+            ),
+            _response("end_turn", [_text("Please check the report below and tap Send.")]),
+        ]
+    )  # fmt: skip
+    result, _lines = _answer(store, client)
+    assert result.answered == 1
+    # A wrong type is asked again; the second try is saved once.
+    wrong = client.requests[2]["messages"][-1]["content"][0]
+    assert wrong["is_error"] is True and "problem_types" in wrong["content"]
+    assert store.filled[-1] == (
+        question,
+        "UNIT",
+        "AIR_CONDITIONER",
+        False,
+        "The air-con drips water.",
+    )
+    [(_user, _language, messages, _reply_to)] = store.replies
+    assert [said["text_code"] for said in messages] == [
+        "tenant.helper_answer",
+        "tenant.helper_draft",
+    ]
+    card = messages[1]
+    assert card["keyboard"] == "tenant.helper_draft"
+    assert render("tenant.helper_draft", "en", card["details"]) == (
+        "Your Problem report is ready:\nUnit problem · Air conditioner\nUrgent: No\n"
+        "“The air-con drips water.”\nTap Send to send it, or Change to fix it first."
+    )
+    assert (
+        card["details"]["draft"] == question and card["details"]["type_code"] == "AIR_CONDITIONER"
+    )
+    assert store.saved[0]["tools_used"] == ["problem_types", "fill_problem_report"]
+
+
+def test_the_ai_sends_a_sent_invoice_again_and_cannot_send_another() -> None:
+    store = FakeStore()
+    question = store.ask("Please send my October Invoice again.")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("send_copy", {"number": "INV-0099"})]),
+            _response("tool_use", [_call("send_copy", {"number": "INV-0042"})]),
+            _response("end_turn", [_text("I have sent INV-0042 again.")]),
+        ]
+    )
+    _answer(store, client)
+    assert store.copies == [(question, "INV-0099"), (question, "INV-0042")]
+    refused = client.requests[1]["messages"][-1]["content"][0]
+    assert refused["is_error"] is True and "No Invoice or Receipt" in refused["content"]
+    done = client.requests[2]["messages"][-1]["content"][0]
+    assert done["content"] == "INV-0042 is sent again." and "is_error" not in done
+    assert _codes(store) == [["tenant.helper_answer"]]
+    assert "keyboard" not in store.replies[0][2][0]
