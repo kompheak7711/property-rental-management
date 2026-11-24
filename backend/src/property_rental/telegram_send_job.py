@@ -315,7 +315,7 @@ def run_send(
                 status, answer = post_files(
                     f"https://{api_host}/bot{token}/sendPhoto",
                     fields,
-                    [("photo", "photo.jpg", "image/jpeg", pictures[0])],
+                    [("photo", "unit-photo.jpg", "image/jpeg", pictures[0])],
                 )
             elif pictures:
                 group = [

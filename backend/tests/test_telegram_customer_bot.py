@@ -381,5 +381,5 @@ def test_a_unit_types_photos_go_as_one_photo_group_with_the_caption_on_the_first
         ("photo1", "photo1.jpg", "image/jpeg", saved["b"]),
     ]
     assert single.endswith("/sendPhoto") and one_fields["caption"] == caption
-    assert one_file == [("photo", "photo.jpg", "image/jpeg", saved["a"])]
+    assert one_file == [("photo", "unit-photo.jpg", "image/jpeg", saved["a"])]
     assert texts == [{"chat_id": USER, "text": caption}]
