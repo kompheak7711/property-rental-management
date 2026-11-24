@@ -634,3 +634,67 @@ test("DL-279: Chinese and Korean, and with the Front desk AI on a typed question
   const asks = await pull("limit=50&bot=ask", NOW + 60);
   assert.equal(asks.items.length, 2);
 });
+
+test("DL-278: the office puts the AI's request card on a chat; the person gives how, phone and name, then checks and sends it", async () => {
+  const env = await setUp();
+  await handle(
+    await officeRequest("PUT", "/office/offline/customer", NOW - 900, {
+      texts: CUSTOMER_TEXTS,
+      links: {},
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const say = (fields: Record<string, unknown>, at: number) =>
+    sendUpdate(env, "customer", message(CUSTOMER, fields), fetcher, at);
+  await say({ text: "English" }, NOW);
+  const card = {
+    unit_type: "STUDIO",
+    move_in: "LATER",
+    note: "Short stay 05/12/2026 to 08/12/2026, 2 guests.",
+    ai: { kind: "SHORT_STAY", check_in: "2026-12-05", check_out: "2026-12-08" },
+  };
+  const put = async (body: unknown, at: number) =>
+    handle(
+      await officeRequest("PUT", "/office/card/customer", at, body),
+      env,
+      () => at,
+    );
+  // Only the office (signed), with a person and a card.
+  const wrong = await put({ user_id: CUSTOMER, card: [] }, NOW + 1);
+  assert.equal(wrong.status, 400);
+  assert.equal(
+    (
+      await handle(
+        new Request("https://relay.test/office/card/customer", {
+          method: "PUT",
+          body: JSON.stringify({ user_id: CUSTOMER, card }),
+        }),
+        env,
+        () => NOW + 1,
+      )
+    ).status,
+    401,
+  );
+  const saved = await put({ user_id: CUSTOMER, card }, NOW + 2);
+  assert.deepEqual(await saved.json(), { saved: true });
+  // The chat goes on at "How should we contact you?": the type and move-in are not asked again.
+  await say({ text: "Telegram" }, NOW + 10);
+  assert.equal(sent.at(-1)?.text, "phone?");
+  await say(
+    { contact: { user_id: CUSTOMER, phone_number: "+85512000111" } },
+    NOW + 20,
+  );
+  assert.equal(sent.at(-1)?.text, "name?");
+  await say({ text: "Dara" }, NOW + 30);
+  assert.equal(
+    sent.at(-1)?.text,
+    "Dara|+85512000111|Telegram|Studio|No day yet|Later|Short stay 05/12/2026 to 08/12/2026, 2 guests.",
+  );
+  await say({ text: "Send an inquiry" }, NOW + 40);
+  assert.equal(sent.at(-1)?.text, "received, number later");
+  const inquiry = (await sealedItems(env)).at(-1).relay.inquiry;
+  assert.deepEqual(inquiry.ai, card.ai);
+  assert.equal(inquiry.name, "Dara");
+});

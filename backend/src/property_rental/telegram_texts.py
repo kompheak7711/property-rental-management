@@ -1472,6 +1472,83 @@ TEXTS.update(
             "zh": "我们的办公室现在已关闭。办公室开门后我们会回复您。",
             "ko": "지금은 사무실이 문을 닫았습니다. 사무실이 열리면 답변드리겠습니다.",
         },
+        # DL-278 (Front desk AI step 4): the office's replies to a new customer's own words.
+        # The Khmer follows the Tenant helper's (DL-272) and needs the owner's check; Chinese and
+        # Korean need a native speaker's check.
+        "customer.ai_hello": {
+            "km": (
+                "ខ្ញុំជាជំនួយការ AI របស់ CHETANA។ ខ្ញុំឆ្លើយពីព័ត៌មានដែលយើងបានអនុម័ត។ "
+                "សម្រាប់រឿងផ្សេងទៀត បុគ្គលិកកន្លែងទទួលភ្ញៀវរបស់យើងនឹងជួយលោកអ្នក។"
+            ),
+            "en": (
+                "I am the CHETANA AI helper. I answer from our approved information. For "
+                "anything else, our front desk will help you."
+            ),
+            "zh": "我是 CHETANA 的 AI 助手。我根据我们核准的信息回答。其他问题由我们的前台为您服务。",
+            "ko": (
+                "저는 CHETANA AI 도우미입니다. 승인된 정보로만 답변드립니다. 그 밖의 일은 "
+                "프런트 데스크가 도와드립니다."
+            ),
+        },
+        "customer.ai_answer": {
+            language: "{reply}\n\n🤖 AI" for language in ("km", "en", "zh", "ko")
+        },
+        "customer.ai_passed_soon": {
+            "km": ("ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅបុគ្គលិកកន្លែងទទួលភ្ញៀវរបស់យើងហើយ។ ពួកគេនឹងឆ្លើយលោកអ្នកឆាប់ៗនេះ។"),
+            "en": "I have passed your message to our front desk. They will answer you soon.",
+            "zh": "我已将您的留言转给我们的前台。他们会尽快回复您。",
+            "ko": "메시지를 프런트 데스크에 전달했습니다. 곧 답변드리겠습니다.",
+        },
+        "customer.ai_passed_later": {
+            "km": (
+                "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅបុគ្គលិកកន្លែងទទួលភ្ញៀវរបស់យើងហើយ។ "
+                "ការិយាល័យបើកនៅ {opens}។ យើងនឹងឆ្លើយលោកអ្នកនៅពេលនោះ។"
+            ),
+            "en": (
+                "I have passed your message to our front desk. Our office opens at {opens}. We "
+                "will answer you then."
+            ),
+            "zh": "我已将您的留言转给我们的前台。办公室开门时间：{opens}。届时我们会回复您。",
+            "ko": "메시지를 프런트 데스크에 전달했습니다. 사무실은 {opens}에 엽니다. 그때 답변드리겠습니다.",
+        },
+        "customer.ai_limit": {
+            "km": "លោកអ្នកបានសួរសំណួរច្រើនហើយថ្ងៃនេះ។ សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
+            "en": (
+                "You have asked many questions today. Please use the buttons below, or Contact "
+                "office."
+            ),
+            "zh": "您今天已经问了很多问题。请使用下方按钮，或联系办公室。",
+            "ko": "오늘 질문을 많이 하셨습니다. 아래 버튼을 사용하시거나 사무실에 연락해 주세요.",
+        },
+        "customer.ai_off": {
+            "km": "សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
+            "en": "Please use the buttons below, or Contact office.",
+            "zh": "请使用下方按钮，或联系办公室。",
+            "ko": "아래 버튼을 사용하시거나 사무실에 연락해 주세요.",
+        },
+        "customer.ai_tenant": {
+            "km": "លោកអ្នកជាអ្នកជួលរបស់យើង។ សូមប្រើ Tenant bot របស់យើងសម្រាប់សំណួររបស់លោកអ្នក។",
+            "en": "You are one of our tenants. Please ask your question in our Tenant bot.",
+            "zh": "您是我们的租户。请在我们的租户机器人（Tenant bot）中提问。",
+            "ko": "고객님은 저희 입주자이십니다. 입주자 봇(Tenant bot)에서 질문해 주세요.",
+        },
+        # The request card the AI filled (owner: the customer still shares the phone and taps
+        # Send). The next question is the Customer bot's own "How should we contact you?".
+        "customer.ai_card": {
+            "km": (
+                "ខ្ញុំបានបំពេញសំណើសម្រាប់លោកអ្នក៖ {type}, {when}។ "
+                "ដើម្បីផ្ញើវា សូមប្រាប់យើងថាតើយើងគួរទាក់ទងលោកអ្នកតាមរបៀបណា។"
+            ),
+            "en": (
+                "I have filled a request for you: {type}, {when}. To send it, tell us how our "
+                "front desk should contact you."
+            ),
+            "zh": "我已为您填写了申请：{type}，{when}。要发送，请告诉我们前台应如何联系您。",
+            "ko": (
+                "요청서를 작성해 드렸습니다: {type}, {when}. 보내시려면 프런트 데스크가 어떻게 "
+                "연락드리면 좋을지 알려 주세요."
+            ),
+        },
     }
 )
 

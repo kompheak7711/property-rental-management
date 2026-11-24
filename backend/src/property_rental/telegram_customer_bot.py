@@ -78,6 +78,9 @@ PART_LABELS: Final = {value: code for code, value in PART_BUTTONS.items()}
 MAX_NAME: Final = 120
 MAX_EMAIL: Final = 120
 MAX_NOTE: Final = 500
+# DL-278: a question for the Front desk AI, and the guests a short-stay card may name.
+MAX_QUESTION: Final = 4000
+MAX_GUESTS: Final = 20
 # Visit days: 2 to 30 days from today, Monday to Saturday (the office's working days); the
 # keyboard shows the first six.
 FIRST_DAY: Final = 2
@@ -242,6 +245,18 @@ def _after_relay(
         store.choose_language(BOT, user, str(chosen))
     language = str(chosen or store.bot_state(BOT, user).get("language") or "km")
     inbound = saved.get("inbound_id")
+    ask = relay.get("ask")
+    if isinstance(ask, dict) and typed and isinstance(inbound, str):
+        # DL-278: the relay said "Checking..." (or that the office is closed); the question waits
+        # for the Front desk AI, which answers it. A linked tenant is sent to the Tenant bot.
+        asked = store.front_desk_ai_ask(
+            inbound, user, chat, _sender_name(message), typed[:MAX_QUESTION]
+        )
+        answer = (
+            [] if asked.get("result") == "SAVED" else [_say("customer.ai_tenant", "customer.menu")]
+        )
+        store.bot_reply(BOT, user, chat, "menu", None, language, answer, reply_to=inbound)
+        return
     if relay.get("contact") is True and typed and isinstance(inbound, str):
         store.contact_add(
             BOT, inbound, user, chat, language, _sender_name(message), typed[:MAX_CONTACT]
@@ -285,7 +300,38 @@ def _relay_request(request: dict[str, Any]) -> dict[str, Any]:
             kept[field] = None
         elif isinstance(value, str):
             kept[field] = value[: limits.get(field, 40)]
+    card = ai_card(request.get("ai"))
+    if card is not None:
+        kept["ai"] = card
     return kept
+
+
+def ai_card(value: object) -> dict[str, Any] | None:
+    """The Front desk AI's part of a request card (DL-278): VISIT, or SHORT_STAY with the dates,
+    the guests and the price shown; anything else is dropped."""
+    if not isinstance(value, dict) or value.get("kind") not in {"VISIT", "SHORT_STAY"}:
+        return None
+    card: dict[str, Any] = {"kind": value["kind"]}
+    for key in ("note_en", "note_km"):
+        note = value.get(key)
+        if isinstance(note, str) and note.strip():
+            card[key] = note.strip()[:MAX_NOTE]
+    if value["kind"] == "VISIT":
+        return card
+    try:
+        check_in = date.fromisoformat(str(value.get("check_in")))
+        check_out = date.fromisoformat(str(value.get("check_out")))
+    except ValueError:
+        return None
+    if check_out <= check_in:
+        return None
+    card |= {"check_in": check_in.isoformat(), "check_out": check_out.isoformat()}
+    guests, price = value.get("guests"), value.get("price_usd_cents")
+    if isinstance(guests, int) and not isinstance(guests, bool) and 1 <= guests <= MAX_GUESTS:
+        card["guests"] = guests
+    if isinstance(price, int) and not isinstance(price, bool) and price >= 0:
+        card["price_usd_cents"] = price
+    return card
 
 
 def _inquiry(
@@ -322,6 +368,13 @@ def _inquiry(
         if not plain:
             return step, [_say("customer.ask_name", "tenant.back")], request
         request["name"] = plain[:MAX_NAME].strip()
+        # DL-278: a card the Front desk AI filled already has the Unit type and the move-in.
+        if (
+            isinstance(request.get("ai"), dict)
+            and request.get("unit_type")
+            and request.get("move_in")
+        ):
+            return "ask.check", [_summary(request, choices, language)], request
         return "ask.type", [_type_question("customer.ask_type", choices, language)], request
     if step == "ask.type":
         code = _unit_type_code(choices, plain)
@@ -391,6 +444,10 @@ def _send(
         return "ask.phone", [_say("customer.ask_phone", "customer.share_phone")], request
     if outcome == "BLOCKED":
         return "menu", [_say("customer.blocked", "customer.menu")], {}
+    card = ai_card(request.get("ai"))
+    if card is not None:
+        # DL-278: the inquiry keeps that the AI filled it, with the short-stay details shown.
+        store.front_desk_ai_mark_request(inbound, card)
     number = str(result.get("number") or "")
     if result.get("main_number"):
         joined = _say(

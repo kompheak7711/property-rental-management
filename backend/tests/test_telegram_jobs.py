@@ -132,6 +132,8 @@ class FakeStore:
         self.pays: list[tuple[int, str]] = []
         self.pay_answer: dict[str, Any] = {"result": "NOT_LINKED"}
         self.drafts_sent: list[tuple[str, int, str]] = []
+        self.desk_asks: list[tuple[str, int, str]] = []
+        self.marked: list[tuple[str, dict[str, Any]]] = []
         self.front_desk = False
         self.relay_alerted: list[bool] = []
         # The tenant's check and My requests (migration 20270523_285).
@@ -360,6 +362,17 @@ class FakeStore:
 
     def front_desk_ai_on(self) -> bool:
         return self.front_desk
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]:
+        self.desk_asks.append((inbound_id, user, words))
+        if user in self.links:
+            return {"result": "TENANT", "language": "en"}
+        return {"result": "SAVED", "id": inbound_id, "language": "en"}
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None:
+        self.marked.append((inbound_id, card))
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         return self.choices

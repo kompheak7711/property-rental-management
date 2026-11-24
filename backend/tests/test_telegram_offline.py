@@ -386,6 +386,56 @@ def test_a_customer_contact_message_the_relay_took_is_saved_without_an_answer() 
     assert [reply["text_code"] for reply in sent] == ["customer.blocked"]
 
 
+def test_a_customer_question_the_relay_passed_to_the_front_desk_ai_waits_for_the_ai() -> None:
+    # DL-278: a new customer's question is saved for the Front desk AI, with no other answer; a
+    # linked tenant is told to use the Tenant bot.
+    store = FakeStore()
+    store.languages[CUSTOMER] = "zh"
+    relay = {"answered": True, "step": "menu", "ask": {"closed": False}}
+    assert customer_said(store, relay, "有一室的房间吗") == []
+    assert store.desk_asks == [("in-7", CUSTOMER, "有一室的房间吗")]
+    store.links[CUSTOMER] = {"name": "Sokha", "unit_number": "305"}
+    told = customer_said(store, relay, "My tap is broken")
+    assert [(reply["text_code"], reply["language"]) for reply in told] == [
+        ("customer.ai_tenant", "zh")
+    ]
+
+
+def test_an_inquiry_from_the_ais_card_is_marked_with_the_short_stay_shown() -> None:
+    # DL-278: the card the Front desk AI filled travels with the inquiry; the office keeps it.
+    store = FakeStore()
+    store.languages[CUSTOMER] = "en"
+    card = {
+        "kind": "SHORT_STAY",
+        "check_in": "2026-12-05",
+        "check_out": "2026-12-08",
+        "guests": 2,
+        "price_usd_cents": 9000,
+        "note_en": "Short stay, 2 guests.",
+        "note_km": "ស្នាក់នៅខ្លី",
+        "extra": "dropped",
+    }
+    request = {
+        "contact_by": "TELEGRAM",
+        "name": "Sokha",
+        "unit_type": "STUDIO",
+        "move_in": "LATER",
+        "note": "Short stay 05/12/2026 to 08/12/2026",
+        "ai": card,
+    }
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260013"})
+    sent = customer_said(store, {"answered": True, "step": "menu", "inquiry": request}, "Send")
+    assert [reply["text_code"] for reply in sent] == ["customer.request_received"]
+    kept = {key: value for key, value in card.items() if key != "extra"}
+    assert store.inquiries[-1][-1]["ai"] == kept
+    assert store.marked == [("in-7", kept)]
+    # A card that does not fit is dropped; the inquiry is still saved, without the mark.
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260014"})
+    wrong = request | {"ai": card | {"check_out": "2026-12-01"}}
+    customer_said(store, {"answered": True, "step": "menu", "inquiry": wrong}, "Send")
+    assert "ai" not in store.inquiries[-1][-1] and len(store.marked) == 1
+
+
 STAFF_USER = 6161
 
 

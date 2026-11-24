@@ -75345,6 +75345,203 @@
       "test_path": "backend/tests/test_telegram_jobs.py",
       "status": "implemented",
       "notes": "The quick lane collects questions while only the Front desk AI is on."
+    },
+    {
+      "test_id": "test_front_desk_ai_answer_migration_follows_462_and_is_forward_only",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "Migration 463 follows 462, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_front_desk_ai_saves_a_new_customers_question_once",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "A new customer's words are saved once as a question with when the relay received them; a linked tenant is TENANT and nothing is saved; a wrong message, empty words or a staff account are refused."
+    },
+    {
+      "test_id": "test_front_desk_ai_answer_leaves_the_waiting_list",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "An answered question leaves the waiting list; the next question is not the first."
+    },
+    {
+      "test_id": "test_front_desk_ai_hands_a_question_to_the_front_desk_once_with_its_mark",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "A hand-over saves the reply, the customer's own words in Contact office and the From Front desk AI mark with the draft and the Khmer words once; the mark is never changed; a summary and a real question are needed."
+    },
+    {
+      "test_id": "test_an_inquiry_the_ai_filled_keeps_the_short_stay_details_once",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "The inquiry from the AI's card keeps the short-stay dates, guests, price shown and call notes once, never changed; wrong shapes and unknown messages are refused."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_front_desk_ai_marks",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "The app account reads the hand-over and request marks but never writes them directly."
+    },
+    {
+      "test_id": "test_the_ai_answer_a_card_and_a_hand_over_reach_the_customer_bot_outbox_once",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-012"
+      ],
+      "test_level": "integration",
+      "test_path": "backend/tests/test_front_desk_ai_answer_migration.py",
+      "status": "implemented",
+      "notes": "With the real store, the hello, the AI answer, the card and a hand-over are queued once for the Customer bot, the chat goes on at How to contact, and nothing is sent again."
+    },
+    {
+      "test_id": "test_the_ai_answers_from_the_facts_with_the_ai_mark_and_a_first_hello",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "The AI reads which Unit types are free, answers marked AI with a first hello, and the rules forbid Unit numbers and bookings."
+    },
+    {
+      "test_id": "test_a_short_stay_card_takes_the_apps_price_and_goes_on_at_how_to_contact",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "A short-stay card takes the app's price, never the AI's, goes to the relay and the chat goes on at How should we contact you."
+    },
+    {
+      "test_id": "test_a_visit_card_needs_a_type_from_the_facts_and_a_month_from_now",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "A visit card needs a Unit type from the facts and a move-in month from now; the card alone is sent in Khmer."
+    },
+    {
+      "test_id": "test_without_the_relay_the_answer_is_sent_without_the_card",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "When the relay cannot take the card the answer is still sent."
+    },
+    {
+      "test_id": "test_a_discount_is_passed_to_the_front_desk_with_when_the_office_opens",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "A discount goes to the front desk with the draft reply and the Khmer words; the customer hears when the office opens from the shared office days."
+    },
+    {
+      "test_id": "test_a_tenant_the_ai_off_the_limits_and_an_old_question_skip_the_ai",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "A linked tenant, the AI off, 15 answers today, the month's limit and a question over 12 hours old never call the AI."
+    },
+    {
+      "test_id": "test_any_failure_of_the_ai_passes_the_question_to_the_front_desk",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "An API error, no key or a refusal passes the question to the front desk; none is dropped."
+    },
+    {
+      "test_id": "test_the_memory_is_the_persons_chat_without_the_question_and_bad_dates_are_refused",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "The AI's memory is the person's own chat in turns, without the question; a read with missing dates is refused."
+    },
+    {
+      "test_id": "test_the_pull_job_logs_and_keeps_going_when_the_database_fails",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "The pull job logs a database failure and keeps going."
+    },
+    {
+      "test_id": "test_a_customer_question_the_relay_passed_to_the_front_desk_ai_waits_for_the_ai",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "A question the relay passed is saved for the Front desk AI without another answer; a linked tenant is sent to the Tenant bot."
+    },
+    {
+      "test_id": "test_an_inquiry_from_the_ais_card_is_marked_with_the_short_stay_shown",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "The card's AI part travels with the inquiry and the office marks it; a card that does not fit is dropped."
+    },
+    {
+      "test_id": "test_a_card_the_front_desk_ai_filled_goes_from_the_name_to_the_check",
+      "upstream_ids": [
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_customer_bot.py",
+      "status": "implemented",
+      "notes": "With the AI's card the office path goes from the name to the check and marks the inquiry."
     }
   ]
 }

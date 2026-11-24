@@ -301,3 +301,24 @@ def test_a_chinese_or_korean_speaker_gets_the_bot_in_their_language_and_the_faq_
     assert render("tenant.hello", "ko", {"unit": "305"}) == render(
         "tenant.hello", "en", {"unit": "305"}
     )
+
+
+def test_a_card_the_front_desk_ai_filled_goes_from_the_name_to_the_check() -> None:
+    # DL-278: the Unit type and the move-in are on the card already.
+    store = english_store()
+    card = {
+        "unit_type": "STUDIO",
+        "move_in": "LATER",
+        "note": "Short stay 05/12/2026 to 08/12/2026",
+        "ai": {"kind": "SHORT_STAY", "check_in": "2026-12-05", "check_out": "2026-12-08"},
+    }
+    store.phones.add(USER)
+    store.steps[USER] = ("ask.how", dict(card))
+    assert codes(say(store, "Telegram")) == [("customer.ask_name", "tenant.back")]
+    summary = say(store, "Dara")
+    assert codes(summary) == [("customer.check", "customer.send")]
+    assert summary[0]["details"]["type"] == "Studio"
+    assert summary[0]["details"]["note"] == "Short stay 05/12/2026 to 08/12/2026"
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260020", "main_number": None})
+    say(store, "Send an inquiry")
+    assert store.marked == [("in-9", card["ai"])]

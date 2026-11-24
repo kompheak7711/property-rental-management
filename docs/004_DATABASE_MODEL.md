@@ -6424,3 +6424,16 @@ Added by DL-278 (migration `20270906_462`, Front desk AI step 2). Each function 
 - Inner helpers `app.front_desk_ai_units`, `app.front_desk_ai_type`, `app.front_desk_ai_free_from` and `app.front_desk_ai_stay_check` are not callable by the app.
 
 Tests: `backend/tests/test_front_desk_ai_read_migration.py`.
+
+## DB-AI-012 — Front desk AI questions, hand-overs and request cards (DL-278)
+
+Added by DL-278 (migration `20270907_463`, Front desk AI step 4). Each function needs `telegram.operate` for the actor (else `42501`). The app account reads the two tables and writes them only through the functions.
+
+- **`app.front_desk_ai_handovers`**: `contact_message_id` (primary key, the Contact office message), `ai_message_id` (unique, the hand-over reply in `app.front_desk_ai_messages`; deleted with it by the purge), `reason` (`NOT_KNOWN`, `DISCOUNT`, `COMPLAINT`, `LEGAL`, `GROUP_DEAL`, `ANGRY`, `ASKED_FOR_PERSON`, `TOO_OLD`), `summary` (1 to 300 letters), `draft` (the AI's reply in the customer's language for the front desk to edit and send, at most 600), `message_en` and `message_km` (the customer's words in English and Khmer, at most 1000; empty when the AI did not answer), `created_at`. Never updated; a delete only inside the purge.
+- **`app.front_desk_ai_requests`**: `visit_request_id` (primary key, deleted with the inquiry), `kind` (`VISIT` with no dates, guests or price; or `SHORT_STAY` with `check_in_on` before `check_out_on`, optional `guest_count` 1 to 20 and `price_shown_usd_cents`), `call_note_en` and `call_note_km` (what the customer wants, at most 500 each), `created_at`. Never updated.
+- **`app.front_desk_ai_ask(property, actor, inbound, user, chat, sender name, words)`**: the inbound must be this Property's Customer bot message (else `P0002`); empty words `22023`. A linked tenant: `TENANT` with the language, nothing saved. Else saves a `QUESTION` (id = the inbound id, the words cut to 4000) and returns `SAVED`, the id and the language; a retry answers the same.
+- **`app.front_desk_ai_unanswered(property, actor, since)`**: questions since that time with no reply, oldest first, at most 20, each with `asked_at` (when the relay received it) and `first` (no AI answer for this person yet).
+- **`app.front_desk_ai_hand_over(property, actor, reply id, question, reason, summary, body, tools, input tokens, output tokens, cost, model, draft, words in English, words in Khmer)`**: saves the `HANDOFF` reply, adds the customer's own words to Contact office (`app.telegram_contact_add`, bot `CUSTOMER`, cut to 1000) and the mark, at once; returns the reply id, the Contact office message id and `SAVED` or `REPEATED`. Unknown question `P0002`; empty summary `22023`.
+- **`app.front_desk_ai_mark_request(property, actor, inbound, kind, check in, check out, guests, price, note in English, note in Khmer)`**: marks the inquiry saved from that Customer bot message (`P0002` when none) once; a later mark changes nothing; a shape that does not fit `22023`.
+
+Tests: `backend/tests/test_front_desk_ai_answer_migration.py`.

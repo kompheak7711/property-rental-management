@@ -40,6 +40,7 @@ from property_rental import (
     ai_manager_answer,
     ai_manager_bot,
     ai_manager_report,
+    front_desk_ai_answer,
     payway,
     tenant_helper_answer,
 )
@@ -580,6 +581,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
                 ),
             )
+        # The Front desk AI answers the new customers' waiting questions (DL-278), on every run.
+        if "CUSTOMER" in bots.bot_token_files:
+            run_front_desk_ai(
+                front_desk_ai_answer.PostgresFrontDeskStore(
+                    database_url, args.property_id, args.actor_id, client
+                ),
+                lambda: ai_manager_answer.claude_client(
+                    ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+                ),
+            )
         store.remove_old_payloads()
         store.tenant_end_finished_links()
         store.remove_old_link_attempts()
@@ -675,6 +686,29 @@ def run_tenant_helper(
         log(
             f"tenant_helper_answer:answered={result.answered},handed_over={result.handed_over},"
             f"limited={result.limited},failed={result.failed}"
+        )
+    return result
+
+
+def run_front_desk_ai(
+    store: front_desk_ai_answer.FrontDeskStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> front_desk_ai_answer.AnswerResult | None:
+    """Reply to the Front desk AI's waiting questions (DL-278). A failure is logged and tried
+    again in 10 seconds; it never stops the other work."""
+    try:
+        result = front_desk_ai_answer.answer_questions(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("front_desk_ai_answer:failed:database")
+        return None
+    if result.answered or result.handed_over or result.limited or result.failed:
+        log(
+            f"front_desk_ai_answer:answered={result.answered},cards={result.cards},"
+            f"handed_over={result.handed_over},limited={result.limited},failed={result.failed}"
         )
     return result
 

@@ -142,6 +142,37 @@ async function savedChat(
     .first<Chat>();
 }
 
+// DL-278 (Front desk AI step 4): the request card the office's AI filled for a new customer
+// (Unit type, move-in or short-stay dates, a note). The chat goes on at "How should we contact
+// you?"; the person still shares the phone and taps Send (owner, 24 Nov 2026).
+export const MAX_CARD_CHARS = 2000;
+
+export async function saveCustomerCard(
+  env: Env,
+  user: number,
+  card: Json,
+  now: number,
+): Promise<void> {
+  const saved = await savedChat(env, "CUSTOMER", user);
+  await saveChat(
+    env,
+    user,
+    {
+      language: saved?.language ?? null,
+      step: "ask.how",
+      phone: saved?.phone ?? null,
+    },
+    now,
+    "CUSTOMER",
+  );
+  await env.DB.prepare(
+    "INSERT INTO chat_requests (bot, user_id, data, updated_at) VALUES ('CUSTOMER', ?, ?, ?) " +
+      "ON CONFLICT (bot, user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+  )
+    .bind(user, JSON.stringify(card), now)
+    .run();
+}
+
 // ---- The Property's calendar (telegram_customer_bot.py: _visit_days, _months).
 
 interface Day {
@@ -463,6 +494,15 @@ export async function customerAnswer(
       return answer("ask_name", "ask.name");
     }
     request.name = plain.slice(0, limits.max_name).trim();
+    // DL-278: a card the AI filled already has the Unit type and the move-in: check and send.
+    if (object(request.ai) && request.unit_type && request.move_in) {
+      return answer(
+        "check",
+        "ask.check",
+        {},
+        summary(texts, request, phone, language ?? "km"),
+      );
+    }
     return answer("ask_type", "ask.type", {}, {}, typeChoices());
   }
   if (step === "ask.type") {
