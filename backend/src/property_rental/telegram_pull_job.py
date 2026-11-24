@@ -35,7 +35,14 @@ from uuid import UUID
 
 import psycopg
 
-from property_rental import aba_qr, ai_manager_answer, ai_manager_bot, ai_manager_report, payway
+from property_rental import (
+    aba_qr,
+    ai_manager_answer,
+    ai_manager_bot,
+    ai_manager_report,
+    payway,
+    tenant_helper_answer,
+)
 from property_rental.ai_manager_tools import PostgresAiManagerTools
 from property_rental.operations_config import (
     BOT_CODES,
@@ -562,6 +569,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 check_aba(
                     config, database_url, args.property_id, args.actor_id, result.aba_tran_ids
                 )
+        # The Tenant helper answers the waiting questions (DL-272), on every run.
+        if "TENANT" in bots.bot_token_files:
+            run_tenant_helper(
+                tenant_helper_answer.PostgresTenantHelperStore(
+                    database_url, args.property_id, args.actor_id
+                ),
+                lambda: ai_manager_answer.claude_client(
+                    ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+                ),
+            )
         store.remove_old_payloads()
         store.tenant_end_finished_links()
         store.remove_old_link_attempts()
@@ -634,6 +651,29 @@ def run_asks(
         return None
     if result.received:
         log(f"tenant_helper_asks:received={result.received},saved={result.saved}")
+    return result
+
+
+def run_tenant_helper(
+    store: tenant_helper_answer.TenantHelperStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> tenant_helper_answer.AnswerResult | None:
+    """Reply to the Tenant helper's waiting questions (DL-272). A failure is logged and tried
+    again in 10 seconds; it never stops the other work."""
+    try:
+        result = tenant_helper_answer.answer_questions(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("tenant_helper_answer:failed:database")
+        return None
+    if result.answered or result.handed_over or result.limited or result.failed:
+        log(
+            f"tenant_helper_answer:answered={result.answered},handed_over={result.handed_over},"
+            f"limited={result.limited},failed={result.failed}"
+        )
     return result
 
 
