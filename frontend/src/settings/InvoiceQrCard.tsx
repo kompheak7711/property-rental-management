@@ -1,6 +1,8 @@
-// DL-270 (owner 23/11/2026): Settings → Business → General, "ABA QR code on Invoices". The owner
+// DL-270 (owner 23/11/2026): Settings → Business → General, "ABA QR code for payments". The owner
 // uploads the business's own ABA QR code (JPG, PNG or PDF); it is printed on every Invoice, in
-// the app and in the PDF the Tenant bot sends, with no end date. The server keeps each upload and
+// the app and in the PDF the Tenant bot sends, with no end date. DL-271 (owner 25/11/2026): the
+// upload is the full ABA sticker, which the Tenant bot's Pay with ABA QR sends as it is; Invoices
+// print only the QR code, which the server cuts out of it. The server keeps each upload and
 // removal with who did it and when.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,6 +32,7 @@ const PROBLEMS: Record<string, SettingsTextKey> = {
   INVOICE_QR_PICTURE_TOO_LARGE: "qr_e_big",
   INVOICE_QR_PICTURE_TOO_SMALL: "qr_e_small",
   INVOICE_QR_PICTURE_BLANK: "qr_e_blank",
+  INVOICE_QR_QR_NOT_FOUND: "qr_e_none",
 };
 
 function problemOf(error: unknown): SettingsTextKey {
@@ -172,12 +175,27 @@ export function InvoiceQrCard({
         <p>{sst(language, "qr_none")}</p>
       ) : (
         <div className="ui-invoice-qr">
-          <img
-            alt={sst(language, "qr_alt")}
-            height={160}
-            src={invoiceQrPictureUrl(propertyId, qr.id)}
-            width={160}
-          />
+          <figure>
+            <img
+              alt={sst(language, "qr_alt_full")}
+              height={160}
+              src={invoiceQrPictureUrl(propertyId, qr.id)}
+            />
+            <figcaption className="ui-small ui-muted">
+              {sst(language, "qr_for_bot")}
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              alt={sst(language, "qr_alt")}
+              height={112}
+              src={invoiceQrPictureUrl(propertyId, qr.id, "qr")}
+              width={112}
+            />
+            <figcaption className="ui-small ui-muted">
+              {sst(language, "qr_for_invoice")}
+            </figcaption>
+          </figure>
           <p>
             {qr.saved_by_name === null
               ? sst(language, "qr_at", momentText(qr.saved_at))

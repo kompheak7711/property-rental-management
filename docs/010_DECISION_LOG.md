@@ -3730,6 +3730,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Decision date:** 2026-11-23.
 
 
+## DL-271 — The full ABA sticker is uploaded once: the Tenant bot shows it whole, Invoices print only its QR code
+
+- **Type:** `OWNER DECISION` (owner, 25 Nov 2026 00:41 Cambodia time, thread "ABA QR on every Invoice"), shape by Claude under the owner's 2026-10-23 22:30 rule. The owner uploaded ABA's full sticker (ABA PAY above the code, "CHETANA APARTMENT" and the MID under it) and asked whether the app cuts out the QR. It did not: the whole sticker went on the Invoice, so the code itself printed only about 13 mm wide, too small to scan well. The owner then wrote: "in tenant bot, when tenant click pay with ABA QR code, I want to show them full size paper that has the CHETANA name under qr code and ABA above qr code."
+- **Before.** DL-270: one picture, the upload with its white edge cut off, was used as it is on the app's printed Invoice, the Telegram Invoice PDF and (DL-272) the Tenant bot's Pay with ABA QR picture.
+- **Now.** The owner uploads the full ABA sticker once (JPG, PNG or PDF, as before). The Tenant bot's **Pay with ABA QR** sends it whole. Every Invoice, the app's printed Invoice and the Telegram PDF, prints only the QR code, which the app finds on the sticker and cuts out with white around it, so it prints at the full QR box size. Both are the same code and pay into the same ABA account. The Settings card shows both: "Tenant bot shows" (the sticker) and "Invoices print" (the QR code). An upload with no QR code that can be read is refused ("No QR code can be read in this file. Try a clearer picture of the sticker."). An upload that is only the QR code still works: the cut-out is the code with white around it.
+- **Technical choices by Claude.** zxing-cpp (a new backend library) finds the QR code; the largest code that reads is used. The cut-out is made when it is needed (`GET .../invoice-qr/picture?part=qr`, and the send job before it makes the PDF) from the saved picture, with the last few kept in memory, so there is no database change: the owner's upload of 25 Nov 2026 works at once. If no code can be found in a saved picture (not possible for a new upload), the picture is used whole, as before.
+- **API:** `GET /properties/{property_id}/invoice-qr/picture?part=qr` and the refusal `INVOICE_QR_QR_NOT_FOUND` (docs/005, API-008 amendment). **Screens:** the Settings card and the printed Invoice (docs/006).
+- **Links:** DL-270, DL-272.
+- **Decision date:** 2026-11-25.
+
 ## DL-272 — Tenant helper: AI inside the Tenant bot (step 1, settings and saved chats)
 
 - **Type:** `OWNER DECISION` for the feature (AI staff thread, phases 1 to 5 agreed 24 Nov 2026), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.

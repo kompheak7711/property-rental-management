@@ -129,7 +129,7 @@ export function useInvoiceQrSrc(
     api.load(propertyId).then(
       (qr) => {
         if (current && qr !== null)
-          setSrc(invoiceQrPictureUrl(propertyId, qr.id));
+          setSrc(invoiceQrPictureUrl(propertyId, qr.id, "qr"));
       },
       () => undefined,
     );

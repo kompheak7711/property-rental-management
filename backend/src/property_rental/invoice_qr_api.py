@@ -1,8 +1,9 @@
 """The business's own ABA QR code for every Invoice in Settings (DL-270, owner 23 Nov 2026).
 
 ``/properties/{id}/invoice-qr``: when and by whom the QR in use was uploaded (``data`` is null
-when none is saved). ``/properties/{id}/invoice-qr/picture``: GET the PNG; PUT a JPG, PNG or
-PDF file as the request body (its Content-Type) to upload a new QR; DELETE to remove it.
+when none is saved). ``/properties/{id}/invoice-qr/picture``: GET the PNG (``?part=qr``: only the
+QR code cut out of it, as every Invoice prints it, DL-271); PUT a JPG, PNG or PDF file as the
+request body (its Content-Type) to upload a new QR; DELETE to remove it.
 Reading needs ``property.read`` (every printed Invoice shows the QR); changing it is Settings
 (``settings.manage``) from the browser with the CSRF token. The database keeps every upload and
 removal (append-only, ``app.save_invoice_qr_picture``).
@@ -10,7 +11,7 @@ removal (append-only, ``app.save_invoice_qr_picture``).
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 import psycopg
@@ -25,7 +26,7 @@ from property_rental.identity import (
     AuthorizationRequirement,
     is_authorized,
 )
-from property_rental.invoice_qr_picture import InvoiceQrPictureError, to_png
+from property_rental.invoice_qr_picture import InvoiceQrPictureError, qr_only, to_png
 from property_rental.settings import Settings
 
 FILE_PROBLEMS = {
@@ -38,6 +39,7 @@ FILE_PROBLEMS = {
     "picture_blank": "The picture is empty",
     "picture_too_small": "The picture is too small for a QR code",
     "picture_too_large": "The picture is too large",
+    "qr_not_found": "No QR code can be read in the file",
 }
 
 
@@ -199,7 +201,9 @@ def create_invoice_qr_router(
             raise _http(error) from error
 
     @router.get("/{property_id}/invoice-qr/picture")
-    def invoice_qr_picture(property_id: UUID, request: Request) -> Response:
+    def invoice_qr_picture(
+        property_id: UUID, request: Request, part: Literal["full", "qr"] = "full"
+    ) -> Response:
         _require(_actor(request, actor_resolver), property_id, PROPERTY_READ_CAPABILITY)
         try:
             picture = flow.picture(property_id)
@@ -208,7 +212,7 @@ def create_invoice_qr_router(
         if picture is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
         return Response(
-            content=picture,
+            content=qr_only(picture) if part == "qr" else picture,
             media_type="image/png",
             headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
         )
