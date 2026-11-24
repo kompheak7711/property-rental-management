@@ -1040,3 +1040,26 @@ All transitions and animations are inside `prefers-reduced-motion: no-preference
 ### Tests and checks
 
 Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build and the screen check (264 screens and sizes) pass. In the built app, Chromium shows the press colours with and without reduced motion, no animation with reduced motion, the drawer and message animations with full motion, and the 1 px lift only with full motion.
+
+## Phone button fixes (23/11/2026, DL-277)
+
+### What changed
+
+| Part | Before | Now | Where |
+|---|---|---|---|
+| "Manager only" beside a button | The row wrapped and the note could sit beside the wrong button (Invoice Adjust / Void on a phone and at 768 px, Lease Terminate Lease on a phone) | The button and its note are one unit that wraps together; when the line is too short, the note goes under its own button. Where the row has room it looks as before | `shell/layouts.tsx` (`WithNote`), `shell/screens.css` (`.ui-withnote`), Invoice, Late charge card, Lease details |
+| Destructive buttons (every width) | Plain buttons | Red `.ui-btn.danger`: Terminate Lease, Invoice Void, Receipt Reverse payment, expense request Void, expense Void, Supplier bill Reverse payment | Lease, Invoice, Receipt, Ledger › Spending |
+| Ledger › Financial statements (phone) | 8 report buttons, about 300 px | One native list "Report" with the same choice and address; the buttons stay above 640 px | `ledger/LedgerPage.tsx` |
+| Home buttons (phone) | Two full-width buttons, one under the other | Side by side, equal width and height; a long caption wraps to two lines | `shell/screens.css` (`.ui-homeact`) |
+| Invoice head (phone) | Receive payment, Print Invoice, Adjust, Void as buttons | Receive payment, then "More" (ច្រើនទៀត) with Print Invoice, Adjust and Void, each locked action with "Manager only" beside it and Void red; only when all three are there. Above 640 px all four buttons as before | `invoices/InvoiceDetail.tsx` |
+
+Shorter captions (owner, 23/11/2026): Lease details "Terminate Lease" / "បញ្ចប់កិច្ចសន្យា" → "Terminate" / "បញ្ចប់"; Invoice Void in Khmer "ទុកជាមោឃៈ" → "មោឃៈ"; Receipt Reverse payment in Khmer "ត្រឡប់ការបង់ប្រាក់វិញ" → "បង្វិលការទូទាត់".
+
+Captions at the top (owner, 23/11/2026): on a phone, page-tab captions (`.shell-groupsw`) and the two Home buttons (`.ui-homeact`) start at the top of the button, not in the middle; on Home the icon sits at the top left, centred on the caption's first line (checklist rule 17). Budget tab in Khmer: "ថវិកា" → "គម្រោងថវិកា".
+
+New helper classes: `.ui-phoneonly` (hidden at 640 px and up) and `.ui-nophone` (hidden under 640 px). No new colour, package or JavaScript layout; `motion.css` unchanged.
+
+### Tests and checks
+
+Format, lint, typecheck, the frontend tests (130 files, 2,443 tests), the build and the screen check (264 screens and sizes) pass. TEST-FE-2135 (Invoice head) and the Ledger statements address test now check the units, the red Void, the "More" menu and the "Report" list. Tablet and desktop pictures (768, 1024, 1366 and 1920 px, English and Khmer) match the app before the change except the colour of the buttons made red and, on Invoice at 768 px, Void moving to the next line together with its "Manager only". Phone pictures at 390 × 844 in English and Khmer, light and dark, and Home, Invoice and Lease at 360 px were checked by eye.
+

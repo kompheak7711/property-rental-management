@@ -647,7 +647,7 @@ const TEXT = {
   est_REFUSED: ["Rejected", "មិនបានអនុម័ត"],
   est_PAID_OUT: ["Advance given", "បានផ្ដល់ប្រាក់បុរេប្រទាន"],
   est_DONE: ["Posted", "បានកត់ត្រា"],
-  est_VOID: ["Void", "ទុកជាមោឃៈ"],
+  est_VOID: ["Void", "មោឃៈ"],
   h_COST_ENTERED: ["Repair cost entered", "បានវាយថ្លៃជួសជុល"],
   h_COST_CHECKED: [
     "Repair cost checked; Expense report {0}",

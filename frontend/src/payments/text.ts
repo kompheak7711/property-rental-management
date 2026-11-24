@@ -412,7 +412,8 @@ const TEXT = {
   ],
   // new
   // Owner decision of 17/11/2026 (full test round 1): reverse a payment from its Receipt.
-  rc_reverse: ["Reverse payment", "ត្រឡប់ការបង់ប្រាក់វិញ"],
+  // Owner 23/11/2026 (phone button fixes): Khmer "បង្វិលការទូទាត់" on the button.
+  rc_reverse: ["Reverse payment", "បង្វិលការទូទាត់"],
   dlg_rv_t: ["Reverse payment {0}?", "ត្រឡប់ការបង់ប្រាក់ {0} វិញ?"],
   dlg_rv_owed: ["{0}: owed again", "{0}៖ ជំពាក់ម្តងទៀត"],
   dlg_rv_credit: ["Customer Credit taken back", "ដកឥណទានអតិថិជនវិញ"],

@@ -447,7 +447,7 @@ const TEXT = {
   er_st_APPROVED: ["Approved", "បានអនុម័ត"],
   er_st_PAID_OUT: ["Advance given", "បានផ្ដល់ប្រាក់បុរេប្រទាន"],
   er_st_DONE: ["Done", "រួចរាល់"],
-  er_st_VOID: ["Void", "ទុកជាមោឃៈ"],
+  er_st_VOID: ["Void", "មោឃៈ"],
   er_late: ["Late", "យឺត"],
   er_owed: ["Reimbursement due", "ជំពាក់បុគ្គលិក"],
   er_details: ["Details", "ព័ត៌មានលម្អិត"],
@@ -466,10 +466,10 @@ const TEXT = {
     "បុគ្គលិកបង់លើស {0} ដែលត្រូវសងពួកគេ។",
   ],
   er_s_back: ["{0} reimbursed to {1} by {2}", "សង {0} ទៅ {1} ដោយ {2}"],
-  er_s_void: ["Void by {0}: {1}", "ទុកជាមោឃៈដោយ {0}៖ {1}"],
+  er_s_void: ["Void by {0}: {1}", "មោឃៈដោយ {0}៖ {1}"],
   er_s_entry: ["Entry {0}", "ធាតុ {0}"],
   er_approve: ["Approve", "អនុម័ត"],
-  er_void: ["Void", "ទុកជាមោឃៈ"],
+  er_void: ["Void", "មោឃៈ"],
   er_give: ["Give advance", "ផ្ដល់ប្រាក់បុរេប្រទាន"],
   er_bill: ["Record bill", "កត់ត្រាវិក្កយបត្រ"],
   er_payback: ["Reimburse staff", "សងប្រាក់បុគ្គលិក"],
@@ -491,7 +491,7 @@ const TEXT = {
   er_void_t: ["Void {0}?", "ទុក {0} ជាមោឃៈ?"],
   er_void_n: [
     "A request is never edited. Void it with a reason, then send a new one.",
-    "សំណើមិនត្រូវកែទេ។ ទុកជាមោឃៈដោយមានមូលហេតុ រួចផ្ញើសំណើថ្មី។",
+    "សំណើមិនត្រូវកែទេ។ មោឃៈដោយមានមូលហេតុ រួចផ្ញើសំណើថ្មី។",
   ],
   er_void_done: ["{0} is void.", "{0} ជាមោឃៈ។"],
   er_give_t: ["Give an advance for {0}", "ផ្ដល់ប្រាក់បុរេប្រទានសម្រាប់ {0}"],
@@ -563,7 +563,7 @@ const TEXT = {
   x_title: ["Expenses", "ចំណាយ"],
   x_sub: [
     "Bills and costs of the business. Monthly bills such as EDC, water and internet are recorded here straight. Other spending starts with an Expense request. Never edited: void with a reason, then record again.",
-    "វិក្កយបត្រ និងថ្លៃចំណាយរបស់អាជីវកម្ម។ វិក្កយបត្រប្រចាំខែ ដូចជា EDC ទឹក និងអ៊ីនធឺណិត កត់ត្រានៅទីនេះផ្ទាល់។ ចំណាយផ្សេងទៀតចាប់ផ្ដើមដោយសំណើចំណាយ។ មិនត្រូវកែទេ៖ ទុកជាមោឃៈដោយមានមូលហេតុ រួចកត់ត្រាម្ដងទៀត។",
+    "វិក្កយបត្រ និងថ្លៃចំណាយរបស់អាជីវកម្ម។ វិក្កយបត្រប្រចាំខែ ដូចជា EDC ទឹក និងអ៊ីនធឺណិត កត់ត្រានៅទីនេះផ្ទាល់។ ចំណាយផ្សេងទៀតចាប់ផ្ដើមដោយសំណើចំណាយ។ មិនត្រូវកែទេ៖ មោឃៈដោយមានមូលហេតុ រួចកត់ត្រាម្ដងទៀត។",
   ],
   x_new: ["Record a bill", "កត់ត្រាវិក្កយបត្រ"],
   x_sup: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
@@ -638,7 +638,7 @@ const TEXT = {
     "មិនមានអត្រារៀលសម្រាប់ថ្ងៃនេះទេ។ សូមស្នើម្ចាស់ឱ្យកំណត់វានៅក្នុងការកំណត់។",
   ],
   // new
-  x_st_VOID: ["Void", "ទុកជាមោឃៈ"],
+  x_st_VOID: ["Void", "មោឃៈ"],
   // new
   x_no_unit: ["No Unit", "គ្មានបន្ទប់"],
   // new
@@ -1127,22 +1127,22 @@ const TEXT = {
   bu_closed: ["The year {0} is closed.", "ឆ្នាំ {0} ត្រូវបានបិទ។"],
   // Void an Expense, Reverse a bill payment (mock-up v77, round 34).
   x39_act: ["Action", "សកម្មភាព"],
-  x39_void: ["Void", "ទុកជាមោឃៈ"],
+  x39_void: ["Void", "មោឃៈ"],
   x39_void_t: ["Void expense {0}", "ទុកចំណាយ {0} ជាមោឃៈ"],
   x39_void_b: ["{0} · {1} · paid from {2}", "{0} · {1} · បង់ពី {2}"],
   x39_void_n: [
     "An expense is never edited. Void makes a reversing entry today and keeps the expense in the list as Void. If it was wrong, record it again.",
-    "ចំណាយមិនដែលកែទេ។ ការទុកជាមោឃៈធ្វើធាតុបញ្ច្រាសនៅថ្ងៃនេះ ហើយរក្សាចំណាយក្នុងបញ្ជីជាមោឃៈ។ បើវាខុស កត់ត្រាម្ដងទៀត។",
+    "ចំណាយមិនដែលកែទេ។ ការមោឃៈធ្វើធាតុបញ្ច្រាសនៅថ្ងៃនេះ ហើយរក្សាចំណាយក្នុងបញ្ជីជាមោឃៈ។ បើវាខុស កត់ត្រាម្ដងទៀត។",
   ],
   x39_void_bill: [
     "It was to pay later, so its supplier bill {0} is voided with it.",
-    "វាត្រូវបង់ពេលក្រោយ ដូច្នេះវិក្កយបត្រអ្នកផ្គត់ផ្គង់ {0} ក៏ត្រូវទុកជាមោឃៈជាមួយ។",
+    "វាត្រូវបង់ពេលក្រោយ ដូច្នេះវិក្កយបត្រអ្នកផ្គត់ផ្គង់ {0} ក៏ត្រូវមោឃៈជាមួយ។",
   ],
   x39_void_done: [
     "{0} voided. Reversing entry {1}.",
-    "{0} បានទុកជាមោឃៈ។ ធាតុបញ្ច្រាស {1}។",
+    "{0} បានមោឃៈ។ ធាតុបញ្ច្រាស {1}។",
   ],
-  x39_void_s: ["Voided by {0} · {1} · {2}", "ទុកជាមោឃៈដោយ {0} · {1} · {2}"],
+  x39_void_s: ["Voided by {0} · {1} · {2}", "មោឃៈដោយ {0} · {1} · {2}"],
   x39_paid_first: [
     "Reverse the payments of bill {0} first",
     "បញ្ច្រាសការបង់របស់វិក្កយបត្រ {0} ជាមុនសិន",
