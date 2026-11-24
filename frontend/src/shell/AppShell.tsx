@@ -86,6 +86,7 @@ const TABBED_HEAD: ReadonlySet<string> = new Set([
   "fassets",
   "bankcash",
   "lclose",
+  "bookscheck",
   "employees",
   "loans",
   "payroll",

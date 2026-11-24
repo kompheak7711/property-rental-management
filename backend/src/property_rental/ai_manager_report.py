@@ -72,6 +72,8 @@ class WarningSource(Protocol):
 
     def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
 
+    def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None: ...
+
 
 @dataclass(frozen=True, slots=True)
 class PostgresWarningSource:
@@ -133,6 +135,28 @@ class PostgresWarningSource:
             (property_id, property_id),
         )
         return dict(row["settings"] or {}), int(row["cost"] or 0)
+
+    def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None:
+        """The counts of the day's Books check night run (DL-282), or None before it ran."""
+        [row] = self._rows(
+            "SELECT app.accountant_ai_books_count(%s, %s) AS found", (property_id, day)
+        )
+        found = row["found"]
+        return dict(found) if isinstance(found, dict) else None
+
+
+def books_check_line(found: Mapping[str, Any] | None) -> str | None:
+    """The morning report's Books check line (DL-282): only when there is something to fix."""
+    if not found:
+        return None
+    fix = int(found.get("fix") or 0)
+    things = fix + int(found.get("check") or 0)
+    if things <= 0:
+        return None
+    line = f"Books check: {things} {'thing' if things == 1 else 'things'} to fix"
+    if fix:
+        line += f" ({fix} before month close)"
+    return line + "\nOpen in the app: Administration > Ledger > Books check"
 
 
 def front_desk_warnings(
@@ -253,9 +277,16 @@ def _names(items: object) -> str:
 NOT_READ: Final = "the app could not answer this now."
 
 
-def morning_report(tools: Tools, actor_id: UUID, property_id: UUID, today: date) -> str:
+def morning_report(
+    tools: Tools,
+    actor_id: UUID,
+    property_id: UUID,
+    today: date,
+    books: Mapping[str, Any] | None = None,
+) -> str:
     """The morning report as plain text for Telegram. Each part comes from one of the 8
-    read-only questions of step 2, asked as the given app account."""
+    read-only questions of step 2, asked as the given app account; `books` is the night's Books
+    check counts (DL-282)."""
     yesterday = today - timedelta(days=1)
     lines = [f"Good morning. CHETANA report for {today.strftime('%a %d %b %Y')}."]
 
@@ -382,6 +413,11 @@ def morning_report(tools: Tools, actor_id: UUID, property_id: UUID, today: date)
         lines.append("Staff yesterday: all reports sent." if not missed else "Staff yesterday:")
         lines.extend(missed)
 
+    books_line = books_check_line(books)
+    if books_line is not None:
+        lines.append("")
+        lines.append(books_line)
+
     lines.append("")
     lines.append("Ask me anything about the app in this chat.")
     return "\n".join(lines)
@@ -460,7 +496,12 @@ def run_reports(
         if not store.has_right(actor_id):
             log("ai_manager_report:no_right")
         else:
-            body = morning_report(tools, actor_id, property_id, today)
+            try:
+                books = warnings.books_check(property_id, today)
+            except psycopg.Error:
+                log("ai_manager_report:books_check_not_read")
+                books = None
+            body = morning_report(tools, actor_id, property_id, today, books)
             result.morning_report = _save(
                 store,
                 {

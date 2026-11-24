@@ -76488,6 +76488,211 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "Accountant AI step 3: the approver sees No bill with its reason, and Typed by hand when the AI did not read the bill."
+    },
+    {
+      "test_id": "test_accountant_ai_migration_470_follows_469_and_is_forward_only",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_books_check_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270913_470 follows 469, is the head and is forward-only."
+    },
+    {
+      "test_id": "test_the_books_check_finds_late_advances_bills_unusual_amounts_and_budgets",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_books_check_migration.py",
+      "status": "implemented",
+      "notes": "The Books check finds a late advance, a supplier bill due and one late, an unusual amount against the same supplier's usual (and not a small rise), and a budget over this month's approved budget; only the Books check right reads it."
+    },
+    {
+      "test_id": "test_a_checked_line_goes_and_its_note_is_kept_for_good",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_books_check_migration.py",
+      "status": "implemented",
+      "notes": "Checked, it is fine needs a note; the line goes, the note stays with who and when, is audited and cannot be changed or deleted; the same request replays; a second mark, a gone line and a Needs check line are refused."
+    },
+    {
+      "test_id": "test_the_night_run_keeps_the_counts_and_asks_the_ai_for_reasons",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_books_check_migration.py",
+      "status": "implemented",
+      "notes": "The night run starts once a day from 02:00 with the counts for the morning report; off it asks nothing; on it asks about the unusual amounts, keeps only the asked reasons and the cost; a run asking over 15 minutes fails; runs are kept 12 months."
+    },
+    {
+      "test_id": "test_the_runtime_login_reads_the_books_check_only_through_the_checked_functions",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_books_check_migration.py",
+      "status": "implemented",
+      "notes": "The app account cannot read the Books check tables or the internal line functions; it runs the granted functions, and the morning report reads the counts."
+    },
+    {
+      "test_id": "test_the_night_run_sends_only_the_unusual_amounts_and_saves_the_reasons",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_books_run.py",
+      "status": "implemented",
+      "notes": "The office job sends Claude only the unusual amounts in dollars with supplier and account names, asks for fixed fields (structured output, low effort, fallback) and saves only the asked reasons with the cost."
+    },
+    {
+      "test_id": "test_a_run_that_does_not_ask_needs_no_client",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_books_run.py",
+      "status": "implemented",
+      "notes": "No run due, or a run with the AI off, makes no Claude client."
+    },
+    {
+      "test_id": "test_no_key_a_refusal_a_bad_answer_or_an_api_error_finish_without_reasons",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_books_run.py",
+      "status": "implemented",
+      "notes": "No key, a refusal, a cut or broken answer, or an API error finishes the night run without reasons; each answer's cost is kept."
+    },
+    {
+      "test_id": "test_amounts_go_to_the_ai_as_dollars",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_books_run.py",
+      "status": "implemented",
+      "notes": "Whole cents go to the AI as dollars with 2 decimals; the comparison is named in words."
+    },
+    {
+      "test_id": "test_the_office_job_logs_the_run_and_cleans_up_old_runs",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_books_run.py",
+      "status": "implemented",
+      "notes": "The office job logs a database failure without stopping, logs the night run and removes runs older than 12 months."
+    },
+    {
+      "test_id": "test_the_books_check_lists_the_lines_and_keeps_a_checked_note",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_books_api.py",
+      "status": "implemented",
+      "notes": "GET books-check/lines answers no-store; POST checked needs the browser checks, trims the note, replays the same request and answers 409 for a second mark."
+    },
+    {
+      "test_id": "test_a_mark_needs_a_note_and_a_line_that_may_be_marked",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_books_api.py",
+      "status": "implemented",
+      "notes": "An empty note, a Needs check line, a gone line or a long note is refused with a fixed code."
+    },
+    {
+      "test_id": "test_only_people_with_the_books_check_right_open_the_page",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_books_api.py",
+      "status": "implemented",
+      "notes": "Only the Books check right for that Property opens the page; signed out answers 401; no database answers 503."
+    },
+    {
+      "test_id": "test_the_morning_report_says_how_many_books_check_things_to_fix",
+      "upstream_ids": [
+        "DL-282",
+        "DB-AI-017",
+        "DL-266"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The 07:30 report adds Books check: N things to fix (M before month close) when N is more than 0; without the night run or when the count cannot be read the report comes without it."
+    },
+    {
+      "test_id": "TEST-FE-2467",
+      "upstream_ids": [
+        "DL-282"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
+      "status": "implemented",
+      "notes": "Books check: the lines sit in 3 groups with counts, the night check time and a button to the page that fixes each; a Fix before month close line cannot be marked."
+    },
+    {
+      "test_id": "TEST-FE-2468",
+      "upstream_ids": [
+        "DL-282"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
+      "status": "implemented",
+      "notes": "Books check: an unusual amount shows the AI's reason marked AI; without one the app says how many times the usual it is."
+    },
+    {
+      "test_id": "TEST-FE-2469",
+      "upstream_ids": [
+        "DL-282"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
+      "status": "implemented",
+      "notes": "Books check: Checked, it is fine needs a note; the line goes, the note shows under Checked lately, and a retry sends the same request."
+    },
+    {
+      "test_id": "TEST-FE-2470",
+      "upstream_ids": [
+        "DL-282"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
+      "status": "implemented",
+      "notes": "Books check: a refused mark shows the server's words; Cancel closes the note; an empty group says Nothing here."
+    },
+    {
+      "test_id": "TEST-FE-2471",
+      "upstream_ids": [
+        "DL-282"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
+      "status": "implemented",
+      "notes": "Books check: the page reads again after a failure, says when the AI was off at night, and shows Khmer text."
     }
   ]
 }

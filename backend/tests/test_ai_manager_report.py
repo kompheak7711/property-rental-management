@@ -105,6 +105,8 @@ class FakeWarnings:
         self.helper_cost = 0
         self.desk: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 2000}
         self.desk_cost = 0
+        self.books: dict[str, Any] | None = None
+        self.books_down = False
 
     def big_payments(
         self, actor_id: UUID, property_id: UUID, since: date, min_cents: int
@@ -127,6 +129,12 @@ class FakeWarnings:
 
     def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
         return dict(self.desk), self.desk_cost
+
+    def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None:
+        self.asked.append(f"books check {day}")
+        if self.books_down:
+            raise psycopg.OperationalError("down")
+        return self.books
 
 
 class FakeStore:
@@ -206,6 +214,34 @@ def test_a_part_the_app_cannot_read_says_so_and_the_rest_still_comes() -> None:
     assert "Unpaid Rent: the app could not answer this now." in text
     assert "Staff yesterday: the app could not answer this now." in text
     assert "Free Units today: 2" in text
+
+
+def test_the_morning_report_says_how_many_books_check_things_to_fix(tmp_path: Path) -> None:
+    assert report.books_check_line(None) is None
+    assert report.books_check_line({"fix": 0, "check": 0, "info": 4}) is None
+    assert report.books_check_line({"fix": 0, "check": 1, "info": 0}) == (
+        "Books check: 1 thing to fix\nOpen in the app: Administration > Ledger > Books check"
+    )
+    assert report.books_check_line({"fix": 1, "check": 2, "info": 1}) == (
+        "Books check: 3 things to fix (1 before month close)\n"
+        "Open in the app: Administration > Ledger > Books check"
+    )
+    store, warnings = FakeStore(), FakeWarnings()
+    warnings.books = {"fix": 1, "check": 2, "info": 1, "run_on": "2026-11-22"}
+    assert run(store, warnings, cambodia(7, 30), tmp_path).morning_report
+    [saved] = store.saved.values()
+    assert "Books check: 3 things to fix (1 before month close)\n" in saved["body"]
+    assert saved["body"].endswith(
+        "Administration > Ledger > Books check\n\nAsk me anything about the app in this chat."
+    )
+    assert "books check 2026-11-22" in warnings.asked
+    # The night run has not run, or the count cannot be read: the report comes without the line.
+    quiet, down = FakeWarnings(), FakeWarnings()
+    down.books_down = True
+    for warnings in (quiet, down):
+        store = FakeStore()
+        assert run(store, warnings, cambodia(7, 30), tmp_path / str(id(warnings))).morning_report
+        assert "Books check" not in next(iter(store.saved.values()))["body"]
 
 
 def test_the_report_comes_once_a_day_from_the_report_time_and_never_in_the_afternoon(

@@ -31,6 +31,12 @@ from property_rental.accountant_ai_api import (
     UnavailableBillFlow,
     create_bill_router,
 )
+from property_rental.accountant_ai_books_api import (
+    BooksCheckFlow,
+    PostgresBooksCheckFlow,
+    UnavailableBooksCheckFlow,
+    create_books_check_router,
+)
 from property_rental.ai_manager_api import (
     AiManagerFlow,
     PostgresAiManagerFlow,
@@ -696,6 +702,7 @@ def create_app(
     tenant_helper_flow: TenantHelperFlow | None = None,
     front_desk_flow: FrontDeskFlow | None = None,
     bill_flow: BillFlow | None = None,
+    books_check_flow: BooksCheckFlow | None = None,
     parking_flow: ParkingFlow | None = None,
     vehicle_flow: VehicleFlow | None = None,
     lease_parking_flow: LeaseParkingFlow | None = None,
@@ -1536,6 +1543,18 @@ def create_app(
                 PostgresBillFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableBillFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_books_check_router(
+            actor_resolver,
+            books_check_flow
+            or (
+                PostgresBooksCheckFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableBooksCheckFlow()
             ),
             resolved_settings,
         )
