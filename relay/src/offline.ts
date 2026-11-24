@@ -22,6 +22,8 @@ export const LINK_BLOCK_SECONDS = 24 * 60 * 60;
 // DL-273: the office collects the Tenant helper's questions every 10 seconds; not seen for 2
 // minutes means the app on the office computer is closed.
 export const ASK_SEEN_SECONDS = 120;
+// DL-272: the start of the data of a Tenant helper button ("th:pay:INV-...").
+export const HELPER_TAP = "th:";
 // The Start of a QR scan (DL-214): 40 lower-case hex letters made by the office's database.
 const START_CODE = /^\/start\s+([0-9a-f]{40})$/;
 const CODE_CHARS = 32;
@@ -370,6 +372,10 @@ export async function tenantAnswer(
   now: number,
 ): Promise<{ facts: RelayFacts; out: Outgoing[] }> {
   const message = object(update.message);
+  const tap = object(update.callback_query);
+  if (!message && tap) {
+    return helperTap(env, texts, tap, now);
+  }
   const sender = object(message?.from);
   const chat = object(message?.chat);
   const user = sender?.id;
@@ -581,6 +587,41 @@ export async function tenantAnswer(
   }
   // Anything else a linked person types: the menu again, as the office answers.
   return answer("menu", { step: "menu" });
+}
+
+// DL-272: "Pay with ABA QR" under a Tenant helper answer. The office answers it in the fast
+// lane; while the office is closed the relay says so (the office answers when it opens).
+async function helperTap(
+  env: Env,
+  texts: OfflineTexts,
+  tap: Json,
+  now: number,
+): Promise<{ facts: RelayFacts; out: Outgoing[] }> {
+  const user = object(tap.from)?.id;
+  const chat = object(object(tap.message)?.chat);
+  if (
+    texts.helper !== true ||
+    typeof tap.data !== "string" ||
+    !tap.data.startsWith(HELPER_TAP) ||
+    typeof user !== "number" ||
+    chat?.type !== "private" ||
+    chat.id !== user
+  ) {
+    return { facts: { answered: false }, out: [] };
+  }
+  if (await officeAsksNow(env, now)) {
+    return { facts: { answered: false, ask: { closed: false } }, out: [] };
+  }
+  const saved = await env.DB.prepare(
+    "SELECT language FROM chats WHERE bot = 'TENANT' AND user_id = ?",
+  )
+    .bind(user)
+    .first<{ language: string | null }>();
+  const said = say(texts, "helper_closed", saved?.language ?? "km", {}, []);
+  return {
+    facts: { answered: false, ask: { closed: true } },
+    out: said ? [{ bot: "TENANT", chatId: user, said }] : [],
+  };
 }
 
 // What the office sent for one linked person (the access list): the Unit, the places, and since

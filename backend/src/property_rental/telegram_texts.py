@@ -7,6 +7,7 @@ ever sent. Staff texts are Khmer only (owner rule); for them the English is the 
 from __future__ import annotations
 
 import string
+import urllib.parse
 from collections.abc import Mapping
 from typing import Final
 
@@ -676,6 +677,41 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": "សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
         "en": "Please use the buttons below, or Contact office.",
     },
+    # Tenant helper step 5 (DL-272, owner 24 Nov 2026, Flows 2 and 3). The Khmer words need the
+    # native check; the Pay words are the approved words of the Invoice (DL-270).
+    "tenant.helper_draft": {
+        "km": (
+            "របាយការណ៍បញ្ហារបស់លោកអ្នករួចរាល់ហើយ៖\n{kind} · {type}\nបន្ទាន់៖ {urgent}\n“{text}”\n"
+            "ចុច ផ្ញើ ដើម្បីផ្ញើ ឬ កែប្រែ ដើម្បីកែជាមុនសិន។"
+        ),
+        "en": (
+            "Your Problem report is ready:\n{kind} · {type}\nUrgent: {urgent}\n“{text}”\n"
+            "Tap Send to send it, or Change to fix it first."
+        ),
+    },
+    "tenant.helper_pay": {
+        "km": (
+            "សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ {amount} "
+            "និងសរសេរលេខ {invoice} នៅក្នុងកំណត់សម្គាល់។"
+        ),
+        "en": "Pay via QR Code on invoice. Enter {amount} and write {invoice} in the payment note.",
+    },
+    "tenant.helper_pay_office": {
+        "km": "សូមបង់ប្រាក់នៅការិយាល័យ។",
+        "en": "Please pay at the office.",
+    },
+    "tenant.helper_paid": {
+        "km": "វិក្កយបត្រ {invoice} មិនមានអ្វីត្រូវបង់ទៀតទេ។",
+        "en": "Invoice {invoice} has nothing left to pay.",
+    },
+    "tenant.helper_button_pay": {
+        "km": "បង់តាម ABA QR · {invoice}",
+        "en": "Pay with ABA QR · {invoice}",
+    },
+    "tenant.helper_button_send": {"km": "ផ្ញើ", "en": "Send"},
+    "tenant.helper_button_change": {"km": "កែប្រែ", "en": "Change"},
+    "tenant.helper_yes": {"km": "បាទ/ចាស", "en": "Yes"},
+    "tenant.helper_no": {"km": "ទេ", "en": "No"},
     "tenant.my_line": {
         "km": "{number} · {type}៖ {status}",
         "en": "{number} · {type}: {status}",
@@ -1333,6 +1369,13 @@ APP_KEYBOARDS: Final[dict[str, tuple[str, list[list[tuple[str, str]]]]]] = {
     "staff.open": ("staff", [[("button.reports", "home")]]),
 }
 REMOVE_KEYBOARD: Final = "remove"
+# Tenant helper step 5 (DL-272): buttons made from the message's details.
+HELPER_PAY_KEYBOARD: Final = "tenant.helper_pay"
+HELPER_DRAFT_KEYBOARD: Final = "tenant.helper_draft"
+HELPER_PAY_TAP: Final = "th:pay:"
+MAX_PAY_BUTTONS: Final = 5
+MAX_TAP_BYTES: Final = 64  # Telegram's longest callback_data
+MAX_DRAFT_TEXT: Final = 300
 
 
 class TextError(KeyError):
@@ -1382,6 +1425,12 @@ def keyboard_markup(
         ]
         built += [[{"text": render(label, language, {})} for label in row] for row in fixed_rows]
         return {"keyboard": built, "resize_keyboard": True}
+    if code == HELPER_PAY_KEYBOARD:
+        return _helper_pay_markup(language, details or {})
+    if code == HELPER_DRAFT_KEYBOARD:
+        if not app_host:
+            raise TextError(f"keyboard.{code}.no_app_host")
+        return _helper_draft_markup(language, app_host, details or {})
     if code in APP_KEYBOARDS:
         if not app_host:
             raise TextError(f"keyboard.{code}.no_app_host")
@@ -1413,6 +1462,55 @@ def keyboard_markup(
         for row in rows
     ]
     return {"keyboard": keyboard, "resize_keyboard": True}
+
+
+def _helper_pay_markup(language: str, details: Mapping[str, object]) -> dict[str, object]:
+    """One "Pay with ABA QR" button for each unpaid Invoice the AI's answer read (DL-272)."""
+    numbers = details.get("pay")
+    if not isinstance(numbers, list) or not all(isinstance(item, str) for item in numbers):
+        raise TextError("tenant helper pay keyboard: no Invoice numbers")
+    rows: list[list[dict[str, object]]] = []
+    for number in numbers[:MAX_PAY_BUTTONS]:
+        tap = HELPER_PAY_TAP + number
+        if number.strip() and len(tap.encode()) <= MAX_TAP_BYTES:
+            label = render("tenant.helper_button_pay", language, {"invoice": number})
+            rows.append([{"text": label, "callback_data": tap}])
+    return {"inline_keyboard": rows}
+
+
+def _helper_draft_markup(
+    language: str, app_host: str, details: Mapping[str, object]
+) -> dict[str, object]:
+    """Send and Change for the Problem report the AI filled (DL-272): both open the normal form
+    with the AI's choices picked; Send goes straight to what is left to answer."""
+    draft, kind, kind_code = details.get("draft"), details.get("form"), details.get("type_code")
+    if not (isinstance(draft, str) and kind in {"unit", "building"} and isinstance(kind_code, str)):
+        raise TextError("tenant helper draft keyboard: no draft")
+    query = urllib.parse.urlencode(
+        {
+            "form": kind,
+            "lang": language,
+            "draft": draft,
+            "type": kind_code,
+            "urgent": "yes" if details.get("urgent_on") is True else "no",
+            "text": str(details.get("text") or "")[:MAX_DRAFT_TEXT],
+        }
+    )
+    page = f"https://{app_host}/app/tenant?{query}"
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": render("tenant.helper_button_send", language, {}),
+                    "web_app": {"url": page + "&go=send"},
+                },
+                {
+                    "text": render("tenant.helper_button_change", language, {}),
+                    "web_app": {"url": page},
+                },
+            ]
+        ]
+    }
 
 
 def button_tapped(text: str) -> str | None:

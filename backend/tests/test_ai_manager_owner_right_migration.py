@@ -30,7 +30,7 @@ HELD = (
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270830_457"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20270831_458"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270824_450"
 

@@ -147,6 +147,9 @@ const PAGE = String.raw`<!doctype html>
   var params = new URLSearchParams(location.search);
   var lang = params.get("lang") === "en" ? "en" : "km";
   var kind = params.get("form") === "building" ? "BUILDING" : "UNIT";
+  // DL-272: Send or Change under a report the Tenant helper filled opens this form with its
+  // choices picked; Send goes straight to what is left to answer.
+  var draft = /^[0-9a-f-]{36}$/.test(params.get("draft") || "") ? params.get("draft") : null;
   var t = T[lang];
   var tg = window.Telegram && window.Telegram.WebApp;
   var app = document.getElementById("app");
@@ -395,6 +398,7 @@ const PAGE = String.raw`<!doctype html>
     render();
     var form = { kind: kind, problem_type_id: f.type, description: f.text.trim() || null,
       danger: f.danger === true };
+    if (draft) { form.draft = draft; }
     if (kind === "UNIT") {
       form.urgent = safety() ? true : f.urgent;
       form.may_enter = f.enter;
@@ -448,7 +452,18 @@ const PAGE = String.raw`<!doctype html>
   }).then(function (body) {
     if (!body.choices) { throw new Error("failed"); }
     data = body;
+    if (draft) {
+      (data.choices.types || []).forEach(function (row) {
+        if (row.code === params.get("type")) { f.type = row.id; }
+      });
+      f.text = (params.get("text") || "").slice(0, 1000);
+      if (kind === "UNIT") { f.urgent = params.get("urgent") === "yes"; }
+    }
     render();
+    if (draft && params.get("go") === "send") {
+      var next = app.querySelector('[data-group="enter"]') || app.querySelector('[data-action="send"]');
+      if (next) { next.scrollIntoView({ block: "center" }); }
+    }
   }).catch(function (problem) {
     app.innerHTML = '<p class="error">' + esc(problem.message === "not_linked" ? t.not_linked : t.failed) + "</p>";
   });

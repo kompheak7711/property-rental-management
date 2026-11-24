@@ -128,6 +128,10 @@ class FakeStore:
         self.offline_data: dict[str, Any] = {"people": [], "units": {}, "alert": {}}
         self.helper = False
         self.asks: list[tuple[str, int, str]] = []
+        # Tenant helper buttons (migration 20270831_458).
+        self.pays: list[tuple[int, str]] = []
+        self.pay_answer: dict[str, Any] = {"result": "NOT_LINKED"}
+        self.drafts_sent: list[tuple[str, int, str]] = []
         self.relay_alerted: list[bool] = []
         # The tenant's check and My requests (migration 20270523_285).
         self.check_answers: list[dict[str, Any]] = []
@@ -344,6 +348,14 @@ class FakeStore:
         if user in self.links:
             return {"result": "SAVED", "id": inbound_id, "person": "LINKED"}
         return {"result": "NOT_LINKED"}
+
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]:
+        self.pays.append((user, number))
+        return self.pay_answer
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]:
+        self.drafts_sent.append((draft, user, report))
+        return {"result": "SENT"}
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         return self.choices

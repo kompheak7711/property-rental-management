@@ -13810,6 +13810,99 @@
       "notes": "The local development server disables Uvicorn request-target access logging so Customer search terms in authorized query parameters are not copied into ordinary logs."
     },
     {
+      "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "On the cloud server only PostgreSQL is published, and only on 127.0.0.1 for the backup jobs; nothing else has a port."
+    },
+    {
+      "test_id": "test_the_screens_and_the_api_sit_on_the_internal_network",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-013",
+        "DEPLOY-016"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The screens, the API and the migration step are on an internal Docker network; only the API and Cloudflare Tunnel can go out."
+    },
+    {
+      "test_id": "test_secrets_come_from_root_only_host_folders_never_from_the_repository",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Database passwords, the API's database addresses, the sign-in code key and the tunnel token come from root-only folders under /etc/prm, never from the repository."
+    },
+    {
+      "test_id": "test_images_are_pinned_to_a_version",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-001"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Every image of the cloud server is pinned to a version, never latest."
+    },
+    {
+      "test_id": "test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Caddy trusts the visitor address only from Cloudflare's Cf-Connecting-Ip on the private tunnel network and replaces any X-Forwarded-For a visitor sends."
+    },
+    {
+      "test_id": "test_the_api_starts_with_the_one_app_address_and_production_settings",
+      "upstream_ids": [
+        "DL-275",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The cloud API starts with production settings, the one browser address from PRM_DOMAIN and the protected key on a descriptor."
+    },
+    {
+      "test_id": "test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes",
+      "upstream_ids": [
+        "DL-275",
+        "DEPLOY-019",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
+    },
+    {
+      "test_id": "test_on_the_cloud_server_every_new_account_needs_its_sign_in_code",
+      "upstream_ids": [
+        "DL-276",
+        "SEC-013",
+        "SEC-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_access_admin_flow_migration.py",
+      "status": "implemented",
+      "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
+    },
+    {
       "test_id": "test_configuration_tables_are_history_safe_and_runtime_read_only",
       "upstream_ids": [
         "DB-SVC-001",
@@ -74686,97 +74779,133 @@
       "notes": "A question the relay passed is saved for the AI without another answer; a person no longer linked is told to link first."
     },
     {
-      "test_id": "test_only_the_database_is_published_and_only_on_the_loopback_address",
+      "test_id": "test_tenant_helper_buttons_migration_follows_457_and_is_forward_only",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-013",
-        "DEPLOY-015"
+        "DL-272",
+        "DB-AI-008"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "On the cloud server only PostgreSQL is published, and only on 127.0.0.1 for the backup jobs; nothing else has a port."
+      "notes": "Migration 20270831_458 follows 20270830_457, is the single head and cannot be undone."
     },
     {
-      "test_id": "test_the_screens_and_the_api_sit_on_the_internal_network",
+      "test_id": "test_the_ai_fills_a_report_once_and_a_safety_problem_is_always_urgent",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-013",
-        "DEPLOY-016"
+        "DL-272",
+        "DB-AI-008"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "The screens, the API and the migration step are on an internal Docker network; only the API and Cloudflare Tunnel can go out."
+      "notes": "The AI's filled report is saved once per question; a safety type is always urgent; a wrong kind, type or empty words, an ended Lease, an unknown question and a staff account are refused."
     },
     {
-      "test_id": "test_secrets_come_from_root_only_host_folders_never_from_the_repository",
+      "test_id": "test_the_report_the_tenant_sends_is_linked_to_the_filled_one_within_30_minutes",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-019",
-        "SEC-073"
+        "DL-272",
+        "DB-AI-008"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "Database passwords, the API's database addresses, the sign-in code key and the tunnel token come from root-only folders under /etc/prm, never from the repository."
+      "notes": "A report the same person sends within 30 minutes is linked once; another person, an unknown report or a late send is not; the link is never changed."
     },
     {
-      "test_id": "test_images_are_pinned_to_a_version",
+      "test_id": "test_pay_with_aba_qr_shows_the_persons_own_unpaid_invoice_only",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-001"
+        "DL-272",
+        "DL-270",
+        "DB-AI-008"
       ],
-      "test_level": "operational",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "Every image of the cloud server is pinned to a version, never latest."
+      "notes": "Pay with ABA QR gives the amount owed and whether a QR is saved for the person's own unpaid Invoice only."
     },
     {
-      "test_id": "test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives",
+      "test_id": "test_a_copy_of_a_sent_invoice_is_queued_once_and_goes_as_its_pdf",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-014"
+        "DL-272",
+        "DB-AI-008"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "Caddy trusts the visitor address only from Cloudflare's Cf-Connecting-Ip on the private tunnel network and replaces any X-Forwarded-For a visitor sends."
+      "notes": "An Invoice sent to the person is queued again once per question and the send job finds its Invoice for the PDF; another tenant's or an unknown number is not."
     },
     {
-      "test_id": "test_the_api_starts_with_the_one_app_address_and_production_settings",
+      "test_id": "test_the_app_never_writes_the_tenant_helper_button_tables",
       "upstream_ids": [
-        "DL-275",
-        "SEC-073"
+        "DL-272",
+        "DB-AI-008"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
-      "notes": "The cloud API starts with production settings, the one browser address from PRM_DOMAIN and the protected key on a descriptor."
+      "notes": "The app account may read the three tables and never insert, update or delete."
     },
     {
-      "test_id": "test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes",
+      "test_id": "test_pay_with_aba_qr_sends_the_amount_and_number_or_says_to_pay_at_the_office",
       "upstream_ids": [
-        "DL-275",
-        "DEPLOY-019",
-        "SEC-073"
+        "DL-272",
+        "DL-270"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
       "status": "implemented",
-      "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
+      "notes": "A Pay with ABA QR tap gets the approved words with the amount and number, or Please pay at the office, nothing left to pay, or link first; other taps are ignored."
     },
     {
-      "test_id": "test_on_the_cloud_server_every_new_account_needs_its_sign_in_code",
+      "test_id": "test_the_pay_and_draft_buttons_are_built_from_the_message",
       "upstream_ids": [
-        "DL-276",
-        "SEC-013",
-        "SEC-014"
+        "DL-272"
       ],
-      "test_level": "security",
-      "test_path": "backend/tests/test_access_admin_flow_migration.py",
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
       "status": "implemented",
-      "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
+      "notes": "Pay buttons carry the Invoice number (64 bytes at most); Send and Change open the tenant form with the filled choices."
+    },
+    {
+      "test_id": "test_a_report_sent_from_the_helpers_filled_report_is_linked_to_it",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The form's draft id is taken off the report and the sent report is linked to the filled one; a bad id is ignored."
+    },
+    {
+      "test_id": "test_pay_with_aba_qr_goes_as_the_qr_picture_with_the_words_as_its_caption",
+      "upstream_ids": [
+        "DL-272",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The send job sends the saved QR code as a picture with the words as caption, or the words alone when no QR is saved."
+    },
+    {
+      "test_id": "test_the_ai_fills_a_problem_report_and_the_tenant_gets_send_and_change",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The AI reads the problem types and fills the report; a wrong type is asked again; the answer is followed by the filled report with Send and Change."
+    },
+    {
+      "test_id": "test_the_ai_sends_a_sent_invoice_again_and_cannot_send_another",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The AI sends a sent Invoice again; a number never sent to the person is refused."
     }
   ]
 }
