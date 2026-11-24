@@ -1452,6 +1452,17 @@ table.ui-table a.ui-no {
   display: block;
 }
 
+.ui-invoice-qr figure {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ui-invoice-qr figure img {
+  width: auto;
+}
+
 /* Front desk AI step 6 (DL-280): the photos of one Unit type, each with Remove under it. */
 .ui-photos {
   display: flex;

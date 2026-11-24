@@ -77,14 +77,19 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(api.upload.mock.calls[0]?.[0]).toBe(PROPERTY);
     expect(onDone).toHaveBeenCalledWith(
       true,
-      "QR code saved. Every Invoice uses it now.",
+      "QR code saved. Every Invoice and the Tenant bot use it now.",
     );
-    const picture = await screen.findByRole("img", {
-      name: "Your ABA QR code",
+    const whole = await screen.findByRole("img", {
+      name: "Your ABA QR sticker",
     });
-    expect(picture.getAttribute("src")).toBe(
+    expect(whole.getAttribute("src")).toBe(
       `/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}`,
     );
+    expect(
+      screen.getByRole("img", { name: "Your ABA QR code" }).getAttribute("src"),
+    ).toBe(`/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}&part=qr`);
+    expect(screen.getByText("Tenant bot shows")).toBeTruthy();
+    expect(screen.getByText("Invoices print")).toBeTruthy();
     expect(screen.getByText(/Uploaded .* by Kompheak/)).toBeTruthy();
     expect(screen.getByText("From a PDF (its first page)")).toBeTruthy();
     expect(
@@ -204,7 +209,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(await invoiceQrApi.load(PROPERTY)).toBeNull();
   });
 
-  it("TEST-FE-2400 the printed Invoice shows the uploaded QR, and the app's own picture while none is saved", async () => {
+  it("TEST-FE-2400 the printed Invoice shows only the QR cut out of the uploaded sticker, and the app's own picture while none is saved", async () => {
     function Shown({ api }: { api: Pick<InvoiceQrApi, "load"> | undefined }) {
       return <img alt="qr" src={useInvoiceQrSrc(api, PROPERTY)} />;
     }
@@ -216,7 +221,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     rerender(<Shown api={{ load: () => Promise.resolve(SAVED) }} />);
     await waitFor(() => {
       expect(screen.getByRole("img", { name: "qr" }).getAttribute("src")).toBe(
-        `/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}`,
+        `/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}&part=qr`,
       );
     });
     rerender(<Shown api={{ load: () => Promise.reject(new Error("down")) }} />);
@@ -225,5 +230,24 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
         bundled,
       );
     });
+  });
+
+  it("TEST-FE-2401 says so when the file has no QR code that can be read (DL-271)", async () => {
+    const api = fakeApi(null);
+    const onDone = show(api);
+    await screen.findByText(/No QR code uploaded yet/);
+    api.upload.mockRejectedValueOnce(
+      new InvoiceQrError(422, "INVOICE_QR_QR_NOT_FOUND"),
+    );
+    fireEvent.change(screen.getByTestId("invoice-qr-file"), {
+      target: { files: [file("sticker.pdf", "application/pdf")] },
+    });
+    await waitFor(() => {
+      expect(onDone).toHaveBeenLastCalledWith(
+        false,
+        "No QR code can be read in this file. Try a clearer picture of the sticker.",
+      );
+    });
+    expect(screen.getByText(/Upload the full ABA sticker/)).toBeTruthy();
   });
 });

@@ -22,6 +22,7 @@ dependencies = [
   "anthropic>=0.125,<1",
   "pypdfium2>=4.30,<6",
   "pillow>=12,<14",
+  "zxing-cpp>=2.3,<4",
 ]
 
 [project.scripts]

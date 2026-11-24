@@ -1,7 +1,8 @@
 // DL-270 (owner 23/11/2026): the business's own ABA QR code, uploaded in Settings as a JPG,
 // PNG or PDF and printed on every Invoice (the app's printed Invoice and the Telegram PDF).
 // The server makes every upload into one PNG; the picture is read at
-// /properties/{id}/invoice-qr/picture with the signed-in cookie.
+// /properties/{id}/invoice-qr/picture with the signed-in cookie. DL-271 (owner 25/11/2026): the
+// upload is the full ABA sticker; ?part=qr gives only the QR code for the Invoice.
 
 export interface InvoiceQr {
   id: string;
@@ -36,12 +37,18 @@ export class InvoiceQrError extends Error {
   }
 }
 
-/** The address of the picture; `version` (the upload's id) makes a new upload show at once. */
+/**
+ * The address of the picture; `version` (the upload's id) makes a new upload show at once.
+ * "full" is the sticker as uploaded (the Tenant bot sends it); "qr" is only the QR code cut out
+ * of it, as every Invoice prints it (DL-271).
+ */
 export function invoiceQrPictureUrl(
   propertyId: string,
   version: string,
+  part: "full" | "qr" = "full",
 ): string {
-  return `/properties/${encodeURIComponent(propertyId)}/invoice-qr/picture?v=${encodeURIComponent(version)}`;
+  const address = `/properties/${encodeURIComponent(propertyId)}/invoice-qr/picture?v=${encodeURIComponent(version)}`;
+  return part === "qr" ? `${address}&part=qr` : address;
 }
 
 /** The file's type from its name when the browser gives none (some iPad files). */

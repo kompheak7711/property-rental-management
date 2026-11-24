@@ -38,6 +38,7 @@ import psycopg
 
 from property_rental import payway
 from property_rental.invoice_pdf import GeneralQr, InvoiceQr, amount_to_pay, invoice_pdf
+from property_rental.invoice_qr_picture import qr_only
 
 DAYS_AFTER_DUE: Final = 5  # owner answer 3
 LATE_SEND_DAYS: Final = 3  # an Invoice sent after that still gets a QR for 3 days
@@ -256,7 +257,8 @@ def general_invoice_document(
     outbox_id: str, *, store: GeneralQrStore, picture: bytes
 ) -> InvoiceDocument | None:
     """DL-270 (owner 23 Nov 2026): the PDF for an Invoice message with the business's own ABA QR
-    code from Settings (``picture``, a PNG), or None when the message is not about an Invoice to
+    code from Settings (``picture``, a PNG; only the QR code cut out of it is printed, DL-271),
+    or None when the message is not about an Invoice to
     pay. No PayWay QR is made: the tenant enters the amount and the Invoice number, and the staff
     record the payment in Receive payment."""
     info = store.invoice_for_outbox(outbox_id)
@@ -270,7 +272,7 @@ def general_invoice_document(
         customer_name=info.get("customer_name"),
         customer_phone=info.get("customer_phone"),
         unit=info.get("unit"),
-        qr=GeneralQr(picture),
+        qr=GeneralQr(qr_only(picture)),
         building=info.get("building"),
     )
     return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", "")
