@@ -85,6 +85,8 @@ def test_the_api_starts_with_the_one_app_address_and_production_settings() -> No
     assert "APP_ENVIRONMENT=production" in script
     assert "APP_ALLOWED_BROWSER_ORIGIN=$(prm_origin)" in script
     assert "prm_with_key" in script
+    # DL-276: every account needs the sign-in code on the cloud.
+    assert "APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE=true" in script
     common = (CLOUD / "container" / "common.sh").read_text(encoding="utf-8")
     assert "printf 'https://%s\\n' \"$host\"" in common
 

@@ -57,6 +57,9 @@ code in Google Authenticator and the recovery codes, the same way as the Mac ins
 stops, nothing is saved.
 Everything else (staff accounts, buildings, settings) is done in the app.
 
+Every account on the cloud needs the 6-digit sign-in code, Staff too (DL-276). A new staff
+member changes the one-time password at the first sign-in and then sets up the code.
+
 ## Never do this
 
 - Never delete `/etc/prm/key/totp_protection_key`: every sign-in code stops working.
@@ -65,8 +68,7 @@ Everything else (staff accounts, buildings, settings) is done in the app.
 
 ## Still to come (later steps of the same plan)
 
-- Step 2: the sign-in code required for every account on the cloud; health alerts to the Owner only.
 - Step 3: nightly backup copies to DigitalOcean Spaces and to the Mac mini; the backup, check,
-  Telegram (with the AI Manager) and billing jobs on the server.
+  Telegram (with the AI Manager) and billing jobs on the server; health alerts to the Owner only.
 - Step 4: the "Update cloud" button in GitHub that only the Owner approves (backup first, old
   version kept if the new one fails), and SSH through Cloudflare.

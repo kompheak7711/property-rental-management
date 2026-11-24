@@ -3752,9 +3752,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - **Secrets.** `container/make-secrets.py` makes the database passwords (root and the database group only, 0440), the API's database addresses (the app user only, 0400) and the sign-in code key (root only, 0600, in a 0700 folder) under `/etc/prm`. It only ever creates a file new and never replaces one: a new key would lock every account out. The tunnel token is typed once, not shown, and kept root-only. Nothing secret is in the repository, a command line or a log.
   - **The API** starts as root only to open the key file, passes it on descriptor 4 (the same helper as the Mac, SEC-073) and runs as user 10001, with `APP_ENVIRONMENT=production` and the one browser address `https://app.chetana-residence.com`.
   - **Setup jobs:** `server-setup.sh <address>` (once, safe to run again) and `owner-setup.sh` (the first Owner account, at go-live). Guide: `docs/CLOUD_SERVER.md`.
-- **Later steps of the same plan:** the sign-in code required for every account on the cloud and health alerts to the Owner only (step 2); nightly backup copies to DigitalOcean Spaces and to the Mac mini, with the backup, check, Telegram and billing jobs on the server (step 3); an "Update cloud" workflow that the Owner approves, with a backup first and the old version kept if the new one fails (step 4).
+- **Later steps of the same plan:** the sign-in code required for every account on the cloud (step 2, DL-276); nightly backup copies to DigitalOcean Spaces and to the Mac mini, with the backup, check, Telegram and billing jobs on the server and the health alerts to the Owner only (step 3); an "Update cloud" workflow that the Owner approves, with a backup first and the old version kept if the new one fails (step 4).
 - **Tests:** `backend/tests/test_cloud_deployment_files.py` (file checks, no Docker). Checked by hand in Docker: the stack starts healthy, migrations run to the head, a sign-in from the app's address is answered and one from another address is refused (403), and a forged `X-Forwarded-For` is replaced by Cloudflare's visitor address.
 - **Links:** DL-049, DL-071, DL-081, DL-125, SEC-073.
+- **Decision date:** 2026-11-24.
+
+## DL-276 — On the cloud server every account needs the 6-digit sign-in code
+
+- **Type:** `OWNER DECISION` (owner, 24 Nov 2026, thread "Put the app online as a cloud web app": "Ok" to the PRD, whose decision 1 was "the sign-in code required for every account on the cloud"). The cloud app is reached from the internet (DL-275), so a stolen password alone must not open any account.
+- **Before.** SEC-013 and DL-056: the code is required for the Owner and the Manager and optional for Staff; a new Staff account is made without it, and the Owner can turn a Staff account's code on or off.
+- **Now, on the cloud server only** (server setting `APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE=true`, set by `deploy/cloud/container/start-api.sh`):
+  - A new Staff account is made with the code required, in the same step as the account, through the same audited change as turning the code on in Users. At the first sign-in the person changes the one-time password and then sets up the code in Google Authenticator and keeps the recovery codes, the same screens a Manager uses today.
+  - Turning an account's code off is refused: `409 SIGN_IN_CODE_REQUIRED`, "On this server every account needs its sign-in code; it cannot be turned off." The Users screen has no such switch, so nothing changes on screen.
+  - A lost phone is handled as today: Users, Reset, "Sign-in code", and the person sets up a new code at the next sign-in.
+- **Unchanged.** The Mac mini test app keeps the setting off, so Staff there work as before. Go-live is a clean start (DL-275), so no older Staff account without the code exists on the cloud.
+- **Technical choices by Claude** (owner's 2026-10-23 22:30 rule): a setting, not a migration, so the same code runs on both computers; the database rules and the sign-in steps are unchanged.
+- **Tests:** `test_on_the_cloud_server_every_new_account_needs_its_sign_in_code` (`backend/tests/test_access_admin_flow_migration.py`) and the start-up check in `backend/tests/test_cloud_deployment_files.py`.
+- **Links:** DL-056, DL-081, DL-275, SEC-013, OOD-SEC-002.
 - **Decision date:** 2026-11-24.
 
 ## DL-277 — Phone button fixes: "Manager only" with its button, red destructive buttons, phone menus, Home buttons side by side

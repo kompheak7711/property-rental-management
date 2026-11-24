@@ -74609,6 +74609,18 @@
       "test_path": "backend/tests/test_cloud_deployment_files.py",
       "status": "implemented",
       "notes": "The secret maker only creates files new (O_EXCL), so the sign-in code key is never replaced, and keeps strict file modes."
+    },
+    {
+      "test_id": "test_on_the_cloud_server_every_new_account_needs_its_sign_in_code",
+      "upstream_ids": [
+        "DL-276",
+        "SEC-013",
+        "SEC-014"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_access_admin_flow_migration.py",
+      "status": "implemented",
+      "notes": "With APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the sign-in code required in the same audited step, and turning a code off answers 409 SIGN_IN_CODE_REQUIRED."
     }
   ]
 }

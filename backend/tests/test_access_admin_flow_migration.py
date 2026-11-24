@@ -1231,3 +1231,71 @@ def test_the_flow_refuses_each_reachable_case_and_rolls_back_a_mismatched_result
             "SELECT count(*) FROM app.user_accounts WHERE normalized_username = %s",
             (username,),
         ).fetchone() == (0,)
+
+
+def test_on_the_cloud_server_every_new_account_needs_its_sign_in_code(
+    admin_database: AdminDatabase,
+) -> None:
+    """DL-276: with APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE a new Staff account is made with the
+    sign-in code required, in the same step and through the audited change, and no account's
+    code can be turned off."""
+    database = admin_database
+    flow = PostgresAccessAdministrationFlow(
+        database.runtime_url, every_account_needs_sign_in_code=True
+    )
+    request_id = f"cloud-staff-{uuid.uuid4().hex[:8]}"
+    staff = flow.create_user(
+        property_id=database.property_id,
+        username=f"cloud-staff-{uuid.uuid4().hex[:8]}",
+        display_name="Cloud Staff",
+        audit_name="Cloud Staff",
+        account_class="staff",
+        audit_context=context(database.owner, request_id),
+    )
+    assert (staff.account_class, staff.mfa_policy_class, staff.version) == (
+        "staff",
+        "required",
+        2,
+    )
+    assert staff.one_time_password is not None
+    actions = audit_actions(database, request_id)
+    assert "identity.account.created" in actions
+    assert "identity.account.one_time_password_given" in actions
+    assert len(actions) >= 3
+
+    manager = flow.create_user(
+        property_id=database.property_id,
+        username=f"cloud-manager-{uuid.uuid4().hex[:8]}",
+        display_name="Cloud Manager",
+        audit_name="Cloud Manager",
+        account_class="manager",
+        audit_context=context(database.owner),
+    )
+    assert (manager.mfa_policy_class, manager.version) == ("required", 1)
+
+    refused(
+        "SIGN_IN_CODE_REQUIRED",
+        409,
+        flow.update_user,
+        user_id=staff.user_id,
+        property_id=database.property_id,
+        expected_version=staff.version,
+        display_name=None,
+        audit_name=None,
+        lifecycle_state=None,
+        mfa_policy_class="optional",
+        revoke_applicable_sessions_if_disabled=True,
+        audit_context=context(database.owner),
+    )
+    renamed = flow.update_user(
+        user_id=staff.user_id,
+        property_id=database.property_id,
+        expected_version=staff.version,
+        display_name="Cloud Staff Two",
+        audit_name=None,
+        lifecycle_state=None,
+        mfa_policy_class=None,
+        revoke_applicable_sessions_if_disabled=True,
+        audit_context=context(database.owner),
+    )
+    assert (renamed.display_name, renamed.mfa_policy_class) == ("Cloud Staff Two", "required")

@@ -138,6 +138,8 @@ approval. Existing stricter remote-access controls remain authoritative.
 
 Amended by DL-081 (owner rule of 2026-10-21; login sub-slice L1e): an account that holds Settings access must use the sign-in code at every sign-in. A Staff account gets Settings access only after it has set up its sign-in code (MFA required and an active enrollment), and its Settings access works only while that holds (docs/004 DB-AUTH-008).
 
+Amended by DL-276 (owner, 2026-11-24; cloud web app): on the cloud server, which is reached over the internet (DL-275), every account needs the sign-in code, Staff too. The server setting `APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE=true` makes each new Staff account with the code required, in the same step as the account (through the audited change of `app.admin_update_account`), so the person sets the code up at the first sign-in after the one-time password; and turning an account's code off is refused (`409 SIGN_IN_CODE_REQUIRED`). The Mac mini test app keeps the setting off, so Staff MFA stays optional there.
+
 ## SEC-014 — Account Lifecycle
 
 Account creation, disablement, capability changes, credential resets, and session
@@ -705,6 +707,8 @@ without fixing the Owner's organizational mapping.
 
 **Resolution:** Owner and Manager require MFA; Staff MFA is optional. Stricter
 remote-access controls remain authoritative. See `DL-056`.
+
+Amended by DL-276 (2026-11-24): on the cloud server every account requires MFA (SEC-013).
 
 **Status:** Resolved by final Owner approval.
 

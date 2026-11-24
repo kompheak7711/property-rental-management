@@ -1292,7 +1292,12 @@ def create_app(
             actor_resolver,
             access_administration_flow
             or (
-                PostgresAccessAdministrationFlow(resolved_settings.database_url.get_secret_value())
+                PostgresAccessAdministrationFlow(
+                    resolved_settings.database_url.get_secret_value(),
+                    every_account_needs_sign_in_code=(
+                        resolved_settings.every_account_needs_sign_in_code
+                    ),
+                )
                 if resolved_settings.database_url is not None
                 else UnavailableAccessAdministrationFlow()
             ),
