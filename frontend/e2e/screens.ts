@@ -122,11 +122,13 @@ export const SCREENS: readonly Screen[] = [
     ready: "New Quotation",
   },
   // Module batch 4, Utilities. The readings list (before the reading day) with Import in the head.
+  // The reading day is the 24th, so the clock stays before it; from the 24th the list opens.
   {
     name: "utilities",
     hash: "#/utilities",
     fixture: "utilities",
     ready: "Until then, this list shows the last readings",
+    clock: "2026-11-13T03:00:00Z",
   },
   // The Meters tab: Add meter in the head with "Manager only" beside it.
   {
