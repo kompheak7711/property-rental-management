@@ -23,6 +23,10 @@ UNITS_READ_CAPABILITY: Final = "units.read"
 RENT_BELOW_DEFAULT_CAPABILITY: Final = "rent.below_default"
 
 CAPABILITY_CATALOG: Final[dict[str, str]] = {
+    # Accountant AI step 1 (migration `20270910_467`, DL-281): the Owner only; the Owner may give
+    # the Books check to a hired accountant's role.
+    "accountant_ai.books_check": "See the Books check and mark a line as checked",
+    "accountant_ai.manage": "See and change the Accountant AI settings and read its history",
     # AI Manager step 3 (migration `20270825_451`, DL-263): the Owner only.
     "ai_manager.manage": "See and change the AI Manager settings and read its history",
     "audit.export": "Export the audit history",
@@ -335,6 +339,13 @@ OWNER_ONLY_TENANT_HELPER_CAPABILITIES: Final = frozenset({TENANT_HELPER_MANAGE_C
 FRONT_DESK_AI_MANAGE_CAPABILITY: Final = "front_desk_ai.manage"
 FRONT_DESK_AI_HISTORY_CAPABILITY: Final = "front_desk_ai.history"
 OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES: Final = frozenset({FRONT_DESK_AI_MANAGE_CAPABILITY})
+# Accountant AI (migration `20270910_467`, DL-281): the Owner changes the settings and reads the
+# history; the Books check is the Owner's too, and the Owner may give it to an accountant's role.
+ACCOUNTANT_AI_MANAGE_CAPABILITY: Final = "accountant_ai.manage"
+ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY: Final = "accountant_ai.books_check"
+OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES: Final = frozenset(
+    {ACCOUNTANT_AI_MANAGE_CAPABILITY, ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY}
+)
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
@@ -344,6 +355,7 @@ MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     - OWNER_ONLY_AI_MANAGER_CAPABILITIES
     - OWNER_ONLY_TENANT_HELPER_CAPABILITIES
     - OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES
+    - OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES
 )
 
 

@@ -43,6 +43,11 @@ LEDGER_RULES = {
     "ASSET_LIFE_1510": ("COUNT", 20),
     "ASSET_LIFE_1520": ("COUNT", 5),
     "ASSET_LIFE_1530": ("COUNT", 3),
+    # Accountant AI step 1 (migration 20270910_467, owner 2026-11-24, DL-281): the repeated bill
+    # and unusual expense warnings.
+    "EXPENSE_REPEAT_DAYS": ("DAYS", 3),
+    "EXPENSE_UNUSUAL_PCT": ("PERCENT", 20000),
+    "EXPENSE_UNUSUAL_MIN": ("USD_CENTS", 2000),
 }
 
 
