@@ -22,6 +22,20 @@ import { hashForPage } from "../shell/navigation";
 import { useHashDetail } from "../shell/useHashPage";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
+import {
+  AiMark,
+  amountText,
+  type BillDraft,
+  BillField,
+  billProblem,
+  billSent,
+  BillView,
+  EMPTY_BILL,
+  rielToCents,
+  sendWithBill,
+  useAiMarks,
+} from "./BillField";
+import type { BillRead, ReadingForm, RepeatedBill } from "./billClient";
 import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
@@ -278,6 +292,7 @@ export function SupplierField({
   required = false,
   error,
   language,
+  mark = null,
 }: {
   id: string;
   label: string;
@@ -287,11 +302,14 @@ export function SupplierField({
   required?: boolean;
   error: string | null;
   language: Language;
+  /** "AI read" when the AI filled it (Accountant AI, DL-281). */
+  mark?: ReactNode;
 }) {
   return (
     <div className="ui-field">
       <label htmlFor={id}>
         {label}
+        {mark}
         {required && <span className="req">{lt(language, "required")}</span>}
       </label>
       <input
@@ -332,6 +350,7 @@ export function AmountField({
   language,
   riel = false,
   help,
+  mark = null,
 }: {
   id: string;
   label: string;
@@ -341,11 +360,13 @@ export function AmountField({
   language: Language;
   riel?: boolean;
   help?: string;
+  mark?: ReactNode;
 }) {
   return (
     <div className="ui-field">
       <label htmlFor={id}>
         {label}
+        {mark}
         <span className="req">{lt(language, "required")}</span>
       </label>
       <div className="ui-money">
@@ -1156,6 +1177,51 @@ function RequestDetailView({
             <dt>{lt(language, "er_need")}</dt>
             <dd>{need}</dd>
           </dl>
+          {/* Accountant AI (DL-281): the bill, its photo and what the AI read. */}
+          {data.kind === "URGENT_REPORT" && (
+            <BillView
+              api={api.bill}
+              language={language}
+              propertyId={propertyId}
+              record={{
+                supplier: data.supplier_name,
+                totalMinor:
+                  data.original_currency === "KHR"
+                    ? data.original_amount_minor
+                    : data.amount_cents,
+                currency: data.original_currency,
+                date: data.spent_on,
+                accountCode: data.account_code,
+                unitNumber: data.unit_number,
+                billNumber: null,
+              }}
+              title={lt(language, "bl_view_t")}
+              which={{ request_id: data.id }}
+              who={data.requested_by_name ?? lt(language, "by_unknown")}
+            />
+          )}
+          {data.expenses.map((expense) =>
+            expense.id === null ? null : (
+              <BillView
+                api={api.bill}
+                key={expense.id}
+                language={language}
+                propertyId={propertyId}
+                record={{
+                  supplier: data.supplier_name,
+                  totalMinor: expense.amount_cents,
+                  currency: "USD",
+                  date: expense.expense_date,
+                  accountCode: data.account_code,
+                  unitNumber: data.unit_number,
+                  billNumber: expense.bill_number,
+                }}
+                title={lt(language, "bl_view_brought", expense.expense_number)}
+                which={{ expense_id: expense.id }}
+                who={expense.by_name ?? lt(language, "by_unknown")}
+              />
+            ),
+          )}
           {waitNote !== null && (
             <p className="ui-muted">
               <Icon name="clock" small /> {waitNote}
@@ -1316,6 +1382,43 @@ function RequestDialog({
   const [from, setFrom] = useState<string>(startUrgent ? "OWN" : "ADV");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const work = useBusy(language);
+  // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
+  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const marks = useAiMarks();
+
+  function filled(read: BillRead) {
+    const fields: string[] = [];
+    if (read.bill_date !== null && read.bill_date <= form.today) {
+      setDay(read.bill_date);
+      fields.push("day");
+    }
+    if (
+      read.account_code !== null &&
+      form.accounts.some((item) => item.code === read.account_code)
+    ) {
+      setAccount(read.account_code);
+      fields.push("account");
+    }
+    if (
+      read.unit_id !== null &&
+      form.units.some((item) => item.id === read.unit_id)
+    ) {
+      setUnit(read.unit_id);
+      fields.push("unit");
+    }
+    if (read.total_minor !== null && read.currency !== null) {
+      setCurrency(read.currency);
+      setAmount(amountText(read.total_minor, read.currency));
+      fields.push("amount", "currency");
+    }
+    const name = read.supplier_name ?? read.supplier_read;
+    if (name !== null) {
+      setSupplier(name);
+      fields.push("supplier");
+    }
+    if (read.bill_number !== null) fields.push("bill_number");
+    marks.set(fields);
+  }
 
   const choices: readonly string[] = urgent ? REPORT_FROM : REQUEST_FROM;
   const fromChoices = choices.filter(
@@ -1371,6 +1474,7 @@ function RequestDialog({
       cents >= form.asset_limit_cents
     )
       found.account = lt(language, "er_asset_h", money(form.asset_limit_cents));
+    if (urgent) found.bill = billProblem(language, bill);
     setErrors(found);
     if (Object.values(found).some((value) => value !== null) || cents === null)
       return;
@@ -1380,26 +1484,66 @@ function RequestDialog({
     if (chosenFrom === "OWN") [paidHow, paidFrom] = ["OWN_MONEY", null];
     if (chosenFrom === "LATER") [paidHow, paidFrom] = ["PAY_LATER", null];
     const riel = Number(amount.trim().replace(/[,\s]/g, ""));
-    work.run(async () => {
-      const supplierRef = await supplierId(api, propertyId, form, supplier);
-      const made = await api.submitRequest(propertyId, {
-        kind: urgent ? "URGENT_REPORT" : "REQUEST",
-        account_code: account,
-        description: why.trim(),
-        reason: why.trim(),
-        amount_cents: cents,
-        currency,
-        original_amount_minor: currency === "KHR" ? riel : null,
-        exchange_rate_record_id: currency === "KHR" ? (rate?.id ?? null) : null,
-        supplier_id: supplierRef,
-        unit_id: account === "6050" && unit !== "" ? unit : null,
-        spent_on: urgent ? day : null,
-        paid_how: paidHow,
-        paid_from_code: paidFrom,
-      });
-      const rows = await api.requests(propertyId);
-      return rows.find((row) => row.id === made)?.request_number ?? "";
-    }, onSent);
+    const warned = bill.repeats.length > 0;
+    work.run(
+      async () => {
+        const supplierRef = await supplierId(api, propertyId, form, supplier);
+        const send = async () => {
+          const made = await api.submitRequest(propertyId, {
+            kind: urgent ? "URGENT_REPORT" : "REQUEST",
+            account_code: account,
+            description: why.trim(),
+            reason: why.trim(),
+            amount_cents: cents,
+            currency,
+            original_amount_minor: currency === "KHR" ? riel : null,
+            exchange_rate_record_id:
+              currency === "KHR" ? (rate?.id ?? null) : null,
+            supplier_id: supplierRef,
+            unit_id: account === "6050" && unit !== "" ? unit : null,
+            spent_on: urgent ? day : null,
+            paid_how: paidHow,
+            paid_from_code: paidFrom,
+            bill: urgent ? billSent(bill, true) : null,
+          });
+          const rows = await api.requests(propertyId);
+          return rows.find((row) => row.id === made)?.request_number ?? "";
+        };
+        if (!urgent) return { sent: await send() };
+        return sendWithBill(
+          api.bill,
+          propertyId,
+          bill,
+          {
+            currency,
+            spent_on: day,
+            supplier_id: supplierRef,
+            amount_cents: currency === "USD" ? cents : null,
+            riel_amount: currency === "KHR" ? riel : null,
+            bill_number:
+              bill.billNumber.trim() === "" ? null : bill.billNumber.trim(),
+            skip_request: null,
+            skip_expense: null,
+          },
+          send,
+        );
+      },
+      (result) => {
+        if ("repeats" in result) {
+          warnRepeats(result.repeats, warned);
+          return;
+        }
+        onSent(result.sent);
+      },
+    );
+  }
+
+  function warnRepeats(repeats: RepeatedBill[], warned: boolean) {
+    setBill((now) => ({ ...now, repeats }));
+    setErrors((now) => ({
+      ...now,
+      repeat: warned ? lt(language, "bl_e_repeat_why") : null,
+    }));
   }
 
   const fromLabel = (code: string) => {
@@ -1437,16 +1581,38 @@ function RequestDialog({
           </label>
         ))}
       </fieldset>
+      {urgent && (
+        <BillField
+          api={api.bill}
+          error={errors.bill ?? null}
+          form="URGENT_REPORT"
+          language={language}
+          numberField
+          numberMarked={marks.has("bill_number")}
+          onChange={setBill}
+          onNumberEdit={() => {
+            marks.clear("bill_number");
+          }}
+          onRead={filled}
+          propertyId={propertyId}
+          repeatError={errors.repeat ?? null}
+          value={bill}
+        />
+      )}
       <div className="ui-field">
         <label htmlFor="er-day">
           {lt(language, urgent ? "er_date_spent" : "er_date")}
+          <AiMark language={language} show={marks.has("day")} />
           <span className="req">{lt(language, "required")}</span>
         </label>
         <DateInput
           calendarLabel={lt(language, urgent ? "er_date_spent" : "er_date")}
           id="er-day"
           language={language}
-          onChange={setDay}
+          onChange={(value) => {
+            setDay(value);
+            marks.clear("day");
+          }}
           required
           value={day}
         />
@@ -1466,11 +1632,15 @@ function RequestDialog({
         </p>
       )}
       <div className="ui-field">
-        <label htmlFor="er-for">{lt(language, "er_for")}</label>
+        <label htmlFor="er-for">
+          {lt(language, "er_for")}
+          <AiMark language={language} show={marks.has("account")} />
+        </label>
         <select
           id="er-for"
           onChange={(event) => {
             setAccount(event.target.value);
+            marks.clear("account");
           }}
           value={account}
         >
@@ -1493,11 +1663,19 @@ function RequestDialog({
               ))}
           </optgroup>
         </select>
+        {marks.has("account") && bill.accountReason !== null && (
+          <p className="ui-muted">
+            {lt(language, "bl_because", bill.accountReason)}
+          </p>
+        )}
         <FieldError id="er-for-e" text={errors.account ?? null} />
       </div>
       {account === "6050" && (
         <div className="ui-field">
-          <label htmlFor="er-unit">{lt(language, "er_unit")}</label>
+          <label htmlFor="er-unit">
+            {lt(language, "er_unit")}
+            <AiMark language={language} show={marks.has("unit")} />
+          </label>
           <p className="ui-muted" id="er-unit-h">
             {lt(language, "er_unit_h")}
           </p>
@@ -1506,6 +1684,7 @@ function RequestDialog({
             id="er-unit"
             onChange={(event) => {
               setUnit(event.target.value);
+              marks.clear("unit");
             }}
             value={unit}
           >
@@ -1535,11 +1714,15 @@ function RequestDialog({
       </div>
       <div className="ui-row2">
         <div className="ui-field">
-          <label htmlFor="er-cur">{lt(language, "er_cur")}</label>
+          <label htmlFor="er-cur">
+            {lt(language, "er_cur")}
+            <AiMark language={language} show={marks.has("currency")} />
+          </label>
           <select
             id="er-cur"
             onChange={(event) => {
               setCurrency(event.target.value === "KHR" ? "KHR" : "USD");
+              marks.clear("currency");
             }}
             value={currency}
           >
@@ -1553,7 +1736,11 @@ function RequestDialog({
           id="er-amount"
           label={lt(language, "er_amt")}
           language={language}
-          onChange={setAmount}
+          mark={<AiMark language={language} show={marks.has("amount")} />}
+          onChange={(value) => {
+            setAmount(value);
+            marks.clear("amount");
+          }}
           riel={currency === "KHR"}
           value={amount}
         />
@@ -1564,7 +1751,11 @@ function RequestDialog({
         id="er-sup"
         label={lt(language, "er_sup")}
         language={language}
-        onChange={setSupplier}
+        mark={<AiMark language={language} show={marks.has("supplier")} />}
+        onChange={(value) => {
+          setSupplier(value);
+          marks.clear("supplier");
+        }}
         value={supplier}
       />
       <div className="ui-field">
@@ -1622,6 +1813,13 @@ function ActionDialog({
   const [amount, setAmount] = useState((request.amount_cents / 100).toFixed(2));
   const [amountError, setAmountError] = useState<string | null>(null);
   const [reference, setReference] = useState("");
+  // Accountant AI (DL-281): the bill brought back keeps its photo; the AI may read it.
+  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const [billErrors, setBillErrors] = useState<{
+    bill: string | null;
+    repeat: string | null;
+  }>({ bill: null, repeat: null });
+  const marks = useAiMarks();
   const forName = accountName(language, {
     name_en: request.account_name,
     name_km: request.account_name_km,
@@ -1723,6 +1921,40 @@ function ActionDialog({
             ? `${lt(language, "er_from")}: ${paidFromText(language, request)}`
             : lt(language, "er_bill_adv", money(advanced))}
         </p>
+        <BillField
+          api={api.bill}
+          error={billErrors.bill}
+          form="BRING_BILL"
+          language={language}
+          onChange={setBill}
+          onRead={(read) => {
+            const fields: string[] = [];
+            if (read.total_minor !== null && read.currency === "USD") {
+              setAmount(amountText(read.total_minor, "USD"));
+              fields.push("amount");
+            } else if (
+              read.total_minor !== null &&
+              read.currency === "KHR" &&
+              form.rate !== null
+            ) {
+              setAmount(
+                amountText(
+                  rielToCents(read.total_minor, form.rate.khr_per_usd),
+                  "USD",
+                ),
+              );
+              fields.push("amount");
+            }
+            if (read.bill_number !== null) {
+              setReference(read.bill_number);
+              fields.push("reference");
+            }
+            marks.set(fields);
+          }}
+          propertyId={propertyId}
+          repeatError={billErrors.repeat}
+          value={bill}
+        />
         <div className="ui-row2">
           <AmountField
             error={amountError}
@@ -1736,16 +1968,24 @@ function ActionDialog({
             id="eb-amount"
             label={lt(language, "er_bill_amt")}
             language={language}
-            onChange={setAmount}
+            mark={<AiMark language={language} show={marks.has("amount")} />}
+            onChange={(value) => {
+              setAmount(value);
+              marks.clear("amount");
+            }}
             value={amount}
           />
           <div className="ui-field">
-            <label htmlFor="eb-ref">{lt(language, "er_bill_ref")}</label>
+            <label htmlFor="eb-ref">
+              {lt(language, "er_bill_ref")}
+              <AiMark language={language} show={marks.has("reference")} />
+            </label>
             <input
               autoComplete="off"
               id="eb-ref"
               onChange={(event) => {
                 setReference(event.target.value);
+                marks.clear("reference");
               }}
               value={reference}
             />
@@ -1760,6 +2000,7 @@ function ActionDialog({
         bill_number: reference.trim() === "" ? null : reference.trim(),
         supplier_id: null,
         due_date: null,
+        bill: billSent(bill),
       });
       const last = (await after()).expenses.at(-1);
       return lt(
@@ -1811,6 +2052,44 @@ function ActionDialog({
       return;
     }
     if (send === null) return;
+    if (action === "bill") {
+      const problem = billProblem(language, bill);
+      setBillErrors({ bill: problem, repeat: null });
+      if (problem !== null) return;
+      const warned = bill.repeats.length > 0;
+      const sendBill = send;
+      work.run(
+        () =>
+          sendWithBill(
+            api.bill,
+            propertyId,
+            bill,
+            {
+              currency: "USD",
+              spent_on: form.today,
+              supplier_id: null,
+              amount_cents: spent,
+              riel_amount: null,
+              bill_number: reference.trim() === "" ? null : reference.trim(),
+              skip_request: request.id,
+              skip_expense: null,
+            },
+            sendBill,
+          ),
+        (result) => {
+          if ("repeats" in result) {
+            setBill((now) => ({ ...now, repeats: result.repeats }));
+            setBillErrors({
+              bill: null,
+              repeat: warned ? lt(language, "bl_e_repeat_why") : null,
+            });
+            return;
+          }
+          onDone(result.sent);
+        },
+      );
+      return;
+    }
     work.run(send, onDone);
   }
 
@@ -2354,6 +2633,50 @@ function ExpenseDialog({
   const [reference, setReference] = useState("");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const cents = centsFromText(amount);
+  // Accountant AI (DL-281): the expense keeps its bill; the AI may read it.
+  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const marks = useAiMarks();
+  const readingForm: ReadingForm =
+    pay === "later" || from === "LATER" ? "SUPPLIER_BILL" : "RECORD_EXPENSE";
+
+  function filled(read: BillRead) {
+    const fields: string[] = [];
+    if (read.bill_date !== null && read.bill_date <= form.today) {
+      setDay(read.bill_date);
+      setDue(addDays(read.bill_date, form.bill_days));
+      fields.push("day");
+    }
+    if (read.total_minor !== null && read.currency === "USD") {
+      setAmount(amountText(read.total_minor, "USD"));
+      fields.push("amount");
+    } else if (
+      read.total_minor !== null &&
+      read.currency === "KHR" &&
+      form.rate !== null
+    ) {
+      setAmount(
+        amountText(rielToCents(read.total_minor, form.rate.khr_per_usd), "USD"),
+      );
+      fields.push("amount");
+    }
+    const name = read.supplier_name ?? read.supplier_read;
+    if (name !== null) {
+      setSupplier(name);
+      fields.push("supplier");
+    }
+    if (
+      read.account_code !== null &&
+      accounts.some((item) => item.code === read.account_code)
+    ) {
+      setAccount(read.account_code);
+      fields.push("account");
+    }
+    if (read.bill_number !== null) {
+      setReference(read.bill_number);
+      fields.push("reference");
+    }
+    marks.set(fields);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -2364,43 +2687,78 @@ function ExpenseDialog({
     const later = pay === "later" || from === "LATER";
     if (later && (due === "" || due < day))
       found.due = lt(language, "sb_e_due");
+    const problem = billProblem(language, bill);
+    if (problem !== null) found.bill = problem;
     setErrors(found);
     if (Object.keys(found).length > 0 || cents === null) return;
+    const warned = bill.repeats.length > 0;
     const chosen = accounts.find((item) => item.code === account);
     const description =
       reference.trim() !== ""
         ? reference.trim()
         : `${supplier.trim()} · ${chosen === undefined ? account : chosen.name_en}`;
-    work.run(async () => {
-      const supplierRef = await supplierId(api, propertyId, form, supplier);
-      const made = await api.recordExpense(propertyId, {
-        expense_date: day,
-        account_code: account,
-        description,
-        amount_cents: cents,
-        paid_from_code: later ? null : from,
-        supplier_id: supplierRef,
-        bill_number: reference.trim() === "" ? null : reference.trim(),
-        due_date: later && pay === "later" ? due : null,
-        unit_id: null,
-      });
-      const row = (await api.expenses(propertyId)).find(
-        (item) => item.id === made,
-      );
-      return pay === "later"
-        ? lt(
-            language,
-            "sb_saved",
-            row?.supplier_bill_number ?? "",
-            row?.entry_number ?? "",
-          )
-        : lt(
-            language,
-            "x_saved",
-            row?.expense_number ?? "",
-            row?.entry_number ?? "",
+    work.run(
+      async () => {
+        const supplierRef = await supplierId(api, propertyId, form, supplier);
+        const send = async () => {
+          const made = await api.recordExpense(propertyId, {
+            expense_date: day,
+            account_code: account,
+            description,
+            amount_cents: cents,
+            paid_from_code: later ? null : from,
+            supplier_id: supplierRef,
+            bill_number: reference.trim() === "" ? null : reference.trim(),
+            due_date: later && pay === "later" ? due : null,
+            unit_id: null,
+            bill: billSent(bill),
+          });
+          const row = (await api.expenses(propertyId)).find(
+            (item) => item.id === made,
           );
-    }, onSaved);
+          return pay === "later"
+            ? lt(
+                language,
+                "sb_saved",
+                row?.supplier_bill_number ?? "",
+                row?.entry_number ?? "",
+              )
+            : lt(
+                language,
+                "x_saved",
+                row?.expense_number ?? "",
+                row?.entry_number ?? "",
+              );
+        };
+        return sendWithBill(
+          api.bill,
+          propertyId,
+          bill,
+          {
+            currency: "USD",
+            spent_on: day,
+            supplier_id: supplierRef,
+            amount_cents: cents,
+            riel_amount: null,
+            bill_number: reference.trim() === "" ? null : reference.trim(),
+            skip_request: null,
+            skip_expense: null,
+          },
+          send,
+        );
+      },
+      (result) => {
+        if ("repeats" in result) {
+          setBill((now) => ({ ...now, repeats: result.repeats }));
+          setErrors((now) => ({
+            ...now,
+            repeat: warned ? lt(language, "bl_e_repeat_why") : null,
+          }));
+          return;
+        }
+        onSaved(result.sent);
+      },
+    );
   }
 
   return (
@@ -2412,6 +2770,17 @@ function ExpenseDialog({
       submitLabel={lt(language, "save")}
       title={lt(language, pay === "now" ? "x_new" : "sb_new")}
     >
+      <BillField
+        api={api.bill}
+        error={errors.bill ?? null}
+        form={readingForm}
+        language={language}
+        onChange={setBill}
+        onRead={filled}
+        propertyId={propertyId}
+        repeatError={errors.repeat ?? null}
+        value={bill}
+      />
       {pay === "later" && (
         <SupplierField
           error={errors.supplier ?? null}
@@ -2419,7 +2788,11 @@ function ExpenseDialog({
           id="xp-sup"
           label={lt(language, "x_sup")}
           language={language}
-          onChange={setSupplier}
+          mark={<AiMark language={language} show={marks.has("supplier")} />}
+          onChange={(value) => {
+            setSupplier(value);
+            marks.clear("supplier");
+          }}
           required
           value={supplier}
         />
@@ -2428,6 +2801,7 @@ function ExpenseDialog({
         <div className="ui-field">
           <label htmlFor="xp-day">
             {lt(language, pay === "now" ? "date" : "sb_date")}
+            <AiMark language={language} show={marks.has("day")} />
             <span className="req">{lt(language, "required")}</span>
           </label>
           <DateInput
@@ -2436,6 +2810,7 @@ function ExpenseDialog({
             language={language}
             onChange={(value) => {
               setDay(value);
+              marks.clear("day");
               if (value !== "") setDue(addDays(value, form.bill_days));
             }}
             required
@@ -2449,7 +2824,11 @@ function ExpenseDialog({
             id="xp-amount"
             label={lt(language, "amount")}
             language={language}
-            onChange={setAmount}
+            mark={<AiMark language={language} show={marks.has("amount")} />}
+            onChange={(value) => {
+              setAmount(value);
+              marks.clear("amount");
+            }}
             value={amount}
           />
         ) : (
@@ -2477,17 +2856,25 @@ function ExpenseDialog({
           id="xp-sup"
           label={lt(language, "x_sup")}
           language={language}
-          onChange={setSupplier}
+          mark={<AiMark language={language} show={marks.has("supplier")} />}
+          onChange={(value) => {
+            setSupplier(value);
+            marks.clear("supplier");
+          }}
           required
           value={supplier}
         />
       )}
       <div className="ui-field">
-        <label htmlFor="xp-for">{lt(language, "x_for")}</label>
+        <label htmlFor="xp-for">
+          {lt(language, "x_for")}
+          <AiMark language={language} show={marks.has("account")} />
+        </label>
         <select
           id="xp-for"
           onChange={(event) => {
             setAccount(event.target.value);
+            marks.clear("account");
           }}
           value={account}
         >
@@ -2512,6 +2899,11 @@ function ExpenseDialog({
             </optgroup>
           )}
         </select>
+        {marks.has("account") && bill.accountReason !== null && (
+          <p className="ui-muted">
+            {lt(language, "bl_because", bill.accountReason)}
+          </p>
+        )}
       </div>
       {pay === "now" ? (
         <>
@@ -2533,12 +2925,16 @@ function ExpenseDialog({
             </select>
           </div>
           <div className="ui-field">
-            <label htmlFor="xp-ref">{lt(language, "x_ref")}</label>
+            <label htmlFor="xp-ref">
+              {lt(language, "x_ref")}
+              <AiMark language={language} show={marks.has("reference")} />
+            </label>
             <input
               autoComplete="off"
               id="xp-ref"
               onChange={(event) => {
                 setReference(event.target.value);
+                marks.clear("reference");
               }}
               value={reference}
             />
@@ -2551,16 +2947,24 @@ function ExpenseDialog({
             id="xp-amount"
             label={lt(language, "amount")}
             language={language}
-            onChange={setAmount}
+            mark={<AiMark language={language} show={marks.has("amount")} />}
+            onChange={(value) => {
+              setAmount(value);
+              marks.clear("amount");
+            }}
             value={amount}
           />
           <div className="ui-field">
-            <label htmlFor="xp-ref">{lt(language, "sb_ref")}</label>
+            <label htmlFor="xp-ref">
+              {lt(language, "sb_ref")}
+              <AiMark language={language} show={marks.has("reference")} />
+            </label>
             <input
               autoComplete="off"
               id="xp-ref"
               onChange={(event) => {
                 setReference(event.target.value);
+                marks.clear("reference");
               }}
               value={reference}
             />

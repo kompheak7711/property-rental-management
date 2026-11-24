@@ -1245,6 +1245,119 @@ const TEXT = {
     "Only the Owner starts the books and types the opening balances.",
     "មានតែម្ចាស់ទេ ដែលចាប់ផ្ដើមសៀវភៅ និងវាយបញ្ចូលសមតុល្យដើម។",
   ],
+  // Accountant AI step 3 (DL-281, mock-up of 24/11/2026): the bill on the Expense forms.
+  // Khmer new, to be checked.
+  bl_title: ["Bill photo", "រូបថតវិក្កយបត្រ"],
+  bl_take: [
+    "Take a photo of the bill. The AI fills the form, and you check it.",
+    "ថតរូបវិក្កយបត្រ។ AI បំពេញទម្រង់ ហើយអ្នកពិនិត្យវា។",
+  ],
+  bl_take_plain: [
+    "Add a photo of the bill. It stays with the record.",
+    "បន្ថែមរូបថតវិក្កយបត្រ។ វានៅជាមួយកំណត់ត្រា។",
+  ],
+  bl_add: ["Add photo", "បន្ថែមរូបថត"],
+  bl_adding: ["Adding the photo…", "កំពុងបន្ថែមរូបថត…"],
+  bl_read: ["Read the bill", "អានវិក្កយបត្រ"],
+  bl_reading: ["Reading the bill…", "កំពុងអានវិក្កយបត្រ…"],
+  bl_read_n: [
+    "The AI read {0} fields. Check each one against the photo.",
+    "AI បានអាន {0} ចំណុច។ សូមពិនិត្យចំណុចនីមួយៗជាមួយរូបថត។",
+  ],
+  bl_cannot: [
+    "Could not read this bill. Please type it. The photo stays attached.",
+    "មិនអាចអានវិក្កយបត្រនេះបានទេ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_limit: [
+    "AI limit reached, please type it. The photo stays attached.",
+    "AI ប្រើដល់កម្រិតហើយ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_off: [
+    "The Accountant AI is off. Please type it. The photo stays attached.",
+    "AI គណនេយ្យករត្រូវបានបិទ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_slow: [
+    "The AI has not answered yet. Please type it. The photo stays attached.",
+    "AI មិនទាន់ឆ្លើយនៅឡើយ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_ai: ["AI read", "AI បានអាន"],
+  bl_items: ["From the bill: {0}", "ពីវិក្កយបត្រ៖ {0}"],
+  bl_because: [
+    "AI suggested this account because: {0}",
+    "AI ស្នើគណនីនេះ ព្រោះ៖ {0}",
+  ],
+  bl_none: ["No bill", "គ្មានវិក្កយបត្រ"],
+  bl_none_n: [
+    "No bill. The approver sees this mark and your reason.",
+    "គ្មានវិក្កយបត្រ។ អ្នកអនុម័តឃើញសញ្ញានេះ និងមូលហេតុរបស់អ្នក។",
+  ],
+  bl_none_why: ["Why is there no bill?", "ហេតុអ្វីគ្មានវិក្កយបត្រ?"],
+  bl_have: ["I have a bill after all", "ខ្ញុំមានវិក្កយបត្រហើយ"],
+  bl_number: ["Bill number", "លេខវិក្កយបត្រ"],
+  bl_photo_alt: ["Bill photo {0}", "រូបថតវិក្កយបត្រ {0}"],
+  bl_remove: ["Remove", "ដកចេញ"],
+  bl_open: ["Open the photo", "បើករូបថត"],
+  bl_e_need: [
+    "Add a photo of the bill, or choose No bill and write why.",
+    "សូមបន្ថែមរូបថតវិក្កយបត្រ ឬជ្រើស គ្មានវិក្កយបត្រ ហើយសរសេរមូលហេតុ។",
+  ],
+  bl_e_none_why: [
+    "Write why there is no bill.",
+    "សូមសរសេរមូលហេតុដែលគ្មានវិក្កយបត្រ។",
+  ],
+  bl_e_type: [
+    "Use a JPG, PNG, WebP or PDF file.",
+    "សូមប្រើឯកសារ JPG, PNG, WebP ឬ PDF។",
+  ],
+  bl_e_upload: [
+    "The photo could not be added. {0}",
+    "មិនអាចបន្ថែមរូបថតបានទេ។ {0}",
+  ],
+  bl_e_five: [
+    "A bill has at most 5 photos.",
+    "វិក្កយបត្រមួយមានរូបថតច្រើនបំផុត 5។",
+  ],
+  bl_repeat: [
+    "This bill looks entered already.",
+    "វិក្កយបត្រនេះហាក់ដូចជាបានបញ្ចូលរួចហើយ។",
+  ],
+  bl_repeat_line: ["{0} on {1}: {2}, {3}", "{0} ថ្ងៃ {1}៖ {2}, {3}"],
+  bl_same_number: ["same bill number", "លេខវិក្កយបត្រដូចគ្នា"],
+  bl_same_amount: [
+    "same supplier and amount",
+    "អ្នកផ្គត់ផ្គង់ និងចំនួនទឹកប្រាក់ដូចគ្នា",
+  ],
+  bl_repeat_why: ["Why send it again?", "ហេតុអ្វីផ្ញើម្តងទៀត?"],
+  bl_e_repeat_why: [
+    "Write why you send this bill again.",
+    "សូមសរសេរមូលហេតុដែលអ្នកផ្ញើវិក្កយបត្រនេះម្តងទៀត។",
+  ],
+  bl_view_t: ["Bill", "វិក្កយបត្រ"],
+  bl_view_brought: ["Bill brought back · {0}", "វិក្កយបត្រដែលយកមកវិញ · {0}"],
+  bl_view_none: ["No bill: {0}", "គ្មានវិក្កយបត្រ៖ {0}"],
+  bl_view_again: [
+    "Sent again although it looks like {0}. Reason: {1}",
+    "ផ្ញើម្តងទៀត ទោះហាក់ដូចជា {0}។ មូលហេតុ៖ {1}",
+  ],
+  bl_view_kept: [
+    "Photo kept with this record. Tap it to compare.",
+    "រូបថតរក្សាទុកជាមួយកំណត់ត្រានេះ។ ចុចលើវាដើម្បីប្រៀបធៀប។",
+  ],
+  bl_view_typed: [
+    "Typed by hand, the AI did not read this bill.",
+    "វាយបញ្ចូលដោយដៃ AI មិនបានអានវិក្កយបត្រនេះទេ។",
+  ],
+  bl_ai_same: ["{0}: AI read", "{0}៖ AI បានអាន"],
+  bl_ai_changed: [
+    "{0}: AI said {1} · {2} changed it",
+    "{0}៖ AI និយាយ {1} · {2} បានប្តូរ",
+  ],
+  bl_f_supplier: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
+  bl_f_total: ["Total", "សរុប"],
+  bl_f_date: ["Bill date", "កាលបរិច្ឆេទវិក្កយបត្រ"],
+  bl_f_account: ["Account", "គណនី"],
+  bl_f_unit: ["Unit", "បន្ទប់"],
+  bl_f_number: ["Bill number", "លេខវិក្កយបត្រ"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type LedgerTextKey = keyof typeof TEXT;

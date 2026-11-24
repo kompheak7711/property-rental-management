@@ -89,7 +89,7 @@ STEPS: Final = """
 """
 EXPENSES: Final = """
     SELECT expense.expense_number, expense.expense_date, expense.amount_cents,
-        expense.bill_number, expense.status, entry.entry_number, person.display_name
+        expense.bill_number, expense.status, entry.entry_number, person.display_name, expense.id
     FROM app.gl_expenses AS expense
     LEFT JOIN app.gl_journal_entries AS entry ON entry.id = expense.entry_id
     LEFT JOIN app.user_accounts AS person ON person.actor_id = expense.created_by
@@ -248,6 +248,8 @@ class PostgresLedgerSpending:
                         "status": r[4],
                         "entry_number": r[5],
                         "by_name": r[6],
+                        # Its bill photos (Accountant AI, DL-281): GET .../ledger/bills.
+                        "id": str(r[7]),
                     }
                     for r in connection.execute(EXPENSES, key)
                 ]

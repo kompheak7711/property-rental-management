@@ -1489,6 +1489,68 @@ table.ui-table a.ui-no {
   background: var(--surface-2, #f4f4f5);
 }
 
+/* Accountant AI (DL-281): the bill on the Expense forms and the approver's view of it. */
+.bill-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bill-field legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bill-field legend .req {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.bill-field p,
+.bill-view p {
+  margin: 0;
+}
+
+.bill-actions {
+  flex-wrap: wrap;
+}
+
+.bill-ai {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.bill-repeat ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.bill-view {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bill-view h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bill-ai-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;
