@@ -6390,3 +6390,14 @@ Added by DL-272 (migration `20270831_458`, Tenant helper step 5). Every function
 - **`app.aba_invoice_for_outbox`** (replaced, same signature): a copy finds its original's Invoice, so it goes as the same PDF.
 
 Tests: `backend/tests/test_tenant_helper_buttons_migration.py`.
+
+## DB-AI-009 — Tenant helper rights, history marks and the Contact office mark (DL-274)
+
+Added by DL-274 (migration `20270901_459`, Tenant helper step 6).
+
+- **Rights.** Catalog rows `tenant_helper.manage` and `tenant_helper.history` (family `tenant_helper`, grant path `bundle`), permissions `TENANT_HELPER` and `TENANT_HELPER_HISTORY` (group `ADMIN`). Every Property's Owner bundle gets both and its Manager bundle gets `tenant_helper.history`, each with a new bundle version and an `identity.role_bundle.updated` audit row; `app.seed_default_role_bundles` leaves `tenant_helper.manage` out of a new Manager bundle. The API checks the rights; the functions below are called by the app only.
+- **`app.tenant_helper_history`** (replaced, same signature, keys added): each message also has `summary` (a `HANDOFF` reply's one line, else null) and `report` (a question's filled Problem report: `kind`, `type_name_en`, `type_name_kh`, `urgent`, `description`, `filled_at`, `sent`, `report_number`, and `expired` when it was not sent within 30 minutes; else null).
+- **`app.tenant_helper_history_units(property)`**: the Units with Tenant helper chats (`unit_id`, `unit_number`), for the history page's filter.
+- **`app.telegram_contact_page`** (replaced, same signature, key added): each message also has `helper`, the "From Tenant helper" mark (`reason`, `summary`) or null.
+
+Tests: `backend/tests/test_tenant_helper_screens_migration.py`.

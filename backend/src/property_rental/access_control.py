@@ -158,6 +158,10 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "telegram.faq": "Edit the questions and answers the bots show",
     "telegram.operate": "Run the Telegram pull and send jobs",
     "telegram.read": "See the Telegram bots health",
+    # Tenant helper step 6 (migration `20270901_459`, DL-274): settings for the Owner only,
+    # history for the Owner and the Manager.
+    "tenant_helper.history": "Read the Tenant helper history",
+    "tenant_helper.manage": "See and change the Tenant helper settings",
     "units.read": "Read Units and their history",
     "utility.calculate": "Run the Utility calculation",
     "utility.estimate": "Record a broken-Meter estimate",
@@ -317,6 +321,11 @@ OWNER_ONLY_HR_CAPABILITIES: Final = frozenset(
 # AI Manager (migration `20270825_451`, DL-263): the AI Manager is the Owner's private bot.
 AI_MANAGER_CAPABILITY: Final = "ai_manager.manage"
 OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
+# Tenant helper (migration `20270901_459`, DL-274): the Owner changes the settings; the Owner
+# and the Manager read the history.
+TENANT_HELPER_MANAGE_CAPABILITY: Final = "tenant_helper.manage"
+TENANT_HELPER_HISTORY_CAPABILITY: Final = "tenant_helper.history"
+OWNER_ONLY_TENANT_HELPER_CAPABILITIES: Final = frozenset({TENANT_HELPER_MANAGE_CAPABILITY})
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
@@ -324,6 +333,7 @@ MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     - OWNER_ONLY_PRODUCT_CAPABILITIES
     - OWNER_ONLY_HR_CAPABILITIES
     - OWNER_ONLY_AI_MANAGER_CAPABILITIES
+    - OWNER_ONLY_TENANT_HELPER_CAPABILITIES
 )
 
 
