@@ -6374,3 +6374,15 @@ Added by DL-278 (migration `20270905_461`, Front desk AI step 1). The Front desk
 - **Chat languages.** The language checks of `telegram_accounts`, `telegram_outbox`, `telegram_language_choices`, `telegram_contact_messages` and `visit_requests`, and the language tests of `app.telegram_choose_language`, `app.telegram_contact_add`, `app.telegram_visit_request_add` and `app.telegram_bot_reply`, allow `km`, `en`, `zh` and `ko`. The Tenant helper's own table stays `km` and `en`.
 
 Tests: `backend/tests/test_front_desk_ai_records_migration.py`.
+
+## DB-AI-011 — Front desk AI read-only questions (DL-278)
+
+Added by DL-278 (migration `20270906_462`, Front desk AI step 2). Each function needs `telegram.operate` for the actor (else `42501`), is read-only and never returns a Unit number, a customer, a tenant or a phone number. Only homes (`unit_kind` `HOME`) for rent (`for_rent`) are counted. Money is in integer USD cents.
+
+- **`app.front_desk_ai_person(property, telegram user, actor)`**: `result` `NEW` or `TENANT` (a live tenant link), `language` (the last Customer bot choice, `km` when none), `today`, `weekday`, `time` and `office` (`app.office_open_at` now).
+- **`app.front_desk_ai_facts(property, actor)`**: `building` (name, business name, address, description), `office` (open weekdays, morning and afternoon hours), `short_stay` (check-in and check-out time, longest stay in nights), `unit_types` (each with `code`, `name_en`, `name_km`, size from and to in square metres, bedrooms, bathrooms and `in_every_unit`: the room and Unit features every Unit of the type has) and `faq` (the approved Customer bot FAQ, as `app.telegram_faq_for_bot`).
+- **`app.front_desk_ai_free_types(property, from, to, actor)`**: with no `to`, a Lease month (`kind` `MONTH`, this month up to 2 years ahead); with `to`, short-stay dates (`kind` `DATES`, from today, at most a year ahead, at most `SS_MAX_NIGHTS`). Each type has only `free` true or false. `BAD_DATES` or `TOO_LONG` (with `max_nights`) when the dates cannot be asked.
+- **`app.front_desk_ai_short_stay_price(property, unit type, check in, check out, actor)`**: `OK` with the type names, the dates, `nights`, `total_usd_cents` (`app.short_stay_price` on the free Unit of the type with the lowest monthly Rent), `whole_month_usd_cents` (`SS_MONTH_ONLY_<type>`) and `whole_month_is_cheaper`; or `NOT_FREE`, `NO_SUCH_TYPE`, `BAD_DATES`, `TOO_LONG`.
+- Inner helpers `app.front_desk_ai_units`, `app.front_desk_ai_type`, `app.front_desk_ai_free_from` and `app.front_desk_ai_stay_check` are not callable by the app.
+
+Tests: `backend/tests/test_front_desk_ai_read_migration.py`.

@@ -74701,6 +74701,83 @@
       "test_path": "backend/tests/test_front_desk_ai_records_migration.py",
       "status": "implemented",
       "notes": "The app reads the Front desk AI and office days tables but never writes them; only the functions do, and the public cannot call them."
+    },
+    {
+      "test_id": "test_front_desk_ai_read_migration_follows_461_and_is_forward_only",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "Migration 462 follows 461, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_front_desk_ai_knows_a_new_customer_from_a_tenant",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "A new customer is NEW with the time and office hours; a linked tenant is TENANT, with no Unit number or name."
+    },
+    {
+      "test_id": "test_front_desk_ai_facts_show_types_but_never_unit_numbers",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "Facts give office hours, short-stay times, Unit types with sizes and what is in every Unit, and the FAQ; no Unit number, no name, no type not for rent."
+    },
+    {
+      "test_id": "test_front_desk_ai_free_types_for_a_lease_month",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "For a Lease month each type is only free or not free: a booking ending in the month frees it, a repair does not; a past month is refused."
+    },
+    {
+      "test_id": "test_front_desk_ai_free_types_for_short_stay_dates",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "For short-stay dates the staff blockers decide; longer than the longest stay is TOO_LONG, backwards dates are BAD_DATES."
+    },
+    {
+      "test_id": "test_front_desk_ai_short_stay_price_is_the_staff_total_only",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "The short-stay total equals the staff price rule on the cheapest free Unit of the type and returns no Unit; a taken type is NOT_FREE."
+    },
+    {
+      "test_id": "test_front_desk_ai_reads_need_the_bot_right_and_never_write",
+      "upstream_ids": [
+        "DL-278",
+        "DB-AI-011"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_front_desk_ai_read_migration.py",
+      "status": "implemented",
+      "notes": "Staff cannot call the questions; all 8 functions are read-only and only the 4 questions are callable by the app."
     }
   ]
 }
