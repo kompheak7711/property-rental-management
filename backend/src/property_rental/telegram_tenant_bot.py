@@ -256,8 +256,18 @@ def _after_relay(
             BOT, user, chat, "menu", None, language, [] if same else [_check_answer(result)]
         )
         return
+    ask = relay.get("ask")
+    inbound = saved.get("inbound_id")
+    if isinstance(ask, dict) and typed and isinstance(inbound, str):
+        # DL-273: the relay said "Checking..." (or that the office is closed); the question waits
+        # for the Tenant helper, which answers it. A person no longer linked is told to link.
+        asked = store.tenant_helper_ask(inbound, user, typed)
+        answer = (
+            [] if asked.get("result") == "SAVED" else [_say("tenant.link_first", "tenant.start")]
+        )
+        store.bot_reply(BOT, user, chat, "menu", None, language, answer, reply_to=inbound)
+        return
     if relay.get("contact") is True:
-        inbound = saved.get("inbound_id")
         if typed and isinstance(inbound, str):
             store.contact_add(
                 BOT, inbound, user, chat, language, _sender_name(message), typed[:MAX_CONTACT]

@@ -74540,16 +74540,6 @@
       "notes": "The Tenant bot's offline body carries the helper flag and both texts; turning the helper on sends only the Tenant body again."
     },
     {
-      "test_id": "test_a_question_the_relay_passed_to_the_tenant_helper_is_saved_without_another_answer",
-      "upstream_ids": [
-        "DL-273"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_telegram_offline.py",
-      "status": "implemented",
-      "notes": "A question the relay already answered with Checking... is saved without a second answer or a Contact office message."
-    },
-    {
       "test_id": "test_the_tenant_helpers_questions_come_every_run_only_while_it_is_on",
       "upstream_ids": [
         "DL-273"
@@ -74558,6 +74548,142 @@
       "test_path": "backend/tests/test_telegram_jobs.py",
       "status": "implemented",
       "notes": "The quick lane asks the relay for questions only while the helper is on, is not kept as a pull run, and logs a relay failure without stopping the run."
+    },
+    {
+      "test_id": "test_tenant_helper_answer_migration_follows_456_and_is_forward_only",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270830_457 follows 20270829_456, is the single head and cannot be undone."
+    },
+    {
+      "test_id": "test_tenant_helper_saves_a_question_once_for_a_linked_person_only",
+      "upstream_ids": [
+        "DL-273",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "A linked person's words are saved once as a question with the relay's time; an ended Lease is kept for the office; a stranger, an unknown message, empty words and a staff account are refused."
+    },
+    {
+      "test_id": "test_tenant_helper_answer_leaves_the_waiting_list_and_is_kept_for_a_follow_up",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "An answered question leaves the waiting list and is given back as context for a follow-up; the hello is only before the first AI answer."
+    },
+    {
+      "test_id": "test_tenant_helper_hands_a_question_to_the_office_once_with_its_mark",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "A hand-over saves the reply, the tenant's words in Contact office and the From Tenant helper mark once; the mark is never changed."
+    },
+    {
+      "test_id": "test_the_app_never_writes_the_tenant_helper_handovers",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "The app login reads the hand-over marks but cannot write them."
+    },
+    {
+      "test_id": "test_the_ai_answer_and_a_hand_over_reach_the_tenant_bot_outbox_once",
+      "upstream_ids": [
+        "DL-272",
+        "DB-AI-007"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "With the real store, the AI answer (with the hello) and a hand-over are queued once in the Tenant bot outbox and saved; a second run does nothing."
+    },
+    {
+      "test_id": "test_the_ai_answers_from_the_tenants_own_money_with_the_ai_mark_and_a_first_hello",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The AI reads money as dollar text, the question is marked as the tenant's words, and the answer carries the AI mark after the first-time hello."
+    },
+    {
+      "test_id": "test_the_ai_hands_a_money_dispute_to_the_office_with_office_hours_wording",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "A money dispute goes to the office; the tenant hears 'soon' in office hours and when the office opens outside them."
+    },
+    {
+      "test_id": "test_ended_lease_old_question_and_ai_failures_go_to_the_office_without_a_silent_drop",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "An ended Lease, a question over 12 hours old, no API key, the API down and a refusal all go to the office."
+    },
+    {
+      "test_id": "test_off_and_limits_give_the_menu_and_cost_nothing",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "Off, 20 AI replies today and the month's limit give the menu without the AI."
+    },
+    {
+      "test_id": "test_a_follow_up_sees_the_last_answers_and_a_bad_hand_over_is_asked_again",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "A follow-up gets the last answers as context; a hand-over with a wrong reason is refused back to the AI; only the read questions and hand_to_office exist."
+    },
+    {
+      "test_id": "test_a_database_failure_is_tried_again_on_the_next_run",
+      "upstream_ids": [
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "A database failure is logged and the question answered on the next run."
+    },
+    {
+      "test_id": "test_a_question_the_relay_passed_to_the_tenant_helper_waits_for_the_ai",
+      "upstream_ids": [
+        "DL-273"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "A question the relay passed is saved for the AI without another answer; a person no longer linked is told to link first."
     },
     {
       "test_id": "test_front_desk_ai_records_migration_is_the_single_head",

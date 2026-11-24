@@ -111,6 +111,8 @@ class TelegramStore(Protocol):
 
     def tenant_helper_on(self) -> bool: ...
 
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]: ...
+
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
     def visit_request_add(
@@ -524,6 +526,19 @@ class PostgresTelegramStore:
         """The Owner turned the Tenant helper (AI) on (DL-272, DL-273)."""
         result = self._one("SELECT app.tenant_helper_settings(%s)", self._property)
         return isinstance(result, dict) and result.get("enabled") is True
+
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]:
+        """Saves a linked person's own words as a question for the Tenant helper (DL-273)."""
+        result = self._one(
+            "SELECT app.tenant_helper_ask(%s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            user,
+            words,
+        )
+        assert isinstance(result, dict)
+        return result
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         result = self._one(

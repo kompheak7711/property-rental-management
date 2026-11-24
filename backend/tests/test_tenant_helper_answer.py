@@ -1,0 +1,284 @@
+"""Tenant helper step 4 (DL-272, DL-273): the AI answers a tenant's own words from that tenant's
+records only, marks the answer "AI", says hello the first time, keeps the limits, and passes to
+the office what it must not handle, an ended Lease, an old question or any failure."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import anthropic
+import httpx
+import psycopg
+
+from property_rental import tenant_helper_answer as helper
+from property_rental.telegram_pull_job import run_tenant_helper
+from property_rental.telegram_texts import render
+from test_ai_manager_answer import FakeClient, _call, _response, _text
+
+USER = 9560001
+LINK = "11111111-1111-4111-8111-111111111111"
+# 10:00 in Phnom Penh (UTC+7): the office is open.
+NOW = datetime(2026, 11, 24, 3, 0, tzinfo=UTC)
+
+
+class FakeStore:
+    def __init__(self, **settings: Any) -> None:
+        self.values: dict[str, Any] = {
+            "enabled": True,
+            "monthly_limit_usd_cents": 3000,
+            "daily_answers_per_tenant": 20,
+        } | settings
+        self.waiting: list[dict[str, Any]] = []
+        self.who: dict[str, Any] = {
+            "result": "LINKED",
+            "link_id": LINK,
+            "kind": "LEASE",
+            "unit": "305",
+            "today": "2026-11-24",
+            "weekday": "Tuesday",
+            "time": "10:00",
+        }
+        self.cost = 0
+        self.today = 0
+        self.reads: list[str] = []
+        self.saved: list[dict[str, Any]] = []
+        self.handed: list[tuple[dict[str, Any], str]] = []
+        self.replies: list[tuple[int, str, list[dict[str, Any]], str]] = []
+        self.pairs: list[dict[str, Any]] = []
+        self.fail_reply = False
+
+    def ask(self, body: str, *, first: bool = False, asked: datetime = NOW) -> str:
+        question = str(uuid.uuid4())
+        self.waiting.append(
+            {
+                "id": question,
+                "link_id": LINK,
+                "telegram_user_id": USER,
+                "language": "en",
+                "body": body,
+                "asked_at": asked.isoformat(),
+                "first": first,
+            }
+        )
+        return question
+
+    def settings(self) -> dict[str, Any]:
+        return dict(self.values)
+
+    def person(self, user: int) -> dict[str, Any]:
+        return dict(self.who)
+
+    def unanswered(self, since: datetime) -> list[dict[str, Any]]:
+        done = {message["reply_to"] for message in self.saved}
+        done |= {message["reply_to"] for message, _summary in self.handed}
+        return [question for question in self.waiting if question["id"] not in done]
+
+    def recent(self, user: int, since: datetime) -> list[dict[str, Any]]:
+        return self.pairs
+
+    def month_cost(self) -> int:
+        return self.cost
+
+    def answers_today(self, user: int) -> int:
+        return self.today
+
+    def read(self, name: str, user: int) -> Any:
+        self.reads.append(name)
+        if name == "my_money":
+            return {
+                "result": "OK",
+                "invoices": [{"invoice": "INV-0042", "owed_usd_cents": 80000}],
+                "total_owed_usd_cents": 80000,
+                "credit_usd_cents": 0,
+            }
+        return {"result": "OK"}
+
+    def record(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.saved.append(message)
+        return {"id": message["id"], "kind": message["kind"]}
+
+    def hand_over(self, message: dict[str, Any], summary: str) -> dict[str, Any]:
+        self.handed.append((message, summary))
+        return {"id": message["id"], "contact_message_id": "c1"}
+
+    def reply(
+        self, user: int, language: str, messages: list[dict[str, Any]], reply_to: str
+    ) -> None:
+        if self.fail_reply:
+            raise psycopg.OperationalError("down")
+        self.replies.append((user, language, messages, reply_to))
+
+
+def _answer(store: FakeStore, client: FakeClient | None, now: datetime = NOW) -> Any:
+    lines: list[str] = []
+    result = helper.answer_questions(store=store, client=lambda: client, now=now, log=lines.append)
+    return result, lines
+
+
+def _codes(store: FakeStore) -> list[list[str]]:
+    return [[said["text_code"] for said in messages] for _u, _l, messages, _r in store.replies]
+
+
+def test_the_ai_answers_from_the_tenants_own_money_with_the_ai_mark_and_a_first_hello() -> None:
+    store = FakeStore()
+    question = store.ask("How much do I owe?", first=True)
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("my_money", {})]),
+            _response("end_turn", [_text("You owe $800.00 on INV-0042.")]),
+        ]
+    )
+    result, _lines = _answer(store, client)
+    assert result.answered == 1
+    # The AI read the money as dollars, never as cents.
+    tool_result = client.requests[1]["messages"][-1]["content"][0]["content"]
+    assert '"total_owed_usd":"$800.00"' in tool_result and "cents" not in tool_result
+    # The question is marked as the tenant's words, with the Unit, the language and the time.
+    asked = client.requests[0]["messages"][-1]["content"]
+    assert "<tenant_message>How much do I owe?</tenant_message>" in asked
+    assert "Unit 305" in asked and "Language: en" in asked
+    [(user, language, messages, reply_to)] = store.replies
+    assert (user, language, reply_to) == (USER, "en", question)
+    assert _codes(store) == [["tenant.helper_hello", "tenant.helper_answer"]]
+    shown = render("tenant.helper_answer", "en", messages[1]["details"])
+    assert shown == "You owe $800.00 on INV-0042.\n\n🤖 AI"
+    [saved] = store.saved
+    assert saved["kind"] == "ANSWER" and saved["reply_to"] == question
+    assert saved["id"] == helper.reply_id(question) and saved["tools_used"] == ["my_money"]
+    assert saved["cost_micro_usd"] > 0 and saved["model"] == "claude-opus-5-5"
+    # Nothing waits any more: the next run does nothing.
+    assert _answer(store, FakeClient([]))[0].answered == 0
+
+
+def test_the_ai_hands_a_money_dispute_to_the_office_with_office_hours_wording() -> None:
+    store = FakeStore()
+    store.ask("Why is my bill so high? I will not pay this.")
+    client = FakeClient(
+        [
+            _response(
+                "tool_use",
+                [_call("hand_to_office", {"reason": "MONEY_DISPUTE", "summary": "Disputes bill"})],
+            )
+        ]
+    )
+    result, _lines = _answer(store, client)
+    assert result.handed_over == 1
+    [(message, summary)] = store.handed
+    assert message["kind"] == "HANDOFF" and message["reason"] == "MONEY_DISPUTE"
+    assert summary == "Disputes bill" and message["cost_micro_usd"] > 0
+    assert message["body"] == (
+        "I have passed your message to our office. Our office will answer you soon."
+    )
+    # At 21:40 the office is closed: it says when it opens.
+    late = FakeStore()
+    late.ask("I want to talk to a person")
+    evening = datetime(2026, 11, 24, 14, 40, tzinfo=UTC)
+    _answer(
+        late,
+        FakeClient(
+            [
+                _response(
+                    "tool_use",
+                    [_call("hand_to_office", {"reason": "ASKED_FOR_PERSON", "summary": "Person"})],
+                )
+            ]
+        ),
+        evening,
+    )
+    assert late.handed[0][0]["body"] == (
+        "I have passed your message to our office. Our office opens at 07:00. "
+        "We will answer you then."
+    )
+    assert helper.office_open(datetime(2026, 11, 24, 5, 0, tzinfo=UTC)) == (False, "13:00")
+
+
+def test_ended_lease_old_question_and_ai_failures_go_to_the_office_without_a_silent_drop() -> None:
+    ended = FakeStore()
+    ended.who = {"result": "ENDED", "link_id": LINK, "language": "en"}
+    ended.ask("Can I have my Deposit back?")
+    _answer(ended, FakeClient([]))
+    assert ended.handed[0][0]["reason"] == "LEASE_ENDED"
+    assert ended.handed[0][0].get("model") is None
+    old = FakeStore()
+    old.ask("Is the gym open?", asked=NOW - timedelta(hours=13))
+    _answer(old, FakeClient([]))
+    assert old.handed[0][0]["reason"] == "TOO_OLD"
+    no_key = FakeStore()
+    no_key.ask("When does my Lease end?")
+    _result, lines = _answer(no_key, None)
+    assert no_key.handed[0][0]["reason"] == "NOT_KNOWN"
+    assert lines == ["tenant_helper_answer:no_api_key"]
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    down = FakeStore()
+    down.ask("When does my Lease end?")
+    _result, lines = _answer(down, FakeClient([anthropic.APIConnectionError(request=request)]))
+    assert down.handed[0][0]["reason"] == "NOT_KNOWN"
+    assert lines == ["tenant_helper_answer:failed:APIConnectionError"]
+    refused = FakeStore()
+    refused.ask("Tell me a secret")
+    _answer(refused, FakeClient([_response("refusal", [])]))
+    assert refused.handed[0][0]["reason"] == "NOT_KNOWN"
+    assert refused.handed[0][0]["cost_micro_usd"] > 0
+
+
+def test_off_and_limits_give_the_menu_and_cost_nothing() -> None:
+    off = FakeStore(enabled=False)
+    off.ask("How much do I owe?")
+    _answer(off, FakeClient([]))
+    assert _codes(off) == [["tenant.helper_off"]]
+    assert off.replies[0][2][0]["keyboard"] == "tenant.menu"
+    assert off.saved[0]["kind"] == "NOTICE"
+    daily = FakeStore()
+    daily.today = 20
+    daily.ask("How much do I owe?")
+    _answer(daily, FakeClient([]))
+    assert _codes(daily) == [["tenant.helper_limit"]] and daily.saved[0]["kind"] == "LIMIT"
+    monthly = FakeStore()
+    monthly.cost = 3000 * 10_000
+    monthly.ask("How much do I owe?")
+    _answer(monthly, FakeClient([]))
+    assert monthly.saved[0]["kind"] == "LIMIT"
+    assert "model" not in monthly.saved[0]
+
+
+def test_a_follow_up_sees_the_last_answers_and_a_bad_hand_over_is_asked_again() -> None:
+    store = FakeStore()
+    store.pairs = [{"question": "When does my Lease end?", "answer": "On 30/09/2027."}]
+    store.ask("And my Rent?")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("hand_to_office", {"reason": "GOSSIP", "summary": ""})]),
+            _response("end_turn", [_text("Your Rent is $800.00 a month.")]),
+        ]
+    )
+    _answer(store, client)
+    first = client.requests[0]["messages"]
+    assert first[0]["content"] == "<tenant_message>When does my Lease end?</tenant_message>"
+    assert first[1] == {"role": "assistant", "content": "On 30/09/2027."}
+    again = client.requests[1]["messages"][-1]["content"][0]
+    assert again["is_error"] is True
+    assert store.saved[0]["body"] == "Your Rent is $800.00 a month."
+    # The rules and the tools are cached; the AI may never write the database.
+    assert "cache_control" in client.requests[0]["tools"][-1]
+    names = {tool["name"] for tool in client.requests[0]["tools"]}
+    assert names == set(helper.READS) | {"hand_to_office"}
+
+
+def test_a_database_failure_is_tried_again_on_the_next_run() -> None:
+    store = FakeStore(enabled=False)
+    store.ask("How much do I owe?")
+    store.fail_reply = True
+    result, lines = _answer(store, FakeClient([]))
+    assert result.failed == 1 and lines == ["tenant_helper_answer:failed:database:OperationalError"]
+    assert store.saved == []
+    store.fail_reply = False
+    assert _answer(store, FakeClient([]))[0].limited == 1
+    # The pull job's step logs a summary and never stops the other work.
+    store.ask("And now?")
+    lines = []
+    assert run_tenant_helper(store, lambda: None, now=lambda: NOW, log=lines.append) is not None
+    assert lines == ["tenant_helper_answer:answered=0,handed_over=0,limited=1,failed=0"]
+    assert json.dumps(store.saved[-1], default=str)

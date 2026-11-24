@@ -1055,7 +1055,7 @@ Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build 
 
 Shorter captions (owner, 23/11/2026): Lease details "Terminate Lease" / "បញ្ចប់កិច្ចសន្យា" → "Terminate" / "បញ្ចប់"; Invoice Void in Khmer "ទុកជាមោឃៈ" → "មោឃៈ"; Receipt Reverse payment in Khmer "ត្រឡប់ការបង់ប្រាក់វិញ" → "បង្វិលការទូទាត់".
 
-Captions at the top (owner, 23/11/2026): on a phone, page-tab captions (`.shell-groupsw`) and the two Home buttons (`.ui-homeact`) start at the top of the button, not in the middle; on Home the icon sits at the top left, centred on the caption's first line (checklist rule 17). Budget tab in Khmer: "ថវិកា" → "គម្រោងថវិកា".
+Captions at the top (owner, 23/11/2026): on a phone, page-tab captions (`.shell-groupsw`) and the two Home buttons (`.ui-homeact`) start at the top of the button, not in the middle; on Home the icon sits at the top left, centred on the caption's first line (checklist rule 17). Follow-up 24/11/2026: the Settings and Users and access tabs on a phone follow the same rule (sheet `screenshots/phone-buttons/tabs-top-before-after.png`). Budget tab in Khmer: "ថវិកា" → "គម្រោងថវិកា".
 
 New helper classes: `.ui-phoneonly` (hidden at 640 px and up) and `.ui-nophone` (hidden under 640 px). No new colour, package or JavaScript layout; `motion.css` unchanged.
 

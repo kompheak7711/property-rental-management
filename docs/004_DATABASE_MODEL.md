@@ -6363,6 +6363,18 @@ Added by DL-272 (migration `20270829_456`, Tenant helper step 2). Each function 
 
 Tests: `backend/tests/test_tenant_helper_read_migration.py`.
 
+## DB-AI-007 — Tenant helper questions, answers and hand-overs (DL-272, DL-273)
+
+Added by DL-272 (migration `20270830_457`, Tenant helper step 4). Every function needs `telegram.operate` for the actor (else `42501`).
+
+- **`app.tenant_helper_handovers`** (append-only): `contact_message_id` (primary key, the Contact office message), `helper_message_id` (unique, the `HANDOFF` reply), `reason` (the same list as the reply's) and `summary` (the AI's one line, 1 to 300 letters). The app reads it; only `app.tenant_helper_hand_over` writes it.
+- **`app.tenant_helper_ask(property, actor, inbound, user, words)`**: saves a `QUESTION` whose id is the Tenant bot's inbound message id, tied to the person's live link, or to their newest link when their stay has ended (so the office gets it). `NOT_LINKED` saves nothing. A retry answers again. Empty words `22023`; an inbound message that is not this Property's Tenant bot's `P0002`.
+- **`app.tenant_helper_unanswered(property, actor, since)`**: at most 20 questions with no reply, oldest first, each with `asked_at` (when the relay received it) and `first` (the person never had an AI answer).
+- **`app.tenant_helper_recent(property, actor, user, since)`**: the person's last 3 questions with their `ANSWER`, oldest first.
+- **`app.tenant_helper_hand_over(property, actor, id, question, reason, summary, body, tools, input tokens, output tokens, cost, model)`**: in one step saves the `HANDOFF` reply, adds the Contact office message (the tenant's own words, `app.telegram_contact_add`, once per inbound message) and the mark. A retry answers again.
+
+Tests: `backend/tests/test_tenant_helper_answer_migration.py`.
+
 ## DB-AI-010 — Front desk AI settings, saved chats, office days and 4 chat languages (DL-278)
 
 Added by DL-278 (migration `20270905_461`, Front desk AI step 1). The Front desk AI is AI inside the Customer bot for new customers; it never changes a business record.

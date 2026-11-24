@@ -159,14 +159,17 @@ def test_the_relay_knows_whether_the_tenant_helper_is_on(tmp_path: Path, office_
     assert relay.pushed[-1][1]["texts"]["helper"] is True
 
 
-def test_a_question_the_relay_passed_to_the_tenant_helper_is_saved_without_another_answer() -> None:
+def test_a_question_the_relay_passed_to_the_tenant_helper_waits_for_the_ai() -> None:
+    # DL-273: a linked person's question is saved for the Tenant helper, with no other answer.
     store = FakeStore()
-    relay_said(
-        store,
-        {"answered": True, "step": "menu", "ask": {"closed": False}},
-        "How much do I owe?",
-    )
+    store.links[USER] = {"name": "Dara Kim", "unit_number": "305"}
+    relay_said(store, {"answered": True, "step": "menu", "ask": {"closed": False}}, "How much?")
+    assert store.asks == [("in-1", USER, "How much?")]
     assert store.replies == [] and store.contacts == []
+    # A person no longer linked is told to link first.
+    del store.links[USER]
+    relay_said(store, {"answered": True, "step": "menu", "ask": {"closed": True}}, "Hello?")
+    assert [reply["text_code"] for reply in store.replies] == ["tenant.link_first"]
 
 
 def relay_said(

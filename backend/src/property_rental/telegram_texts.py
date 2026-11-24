@@ -13,7 +13,14 @@ from typing import Final
 MAX_FIELD_CHARACTERS: Final = 300
 # A field the bot builds itself from fixed texts (My requests), or a long answer or note, may
 # be longer.
-LONG_FIELDS: Final = {"list": 3000, "text": 600, "answer": 800, "note": 500, "notice": 1500}
+LONG_FIELDS: Final = {
+    "list": 3000,
+    "text": 600,
+    "answer": 800,
+    "note": 500,
+    "notice": 1500,
+    "reply": 3000,
+}
 # A keyboard whose buttons the bot builds (FAQ questions, Unit Types, days, months): at most
 # this many, each this long.
 MAX_CHOICES: Final = 30
@@ -628,6 +635,46 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     "tenant.helper_closed": {
         "km": "ការិយាល័យរបស់យើងបិទឥឡូវនេះ។ យើងនឹងឆ្លើយលោកអ្នក នៅពេលការិយាល័យបើក។",
         "en": "Our office is closed now. We will answer you when the office opens.",
+    },
+    # DL-272 (Tenant helper step 4): the replies to a tenant's own words. The Khmer needs the
+    # owner's check.
+    "tenant.helper_hello": {
+        "km": (
+            "ខ្ញុំជាជំនួយការ AI របស់ CHETANA។ ខ្ញុំឆ្លើយពីកំណត់ត្រារបស់លោកអ្នក។ "
+            "សម្រាប់រឿងផ្សេងទៀត ការិយាល័យរបស់យើងនឹងជួយលោកអ្នក។"
+        ),
+        "en": (
+            "I am the CHETANA AI helper. I answer from your records. For anything else, our "
+            "office will help you."
+        ),
+    },
+    "tenant.helper_answer": {
+        "km": "{reply}\n\n🤖 AI",
+        "en": "{reply}\n\n🤖 AI",
+    },
+    "tenant.helper_passed_soon": {
+        "km": "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅការិយាល័យរបស់យើងហើយ។ ការិយាល័យនឹងឆ្លើយលោកអ្នកឆាប់ៗនេះ។",
+        "en": "I have passed your message to our office. Our office will answer you soon.",
+    },
+    "tenant.helper_passed_later": {
+        "km": (
+            "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅការិយាល័យរបស់យើងហើយ។ ការិយាល័យបើកនៅម៉ោង {opens}។ "
+            "យើងនឹងឆ្លើយលោកអ្នកនៅពេលនោះ។"
+        ),
+        "en": (
+            "I have passed your message to our office. Our office opens at {opens}. We will "
+            "answer you then."
+        ),
+    },
+    "tenant.helper_limit": {
+        "km": "លោកអ្នកបានសួរសំណួរច្រើនហើយថ្ងៃនេះ។ សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
+        "en": (
+            "You have asked many questions today. Please use the buttons below, or Contact office."
+        ),
+    },
+    "tenant.helper_off": {
+        "km": "សូមប្រើប៊ូតុងខាងក្រោម ឬទាក់ទងការិយាល័យ។",
+        "en": "Please use the buttons below, or Contact office.",
     },
     "tenant.my_line": {
         "km": "{number} · {type}៖ {status}",

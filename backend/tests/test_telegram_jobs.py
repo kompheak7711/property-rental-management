@@ -127,6 +127,7 @@ class FakeStore:
         # The Tenant bot while the office is away (migration 20270708_380, DL-210).
         self.offline_data: dict[str, Any] = {"people": [], "units": {}, "alert": {}}
         self.helper = False
+        self.asks: list[tuple[str, int, str]] = []
         self.relay_alerted: list[bool] = []
         # The tenant's check and My requests (migration 20270523_285).
         self.check_answers: list[dict[str, Any]] = []
@@ -337,6 +338,12 @@ class FakeStore:
 
     def tenant_helper_on(self) -> bool:
         return self.helper
+
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]:
+        self.asks.append((inbound_id, user, words))
+        if user in self.links:
+            return {"result": "SAVED", "id": inbound_id, "person": "LINKED"}
+        return {"result": "NOT_LINKED"}
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         return self.choices
