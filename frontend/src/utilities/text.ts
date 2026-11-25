@@ -27,6 +27,11 @@ const TEXT = {
     "The meters of {0} could not be loaded. Try again.",
     "មិនអាចអាននាឡិកាស្ទង់របស់ {0} បានទេ។ សូមព្យាយាមម្តងទៀត។",
   ],
+  // new (browser test 25/11/2026)
+  leases_failed: [
+    "The current Leases could not be loaded, so the tenant names are missing. Try again.",
+    "មិនអាចអានកិច្ចសន្យាបច្ចុប្បន្នបានទេ ដូច្នេះឈ្មោះអ្នកជួលមិនបង្ហាញ។ សូមព្យាយាមម្តងទៀត។",
+  ],
   unit: ["Unit", "បន្ទប់"],
   all_units: ["All Units", "គ្រប់បន្ទប់"],
   unit_bad: [
