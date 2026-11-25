@@ -1216,6 +1216,8 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/api/v1/properties/{property_id}/ledger/books-check": {"get"},
         "/api/v1/properties/{property_id}/ledger/books-check/lines": {"get"},
         "/api/v1/properties/{property_id}/ledger/books-check/lines/checked": {"post"},
+        "/api/v1/properties/{property_id}/ledger/month-note": {"get"},
+        "/api/v1/properties/{property_id}/ledger/month-note/again": {"post"},
         "/api/v1/properties/{property_id}/ledger/budgets": {"get", "post"},
         "/api/v1/properties/{property_id}/ledger/budgets/{budget_id}/decision": {"post"},
         "/api/v1/properties/{property_id}/ledger/cash-counts": {"post"},

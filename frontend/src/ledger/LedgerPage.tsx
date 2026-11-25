@@ -48,6 +48,11 @@ import {
   monthLabel,
   typeName,
 } from "./text";
+import { MonthNoteCard } from "./MonthNoteCard";
+import {
+  type MonthNoteApi,
+  monthNoteApi as defaultMonthNoteApi,
+} from "./monthNoteClient";
 import { PageHead } from "../shell/pageHead";
 
 export type LedgerTab = "journal" | "needscheck" | "chart" | "statements";
@@ -63,6 +68,8 @@ export interface LedgerPageProps {
   tab: LedgerTab;
   capabilities: ReadonlySet<string> | null;
   api?: LedgerApi;
+  /** The Accountant AI's Month note under a month's Profit and loss (DL-283). */
+  monthNoteApi?: MonthNoteApi;
 }
 
 export function money(cents: number | null | undefined): string {
@@ -153,6 +160,7 @@ export function LedgerPage({
   tab,
   capabilities,
   api = defaultLedgerApi,
+  monthNoteApi = defaultMonthNoteApi,
 }: LedgerPageProps) {
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
@@ -197,7 +205,10 @@ export function LedgerPage({
     <StatementsTab
       active={active}
       api={api}
+      canNote={may("accountant_ai.books_check")}
+      canWriteAgain={may("accountant_ai.manage")}
       language={language}
+      monthNoteApi={monthNoteApi}
       propertyId={propertyId}
     />
   );
@@ -1562,11 +1573,17 @@ function StatementsTab({
   propertyId,
   active,
   api,
+  canNote,
+  canWriteAgain,
+  monthNoteApi,
 }: {
   language: Language;
   propertyId: string;
   active: boolean;
   api: LedgerApi;
+  canNote: boolean;
+  canWriteAgain: boolean;
+  monthNoteApi: MonthNoteApi;
 }) {
   const today = todayInPhnomPenh();
   // The statement the address names is the first one read (no read of another one before it).
@@ -1826,6 +1843,16 @@ function StatementsTab({
         <BooksCheck language={language} rows={data} />
       ) : (
         <Statement chart={chart.data} language={language} report={data} />
+      )}
+      {/* Accountant AI step 5 (DL-283): the month's note, after the month is closed. */}
+      {active && chosen === "profit-and-loss" && canNote && (
+        <MonthNoteCard
+          api={monthNoteApi}
+          canWriteAgain={canWriteAgain}
+          language={language}
+          month={month}
+          propertyId={propertyId}
+        />
       )}
     </>
   );

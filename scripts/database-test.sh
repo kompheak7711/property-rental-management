@@ -487,6 +487,7 @@ ledger_database_test_suites='
   tests/test_accountant_ai_bills_migration.py
   tests/test_accountant_ai_readings_migration.py
   tests/test_accountant_ai_books_check_migration.py
+  tests/test_accountant_ai_month_note_migration.py
 '
 
 for database_test_file in $database_test_suites $ledger_database_test_suites; do

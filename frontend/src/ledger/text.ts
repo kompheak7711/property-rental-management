@@ -1477,6 +1477,84 @@ const TEXT = {
     "Invoices unpaid 61 days or more",
     "វិក្កយបត្រមិនទាន់បង់ ៦១ ថ្ងៃ ឬលើស",
   ],
+  // Accountant AI step 5 (DL-283): the Month note on the Financial statements.
+  mn_t: ["Month note", "កំណត់ចំណាំប្រចាំខែ"],
+  mn_sub: [
+    "Written by the AI after the month is closed. The app works out every number; the AI writes the words.",
+    "សរសេរដោយ AI ក្រោយបិទខែ។ កម្មវិធីគណនាលេខទាំងអស់ ហើយ AI សរសេរតែពាក្យ។",
+  ],
+  mn_open: [
+    "The note comes after {0} is closed.",
+    "កំណត់ចំណាំនឹងមកក្រោយបិទ {0}។",
+  ],
+  mn_none: ["No note for {0} yet.", "មិនទាន់មានកំណត់ចំណាំសម្រាប់ {0}។"],
+  mn_writing: [
+    "The AI is writing the note for {0}. It shows here when every number matches.",
+    "AI កំពុងសរសេរកំណត់ចំណាំសម្រាប់ {0}។ វានឹងបង្ហាញនៅទីនេះ ពេលលេខទាំងអស់ត្រូវគ្នា។",
+  ],
+  mn_refresh: ["Read again", "អានម្ដងទៀត"],
+  mn_ai: ["AI", "AI"],
+  mn_written: ["Written {0}", "សរសេរ {0}"],
+  mn_match: [
+    "All {0} numbers match the reports",
+    "លេខទាំង {0} ត្រូវនឹងរបាយការណ៍",
+  ],
+  mn_match_one: ["The 1 number matches the reports", "លេខ ១ ត្រូវនឹងរបាយការណ៍"],
+  mn_cost: ["Cost {0}", "ថ្លៃ {0}"],
+  mn_stopped_number: [
+    "No note for {0}. One number in the AI's note did not match the reports (it wrote {1}), so the note is not shown.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}។ លេខមួយក្នុងកំណត់ចំណាំរបស់ AI មិនត្រូវនឹងរបាយការណ៍ទេ (វាសរសេរ {1}) ដូច្នេះកំណត់ចំណាំមិនបង្ហាញទេ។",
+  ],
+  mn_stopped_long: [
+    "No note for {0}. The AI's note was longer than 200 words, so it is not shown.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}។ កំណត់ចំណាំរបស់ AI វែងជាង ២០០ ពាក្យ ដូច្នេះមិនបង្ហាញទេ។",
+  ],
+  mn_off: [
+    "No note for {0}: the Accountant AI was off.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}៖ AI គណនេយ្យករត្រូវបានបិទ។",
+  ],
+  mn_limit: [
+    "No note for {0}: the month's AI limit was reached.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}៖ AI បានប្រើអស់កម្រិតប្រចាំខែ។",
+  ],
+  mn_failed: [
+    "The AI could not write the note for {0} this time.",
+    "AI មិនអាចសរសេរកំណត់ចំណាំសម្រាប់ {0} លើកនេះទេ។",
+  ],
+  mn_again: ["Write again", "សរសេរម្ដងទៀត"],
+  mn_again_done: [
+    "Writing again. The note shows here when every number matches.",
+    "កំពុងសរសេរម្ដងទៀត។ កំណត់ចំណាំនឹងបង្ហាញនៅទីនេះ ពេលលេខទាំងអស់ត្រូវគ្នា។",
+  ],
+  mn_read_failed: [
+    "The month note could not be read.",
+    "មិនអាចអានកំណត់ចំណាំប្រចាំខែបានទេ។",
+  ],
+  mn_retry: ["Try again", "ព្យាយាមម្ដងទៀត"],
+  mn_e_MONTH_NOTE_NOT_CLOSED: [
+    "A month note is written after the month is closed.",
+    "កំណត់ចំណាំប្រចាំខែសរសេរក្រោយបិទខែ។",
+  ],
+  mn_e_MONTH_NOTE_AI_OFF: [
+    "The Accountant AI is off. Turn it on in Settings first.",
+    "AI គណនេយ្យករត្រូវបានបិទ។ សូមបើកវានៅក្នុងការកំណត់ជាមុនសិន។",
+  ],
+  mn_e_MONTH_NOTE_LIMIT: [
+    "This month's AI limit is reached.",
+    "AI បានប្រើអស់កម្រិតប្រចាំខែនេះហើយ។",
+  ],
+  mn_e_MONTH_NOTE_NOTE_SHOWN: [
+    "This month's note is shown already.",
+    "កំណត់ចំណាំខែនេះបានបង្ហាញរួចហើយ។",
+  ],
+  mn_e_MONTH_NOTE_WRITING: [
+    "The AI is writing this month's note now.",
+    "AI កំពុងសរសេរកំណត់ចំណាំខែនេះ។",
+  ],
+  mn_e_MONTH_NOTE_TOO_MANY: [
+    "This month's note was tried 10 times. Please read the reports instead.",
+    "កំណត់ចំណាំខែនេះបានព្យាយាម ១០ ដងហើយ។ សូមអានរបាយការណ៍ជំនួសវិញ។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type LedgerTextKey = keyof typeof TEXT;

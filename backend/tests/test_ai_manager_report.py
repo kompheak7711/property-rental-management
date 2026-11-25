@@ -107,6 +107,9 @@ class FakeWarnings:
         self.desk_cost = 0
         self.books: dict[str, Any] | None = None
         self.books_down = False
+        self.notes: list[dict[str, Any]] = []
+        self.notes_down = False
+        self.notes_read = 0
 
     def big_payments(
         self, actor_id: UUID, property_id: UUID, since: date, min_cents: int
@@ -135,6 +138,12 @@ class FakeWarnings:
         if self.books_down:
             raise psycopg.OperationalError("down")
         return self.books
+
+    def month_notes(self, property_id: UUID, now: datetime) -> list[dict[str, Any]]:
+        self.notes_read += 1
+        if self.notes_down:
+            raise psycopg.OperationalError("down")
+        return self.notes
 
 
 class FakeStore:
@@ -242,6 +251,45 @@ def test_the_morning_report_says_how_many_books_check_things_to_fix(tmp_path: Pa
         store = FakeStore()
         assert run(store, warnings, cambodia(7, 30), tmp_path / str(id(warnings))).morning_report
         assert "Books check" not in next(iter(store.saved.values()))["body"]
+
+
+def test_a_month_note_just_shown_goes_to_the_owner_once_outside_the_quiet_hours(
+    tmp_path: Path,
+) -> None:
+    note_id = UUID("6d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
+    store, warnings = FakeStore(), FakeWarnings()
+    warnings.notes = [
+        {
+            "id": str(note_id),
+            "month": "2026-10-01",
+            "words": "Profit was $6,420.\n\nTo watch:\n- Electricity",
+            "numbers_checked": 14,
+        }
+    ]
+    # In the quiet hours the note waits.
+    assert run(store, warnings, cambodia(23, 0, day=21), tmp_path).warnings == 0
+    assert warnings.notes_read == 0
+    assert run(store, warnings, cambodia(9, 0), tmp_path).warnings == 1
+    saved = store.saved[report.message_id("month-note", str(note_id))]
+    assert saved["kind"] == "NOTICE" and saved["telegram_user_id"] == OWNER
+    assert saved["body"] == (
+        "October 2026 is closed. Month note from the Accountant AI:\n\n"
+        "Profit was $6,420.\n\nTo watch:\n- Electricity\n\n"
+        "All 14 numbers match the reports. Also in the app: Administration > Ledger > "
+        "Financial statements, Profit and loss, October 2026."
+    )
+    # The same note is never sent twice, even when the status file is lost.
+    assert run(store, warnings, cambodia(9, 5), tmp_path).warnings == 0
+    (tmp_path / report.REPORT_FILE).unlink()
+    run(store, warnings, cambodia(9, 10), tmp_path)
+    assert kinds(store).count("NOTICE") == 1
+    # The notes cannot be read: the other warnings still come.
+    down = FakeWarnings()
+    down.notes_down = True
+    down.problems = [{"id": PROBLEM, "report_number": "PR9", "kind": "UNIT"}]
+    other = FakeStore()
+    assert run(other, down, cambodia(9, 0), tmp_path / "down").warnings == 1
+    assert down.notes_read == 1 and kinds(other) == ["MORNING_REPORT", "WARNING"]
 
 
 def test_the_report_comes_once_a_day_from_the_report_time_and_never_in_the_afternoon(

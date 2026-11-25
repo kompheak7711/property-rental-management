@@ -6506,3 +6506,16 @@ Added by DL-282 (migration `20270913_470`, Accountant AI step 4: the Books check
 - **`app.accountant_ai_month_cost`** now adds the night runs' cost.
 
 Tests: `backend/tests/test_accountant_ai_books_check_migration.py`, `backend/tests/test_accountant_ai_books_run.py`, `backend/tests/test_accountant_ai_books_api.py`, `backend/tests/test_ai_manager_report.py`.
+
+## DB-AI-018 — Accountant AI Month note (DL-283)
+
+Added by DL-283 (migration `20270914_471`, Accountant AI step 5: the Month note).
+
+- **`app.accountant_ai_month_notes`**: each try of a closed month's note (`UNIQUE (period_id, try_no)`, `try_no` 1 to 10; the month is the period's first day): who asked (empty for the automatic first try) and the `request_id` (`UNIQUE`), `asked_at`, `started_at`, `finished_at`, `status` (`WAITING`, `ASKING`, `SHOWN`, `STOPPED`, `NO_AI`, `FAILED`), `why` (`OFF`, `LIMIT`, `NO_KEY`, `API_ERROR`, `REFUSED`, `NO_ANSWER`, `TOO_OLD`, `NUMBER`, `TOO_LONG`), the numbers given (`facts`), the `words` (only when `SHOWN`, at most 4,000 characters), `numbers_checked`, the `wrong_number` (only when stopped for `NUMBER`), the tokens, `cost_micro_usd` and `model`. At most one try waiting or asking and one shown for a month. A finished try cannot change; who asked and when cannot change; delete and truncate are refused (`55000`). Kept for good.
+- **Internal** (no grant): `app.accountant_ai_month_facts(period)` gives `month`, `last_month`, `month_end`, `written_on`, `income_cents`, `costs_cents`, `last_income_cents`, `last_costs_cents`, `biggest_income`, `budget` (or null), `cost_changes` (top 3), `money_accounts`, `customers_owe_cents`, `old_invoices` (`count`, `cents`) and `over_budget` (top 3).
+- **For the page** (need `accountant_ai.books_check`): `app.gl_month_note(property, actor, month)` gives `month`, `closed`, `closed_at`, `enabled`, `limit_used` and the latest try (`note`, with `asked_by_name`; `words` only when shown). `app.gl_month_note_again(property, actor, month, request)` (need `accountant_ai.manage`) adds a WAITING try; refusals `22023` HINT `NOT_CLOSED`, `AI_OFF`, `LIMIT`, `NOTE_SHOWN`, `WRITING`, `TOO_MANY`; the same request gives the same answer; audited `accountant_ai.month_note.again`.
+- **For the office job** (need `telegram.operate`): `app.accountant_ai_start_month_note(property, actor, at)` first fails tries asking for more than 15 minutes (`TOO_OLD`), then takes the oldest waiting try, else the oldest month closed in the last 7 days with no try (try 1); off gives `NO_AI` `OFF`, the limit used gives `NO_AI` `LIMIT`, else the try is `ASKING` with its facts. NULL when nothing waits. `app.accountant_ai_finish_month_note(property, actor, note, SHOWN|STOPPED|FAILED, why, words, checked, wrong, input tokens, output tokens, cost, model)`; a try not asking answers `55000`.
+- **For the AI Manager bot** (runtime login): `app.accountant_ai_month_notes_to_send(property, at)` gives the notes shown in the last 7 days.
+- **`app.accountant_ai_month_cost`** now adds the month notes' cost.
+
+Tests: `backend/tests/test_accountant_ai_month_note_migration.py`, `backend/tests/test_accountant_ai_month_note.py`, `backend/tests/test_accountant_ai_month_note_api.py`, `backend/tests/test_ai_manager_report.py`.

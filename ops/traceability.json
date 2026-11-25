@@ -76763,6 +76763,202 @@
       "test_path": "frontend/src/ledger/BooksCheckPage.test.tsx",
       "status": "implemented",
       "notes": "Books check: the page reads again after a failure, says when the AI was off at night, and shows Khmer text."
+    },
+    {
+      "test_id": "test_accountant_ai_migration_471_follows_470_and_is_forward_only",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_month_note_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270914_471 follows 470, is the head and is forward-only."
+    },
+    {
+      "test_id": "test_the_month_facts_come_from_the_books_in_whole_cents",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_month_note_migration.py",
+      "status": "implemented",
+      "notes": "The month numbers come from the books in whole cents: Income, costs, last month, the approved budget, the biggest cost changes, cash and bank at month end, Customer debt, old Invoices as a count only and the accounts over budget."
+    },
+    {
+      "test_id": "test_a_closed_month_gets_a_note_and_the_owner_may_write_it_again",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_month_note_migration.py",
+      "status": "implemented",
+      "notes": "A month closed in the last 7 days gets try 1; the words show only when every number matched; a stopped note may be written again by the Owner only, once per request, audited; a finished try cannot change or go; the shown note is listed for the AI Manager bot."
+    },
+    {
+      "test_id": "test_a_try_waiting_too_long_ends_and_the_limit_stops_the_note",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_month_note_migration.py",
+      "status": "implemented",
+      "notes": "A try asking over 15 minutes fails as too old; off or at the month's limit no note is written; the notes' cost counts in the month cost."
+    },
+    {
+      "test_id": "test_the_runtime_login_reads_the_month_note_only_through_the_checked_functions",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_month_note_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login cannot read the notes table or the internal facts function; only the granted functions, which check the rights."
+    },
+    {
+      "test_id": "test_the_ai_gets_only_the_month_numbers_written_as_it_must_use_them",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "The AI gets the month numbers already written as text (dollars, up or down with percent, no budget, no old Invoices) and no names."
+    },
+    {
+      "test_id": "test_the_number_check_reads_dollars_percents_and_plain_numbers",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "The number check finds dollars, percents and plain numbers in the words."
+    },
+    {
+      "test_id": "test_a_note_with_only_the_given_numbers_is_shown",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "A note that uses only the given numbers is built with its headings and lists and saved as shown with the count of numbers checked and the cost."
+    },
+    {
+      "test_id": "test_one_wrong_number_or_too_many_words_stops_the_note",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "One number not given stops the note and keeps that number; more than 200 words stops it."
+    },
+    {
+      "test_id": "test_no_month_waiting_needs_no_client_and_failures_save_no_words",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "Nothing waiting asks nothing; no key, an API error, a refusal or no answer saves the try as failed with no words."
+    },
+    {
+      "test_id": "test_the_office_job_logs_the_month_note",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_month_note.py",
+      "status": "implemented",
+      "notes": "The office job logs each month note's status, month and numbers, and a database failure."
+    },
+    {
+      "test_id": "test_the_month_note_reads_the_month_and_the_owner_may_ask_again",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_month_note_api.py",
+      "status": "implemented",
+      "notes": "GET month-note reads any day as its month with no-store; POST again answers 201 with the request id."
+    },
+    {
+      "test_id": "test_write_again_says_why_it_is_refused",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_month_note_api.py",
+      "status": "implemented",
+      "notes": "A refused Write again answers MONTH_NOTE_<reason> with 422, or 409 while writing."
+    },
+    {
+      "test_id": "test_only_the_right_people_read_the_note_and_only_the_owner_asks_again",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_month_note_api.py",
+      "status": "implemented",
+      "notes": "Only the Books check right reads the note and only the Owner's right asks again; signed out answers 401; no database answers 503."
+    },
+    {
+      "test_id": "test_a_month_note_just_shown_goes_to_the_owner_once_outside_the_quiet_hours",
+      "upstream_ids": [
+        "DL-283",
+        "DB-AI-018",
+        "DL-266"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "A month note just shown goes to the Owner in the AI Manager bot once, outside the quiet hours, as a notice with where it is in the app."
+    },
+    {
+      "test_id": "TEST-FE-2472",
+      "upstream_ids": [
+        "DL-283"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthNoteCard.test.tsx",
+      "status": "implemented",
+      "notes": "Month note: a shown note lists its paragraphs and lists, marked AI with every number matched and the cost for the Owner only; a stopped note says which number did not match; Write again keeps one request id until it is saved."
+    },
+    {
+      "test_id": "TEST-FE-2473",
+      "upstream_ids": [
+        "DL-283"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthNoteCard.test.tsx",
+      "status": "implemented",
+      "notes": "Month note: an open month waits for its close; a closed month says why no note shows; a refused Write again shows why; it reads again after a failure and shows Khmer text."
+    },
+    {
+      "test_id": "TEST-FE-2474",
+      "upstream_ids": [
+        "DL-283"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "Month note shows under the chosen month's Profit and loss only for the Books check right; only the Owner may write it again."
     }
   ]
 }

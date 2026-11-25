@@ -1632,6 +1632,47 @@ table.ui-table a.ui-no {
   overflow-wrap: anywhere;
 }
 
+/* Accountant AI step 5 (DL-283): the Month note under a month's Profit and loss. */
+.mn-card {
+  display: grid;
+  gap: 10px;
+}
+
+.mn-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.88rem;
+}
+
+.mn-state {
+  margin: 0;
+}
+
+.mn-words {
+  display: grid;
+  gap: 10px;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.mn-words p,
+.mn-words ul {
+  margin: 0;
+}
+
+.mn-words ul {
+  padding-left: 20px;
+}
+
+.mn-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 0.86rem;
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;
