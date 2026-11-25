@@ -43,6 +43,12 @@ from property_rental.accountant_ai_month_note_api import (
     UnavailableMonthNoteFlow,
     create_month_note_router,
 )
+from property_rental.accountant_ai_settings_api import (
+    AccountantAiFlow,
+    PostgresAccountantAiFlow,
+    UnavailableAccountantAiFlow,
+    create_accountant_ai_settings_router,
+)
 from property_rental.ai_manager_api import (
     AiManagerFlow,
     PostgresAiManagerFlow,
@@ -710,6 +716,7 @@ def create_app(
     bill_flow: BillFlow | None = None,
     books_check_flow: BooksCheckFlow | None = None,
     month_note_flow: MonthNoteFlow | None = None,
+    accountant_ai_flow: AccountantAiFlow | None = None,
     parking_flow: ParkingFlow | None = None,
     vehicle_flow: VehicleFlow | None = None,
     lease_parking_flow: LeaseParkingFlow | None = None,
@@ -1574,6 +1581,18 @@ def create_app(
                 PostgresMonthNoteFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableMonthNoteFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_accountant_ai_settings_router(
+            actor_resolver,
+            accountant_ai_flow
+            or (
+                PostgresAccountantAiFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAccountantAiFlow()
             ),
             resolved_settings,
         )

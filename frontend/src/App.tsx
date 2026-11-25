@@ -115,6 +115,8 @@ import { aiManagerApi } from "./aimanager/aiManagerClient";
 import { TenantHelperHistoryPage } from "./tenanthelper/TenantHelperHistoryPage";
 import { tenantHelperApi } from "./tenanthelper/tenantHelperClient";
 import { FrontDeskAiHistoryPage } from "./frontdeskai/FrontDeskAiHistoryPage";
+import { AccountantAiHistoryPage } from "./accountantai/AccountantAiHistoryPage";
+import { accountantAiApi } from "./accountantai/accountantAiClient";
 import { frontDeskAiApi } from "./frontdeskai/frontDeskAiClient";
 import { settlementApi, type SettlementApi } from "./settlementClient";
 import {
@@ -2476,6 +2478,20 @@ export function App({
           <FrontDeskAiHistoryPage
             active={shown("deskhistory")}
             api={frontDeskAiApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="accountanthistory"
+          hidden={!shown("accountanthistory")}
+        >
+          <AccountantAiHistoryPage
+            active={shown("accountanthistory")}
+            api={accountantAiApi}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")

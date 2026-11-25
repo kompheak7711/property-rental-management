@@ -6519,3 +6519,12 @@ Added by DL-283 (migration `20270914_471`, Accountant AI step 5: the Month note)
 - **`app.accountant_ai_month_cost`** now adds the month notes' cost.
 
 Tests: `backend/tests/test_accountant_ai_month_note_migration.py`, `backend/tests/test_accountant_ai_month_note.py`, `backend/tests/test_accountant_ai_month_note_api.py`, `backend/tests/test_ai_manager_report.py`.
+
+## DB-AI-019 — Accountant AI history (DL-281 step 6)
+
+Added by DL-281 step 6 (migration `20270915_472`, Accountant AI step 6: settings, history and warnings).
+
+- **`app.accountant_ai_history(property, job, limit, before)`** (runtime login; the app checks `accountant_ai.manage`): one page (1 to 200, default 50) of the last 12 months, newest first, from `app.accountant_ai_readings` (by `requested_at`), `app.accountant_ai_books_runs` (by `started_at`) and `app.accountant_ai_month_notes` (by `asked_at`). `job` is `READ_BILL`, `BOOKS_CHECK`, `MONTH_NOTE` or NULL; any other is refused `22023` HINT `BAD_JOB`; an unknown Property answers `P0002`. Each item gives `id`, `job`, `occurred_at`, `who_name` (NULL when the app started it), `status`, `why`, `cost_micro_usd` and `details`: for a reading the `form`, the `supplier` read, `currency`, `total_minor`, `fields` (how many of supplier, bill date, bill number, total, items, account and Unit were filled) and `record_number` (the Expense request or expense the bill photo is on); for a night check `run_on`, `fix`, `check`, `info`, `asked` and `reasons`; for a month note `month`, `try_no`, `numbers_checked`, `wrong_number` and `words` (the word count of a shown note only). No tenant names and no note words.
+- The AI Manager report reads the Accountant AI settings and month cost (`app.accountant_ai_settings`, `app.accountant_ai_month_cost`, both granted already) for the 80% and 100% warnings.
+
+Tests: `backend/tests/test_accountant_ai_history_migration.py`, `backend/tests/test_accountant_ai_settings_api.py`, `backend/tests/test_ai_manager_report.py`.

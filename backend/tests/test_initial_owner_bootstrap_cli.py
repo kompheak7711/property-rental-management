@@ -998,6 +998,8 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/properties/{property_id}/front-desk-ai/photos/{photo_id}/remove": {"post"},
         "/properties/{property_id}/front-desk-ai/history": {"get"},
         "/properties/{property_id}/front-desk-ai/drafts/{message_id}/discard": {"post"},
+        "/properties/{property_id}/accountant-ai": {"get", "put"},
+        "/properties/{property_id}/accountant-ai/history": {"get"},
         "/units/{unit_id}/inventory": {"get", "put"},
         "/properties/{property_id}/unit-inventory-items": {"get"},
         "/api/v1/properties/{property_id}/customers": {"get", "post"},

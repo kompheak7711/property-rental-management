@@ -84,6 +84,8 @@ describe("V1-058 R1 app shell", () => {
       "Tenant helper history",
       // Front desk AI step 6 (DL-280): the Owner and the Manager.
       "Front desk AI history",
+      // Accountant AI step 6 (DL-281): the Owner only.
+      "Accountant AI history",
       // Owner 07/11/2026: "Staff", not "Employees and payroll".
       "Staff",
       "Telegram",
@@ -98,7 +100,7 @@ describe("V1-058 R1 app shell", () => {
     ]) {
       expect(within(menu).getByText(group)).toBeInTheDocument();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(25);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(26);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
