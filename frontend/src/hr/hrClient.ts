@@ -156,6 +156,12 @@ export interface EmployeeCard {
   cards: { number: number; since: string; reason: string; by: string | null }[];
 }
 
+/** DL-284: shown once, right after Create card or Replace card; never stored in the browser. */
+export interface NewCardCode {
+  code: string;
+  qrSvg: string;
+}
+
 export type LoanState =
   | "WAITING"
   | "APPROVED"
@@ -463,11 +469,12 @@ export interface HrApi {
     body: Body,
   ) => Promise<void>;
   card: (propertyId: string, employeeId: string) => Promise<EmployeeCard>;
+  /** DL-284: the new one-time card code and the server-made QR picture of it, for printing. */
   newCard: (
     propertyId: string,
     employeeId: string,
     reason: string,
-  ) => Promise<string>;
+  ) => Promise<NewCardCode>;
   loans: (propertyId: string) => Promise<LoanList>;
   addLoan: (propertyId: string, body: Body) => Promise<void>;
   decideLoan: (propertyId: string, loanId: string, body: Body) => Promise<void>;
@@ -656,10 +663,16 @@ export const hrApi: HrApi = {
   card: async (p, e) =>
     object<EmployeeCard>(await request(`${base(p)}/employees/${id(e)}/card`)),
   newCard: async (p, e, reason) => {
-    const made = object<{ code: string }>(
+    const made = object<{ code: unknown; qr_svg: unknown }>(
       await request(`${base(p)}/employees/${id(e)}/card-qr`, post({ reason })),
     );
-    return made.code;
+    if (
+      typeof made.code !== "string" ||
+      typeof made.qr_svg !== "string" ||
+      !made.qr_svg.startsWith("<svg")
+    )
+      throw new HrError();
+    return { code: made.code, qrSvg: made.qr_svg };
   },
   loans: async (p) => object<LoanList>(await request(`${base(p)}/loans`)),
   addLoan: async (p, body) => {
