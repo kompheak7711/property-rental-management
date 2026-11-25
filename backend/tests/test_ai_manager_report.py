@@ -105,6 +105,8 @@ class FakeWarnings:
         self.helper_cost = 0
         self.desk: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 2000}
         self.desk_cost = 0
+        self.accountant: dict[str, Any] = {"enabled": False, "monthly_limit_usd_cents": 2000}
+        self.accountant_cost = 0
         self.books: dict[str, Any] | None = None
         self.books_down = False
         self.notes: list[dict[str, Any]] = []
@@ -132,6 +134,9 @@ class FakeWarnings:
 
     def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
         return dict(self.desk), self.desk_cost
+
+    def accountant_ai_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        return dict(self.accountant), self.accountant_cost
 
     def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None:
         self.asked.append(f"books check {day}")
@@ -429,6 +434,36 @@ def test_the_front_desk_ai_cost_warns_at_80_percent_and_when_used_up(tmp_path: P
     used = store.saved[report.message_id(PROPERTY, "front-desk-cost-100", "2026-11")]
     assert "new customers get the menu buttons only" in used["body"]
     assert report.front_desk_warnings({"enabled": False}, 99, PROPERTY, "2026-11") == []
+
+
+def test_the_accountant_ai_cost_warns_at_80_percent_and_when_used_up(tmp_path: Path) -> None:
+    # DL-281 step 6: the Owner hears about the Accountant AI's own $20 limit in the AI Manager bot.
+    store, warnings = FakeStore(), FakeWarnings()
+    warnings.accountant_cost = 19_000_000
+    assert run(store, warnings, cambodia(9, 0), tmp_path).warnings == 0  # it is off
+    warnings.accountant = {"enabled": True, "monthly_limit_usd_cents": 2000}
+    warnings.accountant_cost = 15_999_999
+    assert run(store, warnings, cambodia(9, 5), tmp_path).warnings == 0
+    warnings.accountant_cost = 16_000_000
+    assert run(store, warnings, cambodia(9, 10), tmp_path).warnings == 1
+    assert run(store, warnings, cambodia(9, 15), tmp_path).warnings == 0
+    warnings.accountant_cost = 20_000_000
+    assert run(store, warnings, cambodia(9, 20), tmp_path).warnings == 1
+    assert run(store, warnings, cambodia(9, 25), tmp_path).warnings == 0
+    eighty = store.saved[report.message_id(PROPERTY, "accountant-cost-80", "2026-11")]
+    assert eighty["body"] == (
+        "The Accountant AI has used 80% of this month's limit of $20.00. The Owner can raise it "
+        "in the app: Settings, Accountant AI."
+    )
+    used = store.saved[report.message_id(PROPERTY, "accountant-cost-100", "2026-11")]
+    assert "Read the bill is off" in used["body"] and used["kind"] == "WARNING"
+    assert "simple checks only" in used["body"] and "no month note" in used["body"]
+    assert (
+        report.accountant_ai_warnings(
+            {"enabled": True, "monthly_limit_usd_cents": 0}, 99, PROPERTY, "2026-11"
+        )
+        == []
+    )
 
 
 def test_a_database_failure_while_looking_for_warnings_is_logged_and_tried_later(

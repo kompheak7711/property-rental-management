@@ -76959,6 +76959,170 @@
       "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
       "status": "implemented",
       "notes": "Month note shows under the chosen month's Profit and loss only for the Books check right; only the Owner may write it again."
+    },
+    {
+      "test_id": "test_accountant_ai_migration_472_follows_471_and_is_forward_only",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-019"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_history_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270915_472 follows 471 and is forward-only."
+    },
+    {
+      "test_id": "test_the_history_lists_every_job_newest_first_for_12_months",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-019"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_history_migration.py",
+      "status": "implemented",
+      "notes": "The history lists the bill readings (who, supplier, total, fields filled, the Expense request number), the night check and the month note (try, numbers checked, word count), newest first, for 12 months only; a filter by job and pages by time; a bad job or Property is refused."
+    },
+    {
+      "test_id": "test_the_runtime_login_may_read_the_history_page",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-019"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_accountant_ai_history_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login runs the history, the settings read and the AI Manager's Accountant AI cost read."
+    },
+    {
+      "test_id": "test_only_the_owner_right_reads_and_changes_the_accountant_ai_settings",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_settings_api.py",
+      "status": "implemented",
+      "notes": "Only accountant_ai.manage for that Property reads or saves the settings or reads the history; the card shows the month cost and percent used; a save needs the browser checks."
+    },
+    {
+      "test_id": "test_saving_the_accountant_ai_needs_the_version_a_reason_and_good_values",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_settings_api.py",
+      "status": "implemented",
+      "notes": "A save needs the version read (412 otherwise), a reason and a limit from $0.00 to $1,000.00, and no unknown field."
+    },
+    {
+      "test_id": "test_the_owner_reads_the_history_by_job_one_page_at_a_time",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_settings_api.py",
+      "status": "implemented",
+      "notes": "The history is private and not stored, newest first, by job, one page at a time; a bad job, limit or time without a zone answers 422."
+    },
+    {
+      "test_id": "test_no_database_answers_503_for_the_accountant_ai_pages",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_accountant_ai_settings_api.py",
+      "status": "implemented",
+      "notes": "No database answers 503 for the settings and the history."
+    },
+    {
+      "test_id": "test_the_accountant_ai_cost_warns_at_80_percent_and_when_used_up",
+      "upstream_ids": [
+        "DL-281",
+        "DL-266"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_report.py",
+      "status": "implemented",
+      "notes": "The AI Manager bot warns the Owner once a month when the Accountant AI cost passes 80% of its limit and when it reaches it (Read the bill off, simple checks only, no month note); nothing when it is off or has no limit."
+    },
+    {
+      "test_id": "TEST-FE-2475",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI settings tab: the saved values, the month cost and what Off means; every wrong field marked at once; saves with the version."
+    },
+    {
+      "test_id": "TEST-FE-2481",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI settings tab: reads the newest settings when someone saved first, says when the person has no right, and shows Khmer words."
+    },
+    {
+      "test_id": "TEST-FE-2482",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI history: each reading, night check and note with the time, job, who, what the AI did, the result and the cost."
+    },
+    {
+      "test_id": "TEST-FE-2483",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI history: plain words for not read, off, the limit, failed, stopped and waiting tries."
+    },
+    {
+      "test_id": "TEST-FE-2484",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI history: the filter by job, older pages, and nothing for a job."
+    },
+    {
+      "test_id": "TEST-FE-2485",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "Accountant AI history: nothing yet, the refusal without the right, a failure with Try again, and Khmer words."
+    },
+    {
+      "test_id": "TEST-FE-2486",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "The Accountant AI history page and Settings tab are for accountant_ai.manage only, not the Books check right."
+    },
+    {
+      "test_id": "TEST-FE-2487",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "The client saves with the version and the CSRF token, reads the history by job, refuses an unknown job and maps 403 and 412."
     }
   ]
 }

@@ -29,6 +29,7 @@ export type PageId =
   | "aihistory"
   | "helperhistory"
   | "deskhistory"
+  | "accountanthistory"
   | "settings"
   | "access"
   | "exreqs"
@@ -229,6 +230,8 @@ export const MENU: readonly MenuGroup[] = [
       { page: "helperhistory", icon: "send" },
       // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
       { page: "deskhistory", icon: "send" },
+      // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
+      { page: "accountanthistory", icon: "send" },
       // HRIS phase 6 (mock-up v69, round 23): the Employees, Loans, Payroll and Attendance tabs.
       // UI v81 round 2 (owner 07/11/2026): the menu item is "Staff"; the Khmer word is new and
       // needs the native check.
@@ -298,6 +301,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   helperhistory: ["Tenant helper history", "ប្រវត្តិជំនួយការ AI អ្នកជួល"],
   // new (Front desk AI step 6, DL-280)
   deskhistory: ["Front desk AI history", "ប្រវត្តិផ្នែកទទួលភ្ញៀវ AI"],
+  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
+  accountanthistory: ["Accountant AI history", "ប្រវត្តិ AI គណនេយ្យករ"],
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
@@ -382,8 +387,10 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   helperhistory: ["tenant_helper.history"],
   // Front desk AI step 6 (DL-280): the Owner and the Manager.
   deskhistory: ["front_desk_ai.history"],
+  // Accountant AI step 6 (DL-281): the Owner only.
+  accountanthistory: ["accountant_ai.manage"],
   // V1-058 R7b: System health is a Settings tab for operations.status.read too. AI Manager
-  // step 3: the AI Manager tab for the Owner; Tenant helper step 6 and Front desk AI step 6:
+  // step 3: the AI Manager tab for the Owner; Tenant helper, Front desk AI and Accountant AI step 6:
   // their tabs for the Owner.
   settings: [
     "settings.manage",
@@ -391,6 +398,7 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
     "ai_manager.manage",
     "tenant_helper.manage",
     "front_desk_ai.manage",
+    "accountant_ai.manage",
   ],
   access: ["identity.manage_access"],
   // General Ledger (owner plan 03/11/2026, rights table L1): Owner and Manager read the ledger.

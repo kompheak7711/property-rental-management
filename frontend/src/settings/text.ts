@@ -74,6 +74,8 @@ const TEXT = {
   se_tab_helper: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
   // new (Front desk AI step 6, DL-280)
   se_tab_desk: ["Front desk AI", "ផ្នែកទទួលភ្ញៀវ AI"],
+  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
+  se_tab_accountant: ["Accountant AI", "AI គណនេយ្យករ"],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.

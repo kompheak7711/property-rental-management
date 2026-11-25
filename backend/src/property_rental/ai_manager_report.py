@@ -15,7 +15,8 @@ The pull job calls this on every run (every 10 seconds):
    cost passing 80% of the limit (once a month); from Tenant helper step 6 (DL-274) also the
    Tenant helper's month cost passing 80% of its own limit and reaching it (once a month each);
    from Accountant AI step 5 (DL-283) also the month note of a month just closed (outside the
-   quiet hours);
+   quiet hours); from Accountant AI step 6 (DL-281) also the Accountant AI's month cost passing
+   80% of its own limit and reaching it (once a month each);
 3. each one is saved in the AI Manager history with an id made from what it is about (the day,
    the payment, the problem, the month), so it is saved and sent once; step 5 sends it.
 """
@@ -74,6 +75,8 @@ class WarningSource(Protocol):
     def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
 
     def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
+
+    def accountant_ai_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
 
     def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None: ...
 
@@ -137,6 +140,15 @@ class PostgresWarningSource:
         [row] = self._rows(
             "SELECT app.front_desk_ai_settings(%s) AS settings, "
             "app.front_desk_ai_month_cost(%s, NULL) AS cost",
+            (property_id, property_id),
+        )
+        return dict(row["settings"] or {}), int(row["cost"] or 0)
+
+    def accountant_ai_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
+        """The Accountant AI settings and its cost this month, in micro-dollars (DL-281)."""
+        [row] = self._rows(
+            "SELECT app.accountant_ai_settings(%s) AS settings, "
+            "app.accountant_ai_month_cost(%s, NULL) AS cost",
             (property_id, property_id),
         )
         return dict(row["settings"] or {}), int(row["cost"] or 0)
@@ -225,6 +237,37 @@ def tenant_helper_warnings(
                 f"The Tenant helper has used this month's limit of {usd(limit)}. Until the "
                 "next month, tenants get the menu buttons only. The Owner can raise it in the "
                 "app: Settings, Tenant helper.",
+            )
+        )
+    return found
+
+
+def accountant_ai_warnings(
+    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+) -> list[tuple[str, str]]:
+    """The Accountant AI cost warnings (owner, 24 Nov 2026, DL-281 step 6): at 80% of its monthly
+    limit, then when the limit is used up and the AI jobs stop until the next month. Once a month
+    each."""
+    limit = int(settings.get("monthly_limit_usd_cents") or 0)
+    if not settings.get("enabled") or limit <= 0:
+        return []
+    found: list[tuple[str, str]] = []
+    if cost_micro * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
+        found.append(
+            (
+                message_id(property_id, "accountant-cost-80", month),
+                f"The Accountant AI has used {COST_WARNING_PERCENT}% of this month's limit of "
+                f"{usd(limit)}. The Owner can raise it in the app: Settings, Accountant AI.",
+            )
+        )
+    if cost_micro >= limit * 10_000:
+        found.append(
+            (
+                message_id(property_id, "accountant-cost-100", month),
+                f"The Accountant AI has used this month's limit of {usd(limit)}. Until the "
+                "next month, Read the bill is off, the night Books check runs the simple checks "
+                "only and no month note is written. The Owner can raise it in the app: "
+                "Settings, Accountant AI.",
             )
         )
     return found
@@ -568,6 +611,10 @@ def run_reports(
                 desk, desk_cost = warnings.front_desk_cost(property_id)
                 found.extend(
                     front_desk_warnings(desk, desk_cost, property_id, local.strftime("%Y-%m"))
+                )
+                books, books_cost = warnings.accountant_ai_cost(property_id)
+                found.extend(
+                    accountant_ai_warnings(books, books_cost, property_id, local.strftime("%Y-%m"))
                 )
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")
