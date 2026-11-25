@@ -42,15 +42,22 @@ const MONTHS = {
   ],
 } as const;
 // Monday first, as the app's other calendars.
+// Browser test 25/11/2026: fixed short names (Wednesday is "ពុ", as on the Staff pages); a
+// browser without Khmer dates showed the calendar's day names in English.
 const WEEKDAYS = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  km: ["ច", "អ", "ព", "ព្រ", "សុ", "ស", "អា"],
+  km: ["ច", "អ", "ពុ", "ព្រ", "សុ", "ស", "អា"],
 } as const;
+
+/** The short weekday name of a day ("Tue", "អ"). */
+export function weekdayName(language: Language, day: string): string {
+  const index = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return WEEKDAYS[language === "km" ? "km" : "en"][index] ?? "";
+}
 
 /** "Tue 17/11/2026": the weekday helps the desk read the stay at a glance. */
 export function dayWithWeekday(language: Language, day: string): string {
-  const index = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
-  return `${WEEKDAYS[language === "km" ? "km" : "en"][index] ?? ""} ${dayText(day)}`;
+  return `${weekdayName(language, day)} ${dayText(day)}`;
 }
 
 function monthStart(day: string): string {

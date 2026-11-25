@@ -425,22 +425,27 @@ function AddEmployeeDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (nameEn.trim() === "" || nameKm.trim() === "" || job === "") {
-      setError(ht(language, "required"));
-      return;
-    }
-    if (start === "") {
-      setError(ht(language, "day_bad"));
-      return;
-    }
-    if (
-      idNumber.trim() === "" ||
-      birth === "" ||
-      birthPlace.trim() === "" ||
-      address.trim() === "" ||
-      photo === null
-    ) {
-      setError(ht(language, "e_id_need"));
+    // Browser test 25/11/2026: an empty Add employee names every box still to fill in, not
+    // only "Required".
+    const missing = (
+      [
+        [nameEn.trim() === "", "e_name_en"],
+        [nameKm.trim() === "", "e_name_km"],
+        [job === "", "e_job"],
+        [start === "", "e_start"],
+        [idNumber.trim() === "", "e_id_number"],
+        [birth === "", "e_birth"],
+        [birthPlace.trim() === "", "e_birth_place"],
+        [address.trim() === "", "e_address"],
+        [photo === null, "e_id_photo"],
+      ] as const
+    )
+      .filter(([empty]) => empty)
+      .map(([, label]) => ht(language, label));
+    if (missing.length > 0 || photo === null) {
+      setError(
+        ht(language, "fill_in", missing.join(language === "km" ? " " : ", ")),
+      );
       return;
     }
     if (photo.size > ID_PHOTO_MAX_BYTES) {

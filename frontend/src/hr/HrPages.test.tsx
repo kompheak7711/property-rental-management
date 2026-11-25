@@ -599,6 +599,31 @@ describe("HRIS phase 6 screens", () => {
     );
   });
 
+  it("TEST-FE-2496 (browser test 25/11/2026) the employee page's buttons have the words of the dialogs they open", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change job or shift" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Change job or shift · Chan Dara" }),
+    ).toBeVisible();
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change salary" }));
+    expect(
+      screen.getByRole("dialog", { name: "Change salary · Chan Dara" }),
+    ).toBeVisible();
+    window.history.replaceState(null, "", "#/home");
+  });
+
   it("TEST-FE-2236 Staff review fixes 1, 2 and 8: the employee page's head is the name, each history entry is one block beside its dot, and the ID details have their own card with a dash for an empty value", async () => {
     window.history.replaceState(null, "", "#/employees/emp-1");
     const api = fakeApi({
@@ -897,6 +922,30 @@ describe("HRIS phase 6 screens", () => {
     expect(window.location.hash).toBe("#/attendance");
   });
 
+  it("TEST-FE-2494 (browser test 25/11/2026) Add employee sent empty names every box to fill in", async () => {
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add employee" }),
+    );
+    const box = dialog();
+    fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    expect(
+      await within(box).findByText(
+        /^Fill in: Name in English, Name in Khmer, .*Photo of the ID card or passport\.$/,
+      ),
+    ).toBeVisible();
+    expect(api.addEmployee).not.toHaveBeenCalled();
+  });
+
   it("TEST-FE-1400 Add employee needs the ID details and photo; only the caretaker picks a shift", async () => {
     const api = fakeApi();
     render(
@@ -922,8 +971,11 @@ describe("HRIS phase 6 screens", () => {
     expect(within(box).getByText(/Office hours: 7:00 to 11:00/)).toBeVisible();
     expect(within(box).queryByLabelText(/Regular shift/)).toBeNull();
     fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    // Browser test 25/11/2026: the message names the boxes still empty.
     expect(
-      await within(box).findByText(/Enter the ID type and number/),
+      await within(box).findByText(
+        "Fill in: ID card or passport number, Date of birth, Place of birth, Home address, Photo of the ID card or passport.",
+      ),
     ).toBeVisible();
     expect(api.addEmployee).not.toHaveBeenCalled();
     // The Property caretaker picks a shift and has no usual day off.

@@ -9,6 +9,7 @@ import { dayText } from "../shell/format";
 import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
 import { type Night, nightOf } from "./nights";
+import { weekdayName } from "./StayDates";
 import { unitTypeText } from "./ShortStaysPage";
 import type {
   CalendarBooking,
@@ -20,6 +21,11 @@ import { hasText, st } from "./text";
 /** Several nights of one Unit that hold the same thing, drawn as one bar. */
 interface Segment {
   key: string;
+  /**
+   * Browser test 25/11/2026: two bars of one kind in a row (two Leases with a free night
+   * between) share the key that joins nights, so each bar also has its first night's place.
+   */
+  id: string;
   start: number;
   length: number;
   night: Night;
@@ -55,6 +61,7 @@ export function segmentsOf(
     }
     segments.push({
       key: key === "" ? `f:${day}` : key,
+      id: `${key === "" ? "f" : key}@${String(index)}`,
       start: index,
       length: 1,
       night,
@@ -74,13 +81,6 @@ function bookingTone(booking: CalendarBooking): string {
 export function roomWord(language: Language, status: string): string | null {
   const key = `rm_${status}`;
   return hasText(key) ? st(language, key) : null;
-}
-
-function weekday(language: Language, day: string): string {
-  return new Intl.DateTimeFormat(language === "km" ? "km-KH" : "en-GB", {
-    weekday: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
 }
 
 export function StayChart({
@@ -118,7 +118,7 @@ export function StayChart({
                 key={day}
                 scope="col"
               >
-                <span className="ss-wd">{weekday(language, day)}</span>
+                <span className="ss-wd">{weekdayName(language, day)}</span>
                 <span className="ui-num">{dayText(day).slice(0, 5)}</span>
               </th>
             ))}
@@ -160,7 +160,7 @@ export function StayChart({
                   {segmentsOf(unit, days).map((segment) => (
                     <SegmentCell
                       day={days[segment.start] ?? ""}
-                      key={segment.key}
+                      key={segment.id}
                       language={language}
                       mayBook={mayBook}
                       onOpenBooking={onOpenBooking}

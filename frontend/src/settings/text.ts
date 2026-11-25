@@ -797,8 +797,9 @@ const TEXT = {
     "ថ្ងៃអាន (ថ្ងៃទី 24) បន្ទាប់ពីថ្ងៃនេះ។",
   ],
   se_e_read: [
-    "Enter a 24th after today, like 24/11/2026.",
-    "បញ្ចូលថ្ងៃទី 24 បន្ទាប់ពីថ្ងៃនេះ ដូចជា 24/11/2026។",
+    // Browser test 25/11/2026: the example is the next 24th, never a day already past.
+    "Enter a 24th after today, like {0}.",
+    "បញ្ចូលថ្ងៃទី 24 បន្ទាប់ពីថ្ងៃនេះ ដូចជា {0}។",
   ],
   se_e_same: [
     "A rate already starts on that day.",
@@ -856,8 +857,8 @@ const TEXT = {
     "ថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ។",
   ],
   se_e_first: [
-    "Enter the first day of a month after today, like 01/12/2026.",
-    "បញ្ចូលថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ ដូចជា 01/12/2026។",
+    "Enter the first day of a month after today, like {0}.",
+    "បញ្ចូលថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ ដូចជា {0}។",
   ],
   sv_rate_h: [
     "The old rate stays on Invoices already issued.",
