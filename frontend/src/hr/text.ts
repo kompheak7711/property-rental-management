@@ -19,6 +19,8 @@ const TEXT = {
   close: ["Close", "បិទ"],
   save: ["Save", "រក្សាទុក"],
   required: ["Required", "ចាំបាច់"],
+  // Browser test 25/11/2026: the boxes an empty form still needs.
+  fill_in: ["Fill in: {0}.", "សូមបំពេញ៖ {0}។"],
   optional: ["Optional", "ស្រេចចិត្ត"],
   yes: ["Yes", "បាទ/ចាស"],
   no: ["No", "ទេ"],
@@ -357,8 +359,9 @@ const TEXT = {
     "គ្មានឯកសារ។",
   ],
   e_added_thing: ["{0} added.", "{0} បានបន្ថែម។"],
-  e_change: ["Change job or salary", "ប្ដូរការងារ ឬប្រាក់ខែ"],
-  e_change_t: ["Change job or salary · {0}", "ប្ដូរការងារ ឬប្រាក់ខែ · {0}"],
+  // Browser test 25/11/2026: each button has the words of the dialog it opens.
+  e_change: ["Change job or shift", "ប្ដូរការងារ ឬវេន"],
+  e_change_t: ["Change salary · {0}", "ប្ដូរប្រាក់ខែ · {0}"],
   e_change_job_t: [
     "Change job or shift · {0}",
     // new

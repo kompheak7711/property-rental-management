@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LeaseApi, LeaseResource } from "../leaseClient";
+import {
+  type LeaseApi,
+  LeaseRequestError,
+  type LeaseResource,
+} from "../leaseClient";
 import type { UnitApi, UnitResource } from "../unitClient";
 import {
   MeterSerialNumberInUseError,
@@ -274,6 +278,7 @@ function show(
     units?: UnitResource[];
     problemsApi?: Pick<ProblemsApi, "choices" | "add">;
     testApp?: boolean;
+    leases?: Pick<LeaseApi, "list">;
   } = {},
 ) {
   const api = options.api ?? utilityApi();
@@ -283,7 +288,7 @@ function show(
       active
       capabilities={options.capabilities ?? null}
       language="en"
-      leaseApi={leaseApi()}
+      leaseApi={options.leases ?? leaseApi()}
       problemsApi={options.problemsApi}
       propertyId="property-1"
       testApp={options.testApp}
@@ -383,6 +388,36 @@ describe("Utilities page (V1-058 R4)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Water/ }));
     expect(within(rowOf("U101")).getByText("40")).toBeTruthy();
     expect(within(rowOf("U102")).getByText("No reading yet")).toBeTruthy();
+  });
+
+  it("TEST-FE-2491 (browser test 25/11/2026, bug 1) the current Lease list is asked with today's date, so tenant names show; a refused list says the names are missing instead of calling every Unit empty", async () => {
+    const leases = leaseApi();
+    show({ leases });
+    expect(await screen.findByText("1 of 6 meters read")).toBeTruthy();
+    expect(within(rowOf("U101")).getByText("Sok Dara")).toBeTruthy();
+    expect(leases.list).toHaveBeenCalledWith(
+      "property-1",
+      expect.objectContaining({
+        status: "SIGNED",
+        period: "current",
+        as_of: READING_DAY,
+      }),
+    );
+    expect(
+      screen.queryByText(/The current Leases could not be loaded/),
+    ).toBeNull();
+    cleanup();
+
+    const refused = {
+      list: vi.fn().mockRejectedValue(new LeaseRequestError()),
+    };
+    show({ leases: refused });
+    expect(
+      await screen.findByText(
+        "The current Leases could not be loaded, so the tenant names are missing. Try again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Sok Dara")).toBeNull();
   });
 
   it("TEST-FE-875 Saving a reading sends today's date, the meter version and a key, marks the line Saved and moves to the next meter", async () => {

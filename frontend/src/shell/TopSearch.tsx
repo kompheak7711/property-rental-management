@@ -11,10 +11,11 @@ import { hashForPage } from "./navigation";
 
 const TEXT = {
   label: ["Search", "ស្វែងរក"], // new
-  // Owner 07/11/2026: the design's placeholder (i18n.js search_ph).
+  // Browser test 25/11/2026: the box finds Customers (name or phone) and Units only, so it
+  // no longer promises Invoices and Receipts.
   placeholder: [
-    "Search Invoice, Receipt, Customer or Unit",
-    "ស្វែងរក វិក្កយបត្រ បង្កាន់ដៃ អតិថិជន ឬបន្ទប់",
+    "Search Customer name, phone or Unit",
+    "ស្វែងរក ឈ្មោះអតិថិជន ទូរស័ព្ទ ឬបន្ទប់",
   ],
   // new: the server has no number search yet (open question in the UI audit report).
   numbers: [

@@ -289,9 +289,13 @@ export function HistoryPage({
 
   if (propertyId === "") return null;
 
-  const who = (actorId: string) => {
+  const who = (actorId: string, source?: string) => {
     const name = names.get(actorId);
     if (actorId === me.id) return hit(language, "me", name ?? me.name);
+    // Browser test 25/11/2026: a scheduled job (the monthly billing run) is not a person, so
+    // it is named as the app's own job, not "A user (825a765e)".
+    if (name === undefined && source?.toUpperCase() === "SCHEDULED")
+      return hit(language, "scheduled");
     return name ?? hit(language, "someone", actorId.slice(0, 8));
   };
   const whoList = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -521,7 +525,7 @@ export function HistoryPage({
                         {when.slice(0, 10)}{" "}
                         <span className="ui-sub2">{when.slice(11)}</span>
                       </td>
-                      <td>{who(event.actor_id)}</td>
+                      <td>{who(event.actor_id, event.source)}</td>
                       <td>
                         <Chip tone="neutral">{kind}</Chip>
                       </td>

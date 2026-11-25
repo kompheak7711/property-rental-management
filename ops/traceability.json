@@ -77123,6 +77123,86 @@
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
       "notes": "The client saves with the version and the CSRF token, reads the history by job, refuses an unknown job and maps 403 and 412."
+    },
+    {
+      "test_id": "TEST-FE-2491",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026 bug 1: Utilities asks the current Leases with today's date so tenant names show; a refused list says the names are missing."
+    },
+    {
+      "test_id": "TEST-FE-2492",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/AppShell.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026 bug 3: the Settings menu sub-items link to #/settings/<tab> and mark the open tab."
+    },
+    {
+      "test_id": "TEST-FE-2493",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/StayChart.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: two Leases of one Unit are two calendar bars with different keys; the calendar's day names are fixed English and Khmer words."
+    },
+    {
+      "test_id": "TEST-FE-2494",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: Add employee sent empty names every box still to fill in."
+    },
+    {
+      "test_id": "TEST-FE-2495",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: the plain Leases address from the side menu shows the whole list after Home's Ending soon."
+    },
+    {
+      "test_id": "TEST-FE-2496",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: the employee page's buttons have the words of the dialogs they open."
+    },
+    {
+      "test_id": "TEST-FE-2497",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/history/HistoryPage.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: a scheduled job's step in the audit log is named as the app's own job."
+    },
+    {
+      "test_id": "TEST-FE-2498",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/RatesTab.test.tsx",
+      "status": "implemented",
+      "notes": "Browser test 25/11/2026: the example dates in the rate messages are the next ones after today."
     }
   ]
 }
