@@ -48,6 +48,7 @@ from property_rental.products_api import (
     _require,
 )
 from property_rental.settings import Settings
+from property_rental.totp_qr import employee_card_qr_svg
 
 EMPLOYEES_READ = "hr.employees.read"
 EMPLOYEES_MANAGE = "hr.employees.manage"
@@ -796,7 +797,15 @@ def create_hr_router(resolver: ActorResolver, flow: HrFlow, settings: Settings) 
         actor = writer(ATTENDANCE_MANAGE, property_id, request)
         response.headers["Cache-Control"] = "private, no-store"
         code = ask("hr_new_card_qr", property_id, employee_id, form.reason, actor, uuid4())
-        return envelope(request, {"employee_id": str(employee_id), "code": code})
+        # DL-284: the QR picture comes with the one-time code, so the card is printed at once.
+        return envelope(
+            request,
+            {
+                "employee_id": str(employee_id),
+                "code": code,
+                "qr_svg": employee_card_qr_svg(str(code)),
+            },
+        )
 
     return router
 
