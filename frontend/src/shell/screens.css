@@ -1551,6 +1551,87 @@ table.ui-table a.ui-no {
   list-style: none;
 }
 
+/* Accountant AI (DL-282): the Books check page, its 3 groups and the "Checked, it is fine" note. */
+.bkc-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.bkc-lines,
+.bkc-done {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bkc-line {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.bkc-line.err {
+  border-left-color: var(--err);
+}
+
+.bkc-line.warn {
+  border-left-color: var(--warn);
+}
+
+.bkc-line.info {
+  border-left-color: var(--info);
+}
+
+.bkc-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.bkc-ai {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.bkc-why {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.bkc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bkc-check {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.bkc-check label {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bkc-done li {
+  overflow-wrap: anywhere;
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;

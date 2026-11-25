@@ -168,6 +168,8 @@ import { BudgetPage } from "./ledger/BudgetPage";
 import { ChartPage } from "./ledger/ChartPage";
 import type { OpeningApi } from "./ledger/openingClient";
 import { FixedAssetsPage } from "./ledger/FixedAssetsPage";
+import { BooksCheckPage } from "./ledger/BooksCheckPage";
+import type { BooksCheckApi } from "./ledger/booksCheckClient";
 import { MonthEndPage } from "./ledger/MonthEndPage";
 import type { MonthEndApi } from "./ledger/monthEndClient";
 import { SpendingPage } from "./ledger/SpendingPage";
@@ -219,6 +221,7 @@ export interface AppProps {
   spendingApi?: SpendingApi;
   cashApi?: CashApi;
   monthEndApi?: MonthEndApi;
+  booksCheckApi?: BooksCheckApi;
   assetsApi?: AssetsApi;
   budgetApi?: BudgetApi;
   openingApi?: OpeningApi;
@@ -720,6 +723,7 @@ export function App({
   spendingApi,
   cashApi,
   monthEndApi,
+  booksCheckApi,
   assetsApi,
   budgetApi,
   openingApi,
@@ -1979,6 +1983,20 @@ export function App({
             active={shown("lclose")}
             api={monthEndApi}
             capabilities={capabilities}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="bookscheck"
+          hidden={!shown("bookscheck")}
+        >
+          <BooksCheckPage
+            active={shown("bookscheck")}
+            api={booksCheckApi}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")

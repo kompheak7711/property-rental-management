@@ -42,6 +42,7 @@ export type PageId =
   | "fassets"
   | "bankcash"
   | "lclose"
+  | "bookscheck"
   | "employees"
   | "loans"
   | "payroll"
@@ -187,6 +188,7 @@ export const MENU: readonly MenuGroup[] = [
           "fassets",
           "bankcash",
           "lclose",
+          "bookscheck",
         ],
         // Owner 16/11/2026 (picked on the card): 11 tabs become 5 groups. Khmer group names are
         // new and need the native check.
@@ -214,7 +216,8 @@ export const MENU: readonly MenuGroup[] = [
           {
             id: "close",
             label: ["Month-end close", "ការបិទចុងខែ"],
-            pages: ["lclose"],
+            // Accountant AI step 4 (DL-282): the Books check sits with the month close.
+            pages: ["lclose", "bookscheck"],
           },
         ],
       },
@@ -310,6 +313,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   fassets: ["Fixed assets", "ទ្រព្យសកម្មរយៈពេលវែង"],
   bankcash: ["Bank and cash", "ធនាគារ និងសាច់ប្រាក់"],
   lclose: ["Month-end close", "ការបិទចុងខែ"],
+  // new (Accountant AI step 4, DL-282); Khmer needs the native check.
+  bookscheck: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
   employees: ["Employees", "បុគ្គលិក"],
   loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
   payroll: ["Payroll", "បញ្ជីប្រាក់ខែ"],
@@ -400,6 +405,9 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   fassets: ["ledger.read"],
   bankcash: ["ledger.read"],
   lclose: ["ledger.read"],
+  // Accountant AI (DL-282): the "Books check" right, in the Owner's bundle; the Owner gives it to
+  // the accountant.
+  bookscheck: ["accountant_ai.books_check"],
   // HRIS phase 6 (rights table, DB plan 03/11/2026): each tab needs its read right.
   employees: ["hr.employees.read"],
   loans: ["hr.salaries.read"],

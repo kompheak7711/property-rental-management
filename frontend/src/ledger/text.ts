@@ -1358,6 +1358,125 @@ const TEXT = {
   bl_f_account: ["Account", "គណនី"],
   bl_f_unit: ["Unit", "បន្ទប់"],
   bl_f_number: ["Bill number", "លេខវិក្កយបត្រ"],
+  // Accountant AI step 4 (DL-282): the Books check page. Khmer is new and needs the native check.
+  bkc_t: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
+  bkc_head: [
+    "The app checks the books each time you open this page, and every night at 02:00 for the morning report. A fixed line goes away the next time you open this page.",
+    "កម្មវិធីពិនិត្យសៀវភៅបញ្ជីរាល់ពេលអ្នកបើកទំព័រនេះ និងរៀងរាល់យប់ម៉ោង ០២:០០ សម្រាប់របាយការណ៍ពេលព្រឹក។ បន្ទាត់ដែលបានកែរួច នឹងបាត់នៅពេលអ្នកបើកទំព័រនេះលើកក្រោយ។",
+  ],
+  bkc_night: ["Night check: {0}.", "ការពិនិត្យពេលយប់៖ {0}។"],
+  bkc_night_none: [
+    "The night check has not run yet.",
+    "ការពិនិត្យពេលយប់មិនទាន់ដំណើរការនៅឡើយទេ។",
+  ],
+  bkc_night_ai_off: [
+    "The AI reasons were not written (the Accountant AI is off or at its limit).",
+    "AI មិនបានសរសេរមូលហេតុទេ (AI គណនេយ្យករបិទ ឬដល់កម្រិត)។",
+  ],
+  bkc_g_FIX: ["Fix before month close", "ត្រូវកែមុនបិទខែ"],
+  bkc_g_CHECK: ["Please check", "សូមពិនិត្យ"],
+  bkc_g_INFO: ["For your information", "សម្រាប់ជាព័ត៌មាន"],
+  bkc_n_FIX: ["{0} before month close", "{0} មុនបិទខែ"],
+  bkc_n_CHECK: ["{0} to check", "{0} ត្រូវពិនិត្យ"],
+  bkc_n_INFO: ["{0} for your information", "{0} សម្រាប់ជាព័ត៌មាន"],
+  bkc_nothing: ["Nothing here.", "គ្មានអ្វីនៅទីនេះទេ។"],
+  bkc_needs: [
+    "{0} records wait in Needs check",
+    "កំណត់ត្រា {0} រង់ចាំក្នុង ត្រូវពិនិត្យ",
+  ],
+  bkc_needs_d: [
+    "The automatic posting could not post them. Waiting since {0}.",
+    "ការកត់ត្រាស្វ័យប្រវត្តិមិនអាចកត់ត្រាពួកវាបានទេ។ រង់ចាំតាំងពី {0}។",
+  ],
+  bkc_close: ["{0} close: {1} is not done", "ការបិទ {0}៖ {1} មិនទាន់រួច"],
+  bkc_close_d: [
+    "This check is red for {0}, so the month cannot close.",
+    "ការពិនិត្យនេះពណ៌ក្រហមសម្រាប់ {0} ដូច្នេះខែមិនអាចបិទបានទេ។",
+  ],
+  bkc_late: [
+    "Bill not back after an advance",
+    "វិក្កយបត្រមិនទាន់យកមកវិញក្រោយប្រាក់បុរេប្រទាន",
+  ],
+  bkc_late_d: [
+    "{0}, {1}, advance given {2} to {3}. {4} days, the rule is {5}.",
+    "{0}, {1}, ប្រាក់បុរេប្រទានបានផ្ដល់ {2} ទៅ {3}។ {4} ថ្ងៃ ច្បាប់គឺ {5}។",
+  ],
+  bkc_due: [
+    "Supplier bill due in {0} days",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់ក្នុង {0} ថ្ងៃ",
+  ],
+  bkc_due_today: [
+    "Supplier bill due today",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់ថ្ងៃនេះ",
+  ],
+  bkc_bill_late: [
+    "Supplier bill {0} days late",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់យឺត {0} ថ្ងៃ",
+  ],
+  bkc_bill_d: [
+    "{0}, bill {1}, due {2}. Not fully paid yet.",
+    "{0}, វិក្កយបត្រ {1}, ផុតកំណត់ {2}។ មិនទាន់បង់គ្រប់។",
+  ],
+  bkc_unusual: ["Unusual amount: {0}", "ចំនួនខុសធម្មតា៖ {0}"],
+  bkc_unusual_d: [
+    "{0}, {1}. {2} times the usual {3} for {4} over the last 6 months.",
+    "{0}, {1}។ {2} ដងនៃចំនួនធម្មតា {3} សម្រាប់{4} ក្នុង ៦ ខែចុងក្រោយ។",
+  ],
+  bkc_this_supplier: ["this supplier", "អ្នកផ្គត់ផ្គង់នេះ"],
+  bkc_this_account: ["this account", "គណនីនេះ"],
+  bkc_ai: ["AI", "AI"],
+  bkc_ai_said: ["Reason written by the AI", "មូលហេតុសរសេរដោយ AI"],
+  bkc_budget: ["{0} budget over for {1}", "ថវិកា {0} លើសសម្រាប់ {1}"],
+  bkc_budget_amt: ["{0} of {1}", "{0} នៃ {1}"],
+  bkc_budget_d: [
+    "{0} over this month's approved budget.",
+    "លើសគម្រោងថវិកាដែលបានអនុម័តខែនេះ {0}។",
+  ],
+  bkc_old: [
+    "{0} Invoices unpaid 61 days or more",
+    "វិក្កយបត្រ {0} មិនទាន់បង់ ៦១ ថ្ងៃ ឬលើស",
+  ],
+  bkc_old_d: ["{0}. The oldest is {1} days.", "{0}។ ចាស់ជាងគេ {1} ថ្ងៃ។"],
+  bkc_go_needscheck: ["Open Needs check", "បើក ត្រូវពិនិត្យ"],
+  bkc_go_lclose: ["Open Month-end close", "បើក ការបិទចុងខែ"],
+  bkc_go_bankcash: ["Open Bank and cash", "បើក ធនាគារ និងសាច់ប្រាក់"],
+  bkc_go_fassets: ["Open Fixed assets", "បើក ទ្រព្យសកម្មរយៈពេលវែង"],
+  bkc_go_exreqs: ["Open Expense requests", "បើក សំណើចំណាយ"],
+  bkc_go_one: ["Open {0}", "បើក {0}"],
+  bkc_go_bills: ["Open Supplier bills", "បើក វិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
+  bkc_go_expenses: ["Open Expenses", "បើក ចំណាយ"],
+  bkc_go_budget: ["Open Budget", "បើក គម្រោងថវិកា"],
+  bkc_go_aging: ["Open money owed", "បើក ប្រាក់ជំពាក់"],
+  bkc_ok_btn: ["Checked, it is fine", "បានពិនិត្យ មិនអីទេ"],
+  bkc_note: [
+    "Note (kept in the history)",
+    "កំណត់ចំណាំ (រក្សាទុកក្នុងប្រវត្តិ)",
+  ],
+  bkc_note_ph: [
+    "For example: two months billed together",
+    "ឧទាហរណ៍៖ គិតប្រាក់ពីរខែរួមគ្នា",
+  ],
+  bkc_save: ["Save", "រក្សាទុក"],
+  bkc_cancel: ["Cancel", "បោះបង់"],
+  bkc_e_note: [
+    "Write a short note, so others know why it is fine.",
+    "សូមសរសេរកំណត់ចំណាំខ្លី ដើម្បីឱ្យអ្នកផ្សេងដឹងថាហេតុអ្វីវាមិនអីទេ។",
+  ],
+  bkc_done: ["Marked as checked: {0}.", "បានសម្គាល់ថាបានពិនិត្យ៖ {0}។"],
+  bkc_checked_t: ["Checked lately", "បានពិនិត្យថ្មីៗ"],
+  bkc_checked_row: ['{0}: "{1}" ({2}, {3})', '{0}៖ "{1}" ({2}, {3})'],
+  bkc_k_LATE_ADVANCE: [
+    "Bill not back after an advance",
+    "វិក្កយបត្រមិនទាន់យកមកវិញក្រោយប្រាក់បុរេប្រទាន",
+  ],
+  bkc_k_BILL_DUE: ["Supplier bill due", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់"],
+  bkc_k_BILL_LATE: ["Supplier bill late", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់យឺត"],
+  bkc_k_UNUSUAL: ["Unusual amount", "ចំនួនខុសធម្មតា"],
+  bkc_k_BUDGET_OVER: ["Budget over", "ថវិកាលើស"],
+  bkc_k_OLD_INVOICES: [
+    "Invoices unpaid 61 days or more",
+    "វិក្កយបត្រមិនទាន់បង់ ៦១ ថ្ងៃ ឬលើស",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type LedgerTextKey = keyof typeof TEXT;

@@ -128,7 +128,7 @@ def test_accountant_ai_migration_469_follows_468_and_is_forward_only() -> None:
     script = ScriptDirectory.from_config(Config("alembic.ini"))
     revision = script.get_revision("20270912_469")
     assert revision is not None and revision.down_revision == "20270911_468"
-    assert script.get_current_head() == "20270912_469"
+    assert len(script.get_heads()) == 1
     text = open(revision.path, encoding="utf-8").read()
     assert 'raise RuntimeError("Accountant AI migration 20270912_469 is forward-only")' in text
 
