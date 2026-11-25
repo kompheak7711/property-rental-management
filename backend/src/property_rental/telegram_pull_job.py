@@ -38,6 +38,7 @@ import psycopg
 from property_rental import (
     aba_qr,
     accountant_ai_books_run,
+    accountant_ai_month_note,
     accountant_ai_read,
     ai_manager_answer,
     ai_manager_bot,
@@ -611,6 +612,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
             ),
         )
+        # The Accountant AI's month note of a month just closed (DL-283), on every run.
+        run_month_note(
+            accountant_ai_month_note.PostgresMonthNoteStore(
+                database_url, args.property_id, args.actor_id
+            ),
+            lambda: ai_manager_answer.claude_client(
+                ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+            ),
+        )
         store.remove_old_payloads()
         store.tenant_end_finished_links()
         store.remove_old_link_attempts()
@@ -799,6 +809,30 @@ def run_books_check(
         else:
             if removed:
                 log(f"accountant_ai_books:removed_runs={removed}")
+    return result
+
+
+def run_month_note(
+    store: accountant_ai_month_note.MonthNoteStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> accountant_ai_month_note.MonthNoteResult | None:
+    """The month note (DL-283): the database starts one when a month was just closed or the Owner
+    tapped "Write again", and answers nothing at other times. A failure is logged and tried again
+    in 10 seconds; it never stops the other work."""
+    try:
+        result = accountant_ai_month_note.write_month_note(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("accountant_ai_month_note:failed:database")
+        return None
+    if result is not None:
+        log(
+            f"accountant_ai_month_note:{result.status.lower()}:month={result.month},"
+            f"numbers={result.numbers}" + (f",why={result.why}" if result.why else "")
+        )
     return result
 
 

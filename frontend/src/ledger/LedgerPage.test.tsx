@@ -20,6 +20,7 @@ import {
   type Report,
 } from "./ledgerClient";
 import { LedgerPage, type LedgerTab } from "./LedgerPage";
+import type { MonthNoteApi } from "./monthNoteClient";
 
 beforeEach(() => {
   window.location.hash = "";
@@ -764,6 +765,71 @@ describe("Financial statements", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("2 waiting")).toBeInTheDocument();
     expect(screen.getByText("Does not match")).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2474 (DL-283) the Month note shows under the chosen month's Profit and loss, only for people with the Books check right; only the Owner may write it again", async () => {
+    const notes: MonthNoteApi = {
+      read: vi.fn((_: string, month: string) =>
+        Promise.resolve({
+          month,
+          closed: true,
+          closed_at: "2026-11-03T09:00:00Z",
+          enabled: true,
+          limit_used: false,
+          note: null,
+        }),
+      ),
+      again: vi.fn(() => Promise.resolve()),
+    };
+    const api = fakeApi();
+    const view = (rights: string[]) =>
+      render(
+        <LedgerPage
+          active
+          api={api}
+          capabilities={new Set(rights)}
+          language="en"
+          monthNoteApi={notes}
+          propertyId="prop-1"
+          tab="statements"
+        />,
+      );
+    view(["ledger.read"]);
+    await screen.findByRole("heading", { name: "Profit and loss" });
+    expect(screen.queryByRole("heading", { name: "Month note" })).toBeNull();
+    expect(notes.read).not.toHaveBeenCalled();
+    cleanup();
+
+    view(["ledger.read", "accountant_ai.books_check", "accountant_ai.manage"]);
+    expect(
+      await screen.findByRole("heading", { name: "Month note" }),
+    ).toBeInTheDocument();
+    const month = screen.getByLabelText("Month");
+    if (!(month instanceof HTMLSelectElement)) throw new Error("no month box");
+    const earlier = at([...month.options], 1).value;
+    fireEvent.change(month, { target: { value: earlier } });
+    await waitFor(() => {
+      expect(notes.read).toHaveBeenLastCalledWith("prop-1", earlier);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Write again" }));
+    await waitFor(() => {
+      expect(notes.again).toHaveBeenCalledWith(
+        "prop-1",
+        earlier,
+        expect.any(String),
+      );
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Balance sheet" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Month note" })).toBeNull();
+    });
+    cleanup();
+
+    view(["ledger.read", "accountant_ai.books_check"]);
+    expect(
+      await screen.findByText(/^No note for .* yet\.$/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Write again" })).toBeNull();
   });
 
   it('TEST-FE-2122 (owner 12/11/2026: "check all card is link to correct place") "#/statements?show=…" opens that statement and reads only it; a statement chosen by hand is kept in the address (Profit and loss has the plain address); opening a card\'s address again reads its statement for this month', async () => {

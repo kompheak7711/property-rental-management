@@ -98,7 +98,7 @@ def _timezone(connection: Db, prop: UUID) -> ZoneInfo:
 
 def test_front_desk_ai_records_migration_is_the_single_head() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270913_470"]
+    assert scripts.get_heads() == ["20270914_471"]
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270901_459"
     with pytest.raises(RuntimeError, match="forward-only"):

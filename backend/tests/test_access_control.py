@@ -182,8 +182,9 @@ def test_the_capability_catalog_names_every_capability_the_code_checks() -> None
     # and `visit_requests.read` of the Visit requests list (step 3a, DL-171), and
     # `visit_requests.work` and `visit_requests.manage` of the request steps (step 3b, DL-172),
     # and the 12 HR rights the HR routes check (HRIS phase 6), and the 2 Joint Inspection
-    # rights (DL-243), and `accountant_ai.books_check` of the Books check page (DL-282).
-    assert len(found - NON_CAPABILITY_LABELS) == 130
+    # rights (DL-243), and `accountant_ai.books_check` of the Books check page (DL-282), and
+    # `accountant_ai.manage` of the month note's Write again (DL-283).
+    assert len(found - NON_CAPABILITY_LABELS) == 131
     # Review round 1: a capability constant added to the catalog module itself is a catalog name.
     assert dotted_constants(SOURCE / "access_control.py") - set(CAPABILITY_CATALOG) == set()
 

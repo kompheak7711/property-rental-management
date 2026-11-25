@@ -14,6 +14,8 @@ The pull job calls this on every run (every 10 seconds):
    big-payment amount or more, urgent problems opened in the last 24 hours, and the month's AI
    cost passing 80% of the limit (once a month); from Tenant helper step 6 (DL-274) also the
    Tenant helper's month cost passing 80% of its own limit and reaching it (once a month each);
+   from Accountant AI step 5 (DL-283) also the month note of a month just closed (outside the
+   quiet hours);
 3. each one is saved in the AI Manager history with an id made from what it is about (the day,
    the payment, the problem, the month), so it is saved and sent once; step 5 sends it.
 """
@@ -33,6 +35,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 from psycopg.rows import dict_row
 
+from property_rental.accountant_ai_month_note import telegram_message
 from property_rental.ai_manager_answer import AiManagerAnswerStore
 from property_rental.ai_manager_bot import owner_account
 from property_rental.ai_manager_tools import (
@@ -73,6 +76,8 @@ class WarningSource(Protocol):
     def front_desk_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]: ...
 
     def books_check(self, property_id: UUID, day: date) -> dict[str, Any] | None: ...
+
+    def month_notes(self, property_id: UUID, now: datetime) -> list[dict[str, Any]]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +148,14 @@ class PostgresWarningSource:
         )
         found = row["found"]
         return dict(found) if isinstance(found, dict) else None
+
+    def month_notes(self, property_id: UUID, now: datetime) -> list[dict[str, Any]]:
+        """The Accountant AI's month notes shown in the last 7 days (DL-283)."""
+        [row] = self._rows(
+            "SELECT app.accountant_ai_month_notes_to_send(%s, %s) AS notes", (property_id, now)
+        )
+        notes = row["notes"]
+        return [dict(note) for note in notes if isinstance(note, dict)] if notes else []
 
 
 def books_check_line(found: Mapping[str, Any] | None) -> str | None:
@@ -559,12 +572,25 @@ def run_reports(
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")
             found = []
-        for warning_id, body in found:
+        # The Accountant AI's month note of a month just closed (DL-283), outside the quiet hours.
+        notices: list[tuple[str, str]] = []
+        if not quiet:
+            try:
+                notices = [
+                    (message_id("month-note", note["id"]), telegram_message(note))
+                    for note in warnings.month_notes(property_id, now)
+                ]
+            except psycopg.Error:
+                log("ai_manager_report:month_notes_not_read")
+        for warning_id, body, kind in [
+            *((item, text, "WARNING") for item, text in found),
+            *((item, text, "NOTICE") for item, text in notices),
+        ]:
             if warning_id in known:
                 continue
             if _save(
                 store,
-                {"id": warning_id, "kind": "WARNING", "telegram_user_id": owner, "body": body},
+                {"id": warning_id, "kind": kind, "telegram_user_id": owner, "body": body},
             ):
                 result.warnings += 1
             known.append(warning_id)
