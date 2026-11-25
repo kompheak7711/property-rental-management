@@ -626,6 +626,12 @@ const PAGE_SUB_TABS: Partial<Record<PageId, readonly PageSubTab[]>> = {
   ],
 };
 
+/**
+ * Browser test 25/11/2026, bug 3: Settings keeps its tab in the path ("#/settings/rates"), not
+ * after "?tab=", so its menu sub-items link there; "?tab=" is its tabs' own inner switch.
+ */
+const SUB_TABS_IN_PATH: ReadonlySet<PageId> = new Set<PageId>(["settings"]);
+
 /** One sub-item of a menu item: a page tab or an in-page sub-tab. */
 export interface SubItem {
   key: string;
@@ -639,7 +645,8 @@ export interface SubItem {
  * The sub-items of a menu item the person may see: its page tabs (Leases → Leases, Notices,
  * Move-outs) or its in-page sub-tabs (Users and access → Users, Roles, …).
  * Fewer than two means the item has no "⌄". `tab` is the sub-tab in the address, null for the
- * page's first one.
+ * page's first one. `detail` is the address's part after the page ("rates" in
+ * "#/settings/rates"), which is the tab of a page that keeps it in the path.
  */
 export function subItemsOf(
   item: MenuItem,
@@ -647,6 +654,7 @@ export function subItemsOf(
   tab: string | null,
   capabilities: ReadonlySet<string> | null,
   language: Language,
+  detail: string | null = null,
 ): SubItem[] {
   const groups = allowedGroupsOf(item, capabilities, language);
   const first = groups[0];
@@ -675,11 +683,15 @@ export function subItemsOf(
   );
   if (subTabs.length < 2) return [];
   const here = item.page === page;
+  const inPath = SUB_TABS_IN_PATH.has(item.page);
+  const open = inPath ? detail : tab;
   return subTabs.map((subTab, index) => ({
     key: subTab.id,
-    href: `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
+    href: inPath
+      ? hashForPage(item.page, subTab.id)
+      : `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
     label: subTab.label[language === "en" ? 0 : 1],
-    current: here && (tab === null ? index === 0 : tab === subTab.id),
+    current: here && (open === null ? index === 0 : open === subTab.id),
   }));
 }
 

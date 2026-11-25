@@ -620,7 +620,7 @@ export function LinkedTenantsPage({
                       <td className="ui-wide ui-num">
                         {momentText(link.linked_at)}
                       </td>
-                      <td className="ui-wide">{tt(language, "how")}</td>
+                      <td className="ui-wide tg-how">{tt(language, "how")}</td>
                       {operate && (
                         <td>
                           <button

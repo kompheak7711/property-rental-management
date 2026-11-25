@@ -328,7 +328,7 @@ describe("V1-058 R1 app shell", () => {
     expect(within(menu).queryByRole("link", { name: "Quotes" })).toBeNull();
     expect(hrefs("settings")).toContainEqual([
       "Booking sites",
-      "#/settings?tab=sites",
+      "#/settings/sites",
     ]);
     cleanup();
     renderShell("settings", "en", {
@@ -345,6 +345,30 @@ describe("V1-058 R1 app shell", () => {
           .querySelectorAll("#shell-sub-settings a"),
       ).map((link) => link.textContent),
     ).not.toContain("Booking sites");
+  });
+
+  it("TEST-FE-2492 (browser test 25/11/2026, bug 3) the Settings sub-items open the tabs at their own addresses and the open tab is marked", () => {
+    window.location.hash = "#/settings/rates";
+    renderShell("settings");
+    const links = Array.from(
+      screen
+        .getByRole("navigation", { name: "Menu" })
+        .querySelectorAll<HTMLAnchorElement>("#shell-sub-settings a"),
+    );
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Business", "#/settings/business"],
+        ["Utility rates", "#/settings/rates"],
+        ["System health", "#/settings/health"],
+      ]),
+    );
+    const current = links.filter(
+      (link) => link.getAttribute("aria-current") === "page",
+    );
+    expect(current.map((link) => link.textContent)).toEqual(["Utility rates"]);
+    window.location.hash = "";
   });
 
   // UI v81 side menu (owner 08/11/2026 09:57, section D of 05:43): Collapse menu, folding

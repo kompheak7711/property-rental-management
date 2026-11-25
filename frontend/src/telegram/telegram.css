@@ -114,3 +114,18 @@
     justify-self: stretch;
   }
 }
+
+/* Browser test 25/11/2026, bug 2: the parts of the Links card are grid items, which grow to
+   their table's width by default, so the card cut off "How" and "Remove link" at 1200px and on
+   an iPad. Kept at the card's width, each table scrolls sideways in its own box and the notes
+   under the card wrap. */
+.shell-view .ui-card.pad0 > section:has(> .tg-part-h),
+.shell-view .ui-card.pad0:has(.tg-part-h) > .ui-tfoot {
+  min-width: 0;
+}
+
+/* The "How" words wrap, so on a laptop Remove link fits without scrolling. */
+.shell-view table.ui-table td.tg-how {
+  min-width: 9rem;
+  white-space: normal;
+}

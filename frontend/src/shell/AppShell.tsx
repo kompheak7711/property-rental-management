@@ -30,6 +30,7 @@ import {
   MENU,
   allowedGroupsOf,
   allowedPagesOf,
+  detailFromHash,
   groupLabel,
   hashForPage,
   menuGroupKey,
@@ -512,7 +513,14 @@ export function AppShell({
             {
               item,
               first,
-              subs: subItemsOf(item, page, subTab, capabilities, language),
+              subs: subItemsOf(
+                item,
+                page,
+                subTab,
+                capabilities,
+                language,
+                detailFromHash(hash),
+              ),
             },
           ];
     }),
