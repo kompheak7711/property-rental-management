@@ -5247,3 +5247,67 @@ table.ui-table.ui-prodlist td.ui-lowstock {
 .ui-rowmenu-list .ui-btn.danger {
   border-color: var(--err);
 }
+
+/* Bank and cash (owner 28/11/2026): the three money cards sit in one row and
+   line up; every box on the page has the normal size; Month and the statement
+   balance are short boxes, not the whole page wide. */
+.ui-split.bc-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: stretch;
+}
+.bc-cards .ui-card p {
+  margin: 0;
+}
+.bc-work input:not([type="checkbox"], [type="radio"]),
+.bc-work select,
+.bc-work textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background-color: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+.bc-work textarea {
+  padding: 10px 12px;
+  resize: vertical;
+}
+.bc-work .ui-money input {
+  padding-left: 28px;
+}
+.bc-work [aria-invalid="true"] {
+  border-color: var(--err);
+}
+.bc-narrow > select,
+.bc-narrow > .ui-money {
+  max-width: 320px;
+}
+.bc-work th.bc-tick {
+  width: 1%;
+  white-space: nowrap;
+}
+.bc-work input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.bc-work > div,
+.bc-work > form {
+  min-width: 0;
+}
+.bc-work .ui-field p {
+  margin: 0;
+}
+.bc-work form > .ui-btn {
+  justify-self: start;
+  margin-top: 8px;
+}
+.bc-work table.bc-sum th,
+.bc-work table.bc-sum td {
+  white-space: normal;
+}
+.bc-work table.bc-sum td.r {
+  white-space: nowrap;
+}
