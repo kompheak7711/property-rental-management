@@ -168,79 +168,93 @@ export const MENU: readonly MenuGroup[] = [
     ],
   },
   {
-    label: ["Administration", "រដ្ឋបាល"],
-    // UI v81 round 2: the design's order, Reports and the Audit log before Staff.
+    // Owner 28/11/2026: the Ledger is its own section; its five tab groups (owner 16/11/2026)
+    // are now its menu items. "Reports" here is "Financial reports", so it is not mixed up
+    // with Administration › Reports. Every role sees Expense requests; the rest need ledger.read.
+    // The Khmer words are new and need the native check.
+    label: ["Ledger", "សៀវភៅបញ្ជី"],
     items: [
-      // General Ledger phase 6 step 6 (mock-up v76, Administration › Ledger): its tabs in the
-      // mock-up's order. Every role sees Expense requests; the other tabs need ledger.read.
       {
         page: "exreqs",
-        icon: "list",
-        label: ["Ledger", "សៀវភៅបញ្ជី"],
-        tabs: [
-          "exreqs",
-          "expenses",
-          "bills",
-          "journal",
-          "needscheck",
-          "chart",
-          "statements",
-          "budget",
-          "fassets",
-          "bankcash",
-          "lclose",
-          "bookscheck",
-        ],
-        // Owner 16/11/2026 (picked on the card): 11 tabs become 5 groups. Khmer group names are
-        // new and need the native check.
-        groups: [
-          {
-            id: "spending",
-            label: ["Spending", "ការចំណាយ"],
-            pages: ["exreqs", "expenses", "bills"],
-          },
-          {
-            id: "books",
-            label: ["Books", "សៀវភៅបញ្ជី"],
-            pages: ["journal", "needscheck", "chart"],
-          },
-          {
-            id: "reports",
-            label: ["Reports", "របាយការណ៍"],
-            pages: ["statements", "budget"],
-          },
-          {
-            id: "assets",
-            label: ["Assets and cash", "ទ្រព្យ និងសាច់ប្រាក់"],
-            pages: ["fassets", "bankcash"],
-          },
-          {
-            id: "close",
-            label: ["Month-end close", "ការបិទចុងខែ"],
-            // Accountant AI step 4 (DL-282): the Books check sits with the month close.
-            pages: ["lclose", "bookscheck"],
-          },
-        ],
+        icon: "invoice",
+        label: ["Spending", "ការចំណាយ"],
+        tabs: ["exreqs", "expenses", "bills"],
       },
+      {
+        page: "journal",
+        icon: "list",
+        label: ["Books", "សៀវភៅបញ្ជី"],
+        tabs: ["journal", "needscheck", "chart"],
+      },
+      {
+        page: "statements",
+        icon: "reports",
+        label: ["Financial reports", "របាយការណ៍ហិរញ្ញវត្ថុ"],
+        tabs: ["statements", "budget"],
+      },
+      {
+        page: "fassets",
+        icon: "box",
+        label: ["Assets and cash", "ទ្រព្យ និងសាច់ប្រាក់"],
+        tabs: ["fassets", "bankcash"],
+      },
+      {
+        page: "lclose",
+        icon: "check",
+        label: ["Month-end close", "ការបិទចុងខែ"],
+        // Accountant AI step 4 (DL-282): the Books check sits with the month close.
+        tabs: ["lclose", "bookscheck"],
+      },
+    ],
+  },
+  {
+    // Owner 28/11/2026: Human resources is its own section ("Staff" at first, renamed by the
+    // owner the same day); its four tabs (HRIS phase 6) are its items.
+    label: ["Human resources", "ធនធានមនុស្ស"],
+    items: [
+      { page: "employees", icon: "staff" },
+      { page: "loans", icon: "payments" },
+      { page: "payroll", icon: "list" },
+      { page: "attendance", icon: "calendar" },
+    ],
+  },
+  {
+    // Owner 28/11/2026: the four AI staff histories in one section, named "AI staff" (the
+    // owner's own name for them). Telegram stays in Administration: it is how the office talks
+    // to people, with or without AI. The Khmer words are new and need the native check.
+    label: ["AI staff", "បុគ្គលិក AI"],
+    items: [
+      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
+      {
+        page: "aihistory",
+        icon: "send",
+        label: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
+      },
+      // Tenant helper step 6 (DL-274, mock-up phase 4): Owner and Manager, read only.
+      {
+        page: "helperhistory",
+        icon: "send",
+        label: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
+      },
+      // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
+      {
+        page: "deskhistory",
+        icon: "send",
+        label: ["Front desk AI", "AI ផ្នែកទទួលភ្ញៀវ"],
+      },
+      // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
+      {
+        page: "accountanthistory",
+        icon: "send",
+        label: ["Accountant AI", "AI គណនេយ្យករ"],
+      },
+    ],
+  },
+  {
+    label: ["Administration", "រដ្ឋបាល"],
+    items: [
       { page: "reports", icon: "reports" },
       { page: "history", icon: "history" },
-      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
-      { page: "aihistory", icon: "send" },
-      // Tenant helper step 6 (DL-274, mock-up phase 4): Owner and Manager, read only.
-      { page: "helperhistory", icon: "send" },
-      // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
-      { page: "deskhistory", icon: "send" },
-      // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
-      { page: "accountanthistory", icon: "send" },
-      // HRIS phase 6 (mock-up v69, round 23): the Employees, Loans, Payroll and Attendance tabs.
-      // UI v81 round 2 (owner 07/11/2026): the menu item is "Staff"; the Khmer word is new and
-      // needs the native check.
-      {
-        page: "employees",
-        icon: "staff",
-        label: ["Staff", "បុគ្គលិក"],
-        tabs: ["employees", "loans", "payroll", "attendance"],
-      },
       // Telegram bots step 2c (DL-128, mock-up round 29): Office › Telegram, with Contact office
       // and FAQ from step 2d part 2 (DL-170), in the mock-up's tab order.
       {

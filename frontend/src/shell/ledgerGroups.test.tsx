@@ -1,35 +1,52 @@
 import { describe, expect, it } from "vitest";
 
-import { MENU, allowedGroupsOf, subItemsOf, switchName } from "./navigation";
+import { MENU, allowedPagesOf, menuItemName, subItemsOf } from "./navigation";
 
-const ledger = MENU.flatMap((group) => group.items).find(
-  (item) => item.page === "exreqs",
-);
+// Owner 28/11/2026: the Ledger is its own menu section; its five groups (owner 16/11/2026)
+// are its menu items, and each item's pages are its tabs.
+const section = MENU.find((group) => group.label?.[0] === "Ledger");
 
 describe("Ledger tab groups (owner 16/11/2026)", () => {
   it("TEST-FE-2233 the 11 Ledger pages show as 5 tabs, the menu lists the 5, and a staff member sees only Spending", () => {
-    expect(ledger).toBeDefined();
-    if (ledger === undefined) return;
-    const groups = allowedGroupsOf(ledger, null, "en");
-    expect(groups.map((group) => group.label)).toEqual([
+    expect(section).toBeDefined();
+    if (section === undefined) return;
+    expect(section.items.map((item) => menuItemName(item, "en"))).toEqual([
       "Spending",
       "Books",
-      "Reports",
+      "Financial reports",
       "Assets and cash",
       "Month-end close",
     ]);
-    expect(groups.flatMap((group) => group.pages)).toEqual(ledger.tabs);
-    const subs = subItemsOf(ledger, "bills", null, null, "en");
-    expect(subs.map((sub) => sub.label)).toEqual(
-      groups.map((group) => group.label),
-    );
-    expect(subs.find((sub) => sub.current)?.label).toBe("Spending");
-    expect(subs[1]?.href).toBe("#/journal");
-    expect(switchName("exreqs", "en")).toBe("Requests");
-    // Without ledger.read only Expense requests is open: one group with one page, no sub-items.
+    expect(section.items.flatMap((item) => item.tabs ?? [])).toEqual([
+      "exreqs",
+      "expenses",
+      "bills",
+      "journal",
+      "needscheck",
+      "chart",
+      "statements",
+      "budget",
+      "fassets",
+      "bankcash",
+      "lclose",
+      "bookscheck",
+    ]);
+    const spending = section.items[0];
+    expect(spending).toBeDefined();
+    if (spending === undefined) return;
+    const subs = subItemsOf(spending, "bills", null, null, "en");
+    expect(subs.map((sub) => sub.label)).toEqual([
+      "Expense requests",
+      "Expenses",
+      "Supplier bills",
+    ]);
+    expect(subs.find((sub) => sub.current)?.href).toBe("#/bills");
+    // Without ledger.read only Expense requests is open: Spending alone, with no sub-items.
     const staff = new Set<string>(["expenses.request"]);
-    const own = allowedGroupsOf(ledger, staff, "en");
-    expect(own.map((group) => group.pages)).toEqual([["exreqs"]]);
-    expect(subItemsOf(ledger, "exreqs", null, staff, "en")).toEqual([]);
+    expect(
+      section.items.filter((item) => allowedPagesOf(item, staff).length > 0),
+    ).toEqual([spending]);
+    expect(allowedPagesOf(spending, staff)).toEqual(["exreqs"]);
+    expect(subItemsOf(spending, "exreqs", null, staff, "en")).toEqual([]);
   });
 });
