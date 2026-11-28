@@ -1,4 +1,4 @@
-# The cloud server (DL-275, DL-285)
+# The cloud server (DL-275, DL-285, DL-286)
 
 The live CHETANA app runs on one cloud server so the Owner, staff and AI staff can open it in any
 browser, from anywhere: **https://app.chetana-residence.com**. The Mac mini keeps the test app and
@@ -12,12 +12,13 @@ a backup copy. The same server is used for the test first and then becomes the l
 | Screens (Caddy, `web`) | Docker, internal network | Only through Cloudflare Tunnel |
 | API (`api`) | Docker, internal network + way out for ABA PayWay and Telegram | Only through the screens |
 | Database (PostgreSQL 17.6) | Docker, data in the `postgres_data` volume | No. The server's own 127.0.0.1 only |
-| Timed jobs (`jobs`): backups, copies to Spaces, restore test, health checks, alerts, billing | Docker, internal network + way out for Spaces and Telegram | No |
+| Timed jobs (`jobs`): backups, copies to Spaces, restore test, health checks, alerts, billing, and the Telegram bots with the AI staff once they are moved here | Docker, internal network + way out for Spaces, Telegram, the relay and the Claude API | No |
 | Restore test database (`restore-test-db`) | Docker, internal network | No |
 | Cloudflare Tunnel (`cloudflared`) | Docker | It calls out to Cloudflare; nothing calls in |
-| Passwords, sign-in code key, backup key, tunnel token, Spaces key, alert bot | `/etc/prm` on the server, root or the jobs only | No. Never in the repository |
-| Staff files, inspection photos, backups | `/var/lib/prm` on the server | No |
+| Passwords, sign-in code key, backup key, tunnel token, Spaces key, alert bot, bot tokens, relay keys, Claude key | `/etc/prm` on the server, root or the jobs only | No. Never in the repository |
+| Staff files, inspection photos, Telegram photos, backups | `/var/lib/prm` on the server | No |
 | Backup copies | DigitalOcean Spaces, Singapore (sealed: unreadable without the backup key) | Only with the Spaces key |
+| The Mac's copy of the backup copies | `.local/cloud-backups` on the Mac mini (still sealed) | No |
 
 The firewall refuses every incoming connection except SSH. SSH is closed too once SSH through
 Cloudflare works (step 4 of the plan).
@@ -38,6 +39,9 @@ Cloudflare works (step 4 of the plan).
    $5 a month.
 6. **Make the alert bot** in Telegram: open @BotFather, send `/newbot`, name it for example
    "CHETANA alerts". Use a new bot only for alerts, not one of the four app bots.
+7. **Make a second Spaces key for the Mac**: Spaces Object Storage, Access Keys, Create Access
+   Key, name "Mac mini", limited to the same bucket, permission **Read** only. The Mac uses it to
+   keep its own copy; it cannot change or delete anything in Spaces.
 
 ## Set up the server (once)
 
@@ -84,6 +88,40 @@ Everything else (staff accounts, buildings, settings) is done in the app.
 Every account on the cloud needs the 6-digit sign-in code, Staff too (DL-276). A new staff
 member changes the one-time password at the first sign-in and then sets up the code.
 
+## Move the Telegram bots and the AI staff to the server (DL-286)
+
+The four bots (and the AI staff who answer in them) answer from one place at a time. Until you
+move them, they answer from the Mac test app. When the server should answer:
+
+1. In Cloudflare: My Profile, API Tokens, Create Token, Create Custom Token. Name it
+   `chetana-server`, add the permission **Account, Workers Scripts, Edit**, pick your account,
+   then Continue and Create. Keep the page open.
+2. On the server:
+
+   ```sh
+   sudo sh /opt/prm/app/deploy/cloud/telegram-setup.sh
+   ```
+
+   Type `move`. It makes the server's own keys, asks for the four bot tokens and the Claude API
+   key (not shown; Return keeps what is set), and then for the Cloudflare token (not shown, not
+   saved). It finds the relay, checks that each bot already sends its messages there, gives the
+   relay the server's keys, and restarts the timed jobs.
+3. Send the word `ping` to each bot in Telegram. Within 3 minutes each one answers.
+4. Delete the `chetana-server` token in Cloudflare. It is needed again only for a new move.
+
+The Mac test app's bots stop by themselves (the relay refuses the Mac's key). To bring the bots
+back to the Mac, double-click "Set up Telegram test.command" on the Mac. A message that was
+waiting in the relay at the moment of a move may be lost; the health page then shows a warning
+for 7 days.
+
+## The Mac's own copy of the backups (DL-286)
+
+On the Mac mini, double-click **Copy cloud backups.command** once. It asks for the bucket name
+and the Mac's read-only key from step 7 (the secret is not shown), copies the backups now, and
+then copies them again every night at 23:00 while the Mac is on. The copies are in
+`.local/cloud-backups` (daily kept 30 days, weekly kept 12 months), still sealed: they open only
+with the backup key from your password manager. The log is `.local/cloud-backup-copy.log`.
+
 ## Backups and alerts (DL-285)
 
 - A backup every hour on the server: kept 2 days hourly, 30 days daily, 12 months monthly.
@@ -103,10 +141,12 @@ member changes the one-time password at the first sign-in and then sets up the c
 - Never run `compose.sh down -v`: `-v` deletes the database.
 - Never copy anything from `/etc/prm` into a message, a file in the repository or a screenshot.
   The backup key goes only into your password manager.
+- Once the server is the live app, never run "Set up Telegram test.command" on the Mac: it takes
+  the bots back to the Mac test app.
 
 ## Still to come (later steps of the same plan)
 
-- Step 3b (DL-286): the Telegram bots and the AI staff on the server, and the Mac mini's own copy
-  of the backups from Spaces.
 - Step 4: the "Update cloud" button in GitHub that only the Owner approves (backup first, old
   version kept if the new one fails), and SSH through Cloudflare.
+- The staff files, inspection photos and Telegram photos on the server's disk are in the
+  droplet's weekly backup only, not in the hourly backups or the copies.

@@ -1,5 +1,6 @@
-"""The cloud server files keep the database and the API off the internet (DL-275), and the timed
-jobs' secrets away from the API (DL-285).
+"""The cloud server files keep the database and the API off the internet (DL-275), the timed
+jobs' secrets away from the API (DL-285), and move the Telegram bots to the server with secrets
+kept out of command lines (DL-286).
 
 deploy/cloud runs the live app on one cloud server behind Cloudflare Tunnel. These checks read
 the files only (no Docker): nothing but the database is published, and only on 127.0.0.1; the
@@ -10,10 +11,14 @@ visitor address that Cloudflare gives; and the secret maker keeps its strict fil
 from __future__ import annotations
 
 import ast
+import importlib.util
+import json
 import re
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Final
 
+import pytest
 import yaml  # type: ignore[import-untyped]  # PyYAML comes with uvicorn[standard]
 
 REPOSITORY_ROOT: Final = Path(__file__).resolve().parents[2]
@@ -210,5 +215,128 @@ def test_owner_setup_also_sets_up_the_property_and_its_billing_helper() -> None:
     assert services["property-setup"]["profiles"] == ["tools"]
     assert services["property-setup"]["user"] == "10001:10001"
     setup = (CLOUD / "server-setup.sh").read_text(encoding="utf-8")
-    assert "for folder in hr-files inspection-files backups; do" in setup
+    assert "for folder in hr-files inspection-files backups media; do" in setup
     assert "install -d -o 10001 -g 10001 -m 2750 /var/lib/prm/status" in setup
+
+
+# --- the Telegram bots on the server (DL-286) --------------------------------------------------
+
+
+def _relay_keys() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "relay_keys", CLOUD / "container" / "relay-keys.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ACCOUNT: Final = "0123456789abcdef0123456789abcdef"
+OTHER_ACCOUNT: Final = "fedcba9876543210fedcba9876543210"
+CLOUDFLARE_TOKEN: Final = "cf-token-for-tests-only-0123456789"
+
+
+class FakeCloudflare:
+    def __init__(self, scripts: dict[str, list[str]], status: int = 200) -> None:
+        self.scripts = scripts
+        self.status = status
+        self.calls: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    def __call__(
+        self, method: str, url: str, headers: dict[str, str], body: bytes | None
+    ) -> tuple[int, bytes]:
+        assert headers["Authorization"] == f"Bearer {CLOUDFLARE_TOKEN}"
+        assert CLOUDFLARE_TOKEN not in url
+        path = url.removeprefix("https://api.cloudflare.com/client/v4")
+        self.calls.append((method, path, None if body is None else json.loads(body)))
+        if self.status != 200:
+            return self.status, b'{"success": false}'
+        result: Any = None
+        if path == "/accounts?per_page=50":
+            result = [{"id": account} for account in self.scripts]
+        elif path.endswith("/workers/scripts"):
+            result = [{"id": name} for name in self.scripts[path.split("/")[2]]]
+        elif path.endswith("/workers/subdomain"):
+            result = {"subdomain": "chetana-office"}
+        elif path.endswith("/workers/scripts/chetana-relay/secrets") and method == "PUT":
+            result = {"name": "ok"}
+        return 200, json.dumps({"success": True, "result": result}).encode()
+
+
+def test_the_relay_is_found_in_the_one_account_that_holds_it() -> None:
+    relay_keys = _relay_keys()
+    cloudflare = FakeCloudflare({OTHER_ACCOUNT: ["website"], ACCOUNT: ["chetana-relay"]})
+    assert relay_keys.find_relay(CLOUDFLARE_TOKEN, cloudflare) == (
+        ACCOUNT,
+        "chetana-relay.chetana-office.workers.dev",
+    )
+    # Reading only: nothing is changed while the relay is looked for.
+    assert {method for method, _path, _body in cloudflare.calls} == {"GET"}
+    with pytest.raises(relay_keys.RelayKeysError, match=re.escape("Set up Telegram test.command")):
+        relay_keys.find_relay(CLOUDFLARE_TOKEN, FakeCloudflare({ACCOUNT: ["website"]}))
+    with pytest.raises(relay_keys.RelayKeysError, match="Workers Scripts, Edit"):
+        relay_keys.find_relay(CLOUDFLARE_TOKEN, FakeCloudflare({ACCOUNT: []}, status=403))
+
+
+def test_the_relay_gets_this_servers_three_keys_without_their_line_ends(tmp_path: Path) -> None:
+    relay_keys = _relay_keys()
+    files = {}
+    for name, value in (
+        ("OFFICE_PUBLIC_KEY", "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"),
+        ("OFFICE_PULL_KEY", "ab" * 32 + "\n"),
+        ("LINK_CHECK_KEY", "cd" * 32 + "\n"),
+    ):
+        files[name] = tmp_path / name
+        files[name].write_text(value, encoding="utf-8")
+    cloudflare = FakeCloudflare({ACCOUNT: ["chetana-relay"]})
+    relay_keys.put_keys(CLOUDFLARE_TOKEN, ACCOUNT, files, cloudflare)
+    assert cloudflare.calls == [
+        (
+            "PUT",
+            f"/accounts/{ACCOUNT}/workers/scripts/chetana-relay/secrets",
+            {"name": name, "text": files[name].read_text().rstrip(), "type": "secret_text"},
+        )
+        for name in ("OFFICE_PUBLIC_KEY", "OFFICE_PULL_KEY", "LINK_CHECK_KEY")
+    ]
+    with pytest.raises(relay_keys.RelayKeysError):
+        relay_keys.put_keys(CLOUDFLARE_TOKEN, "not-an-account", files, cloudflare)
+
+
+def test_the_telegram_setup_keeps_every_secret_out_of_command_lines() -> None:
+    script = (CLOUD / "telegram-setup.sh").read_text(encoding="utf-8")
+    # Typed with the echo off, saved by the shell's own printf, readable by user 10001 only.
+    assert script.count("stty -echo") == 1
+    assert 'printf \'%s\\n\' "$2" > "$J/.$1.new"' in script
+    assert "chown 10001:10001" in script and "chmod 0400" in script
+    assert "curl --silent --show-error --max-time 30 --config -" in script
+    # The Cloudflare token reaches the helper on standard input only, and is never saved.
+    assert (
+        script.count('printf \'%s\\n\' "$cf_token" | python3 -I "$here/container/relay-keys.py"')
+        == 2
+    )
+    assert "save prm_production_cloudflare" not in script
+    for line in script.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("curl", "python3", "openssl", "sh ")):
+            for secret in ("$bot_token", "$answer", "$cf_token", "$api_key"):
+                assert secret not in stripped, stripped
+    # The relay takes this server's keys before the relay address is saved (which turns the
+    # bots on here), and the jobs restart last.
+    assert script.index('relay-keys.py" put') < script.index("save prm_production_relay_host")
+    assert script.index("save prm_production_relay_host") < script.index("--force-recreate jobs")
+
+
+def test_the_jobs_run_the_bots_with_the_files_they_need() -> None:
+    jobs = _compose()["services"]["jobs"]
+    assert "--jobs-secrets=/run/secrets" in jobs["command"]
+    assert "/var/lib/prm/media:/var/lib/prm/media" in jobs["volumes"]
+    assert "/var/lib/prm/hr-files:/var/lib/prm/hr-files" in jobs["volumes"]
+    # The Joint Inspection signatures are only read.
+    assert "/var/lib/prm/inspection-files:/var/lib/prm/inspection-files:ro" in jobs["volumes"]
+    # The Mac's bot loop stops when the relay refuses its key, and then sends nothing.
+    loop = (REPOSITORY_ROOT / "scripts" / "local" / "telegram-jobs.sh").read_text(encoding="utf-8")
+    assert 'if [ "$pulled" -eq 3 ]; then' in loop
+    assert loop.index("refused=0\n    # Nothing is sent") < loop.index(
+        "property-rental-telegram-send"
+    )

@@ -494,6 +494,16 @@ def queue_warnings(store: TelegramStore) -> None:
     store.housekeeping_auto_assign()
 
 
+# The relay refused this office's pull key (DL-286): another office, the cloud server or the
+# Mac test app, now holds the relay. The Mac's bot loop stops on it instead of trying every 10
+# seconds; the cloud server's health check sends the Owner an alert.
+RELAY_REFUSED_EXIT_CODE: Final = 3
+
+
+def failed_exit_code(code: str) -> int:
+    return RELAY_REFUSED_EXIT_CODE if code == "relay_refused_signature" else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pull what waits in the Telegram relay")
     parser.add_argument("--config", required=True, type=Path)
@@ -650,7 +660,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"telegram_pull:failed:{code}", file=sys.stderr, flush=True)
         status.update({"last_outcome": "failed", "last_error": code})
         _write(config.status_directory, status, store)
-        return 1
+        return failed_exit_code(code)
     print(
         f"telegram_pull:received={result.received},saved={result.saved},"
         f"repeated={result.repeated},refused={result.refused}",

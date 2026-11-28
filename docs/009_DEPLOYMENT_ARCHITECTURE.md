@@ -163,6 +163,8 @@ Amended by DL-125 (owner, 2026-11-03; Telegram bots): while the bots are on, the
 
 Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server the timed jobs' allowed list (`deploy/cloud/operations.json`) is `api.telegram.org` for the Owner's alerts and the one DigitalOcean Spaces host of the region (`sgp1.digitaloceanspaces.com`, path-style addresses) for the backup copies. The API's ABA PayWay host and Cloudflare Tunnel are unchanged (DL-275). The validator refuses another host.
 
+Amended by DL-286 (owner, 2026-11-24; cloud server step 3b): once `deploy/cloud/telegram-setup.sh` has moved the Telegram bots to the cloud server, the jobs process adds the relay's workers.dev host and `api.anthropic.com` (the AI staff) to the list in its own copy of the operations file. The file in the image keeps the bots off and the list above.
+
 # 5. Environment Model
 
 ## DEPLOY-017 — Environments
@@ -381,6 +383,8 @@ The deployment supports:
 - protected copies separated from the primary host or storage failure domain.
 
 Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server the protected copies are the daily and weekly copies to DigitalOcean Spaces in Singapore (kept 30 days and 12 months, the newest never deleted), still sealed with the backup key, and DigitalOcean's weekly copy of the whole server. The `jobs` container runs the hourly backup and the copies (`property_rental.server_jobs`).
+
+Amended by DL-286 (owner, 2026-11-24; cloud server step 3b): the Mac mini keeps its own copy of the Spaces copies (`property-rental-cloud-backup-pull`, every night at 23:00), with a Spaces key that can only read, checked against each manifest and still sealed.
 
 ## DEPLOY-041 — Encryption and Access
 

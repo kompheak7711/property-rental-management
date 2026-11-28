@@ -77574,6 +77574,162 @@
       "test_path": "backend/tests/test_operations_deployment_config.py",
       "status": "implemented",
       "notes": "The jobs refuse a cloud copy host that is not its region's Spaces host; the office file has no cloud copy."
+    },
+    {
+      "test_id": "test_the_bots_stay_off_until_telegram_setup_saved_the_relay_address",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The cloud jobs keep the bots off until telegram-setup.sh saved the relay address, and refuse an address that is not workers.dev."
+    },
+    {
+      "test_id": "test_with_the_relay_address_saved_only_the_bots_and_outbound_list_change",
+      "upstream_ids": [
+        "DL-286",
+        "DL-285",
+        "DEPLOY-016"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The jobs' own copy of the operations file turns the bots on, adds the relay and the Claude API host, and changes nothing else; it is private (0600)."
+    },
+    {
+      "test_id": "test_the_bot_jobs_run_every_10_seconds_with_their_own_logins",
+      "upstream_ids": [
+        "DL-286",
+        "DL-219",
+        "DL-174"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The pull and send jobs run every 10 seconds as the Owner account with the billing helper as service actor; database addresses only in their environment."
+    },
+    {
+      "test_id": "test_nothing_is_sent_while_the_relay_refuses_the_server",
+      "upstream_ids": [
+        "DL-286",
+        "DL-125"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "When the relay refuses the server's pull key (exit code 3), the send job waits, so two offices never send with the same bots."
+    },
+    {
+      "test_id": "test_a_job_every_10_seconds_logs_only_when_its_outcome_changes",
+      "upstream_ids": [
+        "DL-286"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The bot jobs log a line only when their outcome changes, not every 10 seconds."
+    },
+    {
+      "test_id": "test_the_relay_is_found_in_the_one_account_that_holds_it",
+      "upstream_ids": [
+        "DL-286",
+        "DL-125"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "relay-keys.py finds chetana-relay and its workers.dev address with reads only, and explains a missing relay or a refused token."
+    },
+    {
+      "test_id": "test_the_relay_gets_this_servers_three_keys_without_their_line_ends",
+      "upstream_ids": [
+        "DL-286",
+        "DL-125",
+        "DL-210"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "relay-keys.py puts the office public key, pull key and Lease check key in the relay as wrangler does, with the token only in the header."
+    },
+    {
+      "test_id": "test_the_telegram_setup_keeps_every_secret_out_of_command_lines",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "telegram-setup.sh types secrets with the echo off, never saves the Cloudflare token, and turns the bots on only after the relay has the server's keys."
+    },
+    {
+      "test_id": "test_the_jobs_run_the_bots_with_the_files_they_need",
+      "upstream_ids": [
+        "DL-286",
+        "DL-244"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The jobs container mounts the Telegram photos, the HR files and (read-only) the inspection files; the Mac's bot loop stops when refused."
+    },
+    {
+      "test_id": "test_the_mac_copies_what_it_does_not_have_and_checks_it",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-040"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_pull.py",
+      "status": "implemented",
+      "notes": "The Mac downloads only the cloud copies it does not have, private files, and fetches nothing again on the next run."
+    },
+    {
+      "test_id": "test_a_half_saved_copy_is_fetched_again_and_a_wrong_copy_is_not_kept",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-040"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_pull.py",
+      "status": "implemented",
+      "notes": "A copy cut short is fetched again; a copy that differs from its manifest is refused and not kept."
+    },
+    {
+      "test_id": "test_the_mac_keeps_copies_as_long_as_the_cloud_and_always_its_newest",
+      "upstream_ids": [
+        "DL-286",
+        "DL-285"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_backup_cloud_pull.py",
+      "status": "implemented",
+      "notes": "The Mac removes copies past 30 days (daily) or 12 months (weekly), never its newest and never another name."
+    },
+    {
+      "test_id": "test_the_command_prints_counts_or_a_code_and_never_the_key",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_backup_cloud_pull.py",
+      "status": "implemented",
+      "notes": "property-rental-cloud-backup-pull prints counts or a fixed code, never the key, and writes a private status file."
+    },
+    {
+      "test_id": "test_the_mac_copy_of_the_cloud_backups_keeps_the_key_off_command_lines",
+      "upstream_ids": [
+        "DL-286",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_local_run_scripts.py",
+      "status": "implemented",
+      "notes": "Copy cloud backups.command asks for the read-only key with the echo off, saves it in private files, and sets the nightly copy at 23:00."
     }
   ]
 }
