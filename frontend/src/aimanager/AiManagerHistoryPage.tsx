@@ -154,6 +154,8 @@ export function AiManagerHistoryPage({
                         ? short(answer.body)
                         : message.kind === "MORNING_REPORT" ||
                             message.kind === "DAY_REVIEW" ||
+                            message.kind === "SUGGESTION" ||
+                            message.kind === "TASK_NOTE" ||
                             message.kind === "WARNING" ||
                             message.kind === "HELLO"
                           ? ait(language, "ah_sent_by_app")

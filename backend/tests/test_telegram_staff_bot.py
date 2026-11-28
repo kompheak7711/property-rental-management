@@ -487,3 +487,44 @@ def test_a_cleaner_taps_a_housekeeping_task_and_the_database_answers() -> None:
     assert len(store.staff_taps) == 1
     store.staff_ready = False
     assert codes(tap(store, task)) == [("staff.not_ready", None)]
+
+
+def test_done_or_cannot_do_under_a_staff_task_goes_to_the_database() -> None:
+    """DL-289 (AI Manager upgrade phases 1 to 5 agreed 29 Nov 2026): a task given from the AI
+    Manager's card comes with Done and Cannot do ("tk:"); the database records the tap and
+    answers in the chat once, like a Housekeeping task tap."""
+    store = FakeStore()
+    task = "tk:cant:0b7d8a2e-1111-4222-8333-444455556666"
+    assert tap(store, task) == []
+    assert store.work_taps == [("in-9", USER, USER, task)] and store.staff_taps == []
+    assert tap(store, task, chat_type="group") == [] and len(store.work_taps) == 1
+    store.staff_ready = False
+    assert codes(tap(store, task)) == [("staff.not_ready", None)]
+
+
+def test_the_reply_to_why_is_the_cannot_do_note_and_other_replies_read_as_before() -> None:
+    """DL-289: Cannot do asks "Why?" with Telegram's reply box; the reply is the note, matched
+    by the database to the task by the message it answers. A reply to another bot message, or
+    to a person, is read as an ordinary message."""
+    store = FakeStore()
+    say(store, "/start")
+    bot_message = {"message_id": 41, "from": {"id": 654321, "is_bot": True}}
+    store.work_note_answer = {"result": "NOTED", "task_id": "t1"}
+    assert say(store, "គ្មានគ្រឿងបន្លាស់", reply_to_message=bot_message) == []
+    assert store.work_notes == [("in-1", USER, USER, 41, "គ្មានគ្រឿងបន្លាស់")]
+    # A photo or sticker in the reply box is an empty note: the database asks "Why?" again.
+    store.work_note_answer = {"result": "ASKED_AGAIN", "task_id": "t1"}
+    assert say(store, None, reply_to_message=bot_message, sticker={"file_id": "x"}) == []
+    assert store.work_notes[-1][4] == ""
+    # Not a "Why?" message: the menu answers as before.
+    store.work_note_answer = {"result": "NOT_A_NOTE"}
+    before = len(store.work_notes)
+    assert say(store, "/start", reply_to_message=bot_message)
+    assert len(store.work_notes) == before + 1
+    person = {"message_id": 42, "from": {"id": 777, "is_bot": False}}
+    assert say(store, "/start", reply_to_message=person)
+    assert len(store.work_notes) == before + 1
+    long = "ក" * 1500
+    store.work_note_answer = {"result": "NOTED", "task_id": "t1"}
+    say(store, long, reply_to_message=bot_message)
+    assert len(store.work_notes[-1][4]) == 1000

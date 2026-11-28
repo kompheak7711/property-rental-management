@@ -18,6 +18,10 @@ AI Manager upgrade step 1 (DL-288): the Manager uses the bot too. The relay's li
 Owner (OWNER) and the Manager (MANAGER) while the AI Manager is on. A text from the Manager's
 account is a QUESTION in the Manager's chat; the Manager's tap on "ខ្មែរ" or "English" under the
 hello message saves the Manager's language and gets a short answer in it.
+
+AI Manager upgrade step 3 (DL-289): a tap on a suggestion card's button (Give task, Change, Not
+now, a person or a day) goes to the card handler given by the pull job, before the item is
+confirmed, so a tap that fails is tried again on the next run.
 """
 
 from __future__ import annotations
@@ -130,6 +134,12 @@ class CollectResult:
     refused: int = 0
     confirmed: int = 0
     languages: int = 0
+    taps: int = 0
+
+
+# A card tap handler (DL-289): the opened item, the Owner's and the Manager's accounts; True when
+# it was a card tap and is done, False when it is not a card tap. It raises psycopg errors.
+TapHandler = Callable[[dict[str, Any], int | None, int | None], bool]
 
 
 def owner_account(settings: dict[str, Any]) -> int | None:
@@ -238,6 +248,7 @@ def collect(
     store: AiManagerBotStore,
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
+    tap: TapHandler | None = None,
 ) -> CollectResult:
     """Collect the Manager bot's items, save each once, then confirm them to the relay."""
     batch = client.pull(limit, bot=BOT)
@@ -280,6 +291,18 @@ def collect(
             result.languages += 1
             done.append(item.item_id)
             continue
+        if tap is not None:
+            try:
+                handled = tap(plain, owner, manager)
+            except psycopg.Error:
+                # Not confirmed: the relay keeps it and the next run tries again.
+                result.refused += 1
+                log("ai_manager_bot:refused:tap_not_saved")
+                continue
+            if handled:
+                result.taps += 1
+                done.append(item.item_id)
+                continue
         message = message_for(item, plain, owner, manager)
         if message is None:
             result.skipped += 1

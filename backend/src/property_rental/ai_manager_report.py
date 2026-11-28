@@ -25,6 +25,11 @@ work (`ai_manager_review`), an 18:00 day review is made (the day review time in 
 to the Manager too in the Manager's language and rights, and an urgent repair nobody has taken
 after the warning time (1 hour by default) is warned about to the Owner and the Manager, after
 the quiet hours.
+
+AI Manager upgrade step 3 (DL-289): the review's suggestions are saved (`app.ai_manager_suggest`)
+and become Give task cards that follow the review, for each reader with the "Give tasks" right
+and only about lines the reader may see; the review then says how many cards follow. The urgent
+repair warning comes with a Give task card too (a Technician who works today, due today).
 """
 
 from __future__ import annotations
@@ -46,6 +51,15 @@ from psycopg.rows import dict_row
 from property_rental.accountant_ai_month_note import telegram_message
 from property_rental.ai_manager_answer import MAX_BODY, AiManagerAnswerStore, ManagerTools
 from property_rental.ai_manager_bot import MANAGER_ROLE, OWNER_ROLE, manager_account, owner_account
+from property_rental.ai_manager_cards import (
+    GIVE_RIGHT,
+    TITLE_MAX,
+    CardStore,
+    Reader,
+    make_cards,
+    save_card,
+    suggestion_item,
+)
 from property_rental.ai_manager_review import (
     DAY,
     MORNING,
@@ -695,10 +709,14 @@ def _save_state(status_directory: Path, state: Mapping[str, Any]) -> None:
     temporary.replace(target)
 
 
-def _save(store: AiManagerAnswerStore, message: dict[str, Any]) -> bool:
-    """Saves one report or warning; False when the same id is already saved with other words
-    (it was made before, so it is not made again)."""
+def _save(
+    store: AiManagerAnswerStore, message: dict[str, Any], cards: CardStore | None = None
+) -> bool:
+    """Saves one report, warning or suggestion card (DL-289); False when the same id is already
+    saved with other words (it was made before, so it is not made again)."""
     try:
+        if message.get("kind") == "SUGGESTION":
+            return cards is not None and save_card(cards, message)
         store.record(message)
     except psycopg.errors.UniqueViolation:
         return False
@@ -756,6 +774,7 @@ def _review_body(
     review: AiReview | None,
     limited: bool,
     owner: bool,
+    cards: int | None = None,
 ) -> str:
     listed = _listed(kind, facts)
     shown = for_reader(review, listed, owner=owner) if review and listed is not None else None
@@ -774,7 +793,14 @@ def _review_body(
         day = today.strftime("%a %d %b %Y") if language == "en" else today.strftime("%d/%m/%Y")
         lines = [WORDS[language]["day_title"].format(day=day)]
     lines.extend(
-        review_lines(kind=kind, language=language, facts=listed, review=shown, limited=limited)
+        review_lines(
+            kind=kind,
+            language=language,
+            facts=listed,
+            review=shown,
+            limited=limited,
+            cards=cards,
+        )
     )
     lines.extend(["", REPORT_WORDS[language]["ask"]])
     body = "\n".join(lines)
@@ -794,9 +820,11 @@ def review_messages(
     settings: dict[str, Any],
     books: Mapping[str, Any] | None,
     log: Callable[[str], None],
+    cards: CardStore | None = None,
 ) -> list[dict[str, Any]]:
     """The morning report with its review, or the 18:00 day review, for the Owner and the
-    Manager (DL-289). One AI call for both; the AI's cost is saved on the Owner's message."""
+    Manager (DL-289). One AI call for both; the AI's cost is saved on the Owner's message. With
+    `cards` the suggestions are saved and their cards come after the reviews in the list."""
     today = now.astimezone(ZONE).date()
     day = today - timedelta(days=1) if kind == MORNING else today
     try:
@@ -819,6 +847,45 @@ def review_messages(
                 log(f"ai_manager_review:ai_failed:{review.failed}")
             if review.dropped:
                 log(f"ai_manager_review:dropped={review.dropped}")
+    # DL-289: the suggestions are saved first, so each review can say how many cards follow.
+    made: list[dict[str, Any]] = []
+    suggested = False
+    if cards is not None and review is not None and review.suggestions and owner_facts:
+        by_key = {
+            str(item.get("key")): item
+            for item in owner_facts.get("items") or []
+            if isinstance(item, dict)
+        }
+        items = [
+            suggestion_item(offer, by_key[offer.item])
+            for offer in review.suggestions
+            if offer.item in by_key
+        ]
+        try:
+            found = cards.suggest("REVIEW", items, actor_id).get("made")
+            made = (
+                [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+            )
+            suggested = True
+        except psycopg.Error:
+            log("ai_manager_cards:suggest_failed")
+    manager = _manager(store, settings)
+    readers: list[tuple[Reader, set[str] | None]] = []
+    if suggested and GIVE_RIGHT in store.rights(actor_id):
+        readers.append((Reader(OWNER_ROLE, owner_account(settings), actor_id, "en"), None))
+    if suggested and manager is not None and GIVE_RIGHT in manager[2] and facts is not None:
+        shown_keys = {
+            str(item.get("key")) for item in visible_facts(facts, manager[2]).get("items") or []
+        }
+        readers.append((Reader(MANAGER_ROLE, manager[0], manager[1], manager[3]), shown_keys))
+    card_messages = (
+        make_cards(store=cards, made=made, readers=readers, log=log)
+        if cards is not None and made
+        else []
+    )
+    counts = {reader.chat_role: 0 for reader, _ in readers}
+    for card in card_messages:
+        counts[card["chat_role"]] += 1
     name = "morning-report" if kind == MORNING else "day-review"
     spent: dict[str, Any] = {}
     if review is not None and review.cost:
@@ -846,11 +913,11 @@ def review_messages(
                 review=review,
                 limited=limited,
                 owner=True,
+                cards=counts.get(OWNER_ROLE),
             ),
         }
         | spent
     ]
-    manager = _manager(store, settings)
     if manager is not None:
         account, manager_actor, rights, language = manager
         messages.append(
@@ -871,10 +938,42 @@ def review_messages(
                     review=review,
                     limited=limited,
                     owner=False,
+                    cards=counts.get(MANAGER_ROLE),
                 ),
             }
         )
-    return messages
+    return messages + card_messages
+
+
+def not_taken_item(problem: Mapping[str, Any], people: list[dict[str, Any]]) -> dict[str, Any]:
+    """The Give task suggestion of an urgent repair nobody has taken (DL-289): a Technician who
+    works today (the first on the app's list), due today."""
+    technician = next(
+        (person for person in people if "TECHNICIAN" in (person.get("roles") or [])), None
+    )
+    unit = problem.get("unit_number") if problem.get("kind") == "UNIT" else None
+    where = {
+        language: (
+            WORDS[language]["unit"].format(unit=unit)
+            if unit
+            else str(problem.get("place") or WORDS[language]["someone"])
+        )
+        for language in ("en", "km")
+    }
+    number, kind = problem.get("report_number"), problem.get("problem_type") or ""
+    return {
+        "key": f"repair:{number}",
+        "kind": "REPAIR_OPEN",
+        "area": "REPAIRS",
+        "rank": 0,
+        "text_en": f"Urgent repair nobody has taken: {number} {kind} at {where['en']}.",
+        "text_km": f"ការជួសជុលបន្ទាន់ដែលមិនទាន់មាននរណាទទួល: {number} {kind} នៅ {where['km']}។",
+        "title_en": f"{where['en']}: {kind} (urgent repair {number})"[:TITLE_MAX],
+        "title_km": f"{where['km']}: {kind} (ជួសជុលបន្ទាន់ {number})"[:TITLE_MAX],
+        "unit": unit if isinstance(unit, str) and unit else None,
+        "employee_id": str(technician["employee_id"]) if technician else None,
+        "due_on": None,
+    }
 
 
 def run_reports(
@@ -889,6 +988,7 @@ def run_reports(
     log: Callable[[str], None] = lambda line: print(line, flush=True),
     reviews: ReviewSource | None = None,
     client: Any | None = None,
+    cards: CardStore | None = None,
 ) -> ReportResult:
     """Make the morning report and the warnings that are due (DL-266). With `reviews` (DL-289)
     the morning report carries the review of yesterday's team work, the 18:00 day review is
@@ -940,8 +1040,9 @@ def run_reports(
                     settings=settings,
                     books=books,
                     log=log,
+                    cards=cards,
                 )
-                result.morning_report = any([_save(store, message) for message in made])
+                result.morning_report = any([_save(store, message, cards) for message in made])
         state["report_day"] = today.isoformat()
         changed = True
 
@@ -966,8 +1067,9 @@ def run_reports(
                 settings=settings,
                 books=None,
                 log=log,
+                cards=cards,
             )
-            result.day_review = any([_save(store, message) for message in made])
+            result.day_review = any([_save(store, message, cards) for message in made])
         state["review_day"] = today.isoformat()
         changed = True
 
@@ -1023,6 +1125,7 @@ def run_reports(
         # DL-289: an urgent repair nobody has taken after the warning time, to the Owner and the
         # Manager; in the quiet hours it waits until they end.
         to_manager: list[tuple[str, str]] = []
+        not_taken: dict[str, dict[str, Any]] = {}
         if reviews is not None and not quiet:
             minutes = int(settings.get("urgent_repair_minutes") or 60)
             try:
@@ -1034,6 +1137,7 @@ def run_reports(
                 waiting = []
             manager = _manager(store, settings) if waiting else None
             for problem in waiting:
+                not_taken[message_id("not-taken", problem["id"])] = problem
                 found.append(
                     (message_id("not-taken", problem["id"]), _warning_not_taken(problem, "en"))
                 )
@@ -1055,6 +1159,7 @@ def run_reports(
             except psycopg.Error:
                 log("ai_manager_report:month_notes_not_read")
         manager_account_id = manager_account(settings)
+        new_not_taken: list[dict[str, Any]] = []
         for warning_id, body, kind, role in [
             *((item, text, "WARNING", OWNER_ROLE) for item, text in found),
             *((item, text, "NOTICE", OWNER_ROLE) for item, text in notices),
@@ -1067,13 +1172,65 @@ def run_reports(
                 message |= {"chat_role": MANAGER_ROLE, "telegram_user_id": manager_account_id}
             if _save(store, message):
                 result.warnings += 1
+                if warning_id in not_taken:
+                    new_not_taken.append(not_taken[warning_id])
             known.append(warning_id)
+        if new_not_taken and cards is not None and reviews is not None:
+            _not_taken_cards(
+                store=store,
+                cards=cards,
+                reviews=reviews,
+                problems=new_not_taken,
+                actor_id=actor_id,
+                property_id=property_id,
+                today=today,
+                settings=settings,
+                log=log,
+            )
         state["known"] = known[-KNOWN_KEEP:]
         state["warnings_at"] = now.isoformat()
         changed = True
     if changed:
         _save_state(status_directory, state)
     return result
+
+
+def _not_taken_cards(
+    *,
+    store: AiManagerAnswerStore,
+    cards: CardStore,
+    reviews: ReviewSource,
+    problems: list[dict[str, Any]],
+    actor_id: UUID,
+    property_id: UUID,
+    today: date,
+    settings: dict[str, Any],
+    log: Callable[[str], None],
+) -> int:
+    """The Give task cards after the urgent repair warnings just made (DL-289), to the Owner and
+    to a Manager who sees repairs, each with the "Give tasks" right."""
+    try:
+        people = reviews.candidates(actor_id, property_id, today)
+        found = cards.suggest(
+            "WARNING", [not_taken_item(problem, people) for problem in problems], actor_id
+        ).get("made")
+    except psycopg.Error:
+        log("ai_manager_cards:warning_cards_failed")
+        return 0
+    made = [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+    readers: list[tuple[Reader, set[str] | None]] = []
+    if GIVE_RIGHT in store.rights(actor_id):
+        readers.append((Reader(OWNER_ROLE, owner_account(settings), actor_id, "en"), None))
+    manager = _manager(store, settings)
+    if manager is not None and GIVE_RIGHT in manager[2] and AREA_RIGHTS["REPAIRS"] in manager[2]:
+        readers.append((Reader(MANAGER_ROLE, manager[0], manager[1], manager[3]), None))
+    saved = 0
+    for card in make_cards(store=cards, made=made, readers=readers, log=log) if made else []:
+        try:
+            saved += int(save_card(cards, card))
+        except psycopg.Error:
+            log("ai_manager_cards:card_not_saved")
+    return saved
 
 
 def _after(last: str, now: datetime, gap: timedelta) -> bool:

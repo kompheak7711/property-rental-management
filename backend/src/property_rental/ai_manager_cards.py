@@ -1,0 +1,720 @@
+"""AI Manager upgrade step 3: the suggestion cards in the AI Manager bot (DL-289).
+
+Owner (AI staff thread, AI Manager upgrade phases 1 to 5 agreed 28 and 29 Nov 2026):
+- after each review (07:30 and 18:00) up to 5 suggestion cards follow, most urgent first, each
+  with Give task, Change and Not now; an urgent repair nobody has taken comes with a card too;
+- Give task: the task goes at once to the employee in the Staff bot. The tapper's card says
+  "Task given by you, 07:42"; the other chat's card says "Task given by kompheak, 07:42", with no
+  buttons. The first tap wins; a later tap gets "Already decided by kompheak, 07:42";
+- Change: "Who?" with up to 6 linked employees who work today, then "Due when?" with Today,
+  Tomorrow and Pick a day (the next days, up to 7 days). The card then shows Give task again;
+- Not now: the card says "Not now, by you". The same thing is not suggested for 3 days, unless
+  it gets more urgent;
+- a card nobody taps closes at the end of the next day ("Not decided").
+
+The decisions, the tasks and the rules are in the database (migration 20270920_475); this module
+writes the cards' words, reads the taps ("am:give:12") and edits the cards. The Owner's taps
+count as the bot jobs' app account (the Owner's), the Manager's as the Manager's own app user;
+both need "Give tasks".
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any, Final, Protocol, cast
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+import psycopg
+
+from property_rental.access_control import STAFF_TASKS_GIVE_CAPABILITY
+from property_rental.ai_manager_bot import MANAGER_ROLE, OWNER_ROLE
+
+ZONE: Final = ZoneInfo("Asia/Phnom_Penh")
+NAMESPACE: Final = uuid.UUID("6a0f4d2e-6c55-4f43-9a47-8d1f2b7e0c35")
+CARDS_MAX: Final = 5
+PEOPLE_MAX: Final = 6
+DUE_DAYS: Final = 7
+TITLE_MAX: Final = 100
+MAX_BODY: Final = 3500
+GIVE_RIGHT: Final = STAFF_TASKS_GIVE_CAPABILITY
+_UUID: Final = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+CARD_TAP: Final = re.compile(
+    rf"^am:(?:(give|chg|no):([0-9]{{1,8}})|(who):([0-9]{{1,8}}):({_UUID})"
+    rf"|(due):([0-9]{{1,8}}):({_UUID}):([01p])|(day):([0-9]{{1,8}}):({_UUID}):([0-9]{{8}}))$"
+)
+
+WORDS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "suggest": "Suggest: {name} ({job}), due {day}.",
+        "suggest_nobody": "Suggest: pick a person with Change, due {day}.",
+        "given_you": "Task given by you, {time}: {number} to {name}, due {day}.",
+        "given_by": "Task given by {who}, {time}: {number} to {name}, due {day}.",
+        "not_now_you": "Not now, by you, {time}.",
+        "not_now_by": "Not now, by {who}, {time}.",
+        "not_decided": "Not decided.",
+        "already": "Already decided by {who}, {time}.",
+        "who": "Who? Pick the person:",
+        "nobody_free": "Nobody linked to the Staff bot works today. Not now, or try tomorrow.",
+        "due_when": "Due when? ({name})",
+        "pick_day": "Pick a day ({name}):",
+        "not_free": "{name} does not work that day. Pick another person or day.",
+        "no_right": "You do not have the Give tasks right in the app, so this card cannot be "
+        "decided by you.",
+        "give": "Give task",
+        "change": "Change",
+        "not_now": "Not now",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "pick": "Pick a day",
+        "office": "the office",
+    },
+    "km": {
+        "suggest": "ស្នើ៖ {name} ({job}) ថ្ងៃកំណត់ {day}។",
+        "suggest_nobody": "ស្នើ៖ ចុច «ប្ដូរ» ដើម្បីជ្រើសអ្នកធ្វើ ថ្ងៃកំណត់ {day}។",
+        "given_you": "បានផ្ដល់ការងារដោយអ្នក ម៉ោង {time}៖ {number} ទៅ {name} ថ្ងៃកំណត់ {day}។",
+        "given_by": "បានផ្ដល់ការងារដោយ {who} ម៉ោង {time}៖ {number} ទៅ {name} ថ្ងៃកំណត់ {day}។",
+        "not_now_you": "មិនមែនឥឡូវ ដោយអ្នក ម៉ោង {time}។",
+        "not_now_by": "មិនមែនឥឡូវ ដោយ {who} ម៉ោង {time}។",
+        "not_decided": "មិនបានសម្រេច។",
+        "already": "បានសម្រេចរួចហើយដោយ {who} ម៉ោង {time}។",
+        "who": "អ្នកណា? សូមជ្រើសរើស៖",
+        "nobody_free": "គ្មានបុគ្គលិកដែលភ្ជាប់ Staff bot ធ្វើការថ្ងៃនេះទេ។ ចុច «មិនមែនឥឡូវ» ឬសាកថ្ងៃស្អែក។",
+        "due_when": "ថ្ងៃកំណត់ពេលណា? ({name})",
+        "pick_day": "ជ្រើសថ្ងៃ ({name})៖",
+        "not_free": "{name} មិនធ្វើការថ្ងៃនោះទេ។ សូមជ្រើសអ្នកផ្សេង ឬថ្ងៃផ្សេង។",
+        "no_right": "អ្នកមិនមានសិទ្ធិ «ផ្ដល់ការងារ» ក្នុងកម្មវិធីទេ ដូច្នេះអ្នកមិនអាចសម្រេចកាតនេះបានទេ។",
+        "give": "ផ្ដល់ការងារ",
+        "change": "ប្ដូរ",
+        "not_now": "មិនមែនឥឡូវ",
+        "today": "ថ្ងៃនេះ",
+        "tomorrow": "ថ្ងៃស្អែក",
+        "pick": "ជ្រើសថ្ងៃ",
+        "office": "ការិយាល័យ",
+    },
+}
+
+
+class CardStore(Protocol):
+    def suggest(self, source: str, items: list[dict[str, Any]], actor_id: UUID) -> dict[str, Any]:
+        """Saves the suggestions, leaving out those the rules hold back."""
+        ...
+
+    def record_card(
+        self,
+        message_id: str,
+        suggestion_id: str,
+        chat_role: str,
+        telegram_user_id: int | None,
+        language: str,
+        body: str,
+    ) -> bool: ...
+
+    def card(self, number: int, chat_role: str, actor_id: UUID) -> dict[str, Any]: ...
+
+    def change(
+        self, number: int, chat_role: str, employee_id: UUID, due: date, actor_id: UUID
+    ) -> dict[str, Any]: ...
+
+    def decide(
+        self, number: int, decision: str, chat_role: str, actor_id: UUID
+    ) -> dict[str, Any]: ...
+
+    def closing_cards(self, actor_id: UUID) -> list[dict[str, Any]]: ...
+
+    def card_closed(self, message_id: str, outcome: str) -> bool: ...
+
+    def people(self, actor_id: UUID, day: date) -> list[dict[str, Any]]: ...
+
+
+class PostgresCardStore:
+    """The card functions of migration 20270920_475, one short transaction each."""
+
+    def __init__(self, database_url: str, property_id: UUID) -> None:
+        self._database_url = database_url
+        self._property = property_id
+
+    def _one(self, statement: str, values: tuple[object, ...]) -> Any:
+        with psycopg.connect(self._database_url, connect_timeout=5) as connection:
+            row = connection.execute(statement, values).fetchone()
+        return None if row is None else row[0]
+
+    def _dict(self, statement: str, values: tuple[object, ...]) -> dict[str, Any]:
+        found = self._one(statement, values)
+        return cast(dict[str, Any], found) if isinstance(found, dict) else {}
+
+    def suggest(self, source: str, items: list[dict[str, Any]], actor_id: UUID) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_suggest(%s, %s, %s::jsonb, %s)",
+            (self._property, source, json.dumps(items, ensure_ascii=False), actor_id),
+        )
+
+    def record_card(
+        self,
+        message_id: str,
+        suggestion_id: str,
+        chat_role: str,
+        telegram_user_id: int | None,
+        language: str,
+        body: str,
+    ) -> bool:
+        saved = self._dict(
+            "SELECT app.record_ai_manager_card(%s, %s, %s, %s, %s, %s, %s)",
+            (
+                message_id,
+                self._property,
+                suggestion_id,
+                chat_role,
+                telegram_user_id,
+                language,
+                body,
+            ),
+        )
+        return saved.get("saved") is True
+
+    def card(self, number: int, chat_role: str, actor_id: UUID) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_card(%s, %s, %s, %s)",
+            (self._property, number, chat_role, actor_id),
+        )
+
+    def change(
+        self, number: int, chat_role: str, employee_id: UUID, due: date, actor_id: UUID
+    ) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_change_card(%s, %s, %s, %s, %s, %s)",
+            (self._property, number, chat_role, employee_id, due, actor_id),
+        )
+
+    def decide(self, number: int, decision: str, chat_role: str, actor_id: UUID) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_decide(%s, %s, %s, %s, %s)",
+            (self._property, number, decision, chat_role, actor_id),
+        )
+
+    def closing_cards(self, actor_id: UUID) -> list[dict[str, Any]]:
+        found = self._one("SELECT app.ai_manager_closing_cards(%s, %s)", (self._property, actor_id))
+        return [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+
+    def card_closed(self, message_id: str, outcome: str) -> bool:
+        return self._one("SELECT app.ai_manager_card_closed(%s, %s)", (message_id, outcome)) is True
+
+    def people(self, actor_id: UUID, day: date) -> list[dict[str, Any]]:
+        found = self._one(
+            "SELECT app.ai_manager_task_candidates(%s, %s, %s::uuid[], %s)",
+            (actor_id, self._property, [self._property], day),
+        )
+        return [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+
+
+@dataclass(frozen=True, slots=True)
+class CardTap:
+    """A tap on a card's button in the Owner's or the Manager's chat."""
+
+    action: str  # give, chg, no, who, due, day
+    number: int
+    chat_role: str
+    chat_id: int
+    message_id: int
+    employee_id: UUID | None = None
+    choice: str | None = None  # due: 0 today, 1 tomorrow, p pick a day
+    day: date | None = None
+
+
+def parse_tap(plain: Mapping[str, Any], owner: int | None, manager: int | None) -> CardTap | None:
+    """A card tap from the Owner's or the Manager's account, or None."""
+    payload = plain.get("payload")
+    tap = payload.get("callback_query") if isinstance(payload, dict) else None
+    if not isinstance(tap, dict):
+        return None
+    sender = tap.get("from")
+    data = tap.get("data")
+    message = tap.get("message")
+    if not isinstance(sender, dict) or not isinstance(data, str) or not isinstance(message, dict):
+        return None
+    account = sender.get("id")
+    if owner is not None and account == owner:
+        role = OWNER_ROLE
+    elif manager is not None and account == manager:
+        role = MANAGER_ROLE
+    else:
+        return None
+    chat = message.get("chat")
+    chat_id = chat.get("id") if isinstance(chat, dict) else None
+    message_id = message.get("message_id")
+    if chat_id != account or not isinstance(message_id, int) or isinstance(message_id, bool):
+        return None
+    found = CARD_TAP.fullmatch(data)
+    if found is None:
+        return None
+    parts = [part for part in found.groups() if part is not None]
+    action, number = parts[0], int(parts[1])
+    base = {"number": number, "chat_role": role, "chat_id": chat_id, "message_id": message_id}
+    if action in ("give", "chg", "no"):
+        return CardTap(action=action, **base)
+    employee = UUID(parts[2])
+    if action == "who":
+        return CardTap(action=action, employee_id=employee, **base)
+    if action == "due":
+        return CardTap(action=action, employee_id=employee, choice=parts[3], **base)
+    try:
+        day = datetime.strptime(parts[3], "%Y%m%d").date()
+    except ValueError:
+        return None
+    return CardTap(action=action, employee_id=employee, day=day, **base)
+
+
+def card_id(*parts: object) -> str:
+    """The id of a card message comes from its suggestion and chat, so it is saved once."""
+    return str(uuid.uuid5(NAMESPACE, "/".join(str(part) for part in parts)))
+
+
+def day_text(value: object, language: str) -> str:
+    """A day as the reader reads it: "Sun 29 Nov" in English, "29/11" in Khmer."""
+    try:
+        day = value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return str(value)
+    return day.strftime("%a %d %b") if language == "en" else day.strftime("%d/%m")
+
+
+def _clock(value: object) -> str:
+    try:
+        moment = datetime.fromisoformat(str(value))
+    except ValueError:
+        return str(value)
+    return moment.astimezone(ZONE).strftime("%H:%M")
+
+
+def _name(person: Mapping[str, Any] | None, language: str) -> str:
+    if not person:
+        return "-"
+    first = person.get("name_km") if language == "km" else person.get("name_en")
+    other = person.get("name_en") if language == "km" else person.get("name_km")
+    return str(first or other or person.get("name") or "-")
+
+
+def _job(person: Mapping[str, Any], language: str) -> str:
+    job = person.get("job_km") if language == "km" and person.get("job_km") else person.get("job")
+    return str(job or "-")
+
+
+def card_buttons(number: int, language: str) -> list[list[dict[str, str]]]:
+    """Give task, Change and Not now under a card."""
+    words = WORDS[language]
+    return [
+        [{"text": words["give"], "callback_data": f"am:give:{number}"}],
+        [
+            {"text": words["change"], "callback_data": f"am:chg:{number}"},
+            {"text": words["not_now"], "callback_data": f"am:no:{number}"},
+        ],
+    ]
+
+
+def card_body(card: Mapping[str, Any], language: str) -> str:
+    """The card's words: the AI's sentence, then the person and the due day."""
+    words = WORDS[language]
+    text = str(card.get("text_km") if language == "km" else card.get("text_en"))
+    chosen = card.get("chosen") if isinstance(card.get("chosen"), dict) else {}
+    chosen = cast(dict[str, Any], chosen)
+    due = day_text(chosen.get("due_on"), language)
+    if chosen.get("employee_id"):
+        line = words["suggest"].format(
+            name=_name(chosen, language), job=_job(chosen, language), day=due
+        )
+    else:
+        line = words["suggest_nobody"].format(day=due)
+    return f"{text}\n{line}"[:MAX_BODY]
+
+
+def status_line(card: Mapping[str, Any], language: str, chat_role: str) -> str:
+    """The card's last line once it is decided: who decided and when, from this chat's side."""
+    words = WORDS[language]
+    decision = card.get("decision")
+    if not isinstance(decision, dict) or decision.get("decision") == "NOT_DECIDED":
+        return words["not_decided"]
+    mine = decision.get("chat_role") == chat_role
+    who = str(decision.get("decided_by_name") or words["office"])
+    clock = _clock(decision.get("decided_at"))
+    if decision.get("decision") == "NOT_NOW":
+        if mine:
+            return words["not_now_you"].format(time=clock)
+        return words["not_now_by"].format(who=who, time=clock)
+    task = decision.get("task") if isinstance(decision.get("task"), dict) else {}
+    task = cast(dict[str, Any], task)
+    values = {
+        "who": who,
+        "time": clock,
+        "number": task.get("number") or "-",
+        "name": _name(task, language),
+        "day": day_text(task.get("due_on"), language),
+    }
+    return words["given_you" if mine else "given_by"].format(**values)
+
+
+def closed_text(body: str, card: Mapping[str, Any], language: str, chat_role: str) -> str:
+    return f"{body}\n\n{status_line(card, language, chat_role)}"[:MAX_BODY]
+
+
+def suggestion_item(
+    offer: Any, item: Mapping[str, Any], *, rank: int | None = None
+) -> dict[str, Any]:
+    """What `app.ai_manager_suggest` saves for one AI suggestion about one needs-attention line."""
+    text = cast(Mapping[str, str], offer.text)
+    task = cast(Mapping[str, str] | None, offer.task)
+    employee = cast(Mapping[str, Any] | None, offer.employee)
+    unit = item.get("unit")
+    return {
+        "key": offer.item,
+        "kind": str(item.get("kind") or "OTHER"),
+        "area": str(item.get("area") or "OTHER"),
+        "rank": int(rank if rank is not None else item.get("rank") or 0),
+        "text_en": text["en"],
+        "text_km": text["km"],
+        "title_en": (task["en"] if task else text["en"])[:TITLE_MAX],
+        "title_km": (task["km"] if task else text["km"])[:TITLE_MAX],
+        "unit": unit if isinstance(unit, str) and unit else None,
+        "employee_id": str(employee["employee_id"]) if employee else None,
+        "due_on": offer.due.isoformat() if offer.due else None,
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class Reader:
+    """Who gets cards in one chat: the account, the app user and the language."""
+
+    chat_role: str
+    account: int | None
+    actor_id: UUID
+    language: str
+
+
+def make_cards(
+    *,
+    store: CardStore,
+    made: Sequence[Mapping[str, Any]],
+    readers: Sequence[tuple[Reader, set[str] | None]],
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> list[dict[str, Any]]:
+    """The card messages for the saved suggestions, for each reader who may see the line (a set
+    of the line keys the reader's rights open; None: every line). The caller saves them after the
+    review message, so they arrive after it."""
+    cards: list[dict[str, Any]] = []
+    for reader, keys in readers:
+        shown = 0
+        for suggestion in made:
+            if shown >= CARDS_MAX:
+                break
+            if keys is not None and suggestion.get("key") not in keys:
+                continue
+            try:
+                found = store.card(int(suggestion["number"]), reader.chat_role, reader.actor_id)
+            except psycopg.Error:
+                log("ai_manager_cards:card_not_read")
+                continue
+            if found.get("found") is not True:
+                continue
+            cards.append(
+                {
+                    "id": card_id(found["suggestion_id"], reader.chat_role),
+                    "kind": "SUGGESTION",
+                    "suggestion_id": str(found["suggestion_id"]),
+                    "chat_role": reader.chat_role,
+                    "telegram_user_id": reader.account,
+                    "language": reader.language,
+                    "body": card_body(found, reader.language),
+                }
+            )
+            shown += 1
+    return cards
+
+
+def save_card(store: CardStore, card: Mapping[str, Any]) -> bool:
+    return store.record_card(
+        str(card["id"]),
+        str(card["suggestion_id"]),
+        str(card["chat_role"]),
+        cast(int | None, card.get("telegram_user_id")),
+        str(card["language"]),
+        str(card["body"]),
+    )
+
+
+class Editor(Protocol):
+    def __call__(
+        self, chat: int, message_id: int, text: str, buttons: list[list[dict[str, str]]]
+    ) -> int:
+        """Edits one sent message (its words and buttons); gives Telegram's HTTP status."""
+        ...
+
+
+@dataclass
+class TapResult:
+    handled: int = 0
+    given: int = 0
+    edited: int = 0
+    notices: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _people_buttons(
+    number: int, people: Sequence[Mapping[str, Any]], language: str
+) -> list[list[dict[str, str]]]:
+    rows: list[list[dict[str, str]]] = []
+    for person in people[:PEOPLE_MAX]:
+        label = f"{_name(person, language)} ({_job(person, language)})"[:60]
+        rows.append([{"text": label, "callback_data": f"am:who:{number}:{person['employee_id']}"}])
+    return rows
+
+
+def _due_buttons(number: int, employee: UUID, language: str) -> list[list[dict[str, str]]]:
+    words = WORDS[language]
+    return [
+        [
+            {"text": words["today"], "callback_data": f"am:due:{number}:{employee}:0"},
+            {"text": words["tomorrow"], "callback_data": f"am:due:{number}:{employee}:1"},
+        ],
+        [{"text": words["pick"], "callback_data": f"am:due:{number}:{employee}:p"}],
+    ]
+
+
+def _day_buttons(
+    number: int, employee: UUID, today: date, language: str
+) -> list[list[dict[str, str]]]:
+    days = [today + timedelta(days=offset) for offset in range(2, DUE_DAYS + 1)]
+    buttons = [
+        {
+            "text": day_text(day, language),
+            "callback_data": f"am:day:{number}:{employee}:{day.strftime('%Y%m%d')}",
+        }
+        for day in days
+    ]
+    return [buttons[index : index + 2] for index in range(0, len(buttons), 2)]
+
+
+def _person_named(people: Sequence[Mapping[str, Any]], employee: UUID, language: str) -> str:
+    for person in people:
+        if str(person.get("employee_id")) == str(employee):
+            return _name(person, language)
+    return "-"
+
+
+def close_card_messages(
+    *,
+    store: CardStore,
+    edit: Editor,
+    card: Mapping[str, Any],
+    log: Callable[[str], None],
+) -> int:
+    """Edits each sent card of a decided suggestion to its final words (both chats)."""
+    edited = 0
+    cards = card.get("cards")
+    for sent in cards if isinstance(cards, list) else ():
+        if not isinstance(sent, dict) or sent.get("closed") or not sent.get("telegram_message_id"):
+            continue
+        account = sent.get("telegram_user_id")
+        if not isinstance(account, int):
+            continue
+        language = str(sent.get("language") or "en")
+        role = str(sent.get("chat_role"))
+        text = closed_text(str(sent.get("body") or ""), card, language, role)
+        edited += _finish(store, edit, str(sent["message_id"]), account, sent, text, log)
+    return edited
+
+
+def _finish(
+    store: CardStore,
+    edit: Editor,
+    message_id: str,
+    account: int,
+    sent: Mapping[str, Any],
+    text: str,
+    log: Callable[[str], None],
+) -> int:
+    try:
+        status = edit(account, int(sent["telegram_message_id"]), text, [])
+    except Exception:
+        status = 0
+    if status == 200:
+        store.card_closed(message_id, "EDITED")
+        return 1
+    if status == 400:
+        # Telegram can no longer edit it (deleted, or already these words): closed as it is.
+        store.card_closed(message_id, "NOT_EDITED")
+        return 0
+    log(f"ai_manager_cards:edit_failed:{status}")
+    return 0
+
+
+def handle_tap(
+    *,
+    tap: CardTap,
+    store: CardStore,
+    edit: Editor,
+    actor_id: UUID,
+    language: str,
+    today: date,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> TapResult:
+    """One card tap: decide, change or ask, then edit the cards. Raises psycopg errors other than
+    a missing right, so the tap is tried again on the next run."""
+    result = TapResult(handled=1)
+    words = WORDS[language]
+
+    def show(text: str, buttons: list[list[dict[str, str]]]) -> None:
+        try:
+            status = edit(tap.chat_id, tap.message_id, text[:MAX_BODY], buttons)
+        except Exception:
+            status = 0
+        if status == 200:
+            result.edited += 1
+        else:
+            log(f"ai_manager_cards:edit_failed:{status}")
+
+    def notice(text: str) -> None:
+        result.notices.append(
+            {
+                "kind": "NOTICE",
+                "chat_role": tap.chat_role,
+                "telegram_user_id": tap.chat_id,
+                "body": text,
+            }
+        )
+
+    try:
+        if tap.action in ("give", "no"):
+            decided = store.decide(
+                tap.number, "GIVEN" if tap.action == "give" else "NOT_NOW", tap.chat_role, actor_id
+            )
+            outcome = str(decided.get("result"))
+            card = cast(dict[str, Any], decided.get("card") or {})
+            if outcome == "NO_PERSON":
+                return _ask_who(tap, store, card, actor_id, language, today, show, result)
+            if outcome == "NOT_FREE":
+                chosen = cast(dict[str, Any], card.get("chosen") or {})
+                show(
+                    card_body(card, language)
+                    + "\n\n"
+                    + words["not_free"].format(name=_name(chosen, language)),
+                    card_buttons(tap.number, language),
+                )
+                return result
+            if outcome == "GIVEN":
+                result.given += 1
+            if outcome == "ALREADY":
+                decision = cast(dict[str, Any], card.get("decision") or {})
+                if decision.get("decided_by") != str(actor_id) or (
+                    decision.get("chat_role") != tap.chat_role
+                ):
+                    notice(
+                        words["already"].format(
+                            who=decision.get("decided_by_name") or words["office"],
+                            time=_clock(decision.get("decided_at")),
+                        )
+                    )
+            if card.get("found"):
+                result.edited += close_card_messages(store=store, edit=edit, card=card, log=log)
+            return result
+        if tap.action == "chg":
+            card = store.card(tap.number, tap.chat_role, actor_id)
+            if card.get("decision"):
+                result.edited += close_card_messages(store=store, edit=edit, card=card, log=log)
+                return result
+            return _ask_who(tap, store, card, actor_id, language, today, show, result)
+        assert tap.employee_id is not None
+        if tap.action == "who" or (tap.action == "due" and tap.choice == "p"):
+            card = store.card(tap.number, tap.chat_role, actor_id)
+            if card.get("decision"):
+                result.edited += close_card_messages(store=store, edit=edit, card=card, log=log)
+                return result
+            name = _person_named(store.people(actor_id, today), tap.employee_id, language)
+            if tap.action == "who":
+                show(
+                    card_body(card, language) + "\n\n" + words["due_when"].format(name=name),
+                    _due_buttons(tap.number, tap.employee_id, language),
+                )
+            else:
+                show(
+                    card_body(card, language) + "\n\n" + words["pick_day"].format(name=name),
+                    _day_buttons(tap.number, tap.employee_id, today, language),
+                )
+            return result
+        due = tap.day if tap.action == "day" else today + timedelta(days=int(tap.choice == "1"))
+        if due is None or not today <= due <= today + timedelta(days=DUE_DAYS):
+            due = today
+        changed = store.change(tap.number, tap.chat_role, tap.employee_id, due, actor_id)
+        outcome = str(changed.get("result"))
+        card = cast(dict[str, Any], changed.get("card") or {})
+        if outcome in ("DECIDED", "CLOSED") and card.get("found"):
+            if outcome == "CLOSED":
+                # The card's time is over: closing it decides "Not decided" first.
+                store.closing_cards(actor_id)
+                card = store.card(tap.number, tap.chat_role, actor_id)
+            result.edited += close_card_messages(store=store, edit=edit, card=card, log=log)
+            return result
+        if outcome == "NOT_FREE":
+            name = _person_named(store.people(actor_id, due), tap.employee_id, language)
+            show(
+                card_body(card, language) + "\n\n" + words["not_free"].format(name=name),
+                card_buttons(tap.number, language),
+            )
+            return result
+        if outcome == "CHANGED":
+            show(card_body(card, language), card_buttons(tap.number, language))
+        return result
+    except psycopg.Error as error:
+        if error.sqlstate != "42501":
+            raise
+        notice(words["no_right"])
+        return result
+
+
+def _ask_who(
+    tap: CardTap,
+    store: CardStore,
+    card: Mapping[str, Any],
+    actor_id: UUID,
+    language: str,
+    today: date,
+    show: Callable[[str, list[list[dict[str, str]]]], None],
+    result: TapResult,
+) -> TapResult:
+    words = WORDS[language]
+    people = store.people(actor_id, today)
+    if not people:
+        show(
+            card_body(card, language) + "\n\n" + words["nobody_free"],
+            card_buttons(tap.number, language),
+        )
+        return result
+    show(
+        card_body(card, language) + "\n\n" + words["who"],
+        _people_buttons(tap.number, people, language),
+    )
+    return result
+
+
+def close_cards(
+    *,
+    store: CardStore,
+    edit: Editor,
+    actor_id: UUID,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> int:
+    """Closes the cards nobody tapped by the end of the next day, and edits every sent card whose
+    suggestion is decided but whose words were not changed yet (each run, 20 at a time)."""
+    edited = 0
+    for row in store.closing_cards(actor_id):
+        account = row.get("telegram_user_id")
+        if not isinstance(account, int) or not row.get("telegram_message_id"):
+            store.card_closed(str(row["message_id"]), "NOT_EDITED")
+            continue
+        language = str(row.get("language") or "en")
+        role = str(row.get("chat_role") or OWNER_ROLE)
+        text = closed_text(str(row.get("body") or ""), row, language, role)
+        edited += _finish(store, edit, str(row["message_id"]), account, row, text, log)
+    return edited

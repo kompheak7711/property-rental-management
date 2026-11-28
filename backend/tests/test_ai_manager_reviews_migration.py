@@ -135,7 +135,7 @@ def _entry(connection: Db, owner: UUID, prop: UUID, employee: UUID, day: date, *
 
 def test_ai_manager_reviews_migration_follows_473_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == [REVISION]
+    assert scripts.get_heads() == ["20270920_475"]  # step 3 (DL-289) follows 474
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270916_473"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

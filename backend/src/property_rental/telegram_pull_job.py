@@ -42,6 +42,7 @@ from property_rental import (
     accountant_ai_read,
     ai_manager_answer,
     ai_manager_bot,
+    ai_manager_cards,
     ai_manager_report,
     ai_manager_review,
     front_desk_ai_answer,
@@ -595,6 +596,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
         if "MANAGER" in bots.bot_token_files:
+            answerer = manager_answerer(
+                bots,
+                database_url,
+                args.property_id,
+                args.actor_id,
+                config.status_directory,
+            )
             run_manager(
                 client=client,
                 key=key,
@@ -602,13 +610,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     database_url, args.property_id
                 ),
                 status_directory=config.status_directory,
-                answer=manager_answerer(
-                    bots,
-                    database_url,
-                    args.property_id,
-                    args.actor_id,
-                    config.status_directory,
-                ),
+                answer=answerer,
+                tap=answerer.tap,
             )
         # The Accountant AI reads the bills waiting on Expense forms (DL-281), on every run.
         run_bill_readings(
@@ -653,6 +656,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         store.staff_daily_summary()
         if service_actor is not None:
             remove_old_card_photos(store, hr_files)
+            # The 09:00 reminder of the staff tasks due today (DL-289), even with the AI
+            # Manager off.
+            store.staff_task_reminders()
         push_form_data(client=client, store=store, status_directory=config.status_directory)
         push_offline(
             client=client,
@@ -878,6 +884,7 @@ def run_manager(
     status_directory: Path,
     answer: Callable[[ai_manager_answer.AiManagerAnswerStore], None] | None = None,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
+    tap: ai_manager_bot.TapHandler | None = None,
 ) -> ai_manager_bot.CollectResult | None:
     """Collect the AI Manager bot's items, send the relay the Owner's and the Manager's accounts,
     then answer the questions and send the answers (DL-265, DL-288). A failure here is logged
@@ -886,7 +893,7 @@ def run_manager(
         ai_manager_bot.push_owner(
             client=client, store=store, status_directory=status_directory, log=log
         )
-        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log)
+        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log, tap=tap)
         if answer is not None:
             answer(cast(ai_manager_answer.AiManagerAnswerStore, store))
     except RelayError as error:
@@ -898,34 +905,111 @@ def run_manager(
     if result.received:
         log(
             f"ai_manager_bot:received={result.received},questions={len(result.questions)},"
-            f"blocked={result.blocked},skipped={result.skipped},refused={result.refused}"
+            f"blocked={result.blocked},skipped={result.skipped},refused={result.refused},"
+            f"taps={result.taps}"
         )
     return result
 
 
-def manager_answerer(
-    bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
-) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
+class ManagerAnswerer:
     """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265) and
     the Manager's as the Manager's app user (DL-288), makes the morning report and the warnings
-    (DL-266) with the 07:30 and 18:00 reviews (DL-289), and sends the app's messages with the AI
-    Manager bot."""
-    from property_rental.telegram_send_job import _post_json, load_bot_tokens
+    (DL-266) with the 07:30 and 18:00 reviews and their suggestion cards (DL-289), reads the
+    card taps, and sends and edits the app's messages with the AI Manager bot."""
 
-    token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
-    client = ai_manager_answer.claude_client(
-        ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
-    )
-    tools = PostgresAiManagerTools(database_url)
+    def __init__(
+        self,
+        bots: Any,
+        database_url: str,
+        property_id: UUID,
+        actor_id: UUID,
+        status_directory: Path,
+    ) -> None:
+        from property_rental.telegram_send_job import load_bot_tokens
 
-    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        self._bots = bots
+        self._database_url = database_url
+        self._property = property_id
+        self._actor = actor_id
+        self._status = status_directory
+        self._token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
+        self._client = ai_manager_answer.claude_client(
+            ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+        )
+        self._tools = PostgresAiManagerTools(database_url)
+        self._cards = ai_manager_cards.PostgresCardStore(database_url, property_id)
+        self._answers = ai_manager_answer.PostgresAiManagerAnswerStore(database_url, property_id)
+
+    def _post(self, method: str, body: dict[str, object]) -> tuple[int, bytes]:
+        from property_rental.telegram_send_job import _post_json
+
+        return _post_json(f"https://{self._bots.api_host}/bot{self._token}/{method}", body)
+
+    def send(self, chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
         body: dict[str, object] = {"chat_id": chat, "text": text}
         if buttons:
-            # DL-288: the hello to the Manager carries the language buttons.
+            # DL-288: the hello to the Manager carries the language buttons; DL-289: a card
+            # carries Give task, Change and Not now.
             body["reply_markup"] = {"inline_keyboard": buttons[0]}
-        return _post_json(f"https://{bots.api_host}/bot{token}/sendMessage", body)
+        return self._post("sendMessage", body)
 
-    def answer(store: ai_manager_answer.AiManagerAnswerStore) -> None:
+    def edit(
+        self, chat: int, message_id: int, text: str, buttons: list[list[dict[str, str]]]
+    ) -> int:
+        """Edits a card (DL-289); no buttons removes them."""
+        status, _ = self._post(
+            "editMessageText",
+            {
+                "chat_id": chat,
+                "message_id": message_id,
+                "text": text,
+                "reply_markup": {"inline_keyboard": buttons},
+            },
+        )
+        return status
+
+    def tap(self, plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        """A card tap (DL-289): False when the item is not one. The Owner decides as the bot jobs'
+        app account, the Manager as the Manager's app user, each in their own language."""
+        found = ai_manager_cards.parse_tap(plain, owner, manager)
+        if found is None:
+            return False
+        if self._token is None:
+            print("ai_manager_cards:no_bot_token", flush=True)
+            return False
+        settings = self._answers.settings()
+        if found.chat_role == ai_manager_bot.MANAGER_ROLE:
+            manager_actor = settings.get("manager_actor_id")
+            if not manager_actor:
+                return True
+            actor = UUID(str(manager_actor))
+            picked = settings.get("manager_language")
+            language = picked if picked in ("km", "en") else "km"
+        else:
+            actor, language = self._actor, "en"
+        result = ai_manager_cards.handle_tap(
+            tap=found,
+            store=self._cards,
+            edit=self.edit,
+            actor_id=actor,
+            language=str(language),
+            today=utc_now().astimezone(ai_manager_cards.ZONE).date(),
+        )
+        # The notice's id comes from Telegram's id of the tap, so a tap tried again saves it once.
+        callback = plain["payload"]["callback_query"]
+        for number, notice in enumerate(result.notices):
+            self._answers.record(
+                notice | {"id": ai_manager_cards.card_id("notice", callback.get("id"), number)}
+            )
+        return True
+
+    def __call__(self, store: ai_manager_answer.AiManagerAnswerStore) -> None:
+        self.answer(store)
+
+    def answer(self, store: ai_manager_answer.AiManagerAnswerStore) -> None:
+        client, tools, token = self._client, self._tools, self._token
+        actor_id, property_id, status_directory = self._actor, self._property, self._status
+        database_url = self._database_url
         now = utc_now()
         answered = ai_manager_answer.answer_questions(
             store=store,
@@ -946,11 +1030,17 @@ def manager_answerer(
             status_directory=status_directory,
             reviews=ai_manager_review.PostgresReviewSource(database_url),
             client=client,
+            cards=self._cards,
         )
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)
             return
-        sent = ai_manager_answer.deliver(store=store, send=send, now=now)
+        sent = ai_manager_answer.deliver(store=store, send=self.send, now=now)
+        # DL-289: the cards of a decided suggestion, and those nobody tapped in time, are edited.
+        try:
+            ai_manager_cards.close_cards(store=self._cards, edit=self.edit, actor_id=actor_id)
+        except psycopg.Error:
+            print("ai_manager_cards:close_failed:database", flush=True)
         made = int(reports.morning_report) + int(reports.day_review) + reports.warnings
         if (
             answered.answered
@@ -968,7 +1058,11 @@ def manager_answerer(
                 flush=True,
             )
 
-    return answer
+
+def manager_answerer(
+    bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
+) -> ManagerAnswerer:
+    return ManagerAnswerer(bots, database_url, property_id, actor_id, status_directory)
 
 
 def _cambodia_time(iso: str) -> str:

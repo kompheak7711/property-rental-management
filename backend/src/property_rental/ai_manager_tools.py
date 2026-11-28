@@ -15,6 +15,10 @@ AI Manager upgrade step 2 (DL-289): four more questions read the review facts of
 `20270918_474` (the team's work of a day and what needs attention now, by the app's fixed rules):
 needs_attention, staff_work, repairs and ai_staff_work. Each gives only the areas the reader's
 rights open in the app.
+
+AI Manager upgrade step 3 (DL-289): the staff tasks given from the suggestion cards (migration
+`20270920_475`) are one more area of the facts (TASKS: late tasks and Cannot do notes), and the
+"staff_tasks" question lists them.
 """
 
 from __future__ import annotations
@@ -184,6 +188,12 @@ TOOLS: Final[tuple[AiManagerTool, ...]] = (
         "check, and the AI staff lines that need attention now.",
         _schema({"date": _DAY}),
     ),
+    AiManagerTool(
+        "staff_tasks",
+        "Staff tasks given from the AI Manager's cards: open, late, done and cannot do (with "
+        "the note), with the task number, the employee, the due day and who gave it.",
+        _schema({}),
+    ),
 )
 TOOL_NAMES: Final = tuple(tool.name for tool in TOOLS)
 # AI Manager upgrade (DL-288): the app right each question needs when the Manager asks; the same
@@ -202,6 +212,7 @@ TOOL_RIGHTS: Final[dict[str, str]] = {
     "staff_work": "hr.employees.read",
     "repairs": "problem_reports.read",
     "ai_staff_work": AI_OFFICE_CAPABILITY,
+    "staff_tasks": AI_OFFICE_CAPABILITY,
 }
 # AI Manager upgrade step 2 (DL-289): the app right that opens each area of the review facts.
 # A review or an answer leaves out every area the reader's rights do not open.
@@ -214,8 +225,40 @@ AREA_RIGHTS: Final[dict[str, str]] = {
     "AI_STAFF": "telegram.contact",
     "METERS": "utility.read",
     "BOOKS": ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY,
+    "TASKS": AI_OFFICE_CAPABILITY,
 }
 FACTS_READ: Final = "SELECT app.ai_manager_review_facts(%s, %s, %s::uuid[], %s, %s)"
+TASK_FACTS_READ: Final = "SELECT app.ai_manager_task_facts(%s, %s, %s::uuid[], %s, %s)"
+STAFF_TASKS_READ: Final = "SELECT app.ai_manager_staff_tasks(%s, %s, %s::uuid[], %s)"
+
+
+def with_tasks(facts: Mapping[str, Any], tasks: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The review facts with the staff tasks' area added (DL-289), most urgent first again."""
+    if not tasks:
+        return dict(facts)
+    team = facts.get("team")
+    items = facts.get("items")
+    task_team = tasks.get("team")
+    task_items = tasks.get("items")
+    merged = [
+        item
+        for item in [
+            *(items if isinstance(items, list) else ()),
+            *(task_items if isinstance(task_items, list) else ()),
+        ]
+        if isinstance(item, dict)
+    ]
+    merged.sort(
+        key=lambda item: (int(item.get("rank") or 0), str(item.get("since")), str(item.get("key")))
+    )
+    return {
+        **facts,
+        "team": {
+            **(team if isinstance(team, dict) else {}),
+            **(task_team if isinstance(task_team, dict) else {}),
+        },
+        "items": merged,
+    }
 
 
 def usd(cents: int | None) -> str | None:
@@ -710,19 +753,21 @@ def visible_facts(facts: Mapping[str, Any], rights: frozenset[str]) -> dict[str,
 
 
 def _facts(context: _Context, day: date, areas: tuple[str, ...]) -> dict[str, object]:
-    row = context.connection.execute(
-        FACTS_READ,
-        (context.actor_id, context.property_id, [context.property_id], context.now, day),
-    ).fetchone()
+    values = (context.actor_id, context.property_id, [context.property_id], context.now, day)
+    row = context.connection.execute(FACTS_READ, values).fetchone()
+    tasks = context.connection.execute(TASK_FACTS_READ, values).fetchone()
     if row is None or not isinstance(row[0], dict):
         raise AiManagerToolUnavailableError("Review facts answer is invalid")
+    found = with_tasks(
+        row[0], tasks[0] if tasks is not None and isinstance(tasks[0], dict) else None
+    )
     held = context.connection.execute(
         "SELECT coalesce(array_agg(DISTINCT held.capability_id), '{}') "
         "FROM app.actor_capability_grants(%s) AS held WHERE held.property_id = %s",
         (context.actor_id, context.property_id),
     ).fetchone()
     names = held[0] if held is not None and isinstance(held[0], list) else []
-    facts = visible_facts(row[0], frozenset(str(name) for name in names))
+    facts = visible_facts(found, frozenset(str(name) for name in names))
     team = cast(dict[str, Any], facts["team"])
     rows = [shown_item(item) for item in facts["items"] if item.get("area") in areas]
     return {
@@ -761,6 +806,18 @@ def _ai_staff_work(context: _Context, arguments: Mapping[str, object]) -> dict[s
     return _facts(context, day, ("AI_STAFF", "BOOKS"))
 
 
+def _staff_tasks(context: _Context, arguments: Mapping[str, object]) -> dict[str, object]:
+    _check_keys(arguments, ())
+    row = context.connection.execute(
+        STAFF_TASKS_READ,
+        (context.actor_id, context.property_id, [context.property_id], context.now),
+    ).fetchone()
+    rows = row[0] if row is not None and isinstance(row[0], list) else None
+    if rows is None:
+        raise AiManagerToolUnavailableError("Staff tasks answer is invalid")
+    return {"count": len(rows), "rows": rows[:MAX_ROWS]}
+
+
 _HANDLERS: Final[Mapping[str, Callable[[_Context, Mapping[str, object]], dict[str, object]]]] = {
     "unpaid_rent": _unpaid_rent,
     "free_units": _free_units,
@@ -774,6 +831,7 @@ _HANDLERS: Final[Mapping[str, Callable[[_Context, Mapping[str, object]], dict[st
     "staff_work": _staff_work,
     "repairs": _repairs,
     "ai_staff_work": _ai_staff_work,
+    "staff_tasks": _staff_tasks,
 }
 assert tuple(_HANDLERS) == TOOL_NAMES
 

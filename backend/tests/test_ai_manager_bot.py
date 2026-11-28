@@ -312,3 +312,40 @@ def test_the_owners_account_is_never_the_managers_and_a_manager_needs_the_bot_on
     off = settings | {"enabled": False, "manager_telegram_user_id": MANAGER}
     assert ai_manager_bot.manager_account(off) is None
     assert ai_manager_bot.access_list(off) == []
+
+
+def test_a_card_tap_goes_to_the_card_handler_and_a_failed_one_stays_in_the_relay(
+    office_key: rsa.RSAPrivateKey,
+) -> None:
+    """DL-289: a tap on a suggestion card is handled before the item is confirmed; a database
+    failure leaves it in the relay for the next run."""
+    relay = FakeRelay(office_key)
+    store = FakeStore()
+    store.values |= {"manager_actor_id": MANAGER_ACTOR, "manager_telegram_user_id": MANAGER}
+    seen: list[tuple[str, int | None, int | None]] = []
+    failing = {"am:give:13"}
+
+    def handler(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        data = plain["payload"].get("callback_query", {}).get("data")
+        if data in failing:
+            raise psycopg.OperationalError("down")
+        if not isinstance(data, str) or not data.startswith("am:give:"):
+            return False
+        seen.append((data, owner, manager))
+        return True
+
+    tapped = relay.add(OWNER, None, tap="am:give:12")
+    failed = relay.add(MANAGER, None, tap="am:give:13")
+    asked = relay.add(OWNER, "Who has not paid?")
+    result = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, tap=handler
+    )
+    assert seen == [("am:give:12", OWNER, MANAGER)]
+    assert result.taps == 1 and result.refused == 1
+    assert list(relay.items) == [failed]
+    assert tapped not in store.saved and store.saved[asked]["kind"] == "QUESTION"
+    failing.clear()
+    again = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, tap=handler
+    )
+    assert again.taps == 1 and relay.items == {}

@@ -34,6 +34,10 @@ which moves the report to Checked. Who pays is decided by the Manager in the app
 The forms reach the office through the relay and the pull job, so the answer comes in the chat
 within 150 seconds (DL-219: the relay says "received" at once).
 
+AI Manager upgrade step 3 (DL-289): a task given from the AI Manager's suggestion card comes
+with Done and Cannot do ("tk:" taps, like the Housekeeping "hk:" taps). Cannot do asks "Why?"
+with Telegram's reply box; the reply is the note, matched to the task by the message it answers.
+
 DL-213 (owner 11 Nov 2026): while the office app is closed, the relay answers the chat (hello,
 share your phone, waiting for approval) and says a form was received; an urgent problem goes from
 the relay to the caretaker on shift and the Owner and Managers at once. When the office is back
@@ -59,6 +63,10 @@ MAX_NAME: Final = 120
 MAX_REASON_TEXT: Final = 300
 MAX_QR: Final = 200
 MAX_TAP: Final = 64  # Telegram's callback data limit
+HOUSEKEEPING_TAP: Final = "hk:"
+WORK_TAP: Final = "tk:"
+TAPS: Final = (HOUSEKEEPING_TAP, WORK_TAP)
+MAX_NOTE: Final = 1000  # the database keeps the first 300 characters of a Cannot do note
 CARD_REASONS: Final = frozenset({"NO_PHONE", "PHONE_BROKEN", "PHONE_LOST", "PHONE_STOLEN", "OTHER"})
 LOCATION_STATES: Final = frozenset({"OK", "NOT_FOUND", "OFF"})
 PHOTO_TYPES: Final = {"image/jpeg": "jpg", "image/png": "png"}
@@ -91,18 +99,33 @@ def _message(plain: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _task_tap(plain: dict[str, Any]) -> str | None:
-    """The data of a tap on a Housekeeping task button in a private chat ("hk:..."), or None."""
+    """The data of a tap on a task button in a private chat, or None: a Housekeeping task
+    ("hk:...") or a task given from the AI Manager's card ("tk:...", DL-289)."""
     payload = plain.get("payload")
     callback = payload.get("callback_query") if isinstance(payload, dict) else None
     if not isinstance(callback, dict):
         return None
     data = callback.get("data")
     chat = (callback.get("message") or {}).get("chat")
-    if not isinstance(data, str) or not data.startswith("hk:") or len(data) > MAX_TAP:
+    if not isinstance(data, str) or not data.startswith(TAPS) or len(data) > MAX_TAP:
         return None
     if not isinstance(chat, dict) or chat.get("type") != "private":
         return None
     return data
+
+
+def _reply_to_bot(message: dict[str, Any]) -> int | None:
+    """The bot message this one replies to (Telegram's reply box), or None (DL-289)."""
+    replied = message.get("reply_to_message")
+    if not isinstance(replied, dict):
+        return None
+    sender = replied.get("from")
+    if not isinstance(sender, dict) or sender.get("is_bot") is not True:
+        return None
+    number = replied.get("message_id")
+    return (
+        number if isinstance(number, int) and not isinstance(number, bool) and number > 0 else None
+    )
 
 
 def _say(code: str, keyboard: str | None = None, **details: object) -> dict[str, Any]:
@@ -141,10 +164,14 @@ def handle_staff_update(
     if tap is not None:
         # DL-236 (owner 14 Nov 2026): a cleaner taps Cleaned, Not cleaned or a reason on a
         # Housekeeping task; the database finishes the task and answers in the chat once.
+        # DL-289: Done or Cannot do under a task given from the AI Manager's card works the same.
         inbound = saved.get("inbound_id")
         if isinstance(inbound, str) and isinstance(user, int) and isinstance(chat, int):
             try:
-                store.staff_task_tap(inbound, user, chat, tap)
+                if tap.startswith(WORK_TAP):
+                    store.staff_work_tap(inbound, user, chat, tap)
+                else:
+                    store.staff_task_tap(inbound, user, chat, tap)
             except StaffBotUnavailable:
                 store.bot_reply(BOT, user, chat, None, None, LANGUAGE, [_say("staff.not_ready")])
         return
@@ -154,6 +181,19 @@ def handle_staff_update(
     text = message.get("text")
     if isinstance(text, str) and text.strip().lower() in {"ping", "/ping"}:
         return  # the shared base answers the test message
+    replied = _reply_to_bot(message)
+    inbound = saved.get("inbound_id")
+    if replied is not None and isinstance(inbound, str):
+        # DL-289: the answer to "Why?" (Cannot do) in the reply box is the task's note. A reply
+        # to any other bot message is read as before.
+        try:
+            noted = store.staff_work_note(
+                inbound, user, chat, replied, text[:MAX_NOTE] if isinstance(text, str) else ""
+            )
+        except StaffBotUnavailable:
+            noted = {"result": "NOT_A_NOTE"}
+        if noted.get("result") != "NOT_A_NOTE":
+            return
 
     def reply(*messages: dict[str, Any]) -> None:
         store.bot_reply(

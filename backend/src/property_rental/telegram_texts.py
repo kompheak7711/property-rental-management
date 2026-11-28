@@ -1299,6 +1299,37 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": "⚠️ បានកត់ត្រា៖ បន្ទប់ {unit} មានបញ្ហា។ ផ្នែកទទួលភ្ញៀវនឹងមកមើល។ អរគុណ!",
         "en": "⚠️ បានកត់ត្រា៖ បន្ទប់ {unit} មានបញ្ហា។ ផ្នែកទទួលភ្ញៀវនឹងមកមើល។ អរគុណ!",
     },
+    # AI Manager upgrade step 3 (DL-289): a task given from the AI Manager's suggestion card, with
+    # Done and Cannot do; Cannot do asks "Why?" with Telegram's reply box. Staff read Khmer only;
+    # the Khmer waits for the native-speaker check.
+    "staff.work_new": {
+        "km": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+        "en": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+    },
+    "staff.work_reminder": {
+        "km": "⏰ រំលឹក៖ ការងារ {number} ដល់ថ្ងៃកំណត់ថ្ងៃនេះ។\n{title}",
+        "en": "⏰ រំលឹក៖ ការងារ {number} ដល់ថ្ងៃកំណត់ថ្ងៃនេះ។\n{title}",
+    },
+    "staff.work_done": {
+        "km": "✅ បានកត់ត្រា៖ ការងារ {number} រួចរាល់។ អរគុណ!",
+        "en": "✅ បានកត់ត្រា៖ ការងារ {number} រួចរាល់។ អរគុណ!",
+    },
+    "staff.work_why": {
+        "km": "ការងារ {number}៖ ហេតុអ្វីមិនអាចធ្វើបាន? សូមសរសេរខ្លីៗ ជាការឆ្លើយតបនៅទីនេះ។",
+        "en": "ការងារ {number}៖ ហេតុអ្វីមិនអាចធ្វើបាន? សូមសរសេរខ្លីៗ ជាការឆ្លើយតបនៅទីនេះ។",
+    },
+    "staff.work_noted": {
+        "km": "✅ បានកត់ត្រា៖ ការងារ {number} មិនអាចធ្វើបាន។ យើងបានប្រាប់អ្នកដែលផ្ដល់ការងារ។",
+        "en": "✅ បានកត់ត្រា៖ ការងារ {number} មិនអាចធ្វើបាន។ យើងបានប្រាប់អ្នកដែលផ្ដល់ការងារ។",
+    },
+    "staff.work_closed": {
+        "km": "ការងារ {number} នេះបានបញ្ចប់រួចហើយ។",
+        "en": "ការងារ {number} នេះបានបញ្ចប់រួចហើយ។",
+    },
+    "staff.work_not_yours": {
+        "km": "ការងារនេះមិនមែនសម្រាប់អ្នកទេ។ សូមសួរការិយាល័យ។",
+        "en": "ការងារនេះមិនមែនសម្រាប់អ្នកទេ។ សូមសួរការិយាល័យ។",
+    },
     # Report states as the tenant sees them (the app's words, Building > Problem reports).
     "status.RECEIVED": {"km": "បានទទួល", "en": "Received"},
     "status.PLANNED": {"km": "បានរៀបចំការមកពិនិត្យ", "en": "Visit planned"},
@@ -1604,6 +1635,8 @@ APP_KEYBOARDS: Final[dict[str, tuple[str, list[list[tuple[str, str]]]]]] = {
     "staff.open": ("staff", [[("button.reports", "home")]]),
 }
 REMOVE_KEYBOARD: Final = "remove"
+# DL-289: Telegram's reply box, so the answer names the message it answers ("Why?").
+FORCE_REPLY_KEYBOARD: Final = "force_reply"
 # Tenant helper step 5 (DL-272): buttons made from the message's details.
 HELPER_PAY_KEYBOARD: Final = "tenant.helper_pay"
 HELPER_DRAFT_KEYBOARD: Final = "tenant.helper_draft"
@@ -1650,6 +1683,8 @@ def keyboard_markup(
         return None
     if code == REMOVE_KEYBOARD:
         return {"remove_keyboard": True}
+    if code == FORCE_REPLY_KEYBOARD:
+        return {"force_reply": True}
     if code in CHOICE_KEYBOARDS:
         field, fixed_rows = CHOICE_KEYBOARDS[code]
         choices = (details or {}).get(field)

@@ -53,7 +53,9 @@ export type AiMessageKind =
   | "LIMIT"
   | "NOTICE"
   | "HELLO"
-  | "DAY_REVIEW";
+  | "DAY_REVIEW"
+  | "SUGGESTION"
+  | "TASK_NOTE";
 
 export interface AiMessage {
   id: string;
@@ -129,8 +131,10 @@ const KINDS: readonly AiMessageKind[] = [
   "LIMIT",
   "NOTICE",
   "HELLO",
-  // DL-289: the 18:00 day review.
+  // DL-289: the 18:00 day review, the suggestion cards and the Cannot do notes of staff tasks.
   "DAY_REVIEW",
+  "SUGGESTION",
+  "TASK_NOTE",
 ];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 

@@ -46,6 +46,7 @@ from property_rental.ai_manager_bot import (
     manager_account,
     owner_account,
 )
+from property_rental.ai_manager_cards import card_buttons
 from property_rental.ai_manager_tools import (
     TOOL_RIGHTS,
     TOOLS,
@@ -625,7 +626,7 @@ def deliver(
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> AnswerResult:
     """Send the app's messages that are not sent yet (5 tries each, 24 hours), each to its own
-    chat: the Owner's or the Manager's (DL-288)."""
+    chat: the Owner's or the Manager's (DL-288). A suggestion card carries its buttons (DL-289)."""
     result = AnswerResult()
     waiting = store.undelivered(now - SEND_WINDOW)
     if not waiting:
@@ -641,6 +642,13 @@ def deliver(
             if message.get("telegram_user_id") != chat:
                 continue  # a hello to an earlier Manager account is never sent to the new one
             buttons = (LANGUAGE_BUTTONS,)
+        if message.get("kind") == "SUGGESTION":
+            # DL-289: a suggestion card with Give task, Change and Not now, only to the account
+            # it was made for.
+            number = message.get("suggestion_number")
+            if message.get("telegram_user_id") != chat or not isinstance(number, int):
+                continue
+            buttons = (card_buttons(number, str(message.get("language") or "en")),)
         text = str(message.get("body", ""))
         if len(text) > TELEGRAM_TEXT_MAX:
             text = text[: TELEGRAM_TEXT_MAX - 1].rstrip() + "…"

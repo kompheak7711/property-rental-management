@@ -73618,7 +73618,7 @@
       "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
     },
     {
-      "test_id": "test_there_are_twelve_fixed_questions_with_closed_inputs",
+      "test_id": "test_there_are_thirteen_fixed_questions_with_closed_inputs",
       "upstream_ids": [
         "DL-262",
         "DL-289",
@@ -73627,7 +73627,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_ai_manager_tools_migration.py",
       "status": "implemented",
-      "notes": "The AI Manager has exactly 12 fixed questions (8 first, 4 from the upgrade step 2), each with closed inputs; money is exact USD text from cents."
+      "notes": "The AI Manager has exactly 13 fixed questions (8 first, 4 from the upgrade step 2, staff tasks from step 3), each with closed inputs; money is exact USD text from cents."
     },
     {
       "test_id": "test_rent_free_units_and_leases_of_one_building",
@@ -78009,6 +78009,244 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "The AI Manager history reads the 18:00 day review from the app and shows it, in Khmer too, as sent by the app."
+    },
+    {
+      "test_id": "test_tasks_migration_follows_474_and_is_forward_only",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270920_475 follows 474, is the single head and cannot be undone; the app login may read the 7 tables but not write them; the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_suggestions_skip_a_waiting_card_an_open_task_and_not_now_for_three_days",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A suggestion is numbered per Property and due today when urgent, else tomorrow; the same line is held back while its card waits and for 3 days after Not now unless more urgent; at most 10, a due day within 7 days, an employee of this Property and the AI office right."
+    },
+    {
+      "test_id": "test_give_task_the_first_tap_wins_and_the_task_goes_to_the_staff_bot_in_khmer",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Give task makes T-0001 and queues it in the Staff bot in Khmer with Done and Cannot do; the first tap wins and the other chat's card is not sent any more; nobody chosen or a person not working gives no task; Give tasks right needed."
+    },
+    {
+      "test_id": "test_change_picks_another_free_person_or_day_in_one_chat",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Change picks another employee who works that day or another due day within 7 days, in one chat only; Give task from that chat uses it; a decided card cannot change."
+    },
+    {
+      "test_id": "test_a_card_nobody_taps_closes_and_a_decided_card_is_edited_once",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A card nobody taps closes at the end of the next day as Not decided; only sent cards are given to edit, and each edit is recorded once."
+    },
+    {
+      "test_id": "test_done_cannot_do_and_the_why_note_go_to_the_person_who_gave_the_task",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Done and Cannot do under a task: only the employee's own task, once; Cannot do asks Why? with the reply box; the reply to that message is the note, sent at once to the Owner in English or the Manager in Khmer; only the bot service records taps."
+    },
+    {
+      "test_id": "test_a_task_open_on_its_due_day_gets_one_reminder_from_nine",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A task given before its due day and still open gets one Staff bot reminder on the due day, from 09:00 to 22:00."
+    },
+    {
+      "test_id": "test_task_facts_and_the_tasks_list_for_the_reviews_and_the_ai",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "The reviews' TASKS area and the late task line, and the AI's list of staff tasks with their status; the day within a year and the reader's Property."
+    },
+    {
+      "test_id": "test_a_card_tap_comes_only_from_the_owners_or_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A card tap is read only from the Owner's or the Manager's own chat, with a known button and a real day."
+    },
+    {
+      "test_id": "test_the_card_words_and_who_decided_in_both_languages",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The card says the suggested person and due day, and once decided who decided and when, from each chat's side, in English and Khmer."
+    },
+    {
+      "test_id": "test_give_task_edits_both_chats_cards_and_a_later_tap_hears_who_decided",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Give task edits both chats' cards to their final words with no buttons; a later tap hears who decided; a card Telegram cannot edit is closed as it is."
+    },
+    {
+      "test_id": "test_change_asks_who_then_due_when_and_shows_give_task_again",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Change asks Who? (up to 6 people who work today) then Due when? (Today, Tomorrow, Pick a day up to 7 days) and shows Give task again; nobody working today says so."
+    },
+    {
+      "test_id": "test_a_tap_without_the_give_tasks_right_gets_a_notice_and_other_errors_try_again",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A tap without the Give tasks right gets a notice; a database failure is raised so the tap is tried again."
+    },
+    {
+      "test_id": "test_up_to_five_cards_per_chat_and_the_managers_only_for_lines_it_may_see",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Up to 5 cards per chat; the Manager's cards only for the lines the Manager's rights open, in the Manager's language."
+    },
+    {
+      "test_id": "test_cards_nobody_tapped_close_and_unsent_ones_are_just_marked",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Cards nobody tapped are edited to Not decided; an unsent card is only marked; a failed edit is tried again."
+    },
+    {
+      "test_id": "test_a_suggestion_card_is_sent_with_its_buttons_only_to_its_own_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A suggestion card is sent with Give task, Change and Not now only to the account it was made for; a Cannot do note goes to its chat."
+    },
+    {
+      "test_id": "test_the_review_cards_follow_the_review_in_each_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "After the review the suggestions are saved and their cards follow in each chat (the review says how many); without the Give tasks right the suggestions stay text."
+    },
+    {
+      "test_id": "test_an_urgent_repair_nobody_took_comes_with_a_give_task_card",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "An urgent repair nobody took comes with a Give task card for a technician who works today, to the Owner and the Manager, once."
+    },
+    {
+      "test_id": "test_the_pull_job_decides_a_card_as_the_owner_or_as_the_managers_app_user",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The pull job decides a card tap as the bot jobs' app account for the Owner and as the Manager's app user for the Manager, and saves a notice once per tap."
+    },
+    {
+      "test_id": "test_done_or_cannot_do_under_a_staff_task_goes_to_the_database",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "Done or Cannot do under a staff task (tk:) goes to the database like a Housekeeping tap; not in a group."
+    },
+    {
+      "test_id": "test_the_reply_to_why_is_the_cannot_do_note_and_other_replies_read_as_before",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "The reply to Why? is offered to the database as the Cannot do note; other replies are read as before; the note is cut to 1000 characters."
+    },
+    {
+      "test_id": "test_a_card_tap_goes_to_the_card_handler_and_a_failed_one_stays_in_the_relay",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "A card tap goes to the card handler before the item is confirmed; a database failure leaves it in the relay for the next run."
+    },
+    {
+      "test_id": "TEST-FE-2508",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history reads the suggestion cards and the Cannot do notes from the app and shows them as sent by the app."
     }
   ]
 }

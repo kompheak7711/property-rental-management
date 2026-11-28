@@ -139,6 +139,14 @@ class TelegramStore(Protocol):
         self, inbound_id: str, user: int, chat: int, data: str
     ) -> dict[str, Any]: ...
 
+    def staff_work_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]: ...
+
+    def staff_work_note(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]: ...
+
     def staff_check(self, user: int, scan: dict[str, Any], at: str) -> dict[str, Any]: ...
 
     def staff_card(self, user: int, scan: dict[str, Any], at: str) -> dict[str, Any]: ...
@@ -178,6 +186,8 @@ class TelegramStore(Protocol):
     ) -> dict[str, Any]: ...
 
     def staff_daily_summary(self) -> int: ...
+
+    def staff_task_reminders(self) -> int: ...
 
     def staff_unit_check(
         self, inbound_id: str, form: dict[str, Any], media_ids: list[str]
@@ -669,6 +679,35 @@ class PostgresTelegramStore:
             self._actor,
         )
 
+    def staff_work_tap(self, inbound_id: str, user: int, chat: int, data: str) -> dict[str, Any]:
+        """Done or Cannot do under a staff task (DL-289, migration 20270920_475)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_work_tap(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            data,
+            self._staff(),
+            self._actor,
+        )
+
+    def staff_work_note(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]:
+        """The reply to "Why?" under a staff task (DL-289)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_work_note(%s, %s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            reply_to,
+            text,
+            self._staff(),
+            self._actor,
+        )
+
     def staff_join(self, user: int, name: str, phone: str) -> dict[str, Any]:
         return self._staff_dict(
             "SELECT app.telegram_staff_join(%s, %s, %s, %s, NULL, %s, %s)",
@@ -813,6 +852,17 @@ class PostgresTelegramStore:
         return int(
             self._one(
                 "SELECT app.telegram_staff_daily_summary(%s, %s)", self._property, self._actor
+            )
+        )
+
+    def staff_task_reminders(self) -> int:
+        """The 09:00 reminder of each staff task still open on its due day (DL-289)."""
+        return int(
+            self._one(
+                "SELECT app.staff_task_reminders(%s, %s, %s)",
+                self._property,
+                self._staff(),
+                self._actor,
             )
         )
 

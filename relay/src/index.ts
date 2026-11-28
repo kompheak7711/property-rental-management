@@ -39,6 +39,7 @@ import {
   MAX_CARD_CHARS,
   offlineBody,
   saveCustomerCard,
+  STAFF_TAPS,
   staffAnswer,
   staffFormAnswers,
   type BotFacts,
@@ -366,6 +367,7 @@ async function webhook(
 
 // DL-272: a tapped Tenant helper button stops its "loading" sign at once; the answer comes as a
 // message. DL-288: so does a tap on the Manager's language buttons in the AI Manager bot.
+// DL-289: so do the AI Manager's suggestion card buttons and the Staff bot's task buttons.
 async function answerTap(
   env: Env,
   bot: BotCode,
@@ -374,15 +376,20 @@ async function answerTap(
   fetcher: typeof fetch,
 ): Promise<void> {
   const tap = update.callback_query as Record<string, unknown> | undefined;
-  const prefix =
-    bot === "TENANT" ? HELPER_TAP : bot === "MANAGER" ? MANAGER_TAP : undefined;
+  const prefixes: readonly string[] =
+    bot === "TENANT"
+      ? [HELPER_TAP]
+      : bot === "MANAGER"
+        ? [MANAGER_TAP]
+        : bot === "STAFF"
+          ? STAFF_TAPS
+          : [];
   if (
-    prefix === undefined ||
     typeof tap !== "object" ||
     tap === null ||
     typeof tap.id !== "string" ||
     typeof tap.data !== "string" ||
-    !tap.data.startsWith(prefix)
+    !prefixes.some((prefix) => (tap.data as string).startsWith(prefix))
   ) {
     return;
   }

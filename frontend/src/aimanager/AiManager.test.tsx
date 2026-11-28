@@ -438,6 +438,58 @@ describe("AI Manager day review", () => {
   });
 });
 
+describe("AI Manager suggestion cards and staff tasks", () => {
+  it("TEST-FE-2508 reads the suggestion cards and the Cannot do notes and shows them as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "c1",
+                occurred_at: "2026-11-22T00:31:00+00:00",
+                kind: "SUGGESTION",
+                reply_to: null,
+                body: "The U204 air-con is open for 5 days.",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+              {
+                id: "n1",
+                occurred_at: "2026-11-22T03:10:00+00:00",
+                kind: "TASK_NOTE",
+                reply_to: null,
+                body: "T-0007 Dara cannot do: Fix the U204 air-con. Note: No spare part",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual([
+      "SUGGESTION",
+      "TASK_NOTE",
+    ]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("Suggestion card")).toBeTruthy();
+    expect(screen.getByText("Task note: cannot do")).toBeTruthy();
+    expect(screen.getAllByText("Sent by the app")).toHaveLength(2);
+  });
+});
+
 describe("AI Manager history", () => {
   it("TEST-FE-2385 puts each answer beside its question and pages older messages", async () => {
     const history = vi

@@ -635,6 +635,11 @@ function summary(
 
 // ---- The Staff bot.
 
+// DL-289: the Staff bot's task buttons. "hk:" is a cleaning job (DL-226), "tk:" a staff task given
+// from an AI Manager suggestion card. The office records the tap; the relay only stops the
+// button's "loading" sign at once.
+export const STAFF_TAPS = ["hk:", "tk:"] as const;
+
 export async function staffAnswer(
   env: Env,
   texts: StaffTexts,
@@ -647,6 +652,11 @@ export async function staffAnswer(
   const { message: incoming, user } = found;
   const typed = typeof incoming.text === "string" ? incoming.text.trim() : "";
   if (["ping", "/ping"].includes(typed.toLowerCase())) {
+    return { facts: { answered: false }, out: [] };
+  }
+  // DL-289: a reply to a bot message is a "Cannot do" note for a staff task. The office reads it
+  // and answers; the relay must not send the hello menu over it.
+  if (repliesToBot(incoming)) {
     return { facts: { answered: false }, out: [] };
   }
   const access = await env.DB.prepare(
@@ -670,6 +680,12 @@ export async function staffAnswer(
         out: [{ bot: "STAFF", chatId: user, said }],
       }
     : { facts: { answered: false }, out: [] };
+}
+
+function repliesToBot(incoming: Json): boolean {
+  const replied = object(incoming.reply_to_message);
+  const from = object(replied?.from);
+  return from?.is_bot === true;
 }
 
 // A Staff form (DL-213, DL-219): "received" to the person and, for an urgent

@@ -169,6 +169,10 @@ class FakeStore:
         self.staff_scans: list[tuple[str, int, dict[str, Any], str]] = []
         self.staff_answers: list[dict[str, Any]] = []
         self.staff_taps: list[tuple[str, int, int, str]] = []
+        self.work_taps: list[tuple[str, int, int, str]] = []
+        self.work_notes: list[tuple[str, int, int, int, str]] = []
+        self.work_note_answer: dict[str, Any] = {"result": "NOT_A_NOTE"}
+        self.reminders_sent = 0
         self.staff_data: dict[str, Any] = {"choices": {}, "users": []}
         self.photos_due: list[dict[str, Any]] = []
         self.photos_removed: list[str] = []
@@ -403,6 +407,23 @@ class FakeStore:
         self._staff_ready()
         self.staff_taps.append((inbound_id, user, chat, data))
         return {"result": "DONE"}
+
+    def staff_work_tap(self, inbound_id: str, user: int, chat: int, data: str) -> dict[str, Any]:
+        self._staff_ready()
+        self.work_taps.append((inbound_id, user, chat, data))
+        return {"result": "DONE"}
+
+    def staff_work_note(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]:
+        self._staff_ready()
+        self.work_notes.append((inbound_id, user, chat, reply_to, text))
+        return self.work_note_answer
+
+    def staff_task_reminders(self) -> int:
+        self._staff_ready()
+        self.reminders_sent += 1
+        return 0
 
     def staff_join(self, user: int, name: str, phone: str) -> dict[str, Any]:
         self._staff_ready()
