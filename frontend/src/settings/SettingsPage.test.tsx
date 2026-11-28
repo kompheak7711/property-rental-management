@@ -556,4 +556,29 @@ describe("Settings", () => {
     });
     expect(screen.queryByRole("link", { name: "Booking sites" })).toBeNull();
   });
+  it("TEST-FE-2501 the four AI tabs show as one AI staff tab that opens the first AI the person may set up (owner 28/11/2026)", () => {
+    window.location.hash = "#/settings/business";
+    show(() => new Promise<HealthStatus>(() => undefined), {
+      capabilities: new Set([
+        "settings.manage",
+        "tenant_helper.manage",
+        "front_desk_ai.manage",
+      ]),
+    });
+    const tabs = screen.getByRole("navigation", { name: "Settings tabs" });
+    const names = within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(names).toEqual([
+      "Business",
+      "Utility rates",
+      "Monthly services",
+      "Unit setup",
+      "AI staff",
+    ]);
+    expect(
+      within(tabs).getByRole("link", { name: "AI staff" }).getAttribute("href"),
+    ).toContain("tenanthelper");
+    expect(screen.queryByRole("link", { name: "Tenant helper" })).toBeNull();
+  });
 });
