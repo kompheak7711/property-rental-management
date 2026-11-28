@@ -300,9 +300,10 @@ describe("Books check page", () => {
     const item = within(title.closest("li") as HTMLElement);
     fireEvent.click(item.getByRole("button", { name: "Checked, it is fine" }));
     const note = item.getByLabelText("Note (kept in the history)");
+    // The example fits a bill that is due (owner 28/11/2026).
     expect(note).toHaveAttribute(
       "placeholder",
-      "For example: two months billed together",
+      "For example: we pay it on Monday",
     );
     fireEvent.click(item.getByRole("button", { name: "Save" }));
     expect(

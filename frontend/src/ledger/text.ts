@@ -1456,6 +1456,26 @@ const TEXT = {
     "For example: two months billed together",
     "ឧទាហរណ៍៖ គិតប្រាក់ពីរខែរួមគ្នា",
   ],
+  bkc_note_ph_LATE_ADVANCE: [
+    "For example: the bill comes back tomorrow",
+    "ឧទាហរណ៍៖ វិក្កយបត្រនឹងយកមកវិញថ្ងៃស្អែក",
+  ],
+  bkc_note_ph_BILL_DUE: [
+    "For example: we pay it on Monday",
+    "ឧទាហរណ៍៖ យើងនឹងបង់នៅថ្ងៃច័ន្ទ",
+  ],
+  bkc_note_ph_BILL_LATE: [
+    "For example: the supplier agreed to wait until the 15th",
+    "ឧទាហរណ៍៖ អ្នកផ្គត់ផ្គង់យល់ព្រមរង់ចាំដល់ថ្ងៃទី១៥",
+  ],
+  bkc_note_ph_BUDGET_OVER: [
+    "For example: a one-time repair",
+    "ឧទាហរណ៍៖ ការជួសជុលតែម្ដង",
+  ],
+  bkc_note_ph_OLD_INVOICES: [
+    "For example: the tenant pays a little every week",
+    "ឧទាហរណ៍៖ អ្នកជួលបង់បន្តិចៗរៀងរាល់សប្ដាហ៍",
+  ],
   bkc_save: ["Save", "រក្សាទុក"],
   bkc_cancel: ["Cancel", "បោះបង់"],
   bkc_e_note: [

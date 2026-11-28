@@ -371,6 +371,12 @@ function Group({
   );
 }
 
+/** An example note that fits the kind of line (owner 28/11/2026). */
+function notePlaceholder(language: Language, kind: string): string {
+  const key = `bkc_note_ph_${kind}`;
+  return lt(language, hasLedgerText(key) ? key : "bkc_note_ph");
+}
+
 function LineItem({
   language,
   propertyId,
@@ -453,7 +459,7 @@ function LineItem({
             onChange={(event) => {
               setNote(event.target.value);
             }}
-            placeholder={lt(language, "bkc_note_ph")}
+            placeholder={notePlaceholder(language, line.kind)}
             value={note}
           />
           <FieldError id={`${field}-e`} text={error} />
