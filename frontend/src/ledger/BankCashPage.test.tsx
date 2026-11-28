@@ -208,6 +208,14 @@ describe("Bank and cash", () => {
     const statement = await screen.findByLabelText(
       "ABA statement balance on 31/10/2026",
     );
+    // An overdrawn account shows a balance below zero (owner 28/11/2026).
+    fireEvent.change(statement, { target: { value: "-900.00" } });
+    expect(statement).toHaveAttribute("aria-invalid", "false");
+    expect(
+      screen.queryByText("Type the statement balance."),
+    ).not.toBeInTheDocument();
+    fireEvent.change(statement, { target: { value: "-" } });
+    expect(statement).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(statement, { target: { value: "15,645.62" } });
     expect(screen.getByText("Does not match")).toBeInTheDocument();
     expect(
