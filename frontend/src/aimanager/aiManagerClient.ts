@@ -52,7 +52,8 @@ export type AiMessageKind =
   | "BLOCKED"
   | "LIMIT"
   | "NOTICE"
-  | "HELLO";
+  | "HELLO"
+  | "DAY_REVIEW";
 
 export interface AiMessage {
   id: string;
@@ -128,6 +129,8 @@ const KINDS: readonly AiMessageKind[] = [
   "LIMIT",
   "NOTICE",
   "HELLO",
+  // DL-289: the 18:00 day review.
+  "DAY_REVIEW",
 ];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 

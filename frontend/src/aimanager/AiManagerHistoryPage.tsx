@@ -153,6 +153,7 @@ export function AiManagerHistoryPage({
                       {answer !== null
                         ? short(answer.body)
                         : message.kind === "MORNING_REPORT" ||
+                            message.kind === "DAY_REVIEW" ||
                             message.kind === "WARNING" ||
                             message.kind === "HELLO"
                           ? ait(language, "ah_sent_by_app")

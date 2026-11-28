@@ -1,4 +1,4 @@
-"""AI Manager step 2: the 8 read-only questions the AI may ask the app (DL-262).
+"""AI Manager step 2: the read-only questions the AI may ask the app (DL-262, DL-289).
 
 Owner (AI staff thread, phase 5 agreed 21 Nov 2026): the AI Manager answers the Owner from fixed
 questions only. The AI picks a question and its few inputs; this module runs it in one read-only
@@ -10,6 +10,11 @@ and the definer functions of migration `20270824_450`. Each run first checks, in
 that the reader is an active person and the Property is theirs (`app.ai_manager_tool_scope`).
 The Owner-only right is checked by the caller (step 5). Money is shown as exact USD text made
 from integer cents ("$1,234.50"), never a float.
+
+AI Manager upgrade step 2 (DL-289): four more questions read the review facts of migration
+`20270918_474` (the team's work of a day and what needs attention now, by the app's fixed rules):
+needs_attention, staff_work, repairs and ai_staff_work. Each gives only the areas the reader's
+rights open in the app.
 """
 
 from __future__ import annotations
@@ -19,7 +24,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -27,7 +32,11 @@ from zoneinfo import ZoneInfo
 import psycopg
 from psycopg.types.json import set_json_loads
 
-from property_rental.access_control import UNITS_READ_CAPABILITY
+from property_rental.access_control import (
+    ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY,
+    AI_OFFICE_CAPABILITY,
+    UNITS_READ_CAPABILITY,
+)
 
 MAX_ROWS: Final = 50
 BUILDING_TEXT_MAX: Final = 80
@@ -148,6 +157,33 @@ TOOLS: Final[tuple[AiManagerTool, ...]] = (
         "within the next days.",
         _schema({"within_days": _within(30, 1)}),
     ),
+    AiManagerTool(
+        "needs_attention",
+        "Work that needs attention now, by the app's fixed rules, most urgent first: old "
+        "repairs, repeat problems, cleaning before a guest, unanswered hand-overs, waiting "
+        "expenses, absent or late staff, checks not sent, missing meter readings, Books check.",
+        _schema({}),
+    ),
+    AiManagerTool(
+        "staff_work",
+        "Staff work of one day: daily checks sent and not sent, patrol rounds missed, "
+        "cleaning done and not done, attendance (worked, late, absent, on leave), expense "
+        "requests, meter readings missing, and the staff lines that need attention now.",
+        _schema({"date": _DAY}),
+    ),
+    AiManagerTool(
+        "repairs",
+        "Repairs: new, done and still open today, Problem reports open too long, and the same "
+        "problem coming back in one Unit.",
+        _schema({}),
+    ),
+    AiManagerTool(
+        "ai_staff_work",
+        "AI staff work of one day: Tenant helper and Front desk AI answers and hand-overs, "
+        "hand-overs still waiting for a person, Accountant AI bill readings and the Books "
+        "check, and the AI staff lines that need attention now.",
+        _schema({"date": _DAY}),
+    ),
 )
 TOOL_NAMES: Final = tuple(tool.name for tool in TOOLS)
 # AI Manager upgrade (DL-288): the app right each question needs when the Manager asks; the same
@@ -162,7 +198,24 @@ TOOL_RIGHTS: Final[dict[str, str]] = {
     "staff_reports": "hr.employees.read",
     "todays_moves": "leases.read",
     "parking": UNITS_READ_CAPABILITY,
+    "needs_attention": AI_OFFICE_CAPABILITY,
+    "staff_work": "hr.employees.read",
+    "repairs": "problem_reports.read",
+    "ai_staff_work": AI_OFFICE_CAPABILITY,
 }
+# AI Manager upgrade step 2 (DL-289): the app right that opens each area of the review facts.
+# A review or an answer leaves out every area the reader's rights do not open.
+AREA_RIGHTS: Final[dict[str, str]] = {
+    "REPAIRS": "problem_reports.read",
+    "CLEANING": "short_stays.read",
+    "CHECKS": "hr.employees.read",
+    "ATTENDANCE": "hr.attendance.read",
+    "EXPENSES": "expenses.approve",
+    "AI_STAFF": "telegram.contact",
+    "METERS": "utility.read",
+    "BOOKS": ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY,
+}
+FACTS_READ: Final = "SELECT app.ai_manager_review_facts(%s, %s, %s::uuid[], %s, %s)"
 
 
 def usd(cents: int | None) -> str | None:
@@ -182,6 +235,7 @@ class _Context:
     today: date
     zone: ZoneInfo
     buildings: dict[UUID, str]
+    now: datetime
 
     def rows(self, statement: str, values: tuple[object, ...] = ()) -> list[dict[str, Any]]:
         cursor = self.connection.execute(statement, values)
@@ -626,6 +680,87 @@ def _parking(context: _Context, arguments: Mapping[str, object]) -> dict[str, ob
     }
 
 
+def shown_item(item: Mapping[str, Any]) -> dict[str, Any]:
+    """One needs-attention line as the AI and the reader see it: money as USD text, no sort
+    time."""
+    shown = {key: value for key, value in item.items() if key not in ("since", "rank")}
+    if "amount_usd_cents" in shown:
+        shown["amount"] = usd(cast(int | None, shown.pop("amount_usd_cents")))
+    return shown
+
+
+def visible_facts(facts: Mapping[str, Any], rights: frozenset[str]) -> dict[str, Any]:
+    """The review facts with only the areas the given rights open (DL-289)."""
+    areas = {area for area, right in AREA_RIGHTS.items() if right in rights}
+    team = facts.get("team")
+    items = facts.get("items")
+    return {
+        **facts,
+        "team": {
+            area: value
+            for area, value in (team.items() if isinstance(team, dict) else ())
+            if area in areas
+        },
+        "items": [
+            item
+            for item in (items if isinstance(items, list) else ())
+            if isinstance(item, dict) and item.get("area") in areas
+        ],
+    }
+
+
+def _facts(context: _Context, day: date, areas: tuple[str, ...]) -> dict[str, object]:
+    row = context.connection.execute(
+        FACTS_READ,
+        (context.actor_id, context.property_id, [context.property_id], context.now, day),
+    ).fetchone()
+    if row is None or not isinstance(row[0], dict):
+        raise AiManagerToolUnavailableError("Review facts answer is invalid")
+    held = context.connection.execute(
+        "SELECT coalesce(array_agg(DISTINCT held.capability_id), '{}') "
+        "FROM app.actor_capability_grants(%s) AS held WHERE held.property_id = %s",
+        (context.actor_id, context.property_id),
+    ).fetchone()
+    names = held[0] if held is not None and isinstance(held[0], list) else []
+    facts = visible_facts(row[0], frozenset(str(name) for name in names))
+    team = cast(dict[str, Any], facts["team"])
+    rows = [shown_item(item) for item in facts["items"] if item.get("area") in areas]
+    return {
+        "date": day.isoformat(),
+        "work": {area: team[area] for area in areas if area in team},
+        "needs_attention": {"count": len(rows), "rows": rows[:MAX_ROWS]},
+    }
+
+
+def _past_day(arguments: Mapping[str, object], context: _Context) -> date:
+    _check_keys(arguments, ("date",))
+    day = _day(arguments, "date", context.today, context)
+    if day > context.today or day < context.today - timedelta(days=366):
+        raise AiManagerToolInputError("date must be today or within the last year.")
+    return day
+
+
+def _needs_attention(context: _Context, arguments: Mapping[str, object]) -> dict[str, object]:
+    _check_keys(arguments, ())
+    found = _facts(context, context.today, tuple(AREA_RIGHTS))
+    return cast(dict[str, object], found["needs_attention"])
+
+
+def _staff_work(context: _Context, arguments: Mapping[str, object]) -> dict[str, object]:
+    day = _past_day(arguments, context)
+    return _facts(context, day, ("CHECKS", "CLEANING", "ATTENDANCE", "EXPENSES", "METERS"))
+
+
+def _repairs(context: _Context, arguments: Mapping[str, object]) -> dict[str, object]:
+    _check_keys(arguments, ())
+    return _facts(context, context.today, ("REPAIRS",))
+
+
+def _ai_staff_work(context: _Context, arguments: Mapping[str, object]) -> dict[str, object]:
+    day = _past_day(arguments, context)
+    return _facts(context, day, ("AI_STAFF", "BOOKS"))
+
+
 _HANDLERS: Final[Mapping[str, Callable[[_Context, Mapping[str, object]], dict[str, object]]]] = {
     "unpaid_rent": _unpaid_rent,
     "free_units": _free_units,
@@ -635,6 +770,10 @@ _HANDLERS: Final[Mapping[str, Callable[[_Context, Mapping[str, object]], dict[st
     "staff_reports": _staff_reports,
     "todays_moves": _todays_moves,
     "parking": _parking,
+    "needs_attention": _needs_attention,
+    "staff_work": _staff_work,
+    "repairs": _repairs,
+    "ai_staff_work": _ai_staff_work,
 }
 assert tuple(_HANDLERS) == TOOL_NAMES
 
@@ -710,6 +849,7 @@ def answer(
         date.fromisoformat(scope["today"]),
         ZoneInfo(scope["timezone"]),
         buildings,
+        datetime.fromisoformat(scope["now"]),
     )
     return {
         "question": name,

@@ -43,6 +43,7 @@ from property_rental import (
     ai_manager_answer,
     ai_manager_bot,
     ai_manager_report,
+    ai_manager_review,
     front_desk_ai_answer,
     payway,
     telegram_send_job,
@@ -907,7 +908,8 @@ def manager_answerer(
 ) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
     """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265) and
     the Manager's as the Manager's app user (DL-288), makes the morning report and the warnings
-    without AI (DL-266), and sends the app's messages with the AI Manager bot."""
+    (DL-266) with the 07:30 and 18:00 reviews (DL-289), and sends the app's messages with the AI
+    Manager bot."""
     from property_rental.telegram_send_job import _post_json, load_bot_tokens
 
     token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
@@ -942,12 +944,14 @@ def manager_answerer(
             property_id=property_id,
             now=now,
             status_directory=status_directory,
+            reviews=ai_manager_review.PostgresReviewSource(database_url),
+            client=client,
         )
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)
             return
         sent = ai_manager_answer.deliver(store=store, send=send, now=now)
-        made = int(reports.morning_report) + reports.warnings
+        made = int(reports.morning_report) + int(reports.day_review) + reports.warnings
         if (
             answered.answered
             or answered.limited
@@ -959,6 +963,7 @@ def manager_answerer(
             print(
                 f"ai_manager_answer:answered={answered.answered},limited={answered.limited},"
                 f"notices={answered.notices},report={int(reports.morning_report)},"
+                f"review={int(reports.day_review)},"
                 f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed}",
                 flush=True,
             )

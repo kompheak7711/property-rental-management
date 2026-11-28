@@ -2,7 +2,7 @@
 
 Owner (AI staff thread, 21 to 22 Nov 2026): the AI is Claude Opus 5.5 through Anthropic's
 Claude API, paid with the Max plan's API credit, with a monthly cost limit ($20.00 by default).
-The AI only reads the app through the 8 fixed questions of step 2 and never changes anything.
+The AI only reads the app through the fixed questions (DL-262, DL-289) and never changes anything.
 
 For each Owner's question saved in the last 30 minutes with no reply yet:
 1. the AI Manager must be on and the question must come from the Owner's account;

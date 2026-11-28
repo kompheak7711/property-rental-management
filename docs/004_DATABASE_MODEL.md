@@ -6327,6 +6327,15 @@ Added by DL-262 (migration `20270824_450`, AI Manager step 2). The AI picks one 
 
 Tests: `backend/tests/test_ai_manager_tools_migration.py`.
 
+AI Manager upgrade step 2 (DL-289, migration `20270918_474`) adds 4 questions (`needs_attention`, `staff_work`, `repairs`, `ai_staff_work`) and the facts of the 07:30 and 18:00 reviews:
+
+- **`app.ai_manager_review_facts(actor, property, allowed, at, day)`** (STABLE, definer): the team's work of one day by area (`REPAIRS`, `CLEANING`, `CHECKS`, `ATTENDANCE`, `EXPENSES`, `AI_STAFF`, `METERS` from the reading day, `BOOKS`) and the lines that need attention now by the fixed rules and the numbers of `app.ai_manager_settings`, each with `key`, `kind`, `area`, `rank` and `since`, most urgent first. The day must be within the last year (`22023`). Money stays integer cents (`amount_usd_cents`); no phone, ID, bank detail or note.
+- **`app.ai_manager_task_candidates(actor, property, allowed, day)`** (STABLE, definer): employees linked to the Staff bot who work that day and are not absent, on leave or on a day off, with their job and Staff bot roles; the day is today minus 1 to today plus 7 (`22023`).
+- **`app.ai_manager_office_minutes(property, from, to)`** (STABLE, definer): office minutes between two moments by `app.office_days` (Monday to Saturday, 07:00 to 11:00 and 13:00 to 17:00 when none is saved); at most 31 days are counted.
+- `app.ai_manager_undelivered` also sends `DAY_REVIEW` messages. All three new functions are for `prm_runtime` alone (not PUBLIC) and never write.
+
+Tests: `backend/tests/test_ai_manager_reviews_migration.py`.
+
 ## DB-AI-003 — AI Manager Owner-only right (DL-263)
 
 Added by DL-263 (migration `20270825_451`, AI Manager step 3). Capability `ai_manager.manage` (family `ai_manager`, grant path `bundle`) and permission `AI_MANAGER` (group ADMIN, "AI Manager (settings and history)"). `app.seed_default_role_bundles` leaves it out of the Manager bundle, as it does `hr.payroll.pay`. Existing Owner bundles get it with a version bump and one audit row; no Manager or staff bundle gets it. The settings card and the history page read and write `ai_manager_settings` and `ai_manager_messages` (DB-AI-001) only after the API checks this right.

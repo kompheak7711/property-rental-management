@@ -97,6 +97,7 @@ const TEXT = {
   k_LIMIT: ["Cost limit", "កម្រិតថ្លៃ"],
   k_NOTICE: ["Notice", "សេចក្ដីជូនដំណឹង"],
   k_HELLO: ["Hello to the Manager", "សារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង"],
+  k_DAY_REVIEW: ["Day review", "ការពិនិត្យការងារប្រចាំថ្ងៃ"],
   ah_manager_chat: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
   // DL-288: the Manager in the AI Manager bot.
   am_title: ["Manager's Telegram", "Telegram របស់អ្នកគ្រប់គ្រង"],

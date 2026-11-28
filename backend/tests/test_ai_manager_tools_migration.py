@@ -112,12 +112,13 @@ def _signed_lease(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270916_473"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20270918_474"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270823_449"
 
 
-def test_there_are_eight_fixed_questions_with_closed_inputs() -> None:
+def test_there_are_twelve_fixed_questions_with_closed_inputs() -> None:
+    # 8 from migration 450 (DL-262) and 4 from the AI Manager upgrade step 2 (DL-289).
     assert TOOL_NAMES == (
         "unpaid_rent",
         "free_units",
@@ -127,6 +128,10 @@ def test_there_are_eight_fixed_questions_with_closed_inputs() -> None:
         "staff_reports",
         "todays_moves",
         "parking",
+        "needs_attention",
+        "staff_work",
+        "repairs",
+        "ai_staff_work",
     )
     for tool in TOOLS:
         assert tool.input_schema["type"] == "object"

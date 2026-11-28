@@ -102,7 +102,7 @@ def _record(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270916_473"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20270918_474"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270822_447"
 
@@ -277,8 +277,10 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "'record_ai_manager_message')"
     ).fetchall()
     # AI Manager upgrade (DL-288) added `ai_manager_may_be_manager` and
-    # `ai_manager_manager_choices`: read-only, for the app alone like the rest.
-    assert len(functions) == 7
+    # `ai_manager_manager_choices`: read-only, for the app alone like the rest. Step 2 (DL-289)
+    # added `ai_manager_review_facts`, `ai_manager_task_candidates` and
+    # `ai_manager_office_minutes`, also read-only and for the app alone.
+    assert len(functions) == 10
     assert all(row[1] is True and row[2] is False for row in functions)
 
 

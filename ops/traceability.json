@@ -73618,15 +73618,16 @@
       "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
     },
     {
-      "test_id": "test_there_are_eight_fixed_questions_with_closed_inputs",
+      "test_id": "test_there_are_twelve_fixed_questions_with_closed_inputs",
       "upstream_ids": [
         "DL-262",
+        "DL-289",
         "DB-AI-002"
       ],
       "test_level": "DB",
       "test_path": "backend/tests/test_ai_manager_tools_migration.py",
       "status": "implemented",
-      "notes": "The AI Manager has exactly 8 fixed questions, each with closed inputs; money is exact USD text from cents."
+      "notes": "The AI Manager has exactly 12 fixed questions (8 first, 4 from the upgrade step 2), each with closed inputs; money is exact USD text from cents."
     },
     {
       "test_id": "test_rent_free_units_and_leases_of_one_building",
@@ -77808,6 +77809,206 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "The Manager change goes to its own address with the version and the CSRF token, and the card reads the Manager's fields."
+    },
+    {
+      "test_id": "test_the_app_keeps_only_what_it_can_check_from_the_ais_answer",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The app drops AI summary lines and suggestions it cannot check: unknown areas or items, a person not on the app's list, a due day beyond 7 days; at most 6 lines and 5 suggestions."
+    },
+    {
+      "test_id": "test_the_morning_report_carries_yesterdays_team_work_and_suggestions",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 07:30 report carries yesterday's team work, the needs-attention list most urgent first and the AI's suggestions, from one AI call whose cost is saved."
+    },
+    {
+      "test_id": "test_the_manager_gets_it_in_khmer_without_what_the_managers_rights_do_not_open",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The Manager's copy is in the Manager's language and leaves out every area the Manager's rights do not open."
+    },
+    {
+      "test_id": "test_at_the_cost_limit_or_without_the_ai_the_lists_still_come",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "At 100% of the AI cost limit, or with no AI key, the review comes as the app's own lists with no AI call."
+    },
+    {
+      "test_id": "test_when_the_ai_or_the_facts_fail_the_report_still_comes",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "When the AI call or the facts read fails, the report still comes with what the app can show."
+    },
+    {
+      "test_id": "test_the_day_review_comes_once_at_the_day_review_time",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 18:00 day review comes once a day at the Owner's day review time, not before it."
+    },
+    {
+      "test_id": "test_an_urgent_repair_nobody_has_taken_is_warned_to_both_after_the_quiet_hours",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "An urgent repair nobody has taken within the Owner's minutes is warned to the Owner and the Manager, never in the quiet hours."
+    },
+    {
+      "test_id": "test_every_line_kind_reads_in_both_languages",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "Every needs-attention line kind reads in English and Khmer."
+    },
+    {
+      "test_id": "test_the_review_leaves_out_areas_the_readers_rights_do_not_open",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The review facts keep only the areas the reader's rights open; lines naming no area go to the Owner only."
+    },
+    {
+      "test_id": "test_the_new_questions_need_their_rights_when_the_manager_asks",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 4 new AI questions each name the right they need; the Manager without it gets the Owner-only answer."
+    },
+    {
+      "test_id": "test_a_day_shows_as_the_reader_reads_it",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "Days in the review read as today, yesterday or the date, in the reader's language."
+    },
+    {
+      "test_id": "test_ai_manager_reviews_migration_follows_473_and_is_forward_only",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270918_474 follows 473, is forward-only, and its definer reads never write."
+    },
+    {
+      "test_id": "test_office_minutes_count_only_the_office_days_and_hours",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Office minutes count only the office days and the morning and afternoon hours shared with the Tenant helper and the Front desk AI."
+    },
+    {
+      "test_id": "test_repairs_open_too_long_and_the_same_problem_coming_back",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "An urgent repair needs attention after 1 day and a normal one after 3 (the Owner's numbers); the same problem 3 times in one Unit in 30 days is listed; no phone number shows."
+    },
+    {
+      "test_id": "test_cleaning_and_expense_requests_waiting",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "A past cleaning with no answer and an expense request waiting 2 days need attention; the amount stays in integer cents."
+    },
+    {
+      "test_id": "test_a_hand_over_waits_two_office_hours_and_leaves_once_answered",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "A hand-over with no answer needs attention after 2 office hours and leaves the list once answered."
+    },
+    {
+      "test_id": "test_attendance_and_who_can_do_a_task",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Absent without leave and late 2 times in a week are listed; only employees linked to the Staff bot, working, not absent and not on a day off can be suggested."
+    },
+    {
+      "test_id": "test_the_facts_are_for_a_person_of_the_property_and_a_day_within_a_year",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "The review facts are only for an active person of the Property and a day within the last year."
+    },
+    {
+      "test_id": "test_the_day_review_is_delivered_like_the_morning_report",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "The 18:00 DAY_REVIEW message is delivered like the morning report."
+    },
+    {
+      "test_id": "TEST-FE-2507",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history reads the 18:00 day review from the app and shows it, in Khmer too, as sent by the app."
     }
   ]
 }

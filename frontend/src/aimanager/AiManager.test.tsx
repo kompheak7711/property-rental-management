@@ -399,6 +399,45 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
   });
 });
 
+describe("AI Manager day review", () => {
+  it("TEST-FE-2507 reads the 18:00 day review from the app and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "d1",
+                occurred_at: "2026-11-22T11:00:00+00:00",
+                kind: "DAY_REVIEW",
+                reply_to: null,
+                body: "Today's team work: 3 repairs done.",
+                cost: "$0.12",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["DAY_REVIEW"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="km"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("ការពិនិត្យការងារប្រចាំថ្ងៃ")).toBeTruthy();
+    expect(screen.getByText("ផ្ញើដោយកម្មវិធី")).toBeTruthy();
+  });
+});
+
 describe("AI Manager history", () => {
   it("TEST-FE-2385 puts each answer beside its question and pages older messages", async () => {
     const history = vi
