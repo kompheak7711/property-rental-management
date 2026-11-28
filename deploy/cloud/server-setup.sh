@@ -9,9 +9,11 @@
 #  1. installs the security updates, Docker (from Docker's own package source) and the firewall;
 #  2. firewall: every incoming connection is refused except SSH (closed later, once SSH through
 #     Cloudflare works; docs/CLOUD_SERVER.md); outgoing is allowed;
-#  3. makes the passwords and the sign-in code key in /etc/prm (container/make-secrets.py);
+#  3. makes the passwords, the sign-in code key and the backup key in /etc/prm
+#     (container/make-secrets.py);
 #  4. asks once for the Cloudflare Tunnel token (typed, not shown) and keeps it root-only;
-#  5. builds and starts the database, the API, the screens and the tunnel.
+#  5. builds and starts the database, the API, the screens, the tunnel and the timed jobs
+#     (backups, health checks, billing; DL-285).
 # It prints no password, key or token.
 set -eu
 
@@ -60,10 +62,11 @@ ufw status verbose | sed -n '1,6p'
 
 step "3. Passwords, keys and data folders"
 python3 -I "$here/container/make-secrets.py"
-for folder in hr-files inspection-files; do
+for folder in hr-files inspection-files backups; do
   install -d -o 10001 -g 10001 -m 0700 "/var/lib/prm/$folder"
 done
-install -d -o root -g 10001 -m 0750 /var/lib/prm/status
+# The timed jobs write their status files here; the API reads them (both run as user 10001).
+install -d -o 10001 -g 10001 -m 2750 /var/lib/prm/status
 umask 022
 printf 'PRM_DOMAIN=%s\n' "$domain" > /etc/prm/cloud.env.new
 mv /etc/prm/cloud.env.new /etc/prm/cloud.env
@@ -98,4 +101,5 @@ sh "$here/compose.sh" up -d --wait
 sh "$here/compose.sh" ps
 
 printf '\nDone. The app runs for https://%s once the tunnel route is set in Cloudflare.\n' "$domain"
-printf 'Next (only on go-live day, clean start): sudo sh %s/owner-setup.sh\n' "$here"
+printf 'Next: sudo sh %s/jobs-setup.sh (the backup copies to Spaces and your alerts).\n' "$here"
+printf 'On go-live day only (clean start): sudo sh %s/owner-setup.sh\n' "$here"

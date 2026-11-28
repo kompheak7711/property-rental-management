@@ -77213,6 +77213,367 @@
       "test_path": "frontend/src/settings/SettingsPage.test.tsx",
       "status": "implemented",
       "notes": "Owner 28/11/2026 (Administration thread): the AI Manager, Tenant helper, Front desk AI and Accountant AI Settings tabs show as one AI staff tab with a switch for each; the tab opens the first AI the person may set up."
+    },
+    {
+      "test_id": "test_requests_are_signed_as_the_published_s3_examples",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "The Spaces requests are signed exactly as AWS's published Signature Version 4 examples for S3; the secret key never travels."
+    },
+    {
+      "test_id": "test_a_copy_is_sent_checked_and_old_copies_go_but_never_the_newest",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-042",
+        "DEPLOY-043"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "The nightly copy sends the sealed backup and its manifest, reads the size back, then deletes daily copies older than 30 days, never the newest."
+    },
+    {
+      "test_id": "test_a_weekly_copy_is_kept_about_a_year_and_the_newest_always",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-043"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "Weekly copies in Spaces are kept 366 days; the newest copy and names that are not backups are never deleted."
+    },
+    {
+      "test_id": "test_a_changed_backup_file_is_not_sent",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-042"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "A backup file that no longer matches its manifest is not sent to Spaces."
+    },
+    {
+      "test_id": "test_a_copy_that_reads_back_wrong_fails",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-042"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "A copy whose size reads back wrong fails without a manifest and without deleting old copies."
+    },
+    {
+      "test_id": "test_refusals_and_network_errors_are_fixed_codes_without_addresses",
+      "upstream_ids": [
+        "DL-285",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "A refused key, a missing bucket and a network error are fixed failure codes; no address, bucket or key is shown."
+    },
+    {
+      "test_id": "test_the_check_writes_reads_back_and_lists_one_small_object",
+      "upstream_ids": [
+        "DL-285"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "jobs-setup.sh's Spaces check writes, reads back and lists one small check object."
+    },
+    {
+      "test_id": "test_a_long_list_is_read_page_by_page",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-043"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "A long Spaces list is read page by page, so retention sees every copy."
+    },
+    {
+      "test_id": "test_the_store_files_must_be_set_up_and_valid",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-019"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "The bucket and access key come from protected files; missing files or a bad bucket name are refused; the store never shows its key."
+    },
+    {
+      "test_id": "test_the_cloud_copy_command_sends_the_newest_backup_and_records_it",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-040",
+        "DEPLOY-051"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "property-rental-backup cloud-copy sends the newest good backup and records the daily copy for the health page and alerts."
+    },
+    {
+      "test_id": "test_a_cloud_copy_without_spaces_set_up_is_a_recorded_failure",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-051"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "Without the Spaces files a copy is a recorded failure (cloud_not_set_up); the set-up check fails and writes no status."
+    },
+    {
+      "test_id": "test_the_throwaway_restore_database_is_never_a_live_one",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-045"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_backup_cloud_copy.py",
+      "status": "implemented",
+      "notes": "The restore test never drops or makes a database not named prm_restore_test."
+    },
+    {
+      "test_id": "test_the_schedule_follows_cambodia_time",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The daily copy at 21:30, the weekly copy on Sunday 22:00 and the restore test on the 1st at 03:00 follow Cambodia time."
+    },
+    {
+      "test_id": "test_after_a_start_the_overdue_copies_run_at_once_and_the_rest_on_schedule",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-040",
+        "DEPLOY-045"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "After a start the backup runs at once, overdue copies and restore tests follow the first backup, and the health check waits 10 minutes."
+    },
+    {
+      "test_id": "test_a_failed_or_busy_run_is_tried_again_sooner",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-058"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "A failed job is tried again sooner than its schedule, a busy backup folder after 2 minutes, a failed restore test the next day."
+    },
+    {
+      "test_id": "test_the_restore_test_waits_for_a_good_backup_and_its_server",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-045"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The monthly restore test waits for a good backup and the throwaway server's address, then makes its database again and removes it."
+    },
+    {
+      "test_id": "test_billing_starts_once_the_property_and_its_helper_are_set_up",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010",
+        "SEC-073"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "The billing worker starts once the Property and its billing helper exist; the money login reaches only that job's environment."
+    },
+    {
+      "test_id": "test_a_job_starts_with_only_plain_settings_and_its_own_extras",
+      "upstream_ids": [
+        "DL-285",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "A timed job starts with plain settings and its own extras only, never the other jobs' secrets."
+    },
+    {
+      "test_id": "test_a_job_past_its_time_is_stopped_and_an_exit_code_passes_through",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-058"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "A job past its time limit is stopped; a job's exit code reaches the schedule."
+    },
+    {
+      "test_id": "test_one_run_records_the_outcome_and_the_next_start",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_jobs.py",
+      "status": "implemented",
+      "notes": "One run starts the exact backup command and sets the next start; a job that is not ready starts nothing."
+    },
+    {
+      "test_id": "test_the_jobs_find_the_property_and_its_billing_helper",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_cloud_jobs_migration.py",
+      "status": "implemented",
+      "notes": "With the runtime login the timed jobs find the one Property and its active billing helper; a wrong address is 'not ready'."
+    },
+    {
+      "test_id": "test_owner_setup_registers_the_billing_helper_only_once",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_cloud_jobs_migration.py",
+      "status": "implemented",
+      "notes": "owner-setup.sh registers the Property's billing helper once; running it again adds nothing."
+    },
+    {
+      "test_id": "test_the_restore_database_is_made_empty_and_removed",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-045"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_cloud_jobs_migration.py",
+      "status": "implemented",
+      "notes": "The restore test's throwaway database is made again empty and removed afterwards on PostgreSQL."
+    },
+    {
+      "test_id": "test_the_timed_jobs_alone_hold_the_backup_key_and_the_storage_key",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-019",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "Only the jobs container mounts /etc/prm/jobs-secrets (backup login and key, Spaces key, alert bot); the API never sees it."
+    },
+    {
+      "test_id": "test_the_restore_test_has_its_own_database_server_on_the_internal_network",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-013",
+        "DEPLOY-045"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The restore test's throwaway database server is internal only, unpublished, with passwords of its own."
+    },
+    {
+      "test_id": "test_the_jobs_image_has_the_postgresql_17_tools_on_a_named_debian",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-011"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The jobs image adds the PostgreSQL 17 client on Debian 13 and the cloud operations file."
+    },
+    {
+      "test_id": "test_the_secret_maker_makes_the_backup_key_once_for_the_jobs_only",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-041",
+        "SEC-073"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "make-secrets.py makes the backup key once (never replaced), readable by the jobs user only, and separate passwords for the throwaway server."
+    },
+    {
+      "test_id": "test_the_jobs_setup_keeps_every_secret_out_of_command_lines",
+      "upstream_ids": [
+        "DL-285",
+        "SEC-073",
+        "DEPLOY-051"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "jobs-setup.sh reads secrets with the echo off, saves them with the shell's printf, calls Telegram with the token on standard input, and alerts only the Owner."
+    },
+    {
+      "test_id": "test_owner_setup_also_sets_up_the_property_and_its_billing_helper",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-010"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "owner-setup.sh makes the Property and its billing helper after the first Owner account; the server set-up makes the backup and status folders."
+    },
+    {
+      "test_id": "test_the_cloud_operations_file_passes_and_alerts_only_the_owner",
+      "upstream_ids": [
+        "DL-285",
+        "DEPLOY-051",
+        "DEPLOY-016"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_operations_deployment_config.py",
+      "status": "implemented",
+      "notes": "The cloud operations file passes the validator: alerts to the Owner only, Spaces in Singapore, the office backup rules."
+    },
+    {
+      "test_id": "test_a_cloud_file_that_leaves_the_agreed_differences_is_refused",
+      "upstream_ids": [
+        "DL-285",
+        "DL-275",
+        "DEPLOY-016",
+        "DEPLOY-051"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_operations_deployment_config.py",
+      "status": "implemented",
+      "notes": "A cloud operations file that alerts the Manager, drops the tunnel, copies elsewhere, reuses a secret file or breaks an office rule is refused."
+    },
+    {
+      "test_id": "test_the_cloud_copy_settings_are_checked_when_read",
+      "upstream_ids": [
+        "DL-285"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_operations_deployment_config.py",
+      "status": "implemented",
+      "notes": "The jobs refuse a cloud copy host that is not its region's Spaces host; the office file has no cloud copy."
     }
   ]
 }

@@ -2,7 +2,9 @@
 # The cloud server's API image (deploy/cloud/compose.yaml, DL-275): the backend from
 # backend/uv.lock, the migrations, the password blocklist, the protected-key helper and the small
 # start scripts. The same build as the V1 installer's image (install/api.Dockerfile).
-FROM python:3.11-slim AS builder
+# The "jobs" target (DL-285) adds the PostgreSQL 17 client tools for the backups and the timed
+# jobs' settings. Debian 13 (trixie) is named so that its postgresql-client-17 package is there.
+FROM python:3.11-slim-trixie AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -17,7 +19,7 @@ COPY backend/src ./src
 # Exactly the locked versions; the project itself is installed as a normal package.
 RUN uv sync --frozen --no-dev --no-editable
 
-FROM python:3.11-slim AS runtime
+FROM python:3.11-slim-trixie AS runtime
 
 ARG APP_BUILD_VERSION=cloud
 ENV APP_BUILD_VERSION=${APP_BUILD_VERSION} \
@@ -41,7 +43,8 @@ COPY backend/migrations ./migrations
 COPY config/password-blocklist.txt /opt/prm/password-blocklist.txt
 COPY scripts/local/with-protected-key.py /opt/prm/with-protected-key.py
 COPY deploy/cloud/container/common.sh deploy/cloud/container/migrate.sh \
-     deploy/cloud/container/start-api.sh deploy/cloud/container/bootstrap-owner.sh /opt/prm/
+     deploy/cloud/container/start-api.sh deploy/cloud/container/bootstrap-owner.sh \
+     deploy/cloud/container/setup-property.sh /opt/prm/
 RUN chmod 0755 /opt/prm \
     && chmod 0644 /opt/prm/* \
     && mkdir -p /run/prm-secrets /run/prm-key \
@@ -50,3 +53,16 @@ RUN chmod 0755 /opt/prm \
 
 USER 10001:10001
 EXPOSE 8000
+
+# The timed jobs (deploy/cloud/compose.yaml "jobs", DL-285): backups, the copies to cloud storage,
+# the restore test, the health checks and alerts, and the billing worker
+# (property_rental.server_jobs). pg_dump and pg_restore must be version 17, as the database.
+FROM runtime AS jobs
+USER 0:0
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/lib/postgresql/17/bin/pg_dump --version
+COPY deploy/cloud/operations.json /opt/prm/operations.json
+RUN chmod 0644 /opt/prm/operations.json
+USER 10001:10001
