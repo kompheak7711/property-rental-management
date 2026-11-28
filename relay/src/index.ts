@@ -45,7 +45,12 @@ import {
   type CustomerTexts,
   type StaffTexts,
 } from "./offline_bots.ts";
-import { managerAnswer, MANAGER_ROLE, type ManagerFacts } from "./manager.ts";
+import {
+  managerAnswer,
+  MANAGER_ROLES,
+  MANAGER_TAP,
+  type ManagerFacts,
+} from "./manager.ts";
 import { tenantAppPage } from "./tenant_app.ts";
 import { staffAppPage } from "./staff_app.ts";
 import { BOTS, type BotCode, type Bytes, type Env } from "./types.ts";
@@ -360,7 +365,7 @@ async function webhook(
 }
 
 // DL-272: a tapped Tenant helper button stops its "loading" sign at once; the answer comes as a
-// message.
+// message. DL-288: so does a tap on the Manager's language buttons in the AI Manager bot.
 async function answerTap(
   env: Env,
   bot: BotCode,
@@ -369,13 +374,15 @@ async function answerTap(
   fetcher: typeof fetch,
 ): Promise<void> {
   const tap = update.callback_query as Record<string, unknown> | undefined;
+  const prefix =
+    bot === "TENANT" ? HELPER_TAP : bot === "MANAGER" ? MANAGER_TAP : undefined;
   if (
-    bot !== "TENANT" ||
+    prefix === undefined ||
     typeof tap !== "object" ||
     tap === null ||
     typeof tap.id !== "string" ||
     typeof tap.data !== "string" ||
-    !tap.data.startsWith(HELPER_TAP)
+    !tap.data.startsWith(prefix)
   ) {
     return;
   }
@@ -821,13 +828,12 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
               (personData(user as { data?: unknown }) ?? "").length <=
                 MAX_PERSON_DATA_CHARS)),
       );
-    // The AI Manager bot has one person at most: the Owner (DL-264).
+    // The AI Manager bot has the Owner (DL-264) and the Manager (DL-288), each at most once.
+    const managerRoles = (users as { role: string }[]).map((user) => user.role);
     const managerValid =
       bot !== "MANAGER" ||
-      ((users as { role: string }[]).length <= 1 &&
-        (users as { role: string }[]).every(
-          (user) => user.role === MANAGER_ROLE,
-        ));
+      (managerRoles.every((role) => MANAGER_ROLES.includes(role)) &&
+        new Set(managerRoles).size === managerRoles.length);
     if (!valid || !managerValid) {
       return json({ error: "access_list" }, 400);
     }

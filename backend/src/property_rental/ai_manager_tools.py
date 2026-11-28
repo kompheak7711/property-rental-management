@@ -27,6 +27,8 @@ from zoneinfo import ZoneInfo
 import psycopg
 from psycopg.types.json import set_json_loads
 
+from property_rental.access_control import UNITS_READ_CAPABILITY
+
 MAX_ROWS: Final = 50
 BUILDING_TEXT_MAX: Final = 80
 
@@ -148,6 +150,19 @@ TOOLS: Final[tuple[AiManagerTool, ...]] = (
     ),
 )
 TOOL_NAMES: Final = tuple(tool.name for tool in TOOLS)
+# AI Manager upgrade (DL-288): the app right each question needs when the Manager asks; the same
+# right opens the matching screen in the app. A question the Manager has no right for is
+# answered "This is for the Owner only".
+TOOL_RIGHTS: Final[dict[str, str]] = {
+    "unpaid_rent": "invoices.read",
+    "free_units": UNITS_READ_CAPABILITY,
+    "money_received": "payments.read",
+    "leases_ending": "leases.read",
+    "open_problems": "problem_reports.read",
+    "staff_reports": "hr.employees.read",
+    "todays_moves": "leases.read",
+    "parking": UNITS_READ_CAPABILITY,
+}
 
 
 def usd(cents: int | None) -> str | None:

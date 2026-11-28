@@ -878,9 +878,9 @@ def run_manager(
     answer: Callable[[ai_manager_answer.AiManagerAnswerStore], None] | None = None,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> ai_manager_bot.CollectResult | None:
-    """Collect the AI Manager bot's items, send the relay the Owner's account, then answer the
-    questions and send the answers (DL-265). A failure here is logged and tried again in 10
-    seconds; it never stops the other bots' work."""
+    """Collect the AI Manager bot's items, send the relay the Owner's and the Manager's accounts,
+    then answer the questions and send the answers (DL-265, DL-288). A failure here is logged
+    and tried again in 10 seconds; it never stops the other bots' work."""
     try:
         ai_manager_bot.push_owner(
             client=client, store=store, status_directory=status_directory, log=log
@@ -905,9 +905,9 @@ def run_manager(
 def manager_answerer(
     bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
 ) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
-    """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265),
-    makes the morning report and the warnings without AI (DL-266), and sends the app's messages
-    with the AI Manager bot."""
+    """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265) and
+    the Manager's as the Manager's app user (DL-288), makes the morning report and the warnings
+    without AI (DL-266), and sends the app's messages with the AI Manager bot."""
     from property_rental.telegram_send_job import _post_json, load_bot_tokens
 
     token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
@@ -916,10 +916,12 @@ def manager_answerer(
     )
     tools = PostgresAiManagerTools(database_url)
 
-    def send(chat: int, text: str) -> tuple[int, bytes]:
-        return _post_json(
-            f"https://{bots.api_host}/bot{token}/sendMessage", {"chat_id": chat, "text": text}
-        )
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        body: dict[str, object] = {"chat_id": chat, "text": text}
+        if buttons:
+            # DL-288: the hello to the Manager carries the language buttons.
+            body["reply_markup"] = {"inline_keyboard": buttons[0]}
+        return _post_json(f"https://{bots.api_host}/bot{token}/sendMessage", body)
 
     def answer(store: ai_manager_answer.AiManagerAnswerStore) -> None:
         now = utc_now()

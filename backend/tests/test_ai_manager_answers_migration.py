@@ -73,7 +73,7 @@ def _ids(found: list[dict[str, Any]]) -> list[str]:
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270915_472"]  # the own ABA QR (DL-270) follows 452
+    assert scripts.get_heads() == ["20270916_473"]  # the own ABA QR (DL-270) follows 452
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270825_451"
 

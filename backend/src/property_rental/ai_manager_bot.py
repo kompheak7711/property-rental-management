@@ -13,6 +13,11 @@ Each item is opened with the office key and saved once in the AI Manager history
 - "/start", button presses and messages with no text are not saved.
 The message id is the relay item id, so an item collected twice is saved once. After each run
 the job sends the relay the Owner's account (the bot's access list) when it changed.
+
+AI Manager upgrade step 1 (DL-288): the Manager uses the bot too. The relay's list holds the
+Owner (OWNER) and the Manager (MANAGER) while the AI Manager is on. A text from the Manager's
+account is a QUESTION in the Manager's chat; the Manager's tap on "ខ្មែរ" or "English" under the
+hello message saves the Manager's language and gets a short answer in it.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Protocol, cast
-from uuid import UUID
+from uuid import UUID, uuid5
 
 import psycopg
 
@@ -33,6 +38,19 @@ from property_rental.telegram_seal import SealError, open_sealed
 
 BOT: Final = "MANAGER"
 OWNER_ROLE: Final = "OWNER"
+MANAGER_ROLE: Final = "MANAGER"
+LANGUAGE_TAP: Final = re.compile(r"^am:lang:(km|en)$")
+# The two buttons under the hello message, as Telegram's inline keyboard rows.
+LANGUAGE_BUTTONS: Final[list[list[dict[str, str]]]] = [
+    [
+        {"text": "ខ្មែរ", "callback_data": "am:lang:km"},
+        {"text": "English", "callback_data": "am:lang:en"},
+    ]
+]
+LANGUAGE_SAVED: Final = {
+    "km": "យល់ព្រម។ ខ្ញុំនឹងសរសេរជាភាសាខ្មែរ។",
+    "en": "OK. I will write to you in English.",
+}
 ACCESS_FILE: Final = "telegram-manager-access.sha256"
 MAX_BODY: Final = 8000
 START: Final = re.compile(r"^/start(\s|@|$)")
@@ -43,9 +61,12 @@ class AiManagerBotStore(Protocol):
 
     def record(self, message: dict[str, Any]) -> dict[str, Any]: ...
 
+    def record_language(self, telegram_user_id: int, language: str) -> dict[str, Any]: ...
+
 
 class PostgresAiManagerBotStore:
-    """Reads the settings and saves messages through the functions of migration 20270823_449."""
+    """Reads the settings and saves messages through the functions of migrations 20270823_449
+    and 20270916_473 (each message in the Owner's or the Manager's chat)."""
 
     def __init__(self, database_url: str, property_id: UUID) -> None:
         self._database_url = database_url
@@ -62,11 +83,13 @@ class PostgresAiManagerBotStore:
 
     def record(self, message: dict[str, Any]) -> dict[str, Any]:
         saved = self._one(
-            "SELECT app.record_ai_manager_message(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "SELECT app.record_ai_manager_chat_message"
+            "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 message["id"],
                 self._property,
                 message["kind"],
+                message.get("chat_role") or OWNER_ROLE,
                 message.get("telegram_user_id"),
                 message.get("reply_to"),
                 message["body"],
@@ -79,15 +102,23 @@ class PostgresAiManagerBotStore:
         )
         return cast(dict[str, Any], saved) if isinstance(saved, dict) else {}
 
+    def record_language(self, telegram_user_id: int, language: str) -> dict[str, Any]:
+        saved = self._one(
+            "SELECT app.record_ai_manager_language(%s, %s, %s)",
+            (self._property, telegram_user_id, language),
+        )
+        return cast(dict[str, Any], saved) if isinstance(saved, dict) else {}
+
 
 @dataclass(frozen=True, slots=True)
 class Question:
-    """An Owner's question saved in this run, for the AI to answer (step 5)."""
+    """An Owner's or the Manager's question saved in this run, for the AI to answer (step 5)."""
 
     message_id: str
     chat_id: int
     text: str
     language: str
+    chat_role: str = OWNER_ROLE
 
 
 @dataclass
@@ -98,6 +129,7 @@ class CollectResult:
     skipped: int = 0
     refused: int = 0
     confirmed: int = 0
+    languages: int = 0
 
 
 def owner_account(settings: dict[str, Any]) -> int | None:
@@ -106,6 +138,28 @@ def owner_account(settings: dict[str, Any]) -> int | None:
     if settings.get("enabled") is not True or isinstance(account, bool):
         return None
     return account if isinstance(account, int) and account > 0 else None
+
+
+def manager_account(settings: dict[str, Any]) -> int | None:
+    """The Manager's Telegram account while the AI Manager is on and has a Manager (DL-288)."""
+    account = settings.get("manager_telegram_user_id")
+    if settings.get("enabled") is not True or isinstance(account, bool):
+        return None
+    if not isinstance(account, int) or account <= 0 or account == owner_account(settings):
+        return None
+    return account
+
+
+def access_list(settings: dict[str, Any]) -> list[dict[str, object]]:
+    """The people the relay lets use the bot: the Owner and the Manager, while it is on."""
+    users: list[dict[str, object]] = []
+    owner = owner_account(settings)
+    if owner is not None:
+        users.append({"id": owner, "role": OWNER_ROLE})
+    manager = manager_account(settings)
+    if manager is not None:
+        users.append({"id": manager, "role": MANAGER_ROLE})
+    return users
 
 
 def _int(value: object) -> int | None:
@@ -126,7 +180,23 @@ def _text(plain: dict[str, Any]) -> str | None:
     return text.strip() if isinstance(text, str) and text.strip() else None
 
 
-def message_for(item: RelayItem, plain: dict[str, Any], owner: int | None) -> dict[str, Any] | None:
+def language_tap(plain: dict[str, Any], manager: int | None) -> str | None:
+    """The language the Manager tapped under the hello message ("am:lang:km"), or None."""
+    payload = plain.get("payload")
+    tap = payload.get("callback_query") if isinstance(payload, dict) else None
+    if not isinstance(tap, dict) or manager is None:
+        return None
+    sender = tap.get("from")
+    data = tap.get("data")
+    if not isinstance(sender, dict) or sender.get("id") != manager or not isinstance(data, str):
+        return None
+    found = LANGUAGE_TAP.fullmatch(data)
+    return found.group(1) if found else None
+
+
+def message_for(
+    item: RelayItem, plain: dict[str, Any], owner: int | None, manager: int | None = None
+) -> dict[str, Any] | None:
     """What one Manager item saves in the history, or None when nothing is saved."""
     message_id = _message_id(item)
     user = _int(plain.get("telegram_user_id"))
@@ -140,6 +210,15 @@ def message_for(item: RelayItem, plain: dict[str, Any], owner: int | None) -> di
         return {
             "id": message_id,
             "kind": "QUESTION",
+            "chat_role": OWNER_ROLE,
+            "telegram_user_id": user,
+            "body": text[:MAX_BODY],
+        }
+    if manager is not None and user == manager:
+        return {
+            "id": message_id,
+            "kind": "QUESTION",
+            "chat_role": MANAGER_ROLE,
             "telegram_user_id": user,
             "body": text[:MAX_BODY],
         }
@@ -163,7 +242,9 @@ def collect(
     """Collect the Manager bot's items, save each once, then confirm them to the relay."""
     batch = client.pull(limit, bot=BOT)
     result = CollectResult(received=len(batch.items))
-    owner = owner_account(store.settings())
+    settings = store.settings()
+    owner = owner_account(settings)
+    manager = manager_account(settings)
     done: list[str] = []
     for item in batch.items:
         if item.bot != BOT:
@@ -178,7 +259,28 @@ def collect(
             result.refused += 1
             log("ai_manager_bot:refused:unknown_format")
             continue
-        message = message_for(item, plain, owner)
+        language = language_tap(plain, manager)
+        if language is not None and manager is not None:
+            try:
+                saved = store.record_language(manager, language)
+                if saved.get("saved") is True:
+                    store.record(
+                        {
+                            "id": str(uuid5(UUID(item.item_id), "ai-manager-language")),
+                            "kind": "NOTICE",
+                            "chat_role": MANAGER_ROLE,
+                            "telegram_user_id": manager,
+                            "body": LANGUAGE_SAVED[language],
+                        }
+                    )
+            except (psycopg.Error, ValueError):
+                result.refused += 1
+                log("ai_manager_bot:refused:language_not_saved")
+                continue
+            result.languages += 1
+            done.append(item.item_id)
+            continue
+        message = message_for(item, plain, owner, manager)
         if message is None:
             result.skipped += 1
         else:
@@ -190,13 +292,14 @@ def collect(
                 log("ai_manager_bot:refused:not_saved")
                 continue
             if message["kind"] == "QUESTION":
-                language = plain.get("language_code")
+                code = plain.get("language_code")
                 result.questions.append(
                     Question(
                         message_id=message["id"],
                         chat_id=message["telegram_user_id"],
                         text=message["body"],
-                        language="km" if language == "km" else "en",
+                        language="km" if code == "km" else "en",
+                        chat_role=message["chat_role"],
                     )
                 )
             else:
@@ -214,10 +317,10 @@ def push_owner(
     status_directory: Path,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> bool:
-    """Send the relay the Owner's account (the Manager bot's access list) when it changed. While
-    the AI Manager is off the list is empty, so the relay tells everyone the bot is private."""
-    owner = owner_account(store.settings())
-    users: list[dict[str, object]] = [] if owner is None else [{"id": owner, "role": OWNER_ROLE}]
+    """Send the relay the Owner's and the Manager's accounts (the Manager bot's access list) when
+    they changed. While the AI Manager is off the list is empty, so the relay tells everyone the
+    bot is private."""
+    users = access_list(store.settings())
     fingerprint = hashlib.sha256(json.dumps(users, sort_keys=True).encode()).hexdigest()
     marker = status_directory / ACCESS_FILE
     try:

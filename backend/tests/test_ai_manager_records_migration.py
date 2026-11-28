@@ -102,7 +102,7 @@ def _record(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270915_472"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20270916_473"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270822_447"
 
@@ -115,7 +115,8 @@ def test_settings_start_off_with_the_owner_defaults(connection: Db) -> None:
     assert settings["report_time"] == "07:30"
     assert settings["big_payment_usd_cents"] == 50000
     assert (settings["quiet_from"], settings["quiet_until"]) == ("22:00", "06:00")
-    assert settings["monthly_limit_usd_cents"] == 2000
+    # AI Manager upgrade (DL-288, migration 20270916_473): the starting limit is $30.00.
+    assert settings["monthly_limit_usd_cents"] == 3000
     assert settings["version"] == 0
 
 
@@ -275,7 +276,9 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "OR n.nspname = 'app' AND p.proname IN ('set_ai_manager_settings', "
         "'record_ai_manager_message')"
     ).fetchall()
-    assert len(functions) == 5
+    # AI Manager upgrade (DL-288) added `ai_manager_may_be_manager` and
+    # `ai_manager_manager_choices`: read-only, for the app alone like the rest.
+    assert len(functions) == 7
     assert all(row[1] is True and row[2] is False for row in functions)
 
 

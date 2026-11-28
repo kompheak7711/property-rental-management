@@ -12,6 +12,7 @@ const NOW = 1_793_000_000;
 const clock = () => NOW;
 const keys = await officeKeys();
 const OWNER = 4242;
+const MANAGER = 5151;
 
 function managerEnv() {
   return {
@@ -129,7 +130,89 @@ test("the Owner hears 'Checking the app...' and anyone else 'This bot is private
     answered: true,
     said: "checking",
     owner: true,
+    manager: false,
   });
+});
+
+test("DL-288: the Manager on the list hears 'Checking the app...' too", async () => {
+  const env = managerEnv();
+  assert.equal(
+    (
+      await setOwner(env, [
+        { id: OWNER, role: "OWNER" },
+        { id: MANAGER, role: "MANAGER" },
+      ])
+    ).status,
+    200,
+  );
+  const { sent, fetcher } = recorder();
+  await handle(
+    webhook(managerUpdate(11, MANAGER, "ម៉ោងប៉ុន្មាន?", "km")),
+    env,
+    clock,
+    fetcher,
+  );
+  assert.deepEqual(sent[0]!.body, {
+    chat_id: MANAGER,
+    text: "កំពុងពិនិត្យកម្មវិធី...",
+  });
+  const { items } = await pull(env, "limit=50&bot=manager");
+  const opened = JSON.parse(
+    new TextDecoder().decode(
+      await openSealed(
+        keys.privateKey,
+        Buffer.from(items[0]!.sealed, "base64"),
+        items[0]!.id,
+      ),
+    ),
+  );
+  assert.deepEqual(opened.relay, {
+    answered: true,
+    said: "checking",
+    owner: false,
+    manager: true,
+  });
+});
+
+test("DL-288: a tap on the Manager's language buttons stops its sign and is kept for the office", async () => {
+  const env = managerEnv();
+  await setOwner(env, [
+    { id: OWNER, role: "OWNER" },
+    { id: MANAGER, role: "MANAGER" },
+  ]);
+  const { sent, fetcher } = recorder();
+  const tap = (id: number, data: string) => ({
+    update_id: id,
+    callback_query: {
+      id: `tap-${id}`,
+      from: { id: MANAGER, language_code: "km" },
+      message: { message_id: 40, chat: { id: MANAGER, type: "private" } },
+      data,
+    },
+  });
+  await handle(webhook(tap(12, "am:lang:km")), env, clock, fetcher);
+  await handle(webhook(tap(13, "th:other")), env, clock, fetcher);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0]!.url, /\/bot999999:M+\/answerCallbackQuery$/);
+  assert.deepEqual(sent[0]!.body, { callback_query_id: "tap-12" });
+  const { items } = await pull(env, "limit=50&bot=manager");
+  assert.equal(items.length, 2);
+  const kept = await Promise.all(
+    items.map(async (item) =>
+      JSON.parse(
+        new TextDecoder().decode(
+          await openSealed(
+            keys.privateKey,
+            Buffer.from(item.sealed, "base64"),
+            item.id,
+          ),
+        ),
+      ),
+    ),
+  );
+  assert.ok(
+    kept.some((item) => item.payload.callback_query?.data === "am:lang:km"),
+  );
 });
 
 test("/start tells anyone their own account number, so the Owner can turn the bot on", async () => {
@@ -177,7 +260,7 @@ test("Manager items come only with ?bot=manager, and the others never with it", 
   );
 });
 
-test("a wrong webhook word, a Manager form and a second person on its list are refused", async () => {
+test("a wrong webhook word, a Manager form and a second Owner or Manager on its list are refused", async () => {
   const env = managerEnv();
   const { sent, fetcher } = recorder();
   const refused = await handle(
@@ -202,6 +285,12 @@ test("a wrong webhook word, a Manager form and a second person on its list are r
     { id: 7, role: "OWNER" },
   ]);
   assert.equal(two.status, 400);
+  const twoManagers = await setOwner(env, [
+    { id: OWNER, role: "OWNER" },
+    { id: 7, role: "MANAGER" },
+    { id: 8, role: "MANAGER" },
+  ]);
+  assert.equal(twoManagers.status, 400);
   const staffRole = await setOwner(env, [{ id: OWNER, role: "STAFF" }]);
   assert.equal(staffRole.status, 400);
   const offline = await handle(

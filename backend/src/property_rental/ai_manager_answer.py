@@ -13,6 +13,12 @@ For each Owner's question saved in the last 30 minutes with no reply yet:
 5. the answer is saved with its tokens and cost in micro-dollars (rounded up), and every app
    message not yet sent goes to the Owner's Telegram with the AI Manager bot.
 A failure becomes a NOTICE to the Owner ("the AI could not answer now"), never a silent drop.
+
+AI Manager upgrade step 1 (DL-288): the Manager asks too. A Manager's question is answered as
+the Manager's app user, so the app's rights decide; the bot job's Owner account is not used. A
+question needing a right the Manager does not hold gets only "This is for the Owner only." The
+answer is in the Manager's language (picked under the hello message), in the Manager's chat. Each
+saved message goes to the chat it is in: the Owner's or the Manager's.
 """
 
 from __future__ import annotations
@@ -32,11 +38,16 @@ import psycopg
 
 from property_rental.access_control import AI_MANAGER_CAPABILITY
 from property_rental.ai_manager_bot import (
+    LANGUAGE_BUTTONS,
+    MANAGER_ROLE,
+    OWNER_ROLE,
     AiManagerBotStore,
     PostgresAiManagerBotStore,
+    manager_account,
     owner_account,
 )
 from property_rental.ai_manager_tools import (
+    TOOL_RIGHTS,
     TOOLS,
     AiManagerToolForbiddenError,
     AiManagerToolInputError,
@@ -85,6 +96,24 @@ tables, no Markdown headings. Give the most important point first.
 - A tool answer shows at most 50 rows and the full count; say when a list is longer than shown.
 - Do not repeat phone numbers, ID numbers or bank details, even if you see them."""
 
+# DL-288: the Manager's chat. The same rules, for the Manager, in the language the Manager picked.
+MANAGER_SYSTEM: Final = (
+    SYSTEM.replace("You answer the Owner's questions", "You answer the Manager's questions")
+    .replace("say what the Owner can look at", "say what the Manager can look at")
+    .replace(
+        "- Answer in the language of the question: Khmer if the Owner writes in Khmer, "
+        "else English.",
+        "- Answer in {language}.",
+    )
+)
+LANGUAGE_NAMES: Final = {"km": "Khmer", "en": "English"}
+OWNER_ONLY: Final = {
+    "en": "This is for the Owner only.",
+    "km": "នេះសម្រាប់តែម្ចាស់ប៉ុណ្ណោះ។",
+}
+# A tool answer the Manager may not read; ask_ai then answers with OWNER_ONLY alone.
+OWNER_ONLY_TOOL: Final = "owner_only"
+
 
 class AiManagerAnswerStore(AiManagerBotStore, Protocol):
     def unanswered(self, since: datetime) -> list[dict[str, Any]]: ...
@@ -100,6 +129,10 @@ class AiManagerAnswerStore(AiManagerBotStore, Protocol):
     def has_right(self, actor_id: UUID) -> bool: ...
 
     def recent(self, limit: int) -> list[dict[str, Any]]: ...
+
+    def may_be_manager(self, actor_id: UUID) -> bool: ...
+
+    def rights(self, actor_id: UUID) -> frozenset[str]: ...
 
 
 class PostgresAiManagerAnswerStore(PostgresAiManagerBotStore):
@@ -139,6 +172,19 @@ class PostgresAiManagerAnswerStore(PostgresAiManagerBotStore):
         found = self._one("SELECT app.ai_manager_history(%s, %s, NULL)", (self._property, limit))
         return cast(list[dict[str, Any]], found) if isinstance(found, list) else []
 
+    def may_be_manager(self, actor_id: UUID) -> bool:
+        return bool(
+            self._one("SELECT app.ai_manager_may_be_manager(%s, %s)", (actor_id, self._property))
+        )
+
+    def rights(self, actor_id: UUID) -> frozenset[str]:
+        found = self._one(
+            "SELECT coalesce(array_agg(DISTINCT held.capability_id), '{}') "
+            "FROM app.actor_capability_grants(%s) AS held WHERE held.property_id = %s",
+            (actor_id, self._property),
+        )
+        return frozenset(str(name) for name in found or ())
+
 
 class Tools(Protocol):
     def run(
@@ -146,8 +192,30 @@ class Tools(Protocol):
     ) -> dict[str, object]: ...
 
 
-# Sends one text to one Telegram chat with the AI Manager bot: (chat, text) -> (status, body).
-Sender = Callable[[int, str], tuple[int, bytes]]
+class Sender(Protocol):
+    """Sends one text to one Telegram chat with the AI Manager bot, with buttons when given:
+    (chat, text[, buttons]) -> (status, body)."""
+
+    def __call__(self, chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]: ...
+
+
+class ManagerTools:
+    """The Manager's questions (DL-288): each one runs only when the Manager holds its right."""
+
+    def __init__(self, tools: Tools, rights: frozenset[str]) -> None:
+        self._tools = tools
+        self._rights = rights
+
+    def run(
+        self, actor_id: UUID, property_id: UUID, name: str, arguments: Mapping[str, object]
+    ) -> dict[str, object]:
+        right = TOOL_RIGHTS.get(name)
+        if right is None or right not in self._rights:
+            raise AiManagerToolForbiddenError(OWNER_ONLY_TOOL)
+        try:
+            return self._tools.run(actor_id, property_id, name, arguments)
+        except AiManagerToolForbiddenError as error:
+            raise AiManagerToolForbiddenError(OWNER_ONLY_TOOL) from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +301,10 @@ NOTICES: Final = {
         "I cannot answer that question.",
         "ខ្ញុំមិនអាចឆ្លើយសំណួរនេះបានទេ។",
     ),
+    "manager": (
+        "Your app account cannot use the AI Manager now. Please ask the Owner.",
+        "គណនីកម្មវិធីរបស់អ្នក មិនអាចប្រើអ្នកគ្រប់គ្រង AI បានឥឡូវនេះទេ។ សូមសួរម្ចាស់។",
+    ),
 }
 
 
@@ -245,9 +317,12 @@ def _language(text: str) -> str:
     return "km" if any("ក" <= letter <= "៿" for letter in text) else "en"
 
 
-def _context(store: AiManagerAnswerStore, question_id: str, now: datetime) -> list[dict[str, Any]]:
+def _context(
+    store: AiManagerAnswerStore, question_id: str, now: datetime, chat_role: str = OWNER_ROLE
+) -> list[dict[str, Any]]:
     """Up to 3 earlier questions with their answers from the last hour, oldest first, so the
-    Owner can ask a follow-up ("and last month?")."""
+    Owner can ask a follow-up ("and last month?"). Only from the same chat: the Manager never
+    sees the Owner's questions, nor the Owner the Manager's."""
     try:
         history = store.recent(20)
     except psycopg.Error:
@@ -256,6 +331,8 @@ def _context(store: AiManagerAnswerStore, question_id: str, now: datetime) -> li
     pairs: list[dict[str, Any]] = []
     for item in history:
         if item.get("kind") != "QUESTION" or item.get("id") == question_id:
+            continue
+        if (item.get("chat_role") or OWNER_ROLE) != chat_role:
             continue
         reply = answers.get(item.get("id"))
         when = _time(item.get("occurred_at"))
@@ -269,6 +346,62 @@ def _context(store: AiManagerAnswerStore, question_id: str, now: datetime) -> li
         messages.append({"role": "user", "content": str(pair.get("body"))})
         messages.append({"role": "assistant", "content": str(pair.get("answer"))})
     return messages
+
+
+@dataclass(frozen=True, slots=True)
+class _Asker:
+    """Who asked one question and how it is answered (DL-288)."""
+
+    chat_role: str
+    actor_id: UUID
+    language: str
+    tools: Tools
+    system: str
+    refusal: str | None  # a notice key when this person may not ask now
+
+
+def _uuid(value: object) -> UUID | None:
+    try:
+        return UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _asker(
+    store: AiManagerAnswerStore,
+    settings: dict[str, Any],
+    question: Mapping[str, Any],
+    tools: Tools,
+    actor_id: UUID,
+) -> _Asker | None:
+    """The Owner is answered as the bot jobs' app account, which must hold `ai_manager.manage`.
+    The Manager is answered as the Manager's own app user, with only the Manager's rights, in
+    the language the Manager picked. None: the AI Manager is off or the account changed since."""
+    sender = question.get("telegram_user_id")
+    body = str(question.get("body", ""))
+    if (question.get("chat_role") or OWNER_ROLE) == MANAGER_ROLE:
+        manager = manager_account(settings)
+        manager_actor = _uuid(settings.get("manager_actor_id"))
+        if manager is None or sender != manager or manager_actor is None:
+            return None
+        picked = settings.get("manager_language")
+        language = picked if isinstance(picked, str) and picked in LANGUAGE_NAMES else None
+        language = language or _language(body)
+        if not store.may_be_manager(manager_actor):
+            return _Asker(MANAGER_ROLE, manager_actor, language, tools, SYSTEM, "manager")
+        return _Asker(
+            MANAGER_ROLE,
+            manager_actor,
+            language,
+            ManagerTools(tools, store.rights(manager_actor)),
+            MANAGER_SYSTEM.replace("{language}", LANGUAGE_NAMES[language]),
+            None,
+        )
+    owner = owner_account(settings)
+    if owner is None or sender != owner:
+        return None
+    refusal = None if store.has_right(actor_id) else "right"
+    return _Asker(OWNER_ROLE, actor_id, _language(body), tools, SYSTEM, refusal)
 
 
 def _time(value: object) -> datetime | None:
@@ -290,7 +423,9 @@ def _run_tool(
         found = tools.run(actor_id, property_id, name, arguments)
     except AiManagerToolInputError as error:
         return str(error), True
-    except AiManagerToolForbiddenError:
+    except AiManagerToolForbiddenError as error:
+        if str(error) == OWNER_ONLY_TOOL:
+            return "This is for the Owner only. The Manager may not read it.", True
         return "The AI Manager may not read this.", True
     except AiManagerToolUnavailableError:
         return "The app cannot answer this now.", True
@@ -306,6 +441,7 @@ class _Conversation:
     cost: int = 0
     model: str | None = None
     refused: bool = False
+    owner_only: bool = False
 
 
 def ask_ai(
@@ -318,6 +454,7 @@ def ask_ai(
     context: Sequence[dict[str, Any]],
     asked_at: str,
     model: str = MODEL,
+    system: str = SYSTEM,
 ) -> _Conversation:
     """The AI's answer to one question, with the questions it ran and what it cost. Raises the
     SDK's errors; the caller turns them into a notice."""
@@ -331,7 +468,7 @@ def ask_ai(
         response = client.beta.messages.create(
             model=model,
             max_tokens=MAX_TOKENS,
-            system=[{"type": "text", "text": SYSTEM}],
+            system=[{"type": "text", "text": system}],
             tools=definitions,
             messages=messages,
             output_config={"effort": "medium"},
@@ -360,6 +497,8 @@ def ask_ai(
             if call.name not in talk.tools_used and len(talk.tools_used) < 20:
                 talk.tools_used.append(call.name)
             content, failed = _run_tool(tools, actor_id, property_id, call.name, call.input)
+            if failed and content.startswith(OWNER_ONLY["en"]):
+                talk.owner_only = True
             result: dict[str, Any] = {
                 "type": "tool_result",
                 "tool_use_id": call.id,
@@ -376,7 +515,7 @@ def ask_ai(
     response = client.beta.messages.create(
         model=model,
         max_tokens=MAX_TOKENS,
-        system=[{"type": "text", "text": SYSTEM}],
+        system=[{"type": "text", "text": system}],
         tools=definitions,
         tool_choice={"type": "none"},
         messages=messages,
@@ -407,33 +546,31 @@ def answer_questions(
     asked_at: Callable[[str], str] = lambda iso: iso[:16].replace("T", " "),
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> AnswerResult:
-    """Answer every Owner's question of the last 30 minutes that has no reply yet."""
+    """Answer every Owner's and Manager's question of the last 30 minutes with no reply yet."""
     result = AnswerResult()
     questions = store.unanswered(now - ANSWER_WINDOW)
     if not questions:
         return result
     settings = store.settings()
-    owner = owner_account(settings)
+    limit_cents = int(settings.get("monthly_limit_usd_cents", 0))
     for question in questions:
+        asker = _asker(store, settings, question, tools, actor_id)
+        if asker is None:
+            continue  # turned off or the account changed since: no answer
         question_id = str(question["id"])
         body = str(question.get("body", ""))
-        language = _language(body)
+        language = asker.language
         reply: dict[str, Any] = {
             "id": answer_id(question_id),
             "reply_to": question_id,
             "telegram_user_id": question.get("telegram_user_id"),
+            "chat_role": asker.chat_role,
         }
-        if owner is None or question.get("telegram_user_id") != owner:
-            continue  # turned off or the account changed since: no answer
-        limit_micro = int(settings.get("monthly_limit_usd_cents", 0)) * 10_000
-        if not store.has_right(actor_id):
-            reply |= {"kind": "NOTICE", "body": _notice("right", language)}
+        if asker.refusal is not None:
+            reply |= {"kind": "NOTICE", "body": _notice(asker.refusal, language)}
             result.notices += 1
-        elif store.month_cost() >= limit_micro:
-            reply |= {
-                "kind": "LIMIT",
-                "body": _limit_text(language, int(settings.get("monthly_limit_usd_cents", 0))),
-            }
+        elif store.month_cost() >= limit_cents * 10_000:
+            reply |= {"kind": "LIMIT", "body": _limit_text(language, limit_cents)}
             result.limited += 1
         elif client is None:
             reply |= {"kind": "NOTICE", "body": _notice("key", language)}
@@ -442,12 +579,13 @@ def answer_questions(
             try:
                 talk = ask_ai(
                     client=client,
-                    tools=tools,
-                    actor_id=actor_id,
+                    tools=asker.tools,
+                    actor_id=asker.actor_id,
                     property_id=property_id,
                     question=body,
-                    context=_context(store, question_id, now),
+                    context=_context(store, question_id, now, asker.chat_role),
                     asked_at=asked_at(str(question.get("occurred_at", ""))),
+                    system=asker.system,
                 )
             except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
                 log("ai_manager_answer:failed:key_refused")
@@ -465,7 +603,11 @@ def answer_questions(
                     "cost_micro_usd": talk.cost,
                     "model": talk.model if talk.cost else None,
                 }
-                if talk.refused or not talk.text:
+                if talk.owner_only:
+                    # DL-288: a question needing a right the Manager does not hold gets only this.
+                    reply |= {"kind": "ANSWER", "body": OWNER_ONLY[language]} | spent
+                    result.answered += 1
+                elif talk.refused or not talk.text:
                     reply |= {"kind": "NOTICE", "body": _notice("refused", language)} | spent
                     result.notices += 1
                 else:
@@ -482,20 +624,28 @@ def deliver(
     now: datetime,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> AnswerResult:
-    """Send the app's messages to the Owner that are not sent yet (5 tries each, 24 hours)."""
+    """Send the app's messages that are not sent yet (5 tries each, 24 hours), each to its own
+    chat: the Owner's or the Manager's (DL-288)."""
     result = AnswerResult()
     waiting = store.undelivered(now - SEND_WINDOW)
     if not waiting:
         return result
-    owner = owner_account(store.settings())
-    if owner is None:
-        return result  # off: they wait (24 hours) until it is on again
+    settings = store.settings()
+    chats = {OWNER_ROLE: owner_account(settings), MANAGER_ROLE: manager_account(settings)}
     for message in waiting:
+        chat = chats.get(str(message.get("chat_role") or OWNER_ROLE))
+        if chat is None:
+            continue  # off, or no Manager: it waits (24 hours) until there is one again
+        buttons: tuple[object, ...] = ()
+        if message.get("kind") == "HELLO":
+            if message.get("telegram_user_id") != chat:
+                continue  # a hello to an earlier Manager account is never sent to the new one
+            buttons = (LANGUAGE_BUTTONS,)
         text = str(message.get("body", ""))
         if len(text) > TELEGRAM_TEXT_MAX:
             text = text[: TELEGRAM_TEXT_MAX - 1].rstrip() + "…"
         try:
-            status, answer = send(owner, text)
+            status, answer = send(chat, text, *buttons)
         except Exception:
             status, answer = 0, b""
         telegram_id: int | None = None

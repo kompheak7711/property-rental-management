@@ -213,8 +213,9 @@ def test_the_capability_catalog_names_every_capability_the_code_checks() -> None
 def test_the_catalog_holds_the_approved_new_names() -> None:
     # HRIS phase 1 (migration 20270430_300): 12 HR rights; daily and weekly rent: 5 rights;
     # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights; AI Manager (DL-263): 1;
-    # Tenant helper (DL-274): 2; Front desk AI (DL-280): 2; Accountant AI (DL-281): 2.
-    assert len(CAPABILITY_CATALOG) == 147
+    # Tenant helper (DL-274): 2; Front desk AI (DL-280): 2; Accountant AI (DL-281): 2;
+    # AI Manager upgrade (DL-288): 2 (`ai_office.view`, `staff_tasks.give`).
+    assert len(CAPABILITY_CATALOG) == 149
     assert list(CAPABILITY_CATALOG) == sorted(CAPABILITY_CATALOG)
     assert all(DOTTED.fullmatch(name) and len(name) <= 128 for name in CAPABILITY_CATALOG)
     assert all(description.strip() for description in CAPABILITY_CATALOG.values())
@@ -250,7 +251,7 @@ def test_each_capability_has_one_grant_path() -> None:
     assert paths["rent_nonpayment.evaluate"] == "service_principal"
     assert paths["billing.generate"] == "bundle"
     assert BUNDLE_CAPABILITIES == {c for c, path in paths.items() if path == "bundle"}
-    assert len(BUNDLE_CAPABILITIES) == 144
+    assert len(BUNDLE_CAPABILITIES) == 146
     with pytest.raises(KeyError):
         capability_grant_path("reports.export")
 
@@ -377,6 +378,10 @@ STAFF_NEVER = frozenset(
     {
         # AI Manager (DL-263): the Owner's private bot.
         "ai_manager.manage",
+        # AI Manager upgrade (DL-288): the AI office page and giving tasks are for the Owner
+        # and the Manager only.
+        "ai_office.view",
+        "staff_tasks.give",
         # Tenant helper (DL-274): the settings and the history are not for Staff.
         "tenant_helper.history",
         "tenant_helper.manage",

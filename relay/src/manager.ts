@@ -3,16 +3,20 @@
 // app can, with the AI and the app's own figures. So the relay says only:
 //   - "/start": the person's own Telegram account number (the Owner types it on the settings
 //     card to turn the bot on);
-//   - the Owner (the one account on the access list the office sends): "Checking the app...";
+//   - the Owner and the Manager (the accounts on the access list the office sends, DL-288):
+//     "Checking the app...";
 //   - anyone else: "This bot is private."
-// Every message is still kept sealed for the office, which saves the Owner's questions and the
-// tries from other accounts in the AI Manager history.
+// Every message is still kept sealed for the office, which saves the Owner's and the Manager's
+// questions and the tries from other accounts in the AI Manager history. A tap on the Manager's
+// language buttons ("am:...") is kept for the office too, and its "loading" sign stops at once.
 
 import { readUpdate } from "./telegram.ts";
 import type { Outgoing } from "./offline.ts";
 import type { Env } from "./types.ts";
 
-export const MANAGER_ROLE = "OWNER";
+// DL-288: the access list holds the Owner and, when set, the Manager: each at most once.
+export const MANAGER_ROLES: readonly string[] = ["OWNER", "MANAGER"];
+export const MANAGER_TAP = "am:";
 
 const TEXTS = {
   account: [
@@ -27,6 +31,7 @@ export interface ManagerFacts {
   answered: boolean;
   said: "account" | "checking" | "private" | null;
   owner: boolean;
+  manager: boolean;
 }
 
 function words(
@@ -50,7 +55,7 @@ export async function managerAnswer(
 ): Promise<{ facts: ManagerFacts; out: Outgoing[] }> {
   const facts = readUpdate(update);
   const none = {
-    facts: { answered: false, said: null, owner: false },
+    facts: { answered: false, said: null, owner: false, manager: false },
     out: [],
   };
   // Only a private chat's message gets an answer (not a button press, not a group).
@@ -68,15 +73,16 @@ export async function managerAnswer(
   )
     .bind(facts.userId)
     .first<{ role: string }>();
-  const owner = access?.role === MANAGER_ROLE;
+  const owner = access?.role === "OWNER";
+  const manager = access?.role === "MANAGER";
   const text = (messageText(update) ?? "").trim();
   const said: ManagerFacts["said"] = /^\/start(\s|@|$)/.test(text)
     ? "account"
-    : owner
+    : owner || manager
       ? "checking"
       : "private";
   return {
-    facts: { answered: true, said, owner },
+    facts: { answered: true, said, owner, manager },
     out: [
       {
         bot: "MANAGER",

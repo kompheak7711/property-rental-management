@@ -77618,6 +77618,196 @@
       "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
       "notes": "The send lock: a second sender of the same Property gets no lock while the first holds it; another Property is not held up; the lock goes with the connection."
+    },
+    {
+      "test_id": "test_the_manager_is_answered_as_the_managers_app_user_in_the_managers_language",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "AI Manager upgrade step 1: a Manager's question runs as the Manager's app user with the Manager's rights, the AI writes in the language the Manager picked, and the answer is saved in the Manager's chat."
+    },
+    {
+      "test_id": "test_a_question_needing_a_right_the_manager_lacks_gets_only_for_the_owner",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A question the Manager has no right for (or the app refuses) is never run; the Manager gets only \"This is for the Owner only.\" in the Manager's language."
+    },
+    {
+      "test_id": "test_a_manager_without_the_right_gets_a_notice_and_other_accounts_get_nothing",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A Manager whose app account lost AI office gets a notice; a question from an old Manager account or with no Manager app user gets no answer."
+    },
+    {
+      "test_id": "test_the_managers_follow_up_sees_only_the_managers_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A Manager's follow-up question gets only the Manager's earlier questions and answers, never the Owner's."
+    },
+    {
+      "test_id": "test_each_message_goes_to_its_own_chat_and_the_hello_carries_the_language_buttons",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Each saved message goes to the Owner's or the Manager's chat; the hello goes only to the current Manager account, with the Khmer and English buttons; with no Manager the Manager's messages wait."
+    },
+    {
+      "test_id": "test_the_owner_sets_and_clears_the_manager_with_the_version_and_a_reason",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Only the Owner sets or clears the Manager's app user and Telegram account together, with the version, a reason and the browser check; the card lists the app users who may be the Manager."
+    },
+    {
+      "test_id": "test_the_managers_text_is_a_question_in_the_managers_chat_and_the_language_tap_is_saved",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The Manager's text is saved as a question in the Manager's chat; the Manager's language tap is saved with an OK notice, another account's tap is not; the relay hears both accounts."
+    },
+    {
+      "test_id": "test_the_owners_account_is_never_the_managers_and_a_manager_needs_the_bot_on",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The Owner's Telegram account is never taken as the Manager's, and while the AI Manager is off nobody is on the access list."
+    },
+    {
+      "test_id": "test_the_two_rights_are_shown_under_administration",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "AI office and Give tasks are bundle rights in the catalog, shown under Administration in Users and access."
+    },
+    {
+      "test_id": "test_the_owner_sets_the_manager_who_gets_a_hello_in_the_managers_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "The Manager needs AI office, an account that is not the Owner's, the version and a reason; a new account gets one hello in the Manager's chat; audited; the Owner's account cannot become the Manager's."
+    },
+    {
+      "test_id": "test_only_the_managers_language_tap_is_saved_and_the_newest_counts",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "Only the Manager's account saves Khmer or English, the newest counts, and the language list is append-only."
+    },
+    {
+      "test_id": "test_a_reply_stays_in_its_questions_chat_and_the_readers_give_the_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "A reply must be in its question's chat; a retry with the same id answers again; the readers give the chat; older messages are the Owner's."
+    },
+    {
+      "test_id": "test_the_review_time_and_the_numbers_are_saved_in_range_and_audited",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "The 18:00 day review time, the urgent repair warning time and the needs-attention numbers start at the owner's numbers, are saved in range with the version, and audited."
+    },
+    {
+      "test_id": "test_existing_owner_and_manager_roles_get_the_rights_and_the_old_limit_is_raised",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "Existing Owner and Manager roles get AI office and Give tasks (audited), a saved $20.00 limit becomes $30.00 (audited), and the Owner is never the Manager in the bot."
+    },
+    {
+      "test_id": "TEST-FE-2502",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager card's Manager's Telegram line saves the Manager's app account and Telegram number with the version and a reason, apart from the other settings."
+    },
+    {
+      "test_id": "TEST-FE-2503",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager's Telegram line needs both or neither, digits only, not the Owner's number, and a reason, each marked next to its field."
+    },
+    {
+      "test_id": "TEST-FE-2504",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager's Telegram line shows the language the Manager picked and clears the Manager."
+    },
+    {
+      "test_id": "TEST-FE-2505",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history marks the Manager's chat and shows the hello as sent by the app."
+    },
+    {
+      "test_id": "TEST-FE-2506",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager change goes to its own address with the version and the CSRF token, and the card reads the Manager's fields."
     }
   ]
 }

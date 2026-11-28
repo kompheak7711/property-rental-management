@@ -96,6 +96,73 @@ const TEXT = {
   k_BLOCKED: ["Blocked", "បានបិទ"],
   k_LIMIT: ["Cost limit", "កម្រិតថ្លៃ"],
   k_NOTICE: ["Notice", "សេចក្ដីជូនដំណឹង"],
+  k_HELLO: ["Hello to the Manager", "សារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង"],
+  ah_manager_chat: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
+  // DL-288: the Manager in the AI Manager bot.
+  am_title: ["Manager's Telegram", "Telegram របស់អ្នកគ្រប់គ្រង"],
+  am_sub: [
+    "The Manager can ask the AI Manager bot too. The bot answers only what the Manager may see in the app.",
+    "អ្នកគ្រប់គ្រងក៏អាចសួរបូតអ្នកគ្រប់គ្រង AI បានដែរ។ បូតឆ្លើយតែអ្វីដែលអ្នកគ្រប់គ្រងអាចមើលក្នុងកម្មវិធីប៉ុណ្ណោះ។",
+  ],
+  am_now: ["Now: {0}, Telegram {1}.", "ឥឡូវ៖ {0}, Telegram {1}។"],
+  am_now_none: [
+    "Now: no Manager uses the bot.",
+    "ឥឡូវ៖ គ្មានអ្នកគ្រប់គ្រងប្រើបូតទេ។",
+  ],
+  am_language: ["Language picked: {0}.", "ភាសាដែលបានជ្រើស៖ {0}។"],
+  am_language_none: [
+    "Language: not picked yet. The Manager taps it under the bot's hello message.",
+    "ភាសា៖ មិនទាន់ជ្រើសទេ។ អ្នកគ្រប់គ្រងចុចជ្រើសនៅក្រោមសារស្វាគមន៍របស់បូត។",
+  ],
+  am_lang_km: ["Khmer", "ខ្មែរ"],
+  am_lang_en: ["English", "អង់គ្លេស"],
+  am_user: ["Manager's app account", "គណនីកម្មវិធីរបស់អ្នកគ្រប់គ្រង"],
+  am_user_none: ["No Manager", "គ្មានអ្នកគ្រប់គ្រង"],
+  am_no_choices: [
+    "No app account can be the Manager yet. First give a person the Manager role in Users and access.",
+    "មិនទាន់មានគណនីកម្មវិធីណាអាចជាអ្នកគ្រប់គ្រងទេ។ សូមផ្ដល់តួនាទីអ្នកគ្រប់គ្រងក្នុង អ្នកប្រើ និងសិទ្ធិ ជាមុនសិន។",
+  ],
+  am_account: [
+    "Manager's Telegram account number",
+    "លេខគណនី Telegram របស់អ្នកគ្រប់គ្រង",
+  ],
+  am_account_help: [
+    "The Manager sends /start to the AI Manager bot and tells you the number it shows.",
+    "អ្នកគ្រប់គ្រងផ្ញើ /start ទៅបូតអ្នកគ្រប់គ្រង AI ហើយប្រាប់អ្នកពីលេខដែលវាបង្ហាញ។",
+  ],
+  am_need_both: [
+    "Pick the Manager's app account and type the Telegram number, or clear both.",
+    "សូមជ្រើសគណនីកម្មវិធី និងវាយលេខ Telegram ឬលុបទាំងពីរ។",
+  ],
+  am_bad_account: [
+    "Type the number the bot showed: digits only.",
+    "សូមវាយលេខដែលបូតបានបង្ហាញ៖ តែលេខប៉ុណ្ណោះ។",
+  ],
+  am_owner_account: [
+    "This is the Owner's Telegram number. Type the Manager's own number.",
+    "នេះជាលេខ Telegram របស់ម្ចាស់។ សូមវាយលេខផ្ទាល់ខ្លួនរបស់អ្នកគ្រប់គ្រង។",
+  ],
+  am_invalid: [
+    "The app did not accept this Manager. The account must hold the Manager role, and the number must not be the Owner's.",
+    "កម្មវិធីមិនទទួលយកអ្នកគ្រប់គ្រងនេះទេ។ គណនីត្រូវមានតួនាទីអ្នកគ្រប់គ្រង ហើយលេខមិនត្រូវជារបស់ម្ចាស់ទេ។",
+  ],
+  am_off_note: [
+    "The AI Manager is off, so the Manager gets nothing until you turn it on.",
+    "អ្នកគ្រប់គ្រង AI បានបិទ ដូច្នេះអ្នកគ្រប់គ្រងមិនទទួលអ្វីទេ រហូតដល់អ្នកបើកវា។",
+  ],
+  am_reason: [
+    "Reason for the Manager change",
+    "មូលហេតុនៃការផ្លាស់ប្ដូរអ្នកគ្រប់គ្រង",
+  ],
+  am_save: ["Save Manager", "រក្សាទុកអ្នកគ្រប់គ្រង"],
+  am_saved: [
+    "Saved. The bot says hello to the Manager within a minute.",
+    "បានរក្សាទុក។ បូតនឹងផ្ញើសារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង ក្នុងរយៈពេលមួយនាទី។",
+  ],
+  am_saved_none: [
+    "Saved. No Manager uses the bot now.",
+    "បានរក្សាទុក។ ឥឡូវគ្មានអ្នកគ្រប់គ្រងប្រើបូតទេ។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AiTextKey = keyof typeof TEXT;

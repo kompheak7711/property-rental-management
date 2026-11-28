@@ -139,13 +139,22 @@ export function AiManagerHistoryPage({
                 {rows.map(({ message, answer }) => (
                   <tr key={message.id}>
                     <td className="num">{whenText(message.occurred_at)}</td>
-                    <td>{ait(language, `k_${message.kind}` as AiTextKey)}</td>
+                    <td>
+                      {ait(language, `k_${message.kind}` as AiTextKey)}
+                      {message.chat_role === "MANAGER" && (
+                        <span className="ui-small ui-muted">
+                          {" · "}
+                          {ait(language, "ah_manager_chat")}
+                        </span>
+                      )}
+                    </td>
                     <td>{short(message.body)}</td>
                     <td>
                       {answer !== null
                         ? short(answer.body)
                         : message.kind === "MORNING_REPORT" ||
-                            message.kind === "WARNING"
+                            message.kind === "WARNING" ||
+                            message.kind === "HELLO"
                           ? ait(language, "ah_sent_by_app")
                           : "–"}
                     </td>

@@ -1,6 +1,12 @@
 // AI Manager step 3 (DL-263, mock-up phase 4 "App pages"): the Owner's settings card and the
 // "AI Manager history" page. Owner only (ai_manager.manage); the server checks the right.
 
+/** DL-288: an app user who may be the Manager in the AI Manager bot. */
+export interface AiManagerChoice {
+  actor_id: string;
+  name: string;
+}
+
 export interface AiManagerCard {
   enabled: boolean;
   owner_telegram_user_id: number | null;
@@ -12,6 +18,19 @@ export interface AiManagerCard {
   version: number;
   month_cost: string;
   month_used_percent: number;
+  // DL-288: the Manager in the AI Manager bot ("Manager's Telegram").
+  manager_actor_id: string | null;
+  manager_name: string | null;
+  manager_telegram_user_id: number | null;
+  manager_language: "km" | "en" | null;
+  manager_choices: AiManagerChoice[];
+}
+
+/** DL-288: set the Manager (both values) or clear it (both null). */
+export interface AiManagerManagerChange {
+  manager_actor_id: string | null;
+  manager_telegram_user_id: number | null;
+  reason: string;
 }
 
 export interface AiManagerChange {
@@ -32,7 +51,8 @@ export type AiMessageKind =
   | "WARNING"
   | "BLOCKED"
   | "LIMIT"
-  | "NOTICE";
+  | "NOTICE"
+  | "HELLO";
 
 export interface AiMessage {
   id: string;
@@ -41,6 +61,8 @@ export interface AiMessage {
   reply_to: string | null;
   body: string;
   cost: string;
+  /** DL-288: the Owner's chat or the Manager's. */
+  chat_role: "OWNER" | "MANAGER";
 }
 
 export interface AiHistoryPage {
@@ -54,6 +76,11 @@ export interface AiManagerApi {
     propertyId: string,
     version: number,
     change: AiManagerChange,
+  ) => Promise<AiManagerCard>;
+  saveManager: (
+    propertyId: string,
+    version: number,
+    change: AiManagerManagerChange,
   ) => Promise<AiManagerCard>;
   history: (
     propertyId: string,
@@ -100,6 +127,7 @@ const KINDS: readonly AiMessageKind[] = [
   "BLOCKED",
   "LIMIT",
   "NOTICE",
+  "HELLO",
 ];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -176,6 +204,28 @@ export function aiManagerCard(value: unknown): AiManagerCard {
     version: value.version,
     month_cost: value.month_cost,
     month_used_percent: value.month_used_percent,
+    manager_actor_id:
+      typeof value.manager_actor_id === "string"
+        ? value.manager_actor_id
+        : null,
+    manager_name:
+      typeof value.manager_name === "string" ? value.manager_name : null,
+    manager_telegram_user_id:
+      typeof value.manager_telegram_user_id === "number"
+        ? value.manager_telegram_user_id
+        : null,
+    manager_language:
+      value.manager_language === "km" || value.manager_language === "en"
+        ? value.manager_language
+        : null,
+    manager_choices: Array.isArray(value.manager_choices)
+      ? value.manager_choices.filter(
+          (choice): choice is AiManagerChoice =>
+            isObject(choice) &&
+            typeof choice.actor_id === "string" &&
+            typeof choice.name === "string",
+        )
+      : [],
   };
 }
 
@@ -198,6 +248,7 @@ function aiMessage(value: unknown): AiMessage {
     reply_to: typeof value.reply_to === "string" ? value.reply_to : null,
     body: value.body,
     cost: value.cost,
+    chat_role: value.chat_role === "MANAGER" ? "MANAGER" : "OWNER",
   };
 }
 
@@ -213,6 +264,20 @@ export const aiManagerApi: AiManagerApi = {
     const token = csrfToken();
     if (token === null || token.length === 0) throw new AiManagerRequestError();
     const data = await request(base(propertyId), {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": token,
+        "If-Match": `"${String(version)}"`,
+      },
+      body: JSON.stringify(change),
+    });
+    return aiManagerCard(data);
+  },
+  async saveManager(propertyId, version, change) {
+    const token = csrfToken();
+    if (token === null || token.length === 0) throw new AiManagerRequestError();
+    const data = await request(`${base(propertyId)}/manager`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
