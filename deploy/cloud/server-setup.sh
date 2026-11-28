@@ -62,7 +62,7 @@ ufw status verbose | sed -n '1,6p'
 
 step "3. Passwords, keys and data folders"
 python3 -I "$here/container/make-secrets.py"
-for folder in hr-files inspection-files backups; do
+for folder in hr-files inspection-files backups media; do
   install -d -o 10001 -g 10001 -m 0700 "/var/lib/prm/$folder"
 done
 # The timed jobs write their status files here; the API reads them (both run as user 10001).
