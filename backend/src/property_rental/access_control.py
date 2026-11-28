@@ -339,6 +339,7 @@ OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
 # office page and give tasks; the Manager in the AI Manager bot must hold "AI office".
 AI_OFFICE_CAPABILITY: Final = "ai_office.view"
 STAFF_TASKS_GIVE_CAPABILITY: Final = "staff_tasks.give"
+TELEGRAM_FAQ_CAPABILITY: Final = "telegram.faq"
 # Tenant helper (migration `20270901_459`, DL-274): the Owner changes the settings; the Owner
 # and the Manager read the history.
 TENANT_HELPER_MANAGE_CAPABILITY: Final = "tenant_helper.manage"

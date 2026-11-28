@@ -50,6 +50,7 @@ from property_rental.ai_manager_cards import (
     FORCE_REPLY,
     card_buttons,
     draft_buttons,
+    faq_buttons,
     handover_buttons,
 )
 from property_rental.ai_manager_tools import (
@@ -632,7 +633,8 @@ def deliver(
 ) -> AnswerResult:
     """Send the app's messages that are not sent yet (5 tries each, 24 hours), each to its own
     chat: the Owner's or the Manager's (DL-288). A suggestion card carries its buttons (DL-289),
-    a hand-over to the Manager carries Reply, Send or Change, or opens the reply box (DL-290)."""
+    a hand-over to the Manager carries Reply, Send or Change, or opens the reply box, and an FAQ
+    suggestion card carries Add to FAQ and No (DL-290)."""
     result = AnswerResult()
     waiting = store.undelivered(now - SEND_WINDOW)
     if not waiting:
@@ -655,6 +657,13 @@ def deliver(
             if message.get("telegram_user_id") != chat or not isinstance(number, int):
                 continue
             buttons = (card_buttons(number, str(message.get("language") or "en")),)
+        if message.get("kind") == "FAQ_SUGGESTION":
+            # DL-290: an FAQ suggestion card with Add to FAQ and No, only to the account it was
+            # made for.
+            number = message.get("faq_number")
+            if message.get("telegram_user_id") != chat or not isinstance(number, int):
+                continue
+            buttons = (faq_buttons(number, str(message.get("language") or "en")),)
         contact = message.get("contact_message_id")
         if contact and message.get("chat_role") == MANAGER_ROLE:
             # DL-290: a hand-over carries Reply, "Write your answer" opens the reply box and

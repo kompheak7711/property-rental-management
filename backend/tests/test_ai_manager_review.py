@@ -199,6 +199,9 @@ class FakeSource:
         self.questions = 0
         self.ask_down = False
         self.facts_extra: dict[str, Any] = {}
+        self.replies: list[dict[str, Any]] = []
+        self.replies_since: list[datetime] = []
+        self.replies_down = False
 
     def facts(self, actor_id: UUID, property_id: UUID, at: datetime, day: date) -> dict[str, Any]:
         self.asked.append((actor_id, day))
@@ -219,6 +222,14 @@ class FakeSource:
         if self.ask_down:
             raise psycopg.OperationalError("down")
         return 2
+
+    def faq_candidates(
+        self, actor_id: UUID, property_id: UUID, since: datetime
+    ) -> list[dict[str, Any]]:
+        self.replies_since.append(since)
+        if self.replies_down:
+            raise psycopg.OperationalError("down")
+        return self.replies
 
 
 class Tools:

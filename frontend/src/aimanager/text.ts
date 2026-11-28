@@ -101,6 +101,7 @@ const TEXT = {
   k_SUGGESTION: ["Suggestion card", "កាតការណែនាំ"],
   k_TASK_NOTE: ["Task note: cannot do", "កំណត់ចំណាំការងារ៖ មិនអាចធ្វើបាន"],
   k_HANDOVER: ["Hand-over to the Manager", "ការបញ្ជូនទៅអ្នកគ្រប់គ្រង"],
+  k_FAQ_SUGGESTION: ["FAQ suggestion", "សំណើ FAQ"],
   ah_manager_chat: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
   // DL-288: the Manager in the AI Manager bot.
   am_title: ["Manager's Telegram", "Telegram របស់អ្នកគ្រប់គ្រង"],

@@ -32,7 +32,10 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
-from property_rental.access_control import STAFF_TASKS_GIVE_CAPABILITY
+from property_rental.access_control import (
+    STAFF_TASKS_GIVE_CAPABILITY,
+    TELEGRAM_FAQ_CAPABILITY,
+)
 from property_rental.ai_manager_bot import MANAGER_ROLE, OWNER_ROLE
 
 ZONE: Final = ZoneInfo("Asia/Phnom_Penh")
@@ -43,6 +46,8 @@ DUE_DAYS: Final = 7
 TITLE_MAX: Final = 100
 MAX_BODY: Final = 3500
 GIVE_RIGHT: Final = STAFF_TASKS_GIVE_CAPABILITY
+FAQ_RIGHT: Final = TELEGRAM_FAQ_CAPABILITY
+FAQ_CARDS_MAX: Final = 3
 _UUID: Final = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 CARD_TAP: Final = re.compile(
     rf"^am:(?:(give|chg|no):([0-9]{{1,8}})|(who):([0-9]{{1,8}}):({_UUID})"
@@ -133,8 +138,9 @@ class CardStore(Protocol):
 
 
 class PostgresCardStore:
-    """The card functions of migration 20270920_475 and the Manager's hand-over functions of
-    migration 20270922_476, one short transaction each."""
+    """The card functions of migration 20270920_475, the Manager's hand-over functions of
+    migration 20270922_476 and the FAQ suggestion functions of migration 20270924_477, one short
+    transaction each."""
 
     def __init__(self, database_url: str, property_id: UUID) -> None:
         self._database_url = database_url
@@ -224,6 +230,62 @@ class PostgresCardStore:
         return self._dict(
             "SELECT app.front_desk_manager_reply(%s, %s, %s, %s, %s)",
             (self._property, reply_to, text, item, actor_id),
+        )
+
+    def suggest_faq(self, items: list[dict[str, Any]], actor_id: UUID) -> dict[str, Any]:
+        """DL-290: saves the FAQ suggestions (migration 20270924_477)."""
+        return self._dict(
+            "SELECT app.ai_manager_suggest_faq(%s, %s::jsonb, %s)",
+            (self._property, json.dumps(items, ensure_ascii=False), actor_id),
+        )
+
+    def record_faq_card(
+        self,
+        message_id: str,
+        faq_suggestion_id: str,
+        chat_role: str,
+        telegram_user_id: int | None,
+        language: str,
+        body: str,
+    ) -> bool:
+        saved = self._dict(
+            "SELECT app.record_ai_manager_faq_card(%s, %s, %s, %s, %s, %s, %s)",
+            (
+                message_id,
+                self._property,
+                faq_suggestion_id,
+                chat_role,
+                telegram_user_id,
+                language,
+                body,
+            ),
+        )
+        return saved.get("saved") is True
+
+    def faq_card(self, number: int, chat_role: str, actor_id: UUID) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_faq_card(%s, %s, %s, %s)",
+            (self._property, number, chat_role, actor_id),
+        )
+
+    def faq_decide(
+        self, number: int, decision: str, chat_role: str, actor_id: UUID
+    ) -> dict[str, Any]:
+        return self._dict(
+            "SELECT app.ai_manager_faq_decide(%s, %s, %s, %s, %s)",
+            (self._property, number, decision, chat_role, actor_id),
+        )
+
+    def faq_closing_cards(self, actor_id: UUID) -> list[dict[str, Any]]:
+        found = self._one(
+            "SELECT app.ai_manager_faq_closing_cards(%s, %s)", (self._property, actor_id)
+        )
+        return [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+
+    def faq_card_closed(self, message_id: str, outcome: str) -> bool:
+        return (
+            self._one("SELECT app.ai_manager_faq_card_closed(%s, %s)", (message_id, outcome))
+            is True
         )
 
 
@@ -846,3 +908,343 @@ def handle_handover(found: HandoverItem, store: HandoverStore, actor_id: UUID) -
     else:
         return "NOT_A_REPLY"
     return str(result.get("result") or "NOT_A_REPLY")
+
+
+# DL-290 (step 5): an FAQ suggestion from an office reply to a general question comes after the
+# review as a card with Add to FAQ and No, to the Owner and to a Manager with the FAQ right. The
+# first tap wins; Add to FAQ makes an FAQ entry all AI staff use at once (the Manager's too, for
+# FAQ suggestions only). A card nobody taps closes at the end of the next day ("Not decided").
+
+FAQ_TAP: Final = re.compile(r"^am:faq:(add|no):([0-9]{1,8})$")
+FAQ_WORDS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "title": "FAQ suggestion (from an office reply):",
+        "question": "Q: {text}",
+        "answer": "A: {text}",
+        "other": "Khmer:",
+        "shown_BOTH": "For both bots.",
+        "shown_TENANT": "For the Tenant bot.",
+        "shown_CUSTOMER": "For the Customer bot.",
+        "add": "Add to FAQ",
+        "no": "No",
+        "added_you": "Added to FAQ by you, {time} (FAQ {number}).",
+        "added_by": "Added to FAQ by {who}, {time} (FAQ {number}).",
+        "no_you": "No, by you, {time}.",
+        "no_by": "No, by {who}, {time}.",
+        "not_decided": "Not decided.",
+        "already": "Already decided by {who}, {time}.",
+        "no_right": "You do not have the FAQ right in the app, so this card cannot be decided "
+        "by you.",
+        "full": "The FAQ has 999 questions. Remove one on the FAQ page first.",
+        "office": "the office",
+    },
+    "km": {
+        "title": "សំណើ FAQ (ពីចម្លើយរបស់ការិយាល័យ)៖",
+        "question": "សំណួរ៖ {text}",
+        "answer": "ចម្លើយ៖ {text}",
+        "other": "English:",
+        "shown_BOTH": "សម្រាប់ bot ទាំងពីរ។",
+        "shown_TENANT": "សម្រាប់ Tenant bot។",
+        "shown_CUSTOMER": "សម្រាប់ Customer bot។",
+        "add": "បញ្ចូល FAQ",
+        "no": "ទេ",
+        "added_you": "បានបញ្ចូល FAQ ដោយអ្នក ម៉ោង {time} (FAQ {number})។",
+        "added_by": "បានបញ្ចូល FAQ ដោយ {who} ម៉ោង {time} (FAQ {number})។",
+        "no_you": "ទេ ដោយអ្នក ម៉ោង {time}។",
+        "no_by": "ទេ ដោយ {who} ម៉ោង {time}។",
+        "not_decided": "មិនបានសម្រេច។",
+        "already": "បានសម្រេចរួចហើយដោយ {who} ម៉ោង {time}។",
+        "no_right": "អ្នកមិនមានសិទ្ធិ FAQ ក្នុងកម្មវិធីទេ ដូច្នេះអ្នកមិនអាចសម្រេចកាតនេះបានទេ។",
+        "full": "FAQ មាន ៩៩៩ សំណួរហើយ។ សូមលុបមួយនៅទំព័រ FAQ ជាមុនសិន។",
+        "office": "ការិយាល័យ",
+    },
+}
+
+
+class FaqStore(Protocol):
+    def suggest_faq(self, items: list[dict[str, Any]], actor_id: UUID) -> dict[str, Any]:
+        """Saves the FAQ suggestions, refusing a text with a Unit number, a name, a phone number
+        or an amount."""
+        ...
+
+    def record_faq_card(
+        self,
+        message_id: str,
+        faq_suggestion_id: str,
+        chat_role: str,
+        telegram_user_id: int | None,
+        language: str,
+        body: str,
+    ) -> bool: ...
+
+    def faq_card(self, number: int, chat_role: str, actor_id: UUID) -> dict[str, Any]: ...
+
+    def faq_decide(
+        self, number: int, decision: str, chat_role: str, actor_id: UUID
+    ) -> dict[str, Any]: ...
+
+    def faq_closing_cards(self, actor_id: UUID) -> list[dict[str, Any]]: ...
+
+    def faq_card_closed(self, message_id: str, outcome: str) -> bool: ...
+
+
+def faq_buttons(number: int, language: str) -> list[list[dict[str, str]]]:
+    """Add to FAQ and No under an FAQ suggestion card."""
+    words = FAQ_WORDS["en" if language == "en" else "km"]
+    return [
+        [
+            {"text": words["add"], "callback_data": f"am:faq:add:{number}"},
+            {"text": words["no"], "callback_data": f"am:faq:no:{number}"},
+        ]
+    ]
+
+
+def faq_card_body(card: Mapping[str, Any], language: str) -> str:
+    """The card's words: the question and the answer in the reader's language first, then in the
+    other language (an FAQ entry has both), and which bots show it."""
+    words = FAQ_WORDS["en" if language == "en" else "km"]
+    first, second = ("en", "km") if language == "en" else ("km", "en")
+    lines = [
+        words["title"],
+        words["question"].format(text=card.get(f"question_{first}") or "-"),
+        words["answer"].format(text=card.get(f"answer_{first}") or "-"),
+        "",
+        words["other"],
+        words["question"].format(text=card.get(f"question_{second}") or "-"),
+        words["answer"].format(text=card.get(f"answer_{second}") or "-"),
+        "",
+        words.get(f"shown_{card.get('for_bots')}", words["shown_BOTH"]),
+    ]
+    return "\n".join(lines)[:MAX_BODY]
+
+
+def faq_status_line(card: Mapping[str, Any], language: str, chat_role: str) -> str:
+    """The FAQ card's last line once it is decided: who decided and when, from this chat's side."""
+    words = FAQ_WORDS["en" if language == "en" else "km"]
+    decision = card.get("decision")
+    if not isinstance(decision, dict) or decision.get("decision") == "NOT_DECIDED":
+        return words["not_decided"]
+    mine = decision.get("chat_role") == chat_role
+    who = str(decision.get("decided_by_name") or words["office"])
+    clock = _clock(decision.get("decided_at"))
+    if decision.get("decision") == "NO":
+        return words["no_you" if mine else "no_by"].format(who=who, time=clock)
+    return words["added_you" if mine else "added_by"].format(
+        who=who, time=clock, number=decision.get("faq_number") or "-"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class FaqTap:
+    """Add to FAQ or No tapped on an FAQ suggestion card in the Owner's or the Manager's chat."""
+
+    action: str  # add, no
+    number: int
+    chat_role: str
+    chat_id: int
+    message_id: int
+
+
+def parse_faq_tap(
+    plain: Mapping[str, Any], owner: int | None, manager: int | None
+) -> FaqTap | None:
+    """An FAQ card tap from the Owner's or the Manager's account in their own chat, or None."""
+    payload = plain.get("payload")
+    tap = payload.get("callback_query") if isinstance(payload, dict) else None
+    if not isinstance(tap, dict):
+        return None
+    sender, data, message = tap.get("from"), tap.get("data"), tap.get("message")
+    if not isinstance(sender, dict) or not isinstance(data, str) or not isinstance(message, dict):
+        return None
+    found = FAQ_TAP.fullmatch(data)
+    if found is None:
+        return None
+    account = sender.get("id")
+    if owner is not None and account == owner:
+        role = OWNER_ROLE
+    elif manager is not None and account == manager:
+        role = MANAGER_ROLE
+    else:
+        return None
+    chat = message.get("chat")
+    chat_id = chat.get("id") if isinstance(chat, dict) else None
+    message_id = message.get("message_id")
+    if chat_id != account or not isinstance(message_id, int) or isinstance(message_id, bool):
+        return None
+    return FaqTap(found.group(1), int(found.group(2)), role, chat_id, message_id)
+
+
+def faq_item(offer: Any) -> dict[str, Any]:
+    """What `app.ai_manager_suggest_faq` saves for one checked FAQ suggestion of the AI."""
+    question = cast(Mapping[str, str], offer.question)
+    answer = cast(Mapping[str, str], offer.answer)
+    return {
+        "contact_message_id": str(offer.contact_message_id),
+        "for_bots": str(offer.for_bots),
+        "question_en": question["en"],
+        "question_km": question["km"],
+        "answer_en": answer["en"],
+        "answer_km": answer["km"],
+    }
+
+
+def make_faq_cards(
+    *,
+    store: FaqStore,
+    made: Sequence[Mapping[str, Any]],
+    readers: Sequence[Reader],
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> list[dict[str, Any]]:
+    """The FAQ suggestion card messages, up to 3 for each reader with the FAQ right."""
+    cards: list[dict[str, Any]] = []
+    for reader in readers:
+        for suggestion in list(made)[:FAQ_CARDS_MAX]:
+            try:
+                found = store.faq_card(int(suggestion["number"]), reader.chat_role, reader.actor_id)
+            except psycopg.Error:
+                log("ai_manager_faq:card_not_read")
+                continue
+            if found.get("found") is not True:
+                continue
+            cards.append(
+                {
+                    "id": card_id("faq", found["faq_suggestion_id"], reader.chat_role),
+                    "kind": "FAQ_SUGGESTION",
+                    "faq_suggestion_id": str(found["faq_suggestion_id"]),
+                    "chat_role": reader.chat_role,
+                    "telegram_user_id": reader.account,
+                    "language": reader.language,
+                    "body": faq_card_body(found, reader.language),
+                }
+            )
+    return cards
+
+
+def save_faq_card(store: FaqStore, card: Mapping[str, Any]) -> bool:
+    return store.record_faq_card(
+        str(card["id"]),
+        str(card["faq_suggestion_id"]),
+        str(card["chat_role"]),
+        cast(int | None, card.get("telegram_user_id")),
+        str(card["language"]),
+        str(card["body"]),
+    )
+
+
+def _finish_faq(
+    store: FaqStore,
+    edit: Editor,
+    account: int,
+    sent: Mapping[str, Any],
+    text: str,
+    log: Callable[[str], None],
+) -> int:
+    try:
+        status = edit(account, int(sent["telegram_message_id"]), text[:MAX_BODY], [])
+    except Exception:
+        status = 0
+    if status == 200:
+        store.faq_card_closed(str(sent["message_id"]), "EDITED")
+        return 1
+    if status == 400:
+        store.faq_card_closed(str(sent["message_id"]), "NOT_EDITED")
+        return 0
+    log(f"ai_manager_faq:edit_failed:{status}")
+    return 0
+
+
+def close_faq_card_messages(
+    *, store: FaqStore, edit: Editor, card: Mapping[str, Any], log: Callable[[str], None]
+) -> int:
+    """Edits each sent card of a decided FAQ suggestion to its final words (both chats)."""
+    edited = 0
+    cards = card.get("cards")
+    for sent in cards if isinstance(cards, list) else ():
+        if not isinstance(sent, dict) or sent.get("closed") or not sent.get("telegram_message_id"):
+            continue
+        account = sent.get("telegram_user_id")
+        if not isinstance(account, int):
+            continue
+        language = str(sent.get("language") or "en")
+        line = faq_status_line(card, language, str(sent.get("chat_role")))
+        text = f"{sent.get('body') or ''}\n\n{line}"
+        edited += _finish_faq(store, edit, account, sent, text, log)
+    return edited
+
+
+def handle_faq_tap(
+    *,
+    tap: FaqTap,
+    store: FaqStore,
+    edit: Editor,
+    actor_id: UUID,
+    language: str,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> TapResult:
+    """Add to FAQ or No: the first tap wins, then both chats' cards are edited. Raises psycopg
+    errors other than a missing right or a full FAQ, so the tap is tried again on the next run."""
+    result = TapResult(handled=1)
+    words = FAQ_WORDS["en" if language == "en" else "km"]
+
+    def notice(text: str) -> None:
+        result.notices.append(
+            {
+                "kind": "NOTICE",
+                "chat_role": tap.chat_role,
+                "telegram_user_id": tap.chat_id,
+                "body": text,
+            }
+        )
+
+    try:
+        decided = store.faq_decide(
+            tap.number, "ADD" if tap.action == "add" else "NO", tap.chat_role, actor_id
+        )
+    except psycopg.Error as error:
+        if error.sqlstate == "42501":
+            notice(words["no_right"])
+            return result
+        if (
+            error.sqlstate == "22023"
+            and getattr(error.diag, "message_hint", None) == "OUT_OF_RANGE"
+        ):
+            notice(words["full"])
+            return result
+        raise
+    card = cast(dict[str, Any], decided.get("card") or {})
+    if decided.get("result") == "ALREADY":
+        decision = cast(dict[str, Any], card.get("decision") or {})
+        if decision.get("decided_by") != str(actor_id) or (
+            decision.get("chat_role") != tap.chat_role
+        ):
+            notice(
+                words["already"].format(
+                    who=decision.get("decided_by_name") or words["office"],
+                    time=_clock(decision.get("decided_at")),
+                )
+            )
+    if card.get("found"):
+        result.edited += close_faq_card_messages(store=store, edit=edit, card=card, log=log)
+    return result
+
+
+def close_faq_cards(
+    *,
+    store: FaqStore,
+    edit: Editor,
+    actor_id: UUID,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> int:
+    """Closes the FAQ suggestions nobody tapped by the end of the next day, and edits every sent
+    FAQ card whose suggestion is decided but whose words were not changed yet (20 a run)."""
+    edited = 0
+    for row in store.faq_closing_cards(actor_id):
+        account = row.get("telegram_user_id")
+        if not isinstance(account, int) or not row.get("telegram_message_id"):
+            store.faq_card_closed(str(row["message_id"]), "NOT_EDITED")
+            continue
+        language = str(row.get("language") or "en")
+        line = faq_status_line(row, language, str(row.get("chat_role") or OWNER_ROLE))
+        text = f"{row.get('body') or ''}\n\n{line}"
+        edited += _finish_faq(store, edit, account, row, text, log)
+    return edited

@@ -52,17 +52,23 @@ from property_rental.accountant_ai_month_note import telegram_message
 from property_rental.ai_manager_answer import MAX_BODY, AiManagerAnswerStore, ManagerTools
 from property_rental.ai_manager_bot import MANAGER_ROLE, OWNER_ROLE, manager_account, owner_account
 from property_rental.ai_manager_cards import (
+    FAQ_RIGHT,
     GIVE_RIGHT,
     TITLE_MAX,
     CardStore,
+    FaqStore,
     Reader,
+    faq_item,
     make_cards,
+    make_faq_cards,
     save_card,
+    save_faq_card,
     suggestion_item,
 )
 from property_rental.ai_manager_review import (
     DAY,
     MORNING,
+    REPLY_WINDOW,
     WORDS,
     AiReview,
     ReviewSource,
@@ -710,13 +716,19 @@ def _save_state(status_directory: Path, state: Mapping[str, Any]) -> None:
 
 
 def _save(
-    store: AiManagerAnswerStore, message: dict[str, Any], cards: CardStore | None = None
+    store: AiManagerAnswerStore,
+    message: dict[str, Any],
+    cards: CardStore | None = None,
+    faqs: FaqStore | None = None,
 ) -> bool:
-    """Saves one report, warning or suggestion card (DL-289); False when the same id is already
-    saved with other words (it was made before, so it is not made again)."""
+    """Saves one report, warning, suggestion card (DL-289) or FAQ suggestion card (DL-290); False
+    when the same id is already saved with other words (it was made before, so it is not made
+    again)."""
     try:
         if message.get("kind") == "SUGGESTION":
             return cards is not None and save_card(cards, message)
+        if message.get("kind") == "FAQ_SUGGESTION":
+            return faqs is not None and save_faq_card(faqs, message)
         store.record(message)
     except psycopg.errors.UniqueViolation:
         return False
@@ -821,10 +833,13 @@ def review_messages(
     books: Mapping[str, Any] | None,
     log: Callable[[str], None],
     cards: CardStore | None = None,
+    faqs: FaqStore | None = None,
 ) -> list[dict[str, Any]]:
     """The morning report with its review, or the 18:00 day review, for the Owner and the
     Manager (DL-289). One AI call for both; the AI's cost is saved on the Owner's message. With
-    `cards` the suggestions are saved and their cards come after the reviews in the list."""
+    `cards` the suggestions are saved and their cards come after the reviews in the list; with
+    `faqs` the same AI call reads the office replies since the last review and its FAQ
+    suggestions are saved, their cards last (DL-290)."""
     today = now.astimezone(ZONE).date()
     day = today - timedelta(days=1) if kind == MORNING else today
     try:
@@ -847,9 +862,22 @@ def review_messages(
     limit = int(settings.get("monthly_limit_usd_cents") or 0)
     limited = owner_facts is not None and store.month_cost() >= limit * 10_000
     review: AiReview | None = None
+    offered: list[dict[str, Any]] = []
+    if faqs is not None and owner_facts is not None and not limited and client is not None:
+        try:
+            offered = reviews.faq_candidates(actor_id, property_id, now - REPLY_WINDOW)
+        except psycopg.Error:
+            log("ai_manager_review:faq_not_read")
     if owner_facts is not None and not limited and client is not None:
         try:
-            review = ask_ai(client=client, facts=owner_facts, people=people, kind=kind, today=today)
+            review = ask_ai(
+                client=client,
+                facts=owner_facts,
+                people=people,
+                kind=kind,
+                today=today,
+                offered=offered,
+            )
         except anthropic.APIError as error:
             log(f"ai_manager_review:ai_failed:{type(error).__name__}")
         else:
@@ -952,7 +980,52 @@ def review_messages(
                 ),
             }
         )
-    return messages + card_messages
+    return (
+        messages
+        + card_messages
+        + _faq_cards(
+            faqs=faqs,
+            review=review,
+            store=store,
+            settings=settings,
+            actor_id=actor_id,
+            manager=manager,
+            log=log,
+        )
+    )
+
+
+def _faq_cards(
+    *,
+    faqs: FaqStore | None,
+    review: AiReview | None,
+    store: AiManagerAnswerStore,
+    settings: dict[str, Any],
+    actor_id: UUID,
+    manager: tuple[int, UUID, frozenset[str], str] | None,
+    log: Callable[[str], None],
+) -> list[dict[str, Any]]:
+    """Saves the AI's checked FAQ suggestions and makes their cards for the Owner and the Manager
+    with the FAQ right (DL-290). The database refuses a text with a Unit number or a name."""
+    if faqs is None or review is None or not review.faq:
+        return []
+    try:
+        saved = faqs.suggest_faq([faq_item(offer) for offer in review.faq], actor_id)
+    except psycopg.Error:
+        log("ai_manager_faq:suggest_failed")
+        return []
+    refused = saved.get("refused")
+    for row in refused if isinstance(refused, list) else ():
+        if isinstance(row, dict):
+            log(f"ai_manager_faq:refused={row.get('problem')}")
+    found = saved.get("made")
+    made = [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+    readers: list[Reader] = []
+    if FAQ_RIGHT in store.rights(actor_id):
+        readers.append(Reader(OWNER_ROLE, owner_account(settings), actor_id, "en"))
+    if manager is not None and FAQ_RIGHT in manager[2]:
+        readers.append(Reader(MANAGER_ROLE, manager[0], manager[1], manager[3]))
+    return make_faq_cards(store=faqs, made=made, readers=readers, log=log) if made else []
 
 
 def not_taken_item(problem: Mapping[str, Any], people: list[dict[str, Any]]) -> dict[str, Any]:
@@ -999,10 +1072,12 @@ def run_reports(
     reviews: ReviewSource | None = None,
     client: Any | None = None,
     cards: CardStore | None = None,
+    faqs: FaqStore | None = None,
 ) -> ReportResult:
     """Make the morning report and the warnings that are due (DL-266). With `reviews` (DL-289)
     the morning report carries the review of yesterday's team work, the 18:00 day review is
-    made, both go to the Manager too, and an urgent repair nobody has taken is warned about."""
+    made, both go to the Manager too, and an urgent repair nobody has taken is warned about.
+    With `faqs` both reviews may bring FAQ suggestion cards (DL-290)."""
     result = ReportResult()
     settings = store.settings()
     owner = owner_account(settings)
@@ -1051,8 +1126,11 @@ def run_reports(
                     books=books,
                     log=log,
                     cards=cards,
+                    faqs=faqs,
                 )
-                result.morning_report = any([_save(store, message, cards) for message in made])
+                result.morning_report = any(
+                    [_save(store, message, cards, faqs) for message in made]
+                )
         state["report_day"] = today.isoformat()
         changed = True
 
@@ -1078,8 +1156,9 @@ def run_reports(
                 books=None,
                 log=log,
                 cards=cards,
+                faqs=faqs,
             )
-            result.day_review = any([_save(store, message, cards) for message in made])
+            result.day_review = any([_save(store, message, cards, faqs) for message in made])
         state["review_day"] = today.isoformat()
         changed = True
 

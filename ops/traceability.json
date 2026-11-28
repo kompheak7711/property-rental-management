@@ -78444,6 +78444,243 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "The AI Manager history shows a hand-over to the Manager as sent by the app, in Khmer too."
+    },
+    {
+      "test_id": "test_faq_migration_follows_476_and_is_forward_only",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270924_477 follows 476, is the single head and cannot be undone; the app login may read the 4 new tables but not write them; the FAQ text check and the FAQ card's words are not callable."
+    },
+    {
+      "test_id": "test_office_replies_are_the_newest_five_telegram_answers_of_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The AI staff's memory: the newest 5 office replies sent in Telegram to that person of that bot in the last 7 days, oldest first; a phone call's note, another bot and another person are left out; a wrong bot or no Telegram right is refused; the Tenant helper reads its last 5 answers."
+    },
+    {
+      "test_id": "test_the_faq_text_check_refuses_a_phone_an_amount_a_unit_or_a_name",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "An FAQ text with a phone number (also with spaces, dashes or Khmer digits, or +855), an amount ($, USD, riel, dollars in Khmer), a Unit number or a person's name is refused; dates, times and common words such as guest are kept."
+    },
+    {
+      "test_id": "test_candidates_are_new_telegram_answers_and_each_suggestion_is_checked",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The review gets the office replies sent in Telegram and not yet suggested; a suggestion from a phone answer or an unknown reply is skipped, one with a phone number refused, one per reply, numbered per Property, closing the next day; at most 3, each in its limits, with the AI office right."
+    },
+    {
+      "test_id": "test_add_to_faq_makes_an_approved_entry_and_the_first_tap_wins",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The Manager's Add to FAQ makes an approved FAQ entry the Tenant bot shows at once (owner answer B), audited; the first tap wins; a decided card is not sent; No adds nothing; the FAQ right is needed."
+    },
+    {
+      "test_id": "test_a_suggestion_nobody_taps_closes_and_a_full_faq_is_refused",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "A suggestion nobody tapped closes as Not decided; only a sent card is edited, once; a tap after it closed is recorded as Not decided; with 999 FAQ questions Add to FAQ is refused."
+    },
+    {
+      "test_id": "test_an_faq_text_keeps_no_phone_number_and_no_amount",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The app keeps an FAQ text only with no phone number and no amount (also in Khmer digits and words) and within its letters."
+    },
+    {
+      "test_id": "test_the_app_keeps_only_faq_suggestions_from_the_office_replies_it_gave",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Only FAQ suggestions from an office reply the app gave, once each, with a known bot choice and the 4 texts in their limits are kept, at most 3; the rest are counted as dropped."
+    },
+    {
+      "test_id": "test_the_review_shows_the_office_replies_to_the_ai_and_asks_for_faq",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The review's one AI call gets the office replies as data and must answer with an faq list; the rules say at most 3, only from the office replies."
+    },
+    {
+      "test_id": "test_faq_cards_follow_the_review_for_those_with_the_faq_right",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "After the review the FAQ suggestions are saved and a card goes to the Owner and to a Manager with the FAQ right, in each one's language; a refused text is logged."
+    },
+    {
+      "test_id": "test_the_review_still_comes_when_the_faq_parts_fail",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "When the office replies cannot be read or the suggestions cannot be saved, the review still comes; without the FAQ part nothing is read."
+    },
+    {
+      "test_id": "test_up_to_three_faq_cards_per_chat_and_a_missing_one_is_skipped",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "At most 3 FAQ cards per chat; a suggestion that is gone makes no card."
+    },
+    {
+      "test_id": "test_an_faq_card_is_sent_with_add_to_faq_and_no_only_to_its_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "An FAQ suggestion card is sent with Add to FAQ and No, in the reader's language, only to the account it was made for."
+    },
+    {
+      "test_id": "test_an_faq_tap_comes_only_from_the_owners_or_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Add to FAQ and No are taken only from the Owner's or the Manager's account in their own chat."
+    },
+    {
+      "test_id": "test_the_faq_card_words_and_who_decided_in_both_languages",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The FAQ card shows the question and the answer in the reader's language first, then the other language and which bots show it; the final line says who decided and when, in English and Khmer."
+    },
+    {
+      "test_id": "test_add_to_faq_edits_both_chats_cards_and_a_later_tap_hears_who_decided",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Add to FAQ edits both chats' cards to their final words; a later tap hears who decided first."
+    },
+    {
+      "test_id": "test_an_faq_tap_without_the_right_or_with_a_full_faq_gets_a_notice",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "A tap without the FAQ right or when the FAQ is full gets a notice; other failures are tried again."
+    },
+    {
+      "test_id": "test_faq_cards_nobody_tapped_close_and_unsent_ones_are_just_marked",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "FAQ cards nobody tapped are edited to Not decided; unsent ones are only marked; a failed edit is tried again."
+    },
+    {
+      "test_id": "test_the_pull_job_decides_an_faq_card_as_the_owner_or_as_the_managers_app_user",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The pull job decides an FAQ tap as the Manager's app user or as the bot jobs' account, edits both cards, saves a notice once, and drops a Manager tap when no Manager is set."
+    },
+    {
+      "test_id": "test_the_ai_reads_what_the_office_told_this_tenant_in_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The Tenant helper reads the office replies of the last 7 days as data before the tenant's words, at most the newest 5, and keeps its own answers for 7 days."
+    },
+    {
+      "test_id": "test_the_ai_reads_what_the_office_told_this_customer_in_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "The Front desk AI reads the office replies of the last 7 days as data before the customer's words."
+    },
+    {
+      "test_id": "test_tenant_helper_recent_gives_the_last_five_answers_oldest_first",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper's own memory gives the last 5 questions with their answers, oldest first (was 3)."
+    },
+    {
+      "test_id": "TEST-FE-2510",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history shows an FAQ suggestion card as sent by the app."
     }
   ]
 }

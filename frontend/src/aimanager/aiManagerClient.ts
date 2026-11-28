@@ -56,7 +56,8 @@ export type AiMessageKind =
   | "DAY_REVIEW"
   | "SUGGESTION"
   | "TASK_NOTE"
-  | "HANDOVER";
+  | "HANDOVER"
+  | "FAQ_SUGGESTION";
 
 export interface AiMessage {
   id: string;
@@ -138,6 +139,8 @@ const KINDS: readonly AiMessageKind[] = [
   "TASK_NOTE",
   // DL-290: a customer's message nobody at the Front desk answered in 2 office hours.
   "HANDOVER",
+  // DL-290: an FAQ suggestion card (Add to FAQ, No) from an office reply.
+  "FAQ_SUGGESTION",
 ];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 

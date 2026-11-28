@@ -960,8 +960,9 @@ def run_manager(
 class ManagerAnswerer:
     """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265) and
     the Manager's as the Manager's app user (DL-288), makes the morning report and the warnings
-    (DL-266) with the 07:30 and 18:00 reviews and their suggestion cards (DL-289), reads the
-    card taps, and sends and edits the app's messages with the AI Manager bot."""
+    (DL-266) with the 07:30 and 18:00 reviews and their suggestion cards (DL-289) and FAQ
+    suggestion cards (DL-290), reads the card taps, and sends and edits the app's messages with
+    the AI Manager bot."""
 
     def __init__(
         self,
@@ -1018,20 +1019,22 @@ class ManagerAnswerer:
         return status
 
     def tap(self, plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
-        """A card tap (DL-289), or the Manager's tap or answer for a hand-over (DL-290): False
-        when the item is none of these. The Owner decides as the bot jobs' app account, the
-        Manager as the Manager's app user, each in their own language."""
+        """A card tap (DL-289), the Manager's tap or answer for a hand-over, or an FAQ card tap
+        (DL-290): False when the item is none of these. The Owner decides as the bot jobs' app
+        account, the Manager as the Manager's app user, each in their own language."""
         handover = ai_manager_cards.parse_handover(plain, manager)
         if handover is not None:
             return self._handover(handover)
-        found = ai_manager_cards.parse_tap(plain, owner, manager)
-        if found is None:
+        faq = ai_manager_cards.parse_faq_tap(plain, owner, manager)
+        found = ai_manager_cards.parse_tap(plain, owner, manager) if faq is None else None
+        chat_role = faq.chat_role if faq else found.chat_role if found else None
+        if chat_role is None:
             return False
         if self._token is None:
             print("ai_manager_cards:no_bot_token", flush=True)
             return False
         settings = self._answers.settings()
-        if found.chat_role == ai_manager_bot.MANAGER_ROLE:
+        if chat_role == ai_manager_bot.MANAGER_ROLE:
             manager_actor = settings.get("manager_actor_id")
             if not manager_actor:
                 return True
@@ -1040,14 +1043,21 @@ class ManagerAnswerer:
             language = picked if picked in ("km", "en") else "km"
         else:
             actor, language = self._actor, "en"
-        result = ai_manager_cards.handle_tap(
-            tap=found,
-            store=self._cards,
-            edit=self.edit,
-            actor_id=actor,
-            language=str(language),
-            today=utc_now().astimezone(ai_manager_cards.ZONE).date(),
-        )
+        if faq is not None:
+            result = ai_manager_cards.handle_faq_tap(
+                tap=faq, store=self._cards, edit=self.edit, actor_id=actor, language=str(language)
+            )
+        elif found is not None:
+            result = ai_manager_cards.handle_tap(
+                tap=found,
+                store=self._cards,
+                edit=self.edit,
+                actor_id=actor,
+                language=str(language),
+                today=utc_now().astimezone(ai_manager_cards.ZONE).date(),
+            )
+        else:
+            return False
         # The notice's id comes from Telegram's id of the tap, so a tap tried again saves it once.
         callback = plain["payload"]["callback_query"]
         for number, notice in enumerate(result.notices):
@@ -1098,6 +1108,7 @@ class ManagerAnswerer:
             reviews=ai_manager_review.PostgresReviewSource(database_url),
             client=client,
             cards=self._cards,
+            faqs=self._cards,
         )
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)
@@ -1108,6 +1119,11 @@ class ManagerAnswerer:
             ai_manager_cards.close_cards(store=self._cards, edit=self.edit, actor_id=actor_id)
         except psycopg.Error:
             print("ai_manager_cards:close_failed:database", flush=True)
+        # DL-290: the same for the FAQ suggestion cards.
+        try:
+            ai_manager_cards.close_faq_cards(store=self._cards, edit=self.edit, actor_id=actor_id)
+        except psycopg.Error:
+            print("ai_manager_faq:close_failed:database", flush=True)
         made = int(reports.morning_report) + int(reports.day_review) + reports.warnings
         if (
             answered.answered

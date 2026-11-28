@@ -529,6 +529,45 @@ describe("AI Manager hand-over to the Manager", () => {
   });
 });
 
+describe("AI Manager FAQ suggestion", () => {
+  it("TEST-FE-2510 reads an FAQ suggestion card and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "f1",
+                occurred_at: "2026-11-22T11:00:00+00:00",
+                kind: "FAQ_SUGGESTION",
+                reply_to: null,
+                body: "FAQ suggestion (from an office reply):\nQ: Can I pay by Wing?",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["FAQ_SUGGESTION"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("FAQ suggestion")).toBeTruthy();
+    expect(screen.getByText("Sent by the app")).toBeTruthy();
+  });
+});
+
 describe("AI Manager history", () => {
   it("TEST-FE-2385 puts each answer beside its question and pages older messages", async () => {
     const history = vi

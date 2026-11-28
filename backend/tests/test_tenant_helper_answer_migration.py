@@ -71,7 +71,7 @@ def test_tenant_helper_answer_migration_follows_456_and_is_forward_only() -> Non
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20270829_456"
-    assert scripts.get_heads() == ["20270922_476"]
+    assert scripts.get_heads() == ["20270924_477"]
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
 
@@ -277,3 +277,36 @@ def test_the_ai_answer_and_a_hand_over_reach_the_tenant_bot_outbox_once(
         store=store, client=lambda: FakeClient([]), now=now, log=lambda _line: None
     )
     assert (again.answered, again.handed_over) == (0, 0)
+
+
+def test_tenant_helper_recent_gives_the_last_five_answers_oldest_first(
+    telegram_database: TelegramDatabase, people: dict[str, Any]
+) -> None:
+    """DL-290 (migration 20270924_477): the last 5 answers (was 3); the caller asks for 7 days."""
+    db = telegram_database
+    for number in range(6):
+        question, _saved = _ask(
+            db, ENDED, f"Question {number}?", at=f"2026-11-25T0{number}:00:00+00:00"
+        )
+        run(
+            db.runtime_url,
+            RECORD,
+            uuid.uuid4(),
+            db.property_id,
+            "ANSWER",
+            _waiting(db)[question]["link_id"],
+            ENDED,
+            "en",
+            question,
+            f"Answer {number}.",
+            None,
+            [],
+            100,
+            10,
+            500,
+            "claude-opus-5-5",
+        )
+    recent = run(db.runtime_url, RECENT, db.property_id, db.owner, ENDED, SINCE)
+    assert recent == [
+        {"question": f"Question {number}?", "answer": f"Answer {number}."} for number in range(1, 6)
+    ]
