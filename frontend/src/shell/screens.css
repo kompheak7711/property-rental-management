@@ -1628,6 +1628,26 @@ table.ui-table a.ui-no {
   font-weight: 600;
 }
 
+/* The note box the same size as every other text box (owner 28/11/2026). */
+.bkc-check input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+
+.bkc-check input[aria-invalid="true"] {
+  border-color: var(--err);
+}
+
+.bkc-check > .bkc-acts {
+  margin-top: 4px;
+}
+
 .bkc-done li {
   overflow-wrap: anywhere;
 }
