@@ -8,5 +8,6 @@
 !config/password-blocklist.txt
 !scripts/local/with-protected-key.py
 !deploy/cloud/container/**
+!deploy/cloud/operations.json
 **/__pycache__
 **/*.pyc

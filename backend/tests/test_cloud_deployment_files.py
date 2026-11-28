@@ -1,4 +1,5 @@
-"""The cloud server files keep the database and the API off the internet (DL-275).
+"""The cloud server files keep the database and the API off the internet (DL-275), and the timed
+jobs' secrets away from the API (DL-285).
 
 deploy/cloud runs the live app on one cloud server behind Cloudflare Tunnel. These checks read
 the files only (no Docker): nothing but the database is published, and only on 127.0.0.1; the
@@ -38,11 +39,12 @@ def test_the_screens_and_the_api_sit_on_the_internal_network() -> None:
     assert services["web"]["networks"] == ["internal"]
     assert "internal" in services["api"]["networks"]
     assert services["migrate"]["networks"] == ["internal"]
-    # Only the tunnel and the API go out to the internet (Cloudflare; ABA PayWay).
+    # Only the tunnel, the API and the timed jobs go out to the internet (Cloudflare; ABA
+    # PayWay; Spaces and Telegram, DL-285).
     going_out = sorted(
         name for name, service in services.items() if "egress" in service.get("networks", [])
     )
-    assert going_out == ["api", "cloudflared"]
+    assert going_out == ["api", "cloudflared", "jobs"]
 
 
 def test_secrets_come_from_root_only_host_folders_never_from_the_repository() -> None:
@@ -64,10 +66,16 @@ def test_images_are_pinned_to_a_version() -> None:
     services = _compose()["services"]
     assert re.fullmatch(r"cloudflare/cloudflared:\d{4}\.\d+\.\d+", services["cloudflared"]["image"])
     for dockerfile in ("api.Dockerfile", "web.Dockerfile", "db.Dockerfile"):
+        stages: set[str] = set()
         for line in (CLOUD / dockerfile).read_text(encoding="utf-8").splitlines():
             if line.startswith("FROM "):
-                image = line.split()[1]
-                assert ":" in image and not image.endswith(":latest"), (dockerfile, line)
+                words = line.split()
+                image = words[1]
+                if image not in stages:
+                    # An earlier stage of the same file (the jobs image, DL-285) needs no tag.
+                    assert ":" in image and not image.endswith(":latest"), (dockerfile, line)
+                if len(words) == 4 and words[2] == "AS":
+                    stages.add(words[3])
 
 
 def test_caddy_passes_on_only_the_visitor_address_that_cloudflare_gives() -> None:
@@ -115,3 +123,92 @@ def test_the_secret_maker_never_replaces_a_file_and_keeps_strict_modes() -> None
     assert "os.chmod(KEY_FILE, 0o600)" in text
     assert "(KEY_FOLDER, 0, 0o700)" in text
     assert "print(" in text and "token_hex" not in text.split("print(")[-1]
+
+
+def test_the_timed_jobs_alone_hold_the_backup_key_and_the_storage_key() -> None:
+    """DL-285: the jobs container reads /etc/prm/jobs-secrets (the backup login and key, the
+    Spaces key, the alert bot); no other container sees that folder."""
+    compose = _compose()
+    services = compose["services"]
+    jobs = services["jobs"]
+    assert jobs["user"] == "10001:10001"
+    assert jobs["build"]["target"] == "jobs"
+    assert "/etc/prm/jobs-secrets:/run/secrets:ro" in jobs["volumes"]
+    assert "/etc/prm/app-secrets:/run/prm-secrets:ro" in jobs["volumes"]
+    assert "/etc/prm/key:/run/prm-key:ro" not in jobs["volumes"]
+    assert jobs["command"][0] == "property-rental-server-jobs"
+    assert "--config=/opt/prm/operations.json" in jobs["command"]
+    for name, service in services.items():
+        if name != "jobs":
+            assert not any("jobs-secrets" in volume for volume in service.get("volumes", [])), name
+    # The API, the migration step and the set-up tools are built from the plain API image.
+    assert compose["x-app"]["build"]["target"] == "runtime"
+
+
+def test_the_restore_test_has_its_own_database_server_on_the_internal_network() -> None:
+    services = _compose()["services"]
+    restore = services["restore-test-db"]
+    assert restore["networks"] == ["internal"]
+    assert "ports" not in restore
+    assert "/etc/prm/restore-test-db-passwords:/run/prm-db-passwords:ro" in restore["volumes"]
+    assert not any("/etc/prm/db-passwords" in volume for volume in restore["volumes"])
+    assert "postgres_data" not in " ".join(restore["volumes"])
+    assert restore["image"] == services["postgres"]["image"]
+
+
+def test_the_jobs_image_has_the_postgresql_17_tools_on_a_named_debian() -> None:
+    dockerfile = (CLOUD / "api.Dockerfile").read_text(encoding="utf-8")
+    assert "FROM runtime AS jobs" in dockerfile
+    assert "postgresql-client-17" in dockerfile
+    assert "/usr/lib/postgresql/17/bin/pg_dump --version" in dockerfile
+    assert dockerfile.count("FROM python:3.11-slim-trixie AS") == 2
+    assert "COPY deploy/cloud/operations.json /opt/prm/operations.json" in dockerfile
+    ignore = (CLOUD / "api.Dockerfile.dockerignore").read_text(encoding="utf-8")
+    assert "!deploy/cloud/operations.json" in ignore.splitlines()
+
+
+def test_the_secret_maker_makes_the_backup_key_once_for_the_jobs_only() -> None:
+    path = CLOUD / "container" / "make-secrets.py"
+    text = path.read_text(encoding="utf-8")
+    constants = _assigned_constants(path)
+    assert constants["APP_UID"] == 10001
+    # Never replaced: the copies made with the backup key open only with it.
+    assert "if not os.path.exists(BACKUP_KEY_FILE):" in text
+    assert "base64.b64encode(secrets.token_bytes(32))" in text
+    assert "os.chmod(BACKUP_KEY_FILE, 0o400)" in text
+    assert "(JOBS, 0, 0o755)" in text and "(RESTORE_PASSWORDS, POSTGRES_GID, 0o750)" in text
+    # The throwaway server has passwords of its own, never the live administrator's.
+    assert "for folder in (PASSWORDS, RESTORE_PASSWORDS):" in text
+    assert '"restore-test-db"' in text and '"prm_restore_test"' in text
+
+
+def test_the_jobs_setup_keeps_every_secret_out_of_command_lines() -> None:
+    script = (CLOUD / "jobs-setup.sh").read_text(encoding="utf-8")
+    # Secrets are typed with the echo off, saved by the shell's own printf, readable by 10001 only.
+    assert script.count("stty -echo") == 1
+    assert 'printf \'%s\\n\' "$2" > "$J/.$1.new"' in script
+    assert "chown 10001:10001" in script and "chmod 0400" in script
+    # Telegram is called with the token in a curl configuration on standard input.
+    assert "curl --silent --show-error --max-time 30 --config -" in script
+    assert "bot%s/%s" in script
+    for line in script.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("curl"):
+            assert "$bot_token" not in stripped and "$answer" not in stripped
+    # The alerts go to the Owner's chat only.
+    assert '{\\"owner\\": \\"$chat\\"}' in script
+    assert '\\"manager\\"' not in script
+
+
+def test_owner_setup_also_sets_up_the_property_and_its_billing_helper() -> None:
+    owner = (CLOUD / "owner-setup.sh").read_text(encoding="utf-8")
+    assert owner.index("run --rm owner-setup") < owner.index("run --rm property-setup")
+    container = (CLOUD / "container" / "setup-property.sh").read_text(encoding="utf-8")
+    assert "property_rental.property_setup_cli" in container
+    assert "property_rental.billing_helper_cli" in container
+    services = _compose()["services"]
+    assert services["property-setup"]["profiles"] == ["tools"]
+    assert services["property-setup"]["user"] == "10001:10001"
+    setup = (CLOUD / "server-setup.sh").read_text(encoding="utf-8")
+    assert "for folder in hr-files inspection-files backups; do" in setup
+    assert "install -d -o 10001 -g 10001 -m 2750 /var/lib/prm/status" in setup
