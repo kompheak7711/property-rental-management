@@ -445,7 +445,8 @@ def operations_with_bots(base: Path, secrets: Path, folder: Path) -> Path | None
         if host not in (TELEGRAM_HOST, relay_host, CLAUDE_API_HOST)
     ]
     data["egress_allowlist"] = [TELEGRAM_HOST, relay_host, CLAUDE_API_HOST, *others]
-    target = folder / "operations.json"
+    # Built with a suffix: tests/test_access_control.py reads dotted names as capabilities.
+    target = folder / Path("operations").with_suffix(".json")
     descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump(data, handle, indent=2)

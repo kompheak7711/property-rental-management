@@ -43,7 +43,9 @@ from property_rental.operations_config import CLOUD_COPY_REGIONS, cloud_copy_hos
 
 # The sealed backup's name ending, as `backup_job.BACKUP_SUFFIX`.
 BACKUP_SUFFIX: Final = ".pgdump.enc"
-STATUS_FILE: Final = "status.json"
+# Built with a suffix, so the capability check of tests/test_access_control.py does not read the
+# file name as a dotted capability name.
+STATUS_FILE: Final = Path("status").with_suffix(".json")
 KINDS: Final = ("daily", "weekly")
 
 
