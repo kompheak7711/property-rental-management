@@ -133,7 +133,8 @@ class CardStore(Protocol):
 
 
 class PostgresCardStore:
-    """The card functions of migration 20270920_475, one short transaction each."""
+    """The card functions of migration 20270920_475 and the Manager's hand-over functions of
+    migration 20270922_476, one short transaction each."""
 
     def __init__(self, database_url: str, property_id: UUID) -> None:
         self._database_url = database_url
@@ -210,6 +211,20 @@ class PostgresCardStore:
             (actor_id, self._property, [self._property], day),
         )
         return [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+
+    def handover_tap(self, data: str, tap: str, actor_id: UUID) -> dict[str, Any]:
+        """DL-290: Reply, Send or Change under a hand-over (migration 20270922_476)."""
+        return self._dict(
+            "SELECT app.front_desk_manager_tap(%s, %s, %s, %s)",
+            (self._property, data, tap, actor_id),
+        )
+
+    def handover_reply(self, reply_to: int, text: str, item: str, actor_id: UUID) -> dict[str, Any]:
+        """DL-290: the Manager's answer in the reply box."""
+        return self._dict(
+            "SELECT app.front_desk_manager_reply(%s, %s, %s, %s, %s)",
+            (self._property, reply_to, text, item, actor_id),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -718,3 +733,116 @@ def close_cards(
         text = closed_text(str(row.get("body") or ""), row, language, role)
         edited += _finish(store, edit, str(row["message_id"]), account, row, text, log)
     return edited
+
+
+# DL-290: a hand-over nobody at the Front desk answered in 2 office hours reaches the Manager in
+# the AI Manager bot with Reply. Reply asks for the answer in the reply box; the answer comes
+# back with Send and Change; Send answers the customer through Contact office, once, as the
+# Manager's app user. The rules are in the database (migration 20270922_476).
+HANDOVER_TAP: Final = re.compile(rf"^am:fd:(say|send|edit):({_UUID})$")
+FORCE_REPLY: Final[dict[str, object]] = {"force_reply": True}
+HANDOVER_WORDS: Final[dict[str, dict[str, str]]] = {
+    "en": {"reply": "✍️ Reply", "send": "📤 Send", "change": "✏️ Change"},
+    "km": {"reply": "✍️ ឆ្លើយ", "send": "📤 ផ្ញើ", "change": "✏️ កែ"},
+}
+_ITEM: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+
+def handover_buttons(contact: object, language: str) -> list[list[dict[str, str]]]:
+    """Reply under a hand-over in the Manager's chat."""
+    words = HANDOVER_WORDS["en" if language == "en" else "km"]
+    return [[{"text": words["reply"], "callback_data": f"am:fd:say:{contact}"}]]
+
+
+def draft_buttons(draft: object, contact: object, language: str) -> list[list[dict[str, str]]]:
+    """Send and Change under the Manager's answer, shown back before it goes."""
+    words = HANDOVER_WORDS["en" if language == "en" else "km"]
+    return [
+        [
+            {"text": words["send"], "callback_data": f"am:fd:send:{draft}"},
+            {"text": words["change"], "callback_data": f"am:fd:edit:{contact}"},
+        ]
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class HandoverItem:
+    """A Reply, Send or Change tap under a hand-over, or the Manager's answer in the reply box."""
+
+    item: str  # Telegram's id of the tap, or "m<chat>-<message>" for an answer
+    data: str | None = None  # the tap's "am:fd:..."
+    reply_to: int | None = None  # the bot's message the answer replies to
+    text: str = ""
+
+
+class HandoverStore(Protocol):
+    def handover_tap(self, data: str, tap: str, actor_id: UUID) -> dict[str, Any]: ...
+
+    def handover_reply(
+        self, reply_to: int, text: str, item: str, actor_id: UUID
+    ) -> dict[str, Any]: ...
+
+
+def parse_handover(plain: Mapping[str, Any], manager: int | None) -> HandoverItem | None:
+    """A hand-over tap, or a reply to one of the bot's messages, from the Manager's account in
+    the Manager's own chat; None for anything else."""
+    payload = plain.get("payload")
+    if manager is None or not isinstance(payload, dict):
+        return None
+    tap = payload.get("callback_query")
+    if isinstance(tap, dict):
+        sender = tap.get("from")
+        message = tap.get("message")
+        data, tap_id = tap.get("data"), tap.get("id")
+        chat = message.get("chat") if isinstance(message, dict) else None
+        if (
+            not isinstance(sender, dict)
+            or sender.get("id") != manager
+            or not isinstance(chat, dict)
+            or chat.get("id") != manager
+            or not isinstance(data, str)
+            or HANDOVER_TAP.fullmatch(data) is None
+            or not isinstance(tap_id, str)
+            or _ITEM.fullmatch(tap_id) is None
+        ):
+            return None
+        return HandoverItem(item=tap_id, data=data)
+    message = payload.get("message")
+    if not isinstance(message, dict):
+        return None
+    sender, chat = message.get("from"), message.get("chat")
+    replied = message.get("reply_to_message")
+    number = message.get("message_id")
+    if (
+        not isinstance(sender, dict)
+        or sender.get("id") != manager
+        or not isinstance(chat, dict)
+        or chat.get("id") != manager
+        or not isinstance(replied, dict)
+        or not isinstance(replied.get("from"), dict)
+        or replied["from"].get("is_bot") is not True
+        or not isinstance(number, int)
+        or isinstance(number, bool)
+    ):
+        return None
+    reply_to = replied.get("message_id")
+    if not isinstance(reply_to, int) or isinstance(reply_to, bool) or reply_to <= 0:
+        return None
+    words = message.get("text") if isinstance(message.get("text"), str) else message.get("caption")
+    return HandoverItem(
+        item=f"m{manager}-{number}",
+        reply_to=reply_to,
+        text=words if isinstance(words, str) else "",
+    )
+
+
+def handle_handover(found: HandoverItem, store: HandoverStore, actor_id: UUID) -> str:
+    """Saves the tap or the answer; the database queues what the Manager sees next. Returns the
+    database's result (NOT_A_REPLY when the answer was not to a "Write your answer")."""
+    if found.data is not None:
+        result = store.handover_tap(found.data, found.item, actor_id)
+    elif found.reply_to is not None:
+        result = store.handover_reply(found.reply_to, found.text, found.item, actor_id)
+    else:
+        return "NOT_A_REPLY"
+    return str(result.get("result") or "NOT_A_REPLY")

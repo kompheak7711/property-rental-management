@@ -490,6 +490,45 @@ describe("AI Manager suggestion cards and staff tasks", () => {
   });
 });
 
+describe("AI Manager hand-over to the Manager", () => {
+  it("TEST-FE-2509 reads a hand-over sent to the Manager's chat and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "h1",
+                occurred_at: "2026-11-22T06:10:00+00:00",
+                kind: "HANDOVER",
+                reply_to: null,
+                body: "Front desk AI hand-over: Dara asks about parking.",
+                cost: "$0.00",
+                chat_role: "MANAGER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["HANDOVER"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="km"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("ការបញ្ជូនទៅអ្នកគ្រប់គ្រង")).toBeTruthy();
+    expect(screen.getByText("ផ្ញើដោយកម្មវិធី")).toBeTruthy();
+  });
+});
+
 describe("AI Manager history", () => {
   it("TEST-FE-2385 puts each answer beside its question and pages older messages", async () => {
     const history = vi

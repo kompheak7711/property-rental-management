@@ -833,6 +833,16 @@ def review_messages(
     except psycopg.Error:
         log("ai_manager_review:facts_not_read")
         facts, people = None, []
+    if facts is not None:
+        # DL-290: in office hours, the employees who know about a line are asked in the Staff
+        # bot; the next review shows their answers.
+        try:
+            asked = reviews.ask_employees(actor_id, property_id)
+        except psycopg.Error:
+            log("ai_manager_review:questions_not_asked")
+        else:
+            if asked:
+                log(f"ai_manager_review:questions_asked={asked}")
     owner_facts = visible_facts(facts, store.rights(actor_id)) if facts is not None else None
     limit = int(settings.get("monthly_limit_usd_cents") or 0)
     limited = owner_facts is not None and store.month_cost() >= limit * 10_000

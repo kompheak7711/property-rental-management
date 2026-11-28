@@ -73599,7 +73599,8 @@
       "test_id": "test_the_app_reads_and_calls_but_never_writes_the_tables",
       "upstream_ids": [
         "DL-261",
-        "DB-AI-001"
+        "DB-AI-001",
+        "DL-290"
       ],
       "test_level": "DB",
       "test_path": "backend/tests/test_ai_manager_records_migration.py",
@@ -78247,6 +78248,202 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "The AI Manager history reads the suggestion cards and the Cannot do notes from the app and shows them as sent by the app."
+    },
+    {
+      "test_id": "test_questions_migration_follows_475_and_is_forward_only",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270922_476 follows 475, is the single head and cannot be undone; the app login may read the 5 new tables but not write them; the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_the_review_asks_who_knows_in_office_hours_at_most_three_a_day_and_once",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "The review asks the cleaner of a past cleaning and the Technician of an old repair in the Staff bot in Khmer with Yes, No and Write an answer; only in office hours, at most 3 to one employee a day, never the same line to the same person twice."
+    },
+    {
+      "test_id": "test_yes_no_or_written_answers_count_once_and_show_in_the_review_facts",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "Yes, No or the typed answer counts once (another person's tap is not theirs); the answer, or no answer after 2 office hours, shows on its line in the review facts with the QUESTIONS counts."
+    },
+    {
+      "test_id": "test_a_hand_over_goes_to_the_front_desk_on_duty_and_is_answered_once",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "A Tenant helper or Front desk AI hand-over goes in office hours to the Front desk on duty with Reply; the answer comes back with Send and Change; Send answers through Contact office once, names the employee, and the others' messages are edited to Answered by."
+    },
+    {
+      "test_id": "test_after_two_office_hours_the_manager_answers_from_the_ai_manager_bot",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "With no answer after 2 office hours the hand-over goes to the Manager in the AI Manager bot with Reply; the Manager's answer is shown back with Send and Change and answers Contact office once."
+    },
+    {
+      "test_id": "test_no_hand_over_to_a_manager_who_may_not_answer_contact_office",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "A Manager without the Contact office right gets no hand-over and cannot answer one."
+    },
+    {
+      "test_id": "test_a_hand_over_tap_or_answer_comes_only_from_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Reply, Send and Change taps and the answer in the reply box are taken only from the Manager's account in the Manager's own chat, as a reply to the bot."
+    },
+    {
+      "test_id": "test_a_hand_over_tap_and_answer_go_to_the_database_as_the_manager",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A hand-over tap or answer goes to the database as the Manager's app user; an answer that is not to Write your answer is NOT_A_REPLY."
+    },
+    {
+      "test_id": "test_hand_over_messages_carry_reply_the_reply_box_or_send_and_change",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "In the Manager's chat a hand-over carries Reply, Write your answer opens the reply box and the Manager's answer carries Send and Change, in the Manager's language; none goes to an earlier Manager account."
+    },
+    {
+      "test_id": "test_the_pull_job_takes_hand_over_taps_and_only_answers_to_write_your_answer",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The pull job always takes a hand-over tap; an answer is taken only when it answers Write your answer, otherwise it stays a question to the AI Manager; the reply box goes as Telegram's own markup."
+    },
+    {
+      "test_id": "test_an_employees_answer_shows_on_its_line_in_both_languages",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "An employee's Yes, No, typed answer (cut to 120 characters), no answer or waiting shows on its needs-attention line in English and Khmer; the QUESTIONS team line comes only when someone was asked."
+    },
+    {
+      "test_id": "test_the_questions_join_the_review_facts_by_line_key",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The questions join the review facts by line key with only the answer's own words, never the employee's Telegram account."
+    },
+    {
+      "test_id": "test_after_the_review_the_ai_manager_asks_the_employees_and_a_failure_is_logged",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "After the review facts are read the AI Manager asks the employees; a failure only logs and the report still comes; with no facts nobody is asked."
+    },
+    {
+      "test_id": "test_question_and_hand_over_buttons_go_to_the_database",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "Staff bot aq: and fd: taps go to the database and their answers are shown to the employee."
+    },
+    {
+      "test_id": "test_a_reply_box_answer_goes_to_the_question_or_the_hand_over_after_the_task_note",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "A reply-box answer is offered first as a Cannot do note, then to a question or a hand-over; anything else gets the menu."
+    },
+    {
+      "test_id": "test_the_others_hand_over_messages_say_who_answered",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "The other Front desk employees' hand-over messages are edited to Answered by and the edit is recorded once."
+    },
+    {
+      "test_id": "test_the_ai_managers_staff_bot_buttons_come_every_run_while_it_is_on",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "The Staff bot question and hand-over buttons are collected every run while the AI Manager is on."
+    },
+    {
+      "test_id": "test_hand_overs_go_out_and_the_answered_ones_are_edited_each_run",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "Each run the new hand-overs go out and the answered ones are edited; a failure only logs."
+    },
+    {
+      "test_id": "TEST-FE-2509",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history shows a hand-over to the Manager as sent by the app, in Khmer too."
     }
   ]
 }

@@ -196,15 +196,29 @@ class FakeSource:
     def __init__(self) -> None:
         self.down = False
         self.asked: list[tuple[UUID, date]] = []
+        self.questions = 0
+        self.ask_down = False
+        self.facts_extra: dict[str, Any] = {}
 
     def facts(self, actor_id: UUID, property_id: UUID, at: datetime, day: date) -> dict[str, Any]:
         self.asked.append((actor_id, day))
         if self.down:
             raise psycopg.OperationalError("down")
-        return {"today": TODAY.isoformat(), "day": day.isoformat(), "team": TEAM, "items": ITEMS}
+        return {
+            "today": TODAY.isoformat(),
+            "day": day.isoformat(),
+            "team": TEAM,
+            "items": ITEMS,
+        } | self.facts_extra
 
     def candidates(self, actor_id: UUID, property_id: UUID, day: date) -> list[dict[str, Any]]:
         return PEOPLE
+
+    def ask_employees(self, actor_id: UUID, property_id: UUID) -> int:
+        self.questions += 1
+        if self.ask_down:
+            raise psycopg.OperationalError("down")
+        return 2
 
 
 class Tools:
@@ -696,3 +710,116 @@ def test_a_day_shows_as_the_reader_reads_it() -> None:
     assert review.day_text(datetime(2026, 11, 23, tzinfo=UTC) + timedelta(hours=1), "en") == (
         "Mon 23 Nov"
     )
+
+
+# --- DL-290: the AI Manager asks the employee who knows ------------------------------------
+
+
+@pytest.mark.parametrize("language", ["en", "km"])
+def test_an_employees_answer_shows_on_its_line_in_both_languages(language: str) -> None:
+    repair = ITEMS[0]
+    plain = review.item_line(repair, language)
+    words = review.WORDS[language]
+
+    def asked(**change: Any) -> str:
+        found = {"employee": "Dara", "status": "ANSWERED", "answer": "YES", "time": "10:05"}
+        return review.item_line({**repair, "asked": found | change}, language)
+
+    assert asked() == plain + words["asked_yes"].format(name="Dara", time="10:05")
+    assert asked(answer="NO") == plain + words["asked_no"].format(name="Dara", time="10:05")
+    written = asked(answer="TEXT", note="The part comes on Monday")
+    assert written == plain + " (Dara, 10:05: The part comes on Monday)"
+    long = asked(answer="TEXT", note="x" * 300)
+    assert long.endswith("x" * 119 + "…)") and "x" * 120 not in long
+    assert asked(status="NO_ANSWER") == plain + words["asked_none"].format(name="Dara")
+    assert asked(status="WAITING") == plain + words["asked_waiting"].format(name="Dara")
+    assert asked(employee=None, status="NO_ANSWER") == plain + words["asked_none"].format(
+        name=words["someone"]
+    )
+    assert review.asked_text(repair, language) == ""
+    assert review.asked_text({**repair, "asked": "Dara"}, language) == ""
+    # The team's questions line comes only when someone was asked.
+    team = {"QUESTIONS": {"asked": 3, "answered": 2, "no_answer": 1}}
+    [line] = review.team_lines(team, language)
+    assert line == words["questions"].format(asked=3, answered=2, no_answer=1)
+    assert review.team_lines({"QUESTIONS": {"asked": 0}}, language) == [words["nothing"]]
+
+
+def test_the_questions_join_the_review_facts_by_line_key() -> None:
+    from property_rental.ai_manager_tools import with_questions
+
+    facts = {"today": "2026-11-22", "team": TEAM, "items": ITEMS}
+    assert with_questions(facts, None) == facts
+    questions = {
+        "team": {"QUESTIONS": {"asked": 1, "answered": 1, "no_answer": 0}},
+        "answers": {
+            "repair:UP-0123": {
+                "employee": "Dara",
+                "status": "ANSWERED",
+                "answer": "NO",
+                "note": None,
+                "time": "10:05",
+                "telegram_user_id": 9001,
+            },
+            "repair:UP-9999": {"employee": "Srey", "status": "WAITING"},
+        },
+    }
+    joined = with_questions(facts, questions)
+    assert joined["team"] == TEAM | {"QUESTIONS": {"asked": 1, "answered": 1, "no_answer": 0}}
+    [repair, *others] = joined["items"]
+    # Only the answer's own words go on, never the employee's Telegram account.
+    assert repair["asked"] == {
+        "employee": "Dara",
+        "status": "ANSWERED",
+        "answer": "NO",
+        "note": None,
+        "time": "10:05",
+    }
+    assert all("asked" not in item for item in others)
+    assert len(joined["items"]) == len(ITEMS)
+
+
+def test_after_the_review_the_ai_manager_asks_the_employees_and_a_failure_is_logged(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    source = FakeSource()
+    source.facts_extra = {
+        "team": TEAM | {"QUESTIONS": {"asked": 2, "answered": 1, "no_answer": 1}},
+        "items": [
+            {
+                **ITEMS[0],
+                "asked": {
+                    "employee": "Dara",
+                    "status": "ANSWERED",
+                    "answer": "TEXT",
+                    "note": "Waiting for the part",
+                    "time": "16:20",
+                },
+            },
+            *ITEMS[1:],
+        ],
+    }
+    logged: list[str] = []
+    _run(store, cambodia(7, 30), tmp_path / "ok", source=source, logged=logged)
+    [owner] = _saved(store, "MORNING_REPORT")
+    assert (
+        "1. URGENT UP-0123 Unit U204: Air-con, open 5 days (Dara, 16:20: Waiting for the part)"
+        in (owner["body"])
+    )
+    assert "- Questions to staff: 2 asked, 1 answered" in owner["body"]
+    assert source.questions == 1 and "ai_manager_review:questions_asked=2" in logged
+    # The questions fail: the report still comes and the failure is logged.
+    store = Store()
+    source = FakeSource()
+    source.ask_down = True
+    logged = []
+    _run(store, cambodia(7, 30), tmp_path / "down", source=source, logged=logged)
+    assert _saved(store, "MORNING_REPORT")
+    assert source.questions == 1 and "ai_manager_review:questions_not_asked" in logged
+    # The facts fail: nobody is asked.
+    store = Store()
+    source = FakeSource()
+    source.down = True
+    _run(store, cambodia(7, 30), tmp_path / "nofacts", source=source)
+    assert source.questions == 0

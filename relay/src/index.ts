@@ -103,7 +103,7 @@ async function chatAnswer(
   }
   const texts = await offlineBody<StaffTexts>(env, "STAFF");
   if (!texts) return null;
-  const answered = await staffAnswer(env, texts, update);
+  const answered = await staffAnswer(env, texts, update, now);
   return { relay: answered.facts, out: answered.out };
 }
 

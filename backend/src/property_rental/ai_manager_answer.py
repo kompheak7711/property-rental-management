@@ -46,7 +46,12 @@ from property_rental.ai_manager_bot import (
     manager_account,
     owner_account,
 )
-from property_rental.ai_manager_cards import card_buttons
+from property_rental.ai_manager_cards import (
+    FORCE_REPLY,
+    card_buttons,
+    draft_buttons,
+    handover_buttons,
+)
 from property_rental.ai_manager_tools import (
     TOOL_RIGHTS,
     TOOLS,
@@ -626,7 +631,8 @@ def deliver(
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> AnswerResult:
     """Send the app's messages that are not sent yet (5 tries each, 24 hours), each to its own
-    chat: the Owner's or the Manager's (DL-288). A suggestion card carries its buttons (DL-289)."""
+    chat: the Owner's or the Manager's (DL-288). A suggestion card carries its buttons (DL-289),
+    a hand-over to the Manager carries Reply, Send or Change, or opens the reply box (DL-290)."""
     result = AnswerResult()
     waiting = store.undelivered(now - SEND_WINDOW)
     if not waiting:
@@ -649,6 +655,20 @@ def deliver(
             if message.get("telegram_user_id") != chat or not isinstance(number, int):
                 continue
             buttons = (card_buttons(number, str(message.get("language") or "en")),)
+        contact = message.get("contact_message_id")
+        if contact and message.get("chat_role") == MANAGER_ROLE:
+            # DL-290: a hand-over carries Reply, "Write your answer" opens the reply box and
+            # the Manager's answer carries Send and Change, only to the account it was made for.
+            if message.get("telegram_user_id") != chat:
+                continue
+            picked = settings.get("manager_language")
+            language = picked if picked in ("km", "en") else "km"
+            if message.get("kind") == "HANDOVER":
+                buttons = (handover_buttons(contact, str(language)),)
+            elif message.get("reply_box") is True:
+                buttons = (FORCE_REPLY,)
+            elif message.get("draft_id"):
+                buttons = (draft_buttons(message["draft_id"], contact, str(language)),)
         text = str(message.get("body", ""))
         if len(text) > TELEGRAM_TEXT_MAX:
             text = text[: TELEGRAM_TEXT_MAX - 1].rstrip() + "…"

@@ -226,10 +226,13 @@ AREA_RIGHTS: Final[dict[str, str]] = {
     "METERS": "utility.read",
     "BOOKS": ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY,
     "TASKS": AI_OFFICE_CAPABILITY,
+    "QUESTIONS": AI_OFFICE_CAPABILITY,
 }
 FACTS_READ: Final = "SELECT app.ai_manager_review_facts(%s, %s, %s::uuid[], %s, %s)"
 TASK_FACTS_READ: Final = "SELECT app.ai_manager_task_facts(%s, %s, %s::uuid[], %s, %s)"
 STAFF_TASKS_READ: Final = "SELECT app.ai_manager_staff_tasks(%s, %s, %s::uuid[], %s)"
+QUESTION_FACTS_READ: Final = "SELECT app.ai_manager_question_facts(%s, %s, %s::uuid[], %s, %s)"
+ANSWER_KEYS: Final = ("employee", "status", "answer", "note", "time")
 
 
 def with_tasks(facts: Mapping[str, Any], tasks: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -258,6 +261,35 @@ def with_tasks(facts: Mapping[str, Any], tasks: Mapping[str, Any] | None) -> dic
             **(task_team if isinstance(task_team, dict) else {}),
         },
         "items": merged,
+    }
+
+
+def with_questions(facts: Mapping[str, Any], questions: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The review facts with the AI Manager's questions to employees (DL-290): the QUESTIONS area
+    counts them, and each needs-attention line someone was asked about carries the answer (or
+    that there was none). A line shows its answer only to a reader who sees the line."""
+    if not questions:
+        return dict(facts)
+    team = facts.get("team")
+    items = facts.get("items")
+    answers = questions.get("answers")
+    answers = answers if isinstance(answers, dict) else {}
+    question_team = questions.get("team")
+    marked = []
+    for item in items if isinstance(items, list) else ():
+        if not isinstance(item, dict):
+            continue
+        asked = answers.get(str(item.get("key")))
+        if isinstance(asked, dict):
+            item = {**item, "asked": {key: asked.get(key) for key in ANSWER_KEYS}}
+        marked.append(item)
+    return {
+        **facts,
+        "team": {
+            **(team if isinstance(team, dict) else {}),
+            **(question_team if isinstance(question_team, dict) else {}),
+        },
+        "items": marked,
     }
 
 
@@ -756,10 +788,12 @@ def _facts(context: _Context, day: date, areas: tuple[str, ...]) -> dict[str, ob
     values = (context.actor_id, context.property_id, [context.property_id], context.now, day)
     row = context.connection.execute(FACTS_READ, values).fetchone()
     tasks = context.connection.execute(TASK_FACTS_READ, values).fetchone()
+    questions = context.connection.execute(QUESTION_FACTS_READ, values).fetchone()
     if row is None or not isinstance(row[0], dict):
         raise AiManagerToolUnavailableError("Review facts answer is invalid")
-    found = with_tasks(
-        row[0], tasks[0] if tasks is not None and isinstance(tasks[0], dict) else None
+    found = with_questions(
+        with_tasks(row[0], tasks[0] if tasks is not None and isinstance(tasks[0], dict) else None),
+        questions[0] if questions is not None and isinstance(questions[0], dict) else None,
     )
     held = context.connection.execute(
         "SELECT coalesce(array_agg(DISTINCT held.capability_id), '{}') "

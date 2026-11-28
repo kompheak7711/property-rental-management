@@ -9,6 +9,8 @@
 // Every message is still kept sealed for the office, which saves the Owner's and the Manager's
 // questions and the tries from other accounts in the AI Manager history. A tap on the Manager's
 // language buttons ("am:...") is kept for the office too, and its "loading" sign stops at once.
+// DL-290: the Manager's answer to a customer, typed in the reply box under the bot's "✍️ Write
+// your answer", gets no "Checking the app...": the office shows it back with Send and Change.
 
 import { readUpdate } from "./telegram.ts";
 import type { Outgoing } from "./offline.ts";
@@ -40,6 +42,23 @@ function words(
   value = "",
 ): string {
   return TEXTS[key][language === "km" ? 1 : 0].replace("{0}", value);
+}
+
+// DL-290: the bot's messages that open a reply box start with this sign.
+export const WRITE_SIGN = "✍️";
+
+function answersWritePrompt(update: Record<string, unknown>): boolean {
+  const message = update.message as Record<string, unknown>;
+  const replied = message.reply_to_message;
+  if (typeof replied !== "object" || replied === null) return false;
+  const { from, text } = replied as Record<string, unknown>;
+  return (
+    typeof from === "object" &&
+    from !== null &&
+    (from as Record<string, unknown>).is_bot === true &&
+    typeof text === "string" &&
+    text.startsWith(WRITE_SIGN)
+  );
 }
 
 function messageText(update: Record<string, unknown>): string | undefined {
@@ -75,6 +94,9 @@ export async function managerAnswer(
     .first<{ role: string }>();
   const owner = access?.role === "OWNER";
   const manager = access?.role === "MANAGER";
+  if (manager && answersWritePrompt(update)) {
+    return { facts: { answered: false, said: null, owner, manager }, out: [] };
+  }
   const text = (messageText(update) ?? "").trim();
   const said: ManagerFacts["said"] = /^\/start(\s|@|$)/.test(text)
     ? "account"

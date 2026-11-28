@@ -678,3 +678,211 @@ def test_the_pull_job_decides_a_card_as_the_owner_or_as_the_managers_app_user(
     before = len(found.decisions)
     assert answerer.tap(_tap("am:give:12", MANAGER), OWNER, MANAGER) is True
     assert len(found.decisions) == before
+
+
+# --- DL-290: the Front desk hand-over in the Manager's chat --------------------------------
+
+CONTACT = "00000000-0000-4000-8000-0000000000f1"
+DRAFT = "00000000-0000-4000-8000-0000000000f2"
+
+
+def _reply(
+    text: object = "Yes, parking is free.",
+    account: int = MANAGER,
+    chat: int | None = None,
+    to_bot: bool = True,
+    reply_to: object = 81,
+    number: object = 82,
+    caption: object = None,
+) -> dict[str, Any]:
+    message: dict[str, Any] = {
+        "message_id": number,
+        "from": {"id": account},
+        "chat": {"id": account if chat is None else chat},
+        "reply_to_message": {"message_id": reply_to, "from": {"id": 5, "is_bot": to_bot}},
+    }
+    if text is not None:
+        message["text"] = text
+    if caption is not None:
+        message["caption"] = caption
+    return {"payload": {"message": message}}
+
+
+class FakeHandovers:
+    def __init__(self, reply: str = "SAVED") -> None:
+        self.taps: list[tuple[str, str, UUID]] = []
+        self.replies: list[tuple[int, str, str, UUID]] = []
+        self.reply = reply
+        self.refuse = False
+
+    def handover_tap(self, data: str, tap: str, actor_id: UUID) -> dict[str, Any]:
+        if self.refuse:
+            raise psycopg.errors.InsufficientPrivilege("not the Manager")
+        self.taps.append((data, tap, actor_id))
+        return {"result": "ASKED"}
+
+    def handover_reply(self, reply_to: int, text: str, item: str, actor_id: UUID) -> dict[str, Any]:
+        if self.refuse:
+            raise psycopg.errors.InsufficientPrivilege("not the Manager")
+        self.replies.append((reply_to, text, item, actor_id))
+        return {"result": self.reply}
+
+
+def test_a_hand_over_tap_or_answer_comes_only_from_the_managers_own_chat() -> None:
+    """Reply, Send and Change taps and the answer in the reply box are taken only
+    from the Manager's account in the Manager's own chat."""
+    for verb in ("say", "send", "edit"):
+        found = cards.parse_handover(_tap(f"am:fd:{verb}:{CONTACT}", MANAGER), MANAGER)
+        assert found == cards.HandoverItem(item="tap-1", data=f"am:fd:{verb}:{CONTACT}")
+    # Not the Manager, not the Manager's chat, no Manager, or not a hand-over tap.
+    assert cards.parse_handover(_tap(f"am:fd:say:{CONTACT}", OWNER), MANAGER) is None
+    assert cards.parse_handover(_tap(f"am:fd:say:{CONTACT}", MANAGER, chat=-100), MANAGER) is None
+    assert cards.parse_handover(_tap(f"am:fd:say:{CONTACT}", MANAGER), None) is None
+    assert cards.parse_handover(_tap("am:fd:pay:" + CONTACT, MANAGER), MANAGER) is None
+    assert cards.parse_handover(_tap("am:fd:say:not-a-uuid", MANAGER), MANAGER) is None
+    assert cards.parse_handover(_tap("am:give:12", MANAGER), MANAGER) is None
+    odd = _tap(f"am:fd:say:{CONTACT}", MANAGER)
+    odd["payload"]["callback_query"]["id"] = "bad id!"
+    assert cards.parse_handover(odd, MANAGER) is None
+    # An answer: a reply to one of the bot's messages; the item id comes from chat and message.
+    assert cards.parse_handover(_reply(), MANAGER) == cards.HandoverItem(
+        item=f"m{MANAGER}-82", reply_to=81, text="Yes, parking is free."
+    )
+    photo = cards.parse_handover(_reply(text=None, caption="See the photo"), MANAGER)
+    assert photo is not None and photo.text == "See the photo"
+    sticker = cards.parse_handover(_reply(text=None), MANAGER)
+    assert sticker is not None and sticker.text == ""
+    assert cards.parse_handover(_reply(account=OWNER), MANAGER) is None
+    assert cards.parse_handover(_reply(chat=-100), MANAGER) is None
+    assert cards.parse_handover(_reply(to_bot=False), MANAGER) is None
+    assert cards.parse_handover(_reply(reply_to=0), MANAGER) is None
+    assert cards.parse_handover(_reply(reply_to=True), MANAGER) is None
+    assert cards.parse_handover(_reply(number="82"), MANAGER) is None
+    plain = {"payload": {"message": {"message_id": 3, "from": {"id": MANAGER}, "text": "hi"}}}
+    assert cards.parse_handover(plain, MANAGER) is None
+    assert cards.parse_handover({"payload": "x"}, MANAGER) is None
+
+
+def test_a_hand_over_tap_and_answer_go_to_the_database_as_the_manager() -> None:
+    store = FakeHandovers()
+    tap = cards.HandoverItem(item="tap-1", data=f"am:fd:say:{CONTACT}")
+    assert cards.handle_handover(tap, store, MANAGER_ACTOR) == "ASKED"
+    assert store.taps == [(f"am:fd:say:{CONTACT}", "tap-1", MANAGER_ACTOR)]
+    said = cards.HandoverItem(item="m1-82", reply_to=81, text="Yes")
+    assert cards.handle_handover(said, store, MANAGER_ACTOR) == "SAVED"
+    assert store.replies == [(81, "Yes", "m1-82", MANAGER_ACTOR)]
+    store.reply = ""
+    assert cards.handle_handover(said, store, MANAGER_ACTOR) == "NOT_A_REPLY"
+    assert cards.handle_handover(cards.HandoverItem(item="x"), store, MANAGER_ACTOR) == (
+        "NOT_A_REPLY"
+    )
+
+
+def test_hand_over_messages_carry_reply_the_reply_box_or_send_and_change() -> None:
+    """In the Manager's chat a hand-over carries Reply, "Write your answer" opens
+    the reply box, and the Manager's answer comes back with Send and Change, in the Manager's
+    language; none goes to an earlier Manager account."""
+    assert cards.handover_buttons(CONTACT, "en") == [
+        [{"text": "✍️ Reply", "callback_data": f"am:fd:say:{CONTACT}"}]
+    ]
+    assert cards.draft_buttons(DRAFT, CONTACT, "km") == [
+        [
+            {"text": "📤 ផ្ញើ", "callback_data": f"am:fd:send:{DRAFT}"},
+            {"text": "✏️ កែ", "callback_data": f"am:fd:edit:{CONTACT}"},
+        ]
+    ]
+    assert all(
+        len(button["callback_data"].encode()) <= 64
+        for row in cards.draft_buttons(DRAFT, CONTACT, "en")
+        for button in row
+    )
+    store = AnswerStore()
+    answer_manager(store)
+    common = {"chat_role": "MANAGER", "telegram_user_id": ANSWER_MANAGER}
+    store.waiting = [
+        {
+            "id": "h1",
+            "kind": "HANDOVER",
+            "body": "Walk-in Guest asks",
+            "contact_message_id": CONTACT,
+        }
+        | common,
+        {"id": "h2", "kind": "NOTICE", "body": "✍️ Write", "contact_message_id": CONTACT}
+        | common
+        | {"reply_box": True},
+        {"id": "h3", "kind": "NOTICE", "body": "Yes, free.", "contact_message_id": CONTACT}
+        | common
+        | {"draft_id": DRAFT},
+        {"id": "h4", "kind": "NOTICE", "body": "Sent ✅", "contact_message_id": CONTACT} | common,
+        {"id": "h5", "kind": "HANDOVER", "body": "Old account", "contact_message_id": CONTACT}
+        | common
+        | {"telegram_user_id": 1234},
+    ]
+    sent: list[tuple[int, str, tuple[object, ...]]] = []
+
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        sent.append((chat, text, buttons))
+        return 200, json.dumps({"ok": True, "result": {"message_id": len(sent)}}).encode()
+
+    result = answer.deliver(store=store, send=send, now=ANSWER_NOW, log=lambda _: None)
+    assert result.sent == 4
+    language = store.settings().get("manager_language")
+    words = "en" if language == "en" else "km"
+    assert sent == [
+        (ANSWER_MANAGER, "Walk-in Guest asks", (cards.handover_buttons(CONTACT, words),)),
+        (ANSWER_MANAGER, "✍️ Write", (cards.FORCE_REPLY,)),
+        (ANSWER_MANAGER, "Yes, free.", (cards.draft_buttons(DRAFT, CONTACT, words),)),
+        (ANSWER_MANAGER, "Sent ✅", ()),
+    ]
+
+
+def test_the_pull_job_takes_hand_over_taps_and_only_answers_to_write_your_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from property_rental import telegram_pull_job
+
+    token = tmp_path / "manager-bot.token"
+    token.write_text("123456:" + "A" * 35, encoding="utf-8")
+    bots = SimpleNamespace(
+        bot_token_files={"MANAGER": token}, ai_manager_api_key_file=None, api_host="api.test"
+    )
+    answerer = telegram_pull_job.ManagerAnswerer(
+        bots, "postgresql://unused", PROPERTY, ACTOR, tmp_path
+    )
+    store = FakeHandovers(reply="NOT_A_REPLY")
+    answers = Answers({"manager_actor_id": str(MANAGER_ACTOR)})
+    posted: list[tuple[str, dict[str, object]]] = []
+
+    def post(method: str, body: dict[str, object]) -> tuple[int, bytes]:
+        posted.append((method, body))
+        return 200, b'{"ok": true, "result": {"message_id": 1}}'
+
+    monkeypatch.setattr(answerer, "_cards", store)
+    monkeypatch.setattr(answerer, "_answers", answers)
+    monkeypatch.setattr(answerer, "_post", post)
+    assert answerer.tap(_tap(f"am:fd:say:{CONTACT}", MANAGER), OWNER, MANAGER) is True
+    assert store.taps == [(f"am:fd:say:{CONTACT}", "tap-1", MANAGER_ACTOR)]
+    # An answer that is not to a "Write your answer" is a question to the AI Manager.
+    assert answerer.tap(_reply(), OWNER, MANAGER) is False
+    store.reply = "SAVED"
+    assert answerer.tap(_reply(), OWNER, MANAGER) is True
+    # Not the Manager's account any more: the tap is dropped, the answer goes to the AI Manager.
+    store.refuse = True
+    assert answerer.tap(_tap(f"am:fd:send:{DRAFT}", MANAGER), OWNER, MANAGER) is True
+    assert answerer.tap(_reply(), OWNER, MANAGER) is False
+    # No Manager set.
+    answers.values = {}
+    store.refuse = False
+    assert answerer.tap(_tap(f"am:fd:edit:{CONTACT}", MANAGER), OWNER, MANAGER) is True
+    assert answerer.tap(_reply(), OWNER, MANAGER) is False
+    assert len(store.taps) == 1
+    # The reply box goes as Telegram's own markup; Reply goes as an inline keyboard.
+    answerer.send(MANAGER, "✍️ Write", cards.FORCE_REPLY)
+    answerer.send(MANAGER, "Asks", cards.handover_buttons(CONTACT, "en"))
+    assert posted[-2] == (
+        "sendMessage",
+        {"chat_id": MANAGER, "text": "✍️ Write", "reply_markup": {"force_reply": True}},
+    )
+    assert posted[-1][1]["reply_markup"] == {
+        "inline_keyboard": cards.handover_buttons(CONTACT, "en")
+    }

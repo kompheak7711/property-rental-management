@@ -38,6 +38,11 @@ AI Manager upgrade step 3 (DL-289): a task given from the AI Manager's suggestio
 with Done and Cannot do ("tk:" taps, like the Housekeeping "hk:" taps). Cannot do asks "Why?"
 with Telegram's reply box; the reply is the note, matched to the task by the message it answers.
 
+AI Manager upgrade step 4 (DL-290): a question from the AI Manager comes with Yes, No and Write an
+answer ("aq:" taps); a tenant's or customer's question the AI could not answer comes to the Front
+desk on duty with Reply ("fd:" taps). Reply opens the reply box, the bot shows the answer back
+with Send and Change, and Send answers it through Contact office, naming the employee.
+
 DL-213 (owner 11 Nov 2026): while the office app is closed, the relay answers the chat (hello,
 share your phone, waiting for approval) and says a form was received; an urgent problem goes from
 the relay to the caretaker on shift and the Owner and Managers at once. When the office is back
@@ -55,7 +60,7 @@ from typing import Any, Final
 
 from property_rental.telegram_phone import normalize_phone
 from property_rental.telegram_store import StaffBotUnavailable, TelegramStore
-from property_rental.telegram_texts import TEXTS
+from property_rental.telegram_texts import TEXTS, TextError, render
 
 BOT: Final = "STAFF"
 LANGUAGE: Final = "km"
@@ -65,7 +70,9 @@ MAX_QR: Final = 200
 MAX_TAP: Final = 64  # Telegram's callback data limit
 HOUSEKEEPING_TAP: Final = "hk:"
 WORK_TAP: Final = "tk:"
-TAPS: Final = (HOUSEKEEPING_TAP, WORK_TAP)
+QUESTION_TAP: Final = "aq:"
+HANDOVER_TAP: Final = "fd:"
+TAPS: Final = (HOUSEKEEPING_TAP, WORK_TAP, QUESTION_TAP, HANDOVER_TAP)
 MAX_NOTE: Final = 1000  # the database keeps the first 300 characters of a Cannot do note
 CARD_REASONS: Final = frozenset({"NO_PHONE", "PHONE_BROKEN", "PHONE_LOST", "PHONE_STOLEN", "OTHER"})
 LOCATION_STATES: Final = frozenset({"OK", "NOT_FOUND", "OFF"})
@@ -85,6 +92,9 @@ SAVED_FORMS: Final = frozenset(
     }
 )
 FORM_TYPES: Final = SAVED_FORMS | {"CHECK", "CARD"}
+# DL-290: the last line of a Front desk employee's hand-over message once it is answered.
+ANSWERED_LINE: Final = "✅ ឆ្លើយដោយ {name}"
+TELEGRAM_TEXT_MAX: Final = 4096
 
 
 def _message(plain: dict[str, Any]) -> dict[str, Any] | None:
@@ -100,7 +110,8 @@ def _message(plain: dict[str, Any]) -> dict[str, Any] | None:
 
 def _task_tap(plain: dict[str, Any]) -> str | None:
     """The data of a tap on a task button in a private chat, or None: a Housekeeping task
-    ("hk:...") or a task given from the AI Manager's card ("tk:...", DL-289)."""
+    ("hk:..."), a task given from the AI Manager's card ("tk:...", DL-289), a question from the
+    AI Manager ("aq:...") or a hand-over for the Front desk ("fd:...", DL-290)."""
     payload = plain.get("payload")
     callback = payload.get("callback_query") if isinstance(payload, dict) else None
     if not isinstance(callback, dict):
@@ -164,12 +175,17 @@ def handle_staff_update(
     if tap is not None:
         # DL-236 (owner 14 Nov 2026): a cleaner taps Cleaned, Not cleaned or a reason on a
         # Housekeeping task; the database finishes the task and answers in the chat once.
-        # DL-289: Done or Cannot do under a task given from the AI Manager's card works the same.
+        # DL-289: Done or Cannot do under a task given from the AI Manager's card works the same;
+        # DL-290: so do a question's answer buttons and a hand-over's Reply, Send and Change.
         inbound = saved.get("inbound_id")
         if isinstance(inbound, str) and isinstance(user, int) and isinstance(chat, int):
             try:
                 if tap.startswith(WORK_TAP):
                     store.staff_work_tap(inbound, user, chat, tap)
+                elif tap.startswith(QUESTION_TAP):
+                    store.staff_question_tap(inbound, user, chat, tap)
+                elif tap.startswith(HANDOVER_TAP):
+                    store.staff_handover_tap(inbound, user, chat, tap)
                 else:
                     store.staff_task_tap(inbound, user, chat, tap)
             except StaffBotUnavailable:
@@ -184,15 +200,17 @@ def handle_staff_update(
     replied = _reply_to_bot(message)
     inbound = saved.get("inbound_id")
     if replied is not None and isinstance(inbound, str):
-        # DL-289: the answer to "Why?" (Cannot do) in the reply box is the task's note. A reply
-        # to any other bot message is read as before.
+        # DL-289: the answer to "Why?" (Cannot do) in the reply box is the task's note; DL-290:
+        # the typed answer to a question, or the answer to a hand-over. A reply to any other bot
+        # message is read as before.
+        words = text[:MAX_NOTE] if isinstance(text, str) else ""
         try:
-            noted = store.staff_work_note(
-                inbound, user, chat, replied, text[:MAX_NOTE] if isinstance(text, str) else ""
-            )
+            noted = store.staff_work_note(inbound, user, chat, replied, words)
+            if noted.get("result") == "NOT_A_NOTE":
+                noted = store.staff_reply(inbound, user, chat, replied, words)
         except StaffBotUnavailable:
             noted = {"result": "NOT_A_NOTE"}
-        if noted.get("result") != "NOT_A_NOTE":
+        if noted.get("result") not in ("NOT_A_NOTE", "NOT_A_REPLY"):
             return
 
     def reply(*messages: dict[str, Any]) -> None:
@@ -605,3 +623,47 @@ def remove_old_card_photos(store: TelegramStore, folder: Path | None) -> int:
         store.staff_photo_removed(file_id)
         removed += 1
     return removed
+
+
+# An edit of one Staff bot message (DL-290): chat, Telegram's message id and the new text, no
+# buttons; it returns Telegram's HTTP status (0 when Telegram could not be reached).
+HandoverEditor = Callable[[int, int, str], int]
+
+
+def close_handover_messages(store: TelegramStore, edit: HandoverEditor) -> int:
+    """Each Front desk employee's message about a question now answered loses its Reply button
+    and says who answered (DL-290). Telegram unreachable: tried again on the next run; a message
+    Telegram can no longer edit is marked, so it is not tried again."""
+    closed = 0
+    for row in store.front_desk_handover_closing():
+        send_id, chat, message = (
+            row.get("send_id"),
+            row.get("chat_id"),
+            row.get("telegram_message_id"),
+        )
+        code, details = row.get("text_code"), row.get("details")
+        if not (
+            isinstance(send_id, str)
+            and isinstance(chat, int)
+            and isinstance(message, int)
+            and isinstance(code, str)
+            and isinstance(details, dict)
+        ):
+            continue
+        try:
+            # The last paragraph says "Tap Reply ..."; it goes with the button.
+            shown = render(code, LANGUAGE, details).rsplit("\n\n", 1)[0]
+        except TextError:
+            shown = ""
+        line = ANSWERED_LINE.format(name=str(row.get("answered_by") or "-"))
+        text = f"{shown}\n\n{line}" if shown else line
+        status = edit(chat, message, text[:TELEGRAM_TEXT_MAX])
+        if status == 200:
+            outcome = "EDITED"
+        elif 400 <= status < 500 and status != 429:
+            outcome = "NOT_EDITED"
+        else:
+            continue
+        if store.front_desk_handover_closed(send_id, outcome):
+            closed += 1
+    return closed

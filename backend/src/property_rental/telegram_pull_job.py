@@ -63,6 +63,7 @@ from property_rental.telegram_phone import normalize_phone
 from property_rental.telegram_relay_client import RelayClient, RelayError, RelayItem, read_pull_key
 from property_rental.telegram_seal import SealError, load_office_private_key, open_sealed
 from property_rental.telegram_staff_bot import (
+    close_handover_messages,
     handle_staff_form,
     handle_staff_update,
     remove_old_card_photos,
@@ -537,9 +538,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         client = RelayClient(bots.relay_host, read_pull_key(bots.relay_pull_key_file))
         key = load_office_private_key(bots.office_private_key_file)
         # The Tenant helper's and the Front desk AI's questions (DL-273, DL-279): on every run
-        # (every 10 seconds) while either is on, first, so their answers go out quickly.
+        # (every 10 seconds) while either is on, first, so their answers go out quickly. DL-290:
+        # the Staff bot's answer buttons and reply-box answers too, while the AI Manager is on.
         asked: PullResult | None = None
-        if "TENANT" in bots.bot_token_files or "CUSTOMER" in bots.bot_token_files:
+        if bots.bot_token_files.keys() & {"TENANT", "CUSTOMER", "STAFF"}:
             asked = run_asks(
                 client=client,
                 key=key,
@@ -651,6 +653,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The copy of each Done Joint Inspection to the people linked to its Lease (DL-244).
         store.joint_inspections_queue()
         queue_warnings(store)
+        # DL-290: new hand-overs to the Front desk on duty, late ones to the Manager, and the
+        # Front desk's messages of answered ones say who answered.
+        run_handovers(store, bots)
         store.visit_requests_remove_old()
         # The 18:00 summary of the staff checklists for the Authorizers, once a day.
         store.staff_daily_summary()
@@ -684,6 +689,46 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+def run_handovers(
+    store: TelegramStore,
+    bots: Any,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> None:
+    """The Front desk hand-over (DL-290). A failure is logged and tried again on the next run;
+    it never stops the other work."""
+    try:
+        store.front_desk_handovers_send()
+    except psycopg.Error:
+        log("front_desk_handover:send_failed")
+    token = (
+        telegram_send_job.load_bot_tokens({"STAFF": bots.bot_token_files["STAFF"]}).get("STAFF")
+        if "STAFF" in bots.bot_token_files
+        else None
+    )
+    if token is None:
+        return
+
+    def edit(chat: int, message_id: int, text: str) -> int:
+        try:
+            status, _ = telegram_send_job._post_json(
+                f"https://{bots.api_host}/bot{token}/editMessageText",
+                {
+                    "chat_id": chat,
+                    "message_id": message_id,
+                    "text": text,
+                    "reply_markup": {"inline_keyboard": []},
+                },
+            )
+        except OSError:
+            return 0
+        return status
+
+    try:
+        close_handover_messages(store, edit)
+    except psycopg.Error:
+        log("front_desk_handover:close_failed")
+
+
 def answers_waiting(
     asked: PullResult | None,
     helped: tenant_helper_answer.AnswerResult | None,
@@ -715,7 +760,8 @@ def run_asks(
     and not that the office is closed. A failure here is logged and tried again in 10 seconds; it
     never stops the other work."""
     try:
-        if not (store.tenant_helper_on() or store.front_desk_ai_on()):
+        # DL-290: the AI Manager's Staff bot buttons and reply-box answers come in this lane too.
+        if not (store.tenant_helper_on() or store.front_desk_ai_on() or store.ai_manager_on()):
             return None
         result = run_pull(
             client=client,
@@ -947,9 +993,12 @@ class ManagerAnswerer:
 
     def send(self, chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
         body: dict[str, object] = {"chat_id": chat, "text": text}
-        if buttons:
+        if buttons and isinstance(buttons[0], dict):
+            # DL-290: "Write your answer" to a hand-over opens the reply box.
+            body["reply_markup"] = buttons[0]
+        elif buttons:
             # DL-288: the hello to the Manager carries the language buttons; DL-289: a card
-            # carries Give task, Change and Not now.
+            # carries Give task, Change and Not now; DL-290: a hand-over carries Reply.
             body["reply_markup"] = {"inline_keyboard": buttons[0]}
         return self._post("sendMessage", body)
 
@@ -969,8 +1018,12 @@ class ManagerAnswerer:
         return status
 
     def tap(self, plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
-        """A card tap (DL-289): False when the item is not one. The Owner decides as the bot jobs'
-        app account, the Manager as the Manager's app user, each in their own language."""
+        """A card tap (DL-289), or the Manager's tap or answer for a hand-over (DL-290): False
+        when the item is none of these. The Owner decides as the bot jobs' app account, the
+        Manager as the Manager's app user, each in their own language."""
+        handover = ai_manager_cards.parse_handover(plain, manager)
+        if handover is not None:
+            return self._handover(handover)
         found = ai_manager_cards.parse_tap(plain, owner, manager)
         if found is None:
             return False
@@ -1002,6 +1055,20 @@ class ManagerAnswerer:
                 notice | {"id": ai_manager_cards.card_id("notice", callback.get("id"), number)}
             )
         return True
+
+    def _handover(self, found: ai_manager_cards.HandoverItem) -> bool:
+        """DL-290: a tap under a hand-over is always taken; an answer in the reply box is taken
+        when it answers a "Write your answer", or else it is a question to the AI Manager."""
+        manager_actor = self._answers.settings().get("manager_actor_id")
+        if not manager_actor:
+            return found.data is not None
+        try:
+            result = ai_manager_cards.handle_handover(found, self._cards, UUID(str(manager_actor)))
+        except psycopg.errors.InsufficientPrivilege:
+            # The account is not the Manager's any more (or the AI Manager is off).
+            print("ai_manager_handover:refused:not_the_manager", flush=True)
+            return found.data is not None
+        return found.data is not None or result != "NOT_A_REPLY"
 
     def __call__(self, store: ai_manager_answer.AiManagerAnswerStore) -> None:
         self.answer(store)

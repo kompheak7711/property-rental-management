@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
+import psycopg
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -29,6 +30,7 @@ from property_rental.telegram_pull_job import (
     note_items,
     queue_warnings,
     run_asks,
+    run_handovers,
     run_pull,
 )
 from property_rental.telegram_relay_client import RelayClient, RelayError, signature
@@ -172,6 +174,15 @@ class FakeStore:
         self.work_taps: list[tuple[str, int, int, str]] = []
         self.work_notes: list[tuple[str, int, int, int, str]] = []
         self.work_note_answer: dict[str, Any] = {"result": "NOT_A_NOTE"}
+        # DL-290: the AI Manager's questions and the Front desk hand-over in the Staff bot.
+        self.question_taps: list[tuple[str, int, int, str]] = []
+        self.handover_taps: list[tuple[str, int, int, str]] = []
+        self.staff_replies: list[tuple[str, int, int, int, str]] = []
+        self.staff_reply_answer: dict[str, Any] = {"result": "NOT_A_REPLY"}
+        self.manager_on = False
+        self.handovers_sent = 0
+        self.handover_closing: list[dict[str, Any]] = []
+        self.handovers_closed: list[tuple[str, str]] = []
         self.reminders_sent = 0
         self.staff_data: dict[str, Any] = {"choices": {}, "users": []}
         self.photos_due: list[dict[str, Any]] = []
@@ -419,6 +430,41 @@ class FakeStore:
         self._staff_ready()
         self.work_notes.append((inbound_id, user, chat, reply_to, text))
         return self.work_note_answer
+
+    def staff_question_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]:
+        self._staff_ready()
+        self.question_taps.append((inbound_id, user, chat, data))
+        return {"result": "SAVED"}
+
+    def staff_handover_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]:
+        self._staff_ready()
+        self.handover_taps.append((inbound_id, user, chat, data))
+        return {"result": "ASKED"}
+
+    def staff_reply(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]:
+        self._staff_ready()
+        self.staff_replies.append((inbound_id, user, chat, reply_to, text))
+        return self.staff_reply_answer
+
+    def ai_manager_on(self) -> bool:
+        return self.manager_on
+
+    def front_desk_handovers_send(self) -> int:
+        self.handovers_sent += 1
+        return 0
+
+    def front_desk_handover_closing(self) -> list[dict[str, Any]]:
+        return self.handover_closing
+
+    def front_desk_handover_closed(self, send_id: str, outcome: str) -> bool:
+        self.handovers_closed.append((send_id, outcome))
+        return True
 
     def staff_task_reminders(self) -> int:
         self._staff_ready()
@@ -946,6 +992,74 @@ def test_the_front_desk_ais_questions_come_every_run_while_only_it_is_on(
     result = run_asks(client=_client(relay), key=office_key, store=store, media_directory=tmp_path)
     assert result is not None and result.received == 1
     assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"
+
+
+def test_the_ai_managers_staff_bot_buttons_come_every_run_while_it_is_on(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    # DL-290: the AI Manager's question and hand-over buttons use the same quick lane.
+    relay, store = FakeRelay(office_key), FakeStore()
+    relay.add("item-0003", _update("ok", 23))
+    store.manager_on = True
+    result = run_asks(client=_client(relay), key=office_key, store=store, media_directory=tmp_path)
+    assert result is not None and result.received == 1
+    assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"
+
+
+def test_hand_overs_go_out_and_the_answered_ones_are_edited_each_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DL-290: every run sends new hand-overs (the database picks who) and edits the Front desk's
+    # messages of answered questions; a database failure is logged and never stops the run.
+    store = FakeStore()
+    store.handover_closing = [
+        {
+            "send_id": "s1",
+            "chat_id": 601,
+            "telegram_message_id": 901,
+            "text_code": "staff.handover",
+            "details": {"source": "Tenant helper", "who": "A", "summary": "B", "words": "C"},
+            "answered_by": "សុភា",
+        }
+    ]
+    lines: list[str] = []
+    no_staff = SimpleNamespace(bot_token_files={}, api_host="api.telegram.org")
+    run_handovers(store, no_staff, lines.append)
+    assert store.handovers_sent == 1 and store.handovers_closed == [] and lines == []
+
+    staff = tmp_path / "staff"
+    staff.write_text(TOKEN)
+    bots = SimpleNamespace(bot_token_files={"STAFF": staff}, api_host="api.example")
+    posts: list[tuple[str, dict[str, Any]]] = []
+
+    def post(url: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        posts.append((url, body))
+        return 200, b'{"ok":true}'
+
+    monkeypatch.setattr("property_rental.telegram_send_job._post_json", post)
+    run_handovers(store, bots, lines.append)
+    assert store.handovers_sent == 2 and store.handovers_closed == [("s1", "EDITED")]
+    [(url, body)] = posts
+    assert url == f"https://api.example/bot{TOKEN}/editMessageText"
+    assert (body["chat_id"], body["message_id"]) == (601, 901)
+    assert body["reply_markup"] == {"inline_keyboard": []}
+    assert body["text"].endswith("✅ ឆ្លើយដោយ សុភា")
+
+    def unreachable(url: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        raise OSError("down")
+
+    monkeypatch.setattr("property_rental.telegram_send_job._post_json", unreachable)
+    store.handovers_closed.clear()
+    run_handovers(store, bots, lines.append)
+    assert store.handovers_closed == []  # tried again on the next run
+
+    def broken() -> int:
+        raise psycopg.OperationalError("down")
+
+    store.front_desk_handovers_send = broken  # type: ignore[method-assign]
+    store.front_desk_handover_closing = broken  # type: ignore[method-assign,assignment]
+    run_handovers(store, bots, lines.append)
+    assert lines == ["front_desk_handover:send_failed", "front_desk_handover:close_failed"]
 
 
 def test_the_ai_staffs_answers_go_at_once_and_one_sender_works_at_a_time(tmp_path: Path) -> None:

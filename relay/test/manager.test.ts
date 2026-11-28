@@ -174,6 +174,102 @@ test("DL-288: the Manager on the list hears 'Checking the app...' too", async ()
   });
 });
 
+test("DL-290: the Manager's answer under '✍️ Write your answer' gets no 'Checking the app...', and Reply stops its sign", async () => {
+  const env = managerEnv();
+  await setOwner(env, [
+    { id: OWNER, role: "OWNER" },
+    { id: MANAGER, role: "MANAGER" },
+  ]);
+  const { sent, fetcher } = recorder();
+  const answer = (id: number, user: number, prompt: string, isBot = true) => {
+    const update = managerUpdate(id, user, "ចាំ 10 នាទី", "km");
+    return {
+      ...update,
+      message: {
+        ...update.message,
+        reply_to_message: {
+          message_id: 50,
+          from: { id: 999999, is_bot: isBot },
+          chat: { id: user, type: "private" },
+          text: prompt,
+        },
+      },
+    };
+  };
+  await handle(
+    webhook(answer(21, MANAGER, "✍️ សរសេរចម្លើយទៅ Dara")),
+    env,
+    clock,
+    fetcher,
+  );
+  assert.equal(sent.length, 0);
+  // A reply to any other message is a question, as before.
+  await handle(
+    webhook(answer(22, MANAGER, "Good morning. CHETANA report")),
+    env,
+    clock,
+    fetcher,
+  );
+  await handle(
+    webhook(answer(23, MANAGER, "✍️ not the bot", false)),
+    env,
+    clock,
+    fetcher,
+  );
+  await handle(
+    webhook(answer(24, OWNER, "✍️ សរសេរចម្លើយទៅ Dara")),
+    env,
+    clock,
+    fetcher,
+  );
+  assert.deepEqual(
+    sent.map((one) => (one.body as { text: string }).text),
+    [
+      "កំពុងពិនិត្យកម្មវិធី...",
+      "កំពុងពិនិត្យកម្មវិធី...",
+      "កំពុងពិនិត្យកម្មវិធី...",
+    ],
+  );
+  await handle(
+    webhook({
+      update_id: 25,
+      callback_query: {
+        id: "tap-25",
+        from: { id: MANAGER, language_code: "km" },
+        message: { message_id: 41, chat: { id: MANAGER, type: "private" } },
+        data: "am:fd:say:6b1c3f9e-0d6f-4a59-9a39-2b8e8f1d7a10",
+      },
+    }),
+    env,
+    clock,
+    fetcher,
+  );
+  assert.deepEqual(sent.at(-1)!.body, { callback_query_id: "tap-25" });
+  const { items } = await pull(env, "limit=50&bot=manager");
+  const kept = await Promise.all(
+    items.map(async (item) =>
+      JSON.parse(
+        new TextDecoder().decode(
+          await openSealed(
+            keys.privateKey,
+            Buffer.from(item.sealed, "base64"),
+            item.id,
+          ),
+        ),
+      ),
+    ),
+  );
+  assert.equal(kept.length, 5);
+  const first = kept.find((item) => item.update_id === 21);
+  assert.equal(first.payload.message.text, "ចាំ 10 នាទី");
+  assert.deepEqual(first.relay, {
+    answered: false,
+    said: null,
+    owner: false,
+    manager: true,
+  });
+});
+
 test("DL-288: a tap on the Manager's language buttons stops its sign and is kept for the office", async () => {
   const env = managerEnv();
   await setOwner(env, [
