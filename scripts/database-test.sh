@@ -367,6 +367,35 @@ database_test_suites='
   tests/test_problem_type_short_names_migration.py
   tests/test_property_inspections_read_migration.py
   tests/test_joint_inspections_migration.py
+  tests/test_joint_inspection_copy_migration.py
+  tests/test_gl_posting_status_migration.py
+  tests/test_same_day_move_out_utility_migration.py
+  tests/test_buildings_migration.py
+  tests/test_building_short_stay_guard_migration.py
+  tests/test_parking_spaces_migration.py
+  tests/test_room_lease_parking_migration.py
+  tests/test_parking_agreement_migration.py
+  tests/test_parking_change_vehicle_migration.py
+  tests/test_parking_home_and_ledger_migration.py
+  tests/test_parking_reports_migration.py
+  tests/test_parking_agreement_ending_migration.py
+  tests/test_parking_no_deposit_start_migration.py
+  tests/test_ai_manager_records_migration.py
+  tests/test_ai_manager_tools_migration.py
+  tests/test_ai_manager_owner_right_migration.py
+  tests/test_ai_manager_answers_migration.py
+  tests/test_invoice_qr_picture_migration.py
+  tests/test_tenant_helper_records_migration.py
+  tests/test_tenant_helper_read_migration.py
+  tests/test_tenant_helper_answer_migration.py
+  tests/test_tenant_helper_buttons_migration.py
+  tests/test_tenant_helper_screens_migration.py
+  tests/test_front_desk_ai_records_migration.py
+  tests/test_front_desk_ai_read_migration.py
+  tests/test_front_desk_ai_answer_migration.py
+  tests/test_front_desk_ai_photos_migration.py
+  tests/test_front_desk_ai_screens_migration.py
+  tests/test_type_prices_and_spaces_migration.py
   tests/test_hr_employees_migration.py
   tests/test_hr_payroll_migration.py
   tests/test_hr_attendance_migration.py
@@ -455,6 +484,11 @@ ledger_database_test_suites='
   tests/test_v12_gl_method_account_right_migration.py
   tests/test_v12_missed_amount_ledger_migration.py
   tests/test_v12_late_payment_invoice_ledger_migration.py
+  tests/test_accountant_ai_bills_migration.py
+  tests/test_accountant_ai_readings_migration.py
+  tests/test_accountant_ai_books_check_migration.py
+  tests/test_accountant_ai_month_note_migration.py
+  tests/test_accountant_ai_history_migration.py
 '
 
 for database_test_file in $database_test_suites $ledger_database_test_suites; do
@@ -477,10 +511,31 @@ for database_test_file in tests/test_*_migration.py; do
   fi
 done
 
+# DL-269 (owner 22/11/2026): CI runs the two lists as two jobs at the same time, each on its own
+# new database (DATABASE_TEST_PART=ledger or main). Left unset, both run here, ledger first.
+database_test_part="${DATABASE_TEST_PART:-all}"
+case "$database_test_part" in
+  all|ledger|main) ;;
+  *)
+    printf 'DATABASE_TEST_PART must be all, ledger or main, not: %s\n' "$database_test_part" >&2
+    exit 1
+    ;;
+esac
+
 ledger_database_test_status=0
-set -- $ledger_database_test_suites
-REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@" ||
-  ledger_database_test_status=$?
-set -- $database_test_suites
-REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@"
+if [ "$database_test_part" != main ]; then
+  set -- $ledger_database_test_suites
+  REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@" ||
+    ledger_database_test_status=$?
+fi
+if [ "$database_test_part" != ledger ]; then
+  set -- $database_test_suites
+  # DL-269: CI runs the main list as contiguous chunks on their own new databases
+  # (DATABASE_TEST_CHUNK=I/N, scripts/database-test-chunk.py). Left unset, the whole list runs.
+  if [ -n "${DATABASE_TEST_CHUNK:-}" ]; then
+    set -- $(printf '%s\n' "$@" | python3 ../scripts/database-test-chunk.py "$DATABASE_TEST_CHUNK")
+    printf 'PostgreSQL main list chunk %s: %s files\n' "$DATABASE_TEST_CHUNK" "$#"
+  fi
+  REQUIRE_DATABASE_TESTS=1 uv run --extra dev pytest --tb=short --no-header "$@"
+fi
 exit "$ledger_database_test_status"

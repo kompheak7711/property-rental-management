@@ -122,11 +122,13 @@ export const SCREENS: readonly Screen[] = [
     ready: "New Quotation",
   },
   // Module batch 4, Utilities. The readings list (before the reading day) with Import in the head.
+  // The reading day is the 24th, so the clock stays before it; from the 24th the list opens.
   {
     name: "utilities",
     hash: "#/utilities",
     fixture: "utilities",
     ready: "Until then, this list shows the last readings",
+    clock: "2026-11-13T03:00:00Z",
   },
   // The Meters tab: Add meter in the head with "Manager only" beside it.
   {
@@ -274,11 +276,17 @@ export const SCREENS: readonly Screen[] = [
   },
 ];
 
-/** The five sizes of the owner's rule (width × height). */
+/**
+ * The sizes of the owner's rule (width × height): the five of UI v81, then (owner 17/11/2026)
+ * an iPad on its side, a 27-inch monitor and a super-wide monitor.
+ */
 export const SIZES: readonly (readonly [number, number])[] = [
   [390, 844],
   [768, 1024],
+  [1024, 768],
   [1366, 768],
   [1440, 900],
   [1920, 1080],
+  [2560, 1440],
+  [5120, 1440],
 ];

@@ -112,7 +112,13 @@ def source(url: str) -> tuple[UUID, UUID, UUID, RecordLeaseNotice]:
 UNIT_SETUP_COLUMNS = (
     "ARRAY['floor_item_id','size_square_metres','bedrooms','bathrooms',"
     "'view_item_id','kitchen_item_id','notes',"
-    "'default_monthly_rent_usd_cents','for_rent']"
+    "'default_monthly_rent_usd_cents','for_rent',"
+    # DL-250 (migration 433): every Unit goes into building 1.
+    "'building_id',"
+    # DL-253 (migration 437): every Unit is a room, with no parking places.
+    "'unit_kind','parking_capacity','kept_for_short_stay_guests',"
+    # DL-253 (migration 438): no Unit uses a type price yet.
+    "'rent_from_type']"
 )
 
 
@@ -122,7 +128,9 @@ def business_snapshot(url: str, lease: UUID) -> list[tuple[object, ...]]:
     # adds the Unit setup columns the same way (the Floor item is linked from the Floor text).
     with psycopg.connect(url) as connection:
         return connection.execute(
-            f"SELECT to_jsonb(l),to_jsonb(u)-{UNIT_SETUP_COLUMNS},to_jsonb(o),to_jsonb(i)-ARRAY["
+            # DL-254: the parking columns of leases (migrations 441, 442) come in on upgrade.
+            "SELECT to_jsonb(l)-ARRAY['on_parking_space','month_to_month'],"
+            f"to_jsonb(u)-{UNIT_SETUP_COLUMNS},to_jsonb(o),to_jsonb(i)-ARRAY["
             "'due_date_override_reason','due_date_set_by','due_date_set_at','draft_reference',"
             "'invoice_type','missed_on_invoice_line_id','late_payment_decision_id'],"
             "to_jsonb(il) "

@@ -213,7 +213,7 @@ const TEXT = {
     "Invoice {0} now charges {1}, for the days used.",
     "វិក្កយបត្រ {0} ឥឡូវគិត {1} សម្រាប់ថ្ងៃដែលបានប្រើ។",
   ],
-  hbr_done_void: ["Invoice {0} is now Void.", "វិក្កយបត្រ {0} ឥឡូវទុកជាមោឃៈ។"],
+  hbr_done_void: ["Invoice {0} is now Void.", "វិក្កយបត្រ {0} ឥឡូវមោឃៈ។"],
   hbr_kept: [
     "Invoice {0} charges {1}: only the days used.",
     "វិក្កយបត្រ {0} គិត {1}៖ តែថ្ងៃដែលបានប្រើប៉ុណ្ណោះ។",
@@ -230,6 +230,11 @@ const TEXT = {
   cond_UNDER_MAINTENANCE: ["Under maintenance", "កំពុងជួសជុល"],
   cond_OUT_OF_SERVICE: ["Out of service", "ឈប់ប្រើ"],
   st3_t: ["Final meter readings", "អំណាននាឡិកាស្ទង់ចុងក្រោយ"],
+  // DL-247 (full test 17/11/2026): same day, no Utility charge.
+  st3_same_day: [
+    "Moved in and handed back on {0}: there is no day of electricity or water to bill, so no final readings and no final Utility Invoice are needed.",
+    "បានចូលស្នាក់នៅ និងប្រគល់បន្ទប់វិញនៅ {0}៖ គ្មានថ្ងៃប្រើអគ្គិសនី ឬទឹកដែលត្រូវគិតប្រាក់ទេ ដូច្នេះមិនចាំបាច់អំណានចុងក្រោយ ឬវិក្កយបត្រទឹកភ្លើងចុងក្រោយទេ។",
+  ],
   st3_todo: [
     "Read both meters on the hand-back day. The app issues the final Utility Invoice at once (off-cycle).",
     "អាននាឡិកាស្ទង់ទាំងពីរនៅថ្ងៃប្រគល់។ កម្មវិធីចេញវិក្កយបត្រទឹកភ្លើងចុងក្រោយភ្លាម។",
@@ -529,7 +534,7 @@ const TEXT = {
     "Saved, but a charge got no new Draft, or its Draft bills an amount recorded before. Check the Drafts on the Invoices page.",
     "បានរក្សាទុក ប៉ុន្តែថ្លៃមួយមិនបានវិក្កយបត្រព្រាងថ្មី ឬវិក្កយបត្រព្រាងគិតចំនួនដែលកត់ត្រាពីមុន។ ពិនិត្យវិក្កយបត្រព្រាងនៅទំព័រវិក្កយបត្រ។",
   ],
-  st4_void: ["Void", "ទុកជាមោឃៈ"],
+  st4_void: ["Void", "មោឃៈ"],
   st4_two: [
     "More than one inspection is in force for this move-out; the newest is shown. Check the History and the Invoices page.",
     "មានការត្រួតពិនិត្យច្រើនជាងមួយសម្រាប់ការចាកចេញនេះ; បង្ហាញថ្មីបំផុត។ សូមពិនិត្យប្រវត្តិ និងទំព័រវិក្កយបត្រ។",

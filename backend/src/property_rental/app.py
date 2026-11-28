@@ -25,6 +25,36 @@ from property_rental.access_admin_api import (
     create_access_admin_router,
 )
 from property_rental.access_admin_flow import PostgresAccessAdministrationFlow
+from property_rental.accountant_ai_api import (
+    BillFlow,
+    PostgresBillFlow,
+    UnavailableBillFlow,
+    create_bill_router,
+)
+from property_rental.accountant_ai_books_api import (
+    BooksCheckFlow,
+    PostgresBooksCheckFlow,
+    UnavailableBooksCheckFlow,
+    create_books_check_router,
+)
+from property_rental.accountant_ai_month_note_api import (
+    MonthNoteFlow,
+    PostgresMonthNoteFlow,
+    UnavailableMonthNoteFlow,
+    create_month_note_router,
+)
+from property_rental.accountant_ai_settings_api import (
+    AccountantAiFlow,
+    PostgresAccountantAiFlow,
+    UnavailableAccountantAiFlow,
+    create_accountant_ai_settings_router,
+)
+from property_rental.ai_manager_api import (
+    AiManagerFlow,
+    PostgresAiManagerFlow,
+    UnavailableAiManagerFlow,
+    create_ai_manager_router,
+)
 from property_rental.allocation_receipt_api import (
     AllocationReceiptFlow,
     PostgresAllocationReceiptFlow,
@@ -58,6 +88,12 @@ from property_rental.billing_run_api import (
     create_billing_run_router,
 )
 from property_rental.browser_security import signed_in_browser_request
+from property_rental.buildings_api import (
+    BuildingFlow,
+    PostgresBuildingFlow,
+    UnavailableBuildingFlow,
+    create_buildings_router,
+)
 from property_rental.business_rules_api import (
     BusinessRuleFlow,
     PostgresBusinessRuleFlow,
@@ -137,6 +173,12 @@ from property_rental.financial_reference_api import (
     FinancialReferenceFlow,
     create_financial_reference_router,
 )
+from property_rental.front_desk_ai_api import (
+    FrontDeskFlow,
+    PostgresFrontDeskFlow,
+    UnavailableFrontDeskFlow,
+    create_front_desk_ai_router,
+)
 from property_rental.hr_api import (
     HrFlow,
     PostgresHrFlow,
@@ -162,6 +204,12 @@ from property_rental.invoice_api import (
     create_move_out_billing_router,
     invoice_idempotency_key_reused_response,
     invoice_line_fully_paid_response,
+)
+from property_rental.invoice_qr_api import (
+    InvoiceQrFlow,
+    PostgresInvoiceQrFlow,
+    UnavailableInvoiceQrFlow,
+    create_invoice_qr_router,
 )
 from property_rental.joint_inspections_api import (
     JointInspectionFlow,
@@ -200,6 +248,12 @@ from property_rental.lease_notice_api import (
     create_lease_notice_router,
 )
 from property_rental.lease_notices import PostgresLeaseNoticeService
+from property_rental.lease_parking_api import (
+    LeaseParkingFlow,
+    PostgresLeaseParkingFlow,
+    UnavailableLeaseParkingFlow,
+    create_lease_parking_router,
+)
 from property_rental.lease_signing_api import (
     LeaseSigningFlow,
     PostgresLeaseSigningFlow,
@@ -282,6 +336,12 @@ from property_rental.move_out_api import (
 )
 from property_rental.move_out_inspection import PostgresMoveOutInspectionService
 from property_rental.operations_status_api import create_operations_status_router
+from property_rental.parking_api import (
+    ParkingFlow,
+    PostgresParkingFlow,
+    UnavailableParkingFlow,
+    create_parking_router,
+)
 from property_rental.payment_allocation import AllocationIdempotencyKeyReused
 from property_rental.payment_api import (
     PaymentFlow,
@@ -385,6 +445,12 @@ from property_rental.telegram_api import (
     UnavailableTelegramPageFlow,
     create_telegram_router,
 )
+from property_rental.tenant_helper_api import (
+    PostgresTenantHelperFlow,
+    TenantHelperFlow,
+    UnavailableTenantHelperFlow,
+    create_tenant_helper_router,
+)
 from property_rental.unit_api import (
     PostgresUnitResourceFlow,
     UnavailableUnitResourceFlow,
@@ -411,6 +477,12 @@ from property_rental.utility_lease_api import (
     UnavailableUtilityLeaseFlow,
     UtilityLeaseFlow,
     create_utility_lease_router,
+)
+from property_rental.vehicles_api import (
+    PostgresVehicleFlow,
+    UnavailableVehicleFlow,
+    VehicleFlow,
+    create_vehicle_router,
 )
 
 REQUEST_ID_HEADER: Final = "X-Request-ID"
@@ -634,8 +706,20 @@ def create_app(
     access_administration_flow: AccessAdministrationFlow | None = None,
     audit_query_flow: AuditEventQueryFlow | None = None,
     property_resource_flow: PropertyResourceFlow | None = None,
+    invoice_qr_flow: InvoiceQrFlow | None = None,
     unit_resource_flow: UnitResourceFlow | None = None,
     unit_inventory_flow: UnitInventoryFlow | None = None,
+    building_flow: BuildingFlow | None = None,
+    ai_manager_flow: AiManagerFlow | None = None,
+    tenant_helper_flow: TenantHelperFlow | None = None,
+    front_desk_flow: FrontDeskFlow | None = None,
+    bill_flow: BillFlow | None = None,
+    books_check_flow: BooksCheckFlow | None = None,
+    month_note_flow: MonthNoteFlow | None = None,
+    accountant_ai_flow: AccountantAiFlow | None = None,
+    parking_flow: ParkingFlow | None = None,
+    vehicle_flow: VehicleFlow | None = None,
+    lease_parking_flow: LeaseParkingFlow | None = None,
     customer_resource_flow: CustomerResourceFlow | None = None,
     configuration_flow: ConfigurationFlow | None = None,
     business_rule_flow: BusinessRuleFlow | None = None,
@@ -1250,7 +1334,12 @@ def create_app(
             actor_resolver,
             access_administration_flow
             or (
-                PostgresAccessAdministrationFlow(resolved_settings.database_url.get_secret_value())
+                PostgresAccessAdministrationFlow(
+                    resolved_settings.database_url.get_secret_value(),
+                    every_account_needs_sign_in_code=(
+                        resolved_settings.every_account_needs_sign_in_code
+                    ),
+                )
                 if resolved_settings.database_url is not None
                 else UnavailableAccessAdministrationFlow()
             ),
@@ -1276,6 +1365,18 @@ def create_app(
                 PostgresPropertyResourceFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailablePropertyResourceFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_invoice_qr_router(
+            actor_resolver,
+            invoice_qr_flow
+            or (
+                PostgresInvoiceQrFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableInvoiceQrFlow()
             ),
             resolved_settings,
         )
@@ -1449,6 +1550,54 @@ def create_app(
         )
     )
     include_signed_in(
+        create_bill_router(
+            actor_resolver,
+            bill_flow
+            or (
+                PostgresBillFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableBillFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_books_check_router(
+            actor_resolver,
+            books_check_flow
+            or (
+                PostgresBooksCheckFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableBooksCheckFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_month_note_router(
+            actor_resolver,
+            month_note_flow
+            or (
+                PostgresMonthNoteFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableMonthNoteFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_accountant_ai_settings_router(
+            actor_resolver,
+            accountant_ai_flow
+            or (
+                PostgresAccountantAiFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAccountantAiFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
         create_ledger_close_router(
             actor_resolver,
             ledger_close_flow
@@ -1568,6 +1717,90 @@ def create_app(
                 PostgresUnitResourceFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableUnitResourceFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_ai_manager_router(
+            actor_resolver,
+            ai_manager_flow
+            or (
+                PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAiManagerFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_front_desk_ai_router(
+            actor_resolver,
+            front_desk_flow
+            or (
+                PostgresFrontDeskFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableFrontDeskFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_tenant_helper_router(
+            actor_resolver,
+            tenant_helper_flow
+            or (
+                PostgresTenantHelperFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableTenantHelperFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_buildings_router(
+            actor_resolver,
+            building_flow
+            or (
+                PostgresBuildingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableBuildingFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_parking_router(
+            actor_resolver,
+            parking_flow
+            or (
+                PostgresParkingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableParkingFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_vehicle_router(
+            actor_resolver,
+            vehicle_flow
+            or (
+                PostgresVehicleFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableVehicleFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    include_signed_in(
+        create_lease_parking_router(
+            actor_resolver,
+            lease_parking_flow
+            or (
+                PostgresLeaseParkingFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableLeaseParkingFlow()
             ),
             resolved_settings,
         )

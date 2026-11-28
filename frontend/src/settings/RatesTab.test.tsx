@@ -17,7 +17,15 @@ import {
   type ServiceRate,
   type UtilityRate,
 } from "../configurationClient";
-import { type RatesApi, RatesTab, serviceNow, utilityRows } from "./RatesTab";
+import {
+  nextMonthDay,
+  type RatesApi,
+  RatesTab,
+  serviceNow,
+  utilityRows,
+} from "./RatesTab";
+import { sst } from "./text";
+import { dayText } from "../shell/format";
 import {
   type ServiceSettings,
   ServiceSettingsError,
@@ -476,7 +484,7 @@ describe("Settings: Rates and services", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       within(dialog).getByText(
-        "Enter the first day of a month after today, like 01/12/2026.",
+        "Enter the first day of a month after today, like 01/11/2026.",
       ),
     ).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText(/^Starts on/), {
@@ -955,5 +963,17 @@ describe("Settings: Rates and services", () => {
     });
     expect(within(khmer).getByText("សំរាម")).toBeTruthy();
     expect(screen.getByText("ប្រមូលសំរាម")).toBeTruthy();
+  });
+});
+
+describe("Rates examples", () => {
+  it("TEST-FE-2498 (browser test 25/11/2026) the example dates in the rate messages are the next ones after today, never a day already past", () => {
+    const today = "2026-11-25";
+    expect(sst("en", "se_e_read", dayText(nextMonthDay(today, 24)))).toBe(
+      "Enter a 24th after today, like 24/12/2026.",
+    );
+    expect(sst("en", "se_e_first", dayText(nextMonthDay(today, 1)))).toBe(
+      "Enter the first day of a month after today, like 01/12/2026.",
+    );
   });
 });

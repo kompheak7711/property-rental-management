@@ -1430,6 +1430,249 @@ table.ui-table a.ui-no {
   white-space: nowrap;
 }
 
+/* DL-270: the business's own ABA QR code in Settings, beside who uploaded it and when. */
+.ui-invoice-qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ui-invoice-qr img {
+  object-fit: contain;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ui-invoice-qr .ui-sub2 {
+  display: block;
+}
+
+.ui-invoice-qr figure {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ui-invoice-qr figure img {
+  width: auto;
+}
+
+/* Front desk AI step 6 (DL-280): the photos of one Unit type, each with Remove under it. */
+.ui-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-photos li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.ui-photos img {
+  width: 160px;
+  max-width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2, #f4f4f5);
+}
+
+/* Accountant AI (DL-281): the bill on the Expense forms and the approver's view of it. */
+.bill-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bill-field legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bill-field legend .req {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.bill-field p,
+.bill-view p {
+  margin: 0;
+}
+
+.bill-actions {
+  flex-wrap: wrap;
+}
+
+.bill-ai {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.bill-repeat ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.bill-view {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bill-view h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bill-ai-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Accountant AI (DL-282): the Books check page, its 3 groups and the "Checked, it is fine" note. */
+.bkc-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.bkc-lines,
+.bkc-done {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bkc-line {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.bkc-line.err {
+  border-left-color: var(--err);
+}
+
+.bkc-line.warn {
+  border-left-color: var(--warn);
+}
+
+.bkc-line.info {
+  border-left-color: var(--info);
+}
+
+.bkc-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.bkc-ai {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.bkc-why {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.bkc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bkc-check {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.bkc-check label {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bkc-done li {
+  overflow-wrap: anywhere;
+}
+
+/* Accountant AI step 5 (DL-283): the Month note under a month's Profit and loss. */
+.mn-card {
+  display: grid;
+  gap: 10px;
+}
+
+.mn-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.88rem;
+}
+
+.mn-state {
+  margin: 0;
+}
+
+.mn-words {
+  display: grid;
+  gap: 10px;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.mn-words p,
+.mn-words ul {
+  margin: 0;
+}
+
+.mn-words ul {
+  padding-left: 20px;
+}
+
+.mn-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: 0.86rem;
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;
@@ -3657,6 +3900,18 @@ html[lang="km"] .ui-pagehead-title {
   font-size: 0.9rem;
 }
 
+/* Owner 23/11/2026 (phone button fixes, item 1): a button and its "Manager only" note are one
+   unit in a wrapping row, so the note always stays with its own button (the same 10 px gap as
+   the row). Where the row has room it looks as before; when the line is too short for both, the
+   note goes under its own button. */
+.ui-withnote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  max-width: 100%;
+}
+
 @media (max-width: 639px) {
   .ui-pagehead-title {
     font-size: 1.45rem;
@@ -4450,8 +4705,10 @@ ul.ui-unitinv li b {
   }
 }
 
-/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width;
-   on a phone each one fills the width, one under the other. */
+/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width.
+   Owner 23/11/2026 (phone button fixes, item 4): on a phone they share one row, half the width
+   each (this replaces "one under the other", for Home only); a caption that does not fit wraps to
+   two lines, and both buttons keep the same height. */
 .ui-pagehead-actions:has(> .ui-homeact) {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -4465,7 +4722,22 @@ ul.ui-unitinv li b {
 @media (max-width: 639px) {
   .ui-pagehead-row:has(.ui-homeact) > .ui-pagehead-actions {
     width: 100%;
-    grid-auto-flow: row;
+    align-items: stretch;
+  }
+  /* Owner 23/11/2026 (on the after pictures): icon and caption sit at the top of the button,
+     not in the middle, so a one-line caption lines up with the first line of a two-line one. */
+  .ui-pagehead-actions > .ui-homeact {
+    align-items: flex-start;
+    padding: 10px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* The icon is centred on the caption's first line (owner 23/11/2026: aligned with the text,
+     not above it). 1lh is one line of the caption in either language. */
+  .ui-pagehead-actions > .ui-homeact > .shell-icon {
+    margin-top: 2px;
+    margin-top: calc((1lh - 20px) / 2);
   }
 }
 
@@ -4510,14 +4782,32 @@ ul.ui-unitinv li b {
   .shell-page:is([data-page="settings"], [data-page="access"])
     .ui-subtabs
     > :is(a, [role="tab"]) {
+    /* Rule 17 (owner 23/11/2026): a caption starts at the top of its tab, not in the middle,
+       so a one-line caption lines up with the first line of a two-line one. */
+    align-items: flex-start;
     justify-content: center;
     min-width: 0;
-    padding: 6px 10px;
+    padding: 10px;
     border: 1px solid var(--btn-edge);
     border-radius: 8px;
     background: var(--btn-bg);
     text-align: center;
     white-space: normal;
+  }
+
+  /* The icon is centred on the caption's first line (rule 17). 1lh is one line of the caption. */
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon {
+    margin-top: calc((1lh - 20px) / 2);
+  }
+
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon.small {
+    margin-top: calc((1lh - 16px) / 2);
   }
 
   .shell-page:is([data-page="settings"], [data-page="access"])
@@ -4901,4 +5191,39 @@ table.ui-table.ui-prodlist td.ui-lowstock {
     padding-right: 8px;
     padding-left: 8px;
   }
+}
+
+/* Owner 23/11/2026 (phone button fixes): what shows only on a phone (under 640 px), and what
+   shows only above it. The Invoice "More" menu and the Ledger "Report" list use them. */
+@media (min-width: 640px) {
+  .ui-phoneonly {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .ui-nophone {
+    display: none;
+  }
+}
+
+/* Owner 23/11/2026 (phone button fixes, item 5): in a row menu, a button and its "Manager only"
+   note share one line; a red (danger) button keeps its red edge. */
+.ui-rowmenu-list {
+  max-width: calc(100vw - 16px);
+}
+.ui-rowmenu-list > .ui-withnote {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-only {
+  padding-inline-end: 10px;
+  white-space: nowrap;
+}
+.ui-rowmenu-list .ui-btn.danger {
+  border-color: var(--err);
 }

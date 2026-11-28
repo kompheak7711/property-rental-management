@@ -11,6 +11,7 @@ export type PageId =
   | "utilities"
   | "approvals"
   | "units"
+  | "parking"
   | "inspections"
   | "problems"
   | "products"
@@ -25,6 +26,10 @@ export type PageId =
   | "moveout"
   | "reports"
   | "history"
+  | "aihistory"
+  | "helperhistory"
+  | "deskhistory"
+  | "accountanthistory"
   | "settings"
   | "access"
   | "exreqs"
@@ -38,6 +43,7 @@ export type PageId =
   | "fassets"
   | "bankcash"
   | "lclose"
+  | "bookscheck"
   | "employees"
   | "loans"
   | "payroll"
@@ -57,6 +63,7 @@ export type IconName =
   | "meter"
   | "check"
   | "units"
+  | "car"
   | "box"
   | "wrench"
   | "customers"
@@ -147,6 +154,8 @@ export const MENU: readonly MenuGroup[] = [
     // UI v81 round 2 (owner 07/11/2026): the design's order, Inspections after Units.
     items: [
       { page: "units", icon: "units" },
+      // DL-253 (parking step 2): parking spaces, after Units.
+      { page: "parking", icon: "car" },
       { page: "inspections", icon: "clip" },
       // V1.1 part 7 (DL-124): one list for Unit and Building problems.
       { page: "problems", icon: "wrench" },
@@ -180,6 +189,7 @@ export const MENU: readonly MenuGroup[] = [
           "fassets",
           "bankcash",
           "lclose",
+          "bookscheck",
         ],
         // Owner 16/11/2026 (picked on the card): 11 tabs become 5 groups. Khmer group names are
         // new and need the native check.
@@ -207,12 +217,21 @@ export const MENU: readonly MenuGroup[] = [
           {
             id: "close",
             label: ["Month-end close", "ការបិទចុងខែ"],
-            pages: ["lclose"],
+            // Accountant AI step 4 (DL-282): the Books check sits with the month close.
+            pages: ["lclose", "bookscheck"],
           },
         ],
       },
       { page: "reports", icon: "reports" },
       { page: "history", icon: "history" },
+      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
+      { page: "aihistory", icon: "send" },
+      // Tenant helper step 6 (DL-274, mock-up phase 4): Owner and Manager, read only.
+      { page: "helperhistory", icon: "send" },
+      // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
+      { page: "deskhistory", icon: "send" },
+      // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
+      { page: "accountanthistory", icon: "send" },
       // HRIS phase 6 (mock-up v69, round 23): the Employees, Loans, Payroll and Attendance tabs.
       // UI v81 round 2 (owner 07/11/2026): the menu item is "Staff"; the Khmer word is new and
       // needs the native check.
@@ -255,6 +274,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   utilities: ["Utilities", "ទឹកភ្លើង"],
   approvals: ["Approvals", "ការអនុម័ត"],
   units: ["Units", "បន្ទប់"],
+  // DL-253; Khmer new, needs the native check.
+  parking: ["Parking", "ចំណត"],
   // UI v81 round 2 (design v81 menu); the Khmer word is new and needs the native check.
   inspections: ["Inspections", "ការត្រួតពិនិត្យ"],
   problems: ["Problem reports", "របាយការណ៍បញ្ហា"],
@@ -274,6 +295,14 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   moveout: ["Move-outs", "ការចាកចេញ"],
   reports: ["Reports", "របាយការណ៍"],
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
+  // new (AI Manager step 3, DL-263)
+  aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
+  // new (Tenant helper step 6, DL-274)
+  helperhistory: ["Tenant helper history", "ប្រវត្តិជំនួយការ AI អ្នកជួល"],
+  // new (Front desk AI step 6, DL-280)
+  deskhistory: ["Front desk AI history", "ប្រវត្តិផ្នែកទទួលភ្ញៀវ AI"],
+  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
+  accountanthistory: ["Accountant AI history", "ប្រវត្តិ AI គណនេយ្យករ"],
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
@@ -284,10 +313,13 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   needscheck: ["Needs check", "ត្រូវពិនិត្យ"],
   chart: ["Chart of accounts", "តារាងគណនី"],
   statements: ["Financial statements", "របាយការណ៍ហិរញ្ញវត្ថុ"],
-  budget: ["Budget", "ថវិកា"],
+  // Owner 23/11/2026: Khmer "គម្រោងថវិកា" (budget plan).
+  budget: ["Budget", "គម្រោងថវិកា"],
   fassets: ["Fixed assets", "ទ្រព្យសកម្មរយៈពេលវែង"],
   bankcash: ["Bank and cash", "ធនាគារ និងសាច់ប្រាក់"],
   lclose: ["Month-end close", "ការបិទចុងខែ"],
+  // new (Accountant AI step 4, DL-282); Khmer needs the native check.
+  bookscheck: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
   employees: ["Employees", "បុគ្គលិក"],
   loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
   payroll: ["Payroll", "បញ្ជីប្រាក់ខែ"],
@@ -325,6 +357,8 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   utilities: ["utility.read"],
   approvals: ["financial.approve"],
   units: ["units.read"],
+  // DL-253: the parking spaces read with units.read.
+  parking: ["units.read"],
   // UI v81 round 2: Inspections belong to the Units (Joint Inspections at move-in and move-out,
   // Unit Checks during a Lease), so whoever reads Units sees the page.
   inspections: ["units.read"],
@@ -347,8 +381,25 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   // Unit occupancy also needs leases.read).
   reports: ["reports.read", "utility.read", "leases.read", "audit.view"],
   history: ["audit.view"],
-  // V1-058 R7b: System health is a Settings tab for operations.status.read too.
-  settings: ["settings.manage", "operations.status.read"],
+  // AI Manager step 3 (DL-263): the Owner only.
+  aihistory: ["ai_manager.manage"],
+  // Tenant helper step 6 (DL-274): the Owner and the Manager.
+  helperhistory: ["tenant_helper.history"],
+  // Front desk AI step 6 (DL-280): the Owner and the Manager.
+  deskhistory: ["front_desk_ai.history"],
+  // Accountant AI step 6 (DL-281): the Owner only.
+  accountanthistory: ["accountant_ai.manage"],
+  // V1-058 R7b: System health is a Settings tab for operations.status.read too. AI Manager
+  // step 3: the AI Manager tab for the Owner; Tenant helper, Front desk AI and Accountant AI step 6:
+  // their tabs for the Owner.
+  settings: [
+    "settings.manage",
+    "operations.status.read",
+    "ai_manager.manage",
+    "tenant_helper.manage",
+    "front_desk_ai.manage",
+    "accountant_ai.manage",
+  ],
   access: ["identity.manage_access"],
   // General Ledger (owner plan 03/11/2026, rights table L1): Owner and Manager read the ledger.
   exreqs: ["expenses.request"],
@@ -362,6 +413,9 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   fassets: ["ledger.read"],
   bankcash: ["ledger.read"],
   lclose: ["ledger.read"],
+  // Accountant AI (DL-282): the "Books check" right, in the Owner's bundle; the Owner gives it to
+  // the accountant.
+  bookscheck: ["accountant_ai.books_check"],
   // HRIS phase 6 (rights table, DB plan 03/11/2026): each tab needs its read right.
   employees: ["hr.employees.read"],
   loans: ["hr.salaries.read"],
@@ -572,6 +626,12 @@ const PAGE_SUB_TABS: Partial<Record<PageId, readonly PageSubTab[]>> = {
   ],
 };
 
+/**
+ * Browser test 25/11/2026, bug 3: Settings keeps its tab in the path ("#/settings/rates"), not
+ * after "?tab=", so its menu sub-items link there; "?tab=" is its tabs' own inner switch.
+ */
+const SUB_TABS_IN_PATH: ReadonlySet<PageId> = new Set<PageId>(["settings"]);
+
 /** One sub-item of a menu item: a page tab or an in-page sub-tab. */
 export interface SubItem {
   key: string;
@@ -585,7 +645,8 @@ export interface SubItem {
  * The sub-items of a menu item the person may see: its page tabs (Leases → Leases, Notices,
  * Move-outs) or its in-page sub-tabs (Users and access → Users, Roles, …).
  * Fewer than two means the item has no "⌄". `tab` is the sub-tab in the address, null for the
- * page's first one.
+ * page's first one. `detail` is the address's part after the page ("rates" in
+ * "#/settings/rates"), which is the tab of a page that keeps it in the path.
  */
 export function subItemsOf(
   item: MenuItem,
@@ -593,6 +654,7 @@ export function subItemsOf(
   tab: string | null,
   capabilities: ReadonlySet<string> | null,
   language: Language,
+  detail: string | null = null,
 ): SubItem[] {
   const groups = allowedGroupsOf(item, capabilities, language);
   const first = groups[0];
@@ -621,11 +683,15 @@ export function subItemsOf(
   );
   if (subTabs.length < 2) return [];
   const here = item.page === page;
+  const inPath = SUB_TABS_IN_PATH.has(item.page);
+  const open = inPath ? detail : tab;
   return subTabs.map((subTab, index) => ({
     key: subTab.id,
-    href: `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
+    href: inPath
+      ? hashForPage(item.page, subTab.id)
+      : `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
     label: subTab.label[language === "en" ? 0 : 1],
-    current: here && (tab === null ? index === 0 : tab === subTab.id),
+    current: here && (open === null ? index === 0 : open === subTab.id),
   }));
 }
 

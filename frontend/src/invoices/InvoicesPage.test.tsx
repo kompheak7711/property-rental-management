@@ -414,7 +414,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(sheet.querySelector(".due .n")?.textContent).toBe("$450.00");
     expect(
       within(sheet).getByRole("img", {
-        name: "ABA KHQR code for CHETANA APARTMENT",
+        name: "ABA KHQR code",
       }),
     ).toBeTruthy();
     expect(
@@ -655,7 +655,7 @@ describe("Invoices page (V1-058 R5)", () => {
     cleanup();
 
     sheet = await sheetOf("inv-v1");
-    expect(within(sheet).getByText("VOID · ទុកជាមោឃៈ")).toBeTruthy();
+    expect(within(sheet).getByText("VOID · មោឃៈ")).toBeTruthy();
     expect(sheet.querySelector(".due .n")?.textContent).toBe("$0.00");
     expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
   });
@@ -1384,17 +1384,52 @@ describe("Invoices page (V1-058 R5)", () => {
     );
     const actions = box(head.querySelector(".ui-pagehead-actions"));
     const parts = [...actions.children].map((part) => part.textContent);
+    // Owner 23/11/2026 (phone button fixes): each button and its "Manager only" are one unit
+    // that wraps together; on a phone Print, Adjust and Void sit in the "More" menu (CSS shows
+    // the menu under 640 px and the buttons above).
     expect(parts).toEqual([
       "Receive payment",
       "Print Invoice",
-      "Adjust",
-      "Manager only",
-      "Void",
-      "Manager only",
+      "AdjustManager only",
+      "VoidManager only",
+      "More",
+    ]);
+    const units = [...actions.querySelectorAll(".ui-withnote")];
+    expect(
+      units.map((unit) => [...unit.children].map((c) => c.textContent)),
+    ).toEqual([
+      ["Adjust", "Manager only"],
+      ["Void", "Manager only"],
     ]);
     // "Manager only" is text beside the button, never inside it.
     expect(screen.getByRole("button", { name: "Adjust" }).textContent).toBe(
       "Adjust",
+    );
+    // Void is red, like every destructive button.
+    expect(screen.getByRole("button", { name: "Void" })).toHaveClass("danger");
+    expect(screen.getByRole("button", { name: "Print Invoice" })).toHaveClass(
+      "ui-nophone",
+    );
+    // The phone's menu: the word "More", then Print, Adjust and Void with their notes.
+    const menu = actions.querySelector<HTMLDetailsElement>(
+      ".ui-phoneonly details",
+    );
+    if (menu === null) throw new Error("no More menu");
+    const summary = box(menu.querySelector("summary"));
+    expect(summary.textContent).toBe("More");
+    expect(summary.querySelector("svg")).not.toBeNull();
+    menu.open = true;
+    fireEvent(menu, new Event("toggle"));
+    const list = await waitFor(() =>
+      box(menu.querySelector(".ui-rowmenu-list")),
+    );
+    expect([...list.children].map((part) => part.textContent)).toEqual([
+      "Print Invoice",
+      "AdjustManager only",
+      "VoidManager only",
+    ]);
+    expect(within(list).getByRole("button", { name: "Void" })).toHaveClass(
+      "danger",
     );
   });
 

@@ -10,6 +10,11 @@
    with ABA's approval code as its reference; any other answer is saved as NEEDS_CHECK for the
    staff. The QR's transaction id makes the Payment's key, so a payment is never saved twice.
 
+3. ``general_invoice_document`` (DL-270, owner 23 Nov 2026): when the business's own ABA QR
+   code is saved in Settings, every Invoice PDF carries that QR instead and no PayWay QR is made
+   (the owner chose the general QR, which has no end date). Its payments are recorded by the
+   staff in Receive payment; QRs made before stay checked by ``check_payments``.
+
 Late-payment charges are not in the QR (answer 2). Every Invoice the Tenant bot sends gets one
 (answer 5). The office jobs run this; ABA's message to the relay only says "look at this one":
 the money is always taken from ABA's own answer to our check.
@@ -32,7 +37,8 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from property_rental import payway
-from property_rental.invoice_pdf import InvoiceQr, amount_to_pay, invoice_pdf
+from property_rental.invoice_pdf import GeneralQr, InvoiceQr, amount_to_pay, invoice_pdf
+from property_rental.invoice_qr_picture import qr_only
 
 DAYS_AFTER_DUE: Final = 5  # owner answer 3
 LATE_SEND_DAYS: Final = 3  # an Invoice sent after that still gets a QR for 3 days
@@ -58,6 +64,14 @@ class AbaStore(Protocol):
     def to_check(self) -> list[dict[str, Any]]: ...
 
     def payment_method_id(self, code: str | None) -> UUID | None: ...
+
+
+class GeneralQrStore(Protocol):
+    """DL-270: what the Invoice PDF with the business's own QR needs from the database."""
+
+    def invoice_for_outbox(self, outbox_id: str) -> dict[str, Any] | None: ...
+
+    def invoice_qr_picture(self) -> bytes | None: ...
 
 
 class PostgresAbaStore:
@@ -118,6 +132,11 @@ class PostgresAbaStore:
     def to_check(self) -> list[dict[str, Any]]:
         result = self._one("SELECT app.aba_qr_to_check(%s, %s)", self._property, self._actor)
         return result if isinstance(result, list) else []
+
+    def invoice_qr_picture(self) -> bytes | None:
+        """DL-270: the business's own ABA QR code saved in Settings (PNG), or None."""
+        result = self._one("SELECT app.invoice_qr_picture(%s)", self._property)
+        return bytes(result) if result is not None else None
 
     def payment_method_id(self, code: str | None) -> UUID | None:
         """The method marked for ABA QR in Settings (DL-227), else the one with ``code``."""
@@ -229,8 +248,34 @@ def invoice_document(
         customer_phone=info.get("customer_phone"),
         unit=info.get("unit"),
         qr=InvoiceQr(qr_png(qr_string), to_pay, expires.astimezone(zone).date()),
+        building=info.get("building"),
     )
     return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", tran_id)
+
+
+def general_invoice_document(
+    outbox_id: str, *, store: GeneralQrStore, picture: bytes
+) -> InvoiceDocument | None:
+    """DL-270 (owner 23 Nov 2026): the PDF for an Invoice message with the business's own ABA QR
+    code from Settings (``picture``, a PNG; only the QR code cut out of it is printed, DL-271),
+    or None when the message is not about an Invoice to
+    pay. No PayWay QR is made: the tenant enters the amount and the Invoice number, and the staff
+    record the payment in Receive payment."""
+    info = store.invoice_for_outbox(outbox_id)
+    if info is None:
+        return None
+    invoice = info["invoice"]
+    if amount_to_pay(invoice) <= 0:
+        return None
+    pdf = invoice_pdf(
+        invoice,
+        customer_name=info.get("customer_name"),
+        customer_phone=info.get("customer_phone"),
+        unit=info.get("unit"),
+        qr=GeneralQr(qr_only(picture)),
+        building=info.get("building"),
+    )
+    return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", "")
 
 
 # Records a Payment from ABA: (customer, lease, invoice, cents, paid at, tran_id, approval code)

@@ -524,9 +524,12 @@ export function RatesTab({
       >
         {showUtility && (
           <>
-            <section aria-labelledby="rates-utility" className="ui-card pad0">
+            <section
+              aria-labelledby="rates-utility-head"
+              className="ui-card pad0"
+            >
               <header className="ui-chead pad">
-                <h2 id="rates-utility">{sst(language, "se_util")}</h2>
+                <h2 id="rates-utility-head">{sst(language, "se_util")}</h2>
                 {capabilities.manage_utility_rates && (
                   <button
                     className="ui-btn"
@@ -1079,7 +1082,11 @@ function UtilityDialog({
       found["ur-rate"] = sst(language, "e_util_rate");
     }
     if (!isDay(day) || Number(day.slice(8)) !== READING_DAY || day <= today) {
-      found["ur-day"] = sst(language, "se_e_read");
+      found["ur-day"] = sst(
+        language,
+        "se_e_read",
+        dayText(nextMonthDay(today, READING_DAY)),
+      );
     } else if (
       existing.some(
         (other) => other.utility_type === kind && other.effective_date === day,
@@ -1253,7 +1260,11 @@ function ServiceRateDialog({
       : 0;
     if (cents <= 0) found["sr-amt"] = sst(language, "err_amount");
     if (!(isDay(day) && day.endsWith("-01")) || day <= today) {
-      found["sr-day"] = sst(language, "se_e_first");
+      found["sr-day"] = sst(
+        language,
+        "se_e_first",
+        dayText(nextMonthDay(today, 1)),
+      );
     } else if (existing.some((rate) => rate.effective_date === day)) {
       found["sr-day"] = sst(language, "se_e_same");
     }

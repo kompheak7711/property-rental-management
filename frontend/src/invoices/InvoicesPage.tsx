@@ -5,6 +5,7 @@
 // The billing runs and the Due Date settings stay in the earlier forms that App shows under this
 // page until Settings and Home take them over.
 
+import type { InvoiceQrApi } from "../invoiceQrClient";
 import "../shell/screens.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +24,12 @@ import type { Language } from "../signInText";
 import { CreateInvoice } from "./CreateInvoice";
 import { InvoiceDetail } from "./InvoiceDetail";
 import { InvoicesList } from "./InvoicesList";
-import { type InvoicesData, loadInvoicesData } from "./invoicesData";
+import { useBuildingChoice } from "../shell/buildingChoice";
+import {
+  type InvoicesData,
+  loadInvoicesData,
+  invoicesInBuilding,
+} from "./invoicesData";
 import { ivt } from "./text";
 
 export interface InvoicesPageProps {
@@ -50,6 +56,8 @@ export interface InvoicesPageProps {
   reports?: Pick<typeof reportsApi, "customerPaidOnTime">;
   /** The late-payment card on the Invoice page (R5d). */
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
+  /** DL-270: the business's own ABA QR code printed on the Invoice; none keeps the old one. */
+  invoiceQrApi?: Pick<InvoiceQrApi, "load">;
   capabilities: ReadonlySet<string> | null;
   /** Today in Phnom Penh; tests pass a fixed day. */
   today?: string;
@@ -63,6 +71,7 @@ export function InvoicesPage({
   leaseApi,
   customerApi,
   lateApi,
+  invoiceQrApi,
   capabilities,
   today: fixedToday,
   ledgerApi,
@@ -70,6 +79,8 @@ export function InvoicesPage({
   reports,
 }: InvoicesPageProps) {
   const detail = useHashDetail("invoices");
+  // DL-250 step 3: the list shows the building chosen in the side menu.
+  const choice = useBuildingChoice();
   const invoiceId =
     detail?.startsWith("inv:") === true ? detail.slice(4) : null;
   const customerId =
@@ -144,6 +155,7 @@ export function InvoicesPage({
         invoiceId={invoiceId}
         key={`${invoiceId}:${propertyId}`}
         lateApi={lateApi}
+        invoiceQrApi={invoiceQrApi}
         onChanged={load}
         payerCard={payerCard}
         propertyId={propertyId}
@@ -190,7 +202,11 @@ export function InvoicesPage({
       <InvoicesList
         canCreate={may("quotations.make")}
         customerId={customerId}
-        data={data}
+        data={
+          choice.chosen === null
+            ? data
+            : invoicesInBuilding(data, choice.showsUnit)
+        }
         language={language}
         onClearCustomer={() => {
           openPageInAddress("invoices");

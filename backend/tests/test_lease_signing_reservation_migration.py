@@ -50,7 +50,13 @@ UNIT_SETUP_COLUMNS = (
     "'view_item_id','kitchen_item_id','notes',"
     "'default_monthly_rent_usd_cents','for_rent',"
     # C2 (DL-241): a stored holder word becomes the condition VACANT, one version later.
-    "'status','version','updated_at']"
+    "'status','version','updated_at',"
+    # DL-250 (migration 433): every Unit goes into building 1.
+    "'building_id',"
+    # DL-253 (migration 437): every Unit is a room, with no parking places.
+    "'unit_kind','parking_capacity','kept_for_short_stay_guests',"
+    # DL-253 (migration 438): no Unit uses a type price yet.
+    "'rent_from_type']"
 )
 
 
@@ -273,10 +279,13 @@ def snapshot(url: str) -> dict[str, Any]:
                 # V1-059 part B adds invoices.draft_reference and customers.id_document_number
                 # (NULL on earlier rows), DL-231 adds invoices.invoice_type (filled from the
                 # category), DL-232 adds invoices.missed_on_invoice_line_id (empty) and DL-233 adds
-                # invoices.late_payment_decision_id (empty); every other value must stay as it
+                # invoices.late_payment_decision_id (empty) and DL-254 adds
+                # leases.on_parking_space and leases.month_to_month (false on a room); every
+                # other value must stay as it
                 # was.
                 "SELECT COALESCE(jsonb_agg(to_jsonb(t)-'draft_reference'-'id_document_number'"
                 "-'invoice_type'-'missed_on_invoice_line_id'-'late_payment_decision_id'"
+                "-'on_parking_space'-'month_to_month'"
                 f"{'-' + UNIT_SETUP_COLUMNS if table == 'units' else ''} "
                 "ORDER BY t.id),'[]'::jsonb) "
                 f"FROM app.{table} t"

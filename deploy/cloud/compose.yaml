@@ -1,0 +1,135 @@
+# The live CHETANA app on the cloud server (DigitalOcean Singapore, Ubuntu 24.04; DL-275).
+# deploy/cloud/server-setup.sh and update.sh run this file; nobody types it.
+#
+# Nothing is published to the internet. Visitors reach the screens only through Cloudflare
+# Tunnel: the cloudflared container calls out to Cloudflare and keeps that line open, and
+# Cloudflare gives the HTTPS certificate for the address in /etc/prm/cloud.env (PRM_DOMAIN).
+# The database is published on 127.0.0.1 only, for the server's own timed jobs (backups, billing,
+# Telegram; config/deployment/host). Every password and key is a file in /etc/prm, made on the
+# server by container/make-secrets.py; none is in this folder, in Git or in a chat.
+name: chetana
+
+x-app: &app
+  image: chetana-api:cloud
+  build:
+    context: ../..
+    dockerfile: deploy/cloud/api.Dockerfile
+    args:
+      APP_BUILD_VERSION: ${PRM_BUILD_VERSION:-cloud}
+
+services:
+  postgres:
+    image: chetana-postgres:cloud
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/db.Dockerfile
+    environment:
+      POSTGRES_DB: prm
+      POSTGRES_USER: prm_admin
+      POSTGRES_PASSWORD_FILE: /run/prm-db-passwords/postgres_admin_password
+      POSTGRES_MIGRATION_PASSWORD_FILE: /run/prm-db-passwords/postgres_migration_password
+      POSTGRES_RUNTIME_PASSWORD_FILE: /run/prm-db-passwords/postgres_runtime_password
+      POSTGRES_FINANCIAL_PASSWORD_FILE: /run/prm-db-passwords/postgres_financial_password
+      POSTGRES_BACKUP_PASSWORD_FILE: /run/prm-db-passwords/postgres_backup_password
+      POSTGRES_RESTORE_PASSWORD_FILE: /run/prm-db-passwords/postgres_restore_password
+      POSTGRES_HUMAN_ADMIN_PASSWORD_FILE: /run/prm-db-passwords/postgres_human_admin_password
+      POSTGRES_BOOTSTRAP_PASSWORD_FILE: /run/prm-db-passwords/postgres_bootstrap_password
+    ports:
+      # The server's own jobs only; the firewall and this address keep it off the internet.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - /etc/prm/db-passwords:/run/prm-db-passwords:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prm_admin -d prm"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal, dbhost]
+    restart: unless-stopped
+
+  # One-shot on every start and every update: applies any new reviewed migration (never resets).
+  migrate:
+    <<: *app
+    user: "10001:10001"
+    command: ["/bin/sh", "/opt/prm/migrate.sh"]
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    restart: "no"
+
+  api:
+    <<: *app
+    # Starts as root only to open the root-only key file, then runs the API as user 10001
+    # (scripts/local/with-protected-key.py, the same helper as the Mac test app).
+    user: "0:0"
+    command: ["/bin/sh", "/opt/prm/start-api.sh"]
+    environment:
+      PRM_DOMAIN: ${PRM_DOMAIN:?set PRM_DOMAIN in /etc/prm/cloud.env}
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+      - /etc/prm/key:/run/prm-key:ro
+      - /var/lib/prm/hr-files:/var/lib/prm/hr-files
+      - /var/lib/prm/inspection-files:/var/lib/prm/inspection-files
+      - /var/lib/prm/status:/var/lib/prm/status:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+    # "egress": the API calls ABA PayWay for the riel rate.
+    networks: [internal, egress]
+    restart: unless-stopped
+
+  web:
+    image: chetana-web:cloud
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    # No published port: only cloudflared reaches it.
+    networks: [internal]
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.8.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    # TUNNEL_TOKEN=... (root-only file, made by server-setup.sh from the token you paste).
+    env_file: /etc/prm/cloudflared.env
+    depends_on:
+      web:
+        condition: service_started
+    networks: [internal, egress]
+    restart: unless-stopped
+
+  # A tool server-setup.sh runs with "docker compose run --rm"; it never starts by itself.
+  owner-setup:
+    <<: *app
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/prm/bootstrap-owner.sh"]
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+      - /etc/prm/key:/run/prm-key:ro
+    networks: [internal]
+    profiles: [tools]
+
+networks:
+  # No internet: the database, the screens and the API talk here.
+  internal:
+    internal: true
+  # Internet out (Cloudflare for the tunnel, ABA PayWay for the API).
+  egress: {}
+  # Lets the database be published on 127.0.0.1 for the server's timed jobs.
+  dbhost: {}
+
+volumes:
+  postgres_data:

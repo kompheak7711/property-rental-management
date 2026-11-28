@@ -68,6 +68,14 @@ const TEXT = {
   ah_settings_removed: ["Settings access removed", "បានដកសិទ្ធិការកំណត់"],
   se_tab_sites: ["Booking sites", "គេហទំព័រកក់"],
   se_tab_health: ["System health", "សុខភាពប្រព័ន្ធ"],
+  // new (AI Manager step 3, DL-263)
+  se_tab_ai: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
+  // new (Tenant helper step 6, DL-274)
+  se_tab_helper: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
+  // new (Front desk AI step 6, DL-280)
+  se_tab_desk: ["Front desk AI", "ផ្នែកទទួលភ្ញៀវ AI"],
+  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
+  se_tab_accountant: ["Accountant AI", "AI គណនេយ្យករ"],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.
@@ -178,6 +186,31 @@ const TEXT = {
   cf_FEATURE_TYPE: ["Feature types", "ប្រភេទលក្ខណៈ"],
   cf_UNIT_FEATURE: ["Unit features", "លក្ខណៈបន្ទប់"],
   cf_ITEM_TYPE: ["Item types", "ប្រភេទរបស់របរ"],
+  // DL-253 (parking step 2), new: the kinds of parking space and the price of each type.
+  cf_PARKING_TYPE: ["Parking Types", "ប្រភេទចំណត"],
+  cf_one_PARKING_TYPE: ["Parking Type", "ប្រភេទចំណត"],
+  pk_type_note: [
+    "Each parking space has one Parking Type. A type used by a space cannot be removed.",
+    "កន្លែងចំណតនីមួយៗមានប្រភេទចំណតមួយ។ ប្រភេទដែលកន្លែងកំពុងប្រើ មិនអាចដកចេញបានទេ។",
+  ],
+  pr_price: ["Price", "តម្លៃ"],
+  pr_a_month: ["{0} a month", "{0} ក្នុងមួយខែ"],
+  pr_none: ["No price", "គ្មានតម្លៃ"],
+  pr_title: ["Price a month", "តម្លៃក្នុងមួយខែ"],
+  pr_box: ["Price a month (USD)", "តម្លៃក្នុងមួយខែ (ដុល្លារ)"],
+  pr_help: [
+    "Leave it empty for no price. Units and spaces that use the type price move to the new price. Leases that already exist do not change.",
+    "ទុកទទេប្រសិនបើគ្មានតម្លៃ។ បន្ទប់ និងកន្លែងដែលប្រើតម្លៃប្រភេទ នឹងប្តូរទៅតម្លៃថ្មី។ កិច្ចសន្យាដែលមានរួចមិនផ្លាស់ប្តូរទេ។",
+  ],
+  pr_clear_note: [
+    "With no price, the Units and spaces that used it keep their last price as their own.",
+    "បើគ្មានតម្លៃ បន្ទប់ និងកន្លែងដែលបានប្រើវា នឹងរក្សាតម្លៃចុងក្រោយជាតម្លៃផ្ទាល់ខ្លួន។",
+  ],
+  pr_e_amount: [
+    "Enter an amount, such as 35.00, or leave it empty.",
+    "បញ្ចូលចំនួនទឹកប្រាក់ ដូចជា 35.00 ឬទុកទទេ។",
+  ],
+  pr_saved: ["The price of {0} was saved.", "បានរក្សាតម្លៃរបស់ {0}។"],
   cf_one_FEATURE_TYPE: ["Feature type", "ប្រភេទលក្ខណៈ"],
   cf_one_UNIT_FEATURE: ["Unit feature", "លក្ខណៈបន្ទប់"],
   cf_one_ITEM_TYPE: ["Item type", "ប្រភេទរបស់របរ"],
@@ -623,6 +656,60 @@ const TEXT = {
     "សូមបើកវិធីនេះសិន ដើម្បីប្រើសម្រាប់ការបង់ប្រាក់តាម ABA QR។",
   ],
   pm_aba_chip: ["ABA QR", "ABA QR"],
+  // DL-270 (owner 23/11/2026): the business's own ABA QR code on every Invoice. new
+  qr_title: ["ABA QR code for payments", "ឃ្យូអកូដ ABA សម្រាប់ការបង់ប្រាក់"],
+  qr_upload: ["Upload QR code", "ផ្ទុកឃ្យូអកូដ"],
+  qr_replace: ["Upload a new one", "ផ្ទុកឃ្យូអកូដថ្មី"],
+  qr_remove: ["Remove", "ដកចេញ"],
+  qr_alt: ["Your ABA QR code", "ឃ្យូអកូដ ABA របស់អ្នក"],
+  // DL-271 (owner 25/11/2026): the full sticker for the Tenant bot, the QR code alone on Invoices. new
+  qr_alt_full: ["Your ABA QR sticker", "ស្ទីគ័រឃ្យូអកូដ ABA របស់អ្នក"],
+  qr_for_bot: ["Tenant bot shows", "Tenant bot បង្ហាញ"],
+  qr_for_invoice: ["Invoices print", "វិក្កយបត្របោះពុម្ព"],
+  qr_e_none: [
+    "No QR code can be read in this file. Try a clearer picture of the sticker.",
+    "មិនអាចអានឃ្យូអកូដក្នុងឯកសារនេះបានទេ។ សូមសាករូបស្ទីគ័រដែលច្បាស់ជាងនេះ។",
+  ],
+  qr_none: [
+    "No QR code uploaded yet. Upload your full ABA QR sticker so every Invoice and the Tenant bot show it.",
+    "មិនទាន់មានឃ្យូអកូដទេ។ សូមផ្ទុកស្ទីគ័រឃ្យូអកូដ ABA ពេញរបស់អ្នក ដើម្បីឱ្យវិក្កយបត្រទាំងអស់ និង Tenant bot បង្ហាញវា។",
+  ],
+  qr_by: ["Uploaded {0} by {1}", "បានផ្ទុក {0} ដោយ {1}"],
+  qr_at: ["Uploaded {0}", "បានផ្ទុក {0}"],
+  qr_from_pdf: ["From a PDF (its first page)", "ពី PDF (ទំព័រទីមួយ)"],
+  qr_note: [
+    "Upload the full ABA sticker. The Tenant bot shows it as it is when a tenant taps Pay with ABA QR. Every Invoice, in the app and on Telegram, prints only the QR code, cut out by the app. It has no end date. Tenants enter the amount and write the Invoice number in the payment note; staff record each payment in Receive payment. JPG, PNG or PDF, up to 10 MB.",
+    "សូមផ្ទុកស្ទីគ័រ ABA ពេញ។ Tenant bot បង្ហាញវាដដែល ពេលអ្នកជួលចុច Pay with ABA QR។ វិក្កយបត្រទាំងអស់ ក្នុងកម្មវិធី និងតាម Telegram បោះពុម្ពតែឃ្យូអកូដ ដែលកម្មវិធីកាត់ចេញ។ វាគ្មានថ្ងៃផុតកំណត់ទេ។ អ្នកជួលបញ្ចូលទឹកប្រាក់ ហើយសរសេរលេខវិក្កយបត្រក្នុងកំណត់សម្គាល់; បុគ្គលិកកត់ត្រាការបង់នីមួយៗក្នុង ទទួលការបង់ប្រាក់។ JPG, PNG ឬ PDF មិនលើស 10 MB។",
+  ],
+  qr_saved: [
+    "QR code saved. Every Invoice and the Tenant bot use it now.",
+    "បានរក្សាទុកឃ្យូអកូដ។ វិក្កយបត្រទាំងអស់ និង Tenant bot ប្រើវាឥឡូវនេះ។",
+  ],
+  qr_removed: ["QR code removed.", "បានដកឃ្យូអកូដចេញ។"],
+  qr_remove_q: [
+    "Remove the QR code? Invoices go back to how they were before you uploaded one.",
+    "ដកឃ្យូអកូដចេញ? វិក្កយបត្រនឹងត្រឡប់ទៅដូចមុនពេលអ្នកផ្ទុកវា។",
+  ],
+  qr_e_type: ["Use a JPG, PNG or PDF file.", "សូមប្រើឯកសារ JPG, PNG ឬ PDF។"],
+  qr_e_big: ["The file is larger than 10 MB.", "ឯកសារធំជាង 10 MB។"],
+  qr_e_read: [
+    "The file cannot be read. Try another picture of the QR code.",
+    "មិនអាចអានឯកសារបានទេ។ សូមសាករូបឃ្យូអកូដផ្សេង។",
+  ],
+  qr_e_small: [
+    "The picture is too small for a QR code.",
+    "រូបតូចពេកសម្រាប់ឃ្យូអកូដ។",
+  ],
+  qr_e_blank: ["The picture is empty.", "រូបនេះទទេ។"],
+  qr_e_failed: [
+    "The QR code was not saved. Try again.",
+    "មិនបានរក្សាទុកឃ្យូអកូដទេ។ សូមព្យាយាមម្តងទៀត។",
+  ],
+  qr_e_allowed: [
+    "Only a person who can change Settings can do this.",
+    "មានតែអ្នកដែលអាចប្តូរការកំណត់ទេ ដែលអាចធ្វើបាន។",
+  ],
+  qr_cannot: ["The QR code could not be loaded.", "មិនអាចអានឃ្យូអកូដបានទេ។"],
   pm_e_last: [
     "Keep at least one method turned on.",
     "ត្រូវបើកយ៉ាងហោចណាស់មួយវិធី។",
@@ -710,8 +797,9 @@ const TEXT = {
     "ថ្ងៃអាន (ថ្ងៃទី 24) បន្ទាប់ពីថ្ងៃនេះ។",
   ],
   se_e_read: [
-    "Enter a 24th after today, like 24/11/2026.",
-    "បញ្ចូលថ្ងៃទី 24 បន្ទាប់ពីថ្ងៃនេះ ដូចជា 24/11/2026។",
+    // Browser test 25/11/2026: the example is the next 24th, never a day already past.
+    "Enter a 24th after today, like {0}.",
+    "បញ្ចូលថ្ងៃទី 24 បន្ទាប់ពីថ្ងៃនេះ ដូចជា {0}។",
   ],
   se_e_same: [
     "A rate already starts on that day.",
@@ -769,8 +857,8 @@ const TEXT = {
     "ថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ។",
   ],
   se_e_first: [
-    "Enter the first day of a month after today, like 01/12/2026.",
-    "បញ្ចូលថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ ដូចជា 01/12/2026។",
+    "Enter the first day of a month after today, like {0}.",
+    "បញ្ចូលថ្ងៃទីមួយនៃខែ បន្ទាប់ពីថ្ងៃនេះ ដូចជា {0}។",
   ],
   sv_rate_h: [
     "The old rate stays on Invoices already issued.",
@@ -1129,6 +1217,48 @@ const TEXT = {
   nr_PAYSLIP: ["Payslip", "បង្កាន់ដៃប្រាក់ខែ"], // new
   nr_SALARY_LOAN: ["Salary loan", "ប្រាក់កម្ចីប្រាក់ខែ"], // new
   nr_OVERTIME: ["Overtime", "ម៉ោងបន្ថែម"], // new
+
+  // DL-250 (More buildings step 2): Settings › Unit setup › Buildings.
+  bl_tab: ["Buildings", "អគារ"],
+  bl_one: ["Building", "អគារ"],
+  bl_sub: [
+    "Every Unit is in a building. Building names show in the app only when there are two or more buildings.",
+    "បន្ទប់នីមួយៗស្ថិតនៅក្នុងអគារមួយ។ ឈ្មោះអគារបង្ហាញក្នុងកម្មវិធី តែពេលមានអគារពីរ ឬច្រើនជាងនេះ។",
+  ],
+  bl_short: ["Short stays", "ស្នាក់នៅរយៈពេលខ្លី"],
+  bl_short_on: [
+    "Takes short stays (daily and weekly guests)",
+    "ទទួលការស្នាក់នៅរយៈពេលខ្លី (ភ្ញៀវប្រចាំថ្ងៃ និងប្រចាំសប្តាហ៍)",
+  ],
+  bl_note: [
+    "A building with Units cannot be removed, and the only building always stays. Unit numbers stay different across all buildings.",
+    "អគារដែលមានបន្ទប់ មិនអាចដកចេញបានទេ ហើយអគារតែមួយគត់នៅជានិច្ច។ លេខបន្ទប់មិនដូចគ្នាទេ ទោះនៅអគារផ្សេងក៏ដោយ។",
+  ],
+  bl_loading: ["Reading the buildings…", "កំពុងអានអគារ…"],
+  bl_failed: [
+    "The buildings could not be loaded. Check the connection and try again.",
+    "មិនអាចអានអគារបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_taken: [
+    "Another building already has this name.",
+    "អគារផ្សេងមានឈ្មោះនេះរួចហើយ។",
+  ],
+  bl_has_units: [
+    "This building still has Units, so it cannot be removed.",
+    "អគារនេះនៅមានបន្ទប់ ដូច្នេះមិនអាចដកចេញបានទេ។",
+  ],
+  bl_invalid: [
+    "Check the building details and try again.",
+    "សូមពិនិត្យព័ត៌មានអគារ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_changed: [
+    "Someone changed this building first. The buildings were read again; check and try again.",
+    "មាននរណាម្នាក់បានប្តូរអគារនេះមុន។ អគារត្រូវបានអានម្តងទៀត សូមពិនិត្យ ហើយព្យាយាមម្តងទៀត។",
+  ],
+  bl_read_only: [
+    "You can read the buildings. Only the Owner or a user the Owner allows can change them.",
+    "អ្នកអាចអានអគារ។ មានតែម្ចាស់ ឬអ្នកប្រើដែលម្ចាស់អនុញ្ញាតទេ ដែលអាចប្តូរបាន។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type SettingsTextKey = keyof typeof TEXT;

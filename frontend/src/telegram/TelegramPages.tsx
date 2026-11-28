@@ -51,9 +51,19 @@ import {
   type VisitRequestDetail,
   type VisitRequestsPage,
   type VisitStepBody,
+  type ContactDeskMark,
+  type VisitDeskMark,
 } from "./telegramClient";
 import { openPageInAddress, useShowFromAddress } from "../shell/useHashPage";
 import { hasText, type TelegramTextKey, tt } from "./text";
+import { helperReason } from "../tenanthelper/tenantHelperClient";
+import {
+  deskReason,
+  type FrontDeskAiApi,
+  frontDeskAiApi,
+} from "../frontdeskai/frontDeskAiClient";
+import { fdt } from "../frontdeskai/text";
+import { type HelperTextKey, tht } from "../tenanthelper/text";
 import { PageHead } from "../shell/pageHead";
 import { useCardLabels } from "../shell/cardLabels";
 
@@ -64,6 +74,8 @@ export interface TelegramPageProps {
   active: boolean;
   capabilities: ReadonlySet<string> | null;
   api?: TelegramApi;
+  /** Contact office: the Front desk AI draft discard (tests pass a fake). */
+  deskApi?: FrontDeskAiApi;
 }
 
 const OPERATE = "telegram.operate";
@@ -608,7 +620,7 @@ export function LinkedTenantsPage({
                       <td className="ui-wide ui-num">
                         {momentText(link.linked_at)}
                       </td>
-                      <td className="ui-wide">{tt(language, "how")}</td>
+                      <td className="ui-wide tg-how">{tt(language, "how")}</td>
                       {operate && (
                         <td>
                           <button
@@ -1692,6 +1704,7 @@ export function ContactOfficePage({
   active,
   capabilities,
   api = defaultTelegramApi,
+  deskApi = frontDeskAiApi,
 }: TelegramPageProps) {
   const page = usePage<ContactPage>(propertyId, active, api.contact);
   const [tab, setTab] = useState<"NEW" | "DONE">("NEW");
@@ -1801,7 +1814,49 @@ export function ContactOfficePage({
                     </td>
                     <td className="ui-wide ui-num">{message.phone ?? ""}</td>
                     <td>
+                      {message.helper !== null && (
+                        <span className="ui-sub2">
+                          <Chip tone="info">
+                            {tht(language, "from_helper")}
+                          </Chip>
+                          {helperReason(message.helper.reason) !== null && (
+                            <Chip tone="warn">
+                              {tht(
+                                language,
+                                `r_${message.helper.reason}` as HelperTextKey,
+                              )}
+                            </Chip>
+                          )}
+                        </span>
+                      )}
+                      {message.front_desk !== null && (
+                        <span className="ui-sub2">
+                          <Chip tone="info">{fdt(language, "from_desk")}</Chip>
+                          {deskReason(message.front_desk.reason) !== null && (
+                            <Chip tone="warn">
+                              {fdt(
+                                language,
+                                `r_${deskReason(message.front_desk.reason) ?? "NOT_KNOWN"}`,
+                              )}
+                            </Chip>
+                          )}
+                          {tab === "NEW" && message.front_desk.late && (
+                            <Chip tone="err">{fdt(language, "late")}</Chip>
+                          )}
+                        </span>
+                      )}
                       {message.message}
+                      {message.helper !== null && (
+                        <span className="ui-sub2">
+                          {tht(language, "ai_summary", message.helper.summary)}
+                        </span>
+                      )}
+                      {message.front_desk !== null && (
+                        <DeskMarkLines
+                          language={language}
+                          mark={message.front_desk}
+                        />
+                      )}
                       {message.answer !== null && (
                         <span className="ui-sub2">
                           {tt(
@@ -1857,6 +1912,7 @@ export function ContactOfficePage({
       {answering !== null && (
         <AnswerDialog
           api={api}
+          deskApi={deskApi}
           how={answering.how}
           language={language}
           message={answering.message}
@@ -1874,6 +1930,11 @@ export function ContactOfficePage({
               ),
             );
             setAnswering(null);
+          }}
+          onDiscarded={() => {
+            setAnswering(null);
+            setDone(fdt(language, "draft_discarded"));
+            page.load();
           }}
           onStale={() => {
             setAnswering(null);
@@ -1897,24 +1958,154 @@ function pageTitle(language: Language, which: "contact" | "faq"): string {
       : "FAQ";
 }
 
+/** Front desk AI step 6 (DL-280): the person's words in English and Khmer, the AI summary and
+ * the draft reply under a message the Front desk AI passed on. */
+function DeskMarkLines({
+  language,
+  mark,
+}: {
+  language: Language;
+  mark: ContactDeskMark;
+}) {
+  return (
+    <>
+      {mark.message_en !== null && (
+        <span className="ui-sub2">
+          {fdt(language, "in_en", mark.message_en)}
+        </span>
+      )}
+      {mark.message_km !== null && (
+        <span className="ui-sub2">
+          {fdt(language, "in_km", mark.message_km)}
+        </span>
+      )}
+      <span className="ui-sub2">
+        {fdt(language, "ai_summary", mark.summary)}
+      </span>
+      {mark.draft !== null && (
+        <span className="ui-sub2 ui-muted">
+          {fdt(language, "draft")}
+          {": "}
+          {mark.draft}
+        </span>
+      )}
+      {mark.draft === null && mark.draft_discarded && (
+        <span className="ui-sub2 ui-muted">{fdt(language, "draft_gone")}</span>
+      )}
+    </>
+  );
+}
+
+/** The AI's draft in the Reply window: Use draft fills the answer; Discard draft asks why. */
+function DeskDraft({
+  language,
+  draft,
+  busy,
+  onUse,
+  onDiscard,
+}: {
+  language: Language;
+  draft: string;
+  busy: boolean;
+  onUse: () => void;
+  onDiscard: (reason: string) => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [shown, setShown] = useState(false);
+  const missing = reason.trim() === "";
+  return (
+    <div className="ui-field">
+      <p className="ui-small">
+        <strong>{fdt(language, "draft")}</strong>
+      </p>
+      <p className="ui-muted">{draft}</p>
+      <div className="ui-actions">
+        <button
+          className="ui-btn"
+          disabled={busy}
+          onClick={onUse}
+          type="button"
+        >
+          {fdt(language, "draft_use")}
+        </button>
+        {!asking && (
+          <button
+            className="ui-btn link"
+            disabled={busy}
+            onClick={() => {
+              setAsking(true);
+            }}
+            type="button"
+          >
+            {fdt(language, "draft_discard")}
+          </button>
+        )}
+      </div>
+      {asking && (
+        <div className="ui-field">
+          <label htmlFor="tg-draft-why">
+            {fdt(language, "draft_why")}
+            <span className="req">{"*"}</span>
+          </label>
+          <input
+            aria-describedby={shown && missing ? "tg-draft-why-e" : undefined}
+            aria-invalid={shown && missing}
+            autoComplete="off"
+            disabled={busy}
+            id="tg-draft-why"
+            maxLength={500}
+            onChange={(event) => {
+              setReason(event.currentTarget.value);
+            }}
+            value={reason}
+          />
+          {shown && missing && (
+            <p className="ui-error" id="tg-draft-why-e">
+              {fdt(language, "fd_need_reason")}
+            </p>
+          )}
+          <div className="ui-actions">
+            <button
+              className="ui-btn danger"
+              disabled={busy}
+              onClick={() => {
+                setShown(true);
+                if (!missing) onDiscard(reason.trim());
+              }}
+              type="button"
+            >
+              {fdt(language, "draft_discard")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AnswerDialog({
   language,
   propertyId,
   message,
   how,
   api,
+  deskApi,
   onClose,
   onDone,
   onStale,
+  onDiscarded,
 }: {
   language: Language;
   propertyId: string;
   message: ContactMessage;
   how: "TELEGRAM" | "PHONE";
   api: TelegramApi;
+  deskApi: FrontDeskAiApi;
   onClose: () => void;
   onDone: (next: ContactPage) => void;
   onStale: () => void;
+  onDiscarded: () => void;
 }) {
   const [words, setWords] = useState("");
   const [shown, setShown] = useState(false);
@@ -1956,6 +2147,30 @@ function AnswerDialog({
       title={`${tt(language, reply ? "reply" : "called")} · ${person(message.name, "")}`}
     >
       <p className="ui-muted">{message.message}</p>
+      {reply && message.front_desk?.draft != null && (
+        <DeskDraft
+          busy={busy}
+          draft={message.front_desk.draft}
+          language={language}
+          onDiscard={(reason) => {
+            setBusy(true);
+            setFailure(null);
+            deskApi.discardDraft(propertyId, message.id, reason).then(
+              () => {
+                setBusy(false);
+                onDiscarded();
+              },
+              () => {
+                setBusy(false);
+                setFailure(fdt(language, "draft_e"));
+              },
+            );
+          }}
+          onUse={() => {
+            setWords(message.front_desk?.draft ?? "");
+          }}
+        />
+      )}
       <div className="ui-field">
         <label htmlFor="tg-answer">
           {tt(language, reply ? "rep_l" : "call_l")}
@@ -2582,6 +2797,52 @@ function InquiryCells({
   );
 }
 
+/** Front desk AI step 6 (DL-280): what the AI filled in on a request: the short-stay dates and
+ * guests, the price it showed, and the call note in English and Khmer. */
+export function VisitDeskLines({
+  language,
+  mark,
+}: {
+  language: Language;
+  mark: VisitDeskMark;
+}) {
+  const kind = mark.kind === "SHORT_STAY" ? "k_SHORT_STAY" : "k_VISIT";
+  const note = language === "km" ? mark.call_note_km : mark.call_note_en;
+  return (
+    <>
+      <dt>{fdt(language, "filled")}</dt>
+      <dd>
+        {fdt(language, kind)}
+        {mark.check_in_on !== null && mark.check_out_on !== null && (
+          <span className="ui-sub2">
+            {fdt(
+              language,
+              "stay",
+              dayText(mark.check_in_on),
+              dayText(mark.check_out_on),
+              mark.guest_count ?? "–",
+            )}
+          </span>
+        )}
+        {mark.price_shown_usd_cents !== null && (
+          <span className="ui-sub2">
+            {fdt(
+              language,
+              "price_shown",
+              usdFromCents(mark.price_shown_usd_cents),
+            )}
+          </span>
+        )}
+        {(note ?? mark.call_note_en) !== null && (
+          <span className="ui-sub2">
+            {fdt(language, "call_note", note ?? mark.call_note_en ?? "")}
+          </span>
+        )}
+      </dd>
+    </>
+  );
+}
+
 type VisitCard = "all" | "waiting" | "late" | "booked" | "mine";
 
 const VISIT_CARDS: readonly [
@@ -2945,6 +3206,11 @@ export function VisitRequestsPageView({
                       <span className="ui-sub2 ui-num">
                         {momentText(request.received_at)}
                       </span>
+                      {request.front_desk !== null && (
+                        <span className="ui-sub2">
+                          <Chip tone="info">{fdt(language, "filled")}</Chip>
+                        </span>
+                      )}
                     </td>
                     <td className="ui-num">{waited(language, request)}</td>
                     <InquiryCells inquiry={request} language={language} />
@@ -3211,6 +3477,9 @@ function VisitRequestDialog({
             <dt>{tt(language, "vr_col_note")}</dt>
             <dd>{detail.note}</dd>
           </>
+        )}
+        {detail.front_desk !== null && (
+          <VisitDeskLines language={language} mark={detail.front_desk} />
         )}
         <dt>{tt(language, "d_arrived")}</dt>
         <dd className="ui-num">{momentText(detail.received_at)}</dd>

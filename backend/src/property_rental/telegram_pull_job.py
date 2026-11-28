@@ -28,12 +28,26 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
-from property_rental import aba_qr, payway
+import psycopg
+
+from property_rental import (
+    aba_qr,
+    accountant_ai_books_run,
+    accountant_ai_month_note,
+    accountant_ai_read,
+    ai_manager_answer,
+    ai_manager_bot,
+    ai_manager_report,
+    front_desk_ai_answer,
+    payway,
+    tenant_helper_answer,
+)
+from property_rental.ai_manager_tools import PostgresAiManagerTools
 from property_rental.operations_config import (
     BOT_CODES,
     OperationsConfigError,
@@ -380,12 +394,17 @@ def run_pull(
     limit: int = 50,
     now: Callable[[], datetime] = utc_now,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
+    lane: str | None = None,
 ) -> PullResult:
+    """Collect, save and answer what waits in the relay. `lane` "ASK" collects only the Tenant
+    helper's questions (DL-273), every 10 seconds; those quick runs are not kept as pull runs."""
     started = now()
     result = PullResult()
     try:
-        batch = client.pull(limit)
+        batch = client.pull(limit, lane)
     except RelayError as error:
+        if lane is not None:
+            raise
         store.record_run(
             {
                 "started_at": format_time(started),
@@ -436,6 +455,10 @@ def run_pull(
     except RelayError as error:
         # The items are saved; the next pull gets them again and saves each once.
         error_code = error.code
+    if lane is not None:
+        if error_code:
+            raise RelayError(error_code)
+        return result
     store.record_run(
         {
             "started_at": format_time(started),
@@ -510,6 +533,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = RelayClient(bots.relay_host, read_pull_key(bots.relay_pull_key_file))
         key = load_office_private_key(bots.office_private_key_file)
+        # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
+        if "MANAGER" in bots.bot_token_files:
+            run_manager(
+                client=client,
+                key=key,
+                store=ai_manager_answer.PostgresAiManagerAnswerStore(
+                    database_url, args.property_id
+                ),
+                status_directory=config.status_directory,
+                answer=manager_answerer(
+                    bots,
+                    database_url,
+                    args.property_id,
+                    args.actor_id,
+                    config.status_directory,
+                ),
+            )
+        # The Tenant helper's and the Front desk AI's questions (DL-273, DL-279): on every run
+        # (every 10 seconds) while either is on.
+        if "TENANT" in bots.bot_token_files or "CUSTOMER" in bots.bot_token_files:
+            run_asks(
+                client=client,
+                key=key,
+                store=store,
+                media_directory=bots.media_directory,
+                hr_files_directory=hr_files,
+            )
         result = PullResult()
         if items_due(config.status_directory, started, args.items_every):
             result = run_pull(
@@ -524,6 +574,53 @@ def main(argv: Sequence[str] | None = None) -> int:
                 check_aba(
                     config, database_url, args.property_id, args.actor_id, result.aba_tran_ids
                 )
+        # The Tenant helper answers the waiting questions (DL-272), on every run.
+        if "TENANT" in bots.bot_token_files:
+            run_tenant_helper(
+                tenant_helper_answer.PostgresTenantHelperStore(
+                    database_url, args.property_id, args.actor_id
+                ),
+                lambda: ai_manager_answer.claude_client(
+                    ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+                ),
+            )
+        # The Front desk AI answers the new customers' waiting questions (DL-278), on every run.
+        if "CUSTOMER" in bots.bot_token_files:
+            run_front_desk_ai(
+                front_desk_ai_answer.PostgresFrontDeskStore(
+                    database_url, args.property_id, args.actor_id, client
+                ),
+                lambda: ai_manager_answer.claude_client(
+                    ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+                ),
+            )
+        # The Accountant AI reads the bills waiting on Expense forms (DL-281), on every run.
+        run_bill_readings(
+            accountant_ai_read.PostgresBillReaderStore(
+                database_url, args.property_id, args.actor_id
+            ),
+            lambda: ai_manager_answer.claude_client(
+                ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+            ),
+        )
+        # The Accountant AI's Books check night run (DL-282): once a night from 02:00.
+        run_books_check(
+            accountant_ai_books_run.PostgresBooksRunStore(
+                database_url, args.property_id, args.actor_id
+            ),
+            lambda: ai_manager_answer.claude_client(
+                ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+            ),
+        )
+        # The Accountant AI's month note of a month just closed (DL-283), on every run.
+        run_month_note(
+            accountant_ai_month_note.PostgresMonthNoteStore(
+                database_url, args.property_id, args.actor_id
+            ),
+            lambda: ai_manager_answer.claude_client(
+                ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+            ),
+        )
         store.remove_old_payloads()
         store.tenant_end_finished_links()
         store.remove_old_link_attempts()
@@ -532,6 +629,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         store.invoice_reminders()
         # Each new Receipt to the people linked to its Lease or stay (DL-215).
         store.receipts_queue()
+        # The copy of each Done Joint Inspection to the people linked to its Lease (DL-244).
+        store.joint_inspections_queue()
         queue_warnings(store)
         store.visit_requests_remove_old()
         # The 18:00 summary of the staff checklists for the Authorizers, once a day.
@@ -560,6 +659,285 @@ def main(argv: Sequence[str] | None = None) -> int:
     status.update({"last_outcome": "ok", "last_success_at": format_time(utc_now())})
     _write(config.status_directory, status, store)
     return 0
+
+
+def run_asks(
+    *,
+    client: RelayClient,
+    key: Any,
+    store: TelegramStore,
+    media_directory: Path,
+    hr_files_directory: Path | None = None,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> PullResult | None:
+    """Collect the Tenant helper's and the Front desk AI's questions while the Owner has either
+    on (DL-273, DL-279). Collecting tells the relay the office is open, so it says "Checking..."
+    and not that the office is closed. A failure here is logged and tried again in 10 seconds; it
+    never stops the other work."""
+    try:
+        if not (store.tenant_helper_on() or store.front_desk_ai_on()):
+            return None
+        result = run_pull(
+            client=client,
+            key=key,
+            store=store,
+            media_directory=media_directory,
+            hr_files_directory=hr_files_directory,
+            log=log,
+            lane="ASK",
+        )
+    except RelayError as error:
+        log(f"tenant_helper_asks:failed:{error.code}")
+        return None
+    except psycopg.Error:
+        log("tenant_helper_asks:failed:database")
+        return None
+    if result.received:
+        log(f"tenant_helper_asks:received={result.received},saved={result.saved}")
+    return result
+
+
+def run_tenant_helper(
+    store: tenant_helper_answer.TenantHelperStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> tenant_helper_answer.AnswerResult | None:
+    """Reply to the Tenant helper's waiting questions (DL-272). A failure is logged and tried
+    again in 10 seconds; it never stops the other work."""
+    try:
+        result = tenant_helper_answer.answer_questions(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("tenant_helper_answer:failed:database")
+        return None
+    if result.answered or result.handed_over or result.limited or result.failed:
+        log(
+            f"tenant_helper_answer:answered={result.answered},handed_over={result.handed_over},"
+            f"limited={result.limited},failed={result.failed}"
+        )
+    return result
+
+
+def run_front_desk_ai(
+    store: front_desk_ai_answer.FrontDeskStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> front_desk_ai_answer.AnswerResult | None:
+    """Reply to the Front desk AI's waiting questions (DL-278). A failure is logged and tried
+    again in 10 seconds; it never stops the other work."""
+    try:
+        result = front_desk_ai_answer.answer_questions(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("front_desk_ai_answer:failed:database")
+        return None
+    if result.answered or result.handed_over or result.limited or result.failed:
+        log(
+            f"front_desk_ai_answer:answered={result.answered},cards={result.cards},"
+            f"handed_over={result.handed_over},limited={result.limited},failed={result.failed}"
+        )
+    # The 12-month clean-up of the saved chats (owner: kept 12 months, then deleted), each run
+    # like the other clean-ups here; it finds nothing to delete almost every time.
+    try:
+        removed = store.remove_old_chats(now())
+    except psycopg.Error:
+        log("front_desk_ai_answer:clean_up_failed:database")
+    else:
+        if removed:
+            log(f"front_desk_ai_answer:removed_old={removed}")
+    return result
+
+
+def run_bill_readings(
+    store: accountant_ai_read.BillReaderStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> accountant_ai_read.ReadResult | None:
+    """Read the bills waiting on Expense forms (DL-281). A failure is logged and tried again in 10
+    seconds; it never stops the other work."""
+    try:
+        result = accountant_ai_read.read_bills(store=store, client=client, now=now(), log=log)
+    except psycopg.Error:
+        log("accountant_ai_read:failed:database")
+        return None
+    if result.read or result.unreadable or result.failed:
+        log(
+            f"accountant_ai_read:read={result.read},unreadable={result.unreadable},"
+            f"failed={result.failed}"
+        )
+    # Readings are kept 12 months; photos never sent with a form go after 30 days.
+    try:
+        readings, photos = store.clean_up(now())
+    except psycopg.Error:
+        log("accountant_ai_read:clean_up_failed:database")
+    else:
+        if readings or photos:
+            log(f"accountant_ai_read:removed_readings={readings},removed_photos={photos}")
+    return result
+
+
+def run_books_check(
+    store: accountant_ai_books_run.BooksRunStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> accountant_ai_books_run.BooksRunResult | None:
+    """The Books check night run (DL-282): the database starts it once a night from 02:00 and
+    answers nothing at other times. A failure is logged and tried again in 10 seconds; it never
+    stops the other work."""
+    try:
+        result = accountant_ai_books_run.check_books(store=store, client=client, now=now(), log=log)
+    except psycopg.Error:
+        log("accountant_ai_books:failed:database")
+        return None
+    if result is not None:
+        log(
+            f"accountant_ai_books:{result.status.lower()}:fix={result.fix},check={result.check},"
+            f"info={result.info},asked={result.asked},reasons={result.reasons}"
+            + (f",why={result.why}" if result.why else "")
+        )
+        # Night runs are kept 12 months; once a night is enough.
+        try:
+            removed = store.purge(now())
+        except psycopg.Error:
+            log("accountant_ai_books:clean_up_failed:database")
+        else:
+            if removed:
+                log(f"accountant_ai_books:removed_runs={removed}")
+    return result
+
+
+def run_month_note(
+    store: accountant_ai_month_note.MonthNoteStore,
+    client: Callable[[], Any | None],
+    now: Callable[[], datetime] = utc_now,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> accountant_ai_month_note.MonthNoteResult | None:
+    """The month note (DL-283): the database starts one when a month was just closed or the Owner
+    tapped "Write again", and answers nothing at other times. A failure is logged and tried again
+    in 10 seconds; it never stops the other work."""
+    try:
+        result = accountant_ai_month_note.write_month_note(
+            store=store, client=client, now=now(), log=log
+        )
+    except psycopg.Error:
+        log("accountant_ai_month_note:failed:database")
+        return None
+    if result is not None:
+        log(
+            f"accountant_ai_month_note:{result.status.lower()}:month={result.month},"
+            f"numbers={result.numbers}" + (f",why={result.why}" if result.why else "")
+        )
+    return result
+
+
+def run_manager(
+    *,
+    client: RelayClient,
+    key: Any,
+    store: ai_manager_bot.AiManagerBotStore,
+    status_directory: Path,
+    answer: Callable[[ai_manager_answer.AiManagerAnswerStore], None] | None = None,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> ai_manager_bot.CollectResult | None:
+    """Collect the AI Manager bot's items, send the relay the Owner's account, then answer the
+    questions and send the answers (DL-265). A failure here is logged and tried again in 10
+    seconds; it never stops the other bots' work."""
+    try:
+        ai_manager_bot.push_owner(
+            client=client, store=store, status_directory=status_directory, log=log
+        )
+        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log)
+        if answer is not None:
+            answer(cast(ai_manager_answer.AiManagerAnswerStore, store))
+    except RelayError as error:
+        log(f"ai_manager_bot:failed:{error.code}")
+        return None
+    except psycopg.Error:
+        log("ai_manager_bot:failed:database")
+        return None
+    if result.received:
+        log(
+            f"ai_manager_bot:received={result.received},questions={len(result.questions)},"
+            f"blocked={result.blocked},skipped={result.skipped},refused={result.refused}"
+        )
+    return result
+
+
+def manager_answerer(
+    bots: Any, database_url: str, property_id: UUID, actor_id: UUID, status_directory: Path
+) -> Callable[[ai_manager_answer.AiManagerAnswerStore], None]:
+    """Answers the Owner's questions with the Claude API as the Owner's app account (DL-265),
+    makes the morning report and the warnings without AI (DL-266), and sends the app's messages
+    with the AI Manager bot."""
+    from property_rental.telegram_send_job import _post_json, load_bot_tokens
+
+    token = load_bot_tokens({"MANAGER": bots.bot_token_files["MANAGER"]}).get("MANAGER")
+    client = ai_manager_answer.claude_client(
+        ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+    )
+    tools = PostgresAiManagerTools(database_url)
+
+    def send(chat: int, text: str) -> tuple[int, bytes]:
+        return _post_json(
+            f"https://{bots.api_host}/bot{token}/sendMessage", {"chat_id": chat, "text": text}
+        )
+
+    def answer(store: ai_manager_answer.AiManagerAnswerStore) -> None:
+        now = utc_now()
+        answered = ai_manager_answer.answer_questions(
+            store=store,
+            tools=tools,
+            client=client,
+            actor_id=actor_id,
+            property_id=property_id,
+            now=now,
+            asked_at=_cambodia_time,
+        )
+        reports = ai_manager_report.run_reports(
+            store=store,
+            tools=tools,
+            warnings=ai_manager_report.PostgresWarningSource(database_url),
+            actor_id=actor_id,
+            property_id=property_id,
+            now=now,
+            status_directory=status_directory,
+        )
+        if token is None:
+            print("ai_manager_send:no_bot_token", flush=True)
+            return
+        sent = ai_manager_answer.deliver(store=store, send=send, now=now)
+        made = int(reports.morning_report) + reports.warnings
+        if (
+            answered.answered
+            or answered.limited
+            or answered.notices
+            or made
+            or sent.sent
+            or sent.failed
+        ):
+            print(
+                f"ai_manager_answer:answered={answered.answered},limited={answered.limited},"
+                f"notices={answered.notices},report={int(reports.morning_report)},"
+                f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed}",
+                flush=True,
+            )
+
+    return answer
+
+
+def _cambodia_time(iso: str) -> str:
+    """A saved time as the Owner reads it (Cambodia, UTC+7, no summer time)."""
+    try:
+        moment = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso
+    return (moment.astimezone(UTC) + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")
 
 
 def check_aba(

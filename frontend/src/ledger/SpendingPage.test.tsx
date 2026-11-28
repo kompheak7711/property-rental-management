@@ -8,6 +8,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
+
+import type { BillRead, RepeatedBill } from "./billClient";
+import { READING_POLL } from "./BillField";
 import { LedgerError } from "./ledgerClient";
 import { SpendingPage, type SpendingTab } from "./SpendingPage";
 import type {
@@ -198,6 +202,7 @@ const DETAIL: RequestDetail = {
   },
   expenses: [
     {
+      id: "x-1",
       expense_number: "EX270004",
       expense_date: "2027-02-10",
       amount_cents: 5_000,
@@ -347,6 +352,7 @@ function fakeApi(extra: Partial<SpendingApi> = {}): SpendingApi {
     voidExpense: vi.fn(() => Promise.resolve("x-1")),
     payBill: vi.fn(() => Promise.resolve("p-1")),
     reverseBillPayment: vi.fn(() => Promise.resolve("p-1")),
+    bill: fakeBillApi(),
     ...extra,
   };
 }
@@ -385,6 +391,26 @@ async function press(name: string): Promise<void> {
   });
   fireEvent.click(screen.getByRole("button", { name }));
 }
+
+/** Adds a bill photo on an Expense form (Accountant AI, DL-281). */
+async function addBillPhoto(
+  dialog: HTMLElement,
+  form: string,
+  count = 1,
+): Promise<void> {
+  fireEvent.change(within(dialog).getByTestId(`bill-${form}-file`), {
+    target: { files: [billFile()] },
+  });
+  await within(dialog).findByRole("img", {
+    name: `Bill photo ${String(count)}`,
+  });
+}
+
+const PHOTO_BILL = {
+  photo_ids: ["ph-1"],
+  no_bill_reason: null,
+  repeat_reason: null,
+};
 
 async function rowOf(number: string): Promise<HTMLElement> {
   const link = await screen.findByRole("link", { name: number });
@@ -493,6 +519,7 @@ describe("Expense requests", () => {
         spent_on: null,
         paid_how: "ADVANCE",
         paid_from_code: null,
+        bill: null,
       });
     });
     expect(api.addSupplier).toHaveBeenCalledWith("prop-1", "Heng Electric");
@@ -520,12 +547,14 @@ describe("Expense requests", () => {
     fireEvent.change(within(dialog).getByLabelText("Paid from"), {
       target: { value: "1030" },
     });
+    await addBillPhoto(dialog, "urgent_report");
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     await waitFor(() => {
       expect(api.submitRequest).toHaveBeenCalledWith(
         "prop-1",
         expect.objectContaining({
           kind: "URGENT_REPORT",
+          bill: { ...PHOTO_BILL, bill_number: null },
           amount_cents: 1_805,
           currency: "KHR",
           original_amount_minor: 74_000,
@@ -586,6 +615,7 @@ describe("Expense requests", () => {
     fireEvent.change(within(dialog).getByLabelText("Reference"), {
       target: { value: "SH-2210" },
     });
+    await addBillPhoto(dialog, "bring_bill");
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Record bill" }),
     );
@@ -600,6 +630,7 @@ describe("Expense requests", () => {
       bill_number: "SH-2210",
       supplier_id: null,
       due_date: null,
+      bill: PHOTO_BILL,
     });
   });
 
@@ -757,6 +788,7 @@ describe("Expenses", () => {
     fireEvent.change(within(dialog).getByLabelText("Reference"), {
       target: { value: "EDC 01/2027" },
     });
+    await addBillPhoto(dialog, "record_expense");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
@@ -769,6 +801,7 @@ describe("Expenses", () => {
         bill_number: "EDC 01/2027",
         due_date: null,
         unit_id: null,
+        bill: PHOTO_BILL,
       });
     });
     expect(api.addSupplier).not.toHaveBeenCalled();
@@ -899,6 +932,7 @@ describe("Supplier bills", () => {
     fireEvent.change(within(dialog).getByLabelText("Supplier's bill number"), {
       target: { value: "LC-0931" },
     });
+    await addBillPhoto(dialog, "supplier_bill");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
@@ -911,6 +945,7 @@ describe("Supplier bills", () => {
         bill_number: "LC-0931",
         due_date: "2027-03-12",
         unit_id: null,
+        bill: PHOTO_BILL,
       });
     });
     expect(
@@ -938,6 +973,7 @@ describe("Supplier bills", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
       target: { value: "50" },
     });
+    await addBillPhoto(dialog, "supplier_bill");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       await within(dialog).findByText(/Account 6010 cannot take an expense/),
@@ -968,6 +1004,7 @@ describe("Supplier bills", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
       target: { value: "50" },
     });
+    await addBillPhoto(dialog, "supplier_bill");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText("This list could not be loaded. Try again."),
@@ -1032,5 +1069,654 @@ describe("Supplier bills", () => {
     expect(
       screen.queryByRole("button", { name: "Reverse payment" }),
     ).toBeNull();
+  });
+});
+
+// Accountant AI step 3 (DL-281): the bill on the Expense forms.
+
+/** What the AI read from a bill that matches this test's supplier, Unit and day. */
+const SHOP_READ: BillRead = {
+  ...READ,
+  supplier_name: "Sok Hardware",
+  bill_date: "2027-02-09",
+  unit_id: "unit-1",
+  unit_number: "U205",
+};
+
+const SEEN: RepeatedBill = {
+  kind: "EXPENSE",
+  id: "x-9",
+  number: "EX270002",
+  spent_on: "2027-02-09",
+  amount_cents: 250,
+  currency: "USD",
+  original_amount_minor: null,
+  supplier_name: "Sok Hardware",
+  why: "SAME_SUPPLIER_AMOUNT",
+};
+
+function labelOf(field: HTMLElement): HTMLElement {
+  const label = (field as HTMLInputElement).labels?.[0];
+  if (label === undefined) throw new Error("no label");
+  return label;
+}
+
+async function newReport(api: SpendingApi): Promise<HTMLElement> {
+  show("exreqs", api);
+  await press("New Expense report");
+  return screen.findByRole("dialog");
+}
+
+/** Types the parts the AI never fills, so the report can be sent. */
+function typeReport(dialog: HTMLElement, amount = "2.50"): void {
+  fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+    target: { value: "Tap washers for U205" },
+  });
+  fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+    target: { value: amount },
+  });
+}
+
+async function readTheBill(dialog: HTMLElement): Promise<void> {
+  fireEvent.click(
+    await within(dialog).findByRole("button", { name: "Read the bill" }),
+  );
+}
+
+describe("Bill on the Expense forms", () => {
+  afterEach(() => {
+    READING_POLL.ms = 2000;
+    READING_POLL.giveUpMs = 120_000;
+  });
+
+  it("TEST-FE-2456 reads the bill of an Expense report, marks each filled field AI read and sends the bill number", async () => {
+    const bill = fakeBillApi({
+      askReading: vi.fn(() => Promise.resolve(reading("DONE", SHOP_READ))),
+    });
+    const api = fakeApi({ bill });
+    const dialog = await newReport(api);
+    expect(dialog).toHaveTextContent(
+      "Take a photo of the bill. The AI fills the form, and you check it.",
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "Read the bill" }),
+    ).toBeNull();
+    await addBillPhoto(dialog, "urgent_report");
+    expect(
+      within(dialog).getByRole("link", { name: "Open the photo" }),
+    ).toHaveAttribute(
+      "href",
+      "/api/v1/properties/prop-1/ledger/bill-photos/ph-1",
+    );
+    await readTheBill(dialog);
+    expect(
+      await within(dialog).findByText(
+        "The AI read 6 fields. Check each one against the photo.",
+      ),
+    ).toBeInTheDocument();
+    expect(bill.askReading).toHaveBeenCalledWith(
+      "prop-1",
+      "ph-1",
+      "URGENT_REPORT",
+    );
+    const day = within(dialog).getByLabelText(/^Date spent/, {
+      selector: "input",
+    });
+    const purpose = within(dialog).getByLabelText(/^Purpose/);
+    const unit = within(dialog).getByLabelText(/^Unit/);
+    const amount = within(dialog).getByLabelText(/^Amount/);
+    const supplier = within(dialog).getByLabelText(/^Supplier/);
+    const number = within(dialog).getByLabelText(/^Bill number/);
+    // The date box shows the new day once the field has drawn again.
+    await waitFor(() => {
+      expect(day).toHaveValue("09/02/2027");
+    });
+    expect(purpose).toHaveValue("6050");
+    expect(unit).toHaveValue("unit-1");
+    expect(amount).toHaveValue("2.50");
+    expect(supplier).toHaveValue("Sok Hardware");
+    expect(number).toHaveValue("A-1182");
+    for (const field of [day, purpose, unit, amount, supplier, number]) {
+      expect(labelOf(field)).toHaveTextContent("AI read");
+    }
+    expect(dialog).toHaveTextContent(
+      "AI suggested this account because: tap washers are repair parts",
+    );
+    expect(dialog).toHaveTextContent("From the bill: Tap washer x2");
+    // The AI never fills why the money was spent.
+    expect(within(dialog).getByLabelText(/Reason/)).toHaveValue("");
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: "Tap washers for U205" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(api.submitRequest).toHaveBeenCalledWith(
+        "prop-1",
+        expect.objectContaining({
+          kind: "URGENT_REPORT",
+          account_code: "6050",
+          unit_id: "unit-1",
+          amount_cents: 250,
+          currency: "USD",
+          supplier_id: "sup-1",
+          spent_on: "2027-02-09",
+          bill: {
+            photo_ids: ["ph-1"],
+            no_bill_reason: null,
+            repeat_reason: null,
+            bill_number: "A-1182",
+          },
+        }) as unknown,
+      );
+    });
+    expect(bill.repeated).toHaveBeenCalledWith("prop-1", {
+      currency: "USD",
+      spent_on: "2027-02-09",
+      supplier_id: "sup-1",
+      amount_cents: 250,
+      riel_amount: null,
+      bill_number: "A-1182",
+      skip_request: null,
+      skip_expense: null,
+    });
+  });
+
+  it("TEST-FE-2457 takes the AI read mark off a field the person changes and keeps the others", async () => {
+    const bill = fakeBillApi({
+      askReading: vi.fn(() => Promise.resolve(reading("DONE", SHOP_READ))),
+    });
+    const dialog = await newReport(fakeApi({ bill }));
+    await addBillPhoto(dialog, "urgent_report");
+    await readTheBill(dialog);
+    await within(dialog).findByText(
+      "The AI read 6 fields. Check each one against the photo.",
+    );
+    const amount = within(dialog).getByLabelText(/^Amount/);
+    fireEvent.change(amount, { target: { value: "3.00" } });
+    expect(labelOf(amount)).not.toHaveTextContent("AI read");
+    const number = within(dialog).getByLabelText(/^Bill number/);
+    fireEvent.change(number, { target: { value: "A-1183" } });
+    expect(labelOf(number)).not.toHaveTextContent("AI read");
+    fireEvent.change(within(dialog).getByLabelText(/^Purpose/), {
+      target: { value: "6010" },
+    });
+    expect(
+      labelOf(within(dialog).getByLabelText(/^Purpose/)),
+    ).not.toHaveTextContent("AI read");
+    expect(dialog).not.toHaveTextContent("AI suggested this account");
+    expect(
+      labelOf(within(dialog).getByLabelText(/^Supplier/)),
+    ).toHaveTextContent("AI read");
+    expect(
+      labelOf(
+        within(dialog).getByLabelText(/^Date spent/, { selector: "input" }),
+      ),
+    ).toHaveTextContent("AI read");
+  });
+
+  it("TEST-FE-2458 needs a bill photo or No bill with a reason before an Expense report is sent", async () => {
+    const api = fakeApi();
+    const dialog = await newReport(api);
+    typeReport(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(dialog).toHaveTextContent(
+      "Add a photo of the bill, or choose No bill and write why.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    expect(dialog).toHaveTextContent(
+      "No bill. The approver sees this mark and your reason.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(dialog).toHaveTextContent("Write why there is no bill.");
+    expect(api.submitRequest).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "I have a bill after all" }),
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Add photo" }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    fireEvent.change(within(dialog).getByLabelText(/^Why is there no bill/), {
+      target: { value: "Street seller, no bill" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(api.submitRequest).toHaveBeenCalledWith(
+        "prop-1",
+        expect.objectContaining({
+          bill: {
+            photo_ids: [],
+            no_bill_reason: "Street seller, no bill",
+            repeat_reason: null,
+            bill_number: null,
+          },
+        }) as unknown,
+      );
+    });
+  });
+
+  it("TEST-FE-2459 warns about a bill entered already and sends it only with a reason", async () => {
+    const bill = fakeBillApi({
+      repeated: vi.fn(() => Promise.resolve([SEEN])),
+    });
+    const api = fakeApi({ bill });
+    const dialog = await newReport(api);
+    typeReport(dialog);
+    fireEvent.change(within(dialog).getByLabelText(/^Supplier/), {
+      target: { value: "Sok Hardware" },
+    });
+    await addBillPhoto(dialog, "urgent_report");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(
+      await within(dialog).findByText("This bill looks entered already."),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      "EX270002 on 09/02/2027: Sok Hardware, $2.50 (same supplier and amount)",
+    );
+    expect(api.submitRequest).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(
+      await within(dialog).findByText("Write why you send this bill again."),
+    ).toBeInTheDocument();
+    expect(api.submitRequest).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/^Why send it again/), {
+      target: { value: "Two washers bought twice the same day" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(api.submitRequest).toHaveBeenCalledWith(
+        "prop-1",
+        expect.objectContaining({
+          bill: {
+            photo_ids: ["ph-1"],
+            no_bill_reason: null,
+            repeat_reason: "Two washers bought twice the same day",
+            bill_number: null,
+          },
+        }) as unknown,
+      );
+    });
+  });
+
+  it("TEST-FE-2460 shows the warning when the app finds the same bill at the last moment", async () => {
+    const repeated = vi
+      .fn<SpendingApi["bill"]["repeated"]>()
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([{ ...SEEN, why: "SAME_BILL_NUMBER" }]);
+    const api = fakeApi({
+      bill: fakeBillApi({ repeated }),
+      submitRequest: vi.fn(() =>
+        Promise.reject(
+          new LedgerError(
+            422,
+            "This bill looks entered already",
+            "BILL_REPEATED",
+          ),
+        ),
+      ),
+    });
+    const dialog = await newReport(api);
+    typeReport(dialog);
+    await addBillPhoto(dialog, "urgent_report");
+    fireEvent.change(within(dialog).getByLabelText(/^Bill number/), {
+      target: { value: "A-1182" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(
+      await within(dialog).findByText("This bill looks entered already."),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("(same bill number)");
+    expect(repeated).toHaveBeenCalledTimes(2);
+    expect(
+      within(dialog).getByLabelText(/^Why send it again/),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2461 waits for the reading, and says so in plain words when the AI cannot read, is off or used its limit", async () => {
+    READING_POLL.ms = 1;
+    const later = vi
+      .fn<SpendingApi["bill"]["reading"]>()
+      .mockResolvedValueOnce(reading("READING"))
+      .mockResolvedValue(reading("DONE", SHOP_READ));
+    const waiting = fakeBillApi({
+      askReading: vi.fn(() => Promise.resolve(reading("WAITING"))),
+      reading: later,
+    });
+    let dialog = await newReport(fakeApi({ bill: waiting }));
+    await addBillPhoto(dialog, "urgent_report");
+    await readTheBill(dialog);
+    expect(
+      await within(dialog).findByText(
+        "The AI read 6 fields. Check each one against the photo.",
+      ),
+    ).toBeInTheDocument();
+    expect(later).toHaveBeenCalledWith("prop-1", "rd-1");
+    expect(later).toHaveBeenCalledTimes(2);
+    const cases: [SpendingApi["bill"]["askReading"], string][] = [
+      [
+        vi.fn(() => Promise.resolve(reading("UNREADABLE"))),
+        "Could not read this bill. Please type it. The photo stays attached.",
+      ],
+      [
+        vi.fn(() => Promise.resolve(reading("LIMIT"))),
+        "AI limit reached, please type it. The photo stays attached.",
+      ],
+      [
+        vi.fn(() => Promise.resolve(reading("OFF"))),
+        "The Accountant AI is off. Please type it. The photo stays attached.",
+      ],
+      [
+        vi.fn(() => Promise.reject(new LedgerError(503, null))),
+        "Could not read this bill. Please type it. The photo stays attached.",
+      ],
+    ];
+    for (const [askReading, words] of cases) {
+      cleanup();
+      window.location.hash = "";
+      dialog = await newReport(fakeApi({ bill: fakeBillApi({ askReading }) }));
+      await addBillPhoto(dialog, "urgent_report");
+      await readTheBill(dialog);
+      expect(await within(dialog).findByText(words)).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole("img", { name: "Bill photo 1" }),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText(/^Amount/)).toHaveValue("");
+    }
+    cleanup();
+    window.location.hash = "";
+    READING_POLL.giveUpMs = 0;
+    dialog = await newReport(
+      fakeApi({
+        bill: fakeBillApi({
+          askReading: vi.fn(() => Promise.resolve(reading("WAITING"))),
+          reading: vi.fn(() => Promise.resolve(reading("READING"))),
+        }),
+      }),
+    );
+    await addBillPhoto(dialog, "urgent_report");
+    await readTheBill(dialog);
+    expect(
+      await within(dialog).findByText(
+        "The AI has not answered yet. Please type it. The photo stays attached.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2462 adds photos without the AI when it is off, refuses a wrong file and says why an upload failed", async () => {
+    const bill = fakeBillApi({
+      state: vi.fn(() =>
+        Promise.resolve({ enabled: false, limit_used: false }),
+      ),
+    });
+    let dialog = await newReport(fakeApi({ bill }));
+    expect(
+      await within(dialog).findByText(
+        "Add a photo of the bill. It stays with the record.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByTestId("bill-urgent_report-file"), {
+      target: { files: [billFile("bill.gif", "image/gif")] },
+    });
+    expect(
+      await within(dialog).findByText("Use a JPG, PNG, WebP or PDF file."),
+    ).toBeInTheDocument();
+    expect(bill.addPhoto).not.toHaveBeenCalled();
+    await addBillPhoto(dialog, "urgent_report");
+    await addBillPhoto(dialog, "urgent_report", 2);
+    expect(
+      within(dialog).queryByRole("button", { name: "Read the bill" }),
+    ).toBeNull();
+    fireEvent.click(
+      at(within(dialog).getAllByRole("button", { name: "Remove" }), 0),
+    );
+    expect(
+      within(dialog).queryByRole("img", { name: "Bill photo 2" }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole("img", { name: "Bill photo 1" }),
+    ).toHaveAttribute(
+      "src",
+      "/api/v1/properties/prop-1/ledger/bill-photos/ph-2",
+    );
+    cleanup();
+    window.location.hash = "";
+    dialog = await newReport(
+      fakeApi({
+        bill: fakeBillApi({
+          state: vi.fn(() =>
+            Promise.resolve({ enabled: true, limit_used: true }),
+          ),
+          addPhoto: vi
+            .fn<SpendingApi["bill"]["addPhoto"]>()
+            .mockRejectedValueOnce(new LedgerError(422, "The file is too big"))
+            .mockResolvedValue({ id: "ph-5", width: 800, height: 600 }),
+        }),
+      }),
+    );
+    fireEvent.change(within(dialog).getByTestId("bill-urgent_report-file"), {
+      target: { files: [billFile()] },
+    });
+    expect(
+      await within(dialog).findByText(
+        "The photo could not be added. The file is too big",
+      ),
+    ).toBeInTheDocument();
+    await addBillPhoto(dialog, "urgent_report");
+    expect(
+      await within(dialog).findByRole("button", { name: "Read the bill" }),
+    ).toBeDisabled();
+    expect(dialog).toHaveTextContent(
+      "AI limit reached, please type it. The photo stays attached.",
+    );
+  });
+
+  it("TEST-FE-2463 reads a riel bill brought back for an advance at the form's rate", async () => {
+    const bill = fakeBillApi({
+      askReading: vi.fn(() =>
+        Promise.resolve(
+          reading("DONE", {
+            ...SHOP_READ,
+            currency: "KHR",
+            total_minor: 205_000,
+            bill_number: "SH-2210",
+          }),
+        ),
+      ),
+    });
+    const api = fakeApi({ bill });
+    show("exreqs", api);
+    fireEvent.click(
+      within(await rowOf("ER270003")).getByRole("button", {
+        name: "Record bill",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Record bill" }),
+    );
+    expect(dialog).toHaveTextContent(
+      "Add a photo of the bill, or choose No bill and write why.",
+    );
+    expect(api.recordBill).not.toHaveBeenCalled();
+    await addBillPhoto(dialog, "bring_bill");
+    await readTheBill(dialog);
+    await within(dialog).findByText(
+      "The AI read 6 fields. Check each one against the photo.",
+    );
+    expect(bill.askReading).toHaveBeenCalledWith(
+      "prop-1",
+      "ph-1",
+      "BRING_BILL",
+    );
+    const amount = within(dialog).getByLabelText(/Bill amount/);
+    expect(amount).toHaveValue("50.00");
+    expect(labelOf(amount)).toHaveTextContent("AI read");
+    expect(within(dialog).getByLabelText(/^Reference/)).toHaveValue("SH-2210");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Record bill" }),
+    );
+    await waitFor(() => {
+      expect(api.recordBill).toHaveBeenCalledWith("prop-1", "r-3", {
+        spent_cents: 5_000,
+        spent_on: "2027-02-10",
+        bill_number: "SH-2210",
+        supplier_id: null,
+        due_date: null,
+        bill: PHOTO_BILL,
+      });
+    });
+    expect(bill.repeated).toHaveBeenCalledWith(
+      "prop-1",
+      expect.objectContaining({
+        skip_request: "r-3",
+        amount_cents: 5_000,
+      }) as unknown,
+    );
+  });
+
+  it("TEST-FE-2464 reads a supplier bill to pay later and fills its due date from the bill date", async () => {
+    const bill = fakeBillApi({
+      askReading: vi.fn(() =>
+        Promise.resolve(
+          reading("DONE", {
+            ...SHOP_READ,
+            account_code: "6010",
+            total_minor: 22_000,
+            bill_number: "LC-0931",
+          }),
+        ),
+      ),
+    });
+    const api = fakeApi({ bill });
+    show("bills", api);
+    await press("Add supplier bill");
+    const dialog = await screen.findByRole("dialog");
+    await addBillPhoto(dialog, "supplier_bill");
+    await readTheBill(dialog);
+    await within(dialog).findByText(
+      "The AI read 6 fields. Check each one against the photo.",
+    );
+    expect(bill.askReading).toHaveBeenCalledWith(
+      "prop-1",
+      "ph-1",
+      "SUPPLIER_BILL",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
+        expense_date: "2027-02-09",
+        account_code: "6010",
+        description: "LC-0931",
+        amount_cents: 22_000,
+        paid_from_code: null,
+        supplier_id: "sup-1",
+        bill_number: "LC-0931",
+        due_date: "2027-03-11",
+        unit_id: null,
+        bill: PHOTO_BILL,
+      });
+    });
+  });
+
+  it("TEST-FE-2465 shows the approver the bill photo, what the AI read and what the person changed", async () => {
+    window.location.hash = "#/exreqs/ER270003";
+    const billOf = vi.fn<SpendingApi["bill"]["billOf"]>(() =>
+      Promise.resolve({
+        photos: [{ id: "ph-7", width: 1200, height: 1600 }],
+        no_bill_reason: null,
+        bill_number: "SH-2210",
+        repeat_of: [SEEN],
+        repeat_reason: "Second part of one bill",
+        ai_read: {
+          form: "BRING_BILL",
+          result: {
+            ...SHOP_READ,
+            bill_date: "2027-02-10",
+            total_minor: 6_000,
+            bill_number: "SH-2210",
+          },
+        },
+      }),
+    );
+    show("exreqs", fakeApi({ bill: fakeBillApi({ billOf }) }));
+    expect(
+      await screen.findByText("Bill brought back · EX270004"),
+    ).toBeInTheDocument();
+    expect(billOf).toHaveBeenCalledWith("prop-1", { expense_id: "x-1" });
+    expect(screen.getByRole("img", { name: "Bill photo 1" })).toHaveAttribute(
+      "src",
+      "/api/v1/properties/prop-1/ledger/bill-photos/ph-7",
+    );
+    expect(
+      screen.getByText("Photo kept with this record. Tap it to compare."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Sent again although it looks like EX270002. Reason: Second part of one bill",
+      ),
+    ).toBeInTheDocument();
+    const lines = screen
+      .getAllByRole("listitem")
+      .map((item) => item.textContent);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "AI read Supplier: AI read",
+        "AI read Total: AI said $60.00 · Sok Chenda changed it",
+        "AI read Bill date: AI read",
+        "AI read Account: AI read",
+        "AI read Unit: AI read",
+        "AI read Bill number: AI read",
+      ]),
+    );
+  });
+
+  it("TEST-FE-2466 shows No bill with its reason, and Typed by hand when the AI did not read the bill", async () => {
+    window.location.hash = "#/exreqs/ER270003";
+    const report: RequestDetail = {
+      ...DETAIL,
+      kind: "URGENT_REPORT",
+      spent_on: "2027-02-09",
+      expenses: [],
+    };
+    const empty = {
+      photos: [],
+      no_bill_reason: null,
+      bill_number: null,
+      repeat_of: [],
+      repeat_reason: null,
+      ai_read: null,
+    };
+    show(
+      "exreqs",
+      fakeApi({
+        request: vi.fn(() => Promise.resolve(report)),
+        bill: fakeBillApi({
+          billOf: vi.fn(() =>
+            Promise.resolve({ ...empty, no_bill_reason: "Street seller" }),
+          ),
+        }),
+      }),
+    );
+    expect(
+      await screen.findByText("No bill: Street seller"),
+    ).toBeInTheDocument();
+    cleanup();
+    show(
+      "exreqs",
+      fakeApi({
+        request: vi.fn(() => Promise.resolve(report)),
+        bill: fakeBillApi({
+          billOf: vi.fn(() =>
+            Promise.resolve({
+              ...empty,
+              photos: [{ id: "ph-8", width: 1200, height: 1600 }],
+            }),
+          ),
+        }),
+      }),
+    );
+    expect(
+      await screen.findByText("Typed by hand, the AI did not read this bill."),
+    ).toBeInTheDocument();
   });
 });

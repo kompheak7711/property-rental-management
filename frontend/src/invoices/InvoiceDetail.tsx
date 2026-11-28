@@ -6,6 +6,8 @@
 // a Draft made with Create Invoice again (DL-103). D6 (DL-239): Delete Draft takes a Draft made by
 // a person out of the list; one that another record uses is made Void instead.
 
+import type { InvoiceQrApi } from "../invoiceQrClient";
+import { useBuildingChoice } from "../shell/buildingChoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "../shell/backNav";
 
@@ -18,12 +20,17 @@ import {
 import type { LateChargeCard, PaymentsApi } from "../payments/paymentsClient";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { RowMenu } from "../shell/ui";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
-import { InvoiceDocument, SheetFrame } from "./InvoiceDocument";
+import {
+  InvoiceDocument,
+  SheetFrame,
+  useInvoiceQrSrc,
+} from "./InvoiceDocument";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -37,7 +44,7 @@ import {
   unitOf,
 } from "./invoicesData";
 import { invoiceType, ivt } from "./text";
-import { DetailLayout, PageHeader, RightNote } from "../shell/layouts";
+import { DetailLayout, PageHeader, WithNote } from "../shell/layouts";
 import { PayerCard, type PayerCardReads } from "../payments/PayerCard";
 
 function textOf(value: JsonValue | undefined): string | null {
@@ -237,6 +244,7 @@ export function InvoiceDetail({
   onChanged,
   lateApi,
   payerCard,
+  invoiceQrApi,
 }: {
   language: Language;
   api: Pick<
@@ -247,6 +255,8 @@ export function InvoiceDetail({
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
   /** The reads of the shared Customer card (design v81); none shows the short card. */
   payerCard?: PayerCardReads;
+  /** DL-270: the business's own ABA QR code from Settings; none keeps the bundled one. */
+  invoiceQrApi?: Pick<InvoiceQrApi, "load">;
   /** Something was saved; the list reads again. */
   onChanged: () => void;
   invoiceId: string;
@@ -257,6 +267,8 @@ export function InvoiceDetail({
   today: string;
   capabilities: ReadonlySet<string> | null;
 }) {
+  const { buildingOfUnitNumber } = useBuildingChoice();
+  const qrSrc = useInvoiceQrSrc(invoiceQrApi, propertyId);
   const [invoice, setInvoice] = useState<InvoiceResource | null>(null);
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
@@ -348,6 +360,19 @@ export function InvoiceDetail({
   }
 
   const state = stateOf(invoice, today);
+  const changeable = state !== "draft" && state !== "void";
+  const mayAdjust = changeable && may("invoices.adjust");
+  const mayVoid = changeable && may("invoices.void");
+  // Owner 23/11/2026: the phone's "More" menu only when Print, Adjust and Void are all there.
+  const moreMenu = mayAdjust && mayVoid;
+  const openAdjust = () => {
+    setNotice(null);
+    setDialog("adjust");
+  };
+  const openVoid = () => {
+    setNotice(null);
+    setDialog("void");
+  };
   const name = data?.names.get(invoice.customer_id) ?? null;
   const unit = data === null ? "" : unitOf(data, invoice);
   const leaseNumber =
@@ -492,41 +517,71 @@ export function InvoiceDetail({
                   {ivt(language, "act_receive")}
                 </a>
               )}
-            <button className="ui-btn" onClick={printSheet} type="button">
+            {/* Owner 23/11/2026 (phone button fixes, items 1, 2 and 5): each button keeps its
+                "Manager only" note with it, Void is red, and on a phone Print, Adjust and Void
+                sit in one "More" menu when all three are there. Above 640 px all show. */}
+            <button
+              className={moreMenu ? "ui-btn ui-nophone" : "ui-btn"}
+              onClick={printSheet}
+              type="button"
+            >
               <Icon name="print" />
               {ivt(language, "act_print")}
             </button>
-            {state !== "draft" &&
-              state !== "void" &&
-              may("invoices.adjust") && (
-                <>
-                  <button
-                    className="ui-btn"
-                    onClick={() => {
-                      setNotice(null);
-                      setDialog("adjust");
-                    }}
-                    type="button"
-                  >
-                    {ivt(language, "act_adjust")}
-                  </button>
-                  <RightNote>{ivt(language, "mgr_badge")}</RightNote>
-                </>
-              )}
-            {state !== "draft" && state !== "void" && may("invoices.void") && (
-              <>
+            {mayAdjust && (
+              <WithNote
+                className={moreMenu ? "ui-nophone" : undefined}
+                note={ivt(language, "mgr_badge")}
+              >
+                <button className="ui-btn" onClick={openAdjust} type="button">
+                  {ivt(language, "act_adjust")}
+                </button>
+              </WithNote>
+            )}
+            {mayVoid && (
+              <WithNote
+                className={moreMenu ? "ui-nophone" : undefined}
+                note={ivt(language, "mgr_badge")}
+              >
                 <button
-                  className="ui-btn"
-                  onClick={() => {
-                    setNotice(null);
-                    setDialog("void");
-                  }}
+                  className="ui-btn danger"
+                  onClick={openVoid}
                   type="button"
                 >
                   {ivt(language, "act_void")}
                 </button>
-                <RightNote>{ivt(language, "mgr_badge")}</RightNote>
-              </>
+              </WithNote>
+            )}
+            {moreMenu && (
+              <span className="ui-phoneonly">
+                <RowMenu
+                  label={ivt(language, "act_more")}
+                  name={ivt(language, "act_more")}
+                >
+                  <button className="ui-btn" onClick={printSheet} type="button">
+                    <Icon name="print" />
+                    {ivt(language, "act_print")}
+                  </button>
+                  <WithNote note={ivt(language, "mgr_badge")}>
+                    <button
+                      className="ui-btn"
+                      onClick={openAdjust}
+                      type="button"
+                    >
+                      {ivt(language, "act_adjust")}
+                    </button>
+                  </WithNote>
+                  <WithNote note={ivt(language, "mgr_badge")}>
+                    <button
+                      className="ui-btn danger"
+                      onClick={openVoid}
+                      type="button"
+                    >
+                      {ivt(language, "act_void")}
+                    </button>
+                  </WithNote>
+                </RowMenu>
+              </span>
             )}
           </>
         }
@@ -727,6 +782,8 @@ export function InvoiceDetail({
               invoice={invoice}
               name={name}
               phone={data?.phones.get(invoice.customer_id) ?? null}
+              building={buildingOfUnitNumber(unit)}
+              qrSrc={qrSrc}
               unit={unit}
             />
           </SheetFrame>

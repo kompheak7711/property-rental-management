@@ -1,0 +1,207 @@
+"""HTTP tests for the AI Manager settings card and history (DL-263), with an in-memory flow."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from fastapi.testclient import TestClient
+
+from property_rental.ai_manager_api import (
+    AiManagerInvalid,
+    AiManagerSettingsChange,
+    AiManagerVersionConflict,
+    UnavailableAiManagerFlow,
+    usd_from_micro,
+)
+from property_rental.app import create_app
+from test_unit_api import BROWSER, actor_with
+
+DEFAULTS: dict[str, Any] = {
+    "enabled": False,
+    "owner_telegram_user_id": None,
+    "report_time": "07:30",
+    "big_payment_usd_cents": 50000,
+    "quiet_from": "22:00",
+    "quiet_until": "06:00",
+    "monthly_limit_usd_cents": 2000,
+    "version": 0,
+}
+CARD: dict[str, Any] = {
+    "enabled": True,
+    "owner_telegram_user_id": 123456789,
+    "report_time": "07:30",
+    "big_payment_usd_cents": 50000,
+    "quiet_from": "22:00",
+    "quiet_until": "06:00",
+    "monthly_limit_usd_cents": 2000,
+    "reason": "Owner set up the AI Manager",
+}
+
+
+class InMemoryAiManagerFlow:
+    def __init__(self) -> None:
+        self.saved: dict[str, Any] = dict(DEFAULTS)
+        self.cost = 1_610_000
+        self.saves: list[tuple[str, str]] = []
+        self.messages = [
+            {
+                "id": str(uuid4()),
+                "occurred_at": f"2026-11-22T0{hour}:00:00+07:00",
+                "kind": "ANSWER" if hour % 2 else "QUESTION",
+                "body": f"Message {hour}",
+                "cost_micro_usd": 34000 if hour % 2 else 0,
+            }
+            for hour in range(9, 0, -1)
+        ]
+
+    def settings(self, property_id: UUID) -> dict[str, Any]:
+        del property_id
+        return dict(self.saved)
+
+    def save(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerSettingsChange,
+    ) -> dict[str, Any]:
+        del property_id
+        if expected_version != self.saved["version"]:
+            raise AiManagerVersionConflict(-1)
+        if values.enabled and values.owner_telegram_user_id is None:
+            raise AiManagerInvalid("OWNER_ACCOUNT_NEEDED")
+        self.saves.append((actor_id, values.reason))
+        self.saved = {
+            **values.model_dump(exclude={"reason"}),
+            "version": expected_version + 1,
+        }
+        return dict(self.saved)
+
+    def month_cost(self, property_id: UUID) -> int:
+        del property_id
+        return self.cost
+
+    def history(
+        self, property_id: UUID, limit: int, before: datetime | None
+    ) -> list[dict[str, Any]]:
+        del property_id
+        rows = [
+            row
+            for row in self.messages
+            if before is None or datetime.fromisoformat(str(row["occurred_at"])) < before
+        ]
+        return rows[:limit]
+
+
+def client(property_id: UUID, flow: object, *capabilities: str) -> TestClient:
+    return TestClient(
+        create_app(
+            actor_resolver=lambda _: actor_with(property_id, *capabilities),
+            ai_manager_flow=flow,  # type: ignore[arg-type]
+        )
+    )
+
+
+def test_only_the_owner_right_reads_and_changes_the_card() -> None:
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    manager = client(property_id, flow, "settings.manage", "reports.read", "audit.view")
+    other = client(uuid4(), flow, "ai_manager.manage")
+    url = f"/properties/{property_id}/ai-manager"
+
+    for blocked in (manager, other):
+        assert blocked.get(url).status_code == 403
+        assert blocked.get(f"{url}/history").status_code == 403
+        assert (
+            blocked.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=CARD).status_code == 403
+        )
+
+    card = owner.get(url)
+    assert card.status_code == 200 and card.headers["ETag"] == '"0"'
+    data = card.json()["data"]
+    assert data["enabled"] is False and data["report_time"] == "07:30"
+    assert data["month_cost"] == "$1.61" and data["month_used_percent"] == 8
+    assert owner.put(url, headers={"If-Match": '"0"'}, json=CARD).status_code == 403  # no browser
+
+
+def test_saving_needs_the_version_a_reason_and_good_values() -> None:
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    url = f"/properties/{property_id}/ai-manager"
+
+    assert owner.put(url, headers=BROWSER, json=CARD).status_code == 412
+    assert owner.put(url, headers={**BROWSER, "If-Match": '"3"'}, json=CARD).status_code == 412
+    for change in (
+        {"reason": "  "},
+        {"report_time": "7:30"},
+        {"quiet_from": "24:00"},
+        {"big_payment_usd_cents": 0},
+        {"monthly_limit_usd_cents": 100_001},
+        {"owner_telegram_user_id": 0},
+        {"secret": "x"},
+    ):
+        answer = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=CARD | change)
+        assert answer.status_code == 422, change
+    needs_account = owner.put(
+        url, headers={**BROWSER, "If-Match": '"0"'}, json=CARD | {"owner_telegram_user_id": None}
+    )
+    assert needs_account.status_code == 422
+    # The database refuses it too (a second guard).
+    flow_only = InMemoryAiManagerFlow()
+    try:
+        flow_only.save(
+            property_id,
+            "owner",
+            0,
+            AiManagerSettingsChange.model_construct(**(CARD | {"owner_telegram_user_id": None})),
+        )
+    except AiManagerInvalid as exc:
+        assert exc.code == "OWNER_ACCOUNT_NEEDED"
+    else:
+        raise AssertionError("not refused")
+
+    saved = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=CARD)
+    assert saved.status_code == 200 and saved.headers["ETag"] == '"1"'
+    assert saved.json()["data"]["enabled"] is True
+    assert saved.json()["data"]["owner_telegram_user_id"] == 123456789
+    assert flow.saves[-1][1] == "Owner set up the AI Manager"
+    stale = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=CARD)
+    assert stale.status_code == 412
+
+
+def test_history_pages_newest_first_with_cost_text() -> None:
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    url = f"/properties/{property_id}/ai-manager/history"
+
+    first = owner.get(url, params={"limit": 4}).json()["data"]
+    assert [row["body"] for row in first["items"]] == [
+        "Message 9",
+        "Message 8",
+        "Message 7",
+        "Message 6",
+    ]
+    assert first["items"][0]["cost"] == "$0.04" and first["items"][1]["cost"] == "$0.00"
+    second = owner.get(url, params={"limit": 4, "before": first["next_before"]}).json()["data"]
+    assert second["items"][0]["body"] == "Message 5"
+    last = owner.get(url, params={"limit": 50}).json()["data"]
+    assert len(last["items"]) == 9 and last["next_before"] is None
+    assert owner.get(url, params={"limit": 0}).status_code == 422
+    assert owner.get(url, params={"limit": 201}).status_code == 422
+    assert owner.get(url, params={"before": "2026-11-22T05:00:00"}).status_code == 422
+
+
+def test_no_database_answers_503_and_micro_dollars_round_up() -> None:
+    property_id = uuid4()
+    owner = client(property_id, UnavailableAiManagerFlow(), "ai_manager.manage")
+    assert owner.get(f"/properties/{property_id}/ai-manager").status_code == 503
+    assert usd_from_micro(0) == "$0.00"
+    assert usd_from_micro(1) == "$0.01"
+    assert usd_from_micro(34000) == "$0.04"
+    assert usd_from_micro(20_000_000) == "$20.00"
+    assert usd_from_micro(1_234_560_000) == "$1,234.56"

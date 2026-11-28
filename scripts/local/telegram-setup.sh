@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sets up the three Telegram bots for the test run on the Mac mini (owner ask 07/11/2026).
+# Sets up the four Telegram bots (the fourth is the Owner's AI Manager) for the test run on the Mac mini (owner ask 07/11/2026).
 # Double-click "Set up Telegram test.command" in the repository folder, or:
 #
 #   sh scripts/local/telegram-setup.sh
@@ -28,7 +28,8 @@ trap 'stty echo 2>/dev/null || true' EXIT INT TERM HUP
 WRANGLER_VERSION=4.151.3
 TG="$PRM_LOCAL/telegram"
 CFG="$TG/wrangler.toml"
-BOTS="customer tenant staff"
+# manager: the Owner's private AI Manager bot (DL-264).
+BOTS="customer tenant staff manager"
 umask 077
 mkdir -p "$TG" "$TG/status" "$TG/media"
 chmod 700 "$TG"
@@ -125,6 +126,36 @@ for bot in $BOTS; do
   name=$(telegram "$file" getMe | json_field result.username)
   printf '   %s bot: @%s\n' "$bot" "$name"
 done
+
+# The AI Manager's Claude API key (DL-265). It may be added later: run this again.
+key_file="$TG/anthropic_api_key"
+if [ -s "$key_file" ]; then
+  printf '   AI Manager Claude API key: already set. Press Return to keep it, or paste a new key: '
+else
+  printf '   AI Manager Claude API key (sk-ant-...), or press Return to add it later: '
+fi
+stty -echo
+IFS= read -r api_key || api_key=
+stty echo
+printf '\n'
+api_key=$(printf '%s' "$api_key" | tr -d ' \r\n')
+if [ -n "$api_key" ]; then
+  case "$api_key" in
+    sk-ant-*) ;;
+    *) prm_fail "That does not look like a Claude API key. Copy it again from the Claude Console." ;;
+  esac
+  case "$api_key" in
+    *[!A-Za-z0-9_-]*) prm_fail "That does not look like a Claude API key. Copy it again from the Claude Console." ;;
+  esac
+  printf '%s' "$api_key" > "$key_file"
+  chmod 600 "$key_file"
+fi
+api_key=
+if [ -s "$key_file" ]; then
+  printf '   AI Manager Claude API key: saved.\n'
+else
+  printf '   AI Manager Claude API key: not set yet. The AI Manager will say it has no key.\n'
+fi
 
 printf '\n3 of 6: signing in to Cloudflare...\n'
 if ! wrangler whoami 2>/dev/null | grep -q "You are logged in"; then

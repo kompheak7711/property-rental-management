@@ -321,9 +321,9 @@ export function CleaningRatesCard({
   if (settings === null) return null;
   if (settings === "failed") {
     return (
-      <section aria-labelledby="rates-cleaning" className="ui-card pad0">
+      <section aria-labelledby="rates-cleaning-head" className="ui-card pad0">
         <header className="ui-chead pad">
-          <h2 id="rates-cleaning">{sst(language, "cl_title")}</h2>
+          <h2 id="rates-cleaning-head">{sst(language, "cl_title")}</h2>
         </header>
         <div className="ui-notice warn pad" role="status">
           <Icon name="alert" />
@@ -372,9 +372,9 @@ export function CleaningRatesCard({
           </div>
         )}
       </div>
-      <section aria-labelledby="rates-cleaning" className="ui-card pad0">
+      <section aria-labelledby="rates-cleaning-head" className="ui-card pad0">
         <header className="ui-chead pad">
-          <h2 id="rates-cleaning">{sst(language, "cl_title")}</h2>
+          <h2 id="rates-cleaning-head">{sst(language, "cl_title")}</h2>
           {manage && (
             <button
               className="ui-btn"

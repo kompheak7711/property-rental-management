@@ -48,7 +48,8 @@ Cloudflare, never into this repository or a chat.
     ```
     Copy them into `/etc/prm/secrets/` (mode 0600, owner prm-ops) as
     `prm_production_relay_office_private_key` and `prm_production_relay_pull_key`.
-    Each bot's token goes there too, as `prm_production_{customer|tenant|staff}_bot_token`.
+    Each bot's token goes there too, as `prm_production_{customer|tenant|staff|manager}_bot_token`
+    (the manager bot is the Owner's AI Manager; it is listed in the operations file only once made).
     Then delete `office.pem` and `relay-pull.key` from where you made them.
 2. In Cloudflare: create the D1 database `chetana-relay` and the R2 bucket
    `chetana-relay-media`. Put the database id in `wrangler.toml`.
@@ -120,6 +121,17 @@ The relay answers these at once too. The office sends one body per bot (`PUT /of
   on shift and the Authorizers.
 
 Each item carries what the relay did, so the app saves it without answering twice.
+
+## The AI Manager bot (DL-264)
+
+The Owner's private, read-only bot (`relay/src/manager.ts`). The relay never answers a question
+itself: it says "Checking the app..." to the Owner, "This bot is private." to anyone else, and on
+`/start` tells the person their own Telegram account number (the Owner types it on the app's
+Settings, AI Manager card). The Owner is the one account the office sends with
+`PUT /office/access/manager` (role `OWNER`, at most one; empty while the AI Manager is off). It
+has no forms and no offline texts, and its photos and voice notes are not fetched. The office
+pulls its items alone with `GET /office/items?bot=manager` on every run (every 10 seconds); a pull
+without `bot` leaves them out, so the other bots stay at 150 seconds.
 
 ## The one-time Telegram QR (DL-214)
 

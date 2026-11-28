@@ -1,5 +1,6 @@
 """The QR picture of a new sign-in code's provisioning link (login sub-slice L6), and of a
-one-time Telegram link that links a tenant or a short-stay guest (DL-214).
+one-time Telegram link that links a tenant or a short-stay guest (DL-214), and of a new
+Employee card code (DL-284), so the card can be printed while the code is still on screen.
 
 The picture is built on the server with the approved `qrcode` library, so the secret never
 leaves the one-time enrollment answer for another service or library in the browser. Only the
@@ -15,6 +16,7 @@ from qrcode.constants import ERROR_CORRECT_M  # type: ignore[import-untyped]
 
 QR_QUIET_ZONE_MODULES: Final = 4
 TELEGRAM_LINK: Final = re.compile(r"https://t\.me/[A-Za-z][A-Za-z0-9_]{3,31}\?start=[0-9a-f]{40}")
+EMPLOYEE_CARD_CODE: Final = re.compile(r"CHETANA-E-[0-9a-f]{64}")
 
 
 def provisioning_qr_svg(provisioning_uri: str) -> str:
@@ -29,6 +31,17 @@ def telegram_link_qr_svg(link: str) -> str:
     if TELEGRAM_LINK.fullmatch(link) is None:
         raise ValueError("invalid Telegram link")
     return _qr_svg(link)
+
+
+def employee_card_qr_svg(code: str) -> str:
+    """The QR of a new Employee card code (DL-284): `CHETANA-E-` and 64 hex letters only.
+
+    The database keeps only the code's hash, so this picture is made once, in the same answer
+    that shows the new code, and is never stored.
+    """
+    if EMPLOYEE_CARD_CODE.fullmatch(code) is None:
+        raise ValueError("invalid employee card code")
+    return _qr_svg(code)
 
 
 def _qr_svg(data: str) -> str:

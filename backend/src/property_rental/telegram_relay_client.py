@@ -145,10 +145,20 @@ class RelayClient:
             raise RelayError("relay_bad_answer")
         return document
 
-    def pull(self, limit: int = 50) -> RelayBatch:
+    def pull(self, limit: int = 50, bot: str | None = None) -> RelayBatch:
+        """What waits in the relay. Without `bot`, every bot's items but the AI Manager's; with
+        bot="MANAGER", the AI Manager bot's alone (DL-264); with bot="ASK", the Tenant helper's
+        questions alone (DL-273)."""
         import base64
 
-        document = self._json("GET", f"/office/items?limit={max(1, min(limit, 100))}")
+        query = f"limit={max(1, min(limit, 100))}"
+        if bot == "MANAGER":
+            query += "&bot=manager"
+        elif bot == "ASK":
+            query += "&bot=ask"
+        elif bot is not None:
+            raise RelayError("relay_bot_unknown")
+        document = self._json("GET", f"/office/items?{query}")
         raw_items = document.get("items")
         if not isinstance(raw_items, list):
             raise RelayError("relay_bad_answer")
@@ -206,6 +216,10 @@ class RelayClient:
 
     def set_choices(self, bot: str, choices: dict[str, object]) -> None:
         self._json("PUT", f"/office/choices/{bot.lower()}", {"choices": choices})
+
+    def set_card(self, user: int, card: dict[str, object]) -> None:
+        """DL-278: the request card the Front desk AI filled for a Customer bot chat."""
+        self._json("PUT", "/office/card/customer", {"user_id": user, "card": card})
 
     def set_offline(self, bot: str, texts: dict[str, object], links: dict[str, object]) -> None:
         """What the relay answers with while the office is away (DL-210)."""

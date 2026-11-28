@@ -58,6 +58,8 @@ const TEXT = {
   retry: ["Retry", "ព្យាយាមម្តងទៀត"],
   // new: a person the screen cannot name (the user list needs identity.manage_access).
   someone: ["A user ({0})", "អ្នកប្រើ ({0})"],
+  // Browser test 25/11/2026.
+  scheduled: ["The app (automatic job)", "កម្មវិធី (ការងារស្វ័យប្រវត្តិ)"],
   // new
   me: ["{0} (you)", "{0} (អ្នក)"],
   // new

@@ -246,16 +246,15 @@ export function JointInspectionForm({
       title={inspection.inspection_number}
       actions={
         inspection.status !== "DRAFT" && (
-          <button
+          <a
             className="ui-btn"
-            onClick={() => {
-              window.print();
-            }}
-            type="button"
+            href={api.pdfUrl(propertyId, inspection.inspection_id)}
+            rel="noopener"
+            target="_blank"
           >
             <Icon name="print" />
             {jt(language, "print")}
-          </button>
+          </a>
         )
       }
     />
@@ -513,6 +512,7 @@ function NoteBox({
       <label htmlFor={id}>{jt(language, "note")}</label>
       <input
         aria-describedby={empty ? `${id}-need` : undefined}
+        className="ji-input"
         aria-invalid={empty ? true : undefined}
         disabled={busy}
         id={id}
@@ -802,7 +802,7 @@ function KeyBox({
     <div className="ui-field">
       <label htmlFor={id}>{jt(language, name)}</label>
       <input
-        className="ui-num"
+        className="ji-input ji-count ui-num"
         disabled={busy}
         id={id}
         inputMode="numeric"
@@ -873,7 +873,7 @@ function MeterBox({
         <input
           aria-describedby={bad ? `${id}-bad` : undefined}
           aria-invalid={bad ? true : undefined}
-          className="ui-num"
+          className="ji-input ji-reading ui-num"
           disabled={busy}
           id={id}
           inputMode="decimal"
@@ -982,6 +982,7 @@ function KeysStep({
               {jt(language, "other_keys_note")}
             </label>
             <input
+              className="ji-input"
               disabled={busy}
               id="ji-key-note"
               maxLength={200}
@@ -1512,6 +1513,7 @@ function DoneView({
                   aria-describedby={
                     tried && reason.trim() === "" ? "ji-reason-need" : undefined
                   }
+                  className="ji-input"
                   aria-invalid={
                     tried && reason.trim() === "" ? true : undefined
                   }

@@ -26,6 +26,7 @@ import {
   type DueDaysSetting,
   InvoiceClientError,
 } from "../invoiceClient";
+import type { InvoiceQrApi } from "../invoiceQrClient";
 import {
   type PaymentMethodConfiguration,
   type PropertyBusinessConfiguration,
@@ -59,6 +60,7 @@ import {
   ruleValueInput,
   ruleValueText,
 } from "./businessSettingsClient";
+import { InvoiceQrCard } from "./InvoiceQrCard";
 import { type SettingsTextKey, hasSettingsText, sst } from "./text";
 
 export interface BusinessApi {
@@ -75,6 +77,8 @@ export interface BusinessApi {
   settings: BusinessSettingsApi;
   /** The days after issue for other Invoices stay the V1 Property setting (DL-118). */
   dueDays: DueDaysApi;
+  /** DL-270: the business's own ABA QR code on every Invoice. */
+  invoiceQr?: InvoiceQrApi;
 }
 
 interface Loaded {
@@ -804,6 +808,18 @@ export function BusinessTab({
             </ul>
             <p className="ui-small ui-muted">{sst(language, "pm_note")}</p>
           </Card>
+        )}
+        {/* DL-270 (owner 23/11/2026): the business's own ABA QR code on every Invoice, the
+            whole width under Payment Methods. */}
+        {tab === "general" && api.invoiceQr !== undefined && (
+          <InvoiceQrCard
+            api={api.invoiceQr}
+            language={language}
+            onDone={(ok, text) => {
+              setToast({ ok, text });
+            }}
+            propertyId={propertyId}
+          />
         )}
       </SubTabPanel>
 

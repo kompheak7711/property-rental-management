@@ -32,6 +32,23 @@ import {
   type HealthStatus,
 } from "./healthClient";
 import { type SettingsTextKey, sst } from "./text";
+import { AiManagerSettingsCard } from "../aimanager/AiManagerCard";
+import { type AiManagerApi, aiManagerApi } from "../aimanager/aiManagerClient";
+import { AccountantAiSettingsCard } from "../accountantai/AccountantAiCard";
+import {
+  type AccountantAiApi,
+  accountantAiApi,
+} from "../accountantai/accountantAiClient";
+import { FrontDeskAiTab } from "../frontdeskai/FrontDeskAiCard";
+import {
+  type FrontDeskAiApi,
+  frontDeskAiApi,
+} from "../frontdeskai/frontDeskAiClient";
+import { TenantHelperSettingsCard } from "../tenanthelper/TenantHelperCard";
+import {
+  type TenantHelperApi,
+  tenantHelperApi,
+} from "../tenanthelper/tenantHelperClient";
 import { type BusinessApi, BusinessTab } from "./BusinessTab";
 import { type RatesApi, RatesTab } from "./RatesTab";
 import { type SetupApi, UnitSetupTab } from "./UnitSetupTab";
@@ -47,7 +64,11 @@ export type SettingsTab =
   | "units"
   | "users"
   | "sites"
-  | "health";
+  | "health"
+  | "aimanager"
+  | "tenanthelper"
+  | "frontdeskai"
+  | "accountantai";
 
 /** UI v81: the sub-tabs of the Users and access page (moved out of Settings). */
 export type AccessTab = "users" | "roles" | "signin" | "history";
@@ -109,6 +130,34 @@ const TABS: readonly {
     icon: "check",
     needs: ["operations.status.read"],
   },
+  // AI Manager step 3 (DL-263, mock-up phase 4): the Owner only.
+  {
+    tab: "aimanager",
+    label: "se_tab_ai",
+    icon: "send",
+    needs: ["ai_manager.manage"],
+  },
+  // Tenant helper step 6 (DL-274, mock-up phase 4): the Owner only.
+  {
+    tab: "tenanthelper",
+    label: "se_tab_helper",
+    icon: "send",
+    needs: ["tenant_helper.manage"],
+  },
+  // Front desk AI step 6 (DL-280, mock-up phase 4): the Owner only.
+  {
+    tab: "frontdeskai",
+    label: "se_tab_desk",
+    icon: "send",
+    needs: ["front_desk_ai.manage"],
+  },
+  // Accountant AI step 6 (DL-281, mock-up phase 4): the Owner only.
+  {
+    tab: "accountantai",
+    label: "se_tab_accountant",
+    icon: "send",
+    needs: ["accountant_ai.manage"],
+  },
 ];
 
 export interface SettingsPageProps {
@@ -136,6 +185,14 @@ export interface SettingsPageProps {
   testApp?: boolean;
   /** The Booking sites tab (tests pass a fake). */
   stayApi?: ShortStaysApi;
+  /** The AI Manager tab (tests pass a fake). */
+  aiApi?: AiManagerApi;
+  /** The Tenant helper tab (tests pass a fake). */
+  helperApi?: TenantHelperApi;
+  /** The Front desk AI tab (tests pass a fake). */
+  deskApi?: FrontDeskAiApi;
+  /** The Accountant AI tab (tests pass a fake). */
+  accountantApi?: AccountantAiApi;
 }
 
 function Earlier({
@@ -387,6 +444,10 @@ export function SettingsPage({
   mode = "settings",
   testApp = false,
   stayApi = shortStaysApi,
+  aiApi = aiManagerApi,
+  helperApi = tenantHelperApi,
+  deskApi = frontDeskAiApi,
+  accountantApi = accountantAiApi,
 }: SettingsPageProps) {
   const detail = useHashDetail(mode === "access" ? "access" : "settings");
   // UI v81: Users and sign-in moved to its own menu item; an old address goes there.
@@ -462,9 +523,14 @@ export function SettingsPage({
               testApp={testApp}
             />
           )}
-          {tab !== undefined && tab !== "health" && (
-            <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
-          )}
+          {tab !== undefined &&
+            tab !== "health" &&
+            tab !== "aimanager" &&
+            tab !== "tenanthelper" &&
+            tab !== "frontdeskai" &&
+            tab !== "accountantai" && (
+              <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
+            )}
           {noProperty && (
             <div className="ui-notice warn" role="status">
               <Icon name="alert" />
@@ -478,6 +544,38 @@ export function SettingsPage({
               language={language}
               propertyId={propertyId}
               today={todayInPhnomPenh()}
+            />
+          )}
+          {tab === "aimanager" && !noProperty && (
+            <AiManagerSettingsCard
+              active={active}
+              api={aiApi}
+              language={language}
+              propertyId={propertyId}
+            />
+          )}
+          {tab === "tenanthelper" && !noProperty && (
+            <TenantHelperSettingsCard
+              active={active}
+              api={helperApi}
+              language={language}
+              propertyId={propertyId}
+            />
+          )}
+          {tab === "accountantai" && !noProperty && (
+            <AccountantAiSettingsCard
+              active={active}
+              api={accountantApi}
+              language={language}
+              propertyId={propertyId}
+            />
+          )}
+          {tab === "frontdeskai" && !noProperty && (
+            <FrontDeskAiTab
+              active={active}
+              api={deskApi}
+              language={language}
+              propertyId={propertyId}
             />
           )}
           {tab === "units" && !noProperty && (

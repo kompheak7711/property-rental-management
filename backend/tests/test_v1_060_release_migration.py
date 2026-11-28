@@ -278,8 +278,9 @@ def test_the_faster_reports_and_home_page_give_the_old_answers(
                     sql.format(signature.split("(")[0]), arguments(prop)
                 ).fetchall()
                 old_rows = connection.execute(sql.format(old), arguments(prop)).fetchall()
-                if signature == REPORT_SPEED.PARTS:
-                    # The Payment parts have no order of their own; their readers sort them.
+                if signature in (REPORT_SPEED.PARTS, REPORT_SPEED.INCOME_FACTS):
+                    # The Payment parts and the income facts have no order of their own (rows of
+                    # one Unit, month and kind may come either way); their readers sort them.
                     new_rows.sort(key=repr)
                     old_rows.sort(key=repr)
                 assert new_rows == old_rows, (signature, prop)

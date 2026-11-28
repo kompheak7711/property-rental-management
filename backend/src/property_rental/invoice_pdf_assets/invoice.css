@@ -16,6 +16,7 @@
 .doc .logo{height:17mm;width:auto;display:block}
 .doc .biz{margin-top:3mm;color:#5C625E;font-size:8pt;line-height:1.5}
 .doc .biz b{color:#252A28;font-weight:600}
+.doc .biz .bld{display:block}
 .doc .title{text-align:right}
 .doc .title>.kh{display:block;font-size:17pt;font-weight:600;color:#4D6153;line-height:1.5}
 .doc .title>.en{display:block;font-family:"Spectral SC",Georgia,serif;font-weight:500;font-size:20pt;letter-spacing:.06em;color:#4D6153;line-height:1}
@@ -43,7 +44,7 @@
 .doc .sum .due{display:flex;justify-content:space-between;align-items:center;background:#F4F1EA;border-left:1.2mm solid #4D6153;padding:3mm 4mm;margin-top:1.5mm}
 .doc .sum .due .n{font-size:16pt;color:#4D6153}
 .doc .pay{margin:0 0 7mm;display:grid;grid-template-columns:34mm 1fr;gap:6mm;padding:5mm;border:.3mm solid #CEC7BA;border-radius:2mm;align-items:center}
-.doc .pay img{width:34mm;height:34mm;display:block}
+.doc .pay img{width:34mm;height:auto;max-height:56mm;object-fit:contain;display:block}
 .doc .pay p{margin:0;font-size:9.5pt;line-height:1.6;color:#5C625E}
 .doc .pay p .kh{display:block;margin-bottom:.4mm}
 .doc .pay p b{color:#252A28}

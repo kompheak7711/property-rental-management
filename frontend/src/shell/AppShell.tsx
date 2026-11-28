@@ -20,6 +20,7 @@ import {
 } from "react";
 
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_Reverse.svg";
+import { BuildingSwitch } from "./buildingChoice";
 import type { Language } from "../signInText";
 import { Icon } from "./icons";
 import { PageHeadContext, type PageHeadSlots } from "./pageHead";
@@ -29,6 +30,7 @@ import {
   MENU,
   allowedGroupsOf,
   allowedPagesOf,
+  detailFromHash,
   groupLabel,
   hashForPage,
   menuGroupKey,
@@ -85,6 +87,7 @@ const TABBED_HEAD: ReadonlySet<string> = new Set([
   "fassets",
   "bankcash",
   "lclose",
+  "bookscheck",
   "employees",
   "loans",
   "payroll",
@@ -510,7 +513,14 @@ export function AppShell({
             {
               item,
               first,
-              subs: subItemsOf(item, page, subTab, capabilities, language),
+              subs: subItemsOf(
+                item,
+                page,
+                subTab,
+                capabilities,
+                language,
+                detailFromHash(hash),
+              ),
             },
           ];
     }),
@@ -569,6 +579,7 @@ export function AppShell({
               </span>
             )}
           </div>
+          <BuildingSwitch language={language} />
         </div>
         <button
           aria-pressed={rail}

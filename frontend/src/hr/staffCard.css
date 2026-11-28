@@ -1,0 +1,310 @@
+/* DL-284: the printed Employee card, from the approved sample
+   brand-kit/05_Templates/employee-cards (24/11/2026). Bank-card size 54 x 85.6 mm, upright.
+   The fonts are hosted with the app, like the Invoice and the sign-in fonts. */
+
+@font-face {
+  font-family: "Spectral SC";
+  src: url("../../assets/fonts/SpectralSC-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("../../assets/fonts/Montserrat-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kantumruy Pro";
+  src: url("../../assets/fonts/KantumruyPro-Variable.ttf") format("truetype");
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.sc-card {
+  width: 54mm;
+  height: 85.6mm;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #f2eee5;
+  color: #252a28;
+  font-family: "Montserrat", "Kantumruy Pro", sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.sc-card * {
+  box-sizing: border-box;
+}
+.sc-card [lang="km"],
+.sc-card .sc-k {
+  font-family: "Kantumruy Pro", sans-serif;
+}
+.sc-hdr {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 25mm;
+  background: #4d6153;
+}
+.sc-hdr img {
+  position: absolute;
+  top: 2.6mm;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 31mm;
+}
+.sc-photo {
+  position: absolute;
+  top: 16.6mm;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 23mm;
+  height: 27.6mm;
+  border-radius: 2.2mm;
+  border: 0.9mm solid #f2eee5;
+  background:
+    radial-gradient(circle at 50% 38%, #b9b0a3 0 4.2mm, transparent 4.3mm),
+    radial-gradient(
+      ellipse 8mm 7mm at 50% 100%,
+      #b9b0a3 0 99%,
+      transparent 100%
+    ),
+    #e4ded3;
+  box-shadow: 0 0.3mm 0.8mm rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.sc-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sc-ph {
+  position: absolute;
+  bottom: 1.2mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 4.2pt;
+  letter-spacing: 0.08em;
+  color: #7d766c;
+  font-weight: 600;
+}
+.sc-name {
+  position: absolute;
+  top: 45.6mm;
+  left: 2mm;
+  right: 2mm;
+  text-align: center;
+  font-family: "Spectral SC", serif;
+  font-weight: 500;
+  font-size: 12pt;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-kname {
+  position: absolute;
+  top: 51.6mm;
+  left: 2mm;
+  right: 2mm;
+  text-align: center;
+  font-weight: 500;
+  font-size: 8.6pt;
+  line-height: 1.3;
+  color: #4d6153;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sc-job {
+  position: absolute;
+  top: 58.6mm;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50mm;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #4d6153;
+  color: #f2eee5;
+  border-radius: 3mm;
+  padding: 0.9mm 3.2mm;
+  font-size: 6.3pt;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.sc-jkm {
+  position: absolute;
+  top: 63.8mm;
+  left: 2mm;
+  right: 2mm;
+  text-align: center;
+  font-size: 7pt;
+  line-height: 1.3;
+}
+.sc-idrow {
+  position: absolute;
+  top: 70.2mm;
+  left: 5mm;
+  right: 5mm;
+  border-top: 0.25mm solid #b9b0a3;
+  padding-top: 1.6mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.sc-lab {
+  font-size: 4.6pt;
+  letter-spacing: 0.12em;
+  color: #9a7450;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.sc-lab span {
+  letter-spacing: 0;
+  font-weight: 500;
+  text-transform: none;
+}
+.sc-val {
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.sc-stripe {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3.4mm;
+}
+.sc-stripe i {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.6mm;
+  background: #9a7450;
+}
+/* back */
+.sc-mono {
+  position: absolute;
+  top: 4mm;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 11mm;
+}
+.sc-bt {
+  position: absolute;
+  top: 16.2mm;
+  left: 2mm;
+  right: 2mm;
+  text-align: center;
+  font-size: 6.4pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4d6153;
+}
+.sc-btk {
+  position: absolute;
+  top: 19.6mm;
+  left: 2mm;
+  right: 2mm;
+  text-align: center;
+  font-size: 7pt;
+  color: #4d6153;
+}
+.sc-qr {
+  position: absolute;
+  top: 25.6mm;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 33mm;
+  height: 33mm;
+  background: #fff;
+  border-radius: 2mm;
+  padding: 1.2mm;
+  border: 0.25mm solid #b9b0a3;
+}
+.sc-qr img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.sc-scan {
+  position: absolute;
+  top: 61mm;
+  left: 3mm;
+  right: 3mm;
+  text-align: center;
+  font-size: 5.4pt;
+  line-height: 1.35;
+}
+.sc-scan b {
+  font-weight: 700;
+}
+.sc-scan .sc-k {
+  font-size: 6pt;
+}
+.sc-ret {
+  position: absolute;
+  top: 71.2mm;
+  left: 2.5mm;
+  right: 2.5mm;
+  text-align: center;
+  font-size: 4.3pt;
+  line-height: 1.4;
+  color: #6f685f;
+  border-top: 0.25mm solid #b9b0a3;
+  padding-top: 1.3mm;
+}
+.sc-ret .sc-k {
+  font-size: 4.5pt;
+}
+
+/* On screen: front and back side by side, larger, with rounded corners. */
+.sc-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin: 12px 0 16px;
+  zoom: 1.35;
+}
+.sc-preview .sc-card {
+  border-radius: 3mm;
+  box-shadow: 0 1mm 3mm rgba(0, 0, 0, 0.18);
+}
+@media (max-width: 520px) {
+  .sc-preview {
+    zoom: 1;
+  }
+}
+
+/* The print copy is hidden on screen; while printing, only it shows, one side per page. */
+.sc-sheet {
+  display: none;
+}
+@media print {
+  body.sc-printing > *:not(.sc-sheet) {
+    display: none !important;
+  }
+  body.sc-printing > .sc-sheet {
+    display: block;
+  }
+  body.sc-printing {
+    margin: 0;
+    background: #fff;
+  }
+  .sc-sheet .sc-card {
+    break-after: page;
+    page-break-after: always;
+  }
+  .sc-sheet .sc-card:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

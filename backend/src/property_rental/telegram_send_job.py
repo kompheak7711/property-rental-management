@@ -20,11 +20,16 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Protocol
 from uuid import UUID
+
+import psycopg
 
 from property_rental import aba_qr, payway
 from property_rental.invoice_pdf import InvoicePdfError
+from property_rental.joint_inspection_pdf import file_name as joint_inspection_file_name
+from property_rental.joint_inspection_pdf import joint_inspection_pdf
+from property_rental.joint_inspections_api import InspectionFiles
 from property_rental.operations_config import OperationsConfigError, load_operations_config
 from property_rental.operations_status import format_time, utc_now, write_status
 from property_rental.telegram_alerts import TELEGRAM_TOKEN_PATTERN
@@ -38,6 +43,20 @@ PostJson = Callable[[str, dict[str, Any]], tuple[int, bytes]]
 PostDocument = Callable[[str, dict[str, str], tuple[str, bytes]], tuple[int, bytes]]
 # The Invoice PDF for an outbox message (DL-180), or None for a message without one.
 InvoiceDocuments = Callable[[str], "aba_qr.InvoiceDocument | None"]
+# The Joint Inspection copy for an outbox message (DL-244), or None for a message without one.
+InspectionDocuments = Callable[[str], "InspectionDocument | None"]
+INSPECTION_MESSAGES: Final = frozenset({"tenant.joint_inspection"})
+# Pay with ABA QR (DL-272): the full ABA sticker saved in Settings goes as a picture (DL-271).
+PHOTO_MESSAGES: Final = frozenset({"tenant.helper_pay"})
+# The business's own ABA QR code (PNG), or None when none is saved.
+QrPicture = Callable[[], "bytes | None"]
+# A Unit type's photos from Settings (Front desk AI step 5, DL-278): each shown photo's JPEG by
+# its id, or None when it was removed since the answer.
+UNIT_PHOTO_MESSAGES: Final = frozenset({"customer.ai_photos"})
+UnitPhotos = Callable[[str], "bytes | None"]
+# A files sender posts form fields and files (field, file name, type, bytes); tests replace it.
+PostFiles = Callable[[str, dict[str, str], list[tuple[str, str, str, bytes]]], tuple[int, bytes]]
+MAX_GROUP: Final = 10  # Telegram's largest photo group
 CAPTION_LIMIT: Final = 1024  # Telegram's longest caption
 
 
@@ -61,7 +80,20 @@ def _post_json(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
 def _post_document(
     address: str, fields: dict[str, str], document: tuple[str, bytes]
 ) -> tuple[int, bytes]:
-    """multipart/form-data with the fields and the PDF, as Telegram's sendDocument takes it."""
+    """multipart/form-data with the fields and the PDF, as Telegram's sendDocument takes it (or
+    a PNG picture, as sendPhoto takes it)."""
+    file_name, data = document
+    field, kind = (
+        ("photo", "image/png") if file_name.endswith(".png") else ("document", "application/pdf")
+    )
+    return _post_files(address, fields, [(field, file_name, kind, data)])
+
+
+def _post_files(
+    address: str, fields: dict[str, str], files: list[tuple[str, str, str, bytes]]
+) -> tuple[int, bytes]:
+    """multipart/form-data with the fields and the files, as Telegram's sendPhoto,
+    sendDocument and sendMediaGroup take them."""
     boundary = uuid.uuid4().hex
     parts: list[bytes] = []
     for name, value in fields.items():
@@ -70,13 +102,13 @@ def _post_document(
             + value.encode("utf-8")
             + b"\r\n"
         )
-    file_name, data = document
-    parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="document"; '
-        f'filename="{file_name}"\r\nContent-Type: application/pdf\r\n\r\n'.encode()
-        + data
-        + b"\r\n"
-    )
+    for field, file_name, kind, data in files:
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
+            f'filename="{file_name}"\r\nContent-Type: {kind}\r\n\r\n'.encode()
+            + data
+            + b"\r\n"
+        )
     parts.append(f"--{boundary}--\r\n".encode())
     request = urllib.request.Request(
         address,
@@ -121,6 +153,55 @@ def _error_code(status: int) -> str:
     }.get(status, f"telegram_http_{status}" if 100 <= status <= 599 else "telegram_failed")
 
 
+@dataclass(frozen=True)
+class InspectionDocument:
+    pdf: bytes
+    file_name: str
+
+
+class InspectionFilesMissing(RuntimeError):
+    """The folder of the inspection photos and signatures is not set up for the send job."""
+
+
+class SignatureFiles(Protocol):
+    def read(self, key: str, sha256: str) -> bytes: ...
+
+
+def inspection_document(
+    outbox_id: str, *, store: TelegramStore, files: SignatureFiles | None
+) -> InspectionDocument | None:
+    """The PDF of a Joint Inspection copy message, with both signatures, or None when the
+    message is not one. Without the files folder the copy waits: it is never sent unsigned."""
+    found = store.joint_inspection_for_outbox(outbox_id)
+    if found is None:
+        return None
+    inspection = found.get("inspection")
+    if not isinstance(inspection, dict):
+        return None
+    stored = found.get("files") if isinstance(found.get("files"), dict) else {}
+    signatures = (
+        inspection.get("signatures") if isinstance(inspection.get("signatures"), dict) else {}
+    )
+
+    def picture(role: str) -> bytes | None:
+        signed = signatures.get(role) if isinstance(signatures, dict) else None
+        if not isinstance(signed, dict):
+            return None
+        where = stored.get(str(signed.get("file_id"))) if isinstance(stored, dict) else None
+        if not isinstance(where, dict):
+            return None
+        if files is None:
+            raise InspectionFilesMissing("inspection_files_not_set")
+        return files.read(str(where["storage_key"]), str(where["sha256"]))
+
+    return InspectionDocument(
+        pdf=joint_inspection_pdf(
+            inspection, tenant_signature=picture("tenant"), staff_signature=picture("staff")
+        ),
+        file_name=joint_inspection_file_name(inspection),
+    )
+
+
 @dataclass
 class SendResult:
     sent: int = 0
@@ -137,7 +218,11 @@ def run_send(
     post_json: PostJson = _post_json,
     app_host: str | None = None,
     invoice_documents: InvoiceDocuments | None = None,
+    inspection_documents: InspectionDocuments | None = None,
+    qr_picture: QrPicture | None = None,
     post_document: PostDocument = _post_document,
+    unit_photos: UnitPhotos | None = None,
+    post_files: PostFiles = _post_files,
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
 ) -> SendResult:
@@ -165,9 +250,26 @@ def run_send(
             body["reply_markup"] = {"inline_keyboard": message["buttons"]}
         elif markup is not None:
             body["reply_markup"] = markup
-        # An Invoice to pay goes as the PDF with its ABA QR (DL-180). Without PayWay set up it
-        # goes as text, as before; a PayWay problem waits and is tried again.
-        invoice_file: aba_qr.InvoiceDocument | None = None
+        # An Invoice to pay goes as the PDF with the business's own ABA QR from Settings (DL-270)
+        # or else its PayWay QR (DL-180). With neither it goes as text, as before; a PayWay
+        # problem waits and is tried again.
+        invoice_file: aba_qr.InvoiceDocument | InspectionDocument | None = None
+        # A Done Joint Inspection goes as its PDF (DL-244). A copy that cannot be made yet (no
+        # files folder, the database) waits and is tried again; it never goes as text only.
+        if inspection_documents is not None and message.get("text_code") in INSPECTION_MESSAGES:
+            try:
+                invoice_file = inspection_documents(str(message["id"]))
+            except Exception as error:
+                code = (
+                    "inspection_files_not_set"
+                    if isinstance(error, InspectionFilesMissing)
+                    else "inspection_pdf_failed"
+                )
+                outcome = store.record_attempt(message["id"], "FAILED", code, None)
+                result.gave_up += outcome == "GAVE_UP"
+                result.failed += outcome == "FAILED"
+                log(f"telegram_send:failed:{code}:{type(error).__name__}")
+                continue
         if invoice_documents is not None and message.get("text_code") in aba_qr.INVOICE_MESSAGES:
             try:
                 invoice_file = invoice_documents(str(message["id"]))
@@ -187,8 +289,56 @@ def run_send(
                 result.failed += outcome == "FAILED"
                 log(f"telegram_send:failed:invoice_pdf_failed:{type(error).__name__}")
                 continue
+        photo: bytes | None = None
+        if qr_picture is not None and message.get("text_code") in PHOTO_MESSAGES:
+            try:
+                photo = qr_picture()
+            except Exception as error:
+                outcome = store.record_attempt(message["id"], "FAILED", "qr_picture_failed", None)
+                result.gave_up += outcome == "GAVE_UP"
+                result.failed += outcome == "FAILED"
+                log(f"telegram_send:failed:qr_picture_failed:{type(error).__name__}")
+                continue
+        pictures: list[bytes] = []
+        if unit_photos is not None and message.get("text_code") in UNIT_PHOTO_MESSAGES:
+            try:
+                pictures = unit_type_pictures(details, unit_photos)
+            except Exception as error:
+                outcome = store.record_attempt(message["id"], "FAILED", "photos_failed", None)
+                result.gave_up += outcome == "GAVE_UP"
+                result.failed += outcome == "FAILED"
+                log(f"telegram_send:failed:photos_failed:{type(error).__name__}")
+                continue
         try:
-            if invoice_file is not None:
+            if len(pictures) == 1:
+                fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
+                status, answer = post_files(
+                    f"https://{api_host}/bot{token}/sendPhoto",
+                    fields,
+                    [("photo", "unit-photo.jpg", "image/jpeg", pictures[0])],
+                )
+            elif pictures:
+                group = [
+                    {"type": "photo", "media": f"attach://photo{number}"}
+                    | ({"caption": caption_of(text)} if number == 0 else {})
+                    for number in range(len(pictures))
+                ]
+                status, answer = post_files(
+                    f"https://{api_host}/bot{token}/sendMediaGroup",
+                    {"chat_id": str(message["chat_id"]), "media": json.dumps(group)},
+                    [
+                        (f"photo{number}", f"photo{number}.jpg", "image/jpeg", picture)
+                        for number, picture in enumerate(pictures)
+                    ],
+                )
+            elif photo is not None:
+                fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
+                if "reply_markup" in body:
+                    fields["reply_markup"] = json.dumps(body["reply_markup"])
+                status, answer = post_document(
+                    f"https://{api_host}/bot{token}/sendPhoto", fields, ("aba-qr.png", photo)
+                )
+            elif invoice_file is not None:
                 fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
                 if "reply_markup" in body:
                     fields["reply_markup"] = json.dumps(body["reply_markup"])
@@ -205,7 +355,10 @@ def run_send(
         if status == 200:
             try:
                 document = json.loads(answer)
-                candidate = document["result"]["message_id"] if document.get("ok") else None
+                sent = document["result"] if document.get("ok") else None
+                # A photo group answers with each photo's message; the first one is kept.
+                sent = sent[0] if isinstance(sent, list) and sent else sent
+                candidate = sent["message_id"] if isinstance(sent, dict) else None
                 if isinstance(candidate, int) and candidate > 0:
                     message_id = candidate
             except (ValueError, KeyError, TypeError):
@@ -224,6 +377,35 @@ def run_send(
             result.failed += 1
         log(f"telegram_send:failed:{code}")
     return result
+
+
+def unit_type_pictures(details: dict[str, Any], unit_photos: UnitPhotos) -> list[bytes]:
+    """The JPEGs of a Unit type's photos message, in order; a photo removed since the answer
+    is left out (with none left, the caption goes as text)."""
+    ids = details.get("photo_ids")
+    pictures: list[bytes] = []
+    for photo_id in ids if isinstance(ids, list) else []:
+        picture = unit_photos(str(photo_id))
+        if picture:
+            pictures.append(picture)
+    return pictures[:MAX_GROUP]
+
+
+def unit_photo_reader(database_url: str, property_id: UUID) -> UnitPhotos:
+    """Reads one shown Unit type photo from the database (migration 20270908_464)."""
+
+    def read(photo_id: str) -> bytes | None:
+        try:
+            UUID(photo_id)
+        except ValueError:
+            return None
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
+            row = connection.execute(
+                "SELECT app.front_desk_ai_photo(%s, %s)", (property_id, photo_id)
+            ).fetchone()
+        return bytes(row[0]) if row is not None and row[0] is not None else None
+
+    return read
 
 
 BOT_NAMES_FILE: Final = "telegram-bot-names.day"
@@ -271,6 +453,22 @@ def learn_bot_names(
         except OSError:
             log("telegram_send:bot_names_marker_not_written")
     return changed
+
+
+def invoice_documents(
+    qr_store: aba_qr.GeneralQrStore, payway_documents: InvoiceDocuments | None
+) -> InvoiceDocuments:
+    """The PDF of each Invoice message (DL-270): with the business's own ABA QR code when one is
+    saved in Settings (read at every message, so a new upload counts at once), else with its
+    PayWay QR when PayWay is set up, else none (the message goes as text)."""
+
+    def documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
+        picture = qr_store.invoice_qr_picture()
+        if picture is not None:
+            return aba_qr.general_invoice_document(outbox_id, store=qr_store, picture=picture)
+        return None if payway_documents is None else payway_documents(outbox_id)
+
+    return documents
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -321,18 +519,32 @@ def main(argv: Sequence[str] | None = None) -> int:
         aba_broken = True
     else:
         aba_broken = False
-    documents: InvoiceDocuments | None = None
+    payway_documents: InvoiceDocuments | None = None
     if aba_broken:
         # PayWay is on but not ready: Invoice messages wait for their QR (owner: every Invoice
         # comes with its QR); the other messages go.
-        def documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
+        def payway_documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
             raise payway.PayWayError("payway_not_ready")
 
     elif aba is not None:
         job = aba
 
-        def documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
+        def payway_documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
             return aba_qr.invoice_document(outbox_id, store=job.store, config=job.config)
+
+    # DL-270 (owner 23 Nov 2026): the business's own ABA QR code saved in Settings goes on every
+    # Invoice, and then no PayWay QR is made. Without it the Invoice goes as before.
+    qr_store = aba_qr.PostgresAbaStore(
+        database_url, property_id=args.property_id, actor_id=args.actor_id
+    )
+
+    documents = invoice_documents(qr_store, payway_documents)
+    # The Joint Inspection copy (DL-244) reads the signatures from the app's files folder.
+    folder = os.environ.get("APP_INSPECTION_FILES_DIRECTORY")
+    signature_files = InspectionFiles(folder) if folder else None
+
+    def inspections(outbox_id: str) -> InspectionDocument | None:
+        return inspection_document(outbox_id, store=store, files=signature_files)
 
     result = run_send(
         store=store,
@@ -340,6 +552,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         tokens=tokens,
         app_host=bots.relay_host,
         invoice_documents=documents,
+        inspection_documents=inspections,
+        qr_picture=qr_store.invoice_qr_picture,
+        unit_photos=unit_photo_reader(database_url, args.property_id),
     )
     print(
         f"telegram_send:sent={result.sent},failed={result.failed},gave_up={result.gave_up},"

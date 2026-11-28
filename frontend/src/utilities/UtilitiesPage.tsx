@@ -3,6 +3,7 @@
 // until the month ends, This month shows the list to type the readings; other periods show
 // the saved readings as a list or a grid. A reading is saved for one meter at a time.
 
+import { useBuildingChoice } from "../shell/buildingChoice";
 import "../shell/screens.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -99,6 +100,8 @@ export function UtilitiesPage({
   const today = fixedToday ?? todayInPhnomPenh();
 
   const [data, setData] = useState<UtilitiesData | null>(null);
+  // DL-250 step 3: the readings and meters lists show the building chosen in the side menu.
+  const choice = useBuildingChoice();
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const sequence = useRef(0);
@@ -108,7 +111,7 @@ export function UtilitiesPage({
     const operation = ++sequence.current;
     setFailed(false);
     setLoading(true);
-    void loadUtilitiesData({ unitApi, leaseApi, utilityApi }, propertyId)
+    void loadUtilitiesData({ unitApi, leaseApi, utilityApi }, propertyId, today)
       .then((loaded) => {
         if (operation === sequence.current) setData(loaded);
       })
@@ -118,7 +121,7 @@ export function UtilitiesPage({
       .finally(() => {
         if (operation === sequence.current) setLoading(false);
       });
-  }, [leaseApi, propertyId, unitApi, utilityApi]);
+  }, [leaseApi, propertyId, today, unitApi, utilityApi]);
 
   // Another Property never shows the meters of the one before.
   useEffect(() => {
@@ -140,6 +143,24 @@ export function UtilitiesPage({
     );
   }
 
+  const chosenBuilding = choice.chosen;
+  const shown: UtilitiesData | null =
+    data === null || chosenBuilding === null
+      ? data
+      : (() => {
+          const units = data.units.filter(
+            (unit) =>
+              unit.building_id == null ||
+              unit.building_id === chosenBuilding.building_id,
+          );
+          const ids = new Set(units.map((unit) => unit.unit_id));
+          return {
+            ...data,
+            units,
+            meters: data.meters.filter((meter) => ids.has(meter.unit_id)),
+          };
+        })();
+
   const content = (
     <>
       {failed && (
@@ -155,6 +176,15 @@ export function UtilitiesPage({
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{utt(language, "failed_units", data.failedUnits.join(", "))}</p>
+          <button className="ui-btn" onClick={load} type="button">
+            {utt(language, "retry")}
+          </button>
+        </div>
+      )}
+      {data !== null && data.leasesFailed && may("leases.read") && (
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{utt(language, "leases_failed")}</p>
           <button className="ui-btn" onClick={load} type="button">
             {utt(language, "retry")}
           </button>
@@ -181,7 +211,7 @@ export function UtilitiesPage({
             api={utilityApi}
             propertyId={propertyId}
             canSave={may("utility_readings.record")}
-            data={data}
+            data={shown ?? data}
             language={language}
             onChange={(update) => {
               setData((previous) =>
@@ -198,7 +228,7 @@ export function UtilitiesPage({
         <MetersTab
           api={utilityApi}
           canManage={may("utility_meters.manage")}
-          data={data}
+          data={shown ?? data}
           language={language}
           onReload={load}
           today={today}

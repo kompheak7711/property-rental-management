@@ -237,6 +237,7 @@ const TEXT = {
   s_utilities: ["Utilities", "ទឹកភ្លើង"],
   s_move_out_and_damage: ["Move-out and damage", "ចាកចេញ និងខូចខាត"],
   s_products_and_services: ["Products and services", "ផលិតផល និងសេវា"],
+  s_parking: ["Parking", "ចំណត"],
   // new
   s_other_income: [
     "Late charges and kept Deposits",
@@ -329,7 +330,7 @@ const TEXT = {
   // new
   s_void: [
     "{0} void, listed but not added up",
-    "{0} ទុកជាមោឃៈ មានក្នុងបញ្ជី តែមិនបូកចូល",
+    "{0} មោឃៈ មានក្នុងបញ្ជី តែមិនបូកចូល",
   ],
   groups: ["Overdue groups", "ក្រុមហួសកំណត់"],
   days_1_19: ["1 to 19 days", "1 ដល់ 19 ថ្ងៃ"],
@@ -347,7 +348,7 @@ const TEXT = {
   st_part: ["Part paid", "បង់បានខ្លះ"],
   st_unpaid: ["Not paid", "មិនទាន់បង់"],
   st_overdue: ["Overdue", "ហួសកំណត់"],
-  st_void: ["Void", "ទុកជាមោឃៈ"],
+  st_void: ["Void", "មោឃៈ"],
   st_draft: ["Draft", "សេចក្តីព្រាង"],
   cat_RENT: ["Rent", "ថ្លៃឈ្នួល"],
   cat_UTILITIES: ["Utilities", "ថ្លៃទឹកភ្លើង"],

@@ -35,6 +35,7 @@ import {
   ledgerApi as defaultLedgerApi,
   type MethodAccount,
   type PostingProblem,
+  type PostingStatus,
   type Report,
   type ReportName,
   type ReportQuery,
@@ -47,6 +48,11 @@ import {
   monthLabel,
   typeName,
 } from "./text";
+import { MonthNoteCard } from "./MonthNoteCard";
+import {
+  type MonthNoteApi,
+  monthNoteApi as defaultMonthNoteApi,
+} from "./monthNoteClient";
 import { PageHead } from "../shell/pageHead";
 
 export type LedgerTab = "journal" | "needscheck" | "chart" | "statements";
@@ -62,6 +68,8 @@ export interface LedgerPageProps {
   tab: LedgerTab;
   capabilities: ReadonlySet<string> | null;
   api?: LedgerApi;
+  /** The Accountant AI's Month note under a month's Profit and loss (DL-283). */
+  monthNoteApi?: MonthNoteApi;
 }
 
 export function money(cents: number | null | undefined): string {
@@ -152,6 +160,7 @@ export function LedgerPage({
   tab,
   capabilities,
   api = defaultLedgerApi,
+  monthNoteApi = defaultMonthNoteApi,
 }: LedgerPageProps) {
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
@@ -196,7 +205,10 @@ export function LedgerPage({
     <StatementsTab
       active={active}
       api={api}
+      canNote={may("accountant_ai.books_check")}
+      canWriteAgain={may("accountant_ai.manage")}
       language={language}
+      monthNoteApi={monthNoteApi}
       propertyId={propertyId}
     />
   );
@@ -576,6 +588,8 @@ function problemMethod(
 
 interface NeedsData {
   problems: PostingProblem[];
+  /** When the books were last updated; undefined when this API cannot tell. */
+  status: PostingStatus | undefined;
   methods: MethodAccount[];
   chart: Chart;
 }
@@ -602,7 +616,13 @@ function NeedsCheckTab({
         api.needsCheck(propertyId),
         api.methodAccounts(propertyId),
         api.accounts(propertyId),
-      ]).then(([problems, methods, chart]) => ({ problems, methods, chart })),
+        api.postingStatus?.(propertyId),
+      ]).then(([problems, methods, chart, status]) => ({
+        problems,
+        methods,
+        chart,
+        status,
+      })),
     [api, propertyId],
   );
   const { data, failed, reload } = useRead<NeedsData>(active, read);
@@ -642,6 +662,33 @@ function NeedsCheckTab({
           </h2>
         </header>
         <p className="ui-muted pad">{lt(language, "nc_sub")}</p>
+        {data.status !== undefined && (
+          <div
+            className={`ui-notice ${
+              data.status.last === null || data.status.last.stale
+                ? "warn"
+                : "ok"
+            }`}
+            role="status"
+          >
+            <Icon
+              name={
+                data.status.last === null || data.status.last.stale
+                  ? "alert"
+                  : "check"
+              }
+            />
+            <p>
+              {data.status.last === null
+                ? lt(language, "nc_pass_never")
+                : lt(
+                    language,
+                    data.status.last.stale ? "nc_pass_stale" : "nc_pass_ok",
+                    momentText(data.status.last.at),
+                  )}
+            </p>
+          </div>
+        )}
         {data.problems.length === 0 ? (
           <p className="ui-muted pad">{lt(language, "nc_none")}</p>
         ) : (
@@ -1526,11 +1573,17 @@ function StatementsTab({
   propertyId,
   active,
   api,
+  canNote,
+  canWriteAgain,
+  monthNoteApi,
 }: {
   language: Language;
   propertyId: string;
   active: boolean;
   api: LedgerApi;
+  canNote: boolean;
+  canWriteAgain: boolean;
+  monthNoteApi: MonthNoteApi;
 }) {
   const today = todayInPhnomPenh();
   // The statement the address names is the first one read (no read of another one before it).
@@ -1663,9 +1716,12 @@ function StatementsTab({
             </span>
           )}
         </PageHead>
+        {/* Owner 23/11/2026 (phone button fixes, item 3): on a phone the 8 report choices are
+            one native list, "Report"; above 640 px the buttons stay. Both set the same report
+            and the same address. */}
         <div
           aria-label={lt(language, "r_title")}
-          className="ui-seg"
+          className="ui-seg ui-nophone"
           role="group"
         >
           {STATEMENTS.map((statement) => (
@@ -1684,6 +1740,29 @@ function StatementsTab({
           ))}
         </div>
         <div className="ui-qa">
+          <div className="ui-field ui-phoneonly">
+            <label htmlFor="st-report">{lt(language, "b_report")}</label>
+            <select
+              className="ui-sel"
+              id="st-report"
+              onChange={(event) => {
+                const next = STATEMENTS.find(
+                  (statement) => statement === event.target.value,
+                );
+                if (next === undefined) return;
+                setNotice(null);
+                setFailure(null);
+                setChosen(next);
+              }}
+              value={chosen}
+            >
+              {STATEMENTS.map((statement) => (
+                <option key={statement} value={statement}>
+                  {statementTitle(language, statement)}
+                </option>
+              ))}
+            </select>
+          </div>
           {"month" in values && (
             <div className="ui-field">
               <label htmlFor="st-month">{lt(language, "month")}</label>
@@ -1764,6 +1843,16 @@ function StatementsTab({
         <BooksCheck language={language} rows={data} />
       ) : (
         <Statement chart={chart.data} language={language} report={data} />
+      )}
+      {/* Accountant AI step 5 (DL-283): the month's note, after the month is closed. */}
+      {active && chosen === "profit-and-loss" && canNote && (
+        <MonthNoteCard
+          api={monthNoteApi}
+          canWriteAgain={canWriteAgain}
+          language={language}
+          month={month}
+          propertyId={propertyId}
+        />
       )}
     </>
   );

@@ -69,6 +69,8 @@ describe("V1-058 R1 app shell", () => {
       "Notices",
       "Customers",
       "Units",
+      // DL-253 (parking step 2): Parking after Units.
+      "Parking",
       // UI v81 round 2 (owner 07/11/2026): Inspections after Units; the menu order of design v81.
       "Inspections",
       "Problem reports",
@@ -76,6 +78,14 @@ describe("V1-058 R1 app shell", () => {
       "Ledger",
       "Reports",
       "Audit log",
+      // AI Manager step 3 (DL-263): the Owner only.
+      "AI Manager history",
+      // Tenant helper step 6 (DL-274): the Owner and the Manager.
+      "Tenant helper history",
+      // Front desk AI step 6 (DL-280): the Owner and the Manager.
+      "Front desk AI history",
+      // Accountant AI step 6 (DL-281): the Owner only.
+      "Accountant AI history",
       // Owner 07/11/2026: "Staff", not "Employees and payroll".
       "Staff",
       "Telegram",
@@ -90,7 +100,7 @@ describe("V1-058 R1 app shell", () => {
     ]) {
       expect(within(menu).getByText(group)).toBeInTheDocument();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(21);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(26);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
@@ -192,6 +202,7 @@ describe("V1-058 R1 app shell", () => {
       ["Home", "#/home"],
       ["Long stays", "#/moveout"],
       ["Units", "#/units"],
+      ["Parking", "#/parking"],
       // UI v81 round 2: Inspections opens with units.read.
       ["Inspections", "#/inspections"],
       // audit.view reads the Audit activity report (V1-060 B6).
@@ -317,7 +328,7 @@ describe("V1-058 R1 app shell", () => {
     expect(within(menu).queryByRole("link", { name: "Quotes" })).toBeNull();
     expect(hrefs("settings")).toContainEqual([
       "Booking sites",
-      "#/settings?tab=sites",
+      "#/settings/sites",
     ]);
     cleanup();
     renderShell("settings", "en", {
@@ -334,6 +345,30 @@ describe("V1-058 R1 app shell", () => {
           .querySelectorAll("#shell-sub-settings a"),
       ).map((link) => link.textContent),
     ).not.toContain("Booking sites");
+  });
+
+  it("TEST-FE-2492 (browser test 25/11/2026, bug 3) the Settings sub-items open the tabs at their own addresses and the open tab is marked", () => {
+    window.location.hash = "#/settings/rates";
+    renderShell("settings");
+    const links = Array.from(
+      screen
+        .getByRole("navigation", { name: "Menu" })
+        .querySelectorAll<HTMLAnchorElement>("#shell-sub-settings a"),
+    );
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Business", "#/settings/business"],
+        ["Utility rates", "#/settings/rates"],
+        ["System health", "#/settings/health"],
+      ]),
+    );
+    const current = links.filter(
+      (link) => link.getAttribute("aria-current") === "page",
+    );
+    expect(current.map((link) => link.textContent)).toEqual(["Utility rates"]);
+    window.location.hash = "";
   });
 
   // UI v81 side menu (owner 08/11/2026 09:57, section D of 05:43): Collapse menu, folding

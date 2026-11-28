@@ -68,6 +68,12 @@ export function useHashDetail(page: PageId): string | null {
 export function useShowFromAddress(
   page: PageId,
   apply: (show: string, query: URLSearchParams) => void,
+  /**
+   * Browser test 25/11/2026: the word to apply when the address is the plain list
+   * ("#/leases", the side menu's link), so a card chosen before (Home's "Ending soon") does
+   * not stay. Left out, a plain address changes nothing.
+   */
+  plain?: string,
 ): (show: string | null, more?: Record<string, string>) => void {
   const latest = useRef(apply);
   useEffect(() => {
@@ -78,9 +84,8 @@ export function useShowFromAddress(
       const hash = window.location.hash;
       if (pageFromHash(hash) !== page || detailFromHash(hash) !== null) return;
       const at = hash.indexOf("?");
-      if (at < 0) return;
-      const query = new URLSearchParams(hash.slice(at + 1));
-      const show = query.get("show");
+      const query = new URLSearchParams(at < 0 ? "" : hash.slice(at + 1));
+      const show = query.get("show") ?? (at < 0 ? (plain ?? null) : null);
       if (show !== null) latest.current(show, query);
     }
     follow();
@@ -88,7 +93,7 @@ export function useShowFromAddress(
     return () => {
       window.removeEventListener("hashchange", follow);
     };
-  }, [page]);
+  }, [page, plain]);
   return useCallback(
     (show: string | null, more?: Record<string, string>) => {
       const hash = window.location.hash;

@@ -153,6 +153,21 @@ SIGN_REFUSALS: Final[dict[str, Refusal]] = {
         "Every Signer must sign, and the Signers changed meanwhile. Nothing was saved. "
         "Close, open Sign Lease again and tick every Signer.",
     ),
+    # DL-254: a Parking agreement needs its vehicle picked for its dates first.
+    "Pick the vehicle for these dates before signing": Refusal(
+        409,
+        "SIGNING_AGREEMENT_VEHICLE_MISSING",
+        "Pick the vehicle first, on the Vehicle card of this Parking agreement. If you changed "
+        "the dates, pick it again. Nothing was saved.",
+        ("DL-254",),
+    ),
+    # DL-253 (owner 20 Nov 2026): parking on a room Lease needs its space picked first.
+    "Pick a parking space before signing": Refusal(
+        409,
+        "SIGNING_PARKING_SPACE_MISSING",
+        "Pick the parking space first, on the Parking card of this Lease. Nothing was saved.",
+        ("DL-253",),
+    ),
     "Lease terms are incomplete": Refusal(
         409,
         "SIGNING_TERMS_INCOMPLETE",
@@ -428,8 +443,10 @@ class PostgresLeaseSigningFlow:
             with self._connect(self._database_url) as connection:
                 row = connection.execute(
                     "SELECT app.lease_signing_preview(%s,%s) || jsonb_build_object("
-                    "'held_security_deposit', app.lease_held_security_deposit(%s,%s))",
-                    (property_id, lease_id, property_id, lease_id),
+                    "'held_security_deposit', app.lease_held_security_deposit(%s,%s), "
+                    # DL-259 (Q17): a parking customer from before the app pays no deposit.
+                    "'no_deposit_start', app.lease_no_deposit_start(%s))",
+                    (property_id, lease_id, property_id, lease_id, lease_id),
                 ).fetchone()
         except psycopg.Error as exc:
             self._raise(exc)

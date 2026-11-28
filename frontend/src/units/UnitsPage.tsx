@@ -1,7 +1,14 @@
 // V1-058 R2: the Units page of the rebuilt app. "#/units" shows the list; "#/units/<Unit id>"
 // shows the Unit page.
 
+import {
+  type Building,
+  type BuildingApi,
+  activeBuildings,
+  buildingApi as defaultBuildingApi,
+} from "../buildingClient";
 import type { InvoiceApi } from "../invoiceClient";
+import type { JointApi } from "../joint/jointClient";
 import {
   type ProductsApi,
   productsApi as defaultProductsApi,
@@ -18,6 +25,7 @@ import { Icon } from "../shell/icons";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
+import { useBuildingChoice } from "../shell/buildingChoice";
 import { NewUnitDialog } from "./UnitDialogs";
 import { UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
@@ -43,6 +51,10 @@ export interface UnitsPageProps {
   productsApi?: ProductsApi;
   /** Property fix 5: the Unit page lists the current Lease's unpaid Invoices. */
   invoiceApi?: Pick<InvoiceApi, "list">;
+  /** DL-244: the Unit page lists the Unit's Joint Inspections. */
+  jointApi?: Pick<JointApi, "list">;
+  /** DL-250: the buildings; the real server when not given. */
+  buildingApi?: Pick<BuildingApi, "list" | "moveUnit">;
 }
 
 export function UnitsPage({
@@ -57,12 +69,17 @@ export function UnitsPage({
   servicesApi = serviceSettingsApi,
   productsApi = defaultProductsApi,
   invoiceApi,
+  jointApi,
+  buildingApi = defaultBuildingApi,
 }: UnitsPageProps) {
   const detail = useHashDetail("units");
+  const choice = useBuildingChoice();
   const [data, setData] = useState<UnitsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // DL-250: null when the buildings could not be read; then no building shows.
+  const [buildings, setBuildings] = useState<Building[] | null>(null);
   const sequence = useRef(0);
 
   const load = useCallback(() => {
@@ -76,7 +93,14 @@ export function UnitsPage({
       .catch(() => {
         if (operation === sequence.current) setFailed(true);
       });
-  }, [leaseApi, propertyId, reservationApi, unitApi]);
+    void buildingApi
+      .list(propertyId)
+      .then((found) => activeBuildings(found.items))
+      .catch(() => null)
+      .then((found) => {
+        if (operation === sequence.current) setBuildings(found);
+      });
+  }, [buildingApi, leaseApi, propertyId, reservationApi, unitApi]);
 
   // Read again each time the page is opened, so it shows what others changed meanwhile.
   useEffect(() => {
@@ -140,6 +164,9 @@ export function UnitsPage({
         servicesApi={servicesApi}
         productsApi={productsApi}
         invoiceApi={invoiceApi}
+        jointApi={jointApi}
+        buildings={buildings}
+        buildingApi={buildingApi}
         unitId={detail}
         utilityApi={utilityApi}
       />
@@ -147,6 +174,20 @@ export function UnitsPage({
   }
 
   const lists = data.lists;
+  // DL-250 step 3: the list shows the building chosen in the side menu.
+  const chosenBuilding = choice.chosen;
+  const inChosen = (unit: UnitResource) =>
+    chosenBuilding === null ||
+    unit.building_id == null ||
+    unit.building_id === chosenBuilding.building_id;
+  const shownData =
+    chosenBuilding === null
+      ? data
+      : {
+          ...data,
+          units: data.units.filter(inChosen),
+          notForRent: data.notForRent.filter(inChosen),
+        };
   return (
     <>
       {notice !== null && (
@@ -169,7 +210,7 @@ export function UnitsPage({
         today={todayInPhnomPenh()}
       />
       <UnitsList
-        data={data}
+        data={shownData}
         language={language}
         onNewUnit={
           data.canManage && lists !== null
@@ -180,10 +221,18 @@ export function UnitsPage({
             : null
         }
       />
-      <NotForRentCard data={data} language={language} />
+      <NotForRentCard data={shownData} language={language} />
       {adding && lists !== null && (
         <NewUnitDialog
           api={unitApi}
+          // DL-250: choosing a building moves the new Unit, which needs Settings access.
+          buildingApi={
+            capabilities === null || capabilities.has("settings.manage")
+              ? buildingApi
+              : undefined
+          }
+          buildings={buildings}
+          preferredBuildingId={choice.chosen?.building_id ?? null}
           servicesApi={servicesApi}
           language={language}
           lists={lists}

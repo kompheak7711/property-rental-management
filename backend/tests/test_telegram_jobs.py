@@ -22,6 +22,7 @@ from property_rental.telegram_pull_job import (
     items_due,
     note_items,
     queue_warnings,
+    run_asks,
     run_pull,
 )
 from property_rental.telegram_relay_client import RelayClient, RelayError, signature
@@ -125,6 +126,15 @@ class FakeStore:
         self.reports: list[tuple[str, dict[str, Any], list[str]]] = []
         # The Tenant bot while the office is away (migration 20270708_380, DL-210).
         self.offline_data: dict[str, Any] = {"people": [], "units": {}, "alert": {}}
+        self.helper = False
+        self.asks: list[tuple[str, int, str]] = []
+        # Tenant helper buttons (migration 20270831_458).
+        self.pays: list[tuple[int, str]] = []
+        self.pay_answer: dict[str, Any] = {"result": "NOT_LINKED"}
+        self.drafts_sent: list[tuple[str, int, str]] = []
+        self.desk_asks: list[tuple[str, int, str]] = []
+        self.marked: list[tuple[str, dict[str, Any]]] = []
+        self.front_desk = False
         self.relay_alerted: list[bool] = []
         # The tenant's check and My requests (migration 20270523_285).
         self.check_answers: list[dict[str, Any]] = []
@@ -140,6 +150,8 @@ class FakeStore:
         self.reminder_runs = 0
         self.invoice_reminder_runs = 0
         self.receipt_runs = 0
+        self.joint_inspection_runs = 0
+        self.joint_inspections: dict[str, dict[str, Any]] = {}
         self.warning_runs = 0
         self.rent_steps: list[str] = []
         self.blocked = False
@@ -246,6 +258,13 @@ class FakeStore:
         self.receipt_runs += 1
         return 0
 
+    def joint_inspections_queue(self) -> int:
+        self.joint_inspection_runs += 1
+        return 0
+
+    def joint_inspection_for_outbox(self, outbox_id: str) -> dict[str, Any] | None:
+        return self.joint_inspections.get(outbox_id)
+
     def rent_notices_run(self) -> int:
         self.rent_steps.append("notices")
         return 0
@@ -323,6 +342,37 @@ class FakeStore:
 
     def faq_for_bot(self, bot: str) -> list[dict[str, Any]]:
         return self.faq
+
+    def tenant_helper_on(self) -> bool:
+        return self.helper
+
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]:
+        self.asks.append((inbound_id, user, words))
+        if user in self.links:
+            return {"result": "SAVED", "id": inbound_id, "person": "LINKED"}
+        return {"result": "NOT_LINKED"}
+
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]:
+        self.pays.append((user, number))
+        return self.pay_answer
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]:
+        self.drafts_sent.append((draft, user, report))
+        return {"result": "SENT"}
+
+    def front_desk_ai_on(self) -> bool:
+        return self.front_desk
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]:
+        self.desk_asks.append((inbound_id, user, words))
+        if user in self.links:
+            return {"result": "TENANT", "language": "en"}
+        return {"result": "SAVED", "id": inbound_id, "language": "en"}
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None:
+        self.marked.append((inbound_id, card))
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         return self.choices
@@ -813,3 +863,59 @@ def test_the_items_are_collected_every_150_seconds(tmp_path: Path) -> None:
     # A clock set back, or 0 seconds, collects at once.
     assert items_due(tmp_path, start - timedelta(seconds=5), 150) is True
     assert items_due(tmp_path, start + timedelta(seconds=10), 0) is True
+
+
+def test_the_tenant_helpers_questions_come_every_run_only_while_it_is_on(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    # DL-273: the quick lane collects only the questions, and is not kept as a pull run.
+    relay, store = FakeRelay(office_key), FakeStore()
+    relay.add("item-0001", _update("How much do I owe?", 21))
+    lines: list[str] = []
+    off = run_asks(
+        client=_client(relay),
+        key=office_key,
+        store=store,
+        media_directory=tmp_path,
+        log=lines.append,
+    )
+    assert off is None and relay.calls == [] and "item-0001" in relay.items
+    store.helper = True
+    result = run_asks(
+        client=_client(relay),
+        key=office_key,
+        store=store,
+        media_directory=tmp_path,
+        log=lines.append,
+    )
+    assert result is not None and (result.received, result.saved) == (1, 1)
+    assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"
+    assert relay.items == {} and store.runs == []
+    assert lines == ["tenant_helper_asks:received=1,saved=1"]
+    # A relay that does not answer is logged and tried again on the next run.
+    broken = RelayClient(
+        "relay.example.workers.dev", b"\x00" * 32, transport=relay.transport, clock=lambda: NOW
+    )
+    assert (
+        run_asks(
+            client=broken,
+            key=office_key,
+            store=store,
+            media_directory=tmp_path,
+            log=lines.append,
+        )
+        is None
+    )
+    assert lines[-1].startswith("tenant_helper_asks:failed:")
+
+
+def test_the_front_desk_ais_questions_come_every_run_while_only_it_is_on(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    # DL-279: the same quick lane collects the Front desk AI's questions.
+    relay, store = FakeRelay(office_key), FakeStore()
+    relay.add("item-0002", _update("Do you have a studio?", 22))
+    store.front_desk = True
+    result = run_asks(client=_client(relay), key=office_key, store=store, media_directory=tmp_path)
+    assert result is not None and result.received == 1
+    assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"

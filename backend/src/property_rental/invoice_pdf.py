@@ -3,10 +3,12 @@ the Brand kit (05_Templates/invoice-template.html, approved 12 and 17 Oct 2026),
 office computer so the Tenant bot can send it.
 
 The page is the template's own markup and styles; only the sample label is left out. The QR box
-holds the PayWay QR of this Invoice, with the amount to pay already inside, so its words say
-"scan" instead of "enter the amount". WeasyPrint draws the page because it joins Khmer letters
-(reportlab does not). Nothing here reads the database: the caller passes the Invoice resource
-(``app.invoice_resource_snapshot``) and the Customer, Unit and QR.
+holds the business's own ABA QR code from Settings (DL-270, owner 23 Nov 2026) with the
+template's words "enter the amount and write the Invoice number". Before DL-270 it held the
+PayWay QR of this Invoice, with the amount already inside, and said "scan" instead (that page
+is still made when no QR is saved in Settings). WeasyPrint draws the page because it joins
+Khmer letters (reportlab does not). Nothing here reads the database: the caller passes the
+Invoice resource (``app.invoice_resource_snapshot``) and the Customer, Unit and QR.
 """
 
 from __future__ import annotations
@@ -38,6 +40,14 @@ KHMER_CATEGORY: Final = {
 
 class InvoicePdfError(ValueError):
     """The Invoice cannot be made into a PDF to send (a draft, a void, or nothing to pay)."""
+
+
+@dataclass(frozen=True)
+class GeneralQr:
+    """DL-270: the business's own ABA QR code from Settings (a PNG). It has no amount and no
+    end date, so the page asks the tenant to enter the amount and the Invoice number."""
+
+    png: bytes
 
 
 @dataclass(frozen=True)
@@ -166,7 +176,8 @@ def invoice_html(
     customer_name: str | None,
     customer_phone: str | None,
     unit: str | None,
-    qr: InvoiceQr,
+    qr: InvoiceQr | GeneralQr,
+    building: Mapping[str, Any] | None = None,
 ) -> str:
     """The page as HTML: the approved template filled with this Invoice."""
     status = invoice.get("status")
@@ -175,7 +186,7 @@ def invoice_html(
     owed = amount_to_pay(invoice)
     if owed <= 0:
         raise InvoicePdfError("invoice_nothing_to_pay")
-    if qr.amount_cents != owed:
+    if isinstance(qr, InvoiceQr) and qr.amount_cents != owed:
         raise InvoicePdfError("qr_amount_not_balance")
     e = html.escape
     number = e(str(invoice.get("invoice_number") or "—"))
@@ -213,20 +224,25 @@ def invoice_html(
     )
     qr_src = "data:image/png;base64," + base64.b64encode(qr.png).decode("ascii")
     amount = usd(owed)
-    until = day_text(qr.valid_until)
+    pay_words = (
+        _scan_words(amount, number, day_text(qr.valid_until))
+        if isinstance(qr, InvoiceQr)
+        else _enter_words(amount, number)
+    )
     phone = f"<small>Phone {e(customer_phone)}</small>" if customer_phone else ""
     period_html = f"<small>{e(period)}</small>" if period else ""
     # A Unit number may be kept as "U203" or as "Unit 203": the page says "Unit" once.
     unit_name = unit.strip().removeprefix("Unit ").strip() if unit else ""
     unit_html = f"Unit {e(unit_name)}" if unit_name else ""
     style = STYLE.replace("FONT_DIR", ASSETS.as_uri())
+    building_html = building_lines(building)
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f"<title>{number}</title><style>{style}</style></head><body>"
         '<article class="doc a4" lang="en">'
         '<div class="top"><div><img class="logo" src="'
         f'{(ASSETS / "CHETANA_Logo_Horizontal_FullColor.svg").as_uri()}" alt="CHETANA">'
-        '<div class="biz"><b>CHETANA Residence</b></div></div>'
+        f'<div class="biz"><b>CHETANA Residence</b>{building_html}</div></div>'
         '<div class="title"><span class="kh">វិក្កយបត្រ</span><span class="en">Invoice</span>'
         '<table class="meta">'
         f'<tr><td>{_label("លេខវិក្កយបត្រ", "Invoice No.")}</td><td class="dd">{number}</td></tr>'
@@ -247,8 +263,17 @@ def invoice_html(
         f"</div></div>{note}"
         '<div class="push"></div>'
         f'<section class="pay"><img src="{qr_src}" alt="ABA KHQR code for {number}">'
-        "<div><p>"
-        # The Khmer of the scan words waits for the native check like the other new texts.
+        f"<div><p>{pay_words}</p></div></section>"
+        f'<div class="foot"><span>{number} · Page 1 of 1</span>'
+        '<span class="tag">Live with intention.</span></div>'
+        "</article></body></html>"
+    )
+
+
+def _scan_words(amount: str, number: str, until: str) -> str:
+    """The words beside a PayWay QR of this Invoice (DL-180): the amount is in the code."""
+    # The Khmer of the scan words waits for the native check like the other new texts.
+    return (
         f'<span class="kh">សូមស្កេនឃ្យូអកូដនេះដើម្បីបង់ប្រាក់។ ទឹកប្រាក់ <b>{amount}</b> '
         f'សម្រាប់ <span class="ref">{number}</span> មាននៅក្នុងឃ្យូអកូដរួចហើយ។</span>'
         f"Scan this QR code to pay. The amount <b>{amount}</b> for "
@@ -256,10 +281,30 @@ def invoice_html(
         "is already in the QR code."
         f'<span class="until"><span class="kh">ឃ្យូអកូដនេះប្រើបានដល់ថ្ងៃ {until}</span>'
         f"This QR code works until {until}.</span>"
-        "</p></div></section>"
-        f'<div class="foot"><span>{number} · Page 1 of 1</span>'
-        '<span class="tag">Live with intention.</span></div>'
-        "</article></body></html>"
+    )
+
+
+def _enter_words(amount: str, number: str) -> str:
+    """The words beside the business's own QR (DL-270): the owner-approved words of the Invoice
+    template (12 Oct 2026), the same as the app's printed Invoice."""
+    return (
+        '<span class="kh">សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ '
+        f'<b>{amount}</b> និងសរសេរលេខ <span class="ref">{number}</span> '
+        "នៅក្នុងកំណត់សម្គាល់។</span>"
+        f"Pay via QR Code on invoice. Enter <b>{amount}</b> and write "
+        f'<span class="ref">{number}</span> in the payment note.'
+    )
+
+
+def building_lines(building: Mapping[str, Any] | None) -> str:
+    """DL-250 step 5: under the business name, the name and address of the Unit's building (only
+    sent when the business has two or more buildings)."""
+    if not building:
+        return ""
+    name = _text(building.get("name"))
+    address = _text(building.get("address"))
+    return "".join(
+        f'<span class="bld">{html.escape(part)}</span>' for part in (name, address) if part
     )
 
 
@@ -269,14 +314,20 @@ def invoice_pdf(
     customer_name: str | None,
     customer_phone: str | None,
     unit: str | None,
-    qr: InvoiceQr,
+    qr: InvoiceQr | GeneralQr,
+    building: Mapping[str, Any] | None = None,
 ) -> bytes:
     """The A4 PDF of the Invoice (one page)."""
     # Imported here: it loads Pango, which only the sender needs.
     from weasyprint import HTML  # type: ignore[import-untyped]
 
     page = invoice_html(
-        invoice, customer_name=customer_name, customer_phone=customer_phone, unit=unit, qr=qr
+        invoice,
+        customer_name=customer_name,
+        customer_phone=customer_phone,
+        unit=unit,
+        qr=qr,
+        building=building,
     )
     document = HTML(string=page, base_url=ASSETS.as_uri()).write_pdf()
     if not isinstance(document, bytes):  # pragma: no cover - write_pdf without a target

@@ -6,6 +6,9 @@
 // Lease) and DetailLayout (about 60 / 40); the Lease facts in columns; the Customer card under
 // Deposits (design v81).
 
+import type { LeaseParkingApi } from "../leaseParkingClient";
+import { LeaseParkingCard } from "./LeaseParkingCard";
+import { endDayText } from "./monthToMonth";
 import { LeaseJointCard } from "../joint/LeaseJointCard";
 import {
   type JointApi,
@@ -82,12 +85,7 @@ import {
   leaseNo,
 } from "./leasesData";
 import { hasLeaseText, lt } from "./text";
-import {
-  DetailLayout,
-  FactList,
-  PageHeader,
-  RightNote,
-} from "../shell/layouts";
+import { DetailLayout, FactList, PageHeader, WithNote } from "../shell/layouts";
 import type { CustomerLedgerApi } from "../customerLedgerClient";
 import type { reportsApi } from "../reportsClient";
 import { LeaseCustomerCard } from "./LeaseCustomerCard";
@@ -191,6 +189,8 @@ export interface LeaseDetailProps {
   reports?: Pick<typeof reportsApi, "customerPaidOnTime">;
   /** DL-243: the Lease's move-in and move-out Joint Inspections. */
   jointApi?: JointApi;
+  /** DL-253: the parking spaces of the Lease's parking Services. */
+  parkingApi?: LeaseParkingApi;
 }
 
 export function LeaseDetail({
@@ -213,6 +213,7 @@ export function LeaseDetail({
   actorId,
   reports,
   jointApi = defaultJointApi,
+  parkingApi,
 }: LeaseDetailProps) {
   const view = useHashView();
   const [lease, setLease] = useState<LeaseResource | null>(null);
@@ -730,10 +731,12 @@ export function LeaseDetail({
                 {lt(language, "renew")}
               </a>
             )}
+            {/* Owner 23/11/2026 (phone button fixes): the note stays with its button, and
+                Terminate is red like every other destructive button. */}
             {mayTerminate && (
-              <>
+              <WithNote note={lt(language, "mgr_only")}>
                 <button
-                  className="ui-btn"
+                  className="ui-btn danger"
                   onClick={() => {
                     setDraft(terminateDraft(null));
                     open("terminate");
@@ -743,8 +746,7 @@ export function LeaseDetail({
                   <Icon name="x" />
                   {lt(language, "terminate")}
                 </button>
-                <RightNote>{lt(language, "mgr_only")}</RightNote>
-              </>
+              </WithNote>
             )}
             {/* A renewal continues the earlier Lease's Occupancies, and a move-in is recorded
                 from the Start Date, so neither shows the button. */}
@@ -784,7 +786,8 @@ export function LeaseDetail({
           <>
             {lease.primary_tenant_name} ·{" "}
             <span className="ui-num">
-              {dayText(lease.start_date)} – {dayText(lease.end_date)}
+              {dayText(lease.start_date)} –{" "}
+              {endDayText(language, lease.end_date)}
             </span>
             {rent !== null && (
               <>
@@ -885,7 +888,7 @@ export function LeaseDetail({
                     label: lt(language, "end"),
                     value: (
                       <span className="ui-num ui-nowrap">
-                        {dayText(lease.end_date)}
+                        {endDayText(language, lease.end_date)}
                       </span>
                     ),
                     note:
@@ -1229,6 +1232,14 @@ export function LeaseDetail({
                 ]}
               />
             </section>
+            <LeaseParkingCard
+              api={parkingApi}
+              language={language}
+              lease={lease}
+              leaseApi={api}
+              leaseId={leaseId}
+              onLeaseChanged={load}
+            />
           </>
         }
         side={

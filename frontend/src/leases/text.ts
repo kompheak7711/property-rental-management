@@ -481,6 +481,18 @@ const TEXT = {
   renew: ["Renew", "បន្ត"],
   open_moveout: ["Open move-out", "បើកការចាកចេញ"],
   new_title: ["New Lease", "កិច្ចសន្យាថ្មី"],
+  pa_new_title: ["New Parking agreement", "កិច្ចសន្យាចំណតថ្មី"],
+  pa_new_sub: [
+    "A Lease on the parking space. Pick the vehicle on the draft page.",
+    "កិច្ចសន្យាលើកន្លែងចំណត។ ជ្រើសយានយន្តនៅទំព័រសេចក្តីព្រាង។",
+  ],
+  pa_space: ["Parking space", "កន្លែងចំណត"],
+  pa_mtm: ["Month to month", "ប្រចាំខែ"],
+  pa_mtm_help: [
+    "No end date. It runs until the customer or the owner ends it.",
+    "គ្មានថ្ងៃបញ្ចប់។ វាបន្តរហូតដល់អតិថិជន ឬម្ចាស់បញ្ចប់វា។",
+  ],
+  pa_month_to_month: ["Month to month", "ប្រចាំខែ"],
   // new
   renew_title: ["Renew Lease", "បន្តកិច្ចសន្យា"],
   // new
@@ -733,7 +745,8 @@ const TEXT = {
     "ម៉ាស៊ីនមេបានបដិសេធសេចក្តីព្រាង។ កិច្ចសន្យាផ្សេងប្រហែលគ្របដណ្តប់បន្ទប់នេះសម្រាប់ថ្ងៃទាំងនេះរួចហើយ ឬព័ត៌មានមិនត្រូវតាមច្បាប់។ គ្មានអ្វីបន្ថែមត្រូវបានរក្សាទុកទេ។",
   ],
   // Terminate dialog (mock-up i18n3.js "tg_"; lines marked new are not in the mock-up)
-  terminate: ["Terminate Lease", "បញ្ចប់កិច្ចសន្យា"],
+  // Owner 23/11/2026 (phone button fixes): the button says "Terminate" / "បញ្ចប់".
+  terminate: ["Terminate", "បញ្ចប់"],
   tg_t: ["Terminate the Lease · {0}", "បញ្ចប់កិច្ចសន្យា · {0}"],
   tg_ground: ["Ground", "មូលដ្ឋាន"],
   tg_EARLY: ["Customer leaves early", "អតិថិជនចាកចេញមុនកំណត់"],
@@ -1013,6 +1026,10 @@ const TEXT = {
     "ប្រាក់ត្រូវទទួលមុនចុះហត្ថលេខា",
   ],
   sp_deposit: ["Security Deposit", "ប្រាក់កក់សុវត្ថិភាព"],
+  sp_no_deposit: [
+    "No Security Deposit: customer from before the app",
+    "គ្មានប្រាក់កក់សុវត្ថិភាព៖ អតិថិជនពីមុនកម្មវិធី",
+  ],
   sp_deposit_rest: [
     "Rest of the Security Deposit ({0} of {1} received with the Booking)",
     "ប្រាក់កក់សុវត្ថិភាពដែលនៅសល់ (បានទទួល {0} នៃ {1} ជាមួយការកក់)",

@@ -1019,3 +1019,47 @@ The person's name comes from the account that recorded each step (`app.user_acco
 ### Tests and checks
 
 Tests: TEST-FE-2145 (one head, Back on top, History names), TEST-FE-2146 (Reserved on under the Customer, phone-card classes) in `frontend/src/reservations/ReservationsPage.test.tsx`; TEST-FE-2147 (Back ignores a hidden page's heading) in `frontend/src/shell/backNav.test.tsx`. TEST-FE-839 expects "Full Security Deposit". The server test `test_reservation_worker_migration.py` expects the names. The screen check has two new screens, `reservations` and `reservation`, with recorded answers in `frontend/e2e/fixtures/reservations.har.json` (made-up Reservations; one leftover test Unit with a non-Unit number was taken out of the list answer): 20 screens × 5 sizes pass.
+
+## UI upgrade: quiet motion and a button press state (22/11/2026, DL-267)
+
+### What changed
+
+| Part | Before | Now | Where |
+|---|---|---|---|
+| Button pressed | No change on a tap | Plain: `--btn-hover`; green: `--primary-pressed`; Reject: `--danger-pressed`. Colour only, also with reduced motion. Not for disabled, locked or text-link buttons | `shell/motion.css` |
+| Button hover | Colour jumps | Fades in 120 ms (background, edge, shadow) | the same |
+| Dialog | Appears at once | Dimmed back fades in; the dialog fades in and rises 8 px, 180 ms. Closing is instant | the same |
+| Form drawer | Appears at once | Slides in from the right, 200 ms | the same |
+| Home and Reports cards that are links (`a.ui-kpi`, `a.rp-card`) | Edge colour on hover only | With a mouse: soft shadow and 1 px lift, 120 ms. On a touch screen: a pressed tint | the same |
+| Action and load messages (`.ui-notice` with `role="status"` or `role="alert"`) | Appear at once | Fade in, 160 ms, opacity only. Notices with `role="note"` or no role (fixed page text) do not move | the same |
+| Row menu (`.ui-rowmenu-list`) | Appears at once | Fades in, 100 ms | the same |
+| Table rows (`table.ui-table`) | Only clickable rows tinted | Every row tinted on hover with a mouse; the tint sits on the row, so a cell with its own colour keeps it | the same |
+
+All transitions and animations are inside `prefers-reduced-motion: no-preference`. No page or tab fade, no count-up, no scaling, no JavaScript and no new package. Colours, fonts, widths and layout are as before. `motion.css` is imported last in `main.tsx`, so it comes after `shell/screens.css` in the built stylesheet.
+
+### Tests and checks
+
+Format, lint, typecheck, the frontend tests (129 files, 2,433 tests), the build and the screen check (264 screens and sizes) pass. In the built app, Chromium shows the press colours with and without reduced motion, no animation with reduced motion, the drawer and message animations with full motion, and the 1 px lift only with full motion.
+
+## Phone button fixes (23/11/2026, DL-277)
+
+### What changed
+
+| Part | Before | Now | Where |
+|---|---|---|---|
+| "Manager only" beside a button | The row wrapped and the note could sit beside the wrong button (Invoice Adjust / Void on a phone and at 768 px, Lease Terminate Lease on a phone) | The button and its note are one unit that wraps together; when the line is too short, the note goes under its own button. Where the row has room it looks as before | `shell/layouts.tsx` (`WithNote`), `shell/screens.css` (`.ui-withnote`), Invoice, Late charge card, Lease details |
+| Destructive buttons (every width) | Plain buttons | Red `.ui-btn.danger`: Terminate Lease, Invoice Void, Receipt Reverse payment, expense request Void, expense Void, Supplier bill Reverse payment | Lease, Invoice, Receipt, Ledger › Spending |
+| Ledger › Financial statements (phone) | 8 report buttons, about 300 px | One native list "Report" with the same choice and address; the buttons stay above 640 px | `ledger/LedgerPage.tsx` |
+| Home buttons (phone) | Two full-width buttons, one under the other | Side by side, equal width and height; a long caption wraps to two lines | `shell/screens.css` (`.ui-homeact`) |
+| Invoice head (phone) | Receive payment, Print Invoice, Adjust, Void as buttons | Receive payment, then "More" (ច្រើនទៀត) with Print Invoice, Adjust and Void, each locked action with "Manager only" beside it and Void red; only when all three are there. Above 640 px all four buttons as before | `invoices/InvoiceDetail.tsx` |
+
+Shorter captions (owner, 23/11/2026): Lease details "Terminate Lease" / "បញ្ចប់កិច្ចសន្យា" → "Terminate" / "បញ្ចប់"; Invoice Void in Khmer "ទុកជាមោឃៈ" → "មោឃៈ"; Receipt Reverse payment in Khmer "ត្រឡប់ការបង់ប្រាក់វិញ" → "បង្វិលការទូទាត់".
+
+Captions at the top (owner, 23/11/2026): on a phone, page-tab captions (`.shell-groupsw`) and the two Home buttons (`.ui-homeact`) start at the top of the button, not in the middle; on Home the icon sits at the top left, centred on the caption's first line (checklist rule 17). Follow-up 24/11/2026: the Settings and Users and access tabs on a phone follow the same rule (sheet `screenshots/phone-buttons/tabs-top-before-after.png`). Budget tab in Khmer: "ថវិកា" → "គម្រោងថវិកា".
+
+New helper classes: `.ui-phoneonly` (hidden at 640 px and up) and `.ui-nophone` (hidden under 640 px). No new colour, package or JavaScript layout; `motion.css` unchanged.
+
+### Tests and checks
+
+Format, lint, typecheck, the frontend tests (130 files, 2,443 tests), the build and the screen check (264 screens and sizes) pass. TEST-FE-2135 (Invoice head) and the Ledger statements address test now check the units, the red Void, the "More" menu and the "Report" list. Tablet and desktop pictures (768, 1024, 1366 and 1920 px, English and Khmer) match the app before the change except the colour of the buttons made red and, on Invoice at 768 px, Void moving to the next line together with its "Manager only". Phone pictures at 390 × 844 in English and Khmer, light and dark, and Home, Invoice and Lease at 360 px were checked by eye.
+

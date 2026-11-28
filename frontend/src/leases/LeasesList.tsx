@@ -89,10 +89,14 @@ export function LeasesList({
   const [card, setCardState] = useState<LeaseCard | "all">("all");
   // UI v81 round 11: Home's "Leases ending soon" card opens "#/leases?show=ending"; a card
   // chosen by hand is kept in the address too, so Back from a Lease returns to it.
-  const keepShow = useShowFromAddress("leases", (show) => {
-    const asked = CARDS.find(([value]) => value === show)?.[0];
-    if (asked !== undefined || show === "all") setCardState(asked ?? "all");
-  });
+  const keepShow = useShowFromAddress(
+    "leases",
+    (show) => {
+      const asked = CARDS.find(([value]) => value === show)?.[0];
+      if (asked !== undefined || show === "all") setCardState(asked ?? "all");
+    },
+    "all",
+  );
   const setCard = (next: LeaseCard | "all") => {
     setCardState(next);
     keepShow(next === "all" ? null : next);

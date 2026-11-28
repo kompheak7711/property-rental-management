@@ -23,6 +23,12 @@ UNITS_READ_CAPABILITY: Final = "units.read"
 RENT_BELOW_DEFAULT_CAPABILITY: Final = "rent.below_default"
 
 CAPABILITY_CATALOG: Final[dict[str, str]] = {
+    # Accountant AI step 1 (migration `20270910_467`, DL-281): the Owner only; the Owner may give
+    # the Books check to a hired accountant's role.
+    "accountant_ai.books_check": "See the Books check and mark a line as checked",
+    "accountant_ai.manage": "See and change the Accountant AI settings and read its history",
+    # AI Manager step 3 (migration `20270825_451`, DL-263): the Owner only.
+    "ai_manager.manage": "See and change the AI Manager settings and read its history",
     "audit.export": "Export the audit history",
     "audit.view": "Search and read the audit history",
     "billing.generate": "Start a Rent or Utility billing run and read its status",
@@ -49,6 +55,10 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "expenses.request": "Send an Expense request or an Expense report",
     "final_settlements.prepare": "Prepare Final Settlement and correction drafts",
     "financial.approve": "Confirm financial drafts",
+    # Front desk AI step 6 (migration `20270909_465`, DL-280): settings, office days and photos
+    # for the Owner only, history for the Owner and the Manager.
+    "front_desk_ai.history": "Read the Front desk AI history",
+    "front_desk_ai.manage": "See and change the Front desk AI settings, office days and photos",
     "hr.attendance.manage": "Enter and fix attendance, plan shifts, ask for overtime",
     "hr.attendance.read": "See the attendance sheet, weekly plan and overtime",
     "hr.employees.manage": "Add employees, change job or shift, leaving, Telegram links",
@@ -156,6 +166,10 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "telegram.faq": "Edit the questions and answers the bots show",
     "telegram.operate": "Run the Telegram pull and send jobs",
     "telegram.read": "See the Telegram bots health",
+    # Tenant helper step 6 (migration `20270901_459`, DL-274): settings for the Owner only,
+    # history for the Owner and the Manager.
+    "tenant_helper.history": "Read the Tenant helper history",
+    "tenant_helper.manage": "See and change the Tenant helper settings",
     "units.read": "Read Units and their history",
     "utility.calculate": "Run the Utility calculation",
     "utility.estimate": "Record a broken-Meter estimate",
@@ -312,12 +326,36 @@ OWNER_ONLY_HR_CAPABILITIES: Final = frozenset(
         "hr.salaries.read",
     }
 )
+# AI Manager (migration `20270825_451`, DL-263): the AI Manager is the Owner's private bot.
+AI_MANAGER_CAPABILITY: Final = "ai_manager.manage"
+OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
+# Tenant helper (migration `20270901_459`, DL-274): the Owner changes the settings; the Owner
+# and the Manager read the history.
+TENANT_HELPER_MANAGE_CAPABILITY: Final = "tenant_helper.manage"
+TENANT_HELPER_HISTORY_CAPABILITY: Final = "tenant_helper.history"
+OWNER_ONLY_TENANT_HELPER_CAPABILITIES: Final = frozenset({TENANT_HELPER_MANAGE_CAPABILITY})
+# Front desk AI (migration `20270909_465`, DL-280): the Owner changes the settings, the office
+# days and the photos; the Owner and the Manager read the history.
+FRONT_DESK_AI_MANAGE_CAPABILITY: Final = "front_desk_ai.manage"
+FRONT_DESK_AI_HISTORY_CAPABILITY: Final = "front_desk_ai.history"
+OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES: Final = frozenset({FRONT_DESK_AI_MANAGE_CAPABILITY})
+# Accountant AI (migration `20270910_467`, DL-281): the Owner changes the settings and reads the
+# history; the Books check is the Owner's too, and the Owner may give it to an accountant's role.
+ACCOUNTANT_AI_MANAGE_CAPABILITY: Final = "accountant_ai.manage"
+ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY: Final = "accountant_ai.books_check"
+OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES: Final = frozenset(
+    {ACCOUNTANT_AI_MANAGE_CAPABILITY, ACCOUNTANT_AI_BOOKS_CHECK_CAPABILITY}
+)
 # The default Manager bundle: every bundle capability except the Owner-only rights.
 MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     BUNDLE_CAPABILITIES
     - OWNER_ONLY_LEDGER_CAPABILITIES
     - OWNER_ONLY_PRODUCT_CAPABILITIES
     - OWNER_ONLY_HR_CAPABILITIES
+    - OWNER_ONLY_AI_MANAGER_CAPABILITIES
+    - OWNER_ONLY_TENANT_HELPER_CAPABILITIES
+    - OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES
+    - OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES
 )
 
 

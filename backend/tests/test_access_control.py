@@ -182,16 +182,18 @@ def test_the_capability_catalog_names_every_capability_the_code_checks() -> None
     # and `visit_requests.read` of the Visit requests list (step 3a, DL-171), and
     # `visit_requests.work` and `visit_requests.manage` of the request steps (step 3b, DL-172),
     # and the 12 HR rights the HR routes check (HRIS phase 6), and the 2 Joint Inspection
-    # rights (DL-243).
-    assert len(found - NON_CAPABILITY_LABELS) == 129
+    # rights (DL-243), and `accountant_ai.books_check` of the Books check page (DL-282), and
+    # `accountant_ai.manage` of the month note's Write again (DL-283).
+    assert len(found - NON_CAPABILITY_LABELS) == 131
     # Review round 1: a capability constant added to the catalog module itself is a catalog name.
     assert dotted_constants(SOURCE / "access_control.py") - set(CAPABILITY_CATALOG) == set()
 
 
 def test_the_catalog_holds_the_approved_new_names() -> None:
     # HRIS phase 1 (migration 20270430_300): 12 HR rights; daily and weekly rent: 5 rights;
-    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights.
-    assert len(CAPABILITY_CATALOG) == 140
+    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights; AI Manager (DL-263): 1;
+    # Tenant helper (DL-274): 2; Front desk AI (DL-280): 2; Accountant AI (DL-281): 2.
+    assert len(CAPABILITY_CATALOG) == 147
     assert list(CAPABILITY_CATALOG) == sorted(CAPABILITY_CATALOG)
     assert all(DOTTED.fullmatch(name) and len(name) <= 128 for name in CAPABILITY_CATALOG)
     assert all(description.strip() for description in CAPABILITY_CATALOG.values())
@@ -227,7 +229,7 @@ def test_each_capability_has_one_grant_path() -> None:
     assert paths["rent_nonpayment.evaluate"] == "service_principal"
     assert paths["billing.generate"] == "bundle"
     assert BUNDLE_CAPABILITIES == {c for c, path in paths.items() if path == "bundle"}
-    assert len(BUNDLE_CAPABILITIES) == 137
+    assert len(BUNDLE_CAPABILITIES) == 144
     with pytest.raises(KeyError):
         capability_grant_path("reports.export")
 
@@ -352,6 +354,17 @@ STAFF_APPROVED = frozenset(
 # names that are not bundle capabilities can never be in any bundle.
 STAFF_NEVER = frozenset(
     {
+        # AI Manager (DL-263): the Owner's private bot.
+        "ai_manager.manage",
+        # Tenant helper (DL-274): the settings and the history are not for Staff.
+        "tenant_helper.history",
+        "tenant_helper.manage",
+        # Front desk AI (DL-280): the settings and the history are not for Staff.
+        "front_desk_ai.history",
+        "front_desk_ai.manage",
+        # Accountant AI (DL-281): the settings, the history and the Books check are not for Staff.
+        "accountant_ai.books_check",
+        "accountant_ai.manage",
         "financial.approve",
         "invoices.void",
         "audit.view",

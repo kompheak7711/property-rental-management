@@ -59,6 +59,10 @@ class TelegramStore(Protocol):
 
     def receipts_queue(self) -> int: ...
 
+    def joint_inspections_queue(self) -> int: ...
+
+    def joint_inspection_for_outbox(self, outbox_id: str) -> dict[str, Any] | None: ...
+
     def rent_notices_run(self) -> int: ...
     def short_stay_notices_run(self) -> int: ...
 
@@ -104,6 +108,22 @@ class TelegramStore(Protocol):
     ) -> dict[str, Any]: ...
 
     def faq_for_bot(self, bot: str) -> list[dict[str, Any]]: ...
+
+    def tenant_helper_on(self) -> bool: ...
+
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]: ...
+
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]: ...
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]: ...
+
+    def front_desk_ai_on(self) -> bool: ...
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]: ...
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None: ...
 
     def customer_choices(self, user: int) -> dict[str, Any]: ...
 
@@ -343,6 +363,24 @@ class PostgresTelegramStore:
             self._one("SELECT app.telegram_receipts_queue(%s, %s)", self._property, self._actor)
         )
 
+    def joint_inspections_queue(self) -> int:
+        """Queue the copy of each Joint Inspection Done in the last days (DL-244)."""
+        return int(
+            self._one(
+                "SELECT app.telegram_joint_inspections_queue(%s, %s)", self._property, self._actor
+            )
+        )
+
+    def joint_inspection_for_outbox(self, outbox_id: str) -> dict[str, Any] | None:
+        """The inspection of a Joint Inspection copy message, or None for another message."""
+        found = self._one(
+            "SELECT app.telegram_joint_inspection_for_outbox(%s, %s, %s)",
+            self._property,
+            UUID(outbox_id),
+            self._actor,
+        )
+        return found if isinstance(found, dict) else None
+
     def rent_notices_run(self) -> int:
         """Record today's unpaid-Rent notice of each linked Lease, from 09:00 (DL-237)."""
         return int(self._one("SELECT app.rent_notices_run(%s, %s)", self._property, self._actor))
@@ -495,6 +533,87 @@ class PostgresTelegramStore:
         )
         assert isinstance(result, list)
         return [entry for entry in result if isinstance(entry, dict)]
+
+    def tenant_helper_on(self) -> bool:
+        """The Owner turned the Tenant helper (AI) on (DL-272, DL-273)."""
+        result = self._one("SELECT app.tenant_helper_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
+
+    def tenant_helper_ask(self, inbound_id: str, user: int, words: str) -> dict[str, Any]:
+        """Saves a linked person's own words as a question for the Tenant helper (DL-273)."""
+        result = self._one(
+            "SELECT app.tenant_helper_ask(%s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            user,
+            words,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def tenant_helper_pay(self, user: int, number: str) -> dict[str, Any]:
+        """Pay with ABA QR for one of the person's unpaid Invoices (DL-272)."""
+        result = self._one(
+            "SELECT app.tenant_helper_pay(%s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            user,
+            number,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def tenant_helper_report_sent(self, draft: str, user: int, report: str) -> dict[str, Any]:
+        """The tenant sent the Problem report the Tenant helper filled (DL-272)."""
+        result = self._one(
+            "SELECT app.tenant_helper_report_sent(%s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            draft,
+            user,
+            report,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def front_desk_ai_on(self) -> bool:
+        """The Owner turned the Front desk AI on (DL-278, DL-279)."""
+        result = self._one("SELECT app.front_desk_ai_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
+
+    def front_desk_ai_ask(
+        self, inbound_id: str, user: int, chat: int, sender: str | None, words: str
+    ) -> dict[str, Any]:
+        """Saves a new customer's own words as a question for the Front desk AI (DL-278)."""
+        result = self._one(
+            "SELECT app.front_desk_ai_ask(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            user,
+            chat,
+            sender,
+            words,
+        )
+        assert isinstance(result, dict)
+        return result
+
+    def front_desk_ai_mark_request(self, inbound_id: str, card: dict[str, Any]) -> None:
+        """Marks the inquiry saved from this message as one the Front desk AI filled (DL-278)."""
+        self._one(
+            "SELECT app.front_desk_ai_mark_request(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            self._actor,
+            inbound_id,
+            card.get("kind"),
+            card.get("check_in"),
+            card.get("check_out"),
+            card.get("guests"),
+            card.get("price_usd_cents"),
+            card.get("note_en"),
+            card.get("note_km"),
+        )
 
     def customer_choices(self, user: int) -> dict[str, Any]:
         result = self._one(

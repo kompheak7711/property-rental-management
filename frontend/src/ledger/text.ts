@@ -187,9 +187,20 @@ const TEXT = {
   nc_open: ["To fix", "ត្រូវកែ"],
   nc_record: ["Record", "កំណត់ត្រា"],
   nc_reason: ["Reason", "មូលហេតុ"],
-  nc_none: [
-    "Nothing to check. Every money record is in the ledger.",
-    "គ្មានអ្វីត្រូវពិនិត្យទេ។ កំណត់ត្រាប្រាក់ទាំងអស់នៅក្នុងសៀវភៅបញ្ជី។",
+  // Full test 17/11/2026 (finding 1): "every record is in the ledger" was said even when no
+  // posting pass had run; the line about the last pass now says how up to date the books are.
+  nc_none: ["Nothing to check.", "គ្មានអ្វីត្រូវពិនិត្យទេ។"],
+  nc_pass_ok: [
+    "Books updated {0}. Posting runs every few minutes by itself.",
+    "សៀវភៅបញ្ជីបានធ្វើបច្ចុប្បន្នភាព {0}។ ការបញ្ចូលដំណើរការដោយខ្លួនឯងរៀងរាល់ប៉ុន្មាននាទីម្តង។",
+  ],
+  nc_pass_stale: [
+    "The books were last updated {0}. Payments and Invoices after that are not in the books yet, so Home and the Financial statements show less. Ask the office to restart the billing worker.",
+    "សៀវភៅបញ្ជីបានធ្វើបច្ចុប្បន្នភាពចុងក្រោយ {0}។ ការបង់ប្រាក់ និងវិក្កយបត្របន្ទាប់ពីនោះ មិនទាន់នៅក្នុងសៀវភៅបញ្ជីទេ ដូច្នេះទំព័រដើម និងរបាយការណ៍ហិរញ្ញវត្ថុបង្ហាញតិចជាងការពិត។ សូមសុំការិយាល័យឱ្យចាប់ផ្តើមកម្មវិធីចេញវិក្កយបត្រឡើងវិញ។",
+  ],
+  nc_pass_never: [
+    "Posting has not run yet: no Payment or Invoice is in the books. Ask the office to start the billing worker.",
+    "ការបញ្ចូលមិនទាន់ដំណើរការនៅឡើយ៖ គ្មានការបង់ប្រាក់ ឬវិក្កយបត្រណាមួយនៅក្នុងសៀវភៅបញ្ជីទេ។ សូមសុំការិយាល័យឱ្យចាប់ផ្តើមកម្មវិធីចេញវិក្កយបត្រ។",
   ],
   nc_note: [
     "Nothing is lost. Each record is posted as soon as its issue is fixed. A Refund corrected after payment posts automatically; it appears here only if its Refund method has no ledger account.",
@@ -436,7 +447,7 @@ const TEXT = {
   er_st_APPROVED: ["Approved", "បានអនុម័ត"],
   er_st_PAID_OUT: ["Advance given", "បានផ្ដល់ប្រាក់បុរេប្រទាន"],
   er_st_DONE: ["Done", "រួចរាល់"],
-  er_st_VOID: ["Void", "ទុកជាមោឃៈ"],
+  er_st_VOID: ["Void", "មោឃៈ"],
   er_late: ["Late", "យឺត"],
   er_owed: ["Reimbursement due", "ជំពាក់បុគ្គលិក"],
   er_details: ["Details", "ព័ត៌មានលម្អិត"],
@@ -455,10 +466,10 @@ const TEXT = {
     "បុគ្គលិកបង់លើស {0} ដែលត្រូវសងពួកគេ។",
   ],
   er_s_back: ["{0} reimbursed to {1} by {2}", "សង {0} ទៅ {1} ដោយ {2}"],
-  er_s_void: ["Void by {0}: {1}", "ទុកជាមោឃៈដោយ {0}៖ {1}"],
+  er_s_void: ["Void by {0}: {1}", "មោឃៈដោយ {0}៖ {1}"],
   er_s_entry: ["Entry {0}", "ធាតុ {0}"],
   er_approve: ["Approve", "អនុម័ត"],
-  er_void: ["Void", "ទុកជាមោឃៈ"],
+  er_void: ["Void", "មោឃៈ"],
   er_give: ["Give advance", "ផ្ដល់ប្រាក់បុរេប្រទាន"],
   er_bill: ["Record bill", "កត់ត្រាវិក្កយបត្រ"],
   er_payback: ["Reimburse staff", "សងប្រាក់បុគ្គលិក"],
@@ -480,7 +491,7 @@ const TEXT = {
   er_void_t: ["Void {0}?", "ទុក {0} ជាមោឃៈ?"],
   er_void_n: [
     "A request is never edited. Void it with a reason, then send a new one.",
-    "សំណើមិនត្រូវកែទេ។ ទុកជាមោឃៈដោយមានមូលហេតុ រួចផ្ញើសំណើថ្មី។",
+    "សំណើមិនត្រូវកែទេ។ មោឃៈដោយមានមូលហេតុ រួចផ្ញើសំណើថ្មី។",
   ],
   er_void_done: ["{0} is void.", "{0} ជាមោឃៈ។"],
   er_give_t: ["Give an advance for {0}", "ផ្ដល់ប្រាក់បុរេប្រទានសម្រាប់ {0}"],
@@ -552,7 +563,7 @@ const TEXT = {
   x_title: ["Expenses", "ចំណាយ"],
   x_sub: [
     "Bills and costs of the business. Monthly bills such as EDC, water and internet are recorded here straight. Other spending starts with an Expense request. Never edited: void with a reason, then record again.",
-    "វិក្កយបត្រ និងថ្លៃចំណាយរបស់អាជីវកម្ម។ វិក្កយបត្រប្រចាំខែ ដូចជា EDC ទឹក និងអ៊ីនធឺណិត កត់ត្រានៅទីនេះផ្ទាល់។ ចំណាយផ្សេងទៀតចាប់ផ្ដើមដោយសំណើចំណាយ។ មិនត្រូវកែទេ៖ ទុកជាមោឃៈដោយមានមូលហេតុ រួចកត់ត្រាម្ដងទៀត។",
+    "វិក្កយបត្រ និងថ្លៃចំណាយរបស់អាជីវកម្ម។ វិក្កយបត្រប្រចាំខែ ដូចជា EDC ទឹក និងអ៊ីនធឺណិត កត់ត្រានៅទីនេះផ្ទាល់។ ចំណាយផ្សេងទៀតចាប់ផ្ដើមដោយសំណើចំណាយ។ មិនត្រូវកែទេ៖ មោឃៈដោយមានមូលហេតុ រួចកត់ត្រាម្ដងទៀត។",
   ],
   x_new: ["Record a bill", "កត់ត្រាវិក្កយបត្រ"],
   x_sup: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
@@ -627,7 +638,7 @@ const TEXT = {
     "មិនមានអត្រារៀលសម្រាប់ថ្ងៃនេះទេ។ សូមស្នើម្ចាស់ឱ្យកំណត់វានៅក្នុងការកំណត់។",
   ],
   // new
-  x_st_VOID: ["Void", "ទុកជាមោឃៈ"],
+  x_st_VOID: ["Void", "មោឃៈ"],
   // new
   x_no_unit: ["No Unit", "គ្មានបន្ទប់"],
   // new
@@ -1116,22 +1127,22 @@ const TEXT = {
   bu_closed: ["The year {0} is closed.", "ឆ្នាំ {0} ត្រូវបានបិទ។"],
   // Void an Expense, Reverse a bill payment (mock-up v77, round 34).
   x39_act: ["Action", "សកម្មភាព"],
-  x39_void: ["Void", "ទុកជាមោឃៈ"],
+  x39_void: ["Void", "មោឃៈ"],
   x39_void_t: ["Void expense {0}", "ទុកចំណាយ {0} ជាមោឃៈ"],
   x39_void_b: ["{0} · {1} · paid from {2}", "{0} · {1} · បង់ពី {2}"],
   x39_void_n: [
     "An expense is never edited. Void makes a reversing entry today and keeps the expense in the list as Void. If it was wrong, record it again.",
-    "ចំណាយមិនដែលកែទេ។ ការទុកជាមោឃៈធ្វើធាតុបញ្ច្រាសនៅថ្ងៃនេះ ហើយរក្សាចំណាយក្នុងបញ្ជីជាមោឃៈ។ បើវាខុស កត់ត្រាម្ដងទៀត។",
+    "ចំណាយមិនដែលកែទេ។ ការមោឃៈធ្វើធាតុបញ្ច្រាសនៅថ្ងៃនេះ ហើយរក្សាចំណាយក្នុងបញ្ជីជាមោឃៈ។ បើវាខុស កត់ត្រាម្ដងទៀត។",
   ],
   x39_void_bill: [
     "It was to pay later, so its supplier bill {0} is voided with it.",
-    "វាត្រូវបង់ពេលក្រោយ ដូច្នេះវិក្កយបត្រអ្នកផ្គត់ផ្គង់ {0} ក៏ត្រូវទុកជាមោឃៈជាមួយ។",
+    "វាត្រូវបង់ពេលក្រោយ ដូច្នេះវិក្កយបត្រអ្នកផ្គត់ផ្គង់ {0} ក៏ត្រូវមោឃៈជាមួយ។",
   ],
   x39_void_done: [
     "{0} voided. Reversing entry {1}.",
-    "{0} បានទុកជាមោឃៈ។ ធាតុបញ្ច្រាស {1}។",
+    "{0} បានមោឃៈ។ ធាតុបញ្ច្រាស {1}។",
   ],
-  x39_void_s: ["Voided by {0} · {1} · {2}", "ទុកជាមោឃៈដោយ {0} · {1} · {2}"],
+  x39_void_s: ["Voided by {0} · {1} · {2}", "មោឃៈដោយ {0} · {1} · {2}"],
   x39_paid_first: [
     "Reverse the payments of bill {0} first",
     "បញ្ច្រាសការបង់របស់វិក្កយបត្រ {0} ជាមុនសិន",
@@ -1233,6 +1244,316 @@ const TEXT = {
   ob_owner: [
     "Only the Owner starts the books and types the opening balances.",
     "មានតែម្ចាស់ទេ ដែលចាប់ផ្ដើមសៀវភៅ និងវាយបញ្ចូលសមតុល្យដើម។",
+  ],
+  // Accountant AI step 3 (DL-281, mock-up of 24/11/2026): the bill on the Expense forms.
+  // Khmer new, to be checked.
+  bl_title: ["Bill photo", "រូបថតវិក្កយបត្រ"],
+  bl_take: [
+    "Take a photo of the bill. The AI fills the form, and you check it.",
+    "ថតរូបវិក្កយបត្រ។ AI បំពេញទម្រង់ ហើយអ្នកពិនិត្យវា។",
+  ],
+  bl_take_plain: [
+    "Add a photo of the bill. It stays with the record.",
+    "បន្ថែមរូបថតវិក្កយបត្រ។ វានៅជាមួយកំណត់ត្រា។",
+  ],
+  bl_add: ["Add photo", "បន្ថែមរូបថត"],
+  bl_adding: ["Adding the photo…", "កំពុងបន្ថែមរូបថត…"],
+  bl_read: ["Read the bill", "អានវិក្កយបត្រ"],
+  bl_reading: ["Reading the bill…", "កំពុងអានវិក្កយបត្រ…"],
+  bl_read_n: [
+    "The AI read {0} fields. Check each one against the photo.",
+    "AI បានអាន {0} ចំណុច។ សូមពិនិត្យចំណុចនីមួយៗជាមួយរូបថត។",
+  ],
+  bl_cannot: [
+    "Could not read this bill. Please type it. The photo stays attached.",
+    "មិនអាចអានវិក្កយបត្រនេះបានទេ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_limit: [
+    "AI limit reached, please type it. The photo stays attached.",
+    "AI ប្រើដល់កម្រិតហើយ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_off: [
+    "The Accountant AI is off. Please type it. The photo stays attached.",
+    "AI គណនេយ្យករត្រូវបានបិទ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_slow: [
+    "The AI has not answered yet. Please type it. The photo stays attached.",
+    "AI មិនទាន់ឆ្លើយនៅឡើយ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",
+  ],
+  bl_ai: ["AI read", "AI បានអាន"],
+  bl_items: ["From the bill: {0}", "ពីវិក្កយបត្រ៖ {0}"],
+  bl_because: [
+    "AI suggested this account because: {0}",
+    "AI ស្នើគណនីនេះ ព្រោះ៖ {0}",
+  ],
+  bl_none: ["No bill", "គ្មានវិក្កយបត្រ"],
+  bl_none_n: [
+    "No bill. The approver sees this mark and your reason.",
+    "គ្មានវិក្កយបត្រ។ អ្នកអនុម័តឃើញសញ្ញានេះ និងមូលហេតុរបស់អ្នក។",
+  ],
+  bl_none_why: ["Why is there no bill?", "ហេតុអ្វីគ្មានវិក្កយបត្រ?"],
+  bl_have: ["I have a bill after all", "ខ្ញុំមានវិក្កយបត្រហើយ"],
+  bl_number: ["Bill number", "លេខវិក្កយបត្រ"],
+  bl_photo_alt: ["Bill photo {0}", "រូបថតវិក្កយបត្រ {0}"],
+  bl_remove: ["Remove", "ដកចេញ"],
+  bl_open: ["Open the photo", "បើករូបថត"],
+  bl_e_need: [
+    "Add a photo of the bill, or choose No bill and write why.",
+    "សូមបន្ថែមរូបថតវិក្កយបត្រ ឬជ្រើស គ្មានវិក្កយបត្រ ហើយសរសេរមូលហេតុ។",
+  ],
+  bl_e_none_why: [
+    "Write why there is no bill.",
+    "សូមសរសេរមូលហេតុដែលគ្មានវិក្កយបត្រ។",
+  ],
+  bl_e_type: [
+    "Use a JPG, PNG, WebP or PDF file.",
+    "សូមប្រើឯកសារ JPG, PNG, WebP ឬ PDF។",
+  ],
+  bl_e_upload: [
+    "The photo could not be added. {0}",
+    "មិនអាចបន្ថែមរូបថតបានទេ។ {0}",
+  ],
+  bl_e_five: [
+    "A bill has at most 5 photos.",
+    "វិក្កយបត្រមួយមានរូបថតច្រើនបំផុត 5។",
+  ],
+  bl_repeat: [
+    "This bill looks entered already.",
+    "វិក្កយបត្រនេះហាក់ដូចជាបានបញ្ចូលរួចហើយ។",
+  ],
+  bl_repeat_line: ["{0} on {1}: {2}, {3}", "{0} ថ្ងៃ {1}៖ {2}, {3}"],
+  bl_same_number: ["same bill number", "លេខវិក្កយបត្រដូចគ្នា"],
+  bl_same_amount: [
+    "same supplier and amount",
+    "អ្នកផ្គត់ផ្គង់ និងចំនួនទឹកប្រាក់ដូចគ្នា",
+  ],
+  bl_repeat_why: ["Why send it again?", "ហេតុអ្វីផ្ញើម្តងទៀត?"],
+  bl_e_repeat_why: [
+    "Write why you send this bill again.",
+    "សូមសរសេរមូលហេតុដែលអ្នកផ្ញើវិក្កយបត្រនេះម្តងទៀត។",
+  ],
+  bl_view_t: ["Bill", "វិក្កយបត្រ"],
+  bl_view_brought: ["Bill brought back · {0}", "វិក្កយបត្រដែលយកមកវិញ · {0}"],
+  bl_view_none: ["No bill: {0}", "គ្មានវិក្កយបត្រ៖ {0}"],
+  bl_view_again: [
+    "Sent again although it looks like {0}. Reason: {1}",
+    "ផ្ញើម្តងទៀត ទោះហាក់ដូចជា {0}។ មូលហេតុ៖ {1}",
+  ],
+  bl_view_kept: [
+    "Photo kept with this record. Tap it to compare.",
+    "រូបថតរក្សាទុកជាមួយកំណត់ត្រានេះ។ ចុចលើវាដើម្បីប្រៀបធៀប។",
+  ],
+  bl_view_typed: [
+    "Typed by hand, the AI did not read this bill.",
+    "វាយបញ្ចូលដោយដៃ AI មិនបានអានវិក្កយបត្រនេះទេ។",
+  ],
+  bl_ai_same: ["{0}: AI read", "{0}៖ AI បានអាន"],
+  bl_ai_changed: [
+    "{0}: AI said {1} · {2} changed it",
+    "{0}៖ AI និយាយ {1} · {2} បានប្តូរ",
+  ],
+  bl_f_supplier: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
+  bl_f_total: ["Total", "សរុប"],
+  bl_f_date: ["Bill date", "កាលបរិច្ឆេទវិក្កយបត្រ"],
+  bl_f_account: ["Account", "គណនី"],
+  bl_f_unit: ["Unit", "បន្ទប់"],
+  bl_f_number: ["Bill number", "លេខវិក្កយបត្រ"],
+  // Accountant AI step 4 (DL-282): the Books check page. Khmer is new and needs the native check.
+  bkc_t: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
+  bkc_head: [
+    "The app checks the books each time you open this page, and every night at 02:00 for the morning report. A fixed line goes away the next time you open this page.",
+    "កម្មវិធីពិនិត្យសៀវភៅបញ្ជីរាល់ពេលអ្នកបើកទំព័រនេះ និងរៀងរាល់យប់ម៉ោង ០២:០០ សម្រាប់របាយការណ៍ពេលព្រឹក។ បន្ទាត់ដែលបានកែរួច នឹងបាត់នៅពេលអ្នកបើកទំព័រនេះលើកក្រោយ។",
+  ],
+  bkc_night: ["Night check: {0}.", "ការពិនិត្យពេលយប់៖ {0}។"],
+  bkc_night_none: [
+    "The night check has not run yet.",
+    "ការពិនិត្យពេលយប់មិនទាន់ដំណើរការនៅឡើយទេ។",
+  ],
+  bkc_night_ai_off: [
+    "The AI reasons were not written (the Accountant AI is off or at its limit).",
+    "AI មិនបានសរសេរមូលហេតុទេ (AI គណនេយ្យករបិទ ឬដល់កម្រិត)។",
+  ],
+  bkc_g_FIX: ["Fix before month close", "ត្រូវកែមុនបិទខែ"],
+  bkc_g_CHECK: ["Please check", "សូមពិនិត្យ"],
+  bkc_g_INFO: ["For your information", "សម្រាប់ជាព័ត៌មាន"],
+  bkc_n_FIX: ["{0} before month close", "{0} មុនបិទខែ"],
+  bkc_n_CHECK: ["{0} to check", "{0} ត្រូវពិនិត្យ"],
+  bkc_n_INFO: ["{0} for your information", "{0} សម្រាប់ជាព័ត៌មាន"],
+  bkc_nothing: ["Nothing here.", "គ្មានអ្វីនៅទីនេះទេ។"],
+  bkc_needs: [
+    "{0} records wait in Needs check",
+    "កំណត់ត្រា {0} រង់ចាំក្នុង ត្រូវពិនិត្យ",
+  ],
+  bkc_needs_d: [
+    "The automatic posting could not post them. Waiting since {0}.",
+    "ការកត់ត្រាស្វ័យប្រវត្តិមិនអាចកត់ត្រាពួកវាបានទេ។ រង់ចាំតាំងពី {0}។",
+  ],
+  bkc_close: ["{0} close: {1} is not done", "ការបិទ {0}៖ {1} មិនទាន់រួច"],
+  bkc_close_d: [
+    "This check is red for {0}, so the month cannot close.",
+    "ការពិនិត្យនេះពណ៌ក្រហមសម្រាប់ {0} ដូច្នេះខែមិនអាចបិទបានទេ។",
+  ],
+  bkc_late: [
+    "Bill not back after an advance",
+    "វិក្កយបត្រមិនទាន់យកមកវិញក្រោយប្រាក់បុរេប្រទាន",
+  ],
+  bkc_late_d: [
+    "{0}, {1}, advance given {2} to {3}. {4} days, the rule is {5}.",
+    "{0}, {1}, ប្រាក់បុរេប្រទានបានផ្ដល់ {2} ទៅ {3}។ {4} ថ្ងៃ ច្បាប់គឺ {5}។",
+  ],
+  bkc_due: [
+    "Supplier bill due in {0} days",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់ក្នុង {0} ថ្ងៃ",
+  ],
+  bkc_due_today: [
+    "Supplier bill due today",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់ថ្ងៃនេះ",
+  ],
+  bkc_bill_late: [
+    "Supplier bill {0} days late",
+    "វិក្កយបត្រអ្នកផ្គត់ផ្គង់យឺត {0} ថ្ងៃ",
+  ],
+  bkc_bill_d: [
+    "{0}, bill {1}, due {2}. Not fully paid yet.",
+    "{0}, វិក្កយបត្រ {1}, ផុតកំណត់ {2}។ មិនទាន់បង់គ្រប់។",
+  ],
+  bkc_unusual: ["Unusual amount: {0}", "ចំនួនខុសធម្មតា៖ {0}"],
+  bkc_unusual_d: [
+    "{0}, {1}. {2} times the usual {3} for {4} over the last 6 months.",
+    "{0}, {1}។ {2} ដងនៃចំនួនធម្មតា {3} សម្រាប់{4} ក្នុង ៦ ខែចុងក្រោយ។",
+  ],
+  bkc_this_supplier: ["this supplier", "អ្នកផ្គត់ផ្គង់នេះ"],
+  bkc_this_account: ["this account", "គណនីនេះ"],
+  bkc_ai: ["AI", "AI"],
+  bkc_ai_said: ["Reason written by the AI", "មូលហេតុសរសេរដោយ AI"],
+  bkc_budget: ["{0} budget over for {1}", "ថវិកា {0} លើសសម្រាប់ {1}"],
+  bkc_budget_amt: ["{0} of {1}", "{0} នៃ {1}"],
+  bkc_budget_d: [
+    "{0} over this month's approved budget.",
+    "លើសគម្រោងថវិកាដែលបានអនុម័តខែនេះ {0}។",
+  ],
+  bkc_old: [
+    "{0} Invoices unpaid 61 days or more",
+    "វិក្កយបត្រ {0} មិនទាន់បង់ ៦១ ថ្ងៃ ឬលើស",
+  ],
+  bkc_old_d: ["{0}. The oldest is {1} days.", "{0}។ ចាស់ជាងគេ {1} ថ្ងៃ។"],
+  bkc_go_needscheck: ["Open Needs check", "បើក ត្រូវពិនិត្យ"],
+  bkc_go_lclose: ["Open Month-end close", "បើក ការបិទចុងខែ"],
+  bkc_go_bankcash: ["Open Bank and cash", "បើក ធនាគារ និងសាច់ប្រាក់"],
+  bkc_go_fassets: ["Open Fixed assets", "បើក ទ្រព្យសកម្មរយៈពេលវែង"],
+  bkc_go_exreqs: ["Open Expense requests", "បើក សំណើចំណាយ"],
+  bkc_go_one: ["Open {0}", "បើក {0}"],
+  bkc_go_bills: ["Open Supplier bills", "បើក វិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
+  bkc_go_expenses: ["Open Expenses", "បើក ចំណាយ"],
+  bkc_go_budget: ["Open Budget", "បើក គម្រោងថវិកា"],
+  bkc_go_aging: ["Open money owed", "បើក ប្រាក់ជំពាក់"],
+  bkc_ok_btn: ["Checked, it is fine", "បានពិនិត្យ មិនអីទេ"],
+  bkc_note: [
+    "Note (kept in the history)",
+    "កំណត់ចំណាំ (រក្សាទុកក្នុងប្រវត្តិ)",
+  ],
+  bkc_note_ph: [
+    "For example: two months billed together",
+    "ឧទាហរណ៍៖ គិតប្រាក់ពីរខែរួមគ្នា",
+  ],
+  bkc_save: ["Save", "រក្សាទុក"],
+  bkc_cancel: ["Cancel", "បោះបង់"],
+  bkc_e_note: [
+    "Write a short note, so others know why it is fine.",
+    "សូមសរសេរកំណត់ចំណាំខ្លី ដើម្បីឱ្យអ្នកផ្សេងដឹងថាហេតុអ្វីវាមិនអីទេ។",
+  ],
+  bkc_done: ["Marked as checked: {0}.", "បានសម្គាល់ថាបានពិនិត្យ៖ {0}។"],
+  bkc_checked_t: ["Checked lately", "បានពិនិត្យថ្មីៗ"],
+  bkc_checked_row: ['{0}: "{1}" ({2}, {3})', '{0}៖ "{1}" ({2}, {3})'],
+  bkc_k_LATE_ADVANCE: [
+    "Bill not back after an advance",
+    "វិក្កយបត្រមិនទាន់យកមកវិញក្រោយប្រាក់បុរេប្រទាន",
+  ],
+  bkc_k_BILL_DUE: ["Supplier bill due", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ផុតកំណត់"],
+  bkc_k_BILL_LATE: ["Supplier bill late", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់យឺត"],
+  bkc_k_UNUSUAL: ["Unusual amount", "ចំនួនខុសធម្មតា"],
+  bkc_k_BUDGET_OVER: ["Budget over", "ថវិកាលើស"],
+  bkc_k_OLD_INVOICES: [
+    "Invoices unpaid 61 days or more",
+    "វិក្កយបត្រមិនទាន់បង់ ៦១ ថ្ងៃ ឬលើស",
+  ],
+  // Accountant AI step 5 (DL-283): the Month note on the Financial statements.
+  mn_t: ["Month note", "កំណត់ចំណាំប្រចាំខែ"],
+  mn_sub: [
+    "Written by the AI after the month is closed. The app works out every number; the AI writes the words.",
+    "សរសេរដោយ AI ក្រោយបិទខែ។ កម្មវិធីគណនាលេខទាំងអស់ ហើយ AI សរសេរតែពាក្យ។",
+  ],
+  mn_open: [
+    "The note comes after {0} is closed.",
+    "កំណត់ចំណាំនឹងមកក្រោយបិទ {0}។",
+  ],
+  mn_none: ["No note for {0} yet.", "មិនទាន់មានកំណត់ចំណាំសម្រាប់ {0}។"],
+  mn_writing: [
+    "The AI is writing the note for {0}. It shows here when every number matches.",
+    "AI កំពុងសរសេរកំណត់ចំណាំសម្រាប់ {0}។ វានឹងបង្ហាញនៅទីនេះ ពេលលេខទាំងអស់ត្រូវគ្នា។",
+  ],
+  mn_refresh: ["Read again", "អានម្ដងទៀត"],
+  mn_ai: ["AI", "AI"],
+  mn_written: ["Written {0}", "សរសេរ {0}"],
+  mn_match: [
+    "All {0} numbers match the reports",
+    "លេខទាំង {0} ត្រូវនឹងរបាយការណ៍",
+  ],
+  mn_match_one: ["The 1 number matches the reports", "លេខ ១ ត្រូវនឹងរបាយការណ៍"],
+  mn_cost: ["Cost {0}", "ថ្លៃ {0}"],
+  mn_stopped_number: [
+    "No note for {0}. One number in the AI's note did not match the reports (it wrote {1}), so the note is not shown.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}។ លេខមួយក្នុងកំណត់ចំណាំរបស់ AI មិនត្រូវនឹងរបាយការណ៍ទេ (វាសរសេរ {1}) ដូច្នេះកំណត់ចំណាំមិនបង្ហាញទេ។",
+  ],
+  mn_stopped_long: [
+    "No note for {0}. The AI's note was longer than 200 words, so it is not shown.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}។ កំណត់ចំណាំរបស់ AI វែងជាង ២០០ ពាក្យ ដូច្នេះមិនបង្ហាញទេ។",
+  ],
+  mn_off: [
+    "No note for {0}: the Accountant AI was off.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}៖ AI គណនេយ្យករត្រូវបានបិទ។",
+  ],
+  mn_limit: [
+    "No note for {0}: the month's AI limit was reached.",
+    "មិនមានកំណត់ចំណាំសម្រាប់ {0}៖ AI បានប្រើអស់កម្រិតប្រចាំខែ។",
+  ],
+  mn_failed: [
+    "The AI could not write the note for {0} this time.",
+    "AI មិនអាចសរសេរកំណត់ចំណាំសម្រាប់ {0} លើកនេះទេ។",
+  ],
+  mn_again: ["Write again", "សរសេរម្ដងទៀត"],
+  mn_again_done: [
+    "Writing again. The note shows here when every number matches.",
+    "កំពុងសរសេរម្ដងទៀត។ កំណត់ចំណាំនឹងបង្ហាញនៅទីនេះ ពេលលេខទាំងអស់ត្រូវគ្នា។",
+  ],
+  mn_read_failed: [
+    "The month note could not be read.",
+    "មិនអាចអានកំណត់ចំណាំប្រចាំខែបានទេ។",
+  ],
+  mn_retry: ["Try again", "ព្យាយាមម្ដងទៀត"],
+  mn_e_MONTH_NOTE_NOT_CLOSED: [
+    "A month note is written after the month is closed.",
+    "កំណត់ចំណាំប្រចាំខែសរសេរក្រោយបិទខែ។",
+  ],
+  mn_e_MONTH_NOTE_AI_OFF: [
+    "The Accountant AI is off. Turn it on in Settings first.",
+    "AI គណនេយ្យករត្រូវបានបិទ។ សូមបើកវានៅក្នុងការកំណត់ជាមុនសិន។",
+  ],
+  mn_e_MONTH_NOTE_LIMIT: [
+    "This month's AI limit is reached.",
+    "AI បានប្រើអស់កម្រិតប្រចាំខែនេះហើយ។",
+  ],
+  mn_e_MONTH_NOTE_NOTE_SHOWN: [
+    "This month's note is shown already.",
+    "កំណត់ចំណាំខែនេះបានបង្ហាញរួចហើយ។",
+  ],
+  mn_e_MONTH_NOTE_WRITING: [
+    "The AI is writing this month's note now.",
+    "AI កំពុងសរសេរកំណត់ចំណាំខែនេះ។",
+  ],
+  mn_e_MONTH_NOTE_TOO_MANY: [
+    "This month's note was tried 10 times. Please read the reports instead.",
+    "កំណត់ចំណាំខែនេះបានព្យាយាម ១០ ដងហើយ។ សូមអានរបាយការណ៍ជំនួសវិញ។",
   ],
 } as const satisfies Record<string, readonly [string, string]>;
 

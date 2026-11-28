@@ -24,8 +24,10 @@ import {
 import {
   CHAT_STEP_SECONDS,
   formAnswers,
+  HELPER_TAP,
   LINK_BLOCK_SECONDS,
   noteLanguage,
+  noteOfficeAsk,
   noteOfficePull,
   offlineTexts,
   send,
@@ -34,13 +36,16 @@ import {
 } from "./offline.ts";
 import {
   customerAnswer,
+  MAX_CARD_CHARS,
   offlineBody,
+  saveCustomerCard,
   staffAnswer,
   staffFormAnswers,
   type BotFacts,
   type CustomerTexts,
   type StaffTexts,
 } from "./offline_bots.ts";
+import { managerAnswer, MANAGER_ROLE, type ManagerFacts } from "./manager.ts";
 import { tenantAppPage } from "./tenant_app.ts";
 import { staffAppPage } from "./staff_app.ts";
 import { BOTS, type BotCode, type Bytes, type Env } from "./types.ts";
@@ -61,7 +66,7 @@ const DEFAULT_API = "https://api.telegram.org";
 type Clock = () => number;
 
 interface Answered {
-  relay: RelayFacts | BotFacts;
+  relay: RelayFacts | BotFacts | ManagerFacts;
   out: Awaited<ReturnType<typeof tenantAnswer>>["out"];
 }
 
@@ -73,6 +78,11 @@ async function chatAnswer(
   update: Record<string, unknown>,
   now: number,
 ): Promise<Answered | null> {
+  if (bot === "MANAGER") {
+    // The Owner's AI Manager bot (DL-264): the relay never answers a question itself.
+    const answered = await managerAnswer(env, update);
+    return { relay: answered.facts, out: answered.out };
+  }
   if (bot === "TENANT") {
     const texts = await offlineTexts(env, "TENANT");
     if (!texts) return null;
@@ -288,7 +298,8 @@ async function webhook(
   const officeKey = await importOfficeKey(env.OFFICE_PUBLIC_KEY);
   const itemId = crypto.randomUUID();
   const media: SealedMedia[] = [];
-  if (!facts.refused) {
+  // The AI Manager reads only text: its photos and voice notes are not fetched.
+  if (!facts.refused && bot !== "MANAGER") {
     const api = env.TELEGRAM_API ?? DEFAULT_API;
     for (const [position, ref] of facts.media
       .slice(0, MAX_MEDIA_PER_ITEM)
@@ -335,10 +346,51 @@ async function webhook(
     { ...plain, ...(relay ? { relay } : {}) },
     now,
   );
+  if (relay && "ask" in relay && relay.ask) {
+    // DL-273: the office collects the Tenant helper's questions every 10 seconds.
+    await env.DB.prepare("INSERT INTO asks (item_id) VALUES (?)")
+      .bind(itemId)
+      .run();
+  }
   for (const message of outgoing) {
     await send(env, message, fetcher);
   }
+  await answerTap(env, bot, token, update, fetcher);
   return new Response("ok");
+}
+
+// DL-272: a tapped Tenant helper button stops its "loading" sign at once; the answer comes as a
+// message.
+async function answerTap(
+  env: Env,
+  bot: BotCode,
+  token: string,
+  update: Record<string, unknown>,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const tap = update.callback_query as Record<string, unknown> | undefined;
+  if (
+    bot !== "TENANT" ||
+    typeof tap !== "object" ||
+    tap === null ||
+    typeof tap.id !== "string" ||
+    typeof tap.data !== "string" ||
+    !tap.data.startsWith(HELPER_TAP)
+  ) {
+    return;
+  }
+  try {
+    await fetcher(
+      `${env.TELEGRAM_API ?? DEFAULT_API}/bot${token}/answerCallbackQuery`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callback_query_id: tap.id }),
+      },
+    );
+  } catch {
+    // Telegram stops the sign by itself after a while.
+  }
 }
 
 function corsHeaders(request: Request): Record<string, string> {
@@ -612,7 +664,17 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
   }
   const [what, which] = path;
   if (what === "items" && request.method === "GET") {
-    await noteOfficePull(env, now);
+    // The AI Manager bot's items alone (?bot=manager) and the Tenant helper's questions alone
+    // (?bot=ask), each collected every 10 seconds; every bot's items but the AI Manager's,
+    // every 150 seconds (DL-219, DL-264, DL-273).
+    const lane = new URL(request.url).searchParams.get("bot");
+    const onlyManager = lane === "manager";
+    const onlyAsks = lane === "ask";
+    if (onlyAsks) {
+      await noteOfficeAsk(env, now);
+    } else if (!onlyManager) {
+      await noteOfficePull(env, now);
+    }
     const limit = Math.max(
       1,
       Math.min(
@@ -621,7 +683,11 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
       ),
     );
     const rows = await env.DB.prepare(
-      "SELECT id, bot, kind, received_at, sealed FROM items ORDER BY received_at, id LIMIT ?",
+      "SELECT id, bot, kind, received_at, sealed FROM items WHERE " +
+        (onlyAsks
+          ? "id IN (SELECT item_id FROM asks)"
+          : `bot ${onlyManager ? "=" : "<>"} 'MANAGER'`) +
+        " ORDER BY received_at, id LIMIT ?",
     )
       .bind(limit)
       .all<{
@@ -707,7 +773,12 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     const links = parsed?.links;
     const valid = (value: unknown) =>
       typeof value === "object" && value !== null && !Array.isArray(value);
-    if (bot === undefined || !valid(texts) || !valid(links)) {
+    if (
+      bot === undefined ||
+      bot === "MANAGER" ||
+      !valid(texts) ||
+      !valid(links)
+    ) {
       return json({ error: "offline" }, 400);
     }
     const at = new Date(now * 1000).toISOString();
@@ -750,7 +821,14 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
               (personData(user as { data?: unknown }) ?? "").length <=
                 MAX_PERSON_DATA_CHARS)),
       );
-    if (!valid) {
+    // The AI Manager bot has one person at most: the Owner (DL-264).
+    const managerValid =
+      bot !== "MANAGER" ||
+      ((users as { role: string }[]).length <= 1 &&
+        (users as { role: string }[]).every(
+          (user) => user.role === MANAGER_ROLE,
+        ));
+    if (!valid || !managerValid) {
       return json({ error: "access_list" }, 400);
     }
     // The whole list is replaced at once: a link ended in the app stops here within a minute.
@@ -771,6 +849,30 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     await env.DB.batch(statements);
     return json({ count: (users as unknown[]).length });
   }
+  if (what === "card" && which === "customer" && request.method === "PUT") {
+    // DL-278: the Front desk AI filled a request card for this person.
+    let sent: { user_id?: unknown; card?: unknown };
+    try {
+      sent = JSON.parse(new TextDecoder().decode(body)) as typeof sent;
+    } catch {
+      return json({ error: "not_json" }, 400);
+    }
+    const user = sent?.user_id;
+    const card = sent?.card;
+    if (
+      typeof user !== "number" ||
+      !Number.isSafeInteger(user) ||
+      user <= 0 ||
+      typeof card !== "object" ||
+      card === null ||
+      Array.isArray(card) ||
+      JSON.stringify(card).length > MAX_CARD_CHARS
+    ) {
+      return json({ error: "card" }, 400);
+    }
+    await saveCustomerCard(env, user, card as Record<string, unknown>, now);
+    return json({ saved: true });
+  }
   if (what === "choices" && request.method === "PUT") {
     const bot = botFromPath(which);
     let choices: unknown;
@@ -784,6 +886,7 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     const text = JSON.stringify(choices ?? null);
     if (
       bot === undefined ||
+      bot === "MANAGER" ||
       typeof choices !== "object" ||
       choices === null ||
       Array.isArray(choices) ||
@@ -827,6 +930,9 @@ async function removeItems(env: Env, ids: string[]): Promise<number> {
     ).bind(list),
     env.DB.prepare(
       "DELETE FROM items WHERE id IN (SELECT value FROM json_each(?))",
+    ).bind(list),
+    env.DB.prepare(
+      "DELETE FROM asks WHERE item_id IN (SELECT value FROM json_each(?))",
     ).bind(list),
   ]);
   return before?.n ?? 0;
@@ -956,7 +1062,13 @@ export async function handle(
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
-    if (!bot || request.method !== "POST" || path.length > 3) {
+    // The AI Manager bot has no forms (DL-264).
+    if (
+      !bot ||
+      bot === "MANAGER" ||
+      request.method !== "POST" ||
+      path.length > 3
+    ) {
       return new Response("not found", { status: 404 });
     }
     if (path[2] === "start") {
