@@ -482,9 +482,10 @@ export function SettingsPage({
   }[] = allowed
     .filter((item) => !AI_TABS.has(item.tab))
     .map((item) => ({ ...item, ai: false }));
-  if (aiAllowed.length > 0)
+  const firstAi = aiAllowed[0];
+  if (firstAi !== undefined)
     mainTabs.push({
-      tab: aiAllowed[0].tab,
+      tab: firstAi.tab,
       label: "se_tab_aistaff",
       icon: "bot",
       ai: true,
