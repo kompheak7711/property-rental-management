@@ -134,31 +134,39 @@ const TABS: readonly {
   {
     tab: "aimanager",
     label: "se_tab_ai",
-    icon: "send",
+    icon: "bot",
     needs: ["ai_manager.manage"],
   },
   // Tenant helper step 6 (DL-274, mock-up phase 4): the Owner only.
   {
     tab: "tenanthelper",
     label: "se_tab_helper",
-    icon: "send",
+    icon: "bot",
     needs: ["tenant_helper.manage"],
   },
   // Front desk AI step 6 (DL-280, mock-up phase 4): the Owner only.
   {
     tab: "frontdeskai",
     label: "se_tab_desk",
-    icon: "send",
+    icon: "bot",
     needs: ["front_desk_ai.manage"],
   },
   // Accountant AI step 6 (DL-281, mock-up phase 4): the Owner only.
   {
     tab: "accountantai",
     label: "se_tab_accountant",
-    icon: "send",
+    icon: "bot",
     needs: ["accountant_ai.manage"],
   },
 ];
+
+/** Owner 28/11/2026: the four AI tabs show as one "AI staff" tab, with a switch for each. */
+const AI_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
+  "aimanager",
+  "tenanthelper",
+  "frontdeskai",
+  "accountantai",
+]);
 
 export interface SettingsPageProps {
   language: Language;
@@ -463,6 +471,24 @@ export function SettingsPage({
   );
   const tab =
     allowed.find((item) => item.tab === detail)?.tab ?? allowed[0]?.tab;
+  // Owner 28/11/2026: one "AI staff" tab opens the first AI the person may set up.
+  const aiAllowed = allowed.filter((item) => AI_TABS.has(item.tab));
+  const aiOpen = tab !== undefined && AI_TABS.has(tab);
+  const mainTabs: {
+    tab: SettingsTab;
+    label: SettingsTextKey;
+    icon: ShellIcon;
+    ai: boolean;
+  }[] = allowed
+    .filter((item) => !AI_TABS.has(item.tab))
+    .map((item) => ({ ...item, ai: false }));
+  if (aiAllowed.length > 0)
+    mainTabs.push({
+      tab: aiAllowed[0].tab,
+      label: "se_tab_aistaff",
+      icon: "bot",
+      ai: true,
+    });
   // Every tab but Health reads the open Property.
   const noProperty = propertyId === "" && tab !== undefined && tab !== "health";
 
@@ -492,11 +518,15 @@ export function SettingsPage({
         <OwnHead
           own={mode === "settings"}
           tabs={
-            allowed.length > 1 && (
+            mainTabs.length > 1 && (
               <nav aria-label={sst(language, "tabs")} className="ui-subtabs">
-                {allowed.map((item) => (
+                {mainTabs.map((item) => (
                   <a
-                    aria-current={item.tab === tab ? "page" : undefined}
+                    aria-current={
+                      item.tab === tab || (item.ai && aiOpen)
+                        ? "page"
+                        : undefined
+                    }
                     href={hashForPage("settings", item.tab)}
                     key={item.tab}
                   >
@@ -531,6 +561,22 @@ export function SettingsPage({
             tab !== "accountantai" && (
               <p className="ui-small ui-muted">{sst(language, "set_who")}</p>
             )}
+          {aiOpen && aiAllowed.length > 1 && (
+            <nav
+              aria-label={sst(language, "se_tab_aistaff")}
+              className="shell-groupsw"
+            >
+              {aiAllowed.map((item) => (
+                <a
+                  aria-current={item.tab === tab ? "page" : undefined}
+                  href={hashForPage("settings", item.tab)}
+                  key={item.tab}
+                >
+                  {sst(language, item.label)}
+                </a>
+              ))}
+            </nav>
+          )}
           {noProperty && (
             <div className="ui-notice warn" role="status">
               <Icon name="alert" />

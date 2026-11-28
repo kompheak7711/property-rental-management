@@ -76,7 +76,8 @@ export type IconName =
   | "staff"
   | "settings"
   | "send"
-  | "clip";
+  | "clip"
+  | "bot";
 
 export interface MenuItem {
   /** The page the menu link opens; with tabs, the first tab. */
@@ -222,30 +223,31 @@ export const MENU: readonly MenuGroup[] = [
     // Owner 28/11/2026: the four AI staff histories in one section, named "AI staff" (the
     // owner's own name for them). Telegram stays in Administration: it is how the office talks
     // to people, with or without AI. The Khmer words are new and need the native check.
+    // Owner 28/11/2026: AI staff get their own robot icon; the paper plane stays Telegram's.
     label: ["AI staff", "បុគ្គលិក AI"],
     items: [
       // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
       {
         page: "aihistory",
-        icon: "send",
+        icon: "bot",
         label: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
       },
       // Tenant helper step 6 (DL-274, mock-up phase 4): Owner and Manager, read only.
       {
         page: "helperhistory",
-        icon: "send",
+        icon: "bot",
         label: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
       },
       // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
       {
         page: "deskhistory",
-        icon: "send",
+        icon: "bot",
         label: ["Front desk AI", "AI ផ្នែកទទួលភ្ញៀវ"],
       },
       // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
       {
         page: "accountanthistory",
-        icon: "send",
+        icon: "bot",
         label: ["Accountant AI", "AI គណនេយ្យករ"],
       },
     ],

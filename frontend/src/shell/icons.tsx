@@ -108,6 +108,13 @@ const PATHS: Record<ShellIcon, string[]> = {
   ],
   // Telegram bots step 2c: a paper plane for Office › Telegram.
   send: ["M21 3 10.5 13.5", "M21 3l-6.5 18-4-7.5-7.5-4z"],
+  // Owner 28/11/2026: a robot head for the AI staff, so they no longer share Telegram's plane.
+  bot: [
+    "M6 8.5h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7.5a2 2 0 0 1 2-2z",
+    "M12 8.5V5M12 5h.01",
+    "M9 13.5v1M15 13.5v1",
+    "M2 13v3M22 13v3",
+  ],
   // UI v81 round 2: a clipboard for Property › Inspections (the design's "clip" icon).
   clip: [
     "M9 3.5h6v3H9z",
