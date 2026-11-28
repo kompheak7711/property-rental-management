@@ -103,7 +103,7 @@ if [ ! -d /opt/prm/repo.git ]; then
   git -C /opt/prm/repo.git remote add origin "$REPOSITORY_URL"
 fi
 git -C /opt/prm/repo.git fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
-  || fail "the server could not get the code from GitHub. If the repository is private now, tell Claude: the update then needs a deploy key and GitHub Pro."
+  || fail "the server could not get the code from GitHub. If the repository is private now, tell Claude: the update needs it public (or a deploy key)."
 install -d -m 0755 /opt/prm/releases
 if [ ! -L /opt/prm/app ]; then
   [ -d /opt/prm/app ] || fail "/opt/prm/app is missing."

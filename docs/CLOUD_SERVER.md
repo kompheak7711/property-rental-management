@@ -223,8 +223,9 @@ and the previous version is kept there for a quick way back. The update logs are
 - Once the server is the live app, never run "Set up Telegram test.command" on the Mac: it takes
   the bots back to the Mac test app.
 - Never copy the `CLOUD_UPDATE_ACCESS` line or the Cloudflare Client Secret anywhere but GitHub.
-- Never make the repository private without telling Claude: the Update cloud button then needs
-  GitHub Pro and a deploy key on the server.
+- Never make the repository private without telling Claude: GitHub's free check time then runs
+  out within days (no change can be merged), the Update cloud button loses your approval step,
+  and the server can no longer get the code.
 
 ## Still to come (later steps of the same plan)
 
