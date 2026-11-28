@@ -7,18 +7,24 @@ import base64
 import hashlib
 import hmac
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from property_rental import telegram_relay_client
+from property_rental import front_desk_ai_answer, telegram_relay_client, tenant_helper_answer
 from property_rental.operations_status import evaluate_warnings
 from property_rental.telegram_phone import normalize_phone
 from property_rental.telegram_pull_job import (
     ITEMS_EVERY_SECONDS,
+    PullResult,
+    answers_waiting,
     items_due,
     note_items,
     queue_warnings,
@@ -27,7 +33,7 @@ from property_rental.telegram_pull_job import (
 )
 from property_rental.telegram_relay_client import RelayClient, RelayError, signature
 from property_rental.telegram_seal import seal_for_tests
-from property_rental.telegram_send_job import load_bot_tokens, run_send
+from property_rental.telegram_send_job import load_bot_tokens, run_send, send_quick
 from property_rental.telegram_store import StaffBotUnavailable
 from property_rental.telegram_texts import TextError, render
 
@@ -919,3 +925,70 @@ def test_the_front_desk_ais_questions_come_every_run_while_only_it_is_on(
     result = run_asks(client=_client(relay), key=office_key, store=store, media_directory=tmp_path)
     assert result is not None and result.received == 1
     assert relay.calls[0] == "GET /office/items?limit=50&bot=ask"
+
+
+def test_the_ai_staffs_answers_go_at_once_and_one_sender_works_at_a_time(tmp_path: Path) -> None:
+    # Owner 28 Nov 2026: "Pay with ABA QR" took more than 20 seconds. The pull job sends the
+    # Tenant helper's and the Front desk AI's answers at once; every other message waits for the
+    # send job, and nothing goes while the send job holds the lock.
+    store = FakeStore()
+    message = {"chat_id": 777, "language": "en", "details": {"reply": "Hi", "bot": "x"}}
+    store.due = [
+        message | {"id": "m1", "bot": "TENANT", "text_code": "base.ping_reply"},
+        message | {"id": "m2", "bot": "TENANT", "text_code": "tenant.helper_answer"},
+        message | {"id": "m3", "bot": "CUSTOMER", "text_code": "customer.ai_off"},
+    ]
+    (tmp_path / "tenant").write_text(TOKEN)
+    (tmp_path / "customer").write_text(TOKEN)
+    bots = SimpleNamespace(
+        api_host="api.telegram.org",
+        relay_host="relay.example.workers.dev",
+        bot_token_files={"TENANT": tmp_path / "tenant", "CUSTOMER": tmp_path / "customer"},
+    )
+    held: list[bool] = [False]
+
+    @contextmanager
+    def lock(database_url: str, property_id: UUID) -> Iterator[bool]:
+        yield held[0]
+
+    sent: list[str] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        sent.append(body["text"])
+        return 200, json.dumps({"ok": True, "result": {"message_id": 9}}).encode()
+
+    lines: list[str] = []
+
+    def quick() -> Any:
+        return send_quick(
+            store=store,
+            database_url="postgresql://unused",
+            property_id=UUID(int=1),
+            actor_id=UUID(int=2),
+            bots=bots,
+            status_directory=tmp_path,
+            lock=lock,
+            post_json=post,
+            log=lines.append,
+        )
+
+    assert quick() is None and sent == [] and store.attempts == []
+    held[0] = True
+    result = quick()
+    assert result is not None and result.sent == 2
+    assert [attempt[0] for attempt in store.attempts] == ["m2", "m3"]
+    assert sent == ["Hi\n\n🤖 AI", "Please use the buttons below, or Contact office."]
+    assert lines == ["telegram_quick_send:sent=2,failed=0,gave_up=0"]
+
+
+def test_the_quick_send_runs_only_when_the_ai_staff_has_an_answer_waiting() -> None:
+    assert not answers_waiting(None, None, None)
+    assert not answers_waiting(
+        PullResult(), tenant_helper_answer.AnswerResult(), front_desk_ai_answer.AnswerResult()
+    )
+    # A tap like "Pay with ABA QR" is answered as it is saved.
+    assert answers_waiting(PullResult(received=1, saved=1), None, None)
+    assert answers_waiting(None, tenant_helper_answer.AnswerResult(handed_over=1), None)
+    assert answers_waiting(None, None, front_desk_ai_answer.AnswerResult(cards=1))
+    # An AI answer that failed sends nothing now; it is tried again on the next run.
+    assert not answers_waiting(None, tenant_helper_answer.AnswerResult(failed=1), None)

@@ -4,6 +4,8 @@ Contact office and FAQ (DL-170, step 2d part 2)."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from property_rental.telegram_pull_job import push_form_data
 from property_rental.telegram_relay_client import RelayClient
-from property_rental.telegram_send_job import run_send
+from property_rental.telegram_send_job import PhotoIds, run_send
 from property_rental.telegram_tenant_bot import (
     handle_tenant_form,
     handle_tenant_update,
@@ -606,3 +608,60 @@ def test_pay_with_aba_qr_goes_as_the_qr_picture_with_the_words_as_its_caption() 
     )
     # The QR was removed from Settings meanwhile: the words still go, as text.
     assert texts[0]["text"] == fields["caption"]
+
+
+def test_the_qr_picture_is_uploaded_once_then_sent_as_telegrams_copy(tmp_path: Path) -> None:
+    # Owner 28 Nov 2026: the QR came slowly. After the first upload the message names Telegram's
+    # copy; a copy Telegram no longer knows, or a new picture in Settings, is uploaded again.
+    store = FakeStore()
+    store.due = [
+        {
+            "id": "m1",
+            "bot": "TENANT",
+            "chat_id": USER,
+            "text_code": "tenant.helper_pay",
+            "language": "en",
+            "details": {"amount": "$800.00", "invoice": "INV-1"},
+        }
+    ]
+    uploads: list[bytes] = []
+    named: list[dict[str, Any]] = []
+    answers: list[tuple[int, bytes]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        named.append(body)
+        return answers.pop(0)
+
+    def post_photo(
+        address: str, fields: dict[str, str], document: tuple[str, bytes]
+    ) -> tuple[int, bytes]:
+        uploads.append(document[1])
+        sizes = [{"file_id": "small-copy"}, {"file_id": "big-copy"}]
+        return 200, json.dumps({"ok": True, "result": {"message_id": 5, "photo": sizes}}).encode()
+
+    ids = PhotoIds(tmp_path)
+
+    def send(picture: bytes) -> int:
+        return run_send(
+            store=store,
+            api_host="api.telegram.org",
+            tokens={"TENANT": "1:x"},
+            post_json=post,
+            post_document=post_photo,
+            qr_picture=lambda: picture,
+            photo_ids=ids,
+            log=lambda line: None,
+        ).sent
+
+    assert send(b"\x89PNG-qr") == 1 and uploads == [b"\x89PNG-qr"] and named == []
+    assert ids.get("TENANT", hashlib.sha256(b"\x89PNG-qr").hexdigest()) == "big-copy"
+    answers.append((200, b'{"ok": true, "result": {"message_id": 6}}'))
+    assert send(b"\x89PNG-qr") == 1 and len(uploads) == 1
+    assert named[-1]["photo"] == "big-copy" and named[-1]["chat_id"] == USER
+    assert named[-1]["caption"].startswith("Pay via QR Code on invoice.")
+    answers.append((400, b""))
+    assert send(b"\x89PNG-qr") == 1 and len(uploads) == 2
+    assert send(b"\x89PNG-new") == 1 and uploads[-1] == b"\x89PNG-new"
+    assert ids.get("TENANT", hashlib.sha256(b"\x89PNG-new").hexdigest()) == "big-copy"
+    assert ids.get("STAFF", hashlib.sha256(b"\x89PNG-new").hexdigest()) is None
+    assert [attempt[1] for attempt in store.attempts] == ["SENT"] * 4
