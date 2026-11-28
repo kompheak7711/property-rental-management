@@ -75,19 +75,22 @@ describe("V1-058 R1 app shell", () => {
       "Inspections",
       "Problem reports",
       "Products",
-      "Ledger",
+      // Owner 28/11/2026: Ledger, Human resources and AI staff are their own sections.
+      "Spending",
+      "Books",
+      "Financial reports",
+      "Assets and cash",
+      "Month-end close",
+      "Employees",
+      "Salary loans",
+      "Payroll",
+      "Attendance",
+      "AI Manager",
+      "Tenant helper",
+      "Front desk AI",
+      "Accountant AI",
       "Reports",
       "Audit log",
-      // AI Manager step 3 (DL-263): the Owner only.
-      "AI Manager history",
-      // Tenant helper step 6 (DL-274): the Owner and the Manager.
-      "Tenant helper history",
-      // Front desk AI step 6 (DL-280): the Owner and the Manager.
-      "Front desk AI history",
-      // Accountant AI step 6 (DL-281): the Owner only.
-      "Accountant AI history",
-      // Owner 07/11/2026: "Staff", not "Employees and payroll".
-      "Staff",
       "Telegram",
       "Users and access",
       "Settings",
@@ -96,11 +99,14 @@ describe("V1-058 R1 app shell", () => {
       "Operations",
       "Leasing",
       "Property",
+      "Ledger",
+      "Human resources",
+      "AI staff",
       "Administration",
     ]) {
       expect(within(menu).getByText(group)).toBeInTheDocument();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(26);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(33);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
