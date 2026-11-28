@@ -143,7 +143,7 @@ published directly to the Internet.
 
 Amended by DL-071 (owner, 2026-10-05): remote access is off in V1; the system is reached only on the office network (resolves `OOD-DEPLOY-003` for V1).
 
-Amended by DL-275 (owner, 2026-11-24): remote access is on, through Cloudflare Tunnel to the cloud server, with a password and the 6-digit sign-in code for every account. PostgreSQL and the internal ports are still never published to the internet (the database listens on the server's own 127.0.0.1 only). `remote_access.enabled` in `production-operations.json` describes the office install and is updated with the cloud host jobs (DL-275, step 3).
+Amended by DL-275 (owner, 2026-11-24): remote access is on, through Cloudflare Tunnel to the cloud server, with a password and the 6-digit sign-in code for every account. PostgreSQL and the internal ports are still never published to the internet (the database listens on the server's own 127.0.0.1 only). `remote_access.enabled` in `production-operations.json` describes the office install and is updated with the cloud host jobs (DL-275, step 3). Done in DL-285: the cloud server has its own operations file, `deploy/cloud/operations.json`, with `remote_access.enabled: true`; the office file keeps `false`.
 
 Built in V1-059 part A (2026-10-24): `config/deployment/production-operations.json` says `remote_access.enabled: false`, and `scripts/validate-deployment-config.py check-examples` refuses any other value. Runbook: `docs/V1_059_OPERATIONS_RUNBOOK.md`.
 
@@ -160,6 +160,8 @@ Built in V1-059 part A (2026-10-24): the outbound allowed list in `config/deploy
 Amended by DL-115 (owner, 2026-10-29; V1.1): the allowed list gains one outbound email connection (the mail server of the sending address the owner chooses at setup), used only to send visit confirmations and reminders to visitors who chose email. The public visitor bot and the website relay reach the app only through `api.telegram.org`, which the app calls; the visitor bot has its own secret token, kept like the alert bot's. Nothing on the internet connects in (DEPLOY-015).
 
 Amended by DL-125 (owner, 2026-11-03; Telegram bots): while the bots are on, the allowed list also has our Telegram relay, one `*.workers.dev` address on Cloudflare. The office computer only calls it (pull, confirm, access lists); the relay never calls in. The relay pull key, the office private key and the three bot tokens are secret files under `/run/secrets/`, never in the repository or a log.
+
+Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server the timed jobs' allowed list (`deploy/cloud/operations.json`) is `api.telegram.org` for the Owner's alerts and the one DigitalOcean Spaces host of the region (`sgp1.digitaloceanspaces.com`, path-style addresses) for the backup copies. The API's ABA PayWay host and Cloudflare Tunnel are unchanged (DL-275). The validator refuses another host.
 
 # 5. Environment Model
 
@@ -378,6 +380,8 @@ The deployment supports:
 - a pre-migration backup; and
 - protected copies separated from the primary host or storage failure domain.
 
+Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server the protected copies are the daily and weekly copies to DigitalOcean Spaces in Singapore (kept 30 days and 12 months, the newest never deleted), still sealed with the backup key, and DigitalOcean's weekly copy of the whole server. The `jobs` container runs the hourly backup and the copies (`property_rental.server_jobs`).
+
 ## DEPLOY-041 — Encryption and Access
 
 Backup data is encrypted in transit and at rest. Backup credentials and encryption
@@ -432,6 +436,8 @@ A successful backup command without a restore test is insufficient.
 Amended by DL-071 (owner, 2026-10-05): a full restore test runs every 3 months and before every release.
 
 Built in V1-059 part A (2026-10-24): `property-rental-backup restore-test` restores the newest good backup, in one transaction with owners and grants, into an empty throwaway database whose name starts with `prm_restore_test`, and compares the schema revision and the row count of every table with the backup's manifest; the health page warns when the last test failed or is more than 92 days old. The Customer Account Ledger reconstruction is a person check in the runbook until V1-060 automates it. `scripts/backup-restore-check.sh` runs the whole path on a throwaway PostgreSQL 17.6. Runbook: `docs/V1_059_OPERATIONS_RUNBOOK.md`.
+
+Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server the restore test runs by itself on the 1st of each month at 03:00 Cambodia time (and soon after the first good backup), into the `restore-test-db` throwaway database server with passwords of its own: `restore-test --recreate-target` makes `prm_restore_test` again empty, restores with owners and grants, compares, and always removes it. The person check of the runbook (one Customer's ledger, one Lease, one Deposit, one audit page) stays before every release.
 
 ## DEPLOY-046 — Recovery Validation
 
@@ -514,6 +520,8 @@ in real time.
 Amended by DL-071 (owner, 2026-10-05): critical alerts go by Telegram message to the Owner and the Manager, and the health page shows a warning. An alert carries no Customer data. When a message cannot be sent, the system keeps working and the health page warning stays (SEC-059).
 
 Built in V1-059 part A (2026-10-24): `property-rental-ops-check run` (every 5 minutes) checks the database, the readiness page, the backup, off-host copy, restore test and migration records, repeated scheduled-job failures, free disk and the TLS certificate; the same rules (`operations_status.evaluate_warnings`) feed `GET /api/v1/operations/status` and the Telegram messages. A critical warning is sent when it starts, every 12 hours while it lasts and once when it ends; a message holds only fixed warning texts. A failed or impossible delivery is retried on the next check and shown on the health page. The audit-write failure alert waits until the application records such failures (V1-059 part B or V1-060).
+
+Amended by DL-285 (owner, 2026-11-24; cloud server step 3a): on the cloud server critical alerts go to the Owner only (`alerts.telegram.recipients` is `["owner"]` in `deploy/cloud/operations.json`), through a Telegram bot made only for alerts; `deploy/cloud/jobs-setup.sh` finds the Owner's chat when the Owner writes to the bot and sends a test message. The health page is unchanged.
 
 ## DEPLOY-052 — Log Retention
 

@@ -8,6 +8,7 @@ committed file against DL-071; this module reads it for the backup job and the o
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -66,6 +67,24 @@ class AbaPayWayConfig:
     payment_method_code: str | None = None
 
 
+# DigitalOcean Spaces regions the cloud server may copy to (DL-285): the regional host is fixed
+# by the region, so the outbound allowed list can name it.
+CLOUD_COPY_REGIONS = ("sgp1", "syd1", "blr1", "fra1", "ams3", "lon1", "nyc3", "sfo3", "tor1")
+
+
+@dataclass(frozen=True, slots=True)
+class CloudCopyConfig:
+    """The daily and weekly backup copies to cloud storage on the cloud server (DL-285). The
+    bucket name and the access key are protected files; the host follows from the region."""
+
+    region: str
+    host: str
+    prefix: str
+    bucket_file: Path
+    access_key_id_file: Path
+    secret_access_key_file: Path
+
+
 @dataclass(frozen=True, slots=True)
 class OperationsConfig:
     backup_directory: Path
@@ -85,6 +104,7 @@ class OperationsConfig:
     log_retention: timedelta
     telegram_bots: TelegramBotsConfig | None = None
     aba_payway: AbaPayWayConfig | None = None
+    cloud_copy: CloudCopyConfig | None = None
 
     @property
     def thresholds(self) -> WarningThresholds:
@@ -150,6 +170,37 @@ def _telegram_bots(value: object, api_host: str) -> TelegramBotsConfig | None:
             _path(bots.get("ai_manager_api_key_file"), "ai_manager_api_key_file")
             if bots.get("ai_manager_api_key_file") is not None
             else None
+        ),
+    )
+
+
+def cloud_copy_host(region: str) -> str:
+    return f"{region}.digitaloceanspaces.com"
+
+
+def _cloud_copy(value: object) -> CloudCopyConfig | None:
+    if value is None:
+        return None
+    copy = _object(value, "backup.cloud_copy")
+    region = _text(copy.get("region"), "backup.cloud_copy.region")
+    if region not in CLOUD_COPY_REGIONS:
+        raise OperationsConfigError("backup.cloud_copy.region must be a Spaces region")
+    host = _text(copy.get("host"), "backup.cloud_copy.host")
+    if host != cloud_copy_host(region):
+        raise OperationsConfigError("backup.cloud_copy.host must be the region's Spaces host")
+    prefix = _text(copy.get("prefix"), "backup.cloud_copy.prefix")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", prefix):
+        raise OperationsConfigError("backup.cloud_copy.prefix must be one plain folder name")
+    return CloudCopyConfig(
+        region=region,
+        host=host,
+        prefix=prefix,
+        bucket_file=_path(copy.get("bucket_file"), "backup.cloud_copy.bucket_file"),
+        access_key_id_file=_path(
+            copy.get("access_key_id_file"), "backup.cloud_copy.access_key_id_file"
+        ),
+        secret_access_key_file=_path(
+            copy.get("secret_access_key_file"), "backup.cloud_copy.secret_access_key_file"
         ),
     )
 
@@ -237,4 +288,5 @@ def load_operations_config(path: Path) -> OperationsConfig:
             root.get("telegram_bots"), _text(telegram.get("api_host"), "alerts.telegram.api_host")
         ),
         aba_payway=_aba_payway(root.get("aba_payway")),
+        cloud_copy=_cloud_copy(backup.get("cloud_copy")),
     )

@@ -13,7 +13,13 @@ fails the run. Retention then deletes expired copies, never the newest good one 
 second computer (daily) or to the drive that leaves the building (weekly), and checks the copy.
 `restore-test` restores the newest good backup into an empty throwaway database whose name
 starts with `prm_restore_test` and compares the schema revision and every table's row count
-with the manifest (DEPLOY-045, DEPLOY-046). `verify` checks one backup file.
+with the manifest (DEPLOY-045, DEPLOY-046); with `--recreate-target` it first makes that
+database again, empty, and removes it afterwards (the cloud server's throwaway database server,
+DL-285). `verify` checks one backup file.
+
+On the cloud server (DL-285) `cloud-copy` sends the newest good backup, still encrypted, to
+cloud storage instead of a drive (`backup_cloud_copy`), and `cloud-check` tests the storage
+settings once. They write the same daily and weekly status files as `offhost-copy`.
 
 The database address and password are read from a protected file and passed to the PostgreSQL
 tools through a private password file, never on the command line, in a log or in a status
@@ -33,7 +39,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Final
@@ -42,6 +48,13 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
+from property_rental.backup_cloud_copy import (
+    CloudCopyError,
+    CloudStore,
+    check_cloud_store,
+    copy_to_cloud,
+    read_store_files,
+)
 from property_rental.backup_encryption import (
     BackupIntegrityError,
     BackupKeyError,
@@ -57,7 +70,11 @@ from property_rental.backup_retention import (
     classes_for_new_backup,
     copies_to_delete,
 )
-from property_rental.operations_config import OperationsConfigError, load_operations_config
+from property_rental.operations_config import (
+    OperationsConfig,
+    OperationsConfigError,
+    load_operations_config,
+)
 from property_rental.operations_status import (
     StatusFileError,
     StatusFileName,
@@ -647,6 +664,59 @@ def restore_test(
     }
 
 
+def recreate_restore_database(target: DatabaseSource, *, create: bool) -> None:
+    """Drop the throwaway restore database and, with `create`, make it again empty. Only a
+    database whose name starts with `prm_restore_test` is ever dropped. The target identity
+    connects to its server's `postgres` database for this, so it must be allowed to make
+    databases there (the cloud server's throwaway database server, never the live one)."""
+    if not target.dbname.startswith(RESTORE_TEST_DATABASE_PREFIX):
+        raise BackupJobError(
+            "restore_target_refused",
+            f"the restore test database name must start with {RESTORE_TEST_DATABASE_PREFIX}",
+        )
+    maintenance = replace(target, dbname="postgres")
+    name = sql.Identifier(target.dbname)
+    try:
+        with psycopg.connect(maintenance.conninfo, autocommit=True) as connection:
+            connection.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
+            if create:
+                connection.execute(sql.SQL("CREATE DATABASE {}").format(name))
+    except psycopg.Error as error:
+        raise BackupJobError(
+            "restore_target_unavailable", "the restore database server is not answering"
+        ) from error
+
+
+def cloud_store_of(config: OperationsConfig) -> CloudStore:
+    settings = config.cloud_copy
+    if settings is None:
+        raise BackupJobError("cloud_not_set_up", "this configuration has no cloud copy")
+    return read_store_files(
+        host=settings.host,
+        region=settings.region,
+        prefix=settings.prefix,
+        bucket_file=settings.bucket_file,
+        access_key_id_file=settings.access_key_id_file,
+        secret_access_key_file=settings.secret_access_key_file,
+    )
+
+
+def cloud_copy(*, config: OperationsConfig, kind: str) -> tuple[str, list[str]]:
+    """Send the newest good backup and its manifest to cloud storage (DL-285)."""
+    store = cloud_store_of(config)
+    sealed, manifest = newest_good_backup(config.backup_directory)
+    manifest_path = sealed.with_name(sealed.name.removesuffix(BACKUP_SUFFIX) + ".json")
+    deleted = copy_to_cloud(
+        store=store,
+        sealed=sealed,
+        manifest=manifest,
+        manifest_bytes=manifest_path.read_bytes(),
+        kind=kind,
+        suffix=BACKUP_SUFFIX,
+    )
+    return str(manifest["backup_id"]), deleted
+
+
 # --- command line ----------------------------------------------------------------------------
 
 
@@ -698,6 +768,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip owners and grants (when the roles do not exist)",
     )
+    restore_parser.add_argument(
+        "--recreate-target",
+        action="store_true",
+        help="make the throwaway database again first and remove it afterwards (DL-285)",
+    )
+    cloud_parser = commands.add_parser("cloud-copy", help="send the newest good backup to cloud")
+    cloud_parser.add_argument("--kind", choices=sorted(OFFHOST_KEEP), required=True)
+    commands.add_parser("cloud-check", help="test the cloud storage settings once")
     verify_parser = commands.add_parser("verify", help="check one backup file")
     verify_parser.add_argument("file", type=Path)
     return parser
@@ -715,7 +793,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     backup_directory = config.backup_directory
     now = utc_now()
     name: StatusFileName = "backup"
-    if arguments.command == "offhost-copy":
+    if arguments.command in ("offhost-copy", "cloud-copy"):
         name = "offhost-daily" if arguments.kind == "daily" else "offhost-weekly"
     elif arguments.command == "restore-test":
         name = "restore-test"
@@ -773,15 +851,43 @@ def main(argv: Sequence[str] | None = None) -> int:
                 log_event("backup.offhost_copy_succeeded", kind=arguments.kind, backup_id=backup_id)
             elif arguments.command == "restore-test":
                 target = read_database_source(arguments.target_database_url_file)
-                result = restore_test(
-                    backup_directory=backup_directory,
-                    target=target,
-                    key=key,
-                    pg_bin=arguments.pg_bin,
-                    keep_owners=not arguments.without_owners,
-                )
+                if arguments.recreate_target:
+                    recreate_restore_database(target, create=True)
+                try:
+                    result = restore_test(
+                        backup_directory=backup_directory,
+                        target=target,
+                        key=key,
+                        pg_bin=arguments.pg_bin,
+                        keep_owners=not arguments.without_owners,
+                    )
+                finally:
+                    if arguments.recreate_target:
+                        # The restored copy holds real data: it never stays behind.
+                        with contextlib.suppress(BackupJobError):
+                            recreate_restore_database(target, create=False)
                 _record(status_directory, name, "succeeded", None, previous, utc_now(), **result)
                 log_event("restore_test.succeeded", **result)
+            elif arguments.command == "cloud-copy":
+                backup_id, deleted_copies = cloud_copy(config=config, kind=arguments.kind)
+                _record(
+                    status_directory,
+                    name,
+                    "succeeded",
+                    None,
+                    previous,
+                    utc_now(),
+                    backup_id=backup_id,
+                )
+                log_event(
+                    "backup.cloud_copy_succeeded",
+                    kind=arguments.kind,
+                    backup_id=backup_id,
+                    deleted=deleted_copies,
+                )
+            elif arguments.command == "cloud-check":
+                check_cloud_store(cloud_store_of(config))
+                log_event("backup.cloud_check_succeeded")
             else:
                 manifest = verify_backup_file(arguments.file, key, arguments.pg_bin)
                 log_event("backup.verified", backup_id=manifest.get("backup_id"))
@@ -789,6 +895,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fail(
             arguments.command, status_directory, name, "backup_key_invalid", str(error), previous
         )
+    except CloudCopyError as error:
+        return _fail(arguments.command, status_directory, name, error.code, str(error), previous)
     except BackupJobError as error:
         if error.code == "backup_already_running":
             log_event("backup.skipped", code=error.code)
@@ -833,7 +941,7 @@ def _fail(
     message: str,
     previous: str | None,
 ) -> int:
-    if command != "verify":
+    if command not in ("verify", "cloud-check"):
         with contextlib.suppress(OSError):
             _record(status_directory, name, "failed", code, previous, utc_now())
     log_event(f"{command}.failed", code=code, detail=message)
