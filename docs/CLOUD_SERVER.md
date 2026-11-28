@@ -1,4 +1,4 @@
-# The cloud server (DL-275, DL-285, DL-286)
+# The cloud server (DL-275, DL-285, DL-286, DL-287)
 
 The live CHETANA app runs on one cloud server so the Owner, staff and AI staff can open it in any
 browser, from anywhere: **https://app.chetana-residence.com**. The Mac mini keeps the test app and
@@ -20,8 +20,9 @@ a backup copy. The same server is used for the test first and then becomes the l
 | Backup copies | DigitalOcean Spaces, Singapore (sealed: unreadable without the backup key) | Only with the Spaces key |
 | The Mac's copy of the backup copies | `.local/cloud-backups` on the Mac mini (still sealed) | No |
 
-The firewall refuses every incoming connection except SSH. SSH is closed too once SSH through
-Cloudflare works (step 4 of the plan).
+The firewall refuses every incoming connection except SSH. The public SSH door is closed too once
+SSH through Cloudflare works (`close-ssh.sh`, DL-287); then SSH works only through Cloudflare
+Access.
 
 ## One-time jobs for the Owner (before the server is built)
 
@@ -133,6 +134,84 @@ with the backup key from your password manager. The log is `.local/cloud-backup-
   again every 12 hours while it lasts, and once when it is fixed.
 - Settings, Health in the app shows the last backup, copies and restore test.
 
+## The Update cloud button (DL-287)
+
+Only you decide when a new version goes on the cloud:
+
+1. You say "update the cloud" in this project.
+2. Claude starts "Update cloud" in GitHub. It takes only a version that is merged and passed all
+   its checks.
+3. GitHub asks you to approve. In the GitHub app: the run, Review deployments, tick `cloud`,
+   Approve and deploy.
+4. The server makes a backup, builds the new version next to the running one, and starts it (the
+   app is away for about 2 minutes).
+5. The server checks itself. If the new version does not answer, the old version runs again and
+   you get an alert from the alert bot.
+6. Claude tells you the result.
+
+### Set it up once
+
+In GitHub (the repository's Settings):
+
+1. **General, Default branch:** tap the switch button, pick `implementation/foundation`, Update,
+   and confirm. (GitHub shows the button only for workflows on the default branch, which is
+   still the empty first version.)
+2. **Environments, New environment:** name `cloud`. Tick **Required reviewers** and add
+   yourself (`kompheak7711`). Under **Deployment branches and tags** pick **Selected branches and
+   tags**, add `implementation/foundation`, and save.
+
+In Cloudflare (Zero Trust):
+
+3. **Access, Service auth, Service Tokens, Create Service Token:** name `github-update`,
+   duration Non-expiring. Keep the page open: the Client Secret is shown only once.
+4. **Access, Applications, Add an application, Self-hosted:** name `CHETANA server SSH`,
+   address `ssh.chetana-residence.com`. Two policies: `Owner` with action **Allow** and your
+   email address, and `GitHub update` with action **Service Auth** and the service token
+   `github-update`. Save.
+5. **Networks, Tunnels, `chetana`, Public Hostname, Add:** subdomain `ssh`, domain
+   `chetana-residence.com`, service type **SSH**, URL `172.31.255.1:22`. Do this after step 4,
+   so the address is never open without Access.
+
+On the server:
+
+6. Run:
+
+   ```sh
+   sudo sh /opt/prm/app/deploy/cloud/update-setup.sh
+   ```
+
+   Press Return for the SSH address, then paste the Client ID and the Client Secret (not shown).
+   It shows one long line.
+7. In GitHub: Settings, Environments, `cloud`, **Add environment secret**: name
+   `CLOUD_UPDATE_ACCESS`, value the whole line. Then press Return on the server; the screen is
+   cleared. Each run of `update-setup.sh` makes a new line, and the old one stops working.
+
+On the Mac mini (SSH through Cloudflare):
+
+8. In Terminal, once: `brew install cloudflared`, then add these lines to `~/.ssh/config`:
+
+   ```
+   Host chetana-server
+     HostName ssh.chetana-residence.com
+     User root
+     ProxyCommand /opt/homebrew/bin/cloudflared access ssh --hostname %h
+   ```
+
+9. `ssh chetana-server` opens a Cloudflare page in the browser: type your email and the code it
+   sends. You are then on the server. From that session, close the public SSH door:
+
+   ```sh
+   sh /opt/prm/app/deploy/cloud/close-ssh.sh
+   ```
+
+   It refuses in a session that did not come through Cloudflare, so it cannot lock you out. If
+   Cloudflare is ever down, DigitalOcean's Recovery Console still works; there,
+   `ufw allow OpenSSH` opens the public door again.
+
+The versions on the server: `/opt/prm/app` points at the live version in `/opt/prm/releases`,
+and the previous version is kept there for a quick way back. The update logs are in
+`/var/lib/prm/updates`.
+
 ## Never do this
 
 - Never delete `/etc/prm/key/totp_protection_key`: every sign-in code stops working.
@@ -143,10 +222,13 @@ with the backup key from your password manager. The log is `.local/cloud-backup-
   The backup key goes only into your password manager.
 - Once the server is the live app, never run "Set up Telegram test.command" on the Mac: it takes
   the bots back to the Mac test app.
+- Never copy the `CLOUD_UPDATE_ACCESS` line or the Cloudflare Client Secret anywhere but GitHub.
+- Never make the repository private without telling Claude: the Update cloud button then needs
+  GitHub Pro and a deploy key on the server.
 
 ## Still to come (later steps of the same plan)
 
-- Step 4: the "Update cloud" button in GitHub that only the Owner approves (backup first, old
-  version kept if the new one fails), and SSH through Cloudflare.
+- The server is built from the Mac mini, then the phase 7 tests with fake data, then go-live day
+  with a clean start.
 - The staff files, inspection photos and Telegram photos on the server's disk are in the
   droplet's weekly backup only, not in the hourly backups or the copies.

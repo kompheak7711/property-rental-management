@@ -7,8 +7,8 @@
 # It is safe to run again: it keeps every password, key and data folder that is already there.
 # What it does:
 #  1. installs the security updates, Docker (from Docker's own package source) and the firewall;
-#  2. firewall: every incoming connection is refused except SSH (closed later, once SSH through
-#     Cloudflare works; docs/CLOUD_SERVER.md); outgoing is allowed;
+#  2. firewall: every incoming connection is refused except SSH (closed later with close-ssh.sh,
+#     once SSH through Cloudflare works; DL-287, docs/CLOUD_SERVER.md); outgoing is allowed;
 #  3. makes the passwords, the sign-in code key and the backup key in /etc/prm
 #     (container/make-secrets.py);
 #  4. asks once for the Cloudflare Tunnel token (typed, not shown) and keeps it root-only;
@@ -68,7 +68,11 @@ done
 # The timed jobs write their status files here; the API reads them (both run as user 10001).
 install -d -o 10001 -g 10001 -m 2750 /var/lib/prm/status
 umask 022
-printf 'PRM_DOMAIN=%s\n' "$domain" > /etc/prm/cloud.env.new
+# The live version (DL-287) stays as update.sh left it.
+{
+  printf 'PRM_DOMAIN=%s\n' "$domain"
+  grep -E '^PRM_(IMAGE_TAG|BUILD_VERSION)=' /etc/prm/cloud.env 2>/dev/null || true
+} > /etc/prm/cloud.env.new
 mv /etc/prm/cloud.env.new /etc/prm/cloud.env
 chmod 0644 /etc/prm/cloud.env
 
@@ -102,4 +106,5 @@ sh "$here/compose.sh" ps
 
 printf '\nDone. The app runs for https://%s once the tunnel route is set in Cloudflare.\n' "$domain"
 printf 'Next: sudo sh %s/jobs-setup.sh (the backup copies to Spaces and your alerts).\n' "$here"
+printf 'Then the "Update cloud" button and SSH through Cloudflare: sudo sh %s/update-setup.sh\n' "$here"
 printf 'On go-live day only (clean start): sudo sh %s/owner-setup.sh\n' "$here"

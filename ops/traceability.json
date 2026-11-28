@@ -77730,6 +77730,188 @@
       "test_path": "backend/tests/test_local_run_scripts.py",
       "status": "implemented",
       "notes": "Copy cloud backups.command asks for the read-only key with the echo off, saves it in private files, and sets the nightly copy at 23:00."
+    },
+    {
+      "test_id": "test_a_good_update_builds_first_backs_up_then_switches_to_the_new_version",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-054"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "update.sh builds the new version while the app runs, stops the API and jobs, backs up with the old version, starts the new one, checks it answers with its version, then keeps the old one as previous."
+    },
+    {
+      "test_id": "test_a_failed_build_changes_nothing_and_tells_the_owner",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-056"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "A failed build leaves the live version and its settings as they were and sends the Owner an alert, with the bot token on curl's standard input."
+    },
+    {
+      "test_id": "test_a_failed_backup_starts_the_old_version_again",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-054"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "A failed pre-update backup starts the old version again and never starts the new one."
+    },
+    {
+      "test_id": "test_a_new_version_that_does_not_answer_brings_the_old_version_back",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-055",
+        "DEPLOY-038"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "A new version that does not answer is replaced by the old one from its own folder, without its migrate step; the database is not put back and the Owner is told."
+    },
+    {
+      "test_id": "test_when_the_old_version_does_not_start_either_the_owner_hears_the_app_is_down",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-056"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "When neither version starts, the result is down and the Owner's alert says the app is down."
+    },
+    {
+      "test_id": "test_a_version_not_merged_into_the_main_line_is_refused",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "The server refuses a commit that is not on implementation/foundation before building anything."
+    },
+    {
+      "test_id": "test_the_live_version_again_is_a_quiet_success",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "Asking for the live version again does nothing and reports ok."
+    },
+    {
+      "test_id": "test_only_a_full_lower_case_commit_id_is_taken",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "update.sh takes only a full 40-character lower-case commit id."
+    },
+    {
+      "test_id": "test_the_update_key_can_only_start_an_update_or_ask_the_status",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "prm-update-gate lets the update key run only 'update <commit>' or 'status' through sudo; anything else is refused."
+    },
+    {
+      "test_id": "test_the_update_runs_as_its_own_unit_and_succeeds_only_when_the_new_version_is_live",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "prm-cloud-update runs as root, starts update.sh as a systemd unit with its log in a file, and succeeds only on result ok."
+    },
+    {
+      "test_id": "test_the_update_login_is_tied_to_the_gate_by_ssh_and_by_sudo",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "The update login's key is restricted to the gate in authorized_keys and sshd, sudo allows only prm-cloud-update, and passwords go off only when the person's login has a key."
+    },
+    {
+      "test_id": "test_only_the_tunnel_network_reaches_ssh_and_the_door_closes_only_through_cloudflare",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-015"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "Only cloudflared sits on the pinned SSH network the firewall lets through; close-ssh.sh closes the public door only in a session through Cloudflare."
+    },
+    {
+      "test_id": "test_the_set_up_keeps_the_client_secret_out_of_command_lines",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-041"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "update-setup.sh reads the Client Secret with the echo off, passes it on standard input only, removes the private key and clears the screen."
+    },
+    {
+      "test_id": "test_the_line_for_github_opens_into_the_server_login_files",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "The one line update-setup.sh shows opens in the workflow into private login files; the service token goes to cloudflared in an environment file and is masked."
+    },
+    {
+      "test_id": "test_the_workflow_runs_only_by_hand_and_updates_only_after_the_owners_approval",
+      "upstream_ids": [
+        "DL-287"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "Update cloud runs only by hand on implementation/foundation, its update job uses the cloud environment (the Owner's approval), and the secret appears only there."
+    },
+    {
+      "test_id": "test_the_workflow_takes_only_a_merged_version_whose_ci_passed",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-053"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "The check job takes only a merged commit whose CI run on implementation/foundation succeeded, and the login files are always removed."
+    },
+    {
+      "test_id": "test_the_versions_carry_their_own_image_tags_and_server_setup_keeps_the_live_one",
+      "upstream_ids": [
+        "DL-287",
+        "DEPLOY-054"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_update.py",
+      "status": "implemented",
+      "notes": "The app images carry the version tag, the database image is not part of an update, and server-setup.sh keeps the live version."
     }
   ]
 }

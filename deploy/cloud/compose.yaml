@@ -1,6 +1,10 @@
 # The live CHETANA app on the cloud server (DigitalOcean Singapore, Ubuntu 24.04; DL-275).
 # deploy/cloud/server-setup.sh and update.sh run this file; nobody types it.
 #
+# Updates (DL-287): the app's own images carry the version in their tag (PRM_IMAGE_TAG in
+# /etc/prm/cloud.env, the first 12 letters of the commit; "cloud" before the first update), so
+# update.sh builds a new version next to the running one and can start the old one again.
+#
 # Nothing is published to the internet. Visitors reach the screens only through Cloudflare
 # Tunnel: the cloudflared container calls out to Cloudflare and keeps that line open, and
 # Cloudflare gives the HTTPS certificate for the address in /etc/prm/cloud.env (PRM_DOMAIN).
@@ -12,7 +16,7 @@
 name: chetana
 
 x-app: &app
-  image: chetana-api:cloud
+  image: chetana-api:${PRM_IMAGE_TAG:-cloud}
   build:
     context: ../..
     dockerfile: deploy/cloud/api.Dockerfile
@@ -92,7 +96,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: chetana-web:cloud
+    image: chetana-web:${PRM_IMAGE_TAG:-cloud}
     build:
       context: ../..
       dockerfile: deploy/cloud/web.Dockerfile
@@ -111,7 +115,9 @@ services:
     depends_on:
       web:
         condition: service_started
-    networks: [internal, egress]
+    # "sshhost" (DL-287): the tunnel's ssh address reaches the server's own SSH at 172.31.255.1,
+    # behind Cloudflare Access. The firewall lets only this small network reach SSH.
+    networks: [internal, egress, sshhost]
     restart: unless-stopped
 
   # The timed jobs (DL-285, property_rental.server_jobs): the hourly backup, the daily and
@@ -122,7 +128,7 @@ services:
   # telegram-setup.sh has moved the bots here (DL-286), it also runs the Telegram bot jobs every
   # 10 seconds with the AI staff, from the bot tokens, relay keys and Claude key saved there.
   jobs:
-    image: chetana-jobs:cloud
+    image: chetana-jobs:${PRM_IMAGE_TAG:-cloud}
     build:
       context: ../..
       dockerfile: deploy/cloud/api.Dockerfile
@@ -219,6 +225,13 @@ networks:
   egress: {}
   # Lets the database be published on 127.0.0.1 for the server's timed jobs.
   dbhost: {}
+  # Only cloudflared (DL-287): SSH through Cloudflare reaches the server at the gateway address,
+  # and update-setup.sh lets only this network through the firewall to SSH.
+  sshhost:
+    ipam:
+      config:
+        - subnet: 172.31.255.0/28
+          gateway: 172.31.255.1
 
 volumes:
   postgres_data:
