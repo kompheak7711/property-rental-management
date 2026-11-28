@@ -14,7 +14,7 @@
 #  3. keeps a copy of the code from GitHub and puts the app folder in the versions layout
 #     (/opt/prm/releases, with /opt/prm/app pointing at the live version);
 #  4. makes the update login "prm-update": its new key can only start an update of a merged
-#     version (prm-update-gate), nothing else;
+#     version (prm-update-gate), with no terminal and no forwarding, nothing else;
 #  5. asks for the service token's Client ID and Client Secret (the secret is not shown; neither
 #     is saved on the server);
 #  6. shows one line to paste into GitHub as the secret CLOUD_UPDATE_ACCESS, then clears the
@@ -44,6 +44,7 @@ chmod 0700 "$work"
 
 step "1. git, a swap file for the builds, and SSH by key only"
 export DEBIAN_FRONTEND=noninteractive
+apt-get update -q >/dev/null
 apt-get install -y -q git openssh-client >/dev/null
 if [ -z "$(swapon --show --noheadings 2>/dev/null)" ]; then
   if [ ! -e /swapfile ]; then
@@ -72,12 +73,9 @@ fi
     printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n'
     printf 'PermitRootLogin prohibit-password\n'
   fi
-  printf 'Match User prm-update\n'
-  printf '    AuthenticationMethods publickey\n'
-  printf '    ForceCommand /usr/local/sbin/prm-update-gate\n'
-  printf '    AllowTcpForwarding no\n    AllowAgentForwarding no\n'
-  printf '    AllowStreamLocalForwarding no\n    PermitTunnel no\n'
-  printf '    X11Forwarding no\n    PermitTTY no\n'
+  # No Match block here: in a file included at the top of sshd_config it would also cover the
+  # lines after the include. The update key's own line (step 4, "restrict,command=") ties it to
+  # the gate with no terminal and no forwarding.
 } > /etc/ssh/sshd_config.d/10-prm.conf.new
 chmod 0644 /etc/ssh/sshd_config.d/10-prm.conf.new
 mv -f /etc/ssh/sshd_config.d/10-prm.conf.new /etc/ssh/sshd_config.d/10-prm.conf
@@ -85,7 +83,8 @@ if ! sshd -t; then
   rm -f /etc/ssh/sshd_config.d/10-prm.conf
   fail "the SSH settings were refused; nothing was changed in SSH."
 fi
-systemctl reload ssh 2>/dev/null || systemctl restart ssh
+# Ubuntu 24.04 may start SSH only when someone connects; then the next connection reads it.
+systemctl try-reload-or-restart ssh.service 2>/dev/null || true
 if [ "$key_only" = yes ]; then
   printf 'SSH now takes keys only.\n'
 else

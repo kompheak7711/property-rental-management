@@ -316,8 +316,11 @@ def _setup() -> str:
 def test_the_update_login_is_tied_to_the_gate_by_ssh_and_by_sudo() -> None:
     script = _setup()
     assert "printf 'restrict,command=\"/usr/local/sbin/prm-update-gate\" '" in script
-    assert "ForceCommand /usr/local/sbin/prm-update-gate" in script
-    assert "PermitTTY no" in script and "AllowTcpForwarding no" in script
+    # "restrict" turns off the terminal and every forwarding for that key.
+    assert "restrict," in script.split("authorized_keys.new", 1)[0].rsplit("{", 1)[1]
+    # No Match block in the drop-in: it would also cover the main file's lines after the include.
+    drop_in = script.split("} > /etc/ssh/sshd_config.d/10-prm.conf.new", 1)[0].rsplit("{\n", 1)[1]
+    assert "Match" not in drop_in.replace("# No Match block", "")
     assert "printf 'prm-update ALL=(root) NOPASSWD: /usr/local/sbin/prm-cloud-update\\n'" in script
     assert "visudo -cqf /etc/sudoers.d/.prm-update.new" in script
     assert "sshd -t" in script

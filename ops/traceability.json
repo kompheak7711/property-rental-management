@@ -77847,7 +77847,7 @@
       "test_level": "security",
       "test_path": "backend/tests/test_cloud_update.py",
       "status": "implemented",
-      "notes": "The update login's key is restricted to the gate in authorized_keys and sshd, sudo allows only prm-cloud-update, and passwords go off only when the person's login has a key."
+      "notes": "The update login's key is tied to the gate with restrict in authorized_keys, the sshd drop-in has no Match block, sudo allows only prm-cloud-update, and passwords go off only when the person's login has a key."
     },
     {
       "test_id": "test_only_the_tunnel_network_reaches_ssh_and_the_door_closes_only_through_cloudflare",
