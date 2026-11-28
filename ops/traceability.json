@@ -77205,6 +77205,16 @@
       "notes": "Browser test 25/11/2026: the example dates in the rate messages are the next ones after today."
     },
     {
+      "test_id": "TEST-FE-2501",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/SettingsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Owner 28/11/2026 (Administration thread): the AI Manager, Tenant helper, Front desk AI and Accountant AI Settings tabs show as one AI staff tab with a switch for each; the tab opens the first AI the person may set up."
+    },
+    {
       "test_id": "test_requests_are_signed_as_the_published_s3_examples",
       "upstream_ids": [
         "DL-285",
