@@ -126,6 +126,10 @@ NON_CAPABILITY_LABELS = frozenset(
         "telegram_bots.relay_host",
         # A SQL column name in ledger_books_api.source_sql, not a capability.
         "entry.id",
+        # The starts of the AI staff's text codes that the pull job sends at once
+        # (telegram_send_job.QUICK_TEXT_CODES), not capabilities.
+        "customer.ai_",
+        "tenant.helper_",
     }
 )
 
