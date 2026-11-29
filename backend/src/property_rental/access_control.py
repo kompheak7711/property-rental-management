@@ -29,6 +29,10 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     "accountant_ai.manage": "See and change the Accountant AI settings and read its history",
     # AI Manager step 3 (migration `20270825_451`, DL-263): the Owner only.
     "ai_manager.manage": "See and change the AI Manager settings and read its history",
+    # AI Manager upgrade step 1 (migration `20270916_473`, DL-288): the Owner and the Manager.
+    "ai_office.view": (
+        "See the AI office page: the AI staff's work, suggestions, tasks and questions"
+    ),
     "audit.export": "Export the audit history",
     "audit.view": "Search and read the audit history",
     "billing.generate": "Start a Rent or Utility billing run and read its status",
@@ -157,6 +161,8 @@ CAPABILITY_CATALOG: Final[dict[str, str]] = {
     ),
     "short_stays.housekeeping": "Do and tick housekeeping tasks",
     "short_stays.read": "See short-stay bookings, the calendar and housekeeping",
+    # AI Manager upgrade step 1 (migration `20270916_473`, DL-288): the Owner and the Manager.
+    "staff_tasks.give": "Give tasks to employees and decide the AI Manager's suggestions",
     "stock.adjust": "Adjust stock in or out",
     "stock.purchase": "Record a Purchase",
     "stock.transfer": "Move stock between places",
@@ -329,6 +335,11 @@ OWNER_ONLY_HR_CAPABILITIES: Final = frozenset(
 # AI Manager (migration `20270825_451`, DL-263): the AI Manager is the Owner's private bot.
 AI_MANAGER_CAPABILITY: Final = "ai_manager.manage"
 OWNER_ONLY_AI_MANAGER_CAPABILITIES: Final = frozenset({AI_MANAGER_CAPABILITY})
+# AI Manager upgrade (migration `20270916_473`, DL-288): the Owner and the Manager see the AI
+# office page and give tasks; the Manager in the AI Manager bot must hold "AI office".
+AI_OFFICE_CAPABILITY: Final = "ai_office.view"
+STAFF_TASKS_GIVE_CAPABILITY: Final = "staff_tasks.give"
+TELEGRAM_FAQ_CAPABILITY: Final = "telegram.faq"
 # Tenant helper (migration `20270901_459`, DL-274): the Owner changes the settings; the Owner
 # and the Manager read the history.
 TENANT_HELPER_MANAGE_CAPABILITY: Final = "tenant_helper.manage"

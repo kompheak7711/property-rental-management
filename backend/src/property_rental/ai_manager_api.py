@@ -5,6 +5,14 @@ Owner (AI staff thread, phases 1 to 4 agreed 21 Nov 2026): only the Owner (right
 change needs a reason and the current version (If-Match) and is audited by the database
 (migration `20270823_449`). The month's AI cost is the sum of the saved messages, in
 micro-dollars; it is shown as exact USD text.
+
+AI Manager upgrade step 1 (DL-288, migration `20270916_473`): the card's "Manager's Telegram"
+line. The Owner picks the Manager's app user (an active user, not the Owner, who holds "AI
+office") and types the Manager's Telegram account; clearing both stops the Manager's chat.
+
+AI Manager upgrade step 6 (DL-291): the card's "Day review and needs attention" lines: the day
+review time (18:00), the urgent repair warning time and the "needs attention" numbers, saved by
+`app.set_ai_manager_review` (migration `20270916_473`) with the version and a reason.
 """
 
 from __future__ import annotations
@@ -73,6 +81,24 @@ class AiManagerFlow(Protocol):
         self, property_id: UUID, limit: int, before: datetime | None
     ) -> list[dict[str, Any]]: ...
 
+    def manager_choices(self, property_id: UUID) -> list[dict[str, Any]]: ...
+
+    def save_manager(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerManagerChange,
+    ) -> dict[str, Any]: ...
+
+    def save_review(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerReviewChange,
+    ) -> dict[str, Any]: ...
+
 
 class UnavailableAiManagerFlow:
     """Used when the app has no database."""
@@ -96,6 +122,18 @@ class UnavailableAiManagerFlow:
         self, property_id: UUID, limit: int, before: datetime | None
     ) -> list[dict[str, Any]]:
         del property_id, limit, before
+        raise self._fail()
+
+    def manager_choices(self, property_id: UUID) -> list[dict[str, Any]]:
+        del property_id
+        raise self._fail()
+
+    def save_manager(self, property_id: UUID, *_: object) -> dict[str, Any]:
+        del property_id
+        raise self._fail()
+
+    def save_review(self, property_id: UUID, *_: object) -> dict[str, Any]:
+        del property_id
         raise self._fail()
 
 
@@ -126,6 +164,71 @@ class AiManagerSettingsChange(BaseModel):
         if self.enabled and self.owner_telegram_user_id is None:
             raise ValueError("turning on needs the Owner's Telegram account")
         return self
+
+
+class AiManagerManagerChange(BaseModel):
+    """The "Manager's Telegram" line: the app user and the account together, or neither."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    manager_actor_id: UUID | None = None
+    manager_telegram_user_id: int | None = Field(default=None, ge=1, le=9_999_999_999_999)
+    reason: str = Field(min_length=1, max_length=REASON_MAX_LENGTH)
+
+    @model_validator(mode="after")
+    def _both_or_neither(self) -> AiManagerManagerChange:
+        if (self.manager_actor_id is None) != (self.manager_telegram_user_id is None):
+            raise ValueError("pick the Manager's app user and type the Telegram account")
+        return self
+
+
+class AiManagerReviewChange(BaseModel):
+    """DL-291: the day review time and the "needs attention" numbers (the ranges of 473)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    day_review_time: str
+    urgent_repair_minutes: int = Field(ge=15, le=1440)
+    repair_urgent_days: int = Field(ge=1, le=30)
+    repair_normal_days: int = Field(ge=1, le=60)
+    repeat_problem_count: int = Field(ge=2, le=20)
+    repeat_problem_days: int = Field(ge=7, le=365)
+    meter_late_days: int = Field(ge=1, le=15)
+    late_count_per_week: int = Field(ge=1, le=7)
+    expense_wait_days: int = Field(ge=1, le=30)
+    reason: str = Field(min_length=1, max_length=REASON_MAX_LENGTH)
+
+    @field_validator("day_review_time")
+    @classmethod
+    def _clock(cls, value: str) -> str:
+        if not _TIME.fullmatch(value):
+            raise ValueError("a time is HH:MM")
+        return value
+
+
+REVIEW_KEYS: Final = (
+    "day_review_time",
+    "urgent_repair_minutes",
+    "repair_urgent_days",
+    "repair_normal_days",
+    "repeat_problem_count",
+    "repeat_problem_days",
+    "meter_late_days",
+    "late_count_per_week",
+    "expense_wait_days",
+)
+# The 473 defaults, for a card read before the review lines were ever saved.
+REVIEW_DEFAULTS: Final[dict[str, object]] = {
+    "day_review_time": "18:00",
+    "urgent_repair_minutes": 60,
+    "repair_urgent_days": 1,
+    "repair_normal_days": 3,
+    "repeat_problem_count": 3,
+    "repeat_problem_days": 30,
+    "meter_late_days": 1,
+    "late_count_per_week": 2,
+    "expense_wait_days": 2,
+}
 
 
 def _clock(value: str) -> time:
@@ -205,6 +308,64 @@ class PostgresAiManagerFlow:
             self._one("SELECT app.ai_manager_history(%s, %s, %s)", (property_id, limit, before)),
         )
 
+    def manager_choices(self, property_id: UUID) -> list[dict[str, Any]]:
+        return cast(
+            list[dict[str, Any]],
+            self._one("SELECT app.ai_manager_manager_choices(%s)", (property_id,)),
+        )
+
+    def save_review(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerReviewChange,
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._one(
+                "SELECT app.set_ai_manager_review(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+                "%s)",
+                (
+                    property_id,
+                    actor_id,
+                    expected_version,
+                    _clock(values.day_review_time),
+                    values.urgent_repair_minutes,
+                    values.repair_urgent_days,
+                    values.repair_normal_days,
+                    values.repeat_problem_count,
+                    values.repeat_problem_days,
+                    values.meter_late_days,
+                    values.late_count_per_week,
+                    values.expense_wait_days,
+                    values.reason,
+                ),
+            ),
+        )
+
+    def save_manager(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerManagerChange,
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._one(
+                "SELECT app.set_ai_manager_manager(%s, %s, %s, %s, %s, %s)",
+                (
+                    property_id,
+                    actor_id,
+                    expected_version,
+                    values.manager_actor_id,
+                    values.manager_telegram_user_id,
+                    values.reason,
+                ),
+            ),
+        )
+
 
 def usd_from_micro(micro: int) -> str:
     """Exact USD text from micro-dollars, to the cent, rounded up: 34000 -> "$0.04"."""
@@ -222,7 +383,9 @@ def _expected_version(value: str | None, current: int) -> int:
     return current
 
 
-def _card(settings: dict[str, Any], cost_micro: int) -> dict[str, object]:
+def _card(
+    settings: dict[str, Any], cost_micro: int, choices: list[dict[str, Any]]
+) -> dict[str, object]:
     limit = int(settings["monthly_limit_usd_cents"])
     used = 0 if limit == 0 else min(999, (cost_micro * 100) // (limit * 10_000))
     return {
@@ -237,6 +400,16 @@ def _card(settings: dict[str, Any], cost_micro: int) -> dict[str, object]:
         "month_cost_micro_usd": cost_micro,
         "month_cost": usd_from_micro(cost_micro),
         "month_used_percent": used,
+        # DL-288: the "Manager's Telegram" line.
+        "manager_actor_id": settings.get("manager_actor_id"),
+        "manager_name": settings.get("manager_name"),
+        "manager_telegram_user_id": settings.get("manager_telegram_user_id"),
+        "manager_language": settings.get("manager_language"),
+        "manager_choices": [
+            {"actor_id": str(choice["actor_id"]), "name": str(choice["name"])} for choice in choices
+        ],
+        # DL-291: the "Day review and needs attention" lines.
+        **{key: settings.get(key, REVIEW_DEFAULTS[key]) for key in REVIEW_KEYS},
     }
 
 
@@ -276,8 +449,9 @@ def create_ai_manager_router(
         owner(request, property_id)
         found = run(lambda: flow.settings(property_id))
         cost = run(lambda: flow.month_cost(property_id))
+        choices = run(lambda: flow.manager_choices(property_id))
         response.headers["ETag"] = f'"{found["version"]}"'
-        return {"data": _card(found, cost), "meta": meta(request)}
+        return {"data": _card(found, cost, choices), "meta": meta(request)}
 
     @router.put("/properties/{property_id}/ai-manager")
     def save_settings(
@@ -297,8 +471,55 @@ def create_ai_manager_router(
             latest = run(lambda: flow.settings(property_id))
             raise AiManagerVersionConflict(int(latest["version"])) from exc
         cost = run(lambda: flow.month_cost(property_id))
+        choices = run(lambda: flow.manager_choices(property_id))
         response.headers["ETag"] = f'"{saved["version"]}"'
-        return {"data": _card(saved, cost), "meta": meta(request)}
+        return {"data": _card(saved, cost, choices), "meta": meta(request)}
+
+    @router.put("/properties/{property_id}/ai-manager/manager")
+    def save_manager(
+        property_id: UUID,
+        change: AiManagerManagerChange,
+        request: Request,
+        response: Response,
+        if_match: str | None = Header(default=None, alias="If-Match"),
+    ) -> dict[str, object]:
+        """DL-288: the Owner sets or clears the Manager in the AI Manager bot."""
+        actor = owner(request, property_id)
+        require_browser_mutation(request, settings)
+        current = run(lambda: flow.settings(property_id))
+        expected = _expected_version(if_match, int(current["version"]))
+        try:
+            saved = run(lambda: flow.save_manager(property_id, actor.actor_id, expected, change))
+        except AiManagerVersionConflict as exc:
+            latest = run(lambda: flow.settings(property_id))
+            raise AiManagerVersionConflict(int(latest["version"])) from exc
+        cost = run(lambda: flow.month_cost(property_id))
+        choices = run(lambda: flow.manager_choices(property_id))
+        response.headers["ETag"] = f'"{saved["version"]}"'
+        return {"data": _card(saved, cost, choices), "meta": meta(request)}
+
+    @router.put("/properties/{property_id}/ai-manager/review")
+    def save_review(
+        property_id: UUID,
+        change: AiManagerReviewChange,
+        request: Request,
+        response: Response,
+        if_match: str | None = Header(default=None, alias="If-Match"),
+    ) -> dict[str, object]:
+        """DL-291: the Owner sets the day review time and the "needs attention" numbers."""
+        actor = owner(request, property_id)
+        require_browser_mutation(request, settings)
+        current = run(lambda: flow.settings(property_id))
+        expected = _expected_version(if_match, int(current["version"]))
+        try:
+            saved = run(lambda: flow.save_review(property_id, actor.actor_id, expected, change))
+        except AiManagerVersionConflict as exc:
+            latest = run(lambda: flow.settings(property_id))
+            raise AiManagerVersionConflict(int(latest["version"])) from exc
+        cost = run(lambda: flow.month_cost(property_id))
+        choices = run(lambda: flow.manager_choices(property_id))
+        response.headers["ETag"] = f'"{saved["version"]}"'
+        return {"data": _card(saved, cost, choices), "meta": meta(request)}
 
     @router.get("/properties/{property_id}/ai-manager/history")
     def read_history(

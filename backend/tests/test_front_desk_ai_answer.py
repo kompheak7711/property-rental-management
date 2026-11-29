@@ -33,6 +33,8 @@ class FakeStore:
             "daily_answers_per_person": 15,
         } | settings
         self.waiting: list[dict[str, Any]] = []
+        self.office_said: list[dict[str, Any]] = []
+        self.office_asked: list[tuple[int, datetime]] = []
         self.who: dict[str, Any] = {
             "result": "NEW",
             "language": "en",
@@ -83,6 +85,10 @@ class FakeStore:
 
     def chat(self, user: int, at: datetime) -> list[dict[str, Any]]:
         return self.memory
+
+    def office_replies(self, user: int, at: datetime) -> list[dict[str, Any]]:
+        self.office_asked.append((user, at))
+        return self.office_said
 
     def month_cost(self) -> int:
         return self.cost
@@ -483,3 +489,23 @@ def test_a_type_with_no_photos_sends_none_and_photos_alone_still_answer() -> Non
     assert _codes(store) == [["customer.ai_photos"]]
     assert store.replies[0]["messages"][0]["details"]["photo_ids"] == ["p1", "p2", "p3", "p4", "p5"]
     assert store.saved[0]["body"].startswith("📷 Photos of our Studio Units.")
+
+
+def test_the_ai_reads_what_the_office_told_this_customer_in_the_last_seven_days() -> None:
+    """DL-290: the office replies to this person of the last 7 days come with the question."""
+    store = FakeStore()
+    store.office_said = [
+        {
+            "question": "Do you take a deposit by card?",
+            "answer": "Yes, by card or ABA.",
+            "answered_at": "2026-11-22T02:00:00+00:00",
+        }
+    ]
+    store.ask("And the first month's rent?")
+    client = FakeClient([_response("end_turn", [_text("The same: card or ABA.")])])
+    _answer(store, client)
+    assert store.office_asked == [(USER, NOW)]
+    asked = client.requests[0]["messages"][-1]["content"]
+    assert '"office_answered": "Yes, by card or ABA."' in asked
+    assert asked.index("</office_replies>") < asked.index("<customer_message>")
+    assert "<office_replies> holds what the office told this person" in desk.SYSTEM

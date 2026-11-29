@@ -32,6 +32,8 @@ class FakeStore:
             "daily_answers_per_tenant": 20,
         } | settings
         self.waiting: list[dict[str, Any]] = []
+        self.office_said: list[dict[str, Any]] = []
+        self.office_asked: list[tuple[int, datetime]] = []
         self.who: dict[str, Any] = {
             "result": "LINKED",
             "link_id": LINK,
@@ -82,6 +84,10 @@ class FakeStore:
 
     def recent(self, user: int, since: datetime) -> list[dict[str, Any]]:
         return self.pairs
+
+    def office_replies(self, user: int, at: datetime) -> list[dict[str, Any]]:
+        self.office_asked.append((user, at))
+        return self.office_said
 
     def month_cost(self) -> int:
         return self.cost
@@ -444,3 +450,38 @@ def test_the_ai_sends_a_sent_invoice_again_and_cannot_send_another() -> None:
     assert done["content"] == "INV-0042 is sent again." and "is_error" not in done
     assert _codes(store) == [["tenant.helper_answer"]]
     assert "keyboard" not in store.replies[0][2][0]
+
+
+def test_the_ai_reads_what_the_office_told_this_tenant_in_the_last_seven_days() -> None:
+    """DL-290: the office replies of the last 7 days come with the question, marked as data; the
+    Tenant helper's own last answers are kept for 7 days too (before: one hour)."""
+    assert helper.CONTEXT_WINDOW == timedelta(days=7)
+    assert helper.office_block([]) == ""
+    store = FakeStore()
+    store.office_said = [
+        {
+            "question": "Can my brother stay for a week?",
+            "answer": "Yes, tell the front desk his name first.",
+            "answered_at": "2026-11-21T04:00:00+00:00",
+        }
+    ]
+    store.ask("Does my brother need anything else?")
+    client = FakeClient([_response("end_turn", [_text("Only his ID at the front desk.")])])
+    _answer(store, client)
+    assert store.office_asked == [(USER, NOW)]
+    asked = client.requests[0]["messages"][-1]["content"]
+    block = asked.split("<office_replies>\n", 1)[1].split("\n</office_replies>", 1)[0]
+    assert json.loads(block) == {
+        "asked": "Can my brother stay for a week?",
+        "office_answered": "Yes, tell the front desk his name first.",
+        "on": "2026-11-21",
+    }
+    assert asked.index("</office_replies>") < asked.index("<tenant_message>")
+    assert "<office_replies> holds what the office told this tenant" in helper.SYSTEM
+    # At most the newest 5, each cut to its limit.
+    many = [{"question": "q" * 900, "answer": f"a{number}"} for number in range(7)]
+    lines = helper.office_block(many).splitlines()[1:-1]
+    assert [json.loads(line)["office_answered"] for line in lines] == [
+        f"a{number}" for number in range(2, 7)
+    ]
+    assert all(len(json.loads(line)["asked"]) == 500 for line in lines)

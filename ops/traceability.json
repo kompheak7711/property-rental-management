@@ -73599,7 +73599,8 @@
       "test_id": "test_the_app_reads_and_calls_but_never_writes_the_tables",
       "upstream_ids": [
         "DL-261",
-        "DB-AI-001"
+        "DB-AI-001",
+        "DL-290"
       ],
       "test_level": "DB",
       "test_path": "backend/tests/test_ai_manager_records_migration.py",
@@ -73618,15 +73619,16 @@
       "notes": "An ANSWER, LIMIT or NOTICE message may reply to a saved question."
     },
     {
-      "test_id": "test_there_are_eight_fixed_questions_with_closed_inputs",
+      "test_id": "test_there_are_thirteen_fixed_questions_with_closed_inputs",
       "upstream_ids": [
         "DL-262",
+        "DL-289",
         "DB-AI-002"
       ],
       "test_level": "DB",
       "test_path": "backend/tests/test_ai_manager_tools_migration.py",
       "status": "implemented",
-      "notes": "The AI Manager has exactly 8 fixed questions, each with closed inputs; money is exact USD text from cents."
+      "notes": "The AI Manager has exactly 13 fixed questions (8 first, 4 from the upgrade step 2, staff tasks from step 3), each with closed inputs; money is exact USD text from cents."
     },
     {
       "test_id": "test_rent_free_units_and_leases_of_one_building",
@@ -77976,6 +77978,1337 @@
       "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
       "status": "implemented",
       "notes": "The send lock: a second sender of the same Property gets no lock while the first holds it; another Property is not held up; the lock goes with the connection."
+    },
+    {
+      "test_id": "test_the_manager_is_answered_as_the_managers_app_user_in_the_managers_language",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "AI Manager upgrade step 1: a Manager's question runs as the Manager's app user with the Manager's rights, the AI writes in the language the Manager picked, and the answer is saved in the Manager's chat."
+    },
+    {
+      "test_id": "test_a_question_needing_a_right_the_manager_lacks_gets_only_for_the_owner",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A question the Manager has no right for (or the app refuses) is never run; the Manager gets only \"This is for the Owner only.\" in the Manager's language."
+    },
+    {
+      "test_id": "test_a_manager_without_the_right_gets_a_notice_and_other_accounts_get_nothing",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A Manager whose app account lost AI office gets a notice; a question from an old Manager account or with no Manager app user gets no answer."
+    },
+    {
+      "test_id": "test_the_managers_follow_up_sees_only_the_managers_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A Manager's follow-up question gets only the Manager's earlier questions and answers, never the Owner's."
+    },
+    {
+      "test_id": "test_each_message_goes_to_its_own_chat_and_the_hello_carries_the_language_buttons",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "Each saved message goes to the Owner's or the Manager's chat; the hello goes only to the current Manager account, with the Khmer and English buttons; with no Manager the Manager's messages wait."
+    },
+    {
+      "test_id": "test_the_owner_sets_and_clears_the_manager_with_the_version_and_a_reason",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Only the Owner sets or clears the Manager's app user and Telegram account together, with the version, a reason and the browser check; the card lists the app users who may be the Manager."
+    },
+    {
+      "test_id": "test_the_managers_text_is_a_question_in_the_managers_chat_and_the_language_tap_is_saved",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The Manager's text is saved as a question in the Manager's chat; the Manager's language tap is saved with an OK notice, another account's tap is not; the relay hears both accounts."
+    },
+    {
+      "test_id": "test_the_owners_account_is_never_the_managers_and_a_manager_needs_the_bot_on",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "The Owner's Telegram account is never taken as the Manager's, and while the AI Manager is off nobody is on the access list."
+    },
+    {
+      "test_id": "test_the_two_rights_are_shown_under_administration",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "AI office and Give tasks are bundle rights in the catalog, shown under Administration in Users and access."
+    },
+    {
+      "test_id": "test_the_owner_sets_the_manager_who_gets_a_hello_in_the_managers_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "The Manager needs AI office, an account that is not the Owner's, the version and a reason; a new account gets one hello in the Manager's chat; audited; the Owner's account cannot become the Manager's."
+    },
+    {
+      "test_id": "test_only_the_managers_language_tap_is_saved_and_the_newest_counts",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "Only the Manager's account saves Khmer or English, the newest counts, and the language list is append-only."
+    },
+    {
+      "test_id": "test_a_reply_stays_in_its_questions_chat_and_the_readers_give_the_chat",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "A reply must be in its question's chat; a retry with the same id answers again; the readers give the chat; older messages are the Owner's."
+    },
+    {
+      "test_id": "test_the_review_time_and_the_numbers_are_saved_in_range_and_audited",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "The 18:00 day review time, the urgent repair warning time and the needs-attention numbers start at the owner's numbers, are saved in range with the version, and audited."
+    },
+    {
+      "test_id": "test_existing_owner_and_manager_roles_get_the_rights_and_the_old_limit_is_raised",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_manager_migration.py",
+      "status": "implemented",
+      "notes": "Existing Owner and Manager roles get AI office and Give tasks (audited), a saved $20.00 limit becomes $30.00 (audited), and the Owner is never the Manager in the bot."
+    },
+    {
+      "test_id": "TEST-FE-2502",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager card's Manager's Telegram line saves the Manager's app account and Telegram number with the version and a reason, apart from the other settings."
+    },
+    {
+      "test_id": "TEST-FE-2503",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager's Telegram line needs both or neither, digits only, not the Owner's number, and a reason, each marked next to its field."
+    },
+    {
+      "test_id": "TEST-FE-2504",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager's Telegram line shows the language the Manager picked and clears the Manager."
+    },
+    {
+      "test_id": "TEST-FE-2505",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history marks the Manager's chat and shows the hello as sent by the app."
+    },
+    {
+      "test_id": "TEST-FE-2506",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager change goes to its own address with the version and the CSRF token, and the card reads the Manager's fields."
+    },
+    {
+      "test_id": "test_the_app_keeps_only_what_it_can_check_from_the_ais_answer",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The app drops AI summary lines and suggestions it cannot check: unknown areas or items, a person not on the app's list, a due day beyond 7 days; at most 6 lines and 5 suggestions."
+    },
+    {
+      "test_id": "test_the_morning_report_carries_yesterdays_team_work_and_suggestions",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 07:30 report carries yesterday's team work, the needs-attention list most urgent first and the AI's suggestions, from one AI call whose cost is saved."
+    },
+    {
+      "test_id": "test_the_manager_gets_it_in_khmer_without_what_the_managers_rights_do_not_open",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The Manager's copy is in the Manager's language and leaves out every area the Manager's rights do not open."
+    },
+    {
+      "test_id": "test_at_the_cost_limit_or_without_the_ai_the_lists_still_come",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "At 100% of the AI cost limit, or with no AI key, the review comes as the app's own lists with no AI call."
+    },
+    {
+      "test_id": "test_when_the_ai_or_the_facts_fail_the_report_still_comes",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "When the AI call or the facts read fails, the report still comes with what the app can show."
+    },
+    {
+      "test_id": "test_the_day_review_comes_once_at_the_day_review_time",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 18:00 day review comes once a day at the Owner's day review time, not before it."
+    },
+    {
+      "test_id": "test_an_urgent_repair_nobody_has_taken_is_warned_to_both_after_the_quiet_hours",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "An urgent repair nobody has taken within the Owner's minutes is warned to the Owner and the Manager, never in the quiet hours."
+    },
+    {
+      "test_id": "test_every_line_kind_reads_in_both_languages",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "Every needs-attention line kind reads in English and Khmer."
+    },
+    {
+      "test_id": "test_the_review_leaves_out_areas_the_readers_rights_do_not_open",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The review facts keep only the areas the reader's rights open; lines naming no area go to the Owner only."
+    },
+    {
+      "test_id": "test_the_new_questions_need_their_rights_when_the_manager_asks",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The 4 new AI questions each name the right they need; the Manager without it gets the Owner-only answer."
+    },
+    {
+      "test_id": "test_a_day_shows_as_the_reader_reads_it",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "Days in the review read as today, yesterday or the date, in the reader's language."
+    },
+    {
+      "test_id": "test_ai_manager_reviews_migration_follows_473_and_is_forward_only",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270918_474 follows 473, is forward-only, and its definer reads never write."
+    },
+    {
+      "test_id": "test_office_minutes_count_only_the_office_days_and_hours",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Office minutes count only the office days and the morning and afternoon hours shared with the Tenant helper and the Front desk AI."
+    },
+    {
+      "test_id": "test_repairs_open_too_long_and_the_same_problem_coming_back",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "An urgent repair needs attention after 1 day and a normal one after 3 (the Owner's numbers); the same problem 3 times in one Unit in 30 days is listed; no phone number shows."
+    },
+    {
+      "test_id": "test_cleaning_and_expense_requests_waiting",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "A past cleaning with no answer and an expense request waiting 2 days need attention; the amount stays in integer cents."
+    },
+    {
+      "test_id": "test_a_hand_over_waits_two_office_hours_and_leaves_once_answered",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "A hand-over with no answer needs attention after 2 office hours and leaves the list once answered."
+    },
+    {
+      "test_id": "test_attendance_and_who_can_do_a_task",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "Absent without leave and late 2 times in a week are listed; only employees linked to the Staff bot, working, not absent and not on a day off can be suggested."
+    },
+    {
+      "test_id": "test_the_facts_are_for_a_person_of_the_property_and_a_day_within_a_year",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "The review facts are only for an active person of the Property and a day within the last year."
+    },
+    {
+      "test_id": "test_the_day_review_is_delivered_like_the_morning_report",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_reviews_migration.py",
+      "status": "implemented",
+      "notes": "The 18:00 DAY_REVIEW message is delivered like the morning report."
+    },
+    {
+      "test_id": "TEST-FE-2507",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history reads the 18:00 day review from the app and shows it, in Khmer too, as sent by the app."
+    },
+    {
+      "test_id": "test_tasks_migration_follows_474_and_is_forward_only",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270920_475 follows 474, is the single head and cannot be undone; the app login may read the 7 tables but not write them; the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_suggestions_skip_a_waiting_card_an_open_task_and_not_now_for_three_days",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A suggestion is numbered per Property and due today when urgent, else tomorrow; the same line is held back while its card waits and for 3 days after Not now unless more urgent; at most 10, a due day within 7 days, an employee of this Property and the AI office right."
+    },
+    {
+      "test_id": "test_give_task_the_first_tap_wins_and_the_task_goes_to_the_staff_bot_in_khmer",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Give task makes T-0001 and queues it in the Staff bot in Khmer with Done and Cannot do; the first tap wins and the other chat's card is not sent any more; nobody chosen or a person not working gives no task; Give tasks right needed."
+    },
+    {
+      "test_id": "test_change_picks_another_free_person_or_day_in_one_chat",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Change picks another employee who works that day or another due day within 7 days, in one chat only; Give task from that chat uses it; a decided card cannot change."
+    },
+    {
+      "test_id": "test_a_card_nobody_taps_closes_and_a_decided_card_is_edited_once",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A card nobody taps closes at the end of the next day as Not decided; only sent cards are given to edit, and each edit is recorded once."
+    },
+    {
+      "test_id": "test_done_cannot_do_and_the_why_note_go_to_the_person_who_gave_the_task",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "Done and Cannot do under a task: only the employee's own task, once; Cannot do asks Why? with the reply box; the reply to that message is the note, sent at once to the Owner in English or the Manager in Khmer; only the bot service records taps."
+    },
+    {
+      "test_id": "test_a_task_open_on_its_due_day_gets_one_reminder_from_nine",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "A task given before its due day and still open gets one Staff bot reminder on the due day, from 09:00 to 22:00."
+    },
+    {
+      "test_id": "test_task_facts_and_the_tasks_list_for_the_reviews_and_the_ai",
+      "upstream_ids": [
+        "DL-289",
+        "DB-AI-020"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_tasks_migration.py",
+      "status": "implemented",
+      "notes": "The reviews' TASKS area and the late task line, and the AI's list of staff tasks with their status; the day within a year and the reader's Property."
+    },
+    {
+      "test_id": "test_a_card_tap_comes_only_from_the_owners_or_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A card tap is read only from the Owner's or the Manager's own chat, with a known button and a real day."
+    },
+    {
+      "test_id": "test_the_card_words_and_who_decided_in_both_languages",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The card says the suggested person and due day, and once decided who decided and when, from each chat's side, in English and Khmer."
+    },
+    {
+      "test_id": "test_give_task_edits_both_chats_cards_and_a_later_tap_hears_who_decided",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Give task edits both chats' cards to their final words with no buttons; a later tap hears who decided; a card Telegram cannot edit is closed as it is."
+    },
+    {
+      "test_id": "test_change_asks_who_then_due_when_and_shows_give_task_again",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Change asks Who? (up to 6 people who work today) then Due when? (Today, Tomorrow, Pick a day up to 7 days) and shows Give task again; nobody working today says so."
+    },
+    {
+      "test_id": "test_a_tap_without_the_give_tasks_right_gets_a_notice_and_other_errors_try_again",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A tap without the Give tasks right gets a notice; a database failure is raised so the tap is tried again."
+    },
+    {
+      "test_id": "test_up_to_five_cards_per_chat_and_the_managers_only_for_lines_it_may_see",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Up to 5 cards per chat; the Manager's cards only for the lines the Manager's rights open, in the Manager's language."
+    },
+    {
+      "test_id": "test_cards_nobody_tapped_close_and_unsent_ones_are_just_marked",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Cards nobody tapped are edited to Not decided; an unsent card is only marked; a failed edit is tried again."
+    },
+    {
+      "test_id": "test_a_suggestion_card_is_sent_with_its_buttons_only_to_its_own_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A suggestion card is sent with Give task, Change and Not now only to the account it was made for; a Cannot do note goes to its chat."
+    },
+    {
+      "test_id": "test_the_review_cards_follow_the_review_in_each_chat",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "After the review the suggestions are saved and their cards follow in each chat (the review says how many); without the Give tasks right the suggestions stay text."
+    },
+    {
+      "test_id": "test_an_urgent_repair_nobody_took_comes_with_a_give_task_card",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "An urgent repair nobody took comes with a Give task card for a technician who works today, to the Owner and the Manager, once."
+    },
+    {
+      "test_id": "test_the_pull_job_decides_a_card_as_the_owner_or_as_the_managers_app_user",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The pull job decides a card tap as the bot jobs' app account for the Owner and as the Manager's app user for the Manager, and saves a notice once per tap."
+    },
+    {
+      "test_id": "test_done_or_cannot_do_under_a_staff_task_goes_to_the_database",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "Done or Cannot do under a staff task (tk:) goes to the database like a Housekeeping tap; not in a group."
+    },
+    {
+      "test_id": "test_the_reply_to_why_is_the_cannot_do_note_and_other_replies_read_as_before",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "The reply to Why? is offered to the database as the Cannot do note; other replies are read as before; the note is cut to 1000 characters."
+    },
+    {
+      "test_id": "test_a_card_tap_goes_to_the_card_handler_and_a_failed_one_stays_in_the_relay",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "A card tap goes to the card handler before the item is confirmed; a database failure leaves it in the relay for the next run."
+    },
+    {
+      "test_id": "TEST-FE-2508",
+      "upstream_ids": [
+        "DL-289"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history reads the suggestion cards and the Cannot do notes from the app and shows them as sent by the app."
+    },
+    {
+      "test_id": "test_questions_migration_follows_475_and_is_forward_only",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270922_476 follows 475, is the single head and cannot be undone; the app login may read the 5 new tables but not write them; the inner helpers are not callable."
+    },
+    {
+      "test_id": "test_the_review_asks_who_knows_in_office_hours_at_most_three_a_day_and_once",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "The review asks the cleaner of a past cleaning and the Technician of an old repair in the Staff bot in Khmer with Yes, No and Write an answer; only in office hours, at most 3 to one employee a day, never the same line to the same person twice."
+    },
+    {
+      "test_id": "test_yes_no_or_written_answers_count_once_and_show_in_the_review_facts",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "Yes, No or the typed answer counts once (another person's tap is not theirs); the answer, or no answer after 2 office hours, shows on its line in the review facts with the QUESTIONS counts."
+    },
+    {
+      "test_id": "test_a_hand_over_goes_to_the_front_desk_on_duty_and_is_answered_once",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "A Tenant helper or Front desk AI hand-over goes in office hours to the Front desk on duty with Reply; the answer comes back with Send and Change; Send answers through Contact office once, names the employee, and the others' messages are edited to Answered by."
+    },
+    {
+      "test_id": "test_after_two_office_hours_the_manager_answers_from_the_ai_manager_bot",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "With no answer after 2 office hours the hand-over goes to the Manager in the AI Manager bot with Reply; the Manager's answer is shown back with Send and Change and answers Contact office once."
+    },
+    {
+      "test_id": "test_no_hand_over_to_a_manager_who_may_not_answer_contact_office",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-021"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_questions_migration.py",
+      "status": "implemented",
+      "notes": "A Manager without the Contact office right gets no hand-over and cannot answer one."
+    },
+    {
+      "test_id": "test_a_hand_over_tap_or_answer_comes_only_from_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "Reply, Send and Change taps and the answer in the reply box are taken only from the Manager's account in the Manager's own chat, as a reply to the bot."
+    },
+    {
+      "test_id": "test_a_hand_over_tap_and_answer_go_to_the_database_as_the_manager",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "A hand-over tap or answer goes to the database as the Manager's app user; an answer that is not to Write your answer is NOT_A_REPLY."
+    },
+    {
+      "test_id": "test_hand_over_messages_carry_reply_the_reply_box_or_send_and_change",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "In the Manager's chat a hand-over carries Reply, Write your answer opens the reply box and the Manager's answer carries Send and Change, in the Manager's language; none goes to an earlier Manager account."
+    },
+    {
+      "test_id": "test_the_pull_job_takes_hand_over_taps_and_only_answers_to_write_your_answer",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_cards.py",
+      "status": "implemented",
+      "notes": "The pull job always takes a hand-over tap; an answer is taken only when it answers Write your answer, otherwise it stays a question to the AI Manager; the reply box goes as Telegram's own markup."
+    },
+    {
+      "test_id": "test_an_employees_answer_shows_on_its_line_in_both_languages",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "An employee's Yes, No, typed answer (cut to 120 characters), no answer or waiting shows on its needs-attention line in English and Khmer; the QUESTIONS team line comes only when someone was asked."
+    },
+    {
+      "test_id": "test_the_questions_join_the_review_facts_by_line_key",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "The questions join the review facts by line key with only the answer's own words, never the employee's Telegram account."
+    },
+    {
+      "test_id": "test_after_the_review_the_ai_manager_asks_the_employees_and_a_failure_is_logged",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_review.py",
+      "status": "implemented",
+      "notes": "After the review facts are read the AI Manager asks the employees; a failure only logs and the report still comes; with no facts nobody is asked."
+    },
+    {
+      "test_id": "test_question_and_hand_over_buttons_go_to_the_database",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "Staff bot aq: and fd: taps go to the database and their answers are shown to the employee."
+    },
+    {
+      "test_id": "test_a_reply_box_answer_goes_to_the_question_or_the_hand_over_after_the_task_note",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "A reply-box answer is offered first as a Cannot do note, then to a question or a hand-over; anything else gets the menu."
+    },
+    {
+      "test_id": "test_the_others_hand_over_messages_say_who_answered",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_staff_bot.py",
+      "status": "implemented",
+      "notes": "The other Front desk employees' hand-over messages are edited to Answered by and the edit is recorded once."
+    },
+    {
+      "test_id": "test_the_ai_managers_staff_bot_buttons_come_every_run_while_it_is_on",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "The Staff bot question and hand-over buttons are collected every run while the AI Manager is on."
+    },
+    {
+      "test_id": "test_hand_overs_go_out_and_the_answered_ones_are_edited_each_run",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "Each run the new hand-overs go out and the answered ones are edited; a failure only logs."
+    },
+    {
+      "test_id": "TEST-FE-2509",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history shows a hand-over to the Manager as sent by the app, in Khmer too."
+    },
+    {
+      "test_id": "test_faq_migration_follows_476_and_is_forward_only",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20270924_477 follows 476, is the single head and cannot be undone; the app login may read the 4 new tables but not write them; the FAQ text check and the FAQ card's words are not callable."
+    },
+    {
+      "test_id": "test_office_replies_are_the_newest_five_telegram_answers_of_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The AI staff's memory: the newest 5 office replies sent in Telegram to that person of that bot in the last 7 days, oldest first; a phone call's note, another bot and another person are left out; a wrong bot or no Telegram right is refused; the Tenant helper reads its last 5 answers."
+    },
+    {
+      "test_id": "test_the_faq_text_check_refuses_a_phone_an_amount_a_unit_or_a_name",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "An FAQ text with a phone number (also with spaces, dashes or Khmer digits, or +855), an amount ($, USD, riel, dollars in Khmer), a Unit number or a person's name is refused; dates, times and common words such as guest are kept."
+    },
+    {
+      "test_id": "test_candidates_are_new_telegram_answers_and_each_suggestion_is_checked",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The review gets the office replies sent in Telegram and not yet suggested; a suggestion from a phone answer or an unknown reply is skipped, one with a phone number refused, one per reply, numbered per Property, closing the next day; at most 3, each in its limits, with the AI office right."
+    },
+    {
+      "test_id": "test_add_to_faq_makes_an_approved_entry_and_the_first_tap_wins",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "The Manager's Add to FAQ makes an approved FAQ entry the Tenant bot shows at once (owner answer B), audited; the first tap wins; a decided card is not sent; No adds nothing; the FAQ right is needed."
+    },
+    {
+      "test_id": "test_a_suggestion_nobody_taps_closes_and_a_full_faq_is_refused",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_manager_faq_migration.py",
+      "status": "implemented",
+      "notes": "A suggestion nobody tapped closes as Not decided; only a sent card is edited, once; a tap after it closed is recorded as Not decided; with 999 FAQ questions Add to FAQ is refused."
+    },
+    {
+      "test_id": "test_an_faq_text_keeps_no_phone_number_and_no_amount",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The app keeps an FAQ text only with no phone number and no amount (also in Khmer digits and words) and within its letters."
+    },
+    {
+      "test_id": "test_the_app_keeps_only_faq_suggestions_from_the_office_replies_it_gave",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Only FAQ suggestions from an office reply the app gave, once each, with a known bot choice and the 4 texts in their limits are kept, at most 3; the rest are counted as dropped."
+    },
+    {
+      "test_id": "test_the_review_shows_the_office_replies_to_the_ai_and_asks_for_faq",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The review's one AI call gets the office replies as data and must answer with an faq list; the rules say at most 3, only from the office replies."
+    },
+    {
+      "test_id": "test_faq_cards_follow_the_review_for_those_with_the_faq_right",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "After the review the FAQ suggestions are saved and a card goes to the Owner and to a Manager with the FAQ right, in each one's language; a refused text is logged."
+    },
+    {
+      "test_id": "test_the_review_still_comes_when_the_faq_parts_fail",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "When the office replies cannot be read or the suggestions cannot be saved, the review still comes; without the FAQ part nothing is read."
+    },
+    {
+      "test_id": "test_up_to_three_faq_cards_per_chat_and_a_missing_one_is_skipped",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "At most 3 FAQ cards per chat; a suggestion that is gone makes no card."
+    },
+    {
+      "test_id": "test_an_faq_card_is_sent_with_add_to_faq_and_no_only_to_its_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "An FAQ suggestion card is sent with Add to FAQ and No, in the reader's language, only to the account it was made for."
+    },
+    {
+      "test_id": "test_an_faq_tap_comes_only_from_the_owners_or_the_managers_own_chat",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Add to FAQ and No are taken only from the Owner's or the Manager's account in their own chat."
+    },
+    {
+      "test_id": "test_the_faq_card_words_and_who_decided_in_both_languages",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The FAQ card shows the question and the answer in the reader's language first, then the other language and which bots show it; the final line says who decided and when, in English and Khmer."
+    },
+    {
+      "test_id": "test_add_to_faq_edits_both_chats_cards_and_a_later_tap_hears_who_decided",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "Add to FAQ edits both chats' cards to their final words; a later tap hears who decided first."
+    },
+    {
+      "test_id": "test_an_faq_tap_without_the_right_or_with_a_full_faq_gets_a_notice",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "A tap without the FAQ right or when the FAQ is full gets a notice; other failures are tried again."
+    },
+    {
+      "test_id": "test_faq_cards_nobody_tapped_close_and_unsent_ones_are_just_marked",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "FAQ cards nobody tapped are edited to Not decided; unsent ones are only marked; a failed edit is tried again."
+    },
+    {
+      "test_id": "test_the_pull_job_decides_an_faq_card_as_the_owner_or_as_the_managers_app_user",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_faq.py",
+      "status": "implemented",
+      "notes": "The pull job decides an FAQ tap as the Manager's app user or as the bot jobs' account, edits both cards, saves a notice once, and drops a Manager tap when no Manager is set."
+    },
+    {
+      "test_id": "test_the_ai_reads_what_the_office_told_this_tenant_in_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_helper_answer.py",
+      "status": "implemented",
+      "notes": "The Tenant helper reads the office replies of the last 7 days as data before the tenant's words, at most the newest 5, and keeps its own answers for 7 days."
+    },
+    {
+      "test_id": "test_the_ai_reads_what_the_office_told_this_customer_in_the_last_seven_days",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_front_desk_ai_answer.py",
+      "status": "implemented",
+      "notes": "The Front desk AI reads the office replies of the last 7 days as data before the customer's words."
+    },
+    {
+      "test_id": "test_tenant_helper_recent_gives_the_last_five_answers_oldest_first",
+      "upstream_ids": [
+        "DL-290",
+        "DB-AI-022"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_answer_migration.py",
+      "status": "implemented",
+      "notes": "The Tenant helper's own memory gives the last 5 questions with their answers, oldest first (was 3)."
+    },
+    {
+      "test_id": "TEST-FE-2510",
+      "upstream_ids": [
+        "DL-290"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history shows an FAQ suggestion card as sent by the app."
+    },
+    {
+      "test_id": "TEST-FE-2511",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Each AI staff card shows its work of the day; the cost and the limit show only when the reader may open that AI staff's history."
+    },
+    {
+      "test_id": "TEST-FE-2512",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The suggestions list shows what happened, who decided and when, and links to the Unit and the Problem report."
+    },
+    {
+      "test_id": "TEST-FE-2513",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Give task and Not now on today's suggestion call the decision address and read the page again."
+    },
+    {
+      "test_id": "TEST-FE-2514",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Change picks another employee and due day from the free people, then gives the task."
+    },
+    {
+      "test_id": "TEST-FE-2515",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The tasks list shows each task's status, note, due day, who gave it, and AI suggested or by hand."
+    },
+    {
+      "test_id": "TEST-FE-2516",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "New task offers the employees free on the due day, the open Problem reports and the Units, and sends the title and details as written."
+    },
+    {
+      "test_id": "TEST-FE-2517",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "New task marks an employee who is not free, reloads the people, and keeps one request id for a retry."
+    },
+    {
+      "test_id": "TEST-FE-2518",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The questions to staff show their answers or no answer; the hand-overs show who replied."
+    },
+    {
+      "test_id": "TEST-FE-2519",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Add to FAQ and No on an FAQ suggestion; no FAQ part without the FAQ right."
+    },
+    {
+      "test_id": "TEST-FE-2520",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Previous day and Next day move the page; a past day has no buttons."
+    },
+    {
+      "test_id": "TEST-FE-2521",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "A reader without the right is told who may open the page; a failure offers Try again; the page reads in Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2522",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads and decides at the AI office addresses with the CSRF token and keeps the refusal code."
+    },
+    {
+      "test_id": "TEST-FE-2523",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The page is for the AI office right only and is the first item under AI staff with the robot icon."
+    },
+    {
+      "test_id": "TEST-FE-2524",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager card shows the saved review lines and saves the changed ones with the version and a reason."
+    },
+    {
+      "test_id": "TEST-FE-2525",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "Every review number outside its range is marked and a reason is needed; a stale version shows the newest card."
+    },
+    {
+      "test_id": "TEST-FE-2526",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The review lines go to their own address with If-Match and the token; a card without them shows the agreed numbers."
+    },
+    {
+      "test_id": "test_ai_office_migration_follows_477_and_is_forward_only",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "Migration 478 follows 477, adds the task details and request id, and grants only the three app functions."
+    },
+    {
+      "test_id": "test_new_task_goes_to_the_staff_bot_as_written_and_one_tap_gives_one_task",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "New task goes to the Staff bot in Khmer as written with Done and Cannot do; the same request gives the same task."
+    },
+    {
+      "test_id": "test_new_task_refuses_staff_a_busy_employee_a_far_day_and_a_bad_form",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "New task refuses a person without Give tasks, a busy employee, a far due day and a bad form."
+    },
+    {
+      "test_id": "test_task_choices_are_free_linked_employees_units_and_open_repairs",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "The task choices are the free linked employees, the home Units and the open Problem reports."
+    },
+    {
+      "test_id": "test_the_day_page_shows_the_work_by_the_readers_rights",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "The AI office day shows the AI staff work, suggestions, tasks, questions and FAQ by the reader's rights."
+    },
+    {
+      "test_id": "test_the_page_needs_ai_office_and_shows_only_the_readers_areas",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The AI office page needs the AI office right and passes only the reader's areas."
+    },
+    {
+      "test_id": "test_new_task_needs_give_tasks_a_browser_and_a_good_form",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "New task needs Give tasks, the browser check and a good form; a busy employee is AI_OFFICE_NOT_FREE."
+    },
+    {
+      "test_id": "test_task_choices_need_give_tasks_and_pass_the_day_and_areas",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The task choices need Give tasks and pass the due day and the areas."
+    },
+    {
+      "test_id": "test_suggestion_and_faq_decisions_need_their_rights_and_a_good_choice",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "Suggestion and FAQ decisions from the page need their rights and a good choice."
+    },
+    {
+      "test_id": "test_the_ai_office_without_a_database_answers_503",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The AI office answers 503 without a database."
+    },
+    {
+      "test_id": "test_the_owner_sets_the_day_review_lines_with_the_version_and_a_reason",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Only the Owner sets the day review lines, with the browser check, the version and a reason, within the ranges."
     }
   ]
 }

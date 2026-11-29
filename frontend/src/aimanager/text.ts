@@ -96,6 +96,145 @@ const TEXT = {
   k_BLOCKED: ["Blocked", "បានបិទ"],
   k_LIMIT: ["Cost limit", "កម្រិតថ្លៃ"],
   k_NOTICE: ["Notice", "សេចក្ដីជូនដំណឹង"],
+  k_HELLO: ["Hello to the Manager", "សារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង"],
+  k_DAY_REVIEW: ["Day review", "ការពិនិត្យការងារប្រចាំថ្ងៃ"],
+  k_SUGGESTION: ["Suggestion card", "កាតការណែនាំ"],
+  k_TASK_NOTE: ["Task note: cannot do", "កំណត់ចំណាំការងារ៖ មិនអាចធ្វើបាន"],
+  k_HANDOVER: ["Hand-over to the Manager", "ការបញ្ជូនទៅអ្នកគ្រប់គ្រង"],
+  k_FAQ_SUGGESTION: ["FAQ suggestion", "សំណើ FAQ"],
+  ah_manager_chat: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
+  // DL-288: the Manager in the AI Manager bot.
+  am_title: ["Manager's Telegram", "Telegram របស់អ្នកគ្រប់គ្រង"],
+  am_sub: [
+    "The Manager can ask the AI Manager bot too. The bot answers only what the Manager may see in the app.",
+    "អ្នកគ្រប់គ្រងក៏អាចសួរបូតអ្នកគ្រប់គ្រង AI បានដែរ។ បូតឆ្លើយតែអ្វីដែលអ្នកគ្រប់គ្រងអាចមើលក្នុងកម្មវិធីប៉ុណ្ណោះ។",
+  ],
+  am_now: ["Now: {0}, Telegram {1}.", "ឥឡូវ៖ {0}, Telegram {1}។"],
+  am_now_none: [
+    "Now: no Manager uses the bot.",
+    "ឥឡូវ៖ គ្មានអ្នកគ្រប់គ្រងប្រើបូតទេ។",
+  ],
+  am_language: ["Language picked: {0}.", "ភាសាដែលបានជ្រើស៖ {0}។"],
+  am_language_none: [
+    "Language: not picked yet. The Manager taps it under the bot's hello message.",
+    "ភាសា៖ មិនទាន់ជ្រើសទេ។ អ្នកគ្រប់គ្រងចុចជ្រើសនៅក្រោមសារស្វាគមន៍របស់បូត។",
+  ],
+  am_lang_km: ["Khmer", "ខ្មែរ"],
+  am_lang_en: ["English", "អង់គ្លេស"],
+  am_user: ["Manager's app account", "គណនីកម្មវិធីរបស់អ្នកគ្រប់គ្រង"],
+  am_user_none: ["No Manager", "គ្មានអ្នកគ្រប់គ្រង"],
+  am_no_choices: [
+    "No app account can be the Manager yet. First give a person the Manager role in Users and access.",
+    "មិនទាន់មានគណនីកម្មវិធីណាអាចជាអ្នកគ្រប់គ្រងទេ។ សូមផ្ដល់តួនាទីអ្នកគ្រប់គ្រងក្នុង អ្នកប្រើ និងសិទ្ធិ ជាមុនសិន។",
+  ],
+  am_account: [
+    "Manager's Telegram account number",
+    "លេខគណនី Telegram របស់អ្នកគ្រប់គ្រង",
+  ],
+  am_account_help: [
+    "The Manager sends /start to the AI Manager bot and tells you the number it shows.",
+    "អ្នកគ្រប់គ្រងផ្ញើ /start ទៅបូតអ្នកគ្រប់គ្រង AI ហើយប្រាប់អ្នកពីលេខដែលវាបង្ហាញ។",
+  ],
+  am_need_both: [
+    "Pick the Manager's app account and type the Telegram number, or clear both.",
+    "សូមជ្រើសគណនីកម្មវិធី និងវាយលេខ Telegram ឬលុបទាំងពីរ។",
+  ],
+  am_bad_account: [
+    "Type the number the bot showed: digits only.",
+    "សូមវាយលេខដែលបូតបានបង្ហាញ៖ តែលេខប៉ុណ្ណោះ។",
+  ],
+  am_owner_account: [
+    "This is the Owner's Telegram number. Type the Manager's own number.",
+    "នេះជាលេខ Telegram របស់ម្ចាស់។ សូមវាយលេខផ្ទាល់ខ្លួនរបស់អ្នកគ្រប់គ្រង។",
+  ],
+  am_invalid: [
+    "The app did not accept this Manager. The account must hold the Manager role, and the number must not be the Owner's.",
+    "កម្មវិធីមិនទទួលយកអ្នកគ្រប់គ្រងនេះទេ។ គណនីត្រូវមានតួនាទីអ្នកគ្រប់គ្រង ហើយលេខមិនត្រូវជារបស់ម្ចាស់ទេ។",
+  ],
+  am_off_note: [
+    "The AI Manager is off, so the Manager gets nothing until you turn it on.",
+    "អ្នកគ្រប់គ្រង AI បានបិទ ដូច្នេះអ្នកគ្រប់គ្រងមិនទទួលអ្វីទេ រហូតដល់អ្នកបើកវា។",
+  ],
+  am_reason: [
+    "Reason for the Manager change",
+    "មូលហេតុនៃការផ្លាស់ប្ដូរអ្នកគ្រប់គ្រង",
+  ],
+  am_save: ["Save Manager", "រក្សាទុកអ្នកគ្រប់គ្រង"],
+  am_saved: [
+    "Saved. The bot says hello to the Manager within a minute.",
+    "បានរក្សាទុក។ បូតនឹងផ្ញើសារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង ក្នុងរយៈពេលមួយនាទី។",
+  ],
+  am_saved_none: [
+    "Saved. No Manager uses the bot now.",
+    "បានរក្សាទុក។ ឥឡូវគ្មានអ្នកគ្រប់គ្រងប្រើបូតទេ។",
+  ],
+  // DL-291: the "Day review and needs attention" lines.
+  rv_title: [
+    "Day review and needs attention",
+    "ការពិនិត្យប្រចាំថ្ងៃ និងអ្វីដែលត្រូវយកចិត្តទុកដាក់",
+  ],
+  rv_sub: [
+    "When the AI Manager sends the day review, and when something counts as needing attention. Each number can be changed.",
+    "ពេលអ្នកគ្រប់គ្រង AI ផ្ញើការពិនិត្យប្រចាំថ្ងៃ និងពេលណាអ្វីមួយត្រូវយកចិត្តទុកដាក់។ លេខនីមួយៗអាចផ្លាស់ប្ដូរបាន។",
+  ],
+  rv_time: [
+    "Day review time (every day)",
+    "ម៉ោងពិនិត្យប្រចាំថ្ងៃ (រៀងរាល់ថ្ងៃ)",
+  ],
+  rv_time_help: [
+    "What is still open today, and up to 5 suggestions.",
+    "អ្វីដែលនៅបើកថ្ងៃនេះ និងការណែនាំរហូតដល់ 5។",
+  ],
+  rv_numbers: [
+    "Needs attention when (you can change each number)",
+    "ត្រូវយកចិត្តទុកដាក់ពេល (អ្នកអាចផ្លាស់ប្ដូរលេខនីមួយៗ)",
+  ],
+  rv_urgent_repair_minutes: [
+    "Urgent repair with nobody on it (minutes)",
+    "ការជួសជុលបន្ទាន់ដែលគ្មាននរណាធ្វើ (នាទី)",
+  ],
+  rv_repair_urgent_days: [
+    "Urgent repair open (days)",
+    "ការជួសជុលបន្ទាន់នៅបើក (ថ្ងៃ)",
+  ],
+  rv_repair_normal_days: [
+    "Normal repair open (days)",
+    "ការជួសជុលធម្មតានៅបើក (ថ្ងៃ)",
+  ],
+  rv_repeat_problem_count: [
+    "Same problem in one Unit (times)",
+    "បញ្ហាដដែលក្នុងបន្ទប់មួយ (ដង)",
+  ],
+  rv_repeat_problem_days: [
+    "… within this many days",
+    "… ក្នុងរយៈពេលប៉ុន្មានថ្ងៃនេះ",
+  ],
+  rv_meter_late_days: ["Meter reading late (days)", "ការអានកុងទ័រយឺត (ថ្ងៃ)"],
+  rv_late_count_per_week: [
+    "Late arrivals in one week",
+    "ការមកយឺតក្នុងមួយសប្ដាហ៍",
+  ],
+  rv_expense_wait_days: [
+    "Expense request waiting (days)",
+    "សំណើចំណាយកំពុងរង់ចាំ (ថ្ងៃ)",
+  ],
+  rv_fixed: [
+    "These stay as agreed: staff checklist done by 18:00, up to 5 suggestions per review, up to 3 questions per employee a day.",
+    "ទាំងនេះនៅដដែលដូចបានព្រមព្រៀង៖ បញ្ជីការងារបុគ្គលិករួចមុនម៉ោង 18:00 ការណែនាំរហូតដល់ 5 ក្នុងមួយការពិនិត្យ សំណួររហូតដល់ 3 ក្នុងមួយបុគ្គលិកក្នុងមួយថ្ងៃ។",
+  ],
+  rv_range: [
+    "Type a whole number from {0} to {1}.",
+    "សូមវាយលេខគត់ពី {0} ដល់ {1}។",
+  ],
+  rv_reason: [
+    "Reason for the review lines change",
+    "មូលហេតុនៃការផ្លាស់ប្ដូរបន្ទាត់ពិនិត្យ",
+  ],
+  rv_save: ["Save review lines", "រក្សាទុកបន្ទាត់ពិនិត្យ"],
+  rv_saved: [
+    "Saved. The next review uses the new values.",
+    "បានរក្សាទុក។ ការពិនិត្យបន្ទាប់ប្រើតម្លៃថ្មី។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AiTextKey = keyof typeof TEXT;

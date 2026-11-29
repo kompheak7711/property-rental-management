@@ -22,6 +22,8 @@ LONG_FIELDS: Final = {
     "note": 500,
     "notice": 1500,
     "reply": 3000,
+    "words": 1000,  # a tenant's or customer's own words in a hand-over (DL-290)
+    "details": 1000,  # the details of a task given on the AI office page (DL-291)
 }
 # A keyboard whose buttons the bot builds (FAQ questions, Unit Types, days, months): at most
 # this many, each this long.
@@ -1299,6 +1301,108 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": "⚠️ បានកត់ត្រា៖ បន្ទប់ {unit} មានបញ្ហា។ ផ្នែកទទួលភ្ញៀវនឹងមកមើល។ អរគុណ!",
         "en": "⚠️ បានកត់ត្រា៖ បន្ទប់ {unit} មានបញ្ហា។ ផ្នែកទទួលភ្ញៀវនឹងមកមើល។ អរគុណ!",
     },
+    # AI Manager upgrade step 3 (DL-289): a task given from the AI Manager's suggestion card, with
+    # Done and Cannot do; Cannot do asks "Why?" with Telegram's reply box. Staff read Khmer only;
+    # the Khmer waits for the native-speaker check.
+    "staff.work_new": {
+        "km": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+        "en": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+    },
+    # AI Manager upgrade step 6 (DL-291): a task given by hand on the AI office page (New task),
+    # with the details as the Owner or the Manager wrote them. The Khmer waits for the
+    # native-speaker check.
+    "staff.work_new_details": {
+        "km": "📋 ការងារថ្មី {number}\n{title}\n{details}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+        "en": "📋 ការងារថ្មី {number}\n{title}\n{details}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+    },
+    "staff.work_reminder": {
+        "km": "⏰ រំលឹក៖ ការងារ {number} ដល់ថ្ងៃកំណត់ថ្ងៃនេះ។\n{title}",
+        "en": "⏰ រំលឹក៖ ការងារ {number} ដល់ថ្ងៃកំណត់ថ្ងៃនេះ។\n{title}",
+    },
+    "staff.work_done": {
+        "km": "✅ បានកត់ត្រា៖ ការងារ {number} រួចរាល់។ អរគុណ!",
+        "en": "✅ បានកត់ត្រា៖ ការងារ {number} រួចរាល់។ អរគុណ!",
+    },
+    "staff.work_why": {
+        "km": "ការងារ {number}៖ ហេតុអ្វីមិនអាចធ្វើបាន? សូមសរសេរខ្លីៗ ជាការឆ្លើយតបនៅទីនេះ។",
+        "en": "ការងារ {number}៖ ហេតុអ្វីមិនអាចធ្វើបាន? សូមសរសេរខ្លីៗ ជាការឆ្លើយតបនៅទីនេះ។",
+    },
+    "staff.work_noted": {
+        "km": "✅ បានកត់ត្រា៖ ការងារ {number} មិនអាចធ្វើបាន។ យើងបានប្រាប់អ្នកដែលផ្ដល់ការងារ។",
+        "en": "✅ បានកត់ត្រា៖ ការងារ {number} មិនអាចធ្វើបាន។ យើងបានប្រាប់អ្នកដែលផ្ដល់ការងារ។",
+    },
+    "staff.work_closed": {
+        "km": "ការងារ {number} នេះបានបញ្ចប់រួចហើយ។",
+        "en": "ការងារ {number} នេះបានបញ្ចប់រួចហើយ។",
+    },
+    "staff.work_not_yours": {
+        "km": "ការងារនេះមិនមែនសម្រាប់អ្នកទេ។ សូមសួរការិយាល័យ។",
+        "en": "ការងារនេះមិនមែនសម្រាប់អ្នកទេ។ សូមសួរការិយាល័យ។",
+    },
+    # AI Manager upgrade step 4 (DL-290): a question to an employee with Yes, No and Write an
+    # answer, and a tenant's or customer's question the AI could not answer, for the Front desk
+    # with Reply, then Send and Change. Staff read Khmer only; the Khmer waits for the
+    # native-speaker check.
+    "staff.ask": {
+        "km": "❓ សំណួរពី AI Manager\n{question}\n\nសូមចុច «បាទ/ចាស» ឬ «ទេ» ឬសរសេរចម្លើយ។",
+        "en": "❓ សំណួរពី AI Manager\n{question}\n\nសូមចុច «បាទ/ចាស» ឬ «ទេ» ឬសរសេរចម្លើយ។",
+    },
+    "staff.ask_thanks": {
+        "km": "✅ អរគុណ! ចម្លើយរបស់អ្នកត្រូវបានរក្សាទុក។",
+        "en": "✅ អរគុណ! ចម្លើយរបស់អ្នកត្រូវបានរក្សាទុក។",
+    },
+    "staff.ask_write": {
+        "km": "✍️ សូមសរសេរចម្លើយរបស់អ្នក ជាការឆ្លើយតបនៅទីនេះ។\n{question}",
+        "en": "✍️ សូមសរសេរចម្លើយរបស់អ្នក ជាការឆ្លើយតបនៅទីនេះ។\n{question}",
+    },
+    "staff.ask_answered": {
+        "km": "សំណួរនេះបានឆ្លើយរួចហើយ។ អរគុណ!",
+        "en": "សំណួរនេះបានឆ្លើយរួចហើយ។ អរគុណ!",
+    },
+    "staff.ask_not_yours": {
+        "km": "សំណួរនេះមិនមែនសម្រាប់អ្នកទេ។",
+        "en": "សំណួរនេះមិនមែនសម្រាប់អ្នកទេ។",
+    },
+    "staff.handover": {
+        "km": "📩 សំណួរដែល AI មិនអាចឆ្លើយ ({source})\nពី៖ {who}\nសង្ខេប AI៖ {summary}\nពាក្យរបស់គាត់៖ «{words}»\n\nចុច «ឆ្លើយ» ដើម្បីសរសេរចម្លើយ។ ចម្លើយរបស់អ្នកនឹងផ្ញើទៅគាត់ ដូចដែលអ្នកសរសេរ ពីការិយាល័យ។",
+        "en": "📩 សំណួរដែល AI មិនអាចឆ្លើយ ({source})\nពី៖ {who}\nសង្ខេប AI៖ {summary}\nពាក្យរបស់គាត់៖ «{words}»\n\nចុច «ឆ្លើយ» ដើម្បីសរសេរចម្លើយ។ ចម្លើយរបស់អ្នកនឹងផ្ញើទៅគាត់ ដូចដែលអ្នកសរសេរ ពីការិយាល័យ។",
+    },
+    "staff.handover_translated": {
+        "km": "📩 សំណួរដែល AI មិនអាចឆ្លើយ ({source})\nពី៖ {who}\nសង្ខេប AI៖ {summary}\nពាក្យរបស់គាត់៖ «{words}»\nបកប្រែ៖ «{translated}»\n\nចុច «ឆ្លើយ» ដើម្បីសរសេរចម្លើយ។ ចម្លើយរបស់អ្នកនឹងផ្ញើទៅគាត់ ដូចដែលអ្នកសរសេរ ពីការិយាល័យ។",
+        "en": "📩 សំណួរដែល AI មិនអាចឆ្លើយ ({source})\nពី៖ {who}\nសង្ខេប AI៖ {summary}\nពាក្យរបស់គាត់៖ «{words}»\nបកប្រែ៖ «{translated}»\n\nចុច «ឆ្លើយ» ដើម្បីសរសេរចម្លើយ។ ចម្លើយរបស់អ្នកនឹងផ្ញើទៅគាត់ ដូចដែលអ្នកសរសេរ ពីការិយាល័យ។",
+    },
+    "staff.handover_write": {
+        "km": "✍️ សូមសរសេរចម្លើយទៅ {who} ជាការឆ្លើយតបនៅទីនេះ (យ៉ាងច្រើន ៦០០ តួអក្សរ)។",
+        "en": "✍️ សូមសរសេរចម្លើយទៅ {who} ជាការឆ្លើយតបនៅទីនេះ (យ៉ាងច្រើន ៦០០ តួអក្សរ)។",
+    },
+    "staff.handover_too_long": {
+        "km": "✍️ ចម្លើយវែងពេក (យ៉ាងច្រើន ៦០០ តួអក្សរ)។ សូមសរសេរម្ដងទៀតឱ្យខ្លីជាងនេះ ជាការឆ្លើយតបនៅទីនេះ។",
+        "en": "✍️ ចម្លើយវែងពេក (យ៉ាងច្រើន ៦០០ តួអក្សរ)។ សូមសរសេរម្ដងទៀតឱ្យខ្លីជាងនេះ ជាការឆ្លើយតបនៅទីនេះ។",
+    },
+    "staff.handover_draft": {
+        "km": "ចម្លើយរបស់អ្នកទៅ {who}៖\n\n{text}\n\nចុច «ផ្ញើ» ដើម្បីផ្ញើ ឬ «កែ» ដើម្បីសរសេរម្ដងទៀត។",
+        "en": "ចម្លើយរបស់អ្នកទៅ {who}៖\n\n{text}\n\nចុច «ផ្ញើ» ដើម្បីផ្ញើ ឬ «កែ» ដើម្បីសរសេរម្ដងទៀត។",
+    },
+    "staff.handover_sent": {
+        "km": "✅ បានផ្ញើចម្លើយទៅ {who} ហើយ។ អរគុណ!",
+        "en": "✅ បានផ្ញើចម្លើយទៅ {who} ហើយ។ អរគុណ!",
+    },
+    "staff.handover_answered": {
+        "km": "សំណួរនេះបានឆ្លើយរួចហើយដោយ {name} ម៉ោង {time}។",
+        "en": "សំណួរនេះបានឆ្លើយរួចហើយដោយ {name} ម៉ោង {time}។",
+    },
+    "staff.handover_old": {
+        "km": "នេះជាចម្លើយចាស់។ សូមចុច «ផ្ញើ» នៅក្រោមចម្លើយថ្មីបំផុតរបស់អ្នក។",
+        "en": "នេះជាចម្លើយចាស់។ សូមចុច «ផ្ញើ» នៅក្រោមចម្លើយថ្មីបំផុតរបស់អ្នក។",
+    },
+    "staff.handover_not_yours": {
+        "km": "សំណួរនេះមិនមែនសម្រាប់អ្នកទេ។",
+        "en": "សំណួរនេះមិនមែនសម្រាប់អ្នកទេ។",
+    },
+    "staff.handover_not_sent": {
+        "km": "មិនអាចផ្ញើពីទីនេះបានទេ។ សូមប្រាប់ការិយាល័យ។",
+        "en": "មិនអាចផ្ញើពីទីនេះបានទេ។ សូមប្រាប់ការិយាល័យ។",
+    },
     # Report states as the tenant sees them (the app's words, Building > Problem reports).
     "status.RECEIVED": {"km": "បានទទួល", "en": "Received"},
     "status.PLANNED": {"km": "បានរៀបចំការមកពិនិត្យ", "en": "Visit planned"},
@@ -1604,6 +1708,8 @@ APP_KEYBOARDS: Final[dict[str, tuple[str, list[list[tuple[str, str]]]]]] = {
     "staff.open": ("staff", [[("button.reports", "home")]]),
 }
 REMOVE_KEYBOARD: Final = "remove"
+# DL-289: Telegram's reply box, so the answer names the message it answers ("Why?").
+FORCE_REPLY_KEYBOARD: Final = "force_reply"
 # Tenant helper step 5 (DL-272): buttons made from the message's details.
 HELPER_PAY_KEYBOARD: Final = "tenant.helper_pay"
 HELPER_DRAFT_KEYBOARD: Final = "tenant.helper_draft"
@@ -1650,6 +1756,8 @@ def keyboard_markup(
         return None
     if code == REMOVE_KEYBOARD:
         return {"remove_keyboard": True}
+    if code == FORCE_REPLY_KEYBOARD:
+        return {"force_reply": True}
     if code in CHOICE_KEYBOARDS:
         field, fixed_rows = CHOICE_KEYBOARDS[code]
         choices = (details or {}).get(field)

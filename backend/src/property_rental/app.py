@@ -55,6 +55,12 @@ from property_rental.ai_manager_api import (
     UnavailableAiManagerFlow,
     create_ai_manager_router,
 )
+from property_rental.ai_office_api import (
+    AiOfficeFlow,
+    PostgresAiOfficeFlow,
+    UnavailableAiOfficeFlow,
+    create_ai_office_router,
+)
 from property_rental.allocation_receipt_api import (
     AllocationReceiptFlow,
     PostgresAllocationReceiptFlow,
@@ -711,6 +717,7 @@ def create_app(
     unit_inventory_flow: UnitInventoryFlow | None = None,
     building_flow: BuildingFlow | None = None,
     ai_manager_flow: AiManagerFlow | None = None,
+    ai_office_flow: AiOfficeFlow | None = None,
     tenant_helper_flow: TenantHelperFlow | None = None,
     front_desk_flow: FrontDeskFlow | None = None,
     bill_flow: BillFlow | None = None,
@@ -1729,6 +1736,19 @@ def create_app(
                 PostgresAiManagerFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableAiManagerFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    # AI Manager upgrade step 6 (DL-291): the AI office page and New task.
+    include_signed_in(
+        create_ai_office_router(
+            actor_resolver,
+            ai_office_flow
+            or (
+                PostgresAiOfficeFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableAiOfficeFlow()
             ),
             resolved_settings,
         )

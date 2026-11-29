@@ -26,6 +26,7 @@ export type PageId =
   | "moveout"
   | "reports"
   | "history"
+  | "aioffice"
   | "aihistory"
   | "helperhistory"
   | "deskhistory"
@@ -226,6 +227,9 @@ export const MENU: readonly MenuGroup[] = [
     // Owner 28/11/2026: AI staff get their own robot icon; the paper plane stays Telegram's.
     label: ["AI staff", "បុគ្គលិក AI"],
     items: [
+      // AI Manager upgrade step 6 (DL-291, mock-up phase 4): the AI office, the first item,
+      // for the Owner and the Manager.
+      { page: "aioffice", icon: "bot" },
       // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
       {
         page: "aihistory",
@@ -311,6 +315,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   moveout: ["Move-outs", "ការចាកចេញ"],
   reports: ["Reports", "របាយការណ៍"],
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
+  // new (AI Manager upgrade step 6, DL-291); Khmer needs the native check.
+  aioffice: ["AI office", "ការិយាល័យ AI"],
   // new (AI Manager step 3, DL-263)
   aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
   // new (Tenant helper step 6, DL-274)
@@ -397,6 +403,8 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   // Unit occupancy also needs leases.read).
   reports: ["reports.read", "utility.read", "leases.read", "audit.view"],
   history: ["audit.view"],
+  // AI Manager upgrade step 6 (DL-291): the right "AI office", Owner and Manager.
+  aioffice: ["ai_office.view"],
   // AI Manager step 3 (DL-263): the Owner only.
   aihistory: ["ai_manager.manage"],
   // Tenant helper step 6 (DL-274): the Owner and the Manager.

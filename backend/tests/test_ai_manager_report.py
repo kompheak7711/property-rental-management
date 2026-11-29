@@ -112,6 +112,7 @@ class FakeWarnings:
         self.notes: list[dict[str, Any]] = []
         self.notes_down = False
         self.notes_read = 0
+        self.not_taken: list[dict[str, Any]] = []
 
     def big_payments(
         self, actor_id: UUID, property_id: UUID, since: date, min_cents: int
@@ -128,6 +129,14 @@ class FakeWarnings:
         if self.fail:
             raise psycopg.OperationalError("down")
         return self.problems
+
+    def urgent_not_taken(
+        self, actor_id: UUID, property_id: UUID, made_before: datetime, since: datetime
+    ) -> list[dict[str, Any]]:
+        self.asked.append(f"not taken before {made_before:%H:%M}")
+        if self.fail:
+            raise psycopg.OperationalError("down")
+        return [row for row in self.not_taken if since <= row["created_at"] <= made_before]
 
     def tenant_helper_cost(self, property_id: UUID) -> tuple[dict[str, Any], int]:
         return dict(self.helper), self.helper_cost

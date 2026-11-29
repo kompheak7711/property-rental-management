@@ -139,6 +139,14 @@ class TelegramStore(Protocol):
         self, inbound_id: str, user: int, chat: int, data: str
     ) -> dict[str, Any]: ...
 
+    def staff_work_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]: ...
+
+    def staff_work_note(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]: ...
+
     def staff_check(self, user: int, scan: dict[str, Any], at: str) -> dict[str, Any]: ...
 
     def staff_card(self, user: int, scan: dict[str, Any], at: str) -> dict[str, Any]: ...
@@ -178,6 +186,28 @@ class TelegramStore(Protocol):
     ) -> dict[str, Any]: ...
 
     def staff_daily_summary(self) -> int: ...
+
+    def staff_task_reminders(self) -> int: ...
+
+    def staff_question_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]: ...
+
+    def staff_handover_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]: ...
+
+    def staff_reply(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]: ...
+
+    def ai_manager_on(self) -> bool: ...
+
+    def front_desk_handovers_send(self) -> int: ...
+
+    def front_desk_handover_closing(self) -> list[dict[str, Any]]: ...
+
+    def front_desk_handover_closed(self, send_id: str, outcome: str) -> bool: ...
 
     def staff_unit_check(
         self, inbound_id: str, form: dict[str, Any], media_ids: list[str]
@@ -669,6 +699,35 @@ class PostgresTelegramStore:
             self._actor,
         )
 
+    def staff_work_tap(self, inbound_id: str, user: int, chat: int, data: str) -> dict[str, Any]:
+        """Done or Cannot do under a staff task (DL-289, migration 20270920_475)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_work_tap(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            data,
+            self._staff(),
+            self._actor,
+        )
+
+    def staff_work_note(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]:
+        """The reply to "Why?" under a staff task (DL-289)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_work_note(%s, %s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            reply_to,
+            text,
+            self._staff(),
+            self._actor,
+        )
+
     def staff_join(self, user: int, name: str, phone: str) -> dict[str, Any]:
         return self._staff_dict(
             "SELECT app.telegram_staff_join(%s, %s, %s, %s, NULL, %s, %s)",
@@ -815,6 +874,85 @@ class PostgresTelegramStore:
                 "SELECT app.telegram_staff_daily_summary(%s, %s)", self._property, self._actor
             )
         )
+
+    def staff_task_reminders(self) -> int:
+        """The 09:00 reminder of each staff task still open on its due day (DL-289)."""
+        return int(
+            self._one(
+                "SELECT app.staff_task_reminders(%s, %s, %s)",
+                self._property,
+                self._staff(),
+                self._actor,
+            )
+        )
+
+    def staff_question_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]:
+        """Yes, No or Write an answer under a question (DL-290, migration 20270922_476)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_question_tap(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            data,
+            self._staff(),
+            self._actor,
+        )
+
+    def staff_handover_tap(
+        self, inbound_id: str, user: int, chat: int, data: str
+    ) -> dict[str, Any]:
+        """Reply, Send or Change under a hand-over for the Front desk (DL-290)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_handover_tap(%s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            data,
+            self._staff(),
+            self._actor,
+        )
+
+    def staff_reply(
+        self, inbound_id: str, user: int, chat: int, reply_to: int, text: str
+    ) -> dict[str, Any]:
+        """A reply-box answer: to a question, or to a hand-over (DL-290)."""
+        return self._staff_dict(
+            "SELECT app.telegram_staff_reply(%s, %s, %s, %s, %s, %s, %s, %s)",
+            self._property,
+            inbound_id,
+            user,
+            chat,
+            reply_to,
+            text,
+            self._staff(),
+            self._actor,
+        )
+
+    def ai_manager_on(self) -> bool:
+        """The Owner turned the AI Manager on (DL-264); its Staff bot buttons then go in the
+        10-second lane (DL-290)."""
+        result = self._one("SELECT app.ai_manager_settings(%s)", self._property)
+        return isinstance(result, dict) and result.get("enabled") is True
+
+    def front_desk_handovers_send(self) -> int:
+        """New hand-overs to the Front desk on duty, and late ones to the Manager (DL-290)."""
+        return int(
+            self._one("SELECT app.front_desk_handovers_send(%s, %s)", self._property, self._actor)
+        )
+
+    def front_desk_handover_closing(self) -> list[dict[str, Any]]:
+        """The Front desk's hand-over messages of answered questions, to edit (DL-290)."""
+        found = self._one(
+            "SELECT app.front_desk_handover_closing(%s, %s)", self._property, self._actor
+        )
+        return [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+
+    def front_desk_handover_closed(self, send_id: str, outcome: str) -> bool:
+        return bool(self._one("SELECT app.front_desk_handover_closed(%s, %s)", send_id, outcome))
 
     def staff_unit_check(
         self, inbound_id: str, form: dict[str, Any], media_ids: list[str]

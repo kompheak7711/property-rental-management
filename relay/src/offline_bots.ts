@@ -635,11 +635,33 @@ function summary(
 
 // ---- The Staff bot.
 
+// DL-289: the Staff bot's task buttons. "hk:" is a cleaning job (DL-226), "tk:" a staff task given
+// from an AI Manager suggestion card. DL-290: "aq:" answers an AI Manager question, "fd:" a
+// customer's message handed over to the Front desk. The office records the tap; the relay only
+// stops the button's "loading" sign at once.
+export const STAFF_TAPS = ["hk:", "tk:", "aq:", "fd:"] as const;
+// DL-290: these buttons and the answers typed in a reply box go in the 10-second lane, so the
+// next step ("Write your answer", Send) comes quickly.
+const STAFF_FAST_TAPS = ["aq:", "fd:"] as const;
+
 export async function staffAnswer(
   env: Env,
   texts: StaffTexts,
   update: Json,
+  now: number,
 ): Promise<{ facts: BotFacts; out: Outgoing[] }> {
+  const fast = async (): Promise<{ facts: BotFacts; out: Outgoing[] }> => ({
+    facts: {
+      answered: false,
+      ask: { closed: !(await officeAsksNow(env, now)) },
+    },
+    out: [],
+  });
+  const tap = object(update.callback_query);
+  const data = typeof tap?.data === "string" ? tap.data : "";
+  if (STAFF_FAST_TAPS.some((prefix) => data.startsWith(prefix))) {
+    return fast();
+  }
   const found = privateMessage(update);
   if (!found) {
     return { facts: { answered: false }, out: [] };
@@ -648,6 +670,12 @@ export async function staffAnswer(
   const typed = typeof incoming.text === "string" ? incoming.text.trim() : "";
   if (["ping", "/ping"].includes(typed.toLowerCase())) {
     return { facts: { answered: false }, out: [] };
+  }
+  // DL-289: a reply to a bot message is a "Cannot do" note for a staff task; DL-290: or the
+  // answer to an AI Manager question or to a hand-over. The office reads it and answers; the
+  // relay must not send the hello menu over it.
+  if (repliesToBot(incoming)) {
+    return fast();
   }
   const access = await env.DB.prepare(
     "SELECT data FROM access WHERE bot = 'STAFF' AND user_id = ?",
@@ -670,6 +698,12 @@ export async function staffAnswer(
         out: [{ bot: "STAFF", chatId: user, said }],
       }
     : { facts: { answered: false }, out: [] };
+}
+
+function repliesToBot(incoming: Json): boolean {
+  const replied = object(incoming.reply_to_message);
+  const from = object(replied?.from);
+  return from?.is_bot === true;
 }
 
 // A Staff form (DL-213, DL-219): "received" to the person and, for an urgent

@@ -111,6 +111,8 @@ import {
 } from "./history/historyClient";
 import { type HistoryExportApi, HistoryPage } from "./history/HistoryPage";
 import { AiManagerHistoryPage } from "./aimanager/AiManagerHistoryPage";
+import { AiOfficePage } from "./aioffice/AiOfficePage";
+import { aiOfficeApi } from "./aioffice/aiOfficeClient";
 import { aiManagerApi } from "./aimanager/aiManagerClient";
 import { TenantHelperHistoryPage } from "./tenanthelper/TenantHelperHistoryPage";
 import { tenantHelperApi } from "./tenanthelper/tenantHelperClient";
@@ -2439,6 +2441,20 @@ export function App({
             }
             today={todayInPhnomPenh()}
             units={unitApi ?? defaultUnitApi}
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="aioffice"
+          hidden={!shown("aioffice")}
+        >
+          <AiOfficePage
+            active={shown("aioffice")}
+            api={aiOfficeApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
           />
         </div>
         <div
