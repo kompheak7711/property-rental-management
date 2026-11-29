@@ -45,6 +45,7 @@ from property_rental import (
     ai_manager_report,
     front_desk_ai_answer,
     payway,
+    telegram_send_job,
     tenant_helper_answer,
 )
 from property_rental.ai_manager_tools import PostgresAiManagerTools
@@ -543,27 +544,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         client = RelayClient(bots.relay_host, read_pull_key(bots.relay_pull_key_file))
         key = load_office_private_key(bots.office_private_key_file)
-        # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
-        if "MANAGER" in bots.bot_token_files:
-            run_manager(
-                client=client,
-                key=key,
-                store=ai_manager_answer.PostgresAiManagerAnswerStore(
-                    database_url, args.property_id
-                ),
-                status_directory=config.status_directory,
-                answer=manager_answerer(
-                    bots,
-                    database_url,
-                    args.property_id,
-                    args.actor_id,
-                    config.status_directory,
-                ),
-            )
         # The Tenant helper's and the Front desk AI's questions (DL-273, DL-279): on every run
-        # (every 10 seconds) while either is on.
+        # (every 10 seconds) while either is on, first, so their answers go out quickly.
+        asked: PullResult | None = None
         if "TENANT" in bots.bot_token_files or "CUSTOMER" in bots.bot_token_files:
-            run_asks(
+            asked = run_asks(
                 client=client,
                 key=key,
                 store=store,
@@ -585,8 +570,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     config, database_url, args.property_id, args.actor_id, result.aba_tran_ids
                 )
         # The Tenant helper answers the waiting questions (DL-272), on every run.
+        helped: tenant_helper_answer.AnswerResult | None = None
         if "TENANT" in bots.bot_token_files:
-            run_tenant_helper(
+            helped = run_tenant_helper(
                 tenant_helper_answer.PostgresTenantHelperStore(
                     database_url, args.property_id, args.actor_id
                 ),
@@ -595,13 +581,42 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ),
             )
         # The Front desk AI answers the new customers' waiting questions (DL-278), on every run.
+        fronted: front_desk_ai_answer.AnswerResult | None = None
         if "CUSTOMER" in bots.bot_token_files:
-            run_front_desk_ai(
+            fronted = run_front_desk_ai(
                 front_desk_ai_answer.PostgresFrontDeskStore(
                     database_url, args.property_id, args.actor_id, client
                 ),
                 lambda: ai_manager_answer.claude_client(
                     ai_manager_answer.read_api_key(bots.ai_manager_api_key_file)
+                ),
+            )
+        # Their answers (a tapped "Pay with ABA QR" too) go now, not at the send job's next run
+        # (owner 28 Nov 2026: the QR came after more than 20 seconds).
+        if answers_waiting(asked, helped, fronted):
+            telegram_send_job.send_quick(
+                store=store,
+                database_url=database_url,
+                property_id=args.property_id,
+                actor_id=args.actor_id,
+                bots=bots,
+                status_directory=config.status_directory,
+            )
+        # The Owner's AI Manager bot (DL-264): its items on every run (every 10 seconds).
+        if "MANAGER" in bots.bot_token_files:
+            run_manager(
+                client=client,
+                key=key,
+                store=ai_manager_answer.PostgresAiManagerAnswerStore(
+                    database_url, args.property_id
+                ),
+                status_directory=config.status_directory,
+                answer=manager_answerer(
+                    bots,
+                    database_url,
+                    args.property_id,
+                    args.actor_id,
+                    config.status_directory,
                 ),
             )
         # The Accountant AI reads the bills waiting on Expense forms (DL-281), on every run.
@@ -663,12 +678,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         return failed_exit_code(code)
     print(
         f"telegram_pull:received={result.received},saved={result.saved},"
-        f"repeated={result.repeated},refused={result.refused}",
+        f"repeated={result.repeated},refused={result.refused},"
+        f"seconds={(utc_now() - started).total_seconds():.1f}",
         flush=True,
     )
     status.update({"last_outcome": "ok", "last_success_at": format_time(utc_now())})
     _write(config.status_directory, status, store)
     return 0
+
+
+def answers_waiting(
+    asked: PullResult | None,
+    helped: tenant_helper_answer.AnswerResult | None,
+    fronted: front_desk_ai_answer.AnswerResult | None,
+) -> bool:
+    """True when this run gave the Tenant helper or the Front desk AI something to answer: a
+    question or a tap collected (answered at once, like "Pay with ABA QR"), or an AI answer."""
+    return bool(
+        (asked is not None and asked.saved)
+        or (helped is not None and (helped.answered or helped.handed_over or helped.limited))
+        or (
+            fronted is not None
+            and (fronted.answered or fronted.handed_over or fronted.cards or fronted.limited)
+        )
+    )
 
 
 def run_asks(

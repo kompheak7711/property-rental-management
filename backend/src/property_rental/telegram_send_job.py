@@ -5,11 +5,17 @@ for 12 hours show on the health page.
 
 Each bot's key is a secret file under /run/secrets. A key, like the alert bot's, never goes
 into a log or an error: only fixed codes leave this module.
+
+The answers of the Tenant helper and the Front desk AI go at once from the pull job, which made
+them (``send_quick``; owner 28 Nov 2026: "Pay with ABA QR" took more than 20 seconds). Only one
+sender works at a time (a database lock), so no message goes twice when both jobs run together.
+The ABA sticker picture is uploaded to Telegram once; later messages name Telegram's copy.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import ssl
@@ -17,7 +23,8 @@ import sys
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -54,6 +61,11 @@ QrPicture = Callable[[], "bytes | None"]
 # its id, or None when it was removed since the answer.
 UNIT_PHOTO_MESSAGES: Final = frozenset({"customer.ai_photos"})
 UnitPhotos = Callable[[str], "bytes | None"]
+# The answers the pull job sends at once, by the start of their text code: the Tenant helper's
+# (DL-272) and the Front desk AI's (DL-278). Every other message waits for the send job.
+QUICK_TEXT_CODES: Final = ("tenant.helper_", "customer.ai_")
+# Telegram's name of the ABA sticker picture once it was uploaded (one picture, one bot).
+PHOTO_IDS_FILE: Final = "telegram-qr-photo.json"
 # A files sender posts form fields and files (field, file name, type, bytes); tests replace it.
 PostFiles = Callable[[str, dict[str, str], list[tuple[str, str, str, bytes]]], tuple[int, bytes]]
 MAX_GROUP: Final = 10  # Telegram's largest photo group
@@ -210,6 +222,45 @@ class SendResult:
     skipped: int = 0
 
 
+class PhotoIds:
+    """Telegram's name (file_id) of the ABA sticker picture once a bot uploaded it, kept in the
+    status folder by the picture's fingerprint: a new picture in Settings is uploaded again. A
+    file that cannot be read or written only means one more upload."""
+
+    def __init__(self, status_directory: Path) -> None:
+        self._file = status_directory / PHOTO_IDS_FILE
+
+    def get(self, bot: str, digest: str) -> str | None:
+        try:
+            saved = json.loads(self._file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(saved, dict) or saved.get("bot") != bot or saved.get("sha256") != digest:
+            return None
+        file_id = saved.get("file_id")
+        return file_id if isinstance(file_id, str) and file_id else None
+
+    def put(self, bot: str, digest: str, file_id: str | None) -> None:
+        try:
+            if file_id is None:
+                self._file.unlink(missing_ok=True)
+                return
+            data = {"bot": bot, "sha256": digest, "file_id": file_id}
+            self._file.write_text(json.dumps(data), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def _photo_file_id(answer: bytes) -> str | None:
+    """The largest size's file_id in Telegram's answer to sendPhoto, or None."""
+    try:
+        sizes = json.loads(answer)["result"]["photo"]
+        file_id = sizes[-1]["file_id"]
+    except (ValueError, KeyError, TypeError, IndexError):
+        return None
+    return file_id if isinstance(file_id, str) and file_id else None
+
+
 def run_send(
     *,
     store: TelegramStore,
@@ -225,9 +276,17 @@ def run_send(
     post_files: PostFiles = _post_files,
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
+    only_codes: tuple[str, ...] | None = None,
+    photo_ids: PhotoIds | None = None,
 ) -> SendResult:
+    """Send the messages due in the outbox. `only_codes` sends only the messages whose text code
+    starts with one of them (the pull job's quick send); the others stay for the send job."""
     result = SendResult()
     for message in store.outbox_due(limit):
+        if only_codes is not None and not str(message.get("text_code") or "").startswith(
+            only_codes
+        ):
+            continue
         token = tokens.get(message["bot"])
         if token is None:
             # The bot is not set up yet: the message waits, and the health page shows it.
@@ -332,11 +391,15 @@ def run_send(
                     ],
                 )
             elif photo is not None:
-                fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
-                if "reply_markup" in body:
-                    fields["reply_markup"] = json.dumps(body["reply_markup"])
-                status, answer = post_document(
-                    f"https://{api_host}/bot{token}/sendPhoto", fields, ("aba-qr.png", photo)
+                status, answer = _send_qr_photo(
+                    address=f"https://{api_host}/bot{token}/sendPhoto",
+                    bot=str(message["bot"]),
+                    body=body,
+                    caption=caption_of(text),
+                    photo=photo,
+                    photo_ids=photo_ids,
+                    post_json=post_json,
+                    post_document=post_document,
                 )
             elif invoice_file is not None:
                 fields = {"chat_id": str(message["chat_id"]), "caption": caption_of(text)}
@@ -376,6 +439,107 @@ def run_send(
         else:
             result.failed += 1
         log(f"telegram_send:failed:{code}")
+    return result
+
+
+def _send_qr_photo(
+    *,
+    address: str,
+    bot: str,
+    body: dict[str, Any],
+    caption: str,
+    photo: bytes,
+    photo_ids: PhotoIds | None,
+    post_json: PostJson,
+    post_document: PostDocument,
+) -> tuple[int, bytes]:
+    """The ABA sticker picture with the words as its caption. Once Telegram has the picture, the
+    message names Telegram's copy, so nothing is uploaded again (quicker on a slow line); a copy
+    Telegram no longer knows (400) is forgotten and the picture is uploaded."""
+    digest = hashlib.sha256(photo).hexdigest()
+    known = photo_ids.get(bot, digest) if photo_ids is not None else None
+    if known is not None:
+        named: dict[str, Any] = {"chat_id": body["chat_id"], "photo": known, "caption": caption}
+        if "reply_markup" in body:
+            named["reply_markup"] = body["reply_markup"]
+        status, answer = post_json(address, named)
+        if status != 400:
+            return status, answer
+        assert photo_ids is not None
+        photo_ids.put(bot, digest, None)
+    fields = {"chat_id": str(body["chat_id"]), "caption": caption}
+    if "reply_markup" in body:
+        fields["reply_markup"] = json.dumps(body["reply_markup"])
+    status, answer = post_document(address, fields, ("aba-qr.png", photo))
+    if status == 200 and photo_ids is not None:
+        file_id = _photo_file_id(answer)
+        if file_id is not None:
+            photo_ids.put(bot, digest, file_id)
+    return status, answer
+
+
+@contextmanager
+def send_lock(database_url: str, property_id: UUID) -> Iterator[bool]:
+    """One sender at a time: True while this job holds the Property's send lock, False when the
+    other job is sending now (then this one leaves the messages for it or for its next run). The
+    lock goes with the connection, also when the job stops."""
+    with psycopg.connect(database_url, autocommit=True, connect_timeout=5) as connection:
+        row = connection.execute(
+            "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+            (f"telegram-send/{property_id}",),
+        ).fetchone()
+        yield bool(row and row[0])
+
+
+SendLock = Callable[[str, UUID], AbstractContextManager[bool]]
+
+
+def send_quick(
+    *,
+    store: TelegramStore,
+    database_url: str,
+    property_id: UUID,
+    actor_id: UUID,
+    bots: Any,
+    status_directory: Path,
+    lock: SendLock = send_lock,
+    post_json: PostJson = _post_json,
+    log: Callable[[str], None] = lambda line: print(line, flush=True),
+) -> SendResult | None:
+    """Send the Tenant helper's and the Front desk AI's answers now, from the pull job that made
+    them, instead of at the send job's next run. None when the send job is sending now, or a
+    problem stopped it (logged; the send job sends them as usual)."""
+    try:
+        with lock(database_url, property_id) as locked:
+            if not locked:
+                return None
+            qr_store = aba_qr.PostgresAbaStore(
+                database_url, property_id=property_id, actor_id=actor_id
+            )
+            result = run_send(
+                store=store,
+                api_host=bots.api_host,
+                tokens=load_bot_tokens(bots.bot_token_files),
+                post_json=post_json,
+                app_host=bots.relay_host,
+                qr_picture=qr_store.invoice_qr_picture,
+                unit_photos=unit_photo_reader(database_url, property_id),
+                photo_ids=PhotoIds(status_directory),
+                only_codes=QUICK_TEXT_CODES,
+                limit=200,
+                log=log,
+            )
+    except psycopg.Error:
+        log("telegram_quick_send:failed:database")
+        return None
+    except Exception as error:  # the send job sends them as usual; the pull job goes on
+        log(f"telegram_quick_send:failed:{type(error).__name__}")
+        return None
+    if result.sent or result.failed or result.gave_up:
+        log(
+            f"telegram_quick_send:sent={result.sent},failed={result.failed},"
+            f"gave_up={result.gave_up}"
+        )
     return result
 
 
@@ -489,6 +653,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if bots is None or not bots.enabled:
         print("telegram_send:not_enabled", flush=True)
         return 0
+    started = utc_now()
     store = PostgresTelegramStore(
         database_url, property_id=args.property_id, actor_id=args.actor_id
     )
@@ -546,19 +711,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     def inspections(outbox_id: str) -> InspectionDocument | None:
         return inspection_document(outbox_id, store=store, files=signature_files)
 
-    result = run_send(
-        store=store,
-        api_host=bots.api_host,
-        tokens=tokens,
-        app_host=bots.relay_host,
-        invoice_documents=documents,
-        inspection_documents=inspections,
-        qr_picture=qr_store.invoice_qr_picture,
-        unit_photos=unit_photo_reader(database_url, args.property_id),
-    )
+    # One sender at a time: while the pull job sends the AI staff's answers, this run leaves the
+    # messages for the next one (10 seconds later).
+    with send_lock(database_url, args.property_id) as locked:
+        if locked:
+            result = run_send(
+                store=store,
+                api_host=bots.api_host,
+                tokens=tokens,
+                app_host=bots.relay_host,
+                invoice_documents=documents,
+                inspection_documents=inspections,
+                qr_picture=qr_store.invoice_qr_picture,
+                unit_photos=unit_photo_reader(database_url, args.property_id),
+                photo_ids=PhotoIds(config.status_directory),
+            )
+        else:
+            result = SendResult()
+            print("telegram_send:busy", flush=True)
     print(
         f"telegram_send:sent={result.sent},failed={result.failed},gave_up={result.gave_up},"
-        f"skipped={result.skipped}",
+        f"skipped={result.skipped},seconds={(utc_now() - started).total_seconds():.1f}",
         flush=True,
     )
     if aba is not None:

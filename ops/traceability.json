@@ -77912,6 +77912,50 @@
       "test_path": "backend/tests/test_cloud_update.py",
       "status": "implemented",
       "notes": "The app images carry the version tag, the database image is not part of an update, and server-setup.sh keeps the live version."
+    },
+    {
+      "test_id": "test_the_ai_staffs_answers_go_at_once_and_one_sender_works_at_a_time",
+      "upstream_ids": [
+        "DL-272",
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "Owner 28/11/2026 (Pay with ABA QR slow): the pull job sends only the Tenant helper's and Front desk AI's answers at once, and nothing while the send job holds the lock."
+    },
+    {
+      "test_id": "test_the_quick_send_runs_only_when_the_ai_staff_has_an_answer_waiting",
+      "upstream_ids": [
+        "DL-272",
+        "DL-278"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "The quick send runs only after a collected question or tap, or an AI answer, hand-over, card or limit reply; a failed AI answer waits for the next run."
+    },
+    {
+      "test_id": "test_the_qr_picture_is_uploaded_once_then_sent_as_telegrams_copy",
+      "upstream_ids": [
+        "DL-272",
+        "DL-271"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The ABA sticker picture is uploaded once and later sent by Telegram's file id; an unknown id or a new picture is uploaded again."
+    },
+    {
+      "test_id": "test_one_telegram_sender_at_a_time",
+      "upstream_ids": [
+        "DL-272",
+        "DL-278"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_helper_buttons_migration.py",
+      "status": "implemented",
+      "notes": "The send lock: a second sender of the same Property gets no lock while the first holds it; another Property is not held up; the lock goes with the connection."
     }
   ]
 }

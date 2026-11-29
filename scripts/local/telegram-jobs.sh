@@ -3,8 +3,10 @@
 # "reply is too slow" with once a minute; prm-telegram-pull.timer and prm-telegram-send.timer run
 # every 10 seconds on the office server too). Since DL-219 the relay answers every message at once
 # and the pull job collects the messages every 150 seconds; each run still sends what the relay
-# needs (only when it changed) and the new messages. Started by start-test-app.sh when
-# "Set up Telegram test.command" has run; it stops with the test app.
+# needs (only when it changed) and the new messages. The pull job sends the Tenant helper's and the
+# Front desk AI's answers at once (owner 28/11/2026: "Pay with ABA QR" was slow); the send job
+# sends the rest. Each run's line in the log ends with how many seconds it took. Started by
+# start-test-app.sh when "Set up Telegram test.command" has run; it stops with the test app.
 # Each run is logged to .local/telegram.log; nothing secret is printed.
 # When the cloud server holds the bots (DL-286: telegram-setup.sh on the server gave the relay a
 # new key), the relay refuses this Mac's key and the loop stops after three refusals in a row.

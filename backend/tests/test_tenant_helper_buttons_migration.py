@@ -17,6 +17,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from property_rental.telegram_send_job import send_lock
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_telegram_base_migration import TelegramDatabase, refused, run
 from test_telegram_base_migration import telegram_database as telegram_database
@@ -262,3 +263,18 @@ def test_the_app_never_writes_the_tenant_helper_button_tables(
                 (table, table, table, table),
             ).fetchone()
             assert privileges == (True, False, False, False)
+
+
+def test_one_telegram_sender_at_a_time(telegram_database: TelegramDatabase) -> None:
+    # Owner 28 Nov 2026 (Pay with ABA QR was slow): the pull job sends the AI staff's answers at
+    # once; it and the send job never send together, so no message goes twice.
+    db = telegram_database
+    with send_lock(db.runtime_url, db.property_id) as first:
+        with send_lock(db.runtime_url, db.property_id) as second:
+            assert first is True and second is False
+        # Another Property's sender is not held up.
+        with send_lock(db.runtime_url, uuid.uuid4()) as other:
+            assert other is True
+    # The lock goes with the first sender's connection.
+    with send_lock(db.runtime_url, db.property_id) as again:
+        assert again is True
