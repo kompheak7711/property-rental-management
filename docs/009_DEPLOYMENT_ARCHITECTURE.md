@@ -145,6 +145,8 @@ Amended by DL-071 (owner, 2026-10-05): remote access is off in V1; the system is
 
 Amended by DL-275 (owner, 2026-11-24): remote access is on, through Cloudflare Tunnel to the cloud server, with a password and the 6-digit sign-in code for every account. PostgreSQL and the internal ports are still never published to the internet (the database listens on the server's own 127.0.0.1 only). `remote_access.enabled` in `production-operations.json` describes the office install and is updated with the cloud host jobs (DL-275, step 3). Done in DL-285: the cloud server has its own operations file, `deploy/cloud/operations.json`, with `remote_access.enabled: true`; the office file keeps `false`.
 
+Amended by DL-287 (owner, 2026-11-24, step 4 of the cloud plan): administrator SSH to the cloud server goes through Cloudflare Access (the Owner signs in by email; the "Update cloud" job uses a service token). The firewall lets only the tunnel's own Docker network reach SSH, and `close-ssh.sh` closes the public SSH door from a session through Cloudflare. Access keeps its own log of each sign-in.
+
 Built in V1-059 part A (2026-10-24): `config/deployment/production-operations.json` says `remote_access.enabled: false`, and `scripts/validate-deployment-config.py check-examples` refuses any other value. Runbook: `docs/V1_059_OPERATIONS_RUNBOOK.md`.
 
 ## DEPLOY-016 — External Egress
@@ -566,11 +568,15 @@ A release uses versioned images/artifacts and an explicit sequence:
 8. resume scheduling; and
 9. monitor for regression.
 
+Built for the cloud server by DL-287: the "Update cloud" GitHub workflow, approved by the Owner, runs `deploy/cloud/update.sh`, which builds the new version's images (tagged with the version) while the app runs, stops the API and the timed jobs, makes the backup, starts the new version with its migrations first, checks that the app answers with the new version, and only then makes it the live version.
+
 ## DEPLOY-055 — Application Rollback
 
 When schema compatibility permits, application artifacts may be rolled back to the
 last known good version. Database rollback is never assumed; migration compatibility
 and forward correction are preferred to destructive history reversal.
+
+Built for the cloud server by DL-287: when the new version does not answer, `update.sh` starts the previous version again from its own folder and images, without its migrate step, and never puts the database back by itself.
 
 ## DEPLOY-056 — Failed Release
 

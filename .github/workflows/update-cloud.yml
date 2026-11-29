@@ -1,0 +1,151 @@
+name: Update cloud
+
+# DL-287: puts one merged version of implementation/foundation on the cloud server. Claude starts
+# it only when the Owner says "update the cloud". The update job then waits until the Owner taps
+# Approve: the "cloud" environment has the Owner as its required reviewer, only
+# implementation/foundation may use it, and its one secret (CLOUD_UPDATE_ACCESS, made by
+# deploy/cloud/update-setup.sh) reaches the job only after that tap. The server builds the version
+# itself, makes a backup first and starts the old version again if the new one does not answer
+# (deploy/cloud/update.sh). Nothing here runs by itself.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full commit id to put on the cloud (empty: the newest on implementation/foundation)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: update-cloud
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the version is merged and passed CI
+    if: github.ref == 'refs/heads/implementation/foundation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
+    steps:
+      - name: Check out implementation/foundation
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: implementation/foundation
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick the commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.commit }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -eu
+          commit=${WANTED:-$(git rev-parse HEAD)}
+          case "$commit" in
+            *[!0-9a-f]*|'') echo "::error::Give the full 40-character commit id."; exit 1 ;;
+          esac
+          [ ${#commit} -eq 40 ] || { echo "::error::Give the full 40-character commit id."; exit 1; }
+          if ! git merge-base --is-ancestor "$commit" HEAD; then
+            echo "::error::$commit is not merged into implementation/foundation."
+            exit 1
+          fi
+          # The CI run of that commit on implementation/foundation must have finished green.
+          result=$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=implementation/foundation&event=push&head_sha=$commit&per_page=20" \
+            --jq '[.workflow_runs[] | select(.status == "completed")] | sort_by(.run_started_at) | last | .conclusion // ""')
+          if [ "$result" != success ]; then
+            echo "::error::CI for $commit on implementation/foundation has not passed (result: ${result:-not finished})."
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Version $commit is merged and its CI passed. Waiting for the Owner's approval." >> "$GITHUB_STEP_SUMMARY"
+
+  update:
+    name: Update the cloud server
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: cloud
+    timeout-minutes: 75
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+      CLOUDFLARED_IMAGE: cloudflare/cloudflared:2025.8.1
+    steps:
+      - name: Get the Cloudflare SSH helper
+        run: docker pull --quiet "$CLOUDFLARED_IMAGE"
+
+      - name: Prepare the server login
+        env:
+          ACCESS: ${{ secrets.CLOUD_UPDATE_ACCESS }}
+        run: |
+          set -eu
+          [ -n "$ACCESS" ] || { echo "::error::The cloud environment has no CLOUD_UPDATE_ACCESS secret (deploy/cloud/update-setup.sh)."; exit 1; }
+          umask 077
+          folder="$RUNNER_TEMP/prm-update"
+          mkdir -p "$folder"
+          python3 -I - "$folder" <<'PY'
+          import base64, json, os, sys
+          folder = sys.argv[1]
+          value = json.loads(base64.b64decode(os.environ["ACCESS"]))
+          def write(name, text):
+              with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+                  handle.write(text)
+          for name in ("ssh_host", "app_host", "user", "access_id", "access_secret", "known_host"):
+              text = value.get(name)
+              if not isinstance(text, str) or not text.strip() or "\n" in text.strip():
+                  sys.exit(f"CLOUD_UPDATE_ACCESS has no usable {name}")
+          if not isinstance(value.get("key"), str) or "PRIVATE KEY" not in value["key"]:
+              sys.exit("CLOUD_UPDATE_ACCESS has no usable key")
+          print(f"::add-mask::{value['access_id']}")
+          print(f"::add-mask::{value['access_secret']}")
+          write("key", value["key"])
+          write("known_hosts", value["known_host"].strip() + "\n")
+          # The service token reaches cloudflared in an environment file, never in a command line.
+          write("access.env", "TUNNEL_SERVICE_TOKEN_ID=" + value["access_id"] + "\n"
+                + "TUNNEL_SERVICE_TOKEN_SECRET=" + value["access_secret"] + "\n")
+          write("ssh_config", "\n".join([
+              "Host cloud",
+              "  HostName " + value["ssh_host"],
+              "  User " + value["user"],
+              "  IdentityFile " + os.path.join(folder, "key"),
+              "  IdentitiesOnly yes",
+              "  UserKnownHostsFile " + os.path.join(folder, "known_hosts"),
+              "  StrictHostKeyChecking yes",
+              "  BatchMode yes",
+              "  ServerAliveInterval 30",
+              "  ServerAliveCountMax 10",
+              "  ProxyCommand docker run --rm -i --env-file " + os.path.join(folder, "access.env")
+              + " " + os.environ["CLOUDFLARED_IMAGE"] + " access ssh --hostname %h",
+              "",
+          ]))
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("APP_HOST=" + value["app_host"] + "\n")
+          PY
+
+      - name: Update (backup first; the old version comes back if the new one fails)
+        run: ssh -F "$RUNNER_TEMP/prm-update/ssh_config" cloud "update $COMMIT"
+
+      - name: Check the app answers with the new version through Cloudflare
+        run: |
+          set -eu
+          expected=$(printf '%.12s' "$COMMIT")
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            version=$(curl --silent --max-time 10 "https://$APP_HOST/api/v1/health/live" \
+              | python3 -I -c 'import json, sys; print(json.load(sys.stdin).get("version", ""))' 2>/dev/null || true)
+            if [ "$version" = "$expected" ]; then
+              echo "The cloud app answers with version $expected." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The cloud app does not answer with version $expected (it says: ${version:-nothing})."
+          exit 1
+
+      - name: Remove the login files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/prm-update"
