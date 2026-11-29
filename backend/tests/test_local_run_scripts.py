@@ -43,6 +43,7 @@ def test_every_local_script_parses_and_reads_secrets_only_from_files() -> None:
     assert {script.name for script in scripts} == {
         "billing-worker.sh",
         "bootstrap-owner.sh",
+        "cloud-backup-copy.sh",
         "common.sh",
         "database.sh",
         "make-certificate.sh",
@@ -298,6 +299,35 @@ def test_the_telegram_setup_asks_tokens_hidden_and_keeps_them_off_command_lines(
     )
     assert result.returncode == 1
     assert "Run it in Terminal" in result.stderr
+
+
+def test_the_mac_copy_of_the_cloud_backups_keeps_the_key_off_command_lines(
+    copied_repository: Path,
+) -> None:
+    """DL-286: the Mac mini keeps its own copy of the cloud backups with a read-only Spaces key,
+    typed with the echo off and saved by the shell's own printf into private files."""
+    script = (LOCAL_SCRIPTS / "cloud-backup-copy.sh").read_text(encoding="utf-8")
+    assert script.count("stty -echo") == 1
+    assert 'printf \'%s\\n\' "$secret" > "$KEYS/secret_access_key"' in script
+    assert 'chmod 600 "$KEYS/bucket" "$KEYS/access_key_id" "$KEYS/secret_access_key"' in script
+    assert 'property-rental-cloud-backup-pull --key-folder "$KEYS" --into "$COPIES"' in script
+    assert "<key>Hour</key><integer>23</integer>" in script
+    assert "Permission Read" in script or "permission Read" in script
+    launcher = (REPOSITORY_ROOT / "Copy cloud backups.command").read_text(encoding="utf-8")
+    assert "sh scripts/local/cloud-backup-copy.sh setup" in launcher
+    copied = copied_repository / "scripts" / "local" / "cloud-backup-copy.sh"
+    for mode, message in (
+        ("setup", "Run it in Terminal"),
+        ("run", "Run Copy cloud backups.command first."),
+    ):
+        result = subprocess.run(
+            ["sh", str(copied), mode],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 1 and message in result.stderr
 
 
 def test_the_owner_set_up_refuses_to_run_without_a_terminal(copied_repository: Path) -> None:

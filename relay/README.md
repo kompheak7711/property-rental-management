@@ -85,6 +85,17 @@ After it, `Start test app.command` also runs the pull and send jobs every 10 sec
 (`scripts/local/telegram-jobs.sh`, log `.local/telegram.log`). Send `ping` to a bot to check
 the connection. Running the setup again keeps what is there and redoes the rest.
 
+## On the cloud server (DL-286)
+
+The relay serves one office at a time: it seals messages for one office key and accepts one pull
+key. `deploy/cloud/telegram-setup.sh` on the cloud server makes the server's own keys and puts
+them in this relay through Cloudflare's API (a token with Workers Scripts, Edit, never saved),
+so the bots answer from the server. The relay's bot tokens, webhook words and the webhooks stay
+as the Mac setup made them. The Mac's bot loop then stops by itself: the relay refuses its key
+and `property-rental-telegram-pull` ends with exit code 3. Running `Set up Telegram
+test.command` on the Mac gives the relay the Mac's keys again. Messages waiting in the relay at
+the moment of a move were sealed for the other office and are removed after 7 days.
+
 ## The relay answers every message (DL-210, DL-219)
 
 Owner, 11/11/2026: "all telegram bot has to reply immediately even app open or close". The relay

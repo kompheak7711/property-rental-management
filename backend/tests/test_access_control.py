@@ -63,6 +63,11 @@ NON_CAPABILITY_LABELS = frozenset(
         "jobs.start_failed",
         "jobs.started",
         "jobs.stopped",
+        # The Telegram bots on the cloud server (DL-286): a log event and the outbound hosts the
+        # jobs' own operations file adds.
+        "api.anthropic.com",
+        "api.telegram.org",
+        "jobs.bots_config_invalid",
         "alerts.disk_paths",
         "alerts.telegram",
         "alerts.telegram.api_host",

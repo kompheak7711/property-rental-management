@@ -3920,6 +3920,28 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-071, DL-275, DL-276, DEPLOY-016, DEPLOY-040 to DEPLOY-046, DEPLOY-051.
 - **Decision date:** 2026-11-28.
 
+## DL-286 — Cloud server step 3b: the Telegram bots and the AI staff on the server, and the Mac mini's own copy of the cloud backups
+
+- **Type:** `OWNER DECISION` (owner, 24 Nov 2026, thread "Put the app online as a cloud web app": the owner, the staff and the AI staff use the app from anywhere, PRD decision 4 "backup copies to the Mac and DigitalOcean storage", phase 5 agreed; owner 28 Nov 2026: "Cloud server (keep the plan)"), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
+- **Rule.** The four Telegram bots and the AI staff (Tenant helper, Front desk AI, Accountant AI, AI Manager) answer from one place at a time, because the relay has one office key and one pull key. They stay on the Mac test app until the Owner runs `telegram-setup.sh` on the cloud server, which gives the relay the server's own keys. From then on they answer from the server, and the Mac's bot loop stops by itself. "Set up Telegram test.command" on the Mac gives the relay the Mac's keys again. The Mac mini keeps its own copy of the cloud backups from Spaces with a key that can only read.
+- **Before.** DL-285 left the bots off on the cloud server (`telegram_bots.enabled` false) and the Mac copy for this step.
+- **Built.**
+  - `property_rental.server_jobs`: when `/etc/prm/jobs-secrets` holds the relay address, the jobs process writes a copy of the operations file with the bots on into its own private folder at start, and runs `property-rental-telegram-pull` and `property-rental-telegram-send` every 10 seconds, as the office server and the Mac do. Only the bots block and the outbound list change: the relay address, the Lease check key, the AI Manager bot and the Claude API key once their files exist; the relay and `api.anthropic.com` join the outbound list. The jobs act as the Owner account with the billing helper as the Staff bot's service actor, as on the Mac. A run every 10 seconds logs only when its outcome changes.
+  - `property-rental-telegram-pull` ends with exit code 3 when the relay refuses the office's pull key. The Mac's bot loop then sends nothing and stops after three refusals in a row. On the server, sending waits while the pull is refused, and the health check alerts the Owner after 15 minutes (`telegram_bots_not_pulled`).
+  - `deploy/cloud/telegram-setup.sh` makes the server's office key, pull key and Lease check key (kept on later runs). It asks for the four bot tokens and the Claude API key with the echo off, and checks each bot with Telegram. It asks for a Cloudflare API token (Workers Scripts, Edit), which is never saved. With it, `container/relay-keys.py` finds the relay `chetana-relay` and its workers.dev address, checks that each bot sends its messages to that relay, and puts the server's three keys in the relay. Last, it saves the relay address and restarts the jobs. The bot tokens and webhook words already in the relay, and the bots' webhooks, stay as they are.
+  - `compose.yaml`: the jobs container also mounts the photo folder (`/var/lib/prm/media`, new), the HR files and, read-only, the Joint Inspection files.
+  - `property_rental.backup_cloud_pull` (`property-rental-cloud-backup-pull`) downloads the daily and weekly copies the Mac does not have yet. It checks each one's size and SHA-256 against its manifest, saves the file first and the manifest last, keeps copies as long as the cloud does and never removes the newest. `scripts/local/cloud-backup-copy.sh` ("Copy cloud backups.command") asks once for the read-only key, copies now and sets a macOS LaunchAgent to copy every night at 23:00.
+- **Technical choices.**
+  - One owner of the relay at a time, chosen on purpose: two offices pulling the same relay would split the messages between two databases.
+  - The relay's keys change through Cloudflare's API from the server, so nothing secret is copied from the Mac to the server and the server never keeps a Cloudflare token.
+  - Messages that wait in the relay at the moment of the move were sealed for the Mac and cannot be opened on the server; the relay removes them after 7 days and the health page shows `telegram_bots_relay_dropped`. With messages collected every 150 seconds, at most a few are affected.
+  - The copies on the Mac stay sealed; they open only with the backup key in the Owner's password manager.
+  - Still not in any backup copy: the staff files, the inspection photos and the Telegram photos on the server's disk. The droplet's weekly backup covers them.
+- **Owner steps (docs/CLOUD_SERVER.md).** On the server, make a Cloudflare API token with Workers Scripts, Edit, run `telegram-setup.sh`, then delete the token. On DigitalOcean, make a second Spaces key that can only read, for the Mac. On the Mac, double-click "Copy cloud backups.command".
+- **Tests:** the new checks in `backend/tests/test_server_jobs.py`, `test_backup_cloud_pull.py`, `test_cloud_deployment_files.py` and `test_local_run_scripts.py`.
+- **Links:** DL-125, DL-210, DL-219, DL-264, DL-265, DL-275, DL-285, DEPLOY-016.
+- **Decision date:** 2026-11-28.
+
 ## DL-288 — AI Manager upgrade step 1: the Manager joins the AI Manager bot
 
 - **Type:** `OWNER DECISION` (owner, 28 and 29 Nov 2026, thread "Explore AI staff for the business": AI Manager upgrade phases 1 to 5 agreed, doc "AI Manager upgrade"; phase 1 "the Manager uses the AI Manager bot too, with the Manager's own rights", "AI cost limit $30.00 a month"; phase 4 "the Manager picks Khmer or English"), `TECHNICAL DECISION UNDER THE OWNER'S RULE` (owner 2026-10-23 22:30) for the shape.
