@@ -1,0 +1,84 @@
+/* AI Manager upgrade step 6 (DL-291, mock-up phase 4 "AI office"): the day bar, the AI staff
+   cards and the buttons inside a table row. Colours and sizes come from the shared tokens. */
+.ao-daybar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.ao-daybar b {
+  flex: 1 1 14rem;
+  color: var(--heading);
+  text-align: center;
+}
+
+.ao-staff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ao-staff h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--heading);
+  font-size: 1rem;
+}
+
+.ao-staff h3 > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ao-staff .ao-work {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.ao-staff p {
+  margin: 0;
+}
+
+.ao-staff .ui-progress {
+  flex: 0 0 auto;
+}
+
+.ao-staff .ui-progress.ao-high span {
+  background: var(--warn);
+}
+
+.ao-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.ao-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ao-change {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 12rem;
+}
+
+.ao-newtask {
+  padding: 14px 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ao-newtask .ui-chead h3 {
+  margin: 0;
+}

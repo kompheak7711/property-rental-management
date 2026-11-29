@@ -23,6 +23,7 @@ LONG_FIELDS: Final = {
     "notice": 1500,
     "reply": 3000,
     "words": 1000,  # a tenant's or customer's own words in a hand-over (DL-290)
+    "details": 1000,  # the details of a task given on the AI office page (DL-291)
 }
 # A keyboard whose buttons the bot builds (FAQ questions, Unit Types, days, months): at most
 # this many, each this long.
@@ -1306,6 +1307,13 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     "staff.work_new": {
         "km": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
         "en": "📋 ការងារថ្មី {number}\n{title}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+    },
+    # AI Manager upgrade step 6 (DL-291): a task given by hand on the AI office page (New task),
+    # with the details as the Owner or the Manager wrote them. The Khmer waits for the
+    # native-speaker check.
+    "staff.work_new_details": {
+        "km": "📋 ការងារថ្មី {number}\n{title}\n{details}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
+        "en": "📋 ការងារថ្មី {number}\n{title}\n{details}\nកន្លែង៖ {where}\nថ្ងៃកំណត់៖ {due}",
     },
     "staff.work_reminder": {
         "km": "⏰ រំលឹក៖ ការងារ {number} ដល់ថ្ងៃកំណត់ថ្ងៃនេះ។\n{title}",

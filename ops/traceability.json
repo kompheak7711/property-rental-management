@@ -78681,6 +78681,276 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "The AI Manager history shows an FAQ suggestion card as sent by the app."
+    },
+    {
+      "test_id": "TEST-FE-2511",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Each AI staff card shows its work of the day; the cost and the limit show only when the reader may open that AI staff's history."
+    },
+    {
+      "test_id": "TEST-FE-2512",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The suggestions list shows what happened, who decided and when, and links to the Unit and the Problem report."
+    },
+    {
+      "test_id": "TEST-FE-2513",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Give task and Not now on today's suggestion call the decision address and read the page again."
+    },
+    {
+      "test_id": "TEST-FE-2514",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Change picks another employee and due day from the free people, then gives the task."
+    },
+    {
+      "test_id": "TEST-FE-2515",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The tasks list shows each task's status, note, due day, who gave it, and AI suggested or by hand."
+    },
+    {
+      "test_id": "TEST-FE-2516",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "New task offers the employees free on the due day, the open Problem reports and the Units, and sends the title and details as written."
+    },
+    {
+      "test_id": "TEST-FE-2517",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "New task marks an employee who is not free, reloads the people, and keeps one request id for a retry."
+    },
+    {
+      "test_id": "TEST-FE-2518",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The questions to staff show their answers or no answer; the hand-overs show who replied."
+    },
+    {
+      "test_id": "TEST-FE-2519",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Add to FAQ and No on an FAQ suggestion; no FAQ part without the FAQ right."
+    },
+    {
+      "test_id": "TEST-FE-2520",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "Previous day and Next day move the page; a past day has no buttons."
+    },
+    {
+      "test_id": "TEST-FE-2521",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "A reader without the right is told who may open the page; a failure offers Try again; the page reads in Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2522",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads and decides at the AI office addresses with the CSRF token and keeps the refusal code."
+    },
+    {
+      "test_id": "TEST-FE-2523",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The page is for the AI office right only and is the first item under AI staff with the robot icon."
+    },
+    {
+      "test_id": "TEST-FE-2524",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager card shows the saved review lines and saves the changed ones with the version and a reason."
+    },
+    {
+      "test_id": "TEST-FE-2525",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "Every review number outside its range is marked and a reason is needed; a stale version shows the newest card."
+    },
+    {
+      "test_id": "TEST-FE-2526",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The review lines go to their own address with If-Match and the token; a card without them shows the agreed numbers."
+    },
+    {
+      "test_id": "test_ai_office_migration_follows_477_and_is_forward_only",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "Migration 478 follows 477, adds the task details and request id, and grants only the three app functions."
+    },
+    {
+      "test_id": "test_new_task_goes_to_the_staff_bot_as_written_and_one_tap_gives_one_task",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "New task goes to the Staff bot in Khmer as written with Done and Cannot do; the same request gives the same task."
+    },
+    {
+      "test_id": "test_new_task_refuses_staff_a_busy_employee_a_far_day_and_a_bad_form",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "New task refuses a person without Give tasks, a busy employee, a far due day and a bad form."
+    },
+    {
+      "test_id": "test_task_choices_are_free_linked_employees_units_and_open_repairs",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "The task choices are the free linked employees, the home Units and the open Problem reports."
+    },
+    {
+      "test_id": "test_the_day_page_shows_the_work_by_the_readers_rights",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_ai_office_migration.py",
+      "status": "implemented",
+      "notes": "The AI office day shows the AI staff work, suggestions, tasks, questions and FAQ by the reader's rights."
+    },
+    {
+      "test_id": "test_the_page_needs_ai_office_and_shows_only_the_readers_areas",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The AI office page needs the AI office right and passes only the reader's areas."
+    },
+    {
+      "test_id": "test_new_task_needs_give_tasks_a_browser_and_a_good_form",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "New task needs Give tasks, the browser check and a good form; a busy employee is AI_OFFICE_NOT_FREE."
+    },
+    {
+      "test_id": "test_task_choices_need_give_tasks_and_pass_the_day_and_areas",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The task choices need Give tasks and pass the due day and the areas."
+    },
+    {
+      "test_id": "test_suggestion_and_faq_decisions_need_their_rights_and_a_good_choice",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "Suggestion and FAQ decisions from the page need their rights and a good choice."
+    },
+    {
+      "test_id": "test_the_ai_office_without_a_database_answers_503",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_office_api.py",
+      "status": "implemented",
+      "notes": "The AI office answers 503 without a database."
+    },
+    {
+      "test_id": "test_the_owner_sets_the_day_review_lines_with_the_version_and_a_reason",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ai_manager_api.py",
+      "status": "implemented",
+      "notes": "Only the Owner sets the day review lines, with the browser check, the version and a reason, within the ranges."
     }
   ]
 }

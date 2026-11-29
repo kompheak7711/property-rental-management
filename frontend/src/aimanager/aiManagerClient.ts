@@ -24,7 +24,52 @@ export interface AiManagerCard {
   manager_telegram_user_id: number | null;
   manager_language: "km" | "en" | null;
   manager_choices: AiManagerChoice[];
+  // DL-291: the "Day review and needs attention" lines.
+  review: AiManagerReview;
 }
+
+/** DL-291: the day review time and the "needs attention" numbers (ranges of migration 473). */
+export interface AiManagerReview {
+  day_review_time: string;
+  urgent_repair_minutes: number;
+  repair_urgent_days: number;
+  repair_normal_days: number;
+  repeat_problem_count: number;
+  repeat_problem_days: number;
+  meter_late_days: number;
+  late_count_per_week: number;
+  expense_wait_days: number;
+}
+
+export type AiManagerReviewChange = AiManagerReview & { reason: string };
+
+/** The 473 defaults, for an answer without the review lines. */
+export const REVIEW_DEFAULTS: AiManagerReview = {
+  day_review_time: "18:00",
+  urgent_repair_minutes: 60,
+  repair_urgent_days: 1,
+  repair_normal_days: 3,
+  repeat_problem_count: 3,
+  repeat_problem_days: 30,
+  meter_late_days: 1,
+  late_count_per_week: 2,
+  expense_wait_days: 2,
+};
+
+/** The allowed range of each number (migration 473, the server checks them again). */
+export const REVIEW_RANGES: Record<
+  Exclude<keyof AiManagerReview, "day_review_time">,
+  readonly [number, number]
+> = {
+  urgent_repair_minutes: [15, 1440],
+  repair_urgent_days: [1, 30],
+  repair_normal_days: [1, 60],
+  repeat_problem_count: [2, 20],
+  repeat_problem_days: [7, 365],
+  meter_late_days: [1, 15],
+  late_count_per_week: [1, 7],
+  expense_wait_days: [1, 30],
+};
 
 /** DL-288: set the Manager (both values) or clear it (both null). */
 export interface AiManagerManagerChange {
@@ -87,6 +132,11 @@ export interface AiManagerApi {
     version: number,
     change: AiManagerManagerChange,
   ) => Promise<AiManagerCard>;
+  saveReview: (
+    propertyId: string,
+    version: number,
+    change: AiManagerReviewChange,
+  ) => Promise<AiManagerCard>;
   history: (
     propertyId: string,
     before?: string | null,
@@ -146,6 +196,30 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function reviewOf(value: Record<string, unknown>): AiManagerReview {
+  const number = (key: keyof typeof REVIEW_RANGES): number => {
+    const found = value[key];
+    return typeof found === "number" && Number.isInteger(found)
+      ? found
+      : REVIEW_DEFAULTS[key];
+  };
+  return {
+    day_review_time:
+      typeof value.day_review_time === "string" &&
+      CLOCK.test(value.day_review_time)
+        ? value.day_review_time
+        : REVIEW_DEFAULTS.day_review_time,
+    urgent_repair_minutes: number("urgent_repair_minutes"),
+    repair_urgent_days: number("repair_urgent_days"),
+    repair_normal_days: number("repair_normal_days"),
+    repeat_problem_count: number("repeat_problem_count"),
+    repeat_problem_days: number("repeat_problem_days"),
+    meter_late_days: number("meter_late_days"),
+    late_count_per_week: number("late_count_per_week"),
+    expense_wait_days: number("expense_wait_days"),
+  };
 }
 
 function csrfToken(): string | null {
@@ -239,6 +313,7 @@ export function aiManagerCard(value: unknown): AiManagerCard {
             typeof choice.name === "string",
         )
       : [],
+    review: reviewOf(value),
   };
 }
 
@@ -291,6 +366,20 @@ export const aiManagerApi: AiManagerApi = {
     const token = csrfToken();
     if (token === null || token.length === 0) throw new AiManagerRequestError();
     const data = await request(`${base(propertyId)}/manager`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": token,
+        "If-Match": `"${String(version)}"`,
+      },
+      body: JSON.stringify(change),
+    });
+    return aiManagerCard(data);
+  },
+  async saveReview(propertyId, version, change) {
+    const token = csrfToken();
+    if (token === null || token.length === 0) throw new AiManagerRequestError();
+    const data = await request(`${base(propertyId)}/review`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",

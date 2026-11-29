@@ -274,6 +274,21 @@ export const SCREENS: readonly Screen[] = [
     fixture: "administration",
     ready: "Payment Methods",
   },
+  // AI Manager upgrade step 6 (DL-291, mock-up phase 4): the AI office page with today's
+  // suggestions, and New task open on the Tasks list. Made-up staff and Units
+  // (e2e/fixtures/aioffice.har.json). No clock: the page's day comes from the recorded answer.
+  {
+    name: "ai-office",
+    hash: "#/aioffice",
+    fixture: "aioffice",
+    ready: "U112: no water, urgent, nobody on it",
+  },
+  {
+    name: "ai-office-new-task",
+    hash: "#/aioffice?new=task",
+    fixture: "aioffice",
+    ready: "Oil the gate lock",
+  },
 ];
 
 /**

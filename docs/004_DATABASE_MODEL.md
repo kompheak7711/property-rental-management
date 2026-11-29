@@ -6591,3 +6591,16 @@ Added by DL-290 (migration `20270924_477`, AI Manager upgrade step 5). Every tab
 - `app.ai_manager_undelivered` also gives the `FAQ_SUGGESTION` cards with `faq_number` and their language, only while the suggestion is not decided.
 
 Tests: `backend/tests/test_ai_manager_faq_migration.py`.
+
+## DB-AI-023 — The AI office page and New task (DL-291)
+
+Added by DL-291 (migration `20270926_478`, AI Manager upgrade step 6). Additive and forward-only; `app.staff_tasks` stays append-only.
+
+- **`app.staff_tasks`** gains **`details`** (the words written on New task, 1 to 1,000 characters, sent as written; null for a task from a card) and **`request_id`** (unique: the same New task request again gives the same task).
+- **`app.staff_task_send(...)`** (internal): makes and sends one task: checks the due day (today to 7 days ahead, `22023` `OUT_OF_RANGE`), the employee (`NOT_FOUND`) and the Staff bot link (`NOT_LINKED`), numbers it, queues `staff.work_new` or, with details, `staff.work_new_details` in Khmer with Done and Cannot do, records `SENT` and audits `staff_task.given` (with `has_details`). Step 3's `app.staff_task_create` now calls it. **`app.ai_office_holds(actor, property, capability)`** (internal): the person holds that right at the Property.
+- **`app.give_staff_task(property, actor, request, employee, due_on, unit, problem_report, title, details)`** (`staff_tasks.give`): New task. The title (1 to 100) is stored in both title columns as written; a Unit and a Problem report together, or a missing request, employee or due day, is `22023` `NOT_VALID`; a Unit or a Problem report of another Property is `NOT_FOUND`; a due day outside today to 7 days ahead is `OUT_OF_RANGE`; an employee not free that day (`app.ai_office_free_on`) is `NOT_FREE`. The same request again by the same person gives `ALREADY` with the same task; by someone else it is `NOT_VALID`. A task about a Problem report has its Unit and the line `repair:<number>`. Returns `GIVEN` with the task id and number (T-0001).
+- **`app.ai_office_task_choices(actor, property, day, areas)`** (`staff_tasks.give`, read-only): for the due day (null: today) the employees who can take a task (step 2's `app.ai_manager_task_candidates`: linked, working, not on leave), the Property's home Units, and its open Problem reports (urgent first) when `areas` holds `REPAIRS`. A due day outside today to 7 days ahead is `OUT_OF_RANGE`.
+- **`app.ai_office_day(actor, property, day, areas)`** (`ai_office.view`, read-only): one day (null: today; a day more than a year back or after today is `22023` `OUT_OF_RANGE`): each AI staff's card (on or off, the day's counts, and the month's cost and limit only with that AI staff's history right), the suggestions (with the change, the decision, who and when, and the task), the staff tasks given or open that day (status, note, who gave it, AI suggested or by hand), the questions to employees (answer, no answer, waiting), the Front desk hand-overs (only with the AI staff area) and the FAQ suggestions (only with `telegram.faq`), with `can_give` and `can_faq` for the buttons. A line outside `areas` is left out.
+- Decisions from the page call `app.ai_manager_change_card`, `app.ai_manager_decide` (DB-AI-020) and `app.ai_manager_faq_decide` (DB-AI-022) with the chat `OFFICE`.
+
+Tests: `backend/tests/test_ai_office_migration.py`.

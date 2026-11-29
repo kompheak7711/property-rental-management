@@ -1,4 +1,5 @@
-// AI Manager step 3 (DL-263): the Owner's settings card and the AI Manager history page.
+// AI Manager step 3 (DL-263): the Owner's settings card and the AI Manager history page; the
+// AI Manager upgrade's Manager line (DL-288) and "Day review and needs attention" lines (DL-291).
 
 import {
   cleanup,
@@ -17,10 +18,13 @@ import {
   type AiManagerCard,
   AiManagerChangedError,
   type AiManagerManagerChange,
+  type AiManagerReview,
+  type AiManagerReviewChange,
   AiManagerForbiddenError,
   type AiMessage,
   aiManagerApi,
   centsFromText,
+  REVIEW_DEFAULTS,
   usdText,
 } from "./aiManagerClient";
 
@@ -46,6 +50,7 @@ const CARD: AiManagerCard = {
   manager_telegram_user_id: null,
   manager_language: null,
   manager_choices: [{ actor_id: "m-1", name: "Dara (Manager)" }],
+  review: REVIEW_DEFAULTS,
 };
 
 function message(
@@ -89,6 +94,18 @@ function fakeApi(overrides: Partial<AiManagerApi> = {}): AiManagerApi {
             manager_name:
               change.manager_actor_id === null ? null : "Dara (Manager)",
             manager_telegram_user_id: change.manager_telegram_user_id,
+            version: version + 1,
+          }),
+      ),
+    saveReview: vi
+      .fn()
+      .mockImplementation(
+        (_property: string, version: number, change: AiManagerReviewChange) =>
+          Promise.resolve({
+            ...CARD,
+            review: Object.fromEntries(
+              Object.entries(change).filter(([key]) => key !== "reason"),
+            ) as unknown as AiManagerReview,
             version: version + 1,
           }),
       ),
@@ -691,5 +708,146 @@ describe("AI Manager client and rights", () => {
       AiManagerForbiddenError,
     );
     await waitFor(() => undefined);
+  });
+});
+
+describe("AI Manager upgrade: the day review and needs attention lines (DL-291)", () => {
+  it("TEST-FE-2524 shows the saved lines and saves the changed ones with the version and a reason", async () => {
+    const api = fakeApi();
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    expect(
+      await screen.findByText("Day review and needs attention"),
+    ).toBeTruthy();
+    const time = screen.getByLabelText<HTMLInputElement>(
+      "Day review time (every day)",
+    );
+    expect(time.value).toBe("18:00");
+    expect(
+      screen.getByLabelText<HTMLInputElement>(
+        "Urgent repair with nobody on it (minutes)",
+      ).value,
+    ).toBe("60");
+    expect(
+      screen.getByText(/staff checklist done by 18:00, up to 5 suggestions/),
+    ).toBeTruthy();
+    fireEvent.change(time, { target: { value: "18:30" } });
+    fireEvent.change(screen.getByLabelText("Normal repair open (days)"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+      target: { value: "Evening review later" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(
+      await screen.findByText("Saved. The next review uses the new values."),
+    ).toBeTruthy();
+    expect(api.saveReview).toHaveBeenCalledWith("p1", 0, {
+      ...REVIEW_DEFAULTS,
+      day_review_time: "18:30",
+      repair_normal_days: 5,
+      reason: "Evening review later",
+    });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Normal repair open (days)")
+        .value,
+    ).toBe("5");
+  });
+
+  it("TEST-FE-2525 marks every number outside its range and needs a reason; a stale version shows the newest", async () => {
+    const newer = {
+      ...CARD,
+      version: 3,
+      review: { ...REVIEW_DEFAULTS, meter_late_days: 4 },
+    };
+    const api = fakeApi({
+      saveReview: vi.fn().mockRejectedValue(new AiManagerChangedError()),
+      read: vi.fn().mockResolvedValueOnce(CARD).mockResolvedValue(newer),
+    });
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    await screen.findByText("Day review and needs attention");
+    fireEvent.change(
+      screen.getByLabelText("Urgent repair with nobody on it (minutes)"),
+      { target: { value: "10" } },
+    );
+    fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
+      target: { value: "2.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
+      "Type a whole number from 15 to 1440.",
+      "Type a whole number from 1 to 7.",
+      "Write a reason.",
+    ]);
+    expect(
+      screen
+        .getByLabelText("Late arrivals in one week")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(api.saveReview).not.toHaveBeenCalled();
+
+    fireEvent.change(
+      screen.getByLabelText("Urgent repair with nobody on it (minutes)"),
+      { target: { value: "90" } },
+    );
+    fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+      target: { value: "More time" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(
+      await screen.findByText(
+        "Someone saved these settings first. The newest ones are shown; save again.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLInputElement>("Meter reading late (days)")
+          .value,
+      ).toBe("4");
+    });
+  });
+
+  it("TEST-FE-2526 sends the review lines to their own address with the version and token; a card without them shows the agreed numbers", async () => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue(
+      "__Host-prm_csrf=token-1",
+    );
+    const { review: _unused, ...plain } = CARD;
+    expect(_unused).toEqual(REVIEW_DEFAULTS);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: { ...plain, version: 2, day_review_time: "19:00" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const saved = await aiManagerApi.saveReview("p 1", 1, {
+      ...REVIEW_DEFAULTS,
+      day_review_time: "19:00",
+      reason: "Later",
+    });
+    expect(saved.review).toEqual({
+      ...REVIEW_DEFAULTS,
+      day_review_time: "19:00",
+    });
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/properties/p%201/ai-manager/review");
+    expect(init.method).toBe("PUT");
+    expect(init.headers).toMatchObject({
+      "If-Match": '"1"',
+      "X-CSRF-Token": "token-1",
+    });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      day_review_time: "19:00",
+      reason: "Later",
+    });
   });
 });

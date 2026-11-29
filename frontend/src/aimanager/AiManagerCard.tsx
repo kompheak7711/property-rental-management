@@ -1,6 +1,8 @@
 // AI Manager step 3 (DL-263, mock-up phase 4 "Administration · Settings · AI Manager"): the
 // Owner's settings card. Only the Owner (ai_manager.manage) sees the tab; the server checks it
 // again. A change needs a reason and is saved with the version read (412 if someone saved first).
+// AI Manager upgrade: the Manager's Telegram (DL-288) and the "Day review and needs attention"
+// lines (DL-291) are their own sections below, each saved on its own.
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
@@ -17,6 +19,7 @@ import {
   usdText,
 } from "./aiManagerClient";
 import { ManagerTelegramSection } from "./ManagerTelegramSection";
+import { ReviewLinesSection } from "./ReviewLinesSection";
 import { ait } from "./text";
 
 interface Draft {
@@ -366,6 +369,13 @@ export function AiManagerSettingsCard({
         card={card}
         language={language}
         // Only the card (its version and the Manager) changes; unsaved edits above stay.
+        onCard={setCard}
+        propertyId={propertyId}
+      />
+      <ReviewLinesSection
+        api={api}
+        card={card}
+        language={language}
         onCard={setCard}
         propertyId={propertyId}
       />

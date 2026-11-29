@@ -1,5 +1,5 @@
-"""HTTP tests for the AI Manager settings card and history (DL-263), and the Manager's Telegram
-line (DL-288), with an in-memory flow."""
+"""HTTP tests for the AI Manager settings card and history (DL-263), the Manager's Telegram
+line (DL-288) and the "Day review and needs attention" lines (DL-291), with an in-memory flow."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from property_rental.ai_manager_api import (
     AiManagerInvalid,
     AiManagerManagerChange,
+    AiManagerReviewChange,
     AiManagerSettingsChange,
     AiManagerVersionConflict,
     UnavailableAiManagerFlow,
@@ -115,6 +116,24 @@ class InMemoryAiManagerFlow:
             "manager_name": None if manager is None else "Dara (Manager)",
             "manager_telegram_user_id": values.manager_telegram_user_id,
             "manager_language": None,
+            "version": expected_version + 1,
+        }
+        return dict(self.saved)
+
+    def save_review(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerReviewChange,
+    ) -> dict[str, Any]:
+        del property_id
+        if expected_version != self.saved["version"]:
+            raise AiManagerVersionConflict(-1)
+        self.saves.append((actor_id, values.reason))
+        self.saved = {
+            **self.saved,
+            **values.model_dump(exclude={"reason"}),
             "version": expected_version + 1,
         }
         return dict(self.saved)
@@ -289,3 +308,59 @@ def test_the_owner_sets_and_clears_the_manager_with_the_version_and_a_reason() -
     )
     assert cleared.status_code == 200
     assert cleared.json()["data"]["manager_actor_id"] is None
+
+
+REVIEW: dict[str, Any] = {
+    "day_review_time": "18:30",
+    "urgent_repair_minutes": 90,
+    "repair_urgent_days": 2,
+    "repair_normal_days": 5,
+    "repeat_problem_count": 4,
+    "repeat_problem_days": 45,
+    "meter_late_days": 2,
+    "late_count_per_week": 3,
+    "expense_wait_days": 4,
+    "reason": "Evening review a little later",
+}
+
+
+def test_the_owner_sets_the_day_review_lines_with_the_version_and_a_reason() -> None:
+    """DL-291: the card shows the 473 defaults; only the Owner saves the review lines."""
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    manager = client(property_id, flow, "ai_office.view", "staff_tasks.give", "settings.manage")
+    url = f"/properties/{property_id}/ai-manager/review"
+
+    card = owner.get(f"/properties/{property_id}/ai-manager").json()["data"]
+    assert card["day_review_time"] == "18:00" and card["urgent_repair_minutes"] == 60
+    assert card["repair_normal_days"] == 3 and card["expense_wait_days"] == 2
+    assert manager.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW).status_code == 403
+    assert owner.put(url, headers={"If-Match": '"0"'}, json=REVIEW).status_code == 403  # no browser
+    assert owner.put(url, headers=BROWSER, json=REVIEW).status_code == 412
+    for change in (
+        {"day_review_time": "18.30"},
+        {"day_review_time": "24:00"},
+        {"urgent_repair_minutes": 14},
+        {"urgent_repair_minutes": 1441},
+        {"repair_urgent_days": 0},
+        {"repair_normal_days": 61},
+        {"repeat_problem_count": 1},
+        {"repeat_problem_days": 6},
+        {"meter_late_days": 16},
+        {"late_count_per_week": 8},
+        {"expense_wait_days": 31},
+        {"reason": "  "},
+        {"checklist_time": "09:00"},
+    ):
+        answer = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW | change)
+        assert answer.status_code == 422, change
+    assert flow.saves == []
+
+    saved = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW)
+    assert saved.status_code == 200 and saved.headers["ETag"] == '"1"'
+    data = saved.json()["data"]
+    assert data["day_review_time"] == "18:30" and data["repeat_problem_days"] == 45
+    assert data["enabled"] is False  # the other card lines stay as they were
+    assert flow.saves[-1][1] == "Evening review a little later"
+    assert owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW).status_code == 412

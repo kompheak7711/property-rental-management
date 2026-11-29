@@ -168,6 +168,73 @@ const TEXT = {
     "Saved. No Manager uses the bot now.",
     "បានរក្សាទុក។ ឥឡូវគ្មានអ្នកគ្រប់គ្រងប្រើបូតទេ។",
   ],
+  // DL-291: the "Day review and needs attention" lines.
+  rv_title: [
+    "Day review and needs attention",
+    "ការពិនិត្យប្រចាំថ្ងៃ និងអ្វីដែលត្រូវយកចិត្តទុកដាក់",
+  ],
+  rv_sub: [
+    "When the AI Manager sends the day review, and when something counts as needing attention. Each number can be changed.",
+    "ពេលអ្នកគ្រប់គ្រង AI ផ្ញើការពិនិត្យប្រចាំថ្ងៃ និងពេលណាអ្វីមួយត្រូវយកចិត្តទុកដាក់។ លេខនីមួយៗអាចផ្លាស់ប្ដូរបាន។",
+  ],
+  rv_time: [
+    "Day review time (every day)",
+    "ម៉ោងពិនិត្យប្រចាំថ្ងៃ (រៀងរាល់ថ្ងៃ)",
+  ],
+  rv_time_help: [
+    "What is still open today, and up to 5 suggestions.",
+    "អ្វីដែលនៅបើកថ្ងៃនេះ និងការណែនាំរហូតដល់ 5។",
+  ],
+  rv_numbers: [
+    "Needs attention when (you can change each number)",
+    "ត្រូវយកចិត្តទុកដាក់ពេល (អ្នកអាចផ្លាស់ប្ដូរលេខនីមួយៗ)",
+  ],
+  rv_urgent_repair_minutes: [
+    "Urgent repair with nobody on it (minutes)",
+    "ការជួសជុលបន្ទាន់ដែលគ្មាននរណាធ្វើ (នាទី)",
+  ],
+  rv_repair_urgent_days: [
+    "Urgent repair open (days)",
+    "ការជួសជុលបន្ទាន់នៅបើក (ថ្ងៃ)",
+  ],
+  rv_repair_normal_days: [
+    "Normal repair open (days)",
+    "ការជួសជុលធម្មតានៅបើក (ថ្ងៃ)",
+  ],
+  rv_repeat_problem_count: [
+    "Same problem in one Unit (times)",
+    "បញ្ហាដដែលក្នុងបន្ទប់មួយ (ដង)",
+  ],
+  rv_repeat_problem_days: [
+    "… within this many days",
+    "… ក្នុងរយៈពេលប៉ុន្មានថ្ងៃនេះ",
+  ],
+  rv_meter_late_days: ["Meter reading late (days)", "ការអានកុងទ័រយឺត (ថ្ងៃ)"],
+  rv_late_count_per_week: [
+    "Late arrivals in one week",
+    "ការមកយឺតក្នុងមួយសប្ដាហ៍",
+  ],
+  rv_expense_wait_days: [
+    "Expense request waiting (days)",
+    "សំណើចំណាយកំពុងរង់ចាំ (ថ្ងៃ)",
+  ],
+  rv_fixed: [
+    "These stay as agreed: staff checklist done by 18:00, up to 5 suggestions per review, up to 3 questions per employee a day.",
+    "ទាំងនេះនៅដដែលដូចបានព្រមព្រៀង៖ បញ្ជីការងារបុគ្គលិករួចមុនម៉ោង 18:00 ការណែនាំរហូតដល់ 5 ក្នុងមួយការពិនិត្យ សំណួររហូតដល់ 3 ក្នុងមួយបុគ្គលិកក្នុងមួយថ្ងៃ។",
+  ],
+  rv_range: [
+    "Type a whole number from {0} to {1}.",
+    "សូមវាយលេខគត់ពី {0} ដល់ {1}។",
+  ],
+  rv_reason: [
+    "Reason for the review lines change",
+    "មូលហេតុនៃការផ្លាស់ប្ដូរបន្ទាត់ពិនិត្យ",
+  ],
+  rv_save: ["Save review lines", "រក្សាទុកបន្ទាត់ពិនិត្យ"],
+  rv_saved: [
+    "Saved. The next review uses the new values.",
+    "បានរក្សាទុក។ ការពិនិត្យបន្ទាប់ប្រើតម្លៃថ្មី។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AiTextKey = keyof typeof TEXT;
