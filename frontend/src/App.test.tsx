@@ -908,7 +908,7 @@ describe("local sign-in", () => {
     });
     expect(
       await screen.findByText(
-        "Your recovery codes: 10 still work. Made by the server set-up 2026-08-20T08:00:00.000Z.",
+        "Your recovery codes: 10 still work. Made by the server set-up 20/08/2026 15:00.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -1093,6 +1093,40 @@ describe("local sign-in", () => {
     expect(
       await screen.findByRole("heading", { name: "Account and access" }),
     ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2499 shows the My account page in Khmer with Phnom Penh times", async () => {
+    window.localStorage.setItem("chetana.language", "km");
+    openPage("account");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: {
+              ...session,
+              idle_expires_at: "2099-08-22T10:30:00Z",
+              absolute_expires_at: "2099-08-23T10:00:00Z",
+            },
+            meta: { request_id: "restore-session" },
+          }),
+        ),
+      ),
+    );
+
+    render(<App environment="development" buildId="test-build" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "គណនី និងការចូលប្រើ" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "សុវត្ថិភាពលេខកូដសង្គ្រោះ" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("22/08/2099 17:30")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Account and access" }),
+    ).not.toBeInTheDocument();
+    window.localStorage.removeItem("chetana.language");
   });
 
   it("TEST-FE-016 shows and updates capability-checked Property business configuration", async () => {
@@ -2558,9 +2592,7 @@ describe("local sign-in", () => {
       target: { value: "password" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(
-      await screen.findByText("2026-08-24T10:00:00.000Z"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("24/08/2026 17:00")).toBeInTheDocument();
 
     releaseStoredGate();
     await act(async () => {
@@ -2568,10 +2600,8 @@ describe("local sign-in", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByText("2026-08-24T10:00:00.000Z")).toBeInTheDocument();
-    expect(
-      screen.queryByText("2026-08-23T10:00:00.000Z"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("24/08/2026 17:00")).toBeInTheDocument();
+    expect(screen.queryByText("23/08/2026 17:00")).not.toBeInTheDocument();
   });
 
   it("TEST-FE-706 keeps a session restore that finishes during a sign-in from opening the app", async () => {
@@ -2633,17 +2663,13 @@ describe("local sign-in", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(screen.getByRole("main")).toHaveAccessibleName("Sign in");
-    expect(
-      screen.queryByText("2026-08-23T10:00:00.000Z"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("23/08/2026 17:00")).not.toBeInTheDocument();
 
     await act(async () => {
       answers.login?.({ phase: "authenticated", session: newerSession });
       await Promise.resolve();
     });
-    expect(
-      await screen.findByText("2026-08-24T10:00:00.000Z"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("24/08/2026 17:00")).toBeInTheDocument();
   });
 
   it("TEST-FE-073 removes Customer commands while logout is pending", async () => {
