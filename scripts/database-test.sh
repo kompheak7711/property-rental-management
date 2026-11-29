@@ -463,6 +463,12 @@ database_test_suites='
   tests/test_short_stay_guest_notices_migration.py
   tests/test_housekeeping_auto_assign_migration.py
   tests/test_short_stay_history_names_migration.py
+  tests/test_ai_manager_manager_migration.py
+  tests/test_ai_manager_reviews_migration.py
+  tests/test_ai_manager_tasks_migration.py
+  tests/test_ai_manager_questions_migration.py
+  tests/test_ai_manager_faq_migration.py
+  tests/test_ai_office_migration.py
 '
 # The General Ledger suites run first, in a pytest run of their own on the new database: the other
 # suites leave balances on the one Property (up to the largest bigint) that no books can hold.
