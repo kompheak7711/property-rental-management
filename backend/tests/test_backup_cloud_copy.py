@@ -123,7 +123,12 @@ class FakeSpaces:
         if method == "DELETE":
             self.objects.pop(key, None)
             return Answer(204, b"", {})
-        assert method == "GET" and key == ""
+        assert method == "GET"
+        if key:
+            # Reading one object back (the Mac's copy of the backups, DL-286).
+            if key not in self.objects:
+                return Answer(404, b"<Error><Code>NoSuchKey</Code></Error>", {})
+            return Answer(200, self.objects[key], {})
         query = {name: values[0] for name, values in parse_qs(parts.query).items()}
         assert query["list-type"] == "2"
         names = sorted(name for name in self.objects if name.startswith(query["prefix"]))
