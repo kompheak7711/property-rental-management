@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { todayInPhnomPenh } from "./shell/format";
+import { momentText, todayInPhnomPenh } from "./shell/format";
 
 import {
   type ApprovalsApi,
@@ -152,6 +152,8 @@ import {
 } from "./customerLedgerClient";
 import { type Language, storeLanguage, storedLanguage } from "./signInText";
 import { AppShell } from "./shell/AppShell";
+import { act } from "./account/text";
+import { useFocusAfterRefusedForm } from "./shell/focusRefused";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
@@ -293,9 +295,9 @@ type SubmissionState = "idle" | "submitting" | "succeeded" | "failed";
 // Login sub-slice L6: every step before the session lives in the sign-in layer.
 type Screen = "sign_in" | "authenticated";
 
-function formatDateTime(value: string): string {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "Unavailable" : parsed.toISOString();
+/** V1.3 29/11/2026: My account times as "24/10/2026 12:30" in Phnom Penh (were UTC). */
+function accountMoment(value: string): string {
+  return Number.isNaN(new Date(value).getTime()) ? "—" : momentText(value);
 }
 
 const CUSTOMER_RECONCILIATION_STORAGE_KEY =
@@ -811,6 +813,8 @@ export function App({
   );
   const accessSequence = useRef(0);
   const [language, setLanguage] = useState<Language>(storedLanguage);
+  // V1.3 29/11/2026: after a refused form the cursor goes to the first wrong box.
+  useFocusAfterRefusedForm();
   function changeLanguage(next: Language) {
     setLanguage(next);
     storeLanguage(next);
@@ -1107,12 +1111,11 @@ export function App({
         setSession(result);
         setShowReauthentication(false);
         setSubmissionState("succeeded");
-        setNotice(
-          "Recent authentication confirmed for protected administration.",
-        );
+        setNotice(act(language, "reauth_done"));
       })
       .catch(() => {
         setSubmissionState("failed");
+        setNotice(act(language, "reauth_failed"));
       });
   }
 
@@ -1225,13 +1228,11 @@ export function App({
         setRecoveryCodes(result);
         loadLiveRecoverySet();
         setSubmissionState("succeeded");
-        setNotice(
-          "Recovery codes were generated. Save them now; they will not be shown again.",
-        );
+        setNotice(act(language, "generated"));
       })
       .catch(() => {
         setSubmissionState("failed");
-        setNotice("Recovery codes could not be generated.");
+        setNotice(act(language, "generate_failed"));
       });
   }
 
@@ -1247,13 +1248,11 @@ export function App({
         setRecoveryCodes(result);
         loadLiveRecoverySet();
         setSubmissionState("succeeded");
-        setNotice(
-          "The prior recovery-code set was invalidated. Save this replacement set now.",
-        );
+        setNotice(act(language, "replaced"));
       })
       .catch(() => {
         setSubmissionState("failed");
-        setNotice("Recovery codes could not be replaced.");
+        setNotice(act(language, "replace_failed"));
       });
   }
 
@@ -2541,44 +2540,40 @@ export function App({
           className="shell-page"
           data-page="account"
           hidden={!shown("account")}
-          lang="en"
+          lang={language}
         >
           <section className="workspace-panel">
             <div className="workspace-heading">
-              <h2 id="screen-heading">Account and access</h2>
+              <h2 id="screen-heading">{act(language, "heading")}</h2>
             </div>
             <section
               aria-labelledby="session-heading"
               className="information-card"
             >
-              <h3 id="session-heading">Current session</h3>
+              <h3 id="session-heading">{act(language, "session")}</h3>
               <dl className="detail-list">
                 <div>
-                  <dt>Inactivity expiry</dt>
-                  <dd>{formatDateTime(session.idle_expires_at)}</dd>
+                  <dt>{act(language, "idle_expiry")}</dt>
+                  <dd>{accountMoment(session.idle_expires_at)}</dd>
                 </div>
                 <div>
-                  <dt>Absolute expiry</dt>
-                  <dd>{formatDateTime(session.absolute_expires_at)}</dd>
+                  <dt>{act(language, "absolute_expiry")}</dt>
+                  <dd>{accountMoment(session.absolute_expires_at)}</dd>
                 </div>
                 <div>
-                  <dt>MFA assurance</dt>
-                  <dd>{session.mfa_assurance.replace("_", " ")}</dd>
+                  <dt>{act(language, "mfa")}</dt>
+                  <dd>{act(language, `mfa_${session.mfa_assurance}`)}</dd>
                 </div>
                 <div>
-                  <dt>Recent authentication</dt>
+                  <dt>{act(language, "recent")}</dt>
                   <dd>
                     {session.reauthenticated_at === null
-                      ? "Not recorded"
-                      : formatDateTime(session.reauthenticated_at)}
+                      ? act(language, "not_recorded")
+                      : accountMoment(session.reauthenticated_at)}
                   </dd>
                 </div>
               </dl>
-              <p className="panel-help">
-                The application returns to sign-in after 30 minutes of
-                inactivity or 24 hours total. Unsaved commands are never
-                reported as successful. Session timestamps are shown in UTC.
-              </p>
+              <p className="panel-help">{act(language, "session_help")}</p>
               <button
                 onClick={() => {
                   setShowReauthentication((shown) => !shown);
@@ -2586,8 +2581,8 @@ export function App({
                 type="button"
               >
                 {showReauthentication
-                  ? "Cancel reauthentication"
-                  : "Reauthenticate for protected administration"}
+                  ? act(language, "reauth_cancel")
+                  : act(language, "reauth_open")}
               </button>
               {showReauthentication && (
                 <form
@@ -2595,7 +2590,9 @@ export function App({
                   onSubmit={handleReauthentication}
                 >
                   <div className="form-field">
-                    <label htmlFor="reauth-password">Password</label>
+                    <label htmlFor="reauth-password">
+                      {act(language, "password")}
+                    </label>
                     <input
                       autoComplete="current-password"
                       id="reauth-password"
@@ -2605,9 +2602,7 @@ export function App({
                     />
                   </div>
                   <div className="form-field">
-                    <label htmlFor="reauth-code">
-                      Authenticator code, when required
-                    </label>
+                    <label htmlFor="reauth-code">{act(language, "code")}</label>
                     <input
                       autoComplete="one-time-code"
                       id="reauth-code"
@@ -2616,7 +2611,7 @@ export function App({
                     />
                   </div>
                   <button disabled={isSubmitting} type="submit">
-                    Confirm recent authentication
+                    {act(language, "reauth_confirm")}
                   </button>
                 </form>
               )}
@@ -2625,34 +2620,31 @@ export function App({
               aria-labelledby="recovery-heading"
               className="information-card"
             >
-              <h3 id="recovery-heading">Recovery safety</h3>
-              <p>
-                Recovery codes are single-use and are never displayed again
-                after issuance. Authorized administrative recovery requires
-                explicit consequence and audit confirmation.
-              </p>
-              <p className="panel-help">
-                Staff are not granted recovery authority for Owner or Manager
-                accounts. Role labels never replace server-side capability
-                checks.
-              </p>
+              <h3 id="recovery-heading">{act(language, "recovery")}</h3>
+              <p>{act(language, "recovery_help")}</p>
+              <p className="panel-help">{act(language, "recovery_staff")}</p>
               {liveRecoverySet !== undefined && recoveryCodes === null && (
                 <p>
                   {liveRecoverySet === null
-                    ? "You have no recovery codes."
-                    : `Your recovery codes: ${String(liveRecoverySet.usable_count)} still work. ${
-                        liveRecoverySet.made_by === "issued"
-                          ? "First made"
-                          : liveRecoverySet.made_by === "regenerated"
-                            ? "Replaced"
-                            : "Made by the server set-up"
-                      } ${formatDateTime(liveRecoverySet.created_at)}.`}
+                    ? act(language, "no_codes")
+                    : act(
+                        language,
+                        "codes_left",
+                        String(liveRecoverySet.usable_count),
+                        act(
+                          language,
+                          liveRecoverySet.made_by === "issued"
+                            ? "made_issued"
+                            : liveRecoverySet.made_by === "regenerated"
+                              ? "made_regenerated"
+                              : "made_setup",
+                        ),
+                        accountMoment(liveRecoverySet.created_at),
+                      )}
                 </p>
               )}
               {session.reauthenticated_at === null ? (
-                <p className="muted">
-                  Reauthenticate before generating or replacing recovery codes.
-                </p>
+                <p className="muted">{act(language, "reauth_first")}</p>
               ) : recoveryCodes === null ? (
                 liveRecoverySet === null ? (
                   <button
@@ -2660,15 +2652,12 @@ export function App({
                     onClick={issueRecoveryCodes}
                     type="button"
                   >
-                    Generate one-time recovery codes
+                    {act(language, "generate")}
                   </button>
                 ) : liveRecoverySet === undefined ? (
                   // Nothing while the read runs (review round 2).
                   liveRecoverySetFailed && (
-                    <p className="muted">
-                      Your recovery codes could not be checked. Reload the page
-                      to try again.
-                    </p>
+                    <p className="muted">{act(language, "check_failed")}</p>
                   )
                 ) : (
                   <button
@@ -2676,18 +2665,18 @@ export function App({
                     onClick={regenerateRecoveryCodes}
                     type="button"
                   >
-                    Replace my recovery codes
+                    {act(language, "replace")}
                   </button>
                 )
               ) : (
                 <div
-                  aria-label="One-time recovery codes"
+                  aria-label={act(language, "codes_region")}
                   className="one-time-material"
                   role="region"
                 >
                   <p>
-                    <strong>Shown once:</strong> save each code outside this
-                    application. Each code can be used only once.
+                    <strong>{act(language, "shown_once")}</strong>{" "}
+                    {act(language, "shown_once_help")}
                   </p>
                   <ol>
                     {recoveryCodes.codes.map((code) => (
@@ -2702,18 +2691,16 @@ export function App({
                       onClick={regenerateRecoveryCodes}
                       type="button"
                     >
-                      Invalidate and replace this set
+                      {act(language, "replace_set")}
                     </button>
                     <button
                       onClick={() => {
                         setRecoveryCodes(null);
-                        setNotice(
-                          "Recovery codes were cleared from this screen and cannot be displayed again.",
-                        );
+                        setNotice(act(language, "cleared"));
                       }}
                       type="button"
                     >
-                      I saved these codes—clear them
+                      {act(language, "saved")}
                     </button>
                   </div>
                 </div>
