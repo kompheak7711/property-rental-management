@@ -77205,6 +77205,26 @@
       "notes": "Browser test 25/11/2026: the example dates in the rate messages are the next ones after today."
     },
     {
+      "test_id": "TEST-FE-2499",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/App.test.tsx",
+      "status": "implemented",
+      "notes": "V1.3 29/11/2026: the My account page shows Khmer words and Phnom Penh times."
+    },
+    {
+      "test_id": "TEST-FE-2500",
+      "upstream_ids": [
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/focusRefused.test.tsx",
+      "status": "implemented",
+      "notes": "V1.3 29/11/2026: after a refused form the cursor goes to the first wrong box."
+    },
+    {
       "test_id": "TEST-FE-2501",
       "upstream_ids": [
         "UI-008"
