@@ -80019,6 +80019,16 @@
       "test_path": "backend/tests/test_api_contract_snapshot.py",
       "status": "implemented",
       "notes": "R0: the build version and the optional public calendar setting from the environment do not change what the snapshots record."
+    },
+    {
+      "test_id": "TEST-FE-2551",
+      "upstream_ids": [
+        "DL-291"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "A number typed as soon as the Day review and needs attention lines show is kept: the saved lines are copied into the form while rendering, not in an after-paint effect (the cause of the flaky TEST-FE-2525)."
     }
   ]
 }

@@ -5,7 +5,7 @@
 // someone saved first). The staff checklist time, the suggestions per review and the questions
 // per employee stay as agreed (fixed in the reviews, step 2).
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { FieldError } from "../settings/BusinessTab";
 import { Icon } from "../shell/icons";
@@ -62,11 +62,14 @@ export function ReviewLinesSection({
   const [busy, setBusy] = useState(false);
 
   // A newer card with other saved lines (saved here or by someone else) shows them; a save of
-  // another part of the card keeps unsaved edits here.
+  // another part of the card keeps unsaved edits here. The check runs while rendering, not in an
+  // effect: an effect ran after the first paint and could undo a number typed at once.
   const savedLines = JSON.stringify(card.review);
-  useEffect(() => {
-    setDraft(draftOf(JSON.parse(savedLines) as AiManagerReview));
-  }, [savedLines]);
+  const [shownLines, setShownLines] = useState(savedLines);
+  if (shownLines !== savedLines) {
+    setShownLines(savedLines);
+    setDraft(draftOf(card.review));
+  }
 
   function change(patch: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...patch }));
