@@ -581,4 +581,62 @@ describe("Settings", () => {
     ).toContain("tenanthelper");
     expect(screen.queryByRole("link", { name: "Tenant helper" })).toBeNull();
   });
+  it("TEST-FE-2546 the AI Manager tab shows the Reports group card under the AI Manager card (DL-293)", async () => {
+    window.location.hash = "#/settings/aimanager";
+    const groupApi = {
+      read: vi.fn(() =>
+        Promise.resolve({
+          state: "NOT_LINKED" as const,
+          enabled: false,
+          title: null,
+          language: "en" as const,
+          linked_at: null,
+          linked_by_owner: false,
+          broken_reason: null,
+          broken_at: null,
+          ai_manager_on: true,
+          manager_set: false,
+          manager_name: null,
+          check: null,
+          joined: [],
+          last_post: null,
+          topics: [],
+          version: 0,
+        }),
+      ),
+      save: vi.fn(),
+      forget: vi.fn(),
+    };
+    const aiApi = {
+      read: vi.fn(() => new Promise<never>(() => undefined)),
+      save: vi.fn(),
+      saveManager: vi.fn(),
+      saveReview: vi.fn(),
+      history: vi.fn(),
+    };
+    render(
+      <SettingsPage
+        active
+        aiApi={aiApi}
+        businessApi={businessApi}
+        capabilities={new Set(["ai_manager.manage"])}
+        earlier={{}}
+        groupApi={groupApi}
+        healthApi={{ status: vi.fn(() => new Promise<never>(() => undefined)) }}
+        language="en"
+        myUserId="owner-1"
+        propertyId="property-1"
+        ratesApi={ratesApi}
+        reauthenticate={vi.fn()}
+        rolesApi={rolesApiOf()}
+        unitApi={setupApi}
+        usersApi={usersApi}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Reports group" }),
+    ).toBeTruthy();
+    expect(groupApi.read).toHaveBeenCalledWith("property-1");
+    expect(aiApi.read).toHaveBeenCalledWith("property-1");
+  });
 });

@@ -22,6 +22,10 @@ hello message saves the Manager's language and gets a short answer in it.
 AI Manager upgrade step 3 (DL-289): a tap on a suggestion card's button (Give task, Change, Not
 now, a person or a day) goes to the card handler given by the pull job, before the item is
 confirmed, so a tap that fails is tried again on the next run.
+
+All reports in one place, step 2 (DL-293): an item from a group goes to the Reports group
+handler given by the pull job (/link, a join or a leave, the bot removed), before anything else;
+an item it cannot finish now is tried again on the next run.
 """
 
 from __future__ import annotations
@@ -147,11 +151,21 @@ class CollectResult:
     confirmed: int = 0
     languages: int = 0
     taps: int = 0
+    groups: int = 0
+
+
+class TryAgain(Exception):
+    """An item a handler cannot finish now (Telegram away): it is not confirmed, so the relay
+    keeps it and the next run tries again."""
 
 
 # A card tap handler (DL-289): the opened item, the Owner's and the Manager's accounts; True when
 # it was a card tap and is done, False when it is not a card tap. It raises psycopg errors.
 TapHandler = Callable[[dict[str, Any], int | None, int | None], bool]
+# The Reports group handler (DL-293): the opened item, the Owner's and the Manager's accounts;
+# True when it was a group item and is done, False when it is not from a group. It raises psycopg
+# errors and TryAgain.
+GroupHandler = Callable[[dict[str, Any], int | None, int | None], bool]
 
 
 def owner_account(settings: dict[str, Any]) -> int | None:
@@ -261,6 +275,7 @@ def collect(
     limit: int = 50,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
     tap: TapHandler | None = None,
+    group: GroupHandler | None = None,
 ) -> CollectResult:
     """Collect the Manager bot's items, save each once, then confirm them to the relay."""
     batch = client.pull(limit, bot=BOT)
@@ -282,6 +297,18 @@ def collect(
             result.refused += 1
             log("ai_manager_bot:refused:unknown_format")
             continue
+        if group is not None:
+            try:
+                grouped = group(plain, owner, manager)
+            except (psycopg.Error, TryAgain):
+                # Not confirmed: the relay keeps it and the next run tries again.
+                result.refused += 1
+                log("ai_manager_bot:refused:group_not_done")
+                continue
+            if grouped:
+                result.groups += 1
+                done.append(item.item_id)
+                continue
         language = language_tap(plain, manager)
         if language is not None and manager is not None:
             try:

@@ -402,6 +402,12 @@ from property_rental.reports import (
     UnavailableReportStore,
 )
 from property_rental.reports_api import create_reports_router
+from property_rental.reports_group_api import (
+    PostgresReportsGroupFlow,
+    ReportsGroupFlow,
+    UnavailableReportsGroupFlow,
+    create_reports_group_router,
+)
 from property_rental.reservation import (
     ReservationDepositDraftRequired,
     ReservationIdempotencyKeyReused,
@@ -718,6 +724,7 @@ def create_app(
     building_flow: BuildingFlow | None = None,
     ai_manager_flow: AiManagerFlow | None = None,
     ai_office_flow: AiOfficeFlow | None = None,
+    reports_group_flow: ReportsGroupFlow | None = None,
     tenant_helper_flow: TenantHelperFlow | None = None,
     front_desk_flow: FrontDeskFlow | None = None,
     bill_flow: BillFlow | None = None,
@@ -1749,6 +1756,19 @@ def create_app(
                 PostgresAiOfficeFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableAiOfficeFlow()
+            ),
+            resolved_settings,
+        )
+    )
+    # All reports in one place, step 2 (DL-293): the Reports group card.
+    include_signed_in(
+        create_reports_group_router(
+            actor_resolver,
+            reports_group_flow
+            or (
+                PostgresReportsGroupFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableReportsGroupFlow()
             ),
             resolved_settings,
         )

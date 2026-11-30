@@ -349,3 +349,51 @@ def test_a_card_tap_goes_to_the_card_handler_and_a_failed_one_stays_in_the_relay
         client=client(relay), key=office_key, store=store, log=lambda _: None, tap=handler
     )
     assert again.taps == 1 and relay.items == {}
+
+
+def test_a_reports_group_item_goes_to_the_group_handler_first_and_a_retry_stays_in_the_relay(
+    office_key: rsa.RSAPrivateKey,
+) -> None:
+    """DL-293: an update from the Reports group is handled before taps and questions; a
+    Telegram refusal to answer leaves it in the relay for the next run, and a private text
+    still goes on to be a question."""
+    relay = FakeRelay(office_key)
+    store = FakeStore()
+    store.values |= {"manager_actor_id": MANAGER_ACTOR, "manager_telegram_user_id": MANAGER}
+    order: list[str] = []
+    retry = {"/link later"}
+
+    def group(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        message = plain["payload"].get("message", {})
+        if message.get("chat", {}).get("id", 0) >= 0:
+            return False
+        if message.get("text") in retry:
+            raise ai_manager_bot.TryAgain()
+        order.append(f"group:{message.get('text')}:{owner}:{manager}")
+        return True
+
+    def tap(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        order.append("tap")
+        return False
+
+    linked = relay.add(OWNER, "/link", chat=-1001234567890)
+    later = relay.add(OWNER, "/link later", chat=-1001234567890)
+    asked = relay.add(OWNER, "Who has not paid?")
+    result = ai_manager_bot.collect(
+        client=client(relay),
+        key=office_key,
+        store=store,
+        log=lambda _: None,
+        tap=tap,
+        group=group,
+    )
+    assert order == [f"group:/link:{OWNER}:{MANAGER}", "tap"]
+    assert result.groups == 1 and result.refused == 1
+    assert list(relay.items) == [later]
+    assert linked not in store.saved and later not in store.saved
+    assert store.saved[asked]["kind"] == "QUESTION"
+    retry.clear()
+    again = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, group=group
+    )
+    assert again.groups == 1 and relay.items == {}

@@ -79559,6 +79559,366 @@
       "test_path": "backend/tests/test_cloud_deployment_files.py",
       "status": "implemented",
       "notes": "The cloud Telegram setup gives the relay the alert bot tied to this server's office key, only when the alert bot is set up."
+    },
+    {
+      "test_id": "test_the_two_migrations_follow_479_and_are_forward_only",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "Migrations 480 and 481 follow 479, are forward-only, and grant only the bot job's and the Owner's functions; the tables are read-only to the app."
+    },
+    {
+      "test_id": "test_only_the_owners_account_links_a_group_with_topics_and_an_admin_bot",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "Only the Owner's Telegram account links a group, only with the AI Manager on, Topics on and the bot an admin that manages topics; each refusal is logged; topics are saved for the linked group only."
+    },
+    {
+      "test_id": "test_reports_are_posted_once_in_their_topic_in_the_groups_language",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "Reports made since the link are posted once in their topic in the group's language, never the Manager's copy, Urgent only in quiet hours, at most 5 failed tries; Turn off stops posting."
+    },
+    {
+      "test_id": "test_the_owners_card_turns_it_off_or_on_and_forgets_it_with_a_version",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "Only the Owner reads the card and turns the group off or on, changes its language or forgets it, with the version; each change is audited; a new /link links again."
+    },
+    {
+      "test_id": "test_joins_leaves_member_checks_and_a_broken_link",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "Joins and leaves are logged and others who joined show on the card; member checks are saved hourly; a broken link is marked once and stops posting."
+    },
+    {
+      "test_id": "test_the_logs_are_append_only",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "The Reports group logs are never changed or removed."
+    },
+    {
+      "test_id": "test_a_report_to_a_person_in_the_group_is_recorded_not_sent_privately",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "An AI Manager report or warning to the Owner or the Manager who is in the group is marked in_group and recorded as skipped once, not sent privately; others still get it."
+    },
+    {
+      "test_id": "test_the_staff_summary_and_urgent_alert_skip_only_people_in_the_group",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_reports_group_migration.py",
+      "status": "implemented",
+      "notes": "The Staff bot's 18:00 summary and urgent alert to the Owner or the Manager in the group are skipped and logged; other people and other messages are sent as before."
+    },
+    {
+      "test_id": "test_a_group_item_is_a_link_a_join_a_leave_or_the_bot_removed",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "A group update is read as /link, a join, a leave, the bot removed or other; the bot id is read from the token."
+    },
+    {
+      "test_id": "test_the_owners_link_makes_the_five_topics_and_says_linked_in_each",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "The Owner's /link in a Topics group with the bot an admin makes the five topics in their colours and says Linked."
+    },
+    {
+      "test_id": "test_a_refused_link_says_in_the_group_what_is_missing",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "A refused /link says in the group, in English and Khmer, what is missing; a Telegram failure leaves the update to try again."
+    },
+    {
+      "test_id": "test_reports_are_posted_in_their_topic_and_a_deleted_topic_is_made_again",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "Reports are posted in their topic and saved as sent; a deleted topic is made again; quiet hours post Urgent only; a rate limit stops the run; nothing is posted while off."
+    },
+    {
+      "test_id": "test_telegram_refusing_the_group_breaks_the_link_and_tells_the_owner",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "Telegram refusing the group (no rights, Topics off, group gone) breaks the link, stops posting and tells the Owner privately."
+    },
+    {
+      "test_id": "test_someone_else_joining_is_named_to_the_owner_and_the_members_are_checked",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "Someone other than the Owner and the Manager joining is named to the Owner privately once, and the members are checked."
+    },
+    {
+      "test_id": "test_the_hourly_member_check_runs_only_when_due",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "The member check runs only when an hour has passed since the last one."
+    },
+    {
+      "test_id": "test_the_bot_removed_marks_the_link_broken_once",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group.py",
+      "status": "implemented",
+      "notes": "The bot removed from the group marks the link broken and tells the Owner once."
+    },
+    {
+      "test_id": "test_a_report_read_in_the_reports_group_is_recorded_not_sent_privately",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_answer.py",
+      "status": "implemented",
+      "notes": "A report for a person in the Reports group is recorded as skipped, not sent privately; a failed record sends it privately."
+    },
+    {
+      "test_id": "test_a_reports_group_item_goes_to_the_group_handler_first_and_a_retry_stays_in_the_relay",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ai_manager_bot.py",
+      "status": "implemented",
+      "notes": "A Reports group update is handled before taps and questions; a Telegram refusal leaves it in the relay for the next run."
+    },
+    {
+      "test_id": "test_only_the_owner_reads_and_changes_the_reports_group_card",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_reports_group_api.py",
+      "status": "implemented",
+      "notes": "Only the Owner reads and changes the Reports group card, with the browser check."
+    },
+    {
+      "test_id": "test_turn_off_on_and_the_language_need_the_version_and_good_values",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_reports_group_api.py",
+      "status": "implemented",
+      "notes": "Turn off, Turn on and the language need the current version and a known language; a stale version answers 412 with the newest."
+    },
+    {
+      "test_id": "test_forget_and_a_change_without_a_linked_group_is_refused_with_a_code",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_reports_group_api.py",
+      "status": "implemented",
+      "notes": "Forget answers the not-linked card; a change without a linked group is refused with REPORTS_GROUP_NOT_LINKED; refusals map to 403 and 422."
+    },
+    {
+      "test_id": "test_the_reports_group_card_without_a_database_answers_503",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_reports_group_api.py",
+      "status": "implemented",
+      "notes": "Without a database the Reports group card answers 503."
+    },
+    {
+      "test_id": "test_database_refusals_map_to_the_card_errors",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_reports_group_api.py",
+      "status": "implemented",
+      "notes": "The database refusals map to the card's errors, and an unreachable database is unavailable."
+    },
+    {
+      "test_id": "TEST-FE-2534",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Not linked: the four Telegram steps, and turn on the AI Manager first when it is off."
+    },
+    {
+      "test_id": "TEST-FE-2535",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Linked: the group, when and by whom it was linked, the Owner and the Manager in it, other people, the topics, the last post and the language."
+    },
+    {
+      "test_id": "TEST-FE-2536",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Says when the Owner or the Manager is not in the group yet, no Manager is set, or nothing was checked or posted yet."
+    },
+    {
+      "test_id": "TEST-FE-2537",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Turn off and Turn on save with the version read and keep the language."
+    },
+    {
+      "test_id": "TEST-FE-2538",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "The language of the reports is saved at once."
+    },
+    {
+      "test_id": "TEST-FE-2539",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "An orange line for each person who joined and the number of other people."
+    },
+    {
+      "test_id": "TEST-FE-2540",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "A red line when the link broke, how to link again, and only Forget."
+    },
+    {
+      "test_id": "TEST-FE-2541",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Forget asks first; Cancel keeps the group."
+    },
+    {
+      "test_id": "TEST-FE-2542",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "Shows the newest after a stale version or a group not linked any more; Try again after a failed read; nothing for a person without the right."
+    },
+    {
+      "test_id": "TEST-FE-2543",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "The card reads in Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2544",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads, saves and forgets at the Reports group address with the version and the token, and leaves out a topic it does not know."
+    },
+    {
+      "test_id": "TEST-FE-2545",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/aimanager/ReportsGroup.test.tsx",
+      "status": "implemented",
+      "notes": "The client turns 403, 412, 409 and other refusals into their errors and refuses a card it does not know."
+    },
+    {
+      "test_id": "TEST-FE-2546",
+      "upstream_ids": [
+        "DL-293"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/SettingsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager tab shows the Reports group card under the AI Manager card."
     }
   ]
 }
