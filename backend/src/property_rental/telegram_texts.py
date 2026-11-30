@@ -638,9 +638,22 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": "កំពុងពិនិត្យ...",
         "en": "Checking...",
     },
+    # DL-294 (owner 30 Nov 2026): said only while the server is down (on the cloud server the
+    # office is never "closed"); the person gets "tenant.system_back" when it collects again.
     "tenant.helper_closed": {
-        "km": "ការិយាល័យរបស់យើងបិទឥឡូវនេះ។ យើងនឹងឆ្លើយលោកអ្នក នៅពេលការិយាល័យបើក។",
-        "en": "Our office is closed now. We will answer you when the office opens.",
+        "km": (
+            "ប្រព័ន្ធរបស់យើងកំពុងផ្អាកមួយរយៈខ្លី។ យើងបានរក្សាទុកសាររបស់លោកអ្នកហើយ។ "
+            "យើងនឹងឆ្លើយលោកអ្នក នៅពេលប្រព័ន្ធដំណើរការវិញ។"
+        ),
+        "en": (
+            "Our system is down for a short time. We saved your message. We will answer you "
+            "when it is back."
+        ),
+    },
+    # DL-294: one message, by the relay, to each person who heard that the system is down.
+    "tenant.system_back": {
+        "km": "យើងបានត្រឡប់មកវិញហើយ។ យើងកំពុងឆ្លើយសាររបស់លោកអ្នកឥឡូវនេះ។",
+        "en": "We are back. We are answering your message now.",
     },
     # DL-272 (Tenant helper step 4): the replies to a tenant's own words. The Khmer needs the
     # owner's check.
@@ -873,16 +886,30 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
             "working hours.\nWorking hours: Monday to Saturday, 07:00 to 17:00."
         ),
     },
-    # DL-213: what the relay says while the office app is closed.
+    # DL-213: what the relay says to a sent request (DL-219: every time, at once). DL-294 (owner
+    # 30 Nov 2026): no "Our office is closed now" (the cloud server is always on); while the
+    # server is down, "customer.inquiry_down".
     "customer.inquiry_offline": {
         "km": (
-            "សូមអរគុណ។ យើងបានទទួលសំណើរបស់អ្នក។ ការិយាល័យរបស់យើងបិទនៅពេលនេះ។ "
-            "យើងនឹងផ្ញើលេខសំណើទៅអ្នក ហើយហៅទៅអ្នកនៅពេលការិយាល័យបើក។\n"
+            "សូមអរគុណ។ យើងបានទទួលសំណើរបស់អ្នក។ យើងនឹងផ្ញើលេខសំណើទៅអ្នកឆាប់ៗនេះ "
+            "ហើយហៅទៅអ្នកក្នុងម៉ោងធ្វើការ។\n"
             "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
         ),
         "en": (
-            "Thank you. We received your request. Our office is closed now. "
-            "We will send you the request number and call you when the office opens.\n"
+            "Thank you. We received your request. We will send you the request number soon "
+            "and call you in working hours.\n"
+            "Working hours: Monday to Saturday, 07:00 to 17:00."
+        ),
+    },
+    "customer.inquiry_down": {
+        "km": (
+            "សូមអរគុណ។ យើងបានទទួលសំណើរបស់អ្នក។ ប្រព័ន្ធរបស់យើងកំពុងផ្អាកមួយរយៈខ្លី។ "
+            "យើងនឹងផ្ញើលេខសំណើទៅអ្នក នៅពេលប្រព័ន្ធដំណើរការវិញ។\n"
+            "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
+        ),
+        "en": (
+            "Thank you. We received your request. Our system is down for a short time. "
+            "We will send you the request number when it is back.\n"
             "Working hours: Monday to Saturday, 07:00 to 17:00."
         ),
     },
@@ -1042,20 +1069,38 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     },
     "staff.check_refused_need_reason": {"km": "❌ សូមជ្រើសរើសមូលហេតុ។", "en": "❌ សូមជ្រើសរើសមូលហេតុ។"},
     "staff.check_refused_need_photo": {"km": "❌ សូមថតរូបបុគ្គលិក។", "en": "❌ សូមថតរូបបុគ្គលិក។"},
-    # DL-213: what the relay says while the office app is closed.
+    # DL-213: what the relay says to a scan or a form (DL-219: every time, at once). DL-294 (owner
+    # 30 Nov 2026): no "the office is closed" (the cloud server is always on); while the server
+    # is down, the "_down" words, and "staff.system_back" when it collects again.
     "staff.check_offline": {
+        "km": ("✅ បានទទួលការស្កេនរបស់អ្នក។ ម៉ោងស្កេនត្រូវបានរក្សាទុក។ លទ្ធផលនឹងមកក្នុងពេលបន្តិចទៀត។"),
+        "en": ("✅ បានទទួលការស្កេនរបស់អ្នក។ ម៉ោងស្កេនត្រូវបានរក្សាទុក។ លទ្ធផលនឹងមកក្នុងពេលបន្តិចទៀត។"),
+    },
+    "staff.check_down": {
         "km": (
-            "✅ បានទទួលការស្កេនរបស់អ្នក។ ការិយាល័យបិទនៅពេលនេះ។ "
-            "ម៉ោងស្កេនត្រូវបានរក្សាទុក ហើយលទ្ធផលនឹងមកនៅពេលការិយាល័យបើក។"
+            "✅ បានទទួលការស្កេនរបស់អ្នក។ ម៉ោងស្កេនត្រូវបានរក្សាទុក។ "
+            "ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី។ លទ្ធផលនឹងមក នៅពេលប្រព័ន្ធដំណើរការវិញ។"
         ),
         "en": (
-            "✅ បានទទួលការស្កេនរបស់អ្នក។ ការិយាល័យបិទនៅពេលនេះ។ "
-            "ម៉ោងស្កេនត្រូវបានរក្សាទុក ហើយលទ្ធផលនឹងមកនៅពេលការិយាល័យបើក។"
+            "✅ បានទទួលការស្កេនរបស់អ្នក។ ម៉ោងស្កេនត្រូវបានរក្សាទុក។ "
+            "ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី។ លទ្ធផលនឹងមក នៅពេលប្រព័ន្ធដំណើរការវិញ។"
         ),
     },
     "staff.form_offline": {
-        "km": ("✅ បានទទួល។ ការិយាល័យបិទនៅពេលនេះ។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក ហើយលេខនឹងមកនៅពេលការិយាល័យបើក។"),
-        "en": ("✅ បានទទួល។ ការិយាល័យបិទនៅពេលនេះ។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក ហើយលេខនឹងមកនៅពេលការិយាល័យបើក។"),
+        "km": "✅ បានទទួល។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក។ លេខនឹងមកក្នុងពេលបន្តិចទៀត។",
+        "en": "✅ បានទទួល។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក។ លេខនឹងមកក្នុងពេលបន្តិចទៀត។",
+    },
+    "staff.form_down": {
+        "km": (
+            "✅ បានទទួល។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក។ ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី។ លេខនឹងមក នៅពេលប្រព័ន្ធដំណើរការវិញ។"
+        ),
+        "en": (
+            "✅ បានទទួល។ ទម្រង់របស់អ្នកត្រូវបានរក្សាទុក។ ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី។ លេខនឹងមក នៅពេលប្រព័ន្ធដំណើរការវិញ។"
+        ),
+    },
+    "staff.system_back": {
+        "km": "✅ ប្រព័ន្ធដំណើរការវិញហើយ។ លទ្ធផលរបស់អ្នកនឹងមកឥឡូវនេះ។",
+        "en": "✅ ប្រព័ន្ធដំណើរការវិញហើយ។ លទ្ធផលរបស់អ្នកនឹងមកឥឡូវនេះ។",
     },
     "staff.report_offline_urgent": {
         "km": (
@@ -1506,10 +1551,17 @@ CHAT_LANGUAGE_TEXTS: Final[dict[str, dict[str, str]]] = {
         "ko": "이미 요청({main})이 접수되어 있습니다. 이 내용을 해당 요청에 추가했습니다(참조 번호 {number}).\n담당 팀이 근무 시간 기준 2시간 이내에 연락드립니다.\n"
         + _HOURS_KO,
     },
+    # DL-294: no "the office is closed"; while the server is down, "customer.inquiry_down".
     "customer.inquiry_offline": {
-        "zh": "谢谢。我们已收到您的请求。我们的办公室现在已关闭。办公室开门后，我们会把请求编号发给您并给您打电话。\n"
+        "zh": "谢谢。我们已收到您的请求。我们会尽快把请求编号发给您，并在工作时间给您打电话。\n"
         + _HOURS_ZH,
-        "ko": "감사합니다. 요청을 받았습니다. 지금은 사무실이 문을 닫았습니다. 사무실이 열리면 요청 번호를 보내드리고 전화드리겠습니다.\n"
+        "ko": "감사합니다. 요청을 받았습니다. 곧 요청 번호를 보내드리고 근무 시간에 전화드리겠습니다.\n"
+        + _HOURS_KO,
+    },
+    "customer.inquiry_down": {
+        "zh": "谢谢。我们已收到您的请求。我们的系统暂时停止运行。系统恢复后，我们会把请求编号发给您。\n"
+        + _HOURS_ZH,
+        "ko": "감사합니다. 요청을 받았습니다. 시스템이 잠시 중단되었습니다. 시스템이 복구되면 요청 번호를 보내드리겠습니다.\n"
         + _HOURS_KO,
     },
     "customer.blocked": {
@@ -1570,11 +1622,20 @@ TEXTS.update(
             "zh": "正在查询...",
             "ko": "확인 중입니다...",
         },
+        # DL-294 (owner 30 Nov 2026): said only while the server is down; the person gets
+        # "customer.system_back" when it collects again. Chinese and Korean need a native
+        # speaker's check.
         "customer.ai_closed": {
-            "km": "ការិយាល័យរបស់យើងបិទឥឡូវនេះ។ យើងនឹងឆ្លើយលោកអ្នក នៅពេលការិយាល័យបើក។",
-            "en": "Our office is closed now. We will answer you when the office opens.",
-            "zh": "我们的办公室现在已关闭。办公室开门后我们会回复您。",
-            "ko": "지금은 사무실이 문을 닫았습니다. 사무실이 열리면 답변드리겠습니다.",
+            "km": TEXTS["tenant.helper_closed"]["km"],
+            "en": TEXTS["tenant.helper_closed"]["en"],
+            "zh": "我们的系统暂时停止运行。我们已保存您的消息，系统恢复后会回复您。",
+            "ko": "시스템이 잠시 중단되었습니다. 메시지는 저장되었습니다. 시스템이 복구되면 답변드리겠습니다.",
+        },
+        "customer.system_back": {
+            "km": TEXTS["tenant.system_back"]["km"],
+            "en": TEXTS["tenant.system_back"]["en"],
+            "zh": "我们已恢复。现在正在回复您的消息。",
+            "ko": "시스템이 복구되었습니다. 지금 메시지에 답변드리고 있습니다.",
         },
         # DL-278 (Front desk AI step 4): the office's replies to a new customer's own words.
         # The Khmer follows the Tenant helper's (DL-272) and needs the owner's check; Chinese and
