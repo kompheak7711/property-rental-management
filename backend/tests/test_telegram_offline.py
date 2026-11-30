@@ -527,7 +527,7 @@ def test_the_customer_body_speaks_four_languages_and_knows_whether_the_front_des
             assert said.count("\n") == english.count("\n") or code == "customer.welcome"
             assert texts["messages"][name][language]["text"] == said
     assert texts["messages"]["ai_checking"]["zh"] == {"text": "正在查询..."}
-    assert texts["messages"]["ai_closed"]["ko"]["text"].startswith("지금은")
+    assert texts["messages"]["ai_closed"]["ko"]["text"].startswith("시스템이")
     welcome = texts["messages"]["welcome"]["km"]["markup"]["keyboard"]
     assert welcome == [
         [{"text": "ភាសាខ្មែរ"}, {"text": "English"}],
@@ -564,3 +564,30 @@ def test_a_question_the_relay_passed_to_the_front_desk_ai_is_saved_without_anoth
     # Chinese and Korean taps the relay answered are kept as the person's language.
     customer_said(store, {"answered": True, "step": "menu", "language": "ko"}, "한국어")
     assert store.languages[CUSTOMER] == "ko"
+
+
+def test_the_relay_never_says_the_office_is_closed_and_has_the_down_and_back_words() -> None:
+    # DL-294 (owner 30 Nov 2026): the cloud server is always on, so no relay message says "Our
+    # office is closed now"; while the server is down the relay says the system is down for a
+    # short time, and later "back" to each person who heard that.
+    for table in (MESSAGES, CUSTOMER_MESSAGES, STAFF_MESSAGES):
+        for code, _keyboard in table.values():
+            for said in TEXTS[code].values():
+                assert "closed now" not in said and "office opens" not in said, code
+                assert "ការិយាល័យបិទ" not in said and "ការិយាល័យរបស់យើងបិទ" not in said, code
+    tenant = offline_texts(DATA, RELAY)["messages"]
+    customer = customer_offline_texts(TYPES, [], CLOCK, RELAY)["messages"]
+    staff = staff_offline_texts(DATA, RELAY)["messages"]
+    assert tenant["helper_closed"]["en"]["text"].startswith("Our system is down")
+    assert tenant["back"]["en"]["text"] == "We are back. We are answering your message now."
+    assert customer["received_down"]["en"]["text"].startswith(
+        "Thank you. We received your request. Our system is down for a short time."
+    )
+    assert customer["back"]["zh"]["text"] == "我们已恢复。现在正在回复您的消息。"
+    assert customer["ai_closed"]["km"] == tenant["helper_closed"]["km"]
+    for name in ("check_down", "form_down"):
+        assert "ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី" in staff[name]["km"]["text"]
+    assert staff["back"]["km"]["text"].startswith("✅ ប្រព័ន្ធដំណើរការវិញហើយ")
+    # The normal words while the server collects.
+    assert "ប្រព័ន្ធ" not in staff["check"]["km"]["text"]
+    assert "Our system" not in customer["received"]["en"]["text"]

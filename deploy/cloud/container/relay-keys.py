@@ -15,6 +15,11 @@ printed, saved or put in a command line.
       and accepts only this server's pull key, so the Mac test app's bots stop by themselves.
       "Set up Telegram test.command" on the Mac gives the relay the Mac's keys again.
 
+      With --alert-token FILE --alert-chats FILE (the alert bot of jobs-setup.sh) it also gives
+      the relay the alert bot, its chat with the Owner and this server's office key (DL-294):
+      the relay tells the Owner when this server has collected nothing for 10 minutes. After a
+      move back to the Mac (another office key) the relay sends no such alert.
+
 The bot tokens and webhook words already in the relay stay as they are, and so do the bots'
 webhooks.
 """
@@ -22,9 +27,11 @@ webhooks.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -36,6 +43,9 @@ RELAY_SCRIPT = "chetana-relay"
 SUBDOMAIN_SHAPE = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{20,200}")
 SECRET_NAMES = ("OFFICE_PUBLIC_KEY", "OFFICE_PULL_KEY", "LINK_CHECK_KEY")
+ALERT_SECRET = "ALERT_BOT"
+ALERT_TOKEN_SHAPE = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
+CHAT_SHAPE = re.compile(r"-?[0-9]{1,20}")
 TOKEN_HELP = (
     "Cloudflare did not accept the token. Make it again: My Profile, API Tokens, Create Token, "
     "Create Custom Token, permission Account, Workers Scripts, Edit."
@@ -110,16 +120,48 @@ def find_relay(token: str, send: Send = _send) -> tuple[str, str]:
     return account_id, f"{RELAY_SCRIPT}.{name}.workers.dev"
 
 
-def put_keys(token: str, account_id: str, files: dict[str, Path], send: Send = _send) -> None:
-    """Gives the relay this server's three keys, one call each; running it again puts the same
-    values again."""
+def alert_secret(
+    public_key: Path, token_file: Path, chats_file: Path, now: float | None = None
+) -> str:
+    """DL-294: the alert bot, the Owner's chat with it, the SHA-256 of this server's office
+    public key as the relay keeps it (relay/src/away.ts works out the same), and when it was
+    given: the relay alerts only after this server has collected once since then."""
+    bot_token = token_file.read_text(encoding="utf-8").strip()
+    try:
+        chats = json.loads(chats_file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        chats = None
+    owner = str(chats.get("owner", "")) if isinstance(chats, dict) else ""
+    if not ALERT_TOKEN_SHAPE.fullmatch(bot_token) or not CHAT_SHAPE.fullmatch(owner):
+        raise RelayKeysError("The alert bot is not set up right. Run jobs-setup.sh again.")
+    office = hashlib.sha256(
+        public_key.read_text(encoding="utf-8").strip().encode("utf-8")
+    ).hexdigest()
+    since = int(time.time() if now is None else now)
+    return json.dumps({"token": bot_token, "chat_id": owner, "office": office, "since": since})
+
+
+def put_keys(
+    token: str,
+    account_id: str,
+    files: dict[str, Path],
+    send: Send = _send,
+    alert: str | None = None,
+) -> None:
+    """Gives the relay this server's three keys, one call each, and the alert bot when given;
+    running it again puts the same values again."""
     if not re.fullmatch(r"[0-9a-f]{32}", account_id):
         raise RelayKeysError("The Cloudflare account is not right.")
+    values: list[tuple[str, str]] = []
     for name in SECRET_NAMES:
         # As `wrangler secret put` does, without the line end at the close.
         value = files[name].read_text(encoding="utf-8").rstrip()
         if not value:
             raise RelayKeysError(f"The server's {name} file is empty. Run telegram-setup.sh again.")
+        values.append((name, value))
+    if alert is not None:
+        values.append((ALERT_SECRET, alert))
+    for name, value in values:
         call(
             token,
             "PUT",
@@ -145,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     put.add_argument("--public-key", required=True, type=Path)
     put.add_argument("--pull-key", required=True, type=Path)
     put.add_argument("--link-key", required=True, type=Path)
+    put.add_argument("--alert-token", type=Path)
+    put.add_argument("--alert-chats", type=Path)
     arguments = parser.parse_args(argv)
     try:
         token = read_token()
@@ -152,6 +196,11 @@ def main(argv: list[str] | None = None) -> int:
             account_id, host = find_relay(token)
             print(f"{account_id} {host}")
         else:
+            alert = (
+                alert_secret(arguments.public_key, arguments.alert_token, arguments.alert_chats)
+                if arguments.alert_token and arguments.alert_chats
+                else None
+            )
             put_keys(
                 token,
                 arguments.account,
@@ -160,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
                     "OFFICE_PULL_KEY": arguments.pull_key,
                     "LINK_CHECK_KEY": arguments.link_key,
                 },
+                alert=alert,
             )
     except RelayKeysError as error:
         print(str(error), file=sys.stderr)

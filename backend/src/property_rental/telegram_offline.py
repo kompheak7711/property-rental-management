@@ -101,6 +101,8 @@ MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
     # DL-273: a linked person's own words while the Tenant helper is on.
     "helper_checking": ("tenant.helper_checking", None),
     "helper_closed": ("tenant.helper_closed", None),
+    # DL-294: to each person who heard that the system is down, when the office collects again.
+    "back": ("tenant.system_back", None),
 }
 # The fields the relay fills in itself.
 RELAY_FIELDS: Final = frozenset({"unit", "tries_left", "question", "answer", "number", "list"})
@@ -135,6 +137,9 @@ CUSTOMER_MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
     # DL-279: a new customer's own words while the Front desk AI is on.
     "ai_checking": ("customer.ai_checking", None),
     "ai_closed": ("customer.ai_closed", None),
+    # DL-294: while the server is down, and to each person who heard that, when it is back.
+    "received_down": ("customer.inquiry_down", "customer.menu"),
+    "back": ("customer.system_back", None),
 }
 CUSTOMER_FIELDS: Final = frozenset(
     {"question", "answer", "name", "phone", "contact", "type", "visit", "move", "note"}
@@ -177,6 +182,10 @@ STAFF_MESSAGES: Final[dict[str, tuple[str, str | None]]] = {
     "check": ("staff.check_offline", None),
     "form": ("staff.form_offline", None),
     "urgent": ("staff.report_offline_urgent", None),
+    # DL-294: while the server is down, and to each person who heard that, when it is back.
+    "check_down": ("staff.check_down", None),
+    "form_down": ("staff.form_down", None),
+    "back": ("staff.system_back", None),
 }
 STAFF_FIELDS: Final = frozenset({"name"})
 BUTTONS: Final = (
