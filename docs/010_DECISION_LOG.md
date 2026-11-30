@@ -4113,3 +4113,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `backend/tests/test_invoice_qr_general.py` (the same pay words as the printed Invoice, with and without a QR; the no-QR PDF), TEST-FE-2547 to TEST-FE-2550 in `frontend/src/invoices/InvoicesPage.test.tsx`. Both test files hold the same words, so a change to one side fails until the other side matches. Plan item U9 later makes one Invoice template for both, which removes the two copies.
 - **Links:** DL-180, DL-181, DL-211, DL-228, DL-270, DL-271, UI-048.
 - **Decision date:** 2026-11-30.
+
+## DL-296 — R0: the API contract and the app wiring are pinned to snapshots before any refactor
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item R0: "start U0 and R0"). The plan's refactors (R1 to R10) must not change anything a user or a client sees; this is the check that proves it.
+- **Rule.** Two snapshot files in `backend/tests/snapshots/` hold the API as it is:
+  - `openapi.json`: the whole OpenAPI document (paths, parameters, bodies, answers and every schema), with sorted keys.
+  - `app_wiring.txt`: what OpenAPI does not show: the middleware in order, the error handlers, and every route in the order the app matches it, with its endpoint and the names of the dependencies that run before it (the sign-in and capability checks).
+  - The app is built with fixed settings (build version "snapshot", public booking-site calendar off), so the files do not depend on the machine.
+  - A refactor leaves both files unchanged. An intended API change rewrites them with `UPDATE_API_SNAPSHOTS=1 make backend-test`, and the diff is reviewed with the change.
+- **Built.** `backend/tests/test_api_contract_snapshot.py`, `backend/tests/snapshots/openapi.json` (484 paths, 558 operations, 369 schemas) and `backend/tests/snapshots/app_wiring.txt`. No change to the application.
+- **Tests:** `test_the_openapi_document_matches_its_snapshot`, `test_the_app_wiring_matches_its_snapshot`, `test_the_snapshots_do_not_depend_on_the_environment`.
+- **Links:** DL-081 (the route authorization inventory, `test_route_authorization_inventory.py`).
+- **Decision date:** 2026-11-30.

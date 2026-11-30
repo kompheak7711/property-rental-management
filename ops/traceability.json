@@ -79989,6 +79989,36 @@
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
       "notes": "U0: when the QR code cannot load, the sheet shows no QR picture, an alert asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again."
+    },
+    {
+      "test_id": "test_the_openapi_document_matches_its_snapshot",
+      "upstream_ids": [
+        "DL-296"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_api_contract_snapshot.py",
+      "status": "implemented",
+      "notes": "R0 refactor safety net: the whole OpenAPI document (paths, parameters, bodies, answers and schemas) matches backend/tests/snapshots/openapi.json."
+    },
+    {
+      "test_id": "test_the_app_wiring_matches_its_snapshot",
+      "upstream_ids": [
+        "DL-296"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_api_contract_snapshot.py",
+      "status": "implemented",
+      "notes": "R0: the middleware, the error handlers and every route in match order with its endpoint and its sign-in and capability dependencies match backend/tests/snapshots/app_wiring.txt."
+    },
+    {
+      "test_id": "test_the_snapshots_do_not_depend_on_the_environment",
+      "upstream_ids": [
+        "DL-296"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_api_contract_snapshot.py",
+      "status": "implemented",
+      "notes": "R0: the build version and the optional public calendar setting from the environment do not change what the snapshots record."
     }
   ]
 }
