@@ -11964,6 +11964,30 @@
     "title": "ReplacementMeterInput",
     "type": "object"
    },
+   "ReportsGroupChange": {
+    "additionalProperties": false,
+    "description": "Turn the group off or on, and the language of the reports posted there.",
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "language": {
+      "enum": [
+       "en",
+       "km"
+      ],
+      "title": "Language",
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled",
+     "language"
+    ],
+    "title": "ReportsGroupChange",
+    "type": "object"
+   },
    "ReprintInput": {
     "additionalProperties": false,
     "properties": {
@@ -47738,6 +47762,183 @@
     "summary": "Create Space",
     "tags": [
      "parking"
+    ]
+   }
+  },
+  "/properties/{property_id}/reports-group": {
+   "get": {
+    "operationId": "read_card_properties__property_id__reports_group_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Read Card Properties  Property Id  Reports Group Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Card",
+    "tags": [
+     "reports-group"
+    ]
+   },
+   "put": {
+    "description": "Turn the group off or on, or change the language of its reports.",
+    "operationId": "save_card_properties__property_id__reports_group_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "If-Match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "If-Match"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportsGroupChange"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save Card Properties  Property Id  Reports Group Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Card",
+    "tags": [
+     "reports-group"
+    ]
+   }
+  },
+  "/properties/{property_id}/reports-group/forget": {
+   "post": {
+    "description": "Forget the group: reports go to the private chats again; a new /link links again.",
+    "operationId": "forget_properties__property_id__reports_group_forget_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "If-Match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "If-Match"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Forget Properties  Property Id  Reports Group Forget Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Forget",
+    "tags": [
+     "reports-group"
     ]
    }
   },

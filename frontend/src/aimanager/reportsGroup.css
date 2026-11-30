@@ -1,0 +1,12 @@
+/* All reports in one place, step 2 (DL-293): the Reports group card on Settings, AI staff. */
+
+.rg-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 6px;
+}
+
+.ui-kv dd.rg-warn {
+  color: var(--warn);
+}
