@@ -132,6 +132,11 @@ with the backup key from your password manager. The log is `.local/cloud-backup-
 - The health check every 5 minutes. When something is wrong (no recent backup, a failed copy, the
   database or the app not answering, low disk), you get a Telegram message from the alert bot,
   again every 12 hours while it lasts, and once when it is fixed.
+- If the whole server stops, the check above cannot run. The Telegram relay (on Cloudflare) then
+  tells you instead: after 10 minutes with no messages collected, a message from the alert bot,
+  again every 12 hours, and one when the server is back (DL-294). Messages wait safely in the
+  relay for 7 days; people hear that the system is down for a short time, and "We are back" when
+  it collects again.
 - Settings, Health in the app shows the last backup, copies and restore test.
 
 ## The Update cloud button (DL-287)

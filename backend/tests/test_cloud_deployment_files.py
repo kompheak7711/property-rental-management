@@ -11,6 +11,7 @@ visitor address that Cloudflare gives; and the secret maker keeps its strict fil
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import json
 import re
@@ -301,6 +302,48 @@ def test_the_relay_gets_this_servers_three_keys_without_their_line_ends(tmp_path
     ]
     with pytest.raises(relay_keys.RelayKeysError):
         relay_keys.put_keys(CLOUDFLARE_TOKEN, "not-an-account", files, cloudflare)
+
+
+def test_the_relay_gets_the_alert_bot_for_this_servers_office_key_only(tmp_path: Path) -> None:
+    # DL-294: the relay tells the Owner when this server stops collecting. The alert bot is tied
+    # to this server's office key, so after a move back to the Mac the relay sends no alert.
+    relay_keys = _relay_keys()
+    pem = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n"
+    public, token, chats = tmp_path / "office.pub.pem", tmp_path / "token", tmp_path / "chats"
+    public.write_text(pem, encoding="utf-8")
+    token.write_text("123456:" + "A" * 35 + "\n", encoding="utf-8")
+    chats.write_text('{"owner": "880088"}\n', encoding="utf-8")
+    secret = json.loads(relay_keys.alert_secret(public, token, chats, now=1_800_000_000.7))
+    assert secret == {
+        "token": "123456:" + "A" * 35,
+        "chat_id": "880088",
+        # relay/src/away.ts: the SHA-256 of the key as the relay keeps it, line ends left out.
+        "office": hashlib.sha256(pem.strip().encode("utf-8")).hexdigest(),
+        # No alert until this server has collected once after the move.
+        "since": 1_800_000_000,
+    }
+    files = {"OFFICE_PUBLIC_KEY": public}
+    for name in ("OFFICE_PULL_KEY", "LINK_CHECK_KEY"):
+        files[name] = tmp_path / name
+        files[name].write_text("ab" * 32, encoding="utf-8")
+    cloudflare = FakeCloudflare({ACCOUNT: ["chetana-relay"]})
+    relay_keys.put_keys(CLOUDFLARE_TOKEN, ACCOUNT, files, cloudflare, alert=json.dumps(secret))
+    assert [body["name"] for _method, _path, body in cloudflare.calls if body] == [
+        "OFFICE_PUBLIC_KEY",
+        "OFFICE_PULL_KEY",
+        "LINK_CHECK_KEY",
+        "ALERT_BOT",
+    ]
+    for bad_token, bad_chats in (("not a token", '{"owner": "1"}'), (token.read_text(), "{}")):
+        token.write_text(bad_token, encoding="utf-8")
+        chats.write_text(bad_chats, encoding="utf-8")
+        with pytest.raises(relay_keys.RelayKeysError, match=re.escape("jobs-setup.sh")):
+            relay_keys.alert_secret(public, token, chats)
+    script = (CLOUD / "telegram-setup.sh").read_text(encoding="utf-8")
+    # Given only when jobs-setup.sh made the alert bot; the files are named, never read here.
+    assert '[ -s "$J/prm_production_telegram_bot_token" ]' in script
+    assert '--alert-token "$J/prm_production_telegram_bot_token"' in script
+    assert '--alert-chats "$J/prm_production_telegram_chat_ids"' in script
 
 
 def test_the_telegram_setup_keeps_every_secret_out_of_command_lines() -> None:

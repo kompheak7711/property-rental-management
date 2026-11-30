@@ -79529,6 +79529,36 @@
       "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
       "status": "implemented",
       "notes": "The client reads a day or a search of all days at the Reports address and leaves out a topic it does not know."
+    },
+    {
+      "test_id": "test_a_full_batch_after_a_stop_is_collected_again_at_the_next_run",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "After the server was away, a full batch of relay items is collected again at the next 10-second run."
+    },
+    {
+      "test_id": "test_the_relay_never_says_the_office_is_closed_and_has_the_down_and_back_words",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "No relay message says the office is closed; the system-down words and the We are back message are in each bot body."
+    },
+    {
+      "test_id": "test_the_relay_gets_the_alert_bot_for_this_servers_office_key_only",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The cloud Telegram setup gives the relay the alert bot tied to this server's office key, only when the alert bot is set up."
     }
   ]
 }

@@ -278,6 +278,8 @@ class PullResult:
     refused_codes: list[str] = field(default_factory=list)
     # ABA told the relay a QR was paid (DL-180): the transactions to check with ABA now.
     aba_tran_ids: list[str] = field(default_factory=list)
+    # DL-294: the batch was full, so more wait in the relay (after the server was away).
+    more: bool = False
 
 
 def save_item(
@@ -420,6 +422,7 @@ def run_pull(
         )
         raise
     result.received = len(batch.items)
+    result.more = result.received >= limit
     done: list[str] = []
     for item in batch.items:
         if item.kind == ABA_KIND:
@@ -569,7 +572,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 media_directory=bots.media_directory,
                 hr_files_directory=hr_files,
             )
-            note_items(config.status_directory, started)
+            # DL-294: after a stop, a full batch means more wait: the next run (10 seconds
+            # later) collects again, not 150 seconds later.
+            if not result.more:
+                note_items(config.status_directory, started)
             if result.aba_tran_ids:
                 check_aba(
                     config, database_url, args.property_id, args.actor_id, result.aba_tran_ids

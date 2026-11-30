@@ -11,7 +11,8 @@
 #  3. asks for the Claude API key of the AI staff (not shown), or Return to add it later;
 #  4. asks for a Cloudflare API token (not shown, never saved), finds the relay with it and gives
 #     the relay this server's keys. From then on the bots answer from this server, and the Mac
-#     test app's bots stop by themselves;
+#     test app's bots stop by themselves. With the alert bot of jobs-setup.sh set, the relay also
+#     gets it, to tell the Owner when this server has collected nothing for 10 minutes (DL-294);
 #  5. restarts the timed jobs, which then run the bots every 10 seconds.
 # To move the bots back to the Mac, run "Set up Telegram test.command" on the Mac again.
 # It prints no key, token or password.
@@ -180,16 +181,30 @@ for bot in customer tenant staff manager; do
     || fail "the $bot bot does not send its messages to the relay. Run Set up Telegram test.command on the Mac first."
 done
 unset bot_token
-printf '%s\n' "$cf_token" | python3 -I "$here/container/relay-keys.py" put \
-  --account "$account" --public-key "$work/office.pub.pem" \
+set -- --account "$account" --public-key "$work/office.pub.pem" \
   --pull-key "$J/prm_production_relay_pull_key" \
-  --link-key "$J/prm_production_relay_link_check_key" \
+  --link-key "$J/prm_production_relay_link_check_key"
+# DL-294: the alert bot (jobs-setup.sh), for the relay's alert when this server stops.
+alert_bot=no
+if [ -s "$J/prm_production_telegram_bot_token" ] && [ -s "$J/prm_production_telegram_chat_ids" ]; then
+  set -- "$@" --alert-token "$J/prm_production_telegram_bot_token" \
+    --alert-chats "$J/prm_production_telegram_chat_ids"
+  alert_bot=yes
+fi
+printf '%s\n' "$cf_token" | python3 -I "$here/container/relay-keys.py" put "$@" \
   || fail "the relay did not take this server's keys (the reason is in the line above). Run this again."
 unset cf_token
 # Saving the relay address turns the bots on here when the timed jobs start again.
 save prm_production_relay_host "$relay"
 printf 'The relay now works with this server. You can delete the chetana-server token in\n'
 printf 'Cloudflare now; it is needed again only to move the bots back here later.\n'
+if [ "$alert_bot" = yes ]; then
+  printf 'If this server stops collecting messages for 10 minutes, the relay tells you by the\n'
+  printf 'alert bot.\n'
+else
+  printf 'The alert bot is not set up yet: run jobs-setup.sh, then this again, so the relay can\n'
+  printf 'tell you when this server stops.\n'
+fi
 
 step "5. Restarting the timed jobs"
 sh "$here/compose.sh" up -d --force-recreate jobs

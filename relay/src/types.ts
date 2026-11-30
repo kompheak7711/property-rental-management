@@ -56,6 +56,9 @@ export interface Env {
   TENANT_WEBHOOK_SECRET?: string;
   STAFF_WEBHOOK_SECRET?: string;
   MANAGER_WEBHOOK_SECRET?: string;
+  // DL-294: the alert bot, its chat with the Owner and the office key it is for (JSON), given by
+  // the cloud server's telegram-setup.sh; without it the relay sends the Owner no alert.
+  ALERT_BOT?: string;
   TELEGRAM_API?: string; // tests only; production uses https://api.telegram.org
 }
 
