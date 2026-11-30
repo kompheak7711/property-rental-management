@@ -47,6 +47,7 @@ from property_rental import (
     ai_manager_review,
     front_desk_ai_answer,
     payway,
+    report_feed,
     telegram_send_job,
     tenant_helper_answer,
 )
@@ -1119,6 +1120,7 @@ class ManagerAnswerer:
             client=client,
             cards=self._cards,
             faqs=self._cards,
+            feed=report_feed.PostgresReportFeedStore(database_url, property_id),
         )
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)

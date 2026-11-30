@@ -25,10 +25,12 @@ import {
   type OfficeFaq,
   type OfficeSuggestion,
   type OfficeTask,
+  type ReportsPage,
   type TaskPerson,
   addDays,
 } from "./aiOfficeClient";
 import { NewTaskForm } from "./NewTaskForm";
+import { ReportsList, reportsTotal } from "./ReportsList";
 import { type AoTextKey, aot, dayName, hasAoText } from "./text";
 import "./aiOffice.css";
 
@@ -55,7 +57,28 @@ const COUNT_KEYS: Record<AiStaffCard["staff"], readonly string[]> = {
 };
 const EARLIEST_DAYS = 366;
 
-type View = "suggestions" | "tasks" | "questions" | "handovers" | "faq";
+type View =
+  | "suggestions"
+  | "tasks"
+  | "questions"
+  | "handovers"
+  | "faq"
+  | "reports";
+
+const VIEWS: readonly View[] = [
+  "suggestions",
+  "tasks",
+  "questions",
+  "handovers",
+  "faq",
+  "reports",
+];
+
+/** "#/aioffice?list=reports" opens that list at once (a link from elsewhere, and the screen check). */
+function viewFromHash(hash: string): View | null {
+  const wanted = queryFromHash(hash, "list");
+  return VIEWS.find((each) => each === wanted) ?? null;
+}
 
 function countText(language: Language, key: string, value: number): string {
   const one = `n_${key}_1`;
@@ -401,6 +424,9 @@ export function AiOfficePage({
 }) {
   const [day, setDay] = useState<string | null>(null);
   const [data, setData] = useState<AiOfficeDay | null>(null);
+  // The day's reports (DL-292); null when they could not be read, which leaves the rest of the
+  // page working.
+  const [reports, setReports] = useState<ReportsPage | null>(null);
   const [state, setState] = useState<
     "loading" | "ready" | "failed" | "forbidden"
   >("loading");
@@ -408,7 +434,9 @@ export function AiOfficePage({
   const [openNew] = useState(
     () => queryFromHash(window.location.hash, "new") === "task",
   );
-  const [view, setView] = useState<View>(openNew ? "tasks" : "suggestions");
+  const [view, setView] = useState<View>(() =>
+    openNew ? "tasks" : (viewFromHash(window.location.hash) ?? "suggestions"),
+  );
   const [newTask, setNewTask] = useState(openNew);
   const [changing, setChanging] = useState<number | null>(null);
   const [acting, setActing] = useState(false);
@@ -421,8 +449,14 @@ export function AiOfficePage({
     async (wanted: string | null, quiet = false) => {
       if (!quiet) setState("loading");
       try {
-        const found = await api.day(propertyId, wanted);
+        const [found, feed] = await Promise.all([
+          api.day(propertyId, wanted),
+          api
+            .reports(propertyId, { day: wanted, topic: null, search: null })
+            .catch(() => null),
+        ]);
         setData(found);
+        setReports(feed);
         setState("ready");
       } catch (error) {
         setState(
@@ -535,6 +569,7 @@ export function AiOfficePage({
     lists.push(["handovers", "ho_title", data.handovers.length]);
   }
   if (data.faq !== null) lists.push(["faq", "fq_title", data.faq.length]);
+  lists.push(["reports", "rp_title", reportsTotal(reports)]);
   const shown = lists.some(([id]) => id === view) ? view : "suggestions";
 
   return (
@@ -1101,6 +1136,17 @@ export function AiOfficePage({
             </div>
           )}
         </section>
+      )}
+
+      {shown === "reports" && (
+        <ReportsList
+          api={api}
+          key={data.day}
+          language={language}
+          onRetry={() => void load(data.day, true)}
+          page={reports}
+          propertyId={propertyId}
+        />
       )}
     </>
   );

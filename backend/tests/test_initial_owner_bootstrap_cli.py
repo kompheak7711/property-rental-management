@@ -993,6 +993,7 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/properties/{property_id}/ai-manager/review": {"put"},
         "/properties/{property_id}/ai-office": {"get"},
         "/properties/{property_id}/ai-office/faq/{number}/decision": {"post"},
+        "/properties/{property_id}/ai-office/reports": {"get"},
         "/properties/{property_id}/ai-office/suggestions/{number}/decision": {"post"},
         "/properties/{property_id}/ai-office/task-choices": {"get"},
         "/properties/{property_id}/ai-office/tasks": {"post"},
