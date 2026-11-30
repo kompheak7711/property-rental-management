@@ -235,6 +235,151 @@ const TEXT = {
     "Saved. The next review uses the new values.",
     "បានរក្សាទុក។ ការពិនិត្យបន្ទាប់ប្រើតម្លៃថ្មី។",
   ],
+  // All reports in one place, step 2 (DL-293): the Reports group card. New Khmer: native check.
+  rg_title: ["Reports group", "ក្រុមរបាយការណ៍"],
+  rg_sub: [
+    "Every report in one private Telegram group with five topics. Only the Owner sees this card.",
+    "របាយការណ៍ទាំងអស់ក្នុងក្រុម Telegram ឯកជនមួយ ដែលមានប្រធានបទប្រាំ។ មានតែម្ចាស់ទេដែលឃើញកាតនេះ។",
+  ],
+  rg_not_linked: ["Not linked", "មិនទាន់ភ្ជាប់"],
+  rg_linked: ["Linked", "បានភ្ជាប់"],
+  rg_turned_off: ["Turned off", "បានបិទ"],
+  rg_someone: ["Someone else is in the group", "មានអ្នកផ្សេងនៅក្នុងក្រុម"],
+  rg_step1: [
+    "In Telegram, make a new group. Add the CHETANA Manager bot and your Manager.",
+    "ក្នុង Telegram សូមបង្កើតក្រុមថ្មី។ បន្ថែមបូត CHETANA Manager និងអ្នកគ្រប់គ្រងរបស់អ្នក។",
+  ],
+  rg_step2: [
+    "Open the group, tap its name, Edit, and turn on Topics.",
+    "បើកក្រុម ចុចឈ្មោះក្រុម ចុច Edit ហើយបើក Topics។",
+  ],
+  rg_step3: [
+    'Tap Administrators, Add Admin, pick the bot. Keep "Manage topics" on.',
+    'ចុច Administrators, Add Admin ហើយជ្រើសបូត។ ទុក "Manage topics" ឱ្យបើក។',
+  ],
+  rg_step4: [
+    "Send /link in the group. This card then shows the group.",
+    "ផ្ញើ /link ក្នុងក្រុម។ បន្ទាប់មក កាតនេះបង្ហាញក្រុម។",
+  ],
+  rg_need_ai: [
+    "Turn on the AI Manager above first. The group works only while the AI Manager is on.",
+    "សូមបើកអ្នកគ្រប់គ្រង AI ខាងលើជាមុនសិន។ ក្រុមនេះដំណើរការតែពេលអ្នកគ្រប់គ្រង AI បើក។",
+  ],
+  rg_group: ["Group", "ក្រុម"],
+  rg_linked_at: ["Linked", "ភ្ជាប់នៅ"],
+  rg_by_you: ["{0} by you", "{0} ដោយអ្នក"],
+  rg_you: ["You", "អ្នក"],
+  rg_manager: ["Manager", "អ្នកគ្រប់គ្រង"],
+  rg_in: ["In the group", "នៅក្នុងក្រុម"],
+  rg_in_named: ["In the group ({0})", "នៅក្នុងក្រុម ({0})"],
+  rg_not_in: [
+    "Not in the group: reports still go to the private chat",
+    "មិននៅក្នុងក្រុម៖ របាយការណ៍នៅតែទៅជជែកឯកជន",
+  ],
+  rg_not_checked: ["Not checked yet", "មិនទាន់ពិនិត្យ"],
+  rg_no_manager: ["No Manager set", "មិនទាន់កំណត់អ្នកគ្រប់គ្រង"],
+  rg_others: ["Other people", "អ្នកផ្សេងទៀត"],
+  rg_others_warn: [
+    "Other people in the group can read every report. Remove anyone who should not be there.",
+    "អ្នកផ្សេងទៀតក្នុងក្រុមអាចអានរបាយការណ៍ទាំងអស់។ សូមដកអ្នកដែលមិនគួរនៅចេញ។",
+  ],
+  rg_joined: [
+    "{0} joined at {1}. If you did not add this person, remove them in Telegram. The bot told you in your private chat too.",
+    "{0} បានចូលនៅ {1}។ បើអ្នកមិនបានបន្ថែមអ្នកនេះទេ សូមដកគាត់ចេញក្នុង Telegram។ បូតក៏បានប្រាប់អ្នកក្នុងជជែកឯកជនដែរ។",
+  ],
+  rg_topics: ["Topics", "ប្រធានបទ"],
+  rg_none_yet: ["None yet", "មិនទាន់មាន"],
+  rg_last: ["Last post", "ការផ្ញើចុងក្រោយ"],
+  rg_last_value: ["{0}, {1}", "{0}, {1}"],
+  rg_nothing_yet: ["Nothing posted yet", "មិនទាន់ផ្ញើអ្វីទេ"],
+  rg_language: ["Language of the reports", "ភាសារបស់របាយការណ៍"],
+  rg_lang_en: ["English", "English"],
+  rg_lang_km: ["Khmer", "ខ្មែរ"],
+  rg_lang_help: [
+    "The 18:00 staff summary stays in Khmer.",
+    "សង្ខេបបុគ្គលិកម៉ោង 18:00 នៅតែជាភាសាខ្មែរ។",
+  ],
+  rg_on_help: [
+    "Reports go to this group, not to the private chats of the people in it. Cards with buttons and answers to questions stay in the private chat.",
+    "របាយការណ៍ទៅក្រុមនេះ មិនទៅជជែកឯកជនរបស់អ្នកដែលនៅក្នុងក្រុមទេ។ កាតដែលមានប៊ូតុង និងចម្លើយសំណួរ នៅតែក្នុងជជែកឯកជន។",
+  ],
+  rg_off_help: [
+    "Turned off: reports go to your private chats. The bot stays in the group and posts nothing.",
+    "បានបិទ៖ របាយការណ៍ទៅជជែកឯកជនរបស់អ្នក។ បូតនៅក្នុងក្រុម ប៉ុន្តែមិនផ្ញើអ្វីទេ។",
+  ],
+  rg_turn_off: ["Turn off", "បិទ"],
+  rg_turn_on: ["Turn on", "បើក"],
+  rg_forget: ["Forget this group", "បំភ្លេចក្រុមនេះ"],
+  rg_forget_title: ["Forget this group?", "បំភ្លេចក្រុមនេះ?"],
+  rg_forget_ask: [
+    "The app stops using {0}. Reports go to your private chats again. To use a group again, send /link in it.",
+    "កម្មវិធីឈប់ប្រើ {0}។ របាយការណ៍ទៅជជែកឯកជនរបស់អ្នកវិញ។ ដើម្បីប្រើក្រុមម្ដងទៀត សូមផ្ញើ /link ក្នុងក្រុមនោះ។",
+  ],
+  rg_forget_yes: ["Forget it", "បំភ្លេច"],
+  rg_cancel: ["Cancel", "បោះបង់"],
+  rg_why_bot_removed: [
+    "The bot was removed from {0} at {1}.",
+    "បូតត្រូវបានដកចេញពី {0} នៅ {1}។",
+  ],
+  rg_why_group_deleted: [
+    "The group {0} was deleted at {1}.",
+    "ក្រុម {0} ត្រូវបានលុបនៅ {1}។",
+  ],
+  rg_why_no_rights: [
+    "The bot cannot post in {0} since {1}. It must be an admin.",
+    "បូតមិនអាចផ្ញើក្នុង {0} បានទេ ចាប់ពី {1}។ វាត្រូវតែជា admin។",
+  ],
+  rg_why_topics_off: [
+    "Topics were turned off in {0} at {1}.",
+    "Topics ត្រូវបានបិទក្នុង {0} នៅ {1}។",
+  ],
+  rg_why_other: [
+    "{0} is not linked any more since {1}.",
+    "{0} មិនត្រូវបានភ្ជាប់ទៀតទេ ចាប់ពី {1}។",
+  ],
+  rg_broken_after: [
+    "Reports go to your private chats again. No report is lost: all are in the Reports list on the AI office page.",
+    "របាយការណ៍ទៅជជែកឯកជនរបស់អ្នកវិញ។ គ្មានរបាយការណ៍បាត់ទេ៖ ទាំងអស់មាននៅក្នុងបញ្ជីរបាយការណ៍ លើទំព័រការិយាល័យ AI។",
+  ],
+  rg_relink: [
+    'To link again: add the CHETANA Manager bot back as an admin with "Manage topics", keep Topics on, then send /link in the group.',
+    'ដើម្បីភ្ជាប់ម្ដងទៀត៖ បន្ថែមបូត CHETANA Manager ជា admin ដែលមាន "Manage topics" ទុក Topics ឱ្យបើក ហើយផ្ញើ /link ក្នុងក្រុម។',
+  ],
+  rg_the_group: ["the group", "ក្រុមនេះ"],
+  rg_changed: [
+    "Someone changed the group first. The newest is shown.",
+    "មានគេផ្លាស់ប្ដូរក្រុមមុន។ កំពុងបង្ហាញព័ត៌មានថ្មីបំផុត។",
+  ],
+  rg_gone: [
+    "This group is not linked any more. The newest is shown.",
+    "ក្រុមនេះមិនត្រូវបានភ្ជាប់ទៀតទេ។ កំពុងបង្ហាញព័ត៌មានថ្មីបំផុត។",
+  ],
+  rg_failed: [
+    "The Reports group could not be read or saved. Try again.",
+    "មិនអាចអាន ឬរក្សាទុកក្រុមរបាយការណ៍បានទេ។ សូមព្យាយាមម្ដងទៀត។",
+  ],
+  rg_saving: ["Saving…", "កំពុងរក្សាទុក…"],
+  rg_saved_off: [
+    "Turned off. Reports go to your private chats.",
+    "បានបិទ។ របាយការណ៍ទៅជជែកឯកជនរបស់អ្នក។",
+  ],
+  rg_saved_on: [
+    "Turned on. New reports go to the group.",
+    "បានបើក។ របាយការណ៍ថ្មីទៅក្រុម។",
+  ],
+  rg_saved_language: [
+    "Saved. New reports use this language.",
+    "បានរក្សាទុក។ របាយការណ៍ថ្មីប្រើភាសានេះ។",
+  ],
+  rg_forgotten: [
+    "Forgotten. Reports go to your private chats.",
+    "បានបំភ្លេច។ របាយការណ៍ទៅជជែកឯកជនរបស់អ្នក។",
+  ],
+  rg_t_DAILY: ["Daily reports", "របាយការណ៍ប្រចាំថ្ងៃ"],
+  rg_t_URGENT: ["Urgent", "បន្ទាន់"],
+  rg_t_MONEY: ["Money", "ប្រាក់"],
+  rg_t_TASKS: ["Tasks", "ការងារ"],
+  rg_t_AI_STAFF: ["AI staff", "បុគ្គលិក AI"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AiTextKey = keyof typeof TEXT;

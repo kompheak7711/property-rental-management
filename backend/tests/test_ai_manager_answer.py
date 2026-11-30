@@ -15,6 +15,7 @@ from uuid import UUID
 
 import anthropic
 import httpx
+import psycopg
 import pytest
 
 from property_rental import ai_manager_answer as answer
@@ -99,6 +100,8 @@ class FakeStore:
         self.since: list[datetime] = []
         self.manager_right = True
         self.manager_rights: frozenset[str] = frozenset({"units.read"})
+        self.skipped: list[str] = []
+        self.skip_fails = False
 
     def settings(self) -> dict[str, Any]:
         return dict(self.values)
@@ -120,6 +123,13 @@ class FakeStore:
     ) -> str:
         self.deliveries.append((message_id, outcome, telegram_message_id, error_code))
         return outcome
+
+    def skip_in_group(self, message_id: str) -> bool:
+        """DL-293: the report is recorded as read in the Reports group (or the save fails)."""
+        if self.skip_fails:
+            raise psycopg.OperationalError("the database is away")
+        self.skipped.append(message_id)
+        return True
 
     def month_cost(self) -> int:
         return self.cost
@@ -350,6 +360,33 @@ def test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off() 
     store.values["enabled"], store.deliveries = False, []
     answer.deliver(store=store, send=broken, now=NOW, log=lines.append)
     assert store.deliveries == []
+
+
+def test_a_report_read_in_the_reports_group_is_recorded_not_sent_privately() -> None:
+    """DL-293: the morning report to the Owner, who is in the Reports group, is recorded as read
+    there; an answer still goes to the private chat; when the record cannot be saved, the report
+    is sent as before."""
+    store = FakeStore()
+    store.waiting = [
+        {"id": "report", "kind": "MORNING_REPORT", "body": "Good morning", "in_group": True},
+        {"id": "answer", "kind": "ANSWER", "body": "3 empty Units", "in_group": False},
+    ]
+    sent: list[str] = []
+
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        sent.append(text)
+        return 200, b'{"ok": true, "result": {"message_id": 90}}'
+
+    lines: list[str] = []
+    result = answer.deliver(store=store, send=send, now=NOW, log=lines.append)
+    assert (result.in_group, result.sent) == (1, 1)
+    assert store.skipped == ["report"] and sent == ["3 empty Units"]
+    assert store.deliveries == [("answer", "SENT", 90, None)]
+    store.waiting, store.deliveries, sent[:] = store.waiting[:1], [], []
+    store.skip_fails = True
+    result = answer.deliver(store=store, send=send, now=NOW, log=lines.append)
+    assert (result.in_group, result.sent, sent) == (0, 1, ["Good morning"])
+    assert "ai_manager_send:in_group_not_saved" in lines
 
 
 def test_the_api_key_file_must_hold_a_claude_key(tmp_path: Path) -> None:

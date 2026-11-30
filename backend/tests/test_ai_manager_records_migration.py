@@ -102,7 +102,7 @@ def _record(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270928_479"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20271001_481"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270822_447"
 
@@ -274,7 +274,7 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "AND p.proname NOT LIKE 'ai\\_manager\\_tool\\_%%' "
         "AND p.proname NOT IN ('ai_manager_unanswered', 'ai_manager_undelivered', "
         "'ai_manager_card_info', 'ai_manager_question_buttons', 'ai_manager_questions_rules', "
-        "'ai_manager_faq_text_problem', 'ai_manager_faq_card_info') "
+        "'ai_manager_faq_text_problem', 'ai_manager_faq_card_info', 'ai_manager_report_message') "
         "OR n.nspname = 'app' AND p.proname IN ('set_ai_manager_settings', "
         "'record_ai_manager_message')"
     ).fetchall()
@@ -286,7 +286,8 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
     # Step 4 (DL-290) added `ai_manager_ask_employees` and `ai_manager_question_facts`; the
     # question buttons and the questions' trigger function are internal: no login. Step 5
     # (DL-290) added 6 for the FAQ suggestions; the FAQ text check and the FAQ card's words are
-    # internal: no login.
+    # internal: no login. All reports in one place (DL-293) added `ai_manager_report_message`,
+    # internal too: no login.
     assert len(functions) == 26
     assert all(row[1] is True and row[2] is False for row in functions)
     for internal in (
@@ -295,6 +296,7 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "app.ai_manager_questions_rules()",
         "app.ai_manager_faq_text_problem(uuid,text)",
         "app.ai_manager_faq_card_info(uuid,text)",
+        "app.ai_manager_report_message(uuid)",
     ):
         assert connection.execute(
             "SELECT has_function_privilege('prm_runtime', %s, 'EXECUTE'), "

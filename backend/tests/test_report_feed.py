@@ -151,18 +151,28 @@ def test_each_warning_carries_its_topic_and_the_right_it_needs(tmp_path: Path) -
     assert morning["feed"] == report_feed.feed_item(
         "DAILY", "MORNING_REPORT", en=morning["body"], reader="OWNER"
     )
-    assert feeds["Urgent"] | {"body_en": None} == report_feed.feed_item(
+    assert feeds["Urgent"] | {"body_en": None, "body_km": None} == report_feed.feed_item(
         "URGENT", "URGENT_PROBLEM", right="problem_reports.read"
     )
     assert feeds["Big"]["topic"] == "MONEY" and feeds["Big"]["right"] == "payments.read"
     assert feeds["October"]["kind"] == "MONTH_NOTE" and feeds["October"]["right"] == "ledger.read"
     assert feeds["October"]["body_en"].startswith("October 2026 is closed.")
+    # DL-293: the warnings have Khmer words too, for a Reports group in Khmer.
+    assert feeds["Urgent"]["body_km"] == (
+        "បញ្ហាបន្ទាន់ PR9: Water leak នៅ បន្ទប់ U102។ បើកក្នុងកម្មវិធី: Operations, Problem reports។"
+    )
+    assert feeds["Big"]["body_km"] == (
+        "បានទទួលការបង់ប្រាក់ធំ: $1,200.00 តាម ABA QR ពី Dara សម្រាប់ U101 (បង្កាន់ដៃ R0042, 2026-11-22)។"
+    )
+    assert feeds["October"]["body_km"].startswith("October 2026 បានបិទ។")
+    assert "Profit." in feeds["October"]["body_km"]
     # The AI staff costs: one item each, for the Owner only.
     costs = [m["feed"] for m in store.saved.values() if m["feed"]["kind"] == "AI_COST"]
     assert len(costs) == 3
     assert {(item["topic"], item["reader"], item["right"]) for item in costs} == {
         ("AI_STAFF", "OWNER", None)
     }
+    assert all("ដែនកំណត់ខែនេះ" in item["body_km"] for item in costs)
     # Every report carries its own words, in English.
     for message in store.saved.values():
         assert message["feed"]["body_en"] == message["body"]
@@ -180,6 +190,8 @@ def test_the_books_check_line_is_saved_on_its_own_and_a_failure_never_stops_the_
             "MONEY",
             "BOOKS_CHECK",
             en=report.books_check_line(warnings.books),
+            km="Books check: 3 ចំណុចត្រូវកែ (1 មុនបិទខែ)\n"
+            "បើកក្នុងកម្មវិធី: Administration > Ledger > Books check",
             right="accountant_ai.books_check",
             source="books-check:2026-11-22",
         )

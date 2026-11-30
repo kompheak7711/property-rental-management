@@ -233,22 +233,83 @@ class PostgresWarningSource:
         return [dict(note) for note in notes if isinstance(note, dict)] if notes else []
 
 
-def books_check_line(found: Mapping[str, Any] | None) -> str | None:
-    """The morning report's Books check line (DL-282): only when there is something to fix."""
+def books_check_line(found: Mapping[str, Any] | None, language: str = "en") -> str | None:
+    """The morning report's Books check line (DL-282): only when there is something to fix. In
+    Khmer too for the Reports group (DL-293)."""
     if not found:
         return None
     fix = int(found.get("fix") or 0)
     things = fix + int(found.get("check") or 0)
     if things <= 0:
         return None
+    if language == "km":
+        line = f"Books check: {things} ចំណុចត្រូវកែ"
+        if fix:
+            line += f" ({fix} មុនបិទខែ)"
+        return line + "\nបើកក្នុងកម្មវិធី: Administration > Ledger > Books check"
     line = f"Books check: {things} {'thing' if things == 1 else 'things'} to fix"
     if fix:
         line += f" ({fix} before month close)"
     return line + "\nOpen in the app: Administration > Ledger > Books check"
 
 
+# DL-293: the AI staff cost warnings in Khmer too, for a Reports group in Khmer.
+COST_WORDS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "front_desk_80": "The Front desk AI has used {percent}% of this month's limit of "
+        "{limit}. The Owner can raise it in the app: Settings, Front desk AI.",
+        "front_desk_100": "The Front desk AI has used this month's limit of {limit}. Until the "
+        "next month, new customers get the menu buttons only. The Owner can raise it in the "
+        "app: Settings, Front desk AI.",
+        "helper_80": "The Tenant helper has used {percent}% of this month's limit of {limit}. "
+        "The Owner can raise it in the app: Settings, Tenant helper.",
+        "helper_100": "The Tenant helper has used this month's limit of {limit}. Until the next "
+        "month, tenants get the menu buttons only. The Owner can raise it in the app: "
+        "Settings, Tenant helper.",
+        "accountant_80": "The Accountant AI has used {percent}% of this month's limit of "
+        "{limit}. The Owner can raise it in the app: Settings, Accountant AI.",
+        "accountant_100": "The Accountant AI has used this month's limit of {limit}. Until the "
+        "next month, Read the bill is off, the night Books check runs the simple checks only "
+        "and no month note is written. The Owner can raise it in the app: Settings, "
+        "Accountant AI.",
+        "manager_80": "The AI has used {percent}% of this month's limit of {limit}. The "
+        "morning report and warnings still come after the limit; only answers stop. The Owner "
+        "can raise it in the app: Settings, AI Manager.",
+    },
+    "km": {
+        "front_desk_80": "Front desk AI បានប្រើ {percent}% នៃដែនកំណត់ខែនេះ {limit}។ "
+        "ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, Front desk AI។",
+        "front_desk_100": "Front desk AI បានប្រើអស់ដែនកំណត់ខែនេះ {limit}។ រហូតដល់ខែក្រោយ "
+        "អតិថិជនថ្មីទទួលបានតែប៊ូតុងម៉ឺនុយប៉ុណ្ណោះ។ ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, "
+        "Front desk AI។",
+        "helper_80": "Tenant helper បានប្រើ {percent}% នៃដែនកំណត់ខែនេះ {limit}។ "
+        "ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, Tenant helper។",
+        "helper_100": "Tenant helper បានប្រើអស់ដែនកំណត់ខែនេះ {limit}។ រហូតដល់ខែក្រោយ "
+        "អ្នកជួលទទួលបានតែប៊ូតុងម៉ឺនុយប៉ុណ្ណោះ។ ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, "
+        "Tenant helper។",
+        "accountant_80": "Accountant AI បានប្រើ {percent}% នៃដែនកំណត់ខែនេះ {limit}។ "
+        "ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, Accountant AI។",
+        "accountant_100": "Accountant AI បានប្រើអស់ដែនកំណត់ខែនេះ {limit}។ រហូតដល់ខែក្រោយ "
+        "Read the bill បិទ, Books check ពេលយប់ធ្វើតែការពិនិត្យសាមញ្ញ "
+        "ហើយមិនសរសេរកំណត់ចំណាំខែទេ។ ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, Accountant AI។",
+        "manager_80": "AI បានប្រើ {percent}% នៃដែនកំណត់ខែនេះ {limit}។ "
+        "របាយការណ៍ពេលព្រឹក និងការព្រមាននៅតែមកបន្ទាប់ពីដល់ដែនកំណត់ មានតែចម្លើយទេដែលឈប់។ "
+        "ម្ចាស់អាចដំឡើងវាក្នុងកម្មវិធី: Settings, AI Manager។",
+    },
+}
+
+
+def _cost(language: str, key: str, limit: int) -> str:
+    words = COST_WORDS["km" if language == "km" else "en"][key]
+    return words.format(percent=COST_WARNING_PERCENT, limit=usd(limit))
+
+
 def front_desk_warnings(
-    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+    settings: Mapping[str, Any],
+    cost_micro: int,
+    property_id: UUID,
+    month: str,
+    language: str = "en",
 ) -> list[tuple[str, str]]:
     """The Front desk AI cost warnings (owner, 24 Nov 2026): at 80% of its monthly limit, then
     when the limit is used up and new customers get the menu buttons only. Once a month each."""
@@ -260,24 +321,25 @@ def front_desk_warnings(
         found.append(
             (
                 message_id(property_id, "front-desk-cost-80", month),
-                f"The Front desk AI has used {COST_WARNING_PERCENT}% of this month's limit of "
-                f"{usd(limit)}. The Owner can raise it in the app: Settings, Front desk AI.",
+                _cost(language, "front_desk_80", limit),
             )
         )
     if cost_micro >= limit * 10_000:
         found.append(
             (
                 message_id(property_id, "front-desk-cost-100", month),
-                f"The Front desk AI has used this month's limit of {usd(limit)}. Until the "
-                "next month, new customers get the menu buttons only. The Owner can raise it "
-                "in the app: Settings, Front desk AI.",
+                _cost(language, "front_desk_100", limit),
             )
         )
     return found
 
 
 def tenant_helper_warnings(
-    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+    settings: Mapping[str, Any],
+    cost_micro: int,
+    property_id: UUID,
+    month: str,
+    language: str = "en",
 ) -> list[tuple[str, str]]:
     """The Tenant helper cost warnings (DL-274): at 80% of its monthly limit, then when the
     limit is used up and tenants get the menu buttons only. Once a month each."""
@@ -287,26 +349,24 @@ def tenant_helper_warnings(
     found: list[tuple[str, str]] = []
     if cost_micro * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
         found.append(
-            (
-                message_id(property_id, "helper-cost-80", month),
-                f"The Tenant helper has used {COST_WARNING_PERCENT}% of this month's limit of "
-                f"{usd(limit)}. The Owner can raise it in the app: Settings, Tenant helper.",
-            )
+            (message_id(property_id, "helper-cost-80", month), _cost(language, "helper_80", limit))
         )
     if cost_micro >= limit * 10_000:
         found.append(
             (
                 message_id(property_id, "helper-cost-100", month),
-                f"The Tenant helper has used this month's limit of {usd(limit)}. Until the "
-                "next month, tenants get the menu buttons only. The Owner can raise it in the "
-                "app: Settings, Tenant helper.",
+                _cost(language, "helper_100", limit),
             )
         )
     return found
 
 
 def accountant_ai_warnings(
-    settings: Mapping[str, Any], cost_micro: int, property_id: UUID, month: str
+    settings: Mapping[str, Any],
+    cost_micro: int,
+    property_id: UUID,
+    month: str,
+    language: str = "en",
 ) -> list[tuple[str, str]]:
     """The Accountant AI cost warnings (owner, 24 Nov 2026, DL-281 step 6): at 80% of its monthly
     limit, then when the limit is used up and the AI jobs stop until the next month. Once a month
@@ -319,18 +379,14 @@ def accountant_ai_warnings(
         found.append(
             (
                 message_id(property_id, "accountant-cost-80", month),
-                f"The Accountant AI has used {COST_WARNING_PERCENT}% of this month's limit of "
-                f"{usd(limit)}. The Owner can raise it in the app: Settings, Accountant AI.",
+                _cost(language, "accountant_80", limit),
             )
         )
     if cost_micro >= limit * 10_000:
         found.append(
             (
                 message_id(property_id, "accountant-cost-100", month),
-                f"The Accountant AI has used this month's limit of {usd(limit)}. Until the "
-                "next month, Read the bill is off, the night Books check runs the simple checks "
-                "only and no month note is written. The Owner can raise it in the app: "
-                "Settings, Accountant AI.",
+                _cost(language, "accountant_100", limit),
             )
         )
     return found
@@ -658,7 +714,17 @@ def morning_report(
     return "\n".join(lines)
 
 
-def _warning_problem(row: Mapping[str, Any]) -> str:
+def _warning_problem(row: Mapping[str, Any], language: str = "en") -> str:
+    if language == "km":
+        where_km = (
+            WORDS["km"]["unit"].format(unit=row.get("unit_number"))
+            if row.get("kind") == "UNIT"
+            else row.get("place")
+        )
+        return (
+            f"បញ្ហាបន្ទាន់ {row.get('report_number')}: {row.get('problem_type') or 'បញ្ហា'} "
+            f"នៅ {where_km or 'អគារ'}។ បើកក្នុងកម្មវិធី: Operations, Problem reports។"
+        )
     where = f"Unit {row.get('unit_number')}" if row.get("kind") == "UNIT" else row.get("place")
     return (
         f"Urgent problem {row.get('report_number')}: {row.get('problem_type') or 'a problem'} "
@@ -691,10 +757,18 @@ def _warning_not_taken(row: Mapping[str, Any], language: str) -> str:
     )
 
 
-def _warning_payment(row: Mapping[str, Any]) -> str:
+def _warning_payment(row: Mapping[str, Any], language: str = "en") -> str:
+    amount = usd(int(row.get("amount_usd_cents") or 0))
+    if language == "km":
+        unit_km = f" សម្រាប់ {row.get('unit_number')}" if row.get("unit_number") else ""
+        return (
+            f"បានទទួលការបង់ប្រាក់ធំ: {amount} តាម {row.get('method_name')} "
+            f"ពី {row.get('customer_name')}{unit_km} "
+            f"(បង្កាន់ដៃ {row.get('receipt_number')}, {row.get('payment_date')})។"
+        )
     unit = f" for {row.get('unit_number')}" if row.get("unit_number") else ""
     return (
-        f"Big payment received: {usd(int(row.get('amount_usd_cents') or 0))} by "
+        f"Big payment received: {amount} by "
         f"{row.get('method_name')} from {row.get('customer_name')}{unit} "
         f"(receipt {row.get('receipt_number')}, {row.get('payment_date')})."
     )
@@ -1145,6 +1219,7 @@ def run_reports(
                         report_feed.MONEY,
                         "BOOKS_CHECK",
                         en=line,
+                        km=books_check_line(books, "km"),
                         right=report_feed.BOOKS_RIGHT,
                         source=f"books-check:{today.isoformat()}",
                     ),
@@ -1236,6 +1311,7 @@ def run_reports(
                             report_feed.URGENT,
                             "URGENT_PROBLEM",
                             en=body,
+                            km=_warning_problem(problem, "km"),
                             right=report_feed.PROBLEMS_RIGHT,
                         ),
                     )
@@ -1255,46 +1331,47 @@ def run_reports(
                                     report_feed.MONEY,
                                     "BIG_PAYMENT",
                                     en=body,
+                                    km=_warning_payment(payment, "km"),
                                     right=report_feed.PAYMENTS_RIGHT,
                                 ),
                             )
                         )
-                costs: list[tuple[str, str]] = []
+                # Each cost warning in English (the Owner's chat) and Khmer (DL-293).
+                costs: list[tuple[str, str, str]] = []
+                month = local.strftime("%Y-%m")
                 limit = int(settings.get("monthly_limit_usd_cents") or 0)
                 if limit > 0 and store.month_cost() * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
                     costs.append(
                         (
-                            message_id(property_id, "cost-80", local.strftime("%Y-%m")),
-                            f"The AI has used {COST_WARNING_PERCENT}% of this month's limit of "
-                            f"{usd(limit)}. The morning report and warnings still come after "
-                            "the limit; only answers stop. The Owner can raise it in the app: "
-                            "Settings, AI Manager.",
+                            message_id(property_id, "cost-80", month),
+                            _cost("en", "manager_80", limit),
+                            _cost("km", "manager_80", limit),
                         )
                     )
-                helper, helper_cost = warnings.tenant_helper_cost(property_id)
-                costs.extend(
-                    tenant_helper_warnings(
-                        helper, helper_cost, property_id, local.strftime("%Y-%m")
+                for made_by, (staff_settings, staff_cost) in (
+                    (tenant_helper_warnings, warnings.tenant_helper_cost(property_id)),
+                    (front_desk_warnings, warnings.front_desk_cost(property_id)),
+                    (accountant_ai_warnings, warnings.accountant_ai_cost(property_id)),
+                ):
+                    khmer = dict(made_by(staff_settings, staff_cost, property_id, month, "km"))
+                    costs.extend(
+                        (item, body, khmer.get(item, body))
+                        for item, body in made_by(staff_settings, staff_cost, property_id, month)
                     )
-                )
-                desk, desk_cost = warnings.front_desk_cost(property_id)
-                costs.extend(
-                    front_desk_warnings(desk, desk_cost, property_id, local.strftime("%Y-%m"))
-                )
-                books, books_cost = warnings.accountant_ai_cost(property_id)
-                costs.extend(
-                    accountant_ai_warnings(books, books_cost, property_id, local.strftime("%Y-%m"))
-                )
                 # The AI staff costs are for the Owner only (DL-292).
                 found.extend(
                     (
                         item,
                         body,
                         report_feed.feed_item(
-                            report_feed.AI_STAFF, "AI_COST", en=body, reader=report_feed.OWNER
+                            report_feed.AI_STAFF,
+                            "AI_COST",
+                            en=body,
+                            km=body_km,
+                            reader=report_feed.OWNER,
                         ),
                     )
-                    for item, body in costs
+                    for item, body, body_km in costs
                 )
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")
@@ -1348,6 +1425,7 @@ def run_reports(
                             report_feed.MONEY,
                             "MONTH_NOTE",
                             en=telegram_message(note),
+                            km=telegram_message(note, "km"),
                             right=report_feed.LEDGER_RIGHT,
                         ),
                     )

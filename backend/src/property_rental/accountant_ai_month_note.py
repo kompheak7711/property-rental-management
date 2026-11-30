@@ -459,10 +459,19 @@ def _finish(
     return result
 
 
-def telegram_message(note: Mapping[str, Any]) -> str:
-    """The month note as the AI Manager bot sends it to the Owner."""
+def telegram_message(note: Mapping[str, Any], language: str = "en") -> str:
+    """The month note as the AI Manager bot sends it to the Owner; in Khmer around the AI's words
+    for a Reports group in Khmer (DL-293)."""
     month = month_name(note.get("month"))
     checked = int(note.get("numbers_checked") or 0)
+    if language == "km":
+        matched_km = "លេខ 1 ត្រូវនឹងរបាយការណ៍។" if checked == 1 else f"លេខទាំង {checked} ត្រូវនឹងរបាយការណ៍។"
+        return (
+            f"{month} បានបិទ។ កំណត់ចំណាំខែពី Accountant AI:\n\n"
+            f"{str(note.get('words') or '').strip()}\n\n"
+            f"{matched_km} មានក្នុងកម្មវិធីផងដែរ: Administration > Ledger > Financial statements, "
+            f"Profit and loss, {month}។"
+        )
     matched = (
         "The 1 number matches the reports."
         if checked == 1

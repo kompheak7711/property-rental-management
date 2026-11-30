@@ -89,6 +89,25 @@ def _post_json(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
         return int(error.code), b""
 
 
+def post_json_answer(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+    """As _post_json, but a refused call keeps Telegram's answer: its description says why (the
+    Reports group, DL-293, tells a deleted topic from a removed bot)."""
+    request = urllib.request.Request(
+        address,
+        data=json.dumps(body).encode("utf-8"),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    context = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(
+            request, timeout=SEND_TIMEOUT_SECONDS, context=context
+        ) as answer:
+            return int(answer.status), answer.read(65536)
+    except urllib.error.HTTPError as error:
+        return int(error.code), error.read(65536)
+
+
 def _post_document(
     address: str, fields: dict[str, str], document: tuple[str, bytes]
 ) -> tuple[int, bytes]:
