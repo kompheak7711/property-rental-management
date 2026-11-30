@@ -46327,6 +46327,111 @@
     ]
    }
   },
+  "/properties/{property_id}/ai-office/reports": {
+   "get": {
+    "description": "The Reports list (DL-292): one day's reports, or with `q` a search of all days.",
+    "operationId": "read_reports_properties__property_id__ai_office_reports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "day",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day"
+      }
+     },
+     {
+      "in": "query",
+      "name": "topic",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "DAILY",
+          "URGENT",
+          "MONEY",
+          "TASKS",
+          "AI_STAFF"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Topic"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "minLength": 2,
+         "pattern": "\\S",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Read Reports Properties  Property Id  Ai Office Reports Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Reports",
+    "tags": [
+     "ai-office"
+    ]
+   }
+  },
   "/properties/{property_id}/ai-office/suggestions/{number}/decision": {
    "post": {
     "operationId": "decide_properties__property_id__ai_office_suggestions__number__decision_post",

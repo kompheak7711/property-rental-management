@@ -1127,3 +1127,22 @@ def test_the_quick_send_runs_only_when_the_ai_staff_has_an_answer_waiting() -> N
     assert answers_waiting(None, None, front_desk_ai_answer.AnswerResult(cards=1))
     # An AI answer that failed sends nothing now; it is tried again on the next run.
     assert not answers_waiting(None, tenant_helper_answer.AnswerResult(failed=1), None)
+
+
+def test_a_full_batch_after_a_stop_is_collected_again_at_the_next_run(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    # DL-294: after the server was away, a full batch means more wait in the relay; the job
+    # collects again on its next run (10 seconds), not 150 seconds later.
+    relay, store = FakeRelay(office_key), FakeStore()
+    for number in range(3):
+        relay.add(f"item-01{number}", _update(f"hello {number}", 40 + number))
+    full = run_pull(
+        client=_client(relay), key=office_key, store=store, media_directory=tmp_path, limit=3
+    )
+    assert (full.received, full.more) == (3, True)
+    relay.add("item-0200", _update("last one", 50))
+    rest = run_pull(
+        client=_client(relay), key=office_key, store=store, media_directory=tmp_path, limit=3
+    )
+    assert (rest.received, rest.more) == (1, False)

@@ -37,6 +37,7 @@ from uuid import UUID, uuid5
 
 import psycopg
 
+from property_rental import report_feed
 from property_rental.telegram_relay_client import RelayClient, RelayError, RelayItem
 from property_rental.telegram_seal import SealError, open_sealed
 
@@ -86,24 +87,35 @@ class PostgresAiManagerBotStore:
         return cast(dict[str, Any], found) if isinstance(found, dict) else {}
 
     def record(self, message: dict[str, Any]) -> dict[str, Any]:
-        saved = self._one(
-            "SELECT app.record_ai_manager_chat_message"
-            "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                message["id"],
-                self._property,
-                message["kind"],
-                message.get("chat_role") or OWNER_ROLE,
-                message.get("telegram_user_id"),
-                message.get("reply_to"),
-                message["body"],
-                message.get("tools_used"),
-                message.get("input_tokens"),
-                message.get("output_tokens"),
-                message.get("cost_micro_usd"),
-                message.get("model"),
-            ),
+        """Saves one message; a report's feed item (DL-292) is saved with it, in the same
+        transaction, so the Reports list never misses a report the bot sent."""
+        values = (
+            message["id"],
+            self._property,
+            message["kind"],
+            message.get("chat_role") or OWNER_ROLE,
+            message.get("telegram_user_id"),
+            message.get("reply_to"),
+            message["body"],
+            message.get("tools_used"),
+            message.get("input_tokens"),
+            message.get("output_tokens"),
+            message.get("cost_micro_usd"),
+            message.get("model"),
         )
+        feed = message.get("feed")
+        with psycopg.connect(self._database_url, connect_timeout=5) as connection:
+            row = connection.execute(
+                "SELECT app.record_ai_manager_chat_message"
+                "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                values,
+            ).fetchone()
+            if isinstance(feed, dict):
+                connection.execute(
+                    report_feed.SAVE,
+                    report_feed.save_values(self._property, f"ai-manager:{message['id']}", feed),
+                )
+        saved = None if row is None else row[0]
         return cast(dict[str, Any], saved) if isinstance(saved, dict) else {}
 
     def record_language(self, telegram_user_id: int, language: str) -> dict[str, Any]:

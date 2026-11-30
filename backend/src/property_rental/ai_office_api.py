@@ -10,6 +10,10 @@ and No (right `telegram.faq`). New task (flow 5) gives a task by hand: the title
 written, an employee linked to the Staff bot who works that day, the due day, and the Unit or
 Problem report it is about.
 
+All reports in one place, step 1 (DL-292, owner 30 Nov 2026): the Reports list, every report the
+bots sent, one day at a time with a topic filter, or a search of all days; the database leaves out
+what the reader's rights do not open (migration `20270928_479`).
+
 The reads and saves are the definer functions of migration `20270926_478` (and steps 3 and 5's
 decisions with the chat OFFICE). The reader's rights choose the review areas the page shows
 (AREA_RIGHTS, as for the reviews), so the Manager sees only what the Manager's rights open.
@@ -52,6 +56,10 @@ GIVE: Final = "SELECT app.give_staff_task(%s, %s, %s, %s, %s, %s, %s, %s, %s)"
 CHANGE: Final = "SELECT app.ai_manager_change_card(%s, %s, 'OFFICE', %s, %s, %s)"
 DECIDE: Final = "SELECT app.ai_manager_decide(%s, %s, %s, 'OFFICE', %s)"
 FAQ_DECIDE: Final = "SELECT app.ai_manager_faq_decide(%s, %s, %s, 'OFFICE', %s)"
+REPORTS_READ: Final = "SELECT app.ai_office_reports(%s, %s, %s, %s, %s)"
+SEARCH_MIN: Final = 2
+SEARCH_MAX: Final = 100
+Topic = Literal["DAILY", "URGENT", "MONEY", "TASKS", "AI_STAFF"]
 _T = TypeVar("_T")
 PROBLEMS: Final[dict[str, str]] = {
     "NOT_VALID": "These values are refused",
@@ -139,6 +147,15 @@ class AiOfficeFlow(Protocol):
 
     def faq_decide(self, actor_id: str, property_id: UUID, number: int, decision: str) -> str: ...
 
+    def reports(
+        self,
+        actor_id: str,
+        property_id: UUID,
+        day: date | None,
+        topic: str | None,
+        search: str | None,
+    ) -> dict[str, Any]: ...
+
 
 class UnavailableAiOfficeFlow:
     """Used when the app has no database."""
@@ -159,6 +176,9 @@ class UnavailableAiOfficeFlow:
         raise self._fail()
 
     def faq_decide(self, *_: object) -> str:
+        raise self._fail()
+
+    def reports(self, *_: object) -> dict[str, Any]:
         raise self._fail()
 
 
@@ -249,6 +269,17 @@ class PostgresAiOfficeFlow:
         )
         return str(decided.get("result"))
 
+    def reports(
+        self,
+        actor_id: str,
+        property_id: UUID,
+        day: date | None,
+        topic: str | None,
+        search: str | None,
+    ) -> dict[str, Any]:
+        values = (actor_id, property_id, day, topic, search)
+        return cast(dict[str, Any], self._run(lambda c: self._value(c, REPORTS_READ, values)))
+
 
 def _money(cents: int) -> str:
     whole, part = divmod(cents, 100)
@@ -323,6 +354,21 @@ def create_ai_office_router(
         found = run(lambda: flow.day(actor.actor_id, property_id, day, areas(actor, property_id)))
         page = {**found, "staff": [_staff_card(card) for card in found.get("staff") or []]}
         return {"data": page, "meta": meta(request)}
+
+    @router.get("/properties/{property_id}/ai-office/reports")
+    def read_reports(
+        property_id: UUID,
+        request: Request,
+        day: Annotated[date | None, Query()] = None,
+        topic: Annotated[Topic | None, Query()] = None,
+        q: Annotated[
+            str | None, Query(min_length=SEARCH_MIN, max_length=SEARCH_MAX, pattern=r"\S")
+        ] = None,
+    ) -> dict[str, object]:
+        """The Reports list (DL-292): one day's reports, or with `q` a search of all days."""
+        actor = person(request, property_id, AI_OFFICE_CAPABILITY)
+        found = run(lambda: flow.reports(actor.actor_id, property_id, day, topic, q))
+        return {"data": found, "meta": meta(request)}
 
     @router.get("/properties/{property_id}/ai-office/task-choices")
     def read_choices(

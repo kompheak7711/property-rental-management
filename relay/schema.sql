@@ -64,6 +64,24 @@ CREATE TABLE IF NOT EXISTS office_seen (
   at INTEGER NOT NULL
 );
 
+-- DL-294: who heard that the system is down for a short time (one row a person and bot, with
+-- their language), for one "We are back" message when the office collects again.
+CREATE TABLE IF NOT EXISTS waiting (
+  bot TEXT NOT NULL,
+  chat_id INTEGER NOT NULL,
+  language TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (bot, chat_id)
+);
+
+-- DL-294: the Owner's alert that the office stopped collecting: since when, and when it was
+-- last sent. The row goes when the office collects again.
+CREATE TABLE IF NOT EXISTS office_alert (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  away_since INTEGER NOT NULL,
+  alerted_at INTEGER NOT NULL
+);
+
 -- What the relay needs to answer while the office is away (DL-210), sent by the office app as
 -- one body per bot: the bot's texts and buttons, the scrambled Lease check codes (keyed hashes,
 -- never a name or a phone number) with each Unit's number and places, and who gets an urgent

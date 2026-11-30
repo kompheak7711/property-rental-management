@@ -56,6 +56,7 @@ class InMemoryAiOfficeFlow:
         self.given: list[tuple[str, NewTask]] = []
         self.decisions: list[tuple[int, SuggestionDecision]] = []
         self.faqs: list[tuple[int, str]] = []
+        self.report_reads: list[tuple[date | None, str | None, str | None]] = []
         self.fail: Exception | None = None
 
     def _check(self) -> None:
@@ -126,6 +127,27 @@ class InMemoryAiOfficeFlow:
         self._check()
         self.faqs.append((number, decision))
         return "ADDED" if decision == "ADD" else "NO"
+
+    def reports(
+        self,
+        actor_id: str,
+        property_id: UUID,
+        day: date | None,
+        topic: str | None,
+        search: str | None,
+    ) -> dict[str, Any]:
+        """The Reports list (DL-292, test_report_feed_api.py)."""
+        del actor_id, property_id
+        self._check()
+        self.report_reads.append((day, topic, search))
+        return {
+            "day": None if search else str(day or date(2026, 11, 30)),
+            "today": "2026-11-30",
+            "search": search,
+            "topic": topic,
+            "counts": {} if search else {"DAILY": 1},
+            "items": [{"id": str(uuid4()), "topic": "DAILY", "body_en": "Day review"}],
+        }
 
 
 def client(property_id: UUID, flow: object, *capabilities: str) -> TestClient:

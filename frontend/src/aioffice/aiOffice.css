@@ -82,3 +82,84 @@
 .ao-newtask .ui-chead h3 {
   margin: 0;
 }
+
+/* All reports in one place, step 1 (DL-292, mock-up phase 4 "AI office: Reports"): the search,
+   the topic switch and one row per report that opens to show all its words. */
+.ao-rp-search {
+  flex: 1 1 18rem;
+  justify-content: flex-end;
+}
+
+.ao-rp-line {
+  margin: 12px 16px 0;
+  color: var(--text-2);
+}
+
+.ao-rp-line.ao-rp-warn {
+  color: var(--warn);
+}
+
+.ao-rp-topics {
+  margin: 12px 16px 0;
+}
+
+.ao-reps {
+  margin-top: 8px;
+}
+
+.ao-rep {
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ao-rep > summary {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+  /* The topic label keeps its own width on a phone, where it sits beside the time. */
+  justify-items: start;
+  min-height: 44px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ao-rep > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ao-rep-time {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ao-rep-title {
+  color: var(--heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ao-rep-body {
+  margin: 0 0 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border-strong);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.ao-rp-note {
+  margin: 0;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 600px) {
+  .ao-rep > summary {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .ao-rep-title {
+    grid-column: 1 / -1;
+  }
+}

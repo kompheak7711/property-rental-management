@@ -23,6 +23,8 @@ import {
   message,
   object,
   officeAsksNow,
+  officeAway,
+  DOWN_MESSAGES,
   saveChat,
   tappedButton,
   type Chat,
@@ -342,7 +344,12 @@ export async function customerAnswer(
     if (!said) {
       return { facts: { answered: false }, out: [] };
     }
-    out.push({ bot: "CUSTOMER", chatId: user, said });
+    out.push({
+      bot: "CUSTOMER",
+      chatId: user,
+      said,
+      ...(DOWN_MESSAGES.has(name) ? { back: language ?? "km" } : {}),
+    });
     await saveChat(env, user, { language, step, phone }, now, "CUSTOMER");
     if (step.startsWith("ask.")) {
       await env.DB.prepare(
@@ -577,7 +584,13 @@ export async function customerAnswer(
     }
     const sent = request;
     request = {};
-    return answer("received", "menu", { inquiry: sent });
+    // DL-294: while the office is away, the words say the system is down for a short time.
+    const down =
+      texts.messages.received_down !== undefined &&
+      (await officeAway(env, now));
+    return answer(down ? "received_down" : "received", "menu", {
+      inquiry: sent,
+    });
   }
   return answer(
     "check",
@@ -707,13 +720,16 @@ function repliesToBot(incoming: Json): boolean {
 }
 
 // A Staff form (DL-213, DL-219): "received" to the person and, for an urgent
-// Problem report, the alert to the caretaker on shift and the Authorizers.
+// Problem report, the alert to the caretaker on shift and the Authorizers. DL-294: while the
+// office is away (`away`), the words say the system is down for a short time, and the person
+// gets one "back" message later.
 export function staffFormAnswers(
   texts: StaffTexts,
   user: number,
   form: Json,
   choices: Json | null,
   now: number,
+  away = false,
 ): { person: Outgoing | null; alerts: Outgoing[] } {
   const type = texts.types[String(form.problem_type_id ?? "")];
   const urgent = form.type === "REPORT" && type?.always_urgent === true;
@@ -723,8 +739,17 @@ export function staffFormAnswers(
       : urgent
         ? "urgent"
         : "form";
-  const said = message(texts, name, "km");
-  const person = said ? { bot: "STAFF" as const, chatId: user, said } : null;
+  const said =
+    (away && name !== "urgent" ? message(texts, `${name}_down`, "km") : null) ??
+    message(texts, name, "km");
+  const person = said
+    ? {
+        bot: "STAFF" as const,
+        chatId: user,
+        said,
+        ...(away ? { back: "km" } : {}),
+      }
+    : null;
   if (!urgent || !texts.staff_urgent) {
     return { person, alerts: [] };
   }

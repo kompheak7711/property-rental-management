@@ -5,9 +5,10 @@ main = "src/index.ts"
 compatibility_date = "2026-10-01"
 workers_dev = true
 
-# Clean up every hour: items not pulled in 7 days are removed and counted.
+# Every 5 minutes: the Owner's alert when the server stopped collecting (DL-294); once an hour
+# the clean-up (items not pulled in 7 days are removed and counted).
 [triggers]
-crons = ["17 * * * *"]
+crons = ["*/5 * * * *"]
 
 [[d1_databases]]
 binding = "DB"
