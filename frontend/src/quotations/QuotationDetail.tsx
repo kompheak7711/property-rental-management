@@ -39,7 +39,7 @@ import {
   type QuotationsApi,
   type Take,
 } from "./quotationsClient";
-import { QuotationChip } from "./QuotationsPage";
+import { QuotationChip } from "./parts";
 import { qt } from "./text";
 import { PageHeader } from "../shell/layouts";
 

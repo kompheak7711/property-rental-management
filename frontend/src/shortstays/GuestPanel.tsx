@@ -15,7 +15,7 @@ import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
-import { BookingChip } from "./ShortStaysPage";
+import { BookingChip } from "./parts";
 import {
   type Booking,
   type GuestHistory,

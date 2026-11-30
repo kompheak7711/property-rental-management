@@ -19,7 +19,7 @@ import {
 import { momentText } from "../shell/format";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
-import { Card } from "./BusinessTab";
+import { Card } from "./parts";
 import { type SettingsTextKey, sst } from "./text";
 
 const PROBLEMS: Record<string, SettingsTextKey> = {
