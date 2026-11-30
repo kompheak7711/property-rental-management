@@ -7,9 +7,14 @@ import type { Building } from "../buildingClient";
 import { BuildingLines } from "../shell/buildingChoice";
 import "./invoiceDocument.css";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
-import qrUrl from "../../assets/brand/ABA_KHQR_CHETANA_APARTMENT.png";
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_FullColor.svg";
 import type { InvoiceLine, InvoiceResource, JsonValue } from "../invoiceClient";
 import { type InvoiceQrApi, invoiceQrPictureUrl } from "../invoiceQrClient";
@@ -114,30 +119,56 @@ function Label({ kh, en }: { kh: string; en: string }) {
 }
 
 /**
- * DL-270 (owner 23/11/2026): the address of the business's own ABA QR code saved in Settings, or
- * the QR picture that came with the app while none is saved or it cannot be read.
+ * U0 (owner 30/11/2026): the QR code on the printed Invoice comes only from Settings, the same
+ * one the Tenant bot's Invoice PDF prints. "ready" has the address of the code cut out of the
+ * upload (DL-271); "none" means no QR is saved, so the sheet asks to pay at the office; while it
+ * loads, or when it cannot be read, the sheet shows no picture and Print Invoice waits, so a
+ * printed Invoice never differs from the PDF. No picture comes with the app any more. Without
+ * the Settings read (some tests) the sheet has no QR.
  */
-export function useInvoiceQrSrc(
+export type InvoiceQrView =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "none" }
+  | { kind: "ready"; src: string };
+
+export function useInvoiceQr(
   api: Pick<InvoiceQrApi, "load"> | undefined,
   propertyId: string,
-): string {
-  const [src, setSrc] = useState<string>(qrUrl);
+): { view: InvoiceQrView; reload: () => void } {
+  const [view, setView] = useState<InvoiceQrView>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
-    setSrc(qrUrl);
-    if (api === undefined || propertyId === "") return undefined;
+    if (api === undefined || propertyId === "") {
+      setView({ kind: "none" });
+      return undefined;
+    }
+    setView({ kind: "loading" });
     api.load(propertyId).then(
       (qr) => {
-        if (current && qr !== null)
-          setSrc(invoiceQrPictureUrl(propertyId, qr.id, "qr"));
+        if (!current) return;
+        setView(
+          qr === null
+            ? { kind: "none" }
+            : {
+                kind: "ready",
+                src: invoiceQrPictureUrl(propertyId, qr.id, "qr"),
+              },
+        );
       },
-      () => undefined,
+      () => {
+        if (current) setView({ kind: "failed" });
+      },
     );
     return () => {
       current = false;
     };
-  }, [api, propertyId]);
-  return src;
+  }, [api, propertyId, attempt]);
+  const reload = useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+  return { view, reload };
 }
 
 export function InvoiceDocument({
@@ -146,7 +177,7 @@ export function InvoiceDocument({
   phone,
   unit,
   building,
-  qrSrc = qrUrl,
+  qr,
 }: {
   invoice: InvoiceResource;
   name: string | null;
@@ -154,8 +185,8 @@ export function InvoiceDocument({
   unit: string;
   /** DL-250 step 5: the Unit's building, only with two or more buildings. */
   building?: Building | null;
-  /** DL-270: the business's own ABA QR code from Settings (useInvoiceQrSrc). */
-  qrSrc?: string;
+  /** U0: the Invoice QR code from Settings, or none (useInvoiceQr). */
+  qr: InvoiceQrView;
 }) {
   const draft = invoice.status === "DRAFT";
   const voided = invoice.status === "VOID";
@@ -274,9 +305,26 @@ export function InvoiceDocument({
         </p>
       )}
       <div className="push" />
-      {!draft && !voided && owed > 0 && (
+      {/* U0 (owner 30/11/2026): the same box and words as the Tenant bot's Invoice PDF
+          (invoice_pdf.py): the Settings QR with the template's words, or, with no QR saved,
+          "Please pay at the office" and no picture. */}
+      {!draft && !voided && owed > 0 && qr.kind === "none" && (
+        <section className="pay office">
+          <div>
+            <p>
+              <span className="kh">សូមបង់ប្រាក់នៅការិយាល័យ។</span>
+              Please pay at the office.
+            </p>
+          </div>
+        </section>
+      )}
+      {!draft && !voided && owed > 0 && qr.kind !== "none" && (
         <section className="pay">
-          <img alt="ABA KHQR code" src={qrSrc} />
+          {qr.kind === "ready" ? (
+            <img alt="ABA KHQR code" src={qr.src} />
+          ) : (
+            <div aria-hidden="true" className="qrwait" />
+          )}
           <div>
             <p>
               <span className="kh">

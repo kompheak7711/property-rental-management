@@ -4094,3 +4094,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `relay/test/away.test.ts`, the change in `relay/test/manager.test.ts`, the new checks in `backend/tests/test_telegram_offline.py`, `backend/tests/test_telegram_jobs.py` and `backend/tests/test_cloud_deployment_files.py`.
 - **Links:** DL-210, DL-213, DL-219 (the relay answers every message at once), DL-264 (AI Manager bot), DL-273 and DL-279 (the fast lane), DL-285 (alerts to the Owner), DL-286 (the bots on the cloud server).
 - **Decision date:** 2026-11-30.
+
+## DL-295 — U0: the printed Invoice and the Tenant bot's Invoice PDF use only the Invoice QR from Settings
+
+- **Type:** `OWNER DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item U0 and question Q1): "Use QR code in the setting QR for both Invoices page (staff) and Telegram PDF (tenant). do not use bundled or PayWay QR. Invoice for printing in the app and invoice for sending to tenant via telegram must have the same layout and wording around the QR code." The owner agreed the recommended answers: with no QR saved the Tenant bot still sends the PDF, with no QR and the words to pay at the office; Print Invoice waits until the QR has loaded.
+- **Before.** DL-270 and DL-271: the app's printed Invoice showed the QR from Settings, but the picture that came with the app (the old "CHETANA APARTMENT" QR) while the Settings QR loaded, when it could not be read (silently) and when none was saved. The Tenant bot's PDF printed the Settings QR, else a PayWay QR made for that Invoice (DL-180), else no PDF (the Invoice went as text). So a printed Invoice could show another QR than the PDF the tenant got.
+- **Rule.** One QR source for every Invoice: the Invoice QR saved in Settings (the QR code cut out of the upload, DL-271). The printed Invoice and the PDF have the same pay box and words:
+  - QR saved: the QR with "Pay via QR Code on invoice. Enter $X and write INV… in the payment note." (Khmer above English, as before).
+  - No QR saved: no picture, and "Please pay at the office." / "សូមបង់ប្រាក់នៅការិយាល័យ។" (the Tenant bot's words for the same case). The Tenant bot still sends the Invoice as the PDF.
+  - On the Invoice page, while the QR loads the sheet shows an empty QR place, the note "Loading the QR code…" and Print Invoice waits; when it cannot be read the sheet shows no picture, an alert "QR code could not load. Reload before printing." with a Reload button, and Print Invoice waits. A paid, Draft or void Invoice has no pay box, so it prints at once.
+  - No new PayWay QR is made for an Invoice. The PayWay QRs already sent are still checked every 10 minutes until they end (ABA's limit is 30 days); the PayWay settings stay for the riel rate (DL-181, DL-228). The code that makes PayWay Invoice QRs is removed later (plan item C1).
+  - The picture that came with the app (`frontend/assets/brand/ABA_KHQR_CHETANA_APARTMENT.png`) is no longer used and is removed.
+- **When the QR is put on.** The QR is not kept with the Invoice: issuing never depends on it. The printed Invoice reads the Settings QR when the page opens; the Tenant bot's send job reads it when it makes each PDF (the Invoice message and the reminder 3 days before the Due Date), so a new upload counts at once.
+- **Built.**
+  - Frontend: `invoices/InvoiceDocument.tsx` (`useInvoiceQr` with the states loading, failed, none and ready; the office pay box), `invoices/InvoiceDetail.tsx` (Print Invoice waits; the loading note and the Reload alert), `invoices/invoiceDocument.css`, `invoices/text.ts` (three new texts; the Khmer is Claude's and needs the owner's native check).
+  - Backend: `invoice_pdf.py` (`qr` may be None: the office pay box), `invoice_pdf_assets/invoice.css`, `aba_qr.general_invoice_document` (no QR saved makes the PDF with no QR), `telegram_send_job.invoice_documents` and `main` (no PayWay Invoice QR; the PayWay check stays).
+  - No migration and no API change.
+- **Tests:** `backend/tests/test_invoice_qr_general.py` (the same pay words as the printed Invoice, with and without a QR; the no-QR PDF), TEST-FE-2547 to TEST-FE-2550 in `frontend/src/invoices/InvoicesPage.test.tsx`. Both test files hold the same words, so a change to one side fails until the other side matches. Plan item U9 later makes one Invoice template for both, which removes the two copies.
+- **Links:** DL-180, DL-181, DL-211, DL-228, DL-270, DL-271, UI-048.
+- **Decision date:** 2026-11-30.

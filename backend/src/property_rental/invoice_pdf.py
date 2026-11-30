@@ -4,9 +4,11 @@ office computer so the Tenant bot can send it.
 
 The page is the template's own markup and styles; only the sample label is left out. The QR box
 holds the business's own ABA QR code from Settings (DL-270, owner 23 Nov 2026) with the
-template's words "enter the amount and write the Invoice number". Before DL-270 it held the
-PayWay QR of this Invoice, with the amount already inside, and said "scan" instead (that page
-is still made when no QR is saved in Settings). WeasyPrint draws the page because it joins
+template's words "enter the amount and write the Invoice number"; with no QR saved it has no
+picture and asks the tenant to pay at the office, as the app's printed Invoice does (DL-295).
+Before DL-270 it held the PayWay QR of this Invoice, with the amount already inside, and said
+"scan" instead; since DL-295 no PayWay Invoice QR is made (that code goes in plan item C1).
+WeasyPrint draws the page because it joins
 Khmer letters (reportlab does not). Nothing here reads the database: the caller passes the
 Invoice resource (``app.invoice_resource_snapshot``) and the Customer, Unit and QR.
 """
@@ -176,10 +178,12 @@ def invoice_html(
     customer_name: str | None,
     customer_phone: str | None,
     unit: str | None,
-    qr: InvoiceQr | GeneralQr,
+    qr: InvoiceQr | GeneralQr | None,
     building: Mapping[str, Any] | None = None,
 ) -> str:
-    """The page as HTML: the approved template filled with this Invoice."""
+    """The page as HTML: the approved template filled with this Invoice. ``qr`` is None when no
+    Invoice QR is saved in Settings (U0, owner 30 Nov 2026): the pay box then has no picture and
+    asks the tenant to pay at the office, as the app's printed Invoice does."""
     status = invoice.get("status")
     if status in ("DRAFT", "VOID"):
         raise InvoicePdfError("invoice_not_issued")
@@ -222,13 +226,20 @@ def invoice_html(
         if invoice.get("category") == "RENT" and not _initial_rent(lines)
         else ""
     )
-    qr_src = "data:image/png;base64," + base64.b64encode(qr.png).decode("ascii")
     amount = usd(owed)
-    pay_words = (
-        _scan_words(amount, number, day_text(qr.valid_until))
-        if isinstance(qr, InvoiceQr)
-        else _enter_words(amount, number)
-    )
+    if qr is None:
+        pay_box = f'<section class="pay office"><div><p>{_office_words()}</p></div></section>'
+    else:
+        qr_src = "data:image/png;base64," + base64.b64encode(qr.png).decode("ascii")
+        pay_words = (
+            _scan_words(amount, number, day_text(qr.valid_until))
+            if isinstance(qr, InvoiceQr)
+            else _enter_words(amount, number)
+        )
+        pay_box = (
+            f'<section class="pay"><img src="{qr_src}" alt="ABA KHQR code for {number}">'
+            f"<div><p>{pay_words}</p></div></section>"
+        )
     phone = f"<small>Phone {e(customer_phone)}</small>" if customer_phone else ""
     period_html = f"<small>{e(period)}</small>" if period else ""
     # A Unit number may be kept as "U203" or as "Unit 203": the page says "Unit" once.
@@ -262,8 +273,7 @@ def invoice_html(
         f'<div class="due">{_label("សមតុល្យត្រូវបង់", "Balance due")}<span class="n">{amount}</span>'
         f"</div></div>{note}"
         '<div class="push"></div>'
-        f'<section class="pay"><img src="{qr_src}" alt="ABA KHQR code for {number}">'
-        f"<div><p>{pay_words}</p></div></section>"
+        f"{pay_box}"
         f'<div class="foot"><span>{number} · Page 1 of 1</span>'
         '<span class="tag">Live with intention.</span></div>'
         "</article></body></html>"
@@ -296,6 +306,13 @@ def _enter_words(amount: str, number: str) -> str:
     )
 
 
+def _office_words() -> str:
+    """U0 (owner 30 Nov 2026): the words of the pay box when no Invoice QR is saved in Settings,
+    the Tenant bot's words for the same case (tenant.helper_pay_office), the same as the app's
+    printed Invoice."""
+    return '<span class="kh">សូមបង់ប្រាក់នៅការិយាល័យ។</span>Please pay at the office.'
+
+
 def building_lines(building: Mapping[str, Any] | None) -> str:
     """DL-250 step 5: under the business name, the name and address of the Unit's building (only
     sent when the business has two or more buildings)."""
@@ -314,7 +331,7 @@ def invoice_pdf(
     customer_name: str | None,
     customer_phone: str | None,
     unit: str | None,
-    qr: InvoiceQr | GeneralQr,
+    qr: InvoiceQr | GeneralQr | None,
     building: Mapping[str, Any] | None = None,
 ) -> bytes:
     """The A4 PDF of the Invoice (one page)."""

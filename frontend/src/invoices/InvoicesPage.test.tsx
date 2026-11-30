@@ -17,6 +17,7 @@ import {
   type InvoiceResource,
   type InvoiceStatus,
 } from "../invoiceClient";
+import type { InvoiceQr, InvoiceQrApi } from "../invoiceQrClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
 import { editableItems } from "./CreateInvoice";
 import { InvoicesPage } from "./InvoicesPage";
@@ -277,12 +278,42 @@ function customerApi(): Pick<CustomerApi, "list"> {
   };
 }
 
+/** The Invoice QR saved in Settings (DL-270). */
+const SAVED_QR: InvoiceQr = {
+  id: "qr-7",
+  source_type: "image/png",
+  bytes: 2048,
+  saved_at: "2026-11-25T03:00:00Z",
+  saved_by_name: "Owner",
+};
+
+function savedQr(): Pick<InvoiceQrApi, "load"> {
+  return { load: vi.fn(() => Promise.resolve(SAVED_QR)) };
+}
+
+/**
+ * U0 (owner 30/11/2026): the words around the QR code are the same on the printed Invoice and on
+ * the Invoice PDF the Tenant bot sends. The backend test test_invoice_qr_general.py checks the
+ * PDF page against these same words; change both together.
+ */
+function qrWords(amount: string, number: string) {
+  return {
+    kh: `សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ ${amount} និងសរសេរលេខ ${number} នៅក្នុងកំណត់សម្គាល់។`,
+    en: `Pay via QR Code on invoice. Enter ${amount} and write ${number} in the payment note.`,
+  };
+}
+const OFFICE_WORDS = {
+  kh: "សូមបង់ប្រាក់នៅការិយាល័យ។",
+  en: "Please pay at the office.",
+};
+
 function show(
   options: {
     invoices?: PageApi;
     leases?: Pick<LeaseApi, "list">;
     customers?: Pick<CustomerApi, "list">;
     capabilities?: ReadonlySet<string> | null;
+    qr?: Pick<InvoiceQrApi, "load">;
   } = {},
 ) {
   const api = options.invoices ?? invoiceApi();
@@ -292,6 +323,7 @@ function show(
       capabilities={options.capabilities ?? null}
       customerApi={options.customers ?? customerApi()}
       invoiceApi={api}
+      invoiceQrApi={options.qr ?? savedQr()}
       language="en"
       leaseApi={options.leases ?? leaseApi()}
       propertyId="property-1"
@@ -299,6 +331,21 @@ function show(
     />,
   );
   return api;
+}
+
+/** The words of the pay box on the printed Invoice: the Khmer line and the English line. */
+function payWords(sheet: HTMLElement) {
+  const words = sheet.querySelector(".pay p");
+  if (!(words instanceof HTMLElement)) throw new Error("No pay words");
+  const kh = words.querySelector(".kh")?.textContent ?? "";
+  const all = words.textContent;
+  return { kh, en: all.slice(kh.length) };
+}
+
+async function printButton(): Promise<HTMLButtonElement> {
+  const button = await screen.findByRole("button", { name: "Print Invoice" });
+  if (!(button instanceof HTMLButtonElement)) throw new Error("No button");
+  return button;
 }
 
 /** The element found, or the test stops. */
@@ -714,6 +761,78 @@ describe("Invoices page (V1-058 R5)", () => {
     sheet = await sheetOf("inv-recurring");
     expect(
       within(sheet).getByText(/a late-payment charge of 10%/),
+    ).toBeTruthy();
+  });
+
+  it("TEST-FE-2547 U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used", async () => {
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show({ qr: savedQr() });
+    const button = await printButton();
+    await waitFor(() => {
+      expect(button.disabled).toBe(false);
+    });
+    const sheet = document.querySelector("article.doc");
+    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
+    const qr = within(sheet).getByRole("img", { name: "ABA KHQR code" });
+    expect(qr.getAttribute("src")).toBe(
+      "/properties/property-1/invoice-qr/picture?v=qr-7&part=qr",
+    );
+    expect(sheet.querySelectorAll("img[src*='ABA_KHQR']")).toHaveLength(0);
+    expect(payWords(sheet)).toEqual(qrWords("$450.00", "INV260001"));
+  });
+
+  it("TEST-FE-2548 U0: with no QR code saved, the printed Invoice has no QR code and says to pay at the office, in the same words as the Tenant bot's PDF; it prints", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show({ qr: { load: vi.fn(() => Promise.resolve(null)) } });
+    const button = await printButton();
+    await waitFor(() => {
+      expect(button.disabled).toBe(false);
+    });
+    const sheet = document.querySelector("article.doc");
+    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
+    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
+    expect(payWords(sheet)).toEqual(OFFICE_WORDS);
+    fireEvent.click(button);
+    expect(print).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("afterprint"));
+    print.mockRestore();
+  });
+
+  it("TEST-FE-2549 U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture", async () => {
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show({ qr: { load: vi.fn(() => new Promise<null>(() => undefined)) } });
+    const button = await printButton();
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText("Loading the QR code…")).toBeTruthy();
+    const sheet = document.querySelector("article.doc");
+    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
+    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
+  });
+
+  it("TEST-FE-2550 U0: when the QR code cannot load, the sheet shows no QR picture, a message asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again", async () => {
+    const load = vi
+      .fn<InvoiceQrApi["load"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(SAVED_QR);
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show({ qr: { load } });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(
+      "QR code could not load. Reload before printing.",
+    );
+    const button = await printButton();
+    expect(button.disabled).toBe(true);
+    const sheet = document.querySelector("article.doc");
+    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
+    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
+    fireEvent.click(within(alert).getByRole("button", { name: "Reload" }));
+    await waitFor(() => {
+      expect(button.disabled).toBe(false);
+    });
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(
+      within(sheet).getByRole("img", { name: "ABA KHQR code" }),
     ).toBeTruthy();
   });
 
