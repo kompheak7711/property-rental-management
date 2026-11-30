@@ -167,6 +167,27 @@
     "startedDateTime": "2026-11-29T03:00:00.000Z",
     "request": {
      "method": "GET",
+     "url": "https://127.0.0.1:5173/properties/005abbee-4a7d-4683-b4ee-06f2b26d393e/ai-office/reports"
+    },
+    "response": {
+     "status": 200,
+     "headers": [
+      {
+       "name": "content-type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 3710,
+      "mimeType": "application/json",
+      "text": "{\"data\":{\"day\":\"2026-11-29\",\"today\":\"2026-11-29\",\"search\":null,\"topic\":null,\"counts\":{\"DAILY\":3,\"URGENT\":1,\"MONEY\":2,\"TASKS\":2,\"AI_STAFF\":1},\"items\":[{\"id\":\"d0000000-0000-4000-8000-000000000009\",\"topic\":\"DAILY\",\"kind\":\"DAY_REVIEW\",\"day\":\"2026-11-29\",\"time\":\"18:00\",\"body_en\":\"Day review, Sunday 29 Nov\\n\\nPayments today: 2, $860.00.\\nOpen problems: 3 (1 urgent).\\nSuggestions: 3. Tasks given: 2, done: 1.\\nTomorrow: 2 Leases end, 1 check-in.\",\"body_km\":\"ការពិនិត្យថ្ងៃ អាទិត្យ 29 វិច្ឆិកា\\n\\nការទូទាត់ថ្ងៃនេះ៖ 2, $860.00។\\nបញ្ហាបើក៖ 3 (បន្ទាន់ 1)។\",\"reader\":\"OWNER\"},{\"id\":\"d0000000-0000-4000-8000-000000000008\",\"topic\":\"DAILY\",\"kind\":\"STAFF_SUMMARY\",\"day\":\"2026-11-29\",\"time\":\"18:00\",\"body_en\":null,\"body_km\":\"📋 សង្ខេបប្រចាំថ្ងៃ 29/11/2026\\n\\n- ការត្រួតពិនិត្យសម្អាត៖ 6 ក្នុងចំណោម 6 ✅\\n- ការត្រួតពិនិត្យបច្ចេកទេស៖ 3 ក្នុងចំណោម 4\\n- ការល្បាតរបស់អ្នកថែទាំ៖ 5 ជុំ\",\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000007\",\"topic\":\"TASKS\",\"kind\":\"TASK_DONE\",\"day\":\"2026-11-29\",\"time\":\"16:40\",\"body_en\":\"Task T-0012 done: Oil the gate lock. By Vuthy.\",\"body_km\":\"ការងារ T-0012 រួចរាល់៖ ដាក់ប្រេងសោទ្វារ។ ដោយ វុទ្ធី។\",\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000006\",\"topic\":\"AI_STAFF\",\"kind\":\"HANDOVER\",\"day\":\"2026-11-29\",\"time\":\"15:20\",\"body_en\":\"Front desk AI passed a question to the office.\\nFrom: a new customer on Telegram\\nAI summary: asks if a 2-bedroom Unit is free from 15 December for 3 months.\",\"body_km\":\"AI ផ្នែកទទួលភ្ញៀវ បានបញ្ជូនសំណួរទៅការិយាល័យ។\\nពី៖ អតិថិជនថ្មីនៅលើ Telegram\\nសង្ខេប AI៖ សួរថាតើបន្ទប់ 2 បន្ទប់គេងទំនេរចាប់ពីថ្ងៃទី 15 ខែធ្នូ រយៈពេល 3 ខែឬទេ។\",\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000005\",\"topic\":\"URGENT\",\"kind\":\"URGENT_PROBLEM\",\"day\":\"2026-11-29\",\"time\":\"15:08\",\"body_en\":\"Urgent problem UP-0131 in U112: No water. Reported by the tenant at 15:05.\",\"body_km\":null,\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000004\",\"topic\":\"MONEY\",\"kind\":\"BIG_PAYMENT\",\"day\":\"2026-11-29\",\"time\":\"11:32\",\"body_en\":\"Big payment received: $1,450.00 from U305 (Invoice INV-2026-0412), ABA.\",\"body_km\":null,\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000002\",\"topic\":\"TASKS\",\"kind\":\"TASK_GIVEN\",\"day\":\"2026-11-29\",\"time\":\"07:35\",\"body_en\":\"Task T-0012 given to Vuthy: Oil the gate lock\\nWhere: Gate. Due: 29/11/2026. Given by: Kompheak (AI suggestion).\",\"body_km\":\"ការងារ T-0012 បានប្រគល់ឱ្យ វុទ្ធី៖ ដាក់ប្រេងសោទ្វារ\",\"reader\":null},{\"id\":\"d0000000-0000-4000-8000-000000000003\",\"topic\":\"DAILY\",\"kind\":\"MORNING_REPORT\",\"day\":\"2026-11-29\",\"time\":\"07:30\",\"body_en\":\"Morning report, Sunday 29 Nov\\n\\nPayments yesterday: 4, $2,310.00.\\nOpen problems: 3 (1 urgent).\\nLeases ending in the next 30 days: 2.\",\"body_km\":null,\"reader\":\"OWNER\"},{\"id\":\"d0000000-0000-4000-8000-000000000001\",\"topic\":\"MONEY\",\"kind\":\"BOOKS_CHECK\",\"day\":\"2026-11-29\",\"time\":\"03:00\",\"body_en\":\"Books check 29/11/2026: all 12 checks passed.\",\"body_km\":null,\"reader\":null}]},\"meta\":{\"request_id\":\"e0000000-0000-4000-8000-000000000479\"}}"
+     }
+    }
+   },
+   {
+    "startedDateTime": "2026-11-29T03:00:00.000Z",
+    "request": {
+     "method": "GET",
      "url": "https://127.0.0.1:5173/properties/005abbee-4a7d-4683-b4ee-06f2b26d393e/ai-office/task-choices?day=2026-11-30"
     },
     "response": {

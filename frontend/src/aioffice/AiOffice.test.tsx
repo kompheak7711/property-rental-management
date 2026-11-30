@@ -12,13 +12,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MENU, pageAllowed } from "../shell/navigation";
 import { AiOfficePage, staffWork } from "./AiOfficePage";
+import { reportBody, reportsTotal } from "./ReportsList";
 import {
   type AiOfficeApi,
   type AiOfficeDay,
   AiOfficeForbiddenError,
   AiOfficeInvalidError,
+  AiOfficeRequestError,
   type OfficeSuggestion,
   type OfficeTask,
+  type ReportItem,
+  type ReportsPage,
   type TaskChoices,
   aiOfficeApi,
 } from "./aiOfficeClient";
@@ -306,9 +310,59 @@ const CHOICES: TaskChoices = {
   ],
 };
 
+/** All reports in one place (DL-292): the day's reports, newest first. */
+function report(patch: Partial<ReportItem> = {}): ReportItem {
+  return {
+    id: "rep-1",
+    topic: "DAILY",
+    kind: "DAY_REVIEW",
+    day: "2026-11-29",
+    time: "18:00",
+    body_en: "Day review, Sunday 29 Nov\n\nPayments today: 3, $1,200.00.",
+    body_km: "ការពិនិត្យថ្ងៃ អាទិត្យ 29 វិច្ឆិកា\n\nការទូទាត់ថ្ងៃនេះ៖ 3",
+    ...patch,
+  };
+}
+
+const REPORTS: ReportsPage = {
+  day: "2026-11-29",
+  today: "2026-11-29",
+  search: null,
+  counts: { DAILY: 2, URGENT: 1, TASKS: 1 },
+  items: [
+    report(),
+    report({
+      id: "rep-2",
+      kind: "STAFF_SUMMARY",
+      body_en: null,
+      body_km:
+        "📋 សង្ខេបប្រចាំថ្ងៃ 29/11/2026\n\n- ដារ៉ា៖ ការត្រួតពិនិត្យបច្ចេកទេស ✅",
+    }),
+    report({
+      id: "rep-3",
+      topic: "TASKS",
+      kind: "TASK_DONE",
+      time: "16:20",
+      body_en: "Task T-0004 done: Fix the bulb in U204. By Dara.",
+      body_km: "ការងារ T-0004 រួចរាល់៖ ជួសជុលអំពូលក្នុង U204។ ដោយ ដារ៉ា។",
+    }),
+    report({
+      id: "rep-4",
+      topic: "URGENT",
+      kind: "URGENT_PROBLEM",
+      time: "09:12",
+      body_en: "Urgent problem UP-0123 in U204: Water leak",
+      body_km: null,
+    }),
+  ],
+};
+
+const NO_REPORTS: ReportsPage = { ...REPORTS, counts: {}, items: [] };
+
 function fakeApi(overrides: Partial<AiOfficeApi> = {}): AiOfficeApi {
   return {
     day: vi.fn().mockResolvedValue(DAY),
+    reports: vi.fn().mockResolvedValue(NO_REPORTS),
     choices: vi.fn().mockResolvedValue(CHOICES),
     give: vi.fn().mockResolvedValue({ result: "GIVEN", number: "T-0050" }),
     decide: vi
@@ -767,6 +821,235 @@ describe("AI office page", () => {
   });
 });
 
+/** One report row on the Reports list (DL-292). */
+function reportRow(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-report="${id}"]`);
+}
+
+function topicSwitch() {
+  return within(screen.getByRole("group", { name: "Report topics" }));
+}
+
+function searchFor(words: string) {
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: words },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+}
+
+describe("Reports list (DL-292)", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  it("TEST-FE-2527 lists the day's reports with their topics, filters them, and keeps all the words of each", async () => {
+    const reports = vi.fn().mockResolvedValue(REPORTS);
+    page(fakeApi({ reports }));
+    await openList(/^Reports/);
+    expect(reports).toHaveBeenCalledWith("p1", {
+      day: null,
+      topic: null,
+      search: null,
+    });
+    expect(screen.getByRole("button", { name: "Reports 4" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeTruthy();
+    // Only the topics with reports that day, each with its number.
+    expect(
+      topicSwitch()
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["All 4", "Daily reports 2", "Urgent 1", "Tasks 1"]);
+    // The first line is the title; the whole report opens under it.
+    const review = reportRow("rep-1");
+    expect(review?.querySelector(".ao-rep-title")?.textContent).toBe(
+      "Day review, Sunday 29 Nov",
+    );
+    expect(review?.querySelector(".ao-rep-body")?.textContent).toContain(
+      "Payments today: 3, $1,200.00.",
+    );
+    expect(review?.querySelector(".ao-rep-time")?.textContent).toBe("18:00");
+    // The staff summary is Khmer only, so English readers see it in Khmer.
+    expect(
+      reportRow("rep-2")?.querySelector(".ao-rep-title")?.textContent,
+    ).toBe("📋 សង្ខេបប្រចាំថ្ងៃ 29/11/2026");
+    fireEvent.click(topicSwitch().getByRole("button", { name: "Urgent 1" }));
+    expect(reportRow("rep-4")).not.toBeNull();
+    expect(reportRow("rep-1")).toBeNull();
+    expect(reportRow("rep-3")).toBeNull();
+    fireEvent.click(topicSwitch().getByRole("button", { name: "All 4" }));
+    expect(document.querySelectorAll("[data-report]")).toHaveLength(4);
+    // The filter is on the page: one read for the day.
+    expect(reports).toHaveBeenCalledTimes(1);
+  });
+
+  it("TEST-FE-2528 searches all days from 2 letters, shows each report's day, and goes back to the day", async () => {
+    const found: ReportsPage = {
+      day: null,
+      today: "2026-11-29",
+      search: "U204",
+      counts: {},
+      items: [
+        report({
+          id: "rep-9",
+          topic: "URGENT",
+          kind: "REPAIR_NOT_TAKEN",
+          day: "2026-11-20",
+          time: "09:12",
+          body_en: "Urgent repair nobody has taken: U204 water leak",
+        }),
+      ],
+    };
+    const reports = vi
+      .fn()
+      .mockResolvedValueOnce(REPORTS)
+      .mockResolvedValue(found);
+    page(fakeApi({ reports }));
+    await openList(/^Reports/);
+    searchFor("U");
+    expect(screen.getByText("Type at least 2 letters to search.")).toBeTruthy();
+    expect(reports).toHaveBeenCalledTimes(1);
+    searchFor("  U204 ");
+    expect(
+      await screen.findByText(
+        '1 found for "U204" in all days. Clear the search to go back to the day.',
+      ),
+    ).toBeTruthy();
+    expect(reports).toHaveBeenLastCalledWith("p1", {
+      day: null,
+      topic: null,
+      search: "U204",
+    });
+    expect(reportRow("rep-9")?.querySelector(".ao-rep-time")?.textContent).toBe(
+      "20/11/2026 · 09:12",
+    );
+    expect(screen.queryByRole("group", { name: "Report topics" })).toBeNull();
+    expect(reportRow("rep-1")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(reportRow("rep-1")).not.toBeNull();
+    expect(reportRow("rep-9")).toBeNull();
+    expect(topicSwitch().getByRole("button", { name: "All 4" })).toBeTruthy();
+    // Emptying the box also goes back to the day.
+    searchFor("U204");
+    expect(await screen.findByText(/^1 found for "U204"/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    expect(reportRow("rep-1")).not.toBeNull();
+    expect(screen.queryByText(/^1 found for/)).toBeNull();
+  });
+
+  it("TEST-FE-2529 says when a search finds nothing or only the newest 50, fails, or is refused", async () => {
+    const many: ReportsPage = {
+      day: null,
+      today: "2026-11-29",
+      search: "bulb",
+      counts: {},
+      items: Array.from({ length: 50 }, (_, index) =>
+        report({ id: `rep-m${String(index)}`, topic: "TASKS" }),
+      ),
+    };
+    const reports = vi
+      .fn()
+      .mockResolvedValueOnce(REPORTS)
+      .mockResolvedValueOnce({ ...many, search: "zz", items: [] })
+      .mockResolvedValueOnce(many)
+      .mockRejectedValueOnce(new Error("down"))
+      .mockRejectedValueOnce(new AiOfficeForbiddenError());
+    page(fakeApi({ reports }));
+    await openList(/^Reports/);
+    searchFor("zz");
+    expect(await screen.findByText("No report has these words.")).toBeTruthy();
+    searchFor("bulb");
+    expect(
+      await screen.findByText(
+        'The newest 50 found for "bulb" in all days. Add more words to find fewer. Clear the search to go back to the day.',
+      ),
+    ).toBeTruthy();
+    expect(document.querySelectorAll("[data-report]")).toHaveLength(50);
+    searchFor("leak");
+    expect(
+      await screen.findByText("The search did not work. Try again."),
+    ).toBeTruthy();
+    // A failed search goes back to the day's reports.
+    expect(reportRow("rep-1")).not.toBeNull();
+    searchFor("leak");
+    expect(
+      await screen.findByText(
+        "The AI office is for the Owner and the Manager.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("TEST-FE-2530 keeps the page working when the reports cannot be read, and Try again reads them", async () => {
+    const reports = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue(REPORTS);
+    page(fakeApi({ reports }));
+    expect(
+      await screen.findByRole("heading", { name: "Suggestions" }),
+    ).toBeTruthy();
+    await openList(/^Reports/);
+    expect(screen.getByRole("button", { name: "Reports 0" })).toBeTruthy();
+    expect(
+      screen.getByText("The reports could not be read. Try again."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(reportRow("rep-1")).not.toBeNull();
+    });
+    expect(reports).toHaveBeenLastCalledWith("p1", {
+      day: "2026-11-29",
+      topic: null,
+      search: null,
+    });
+    expect(screen.getByRole("button", { name: "Reports 4" })).toBeTruthy();
+  });
+
+  it("TEST-FE-2531 reads the reports in Khmer, and in the other language when one is missing", async () => {
+    page(fakeApi({ reports: vi.fn().mockResolvedValue(REPORTS) }), "km");
+    await openList(/^របាយការណ៍/);
+    expect(screen.getByRole("heading", { name: "របាយការណ៍" })).toBeTruthy();
+    expect(
+      within(screen.getByRole("group", { name: "ប្រធានបទរបាយការណ៍" }))
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["ទាំងអស់ 4", "របាយការណ៍ប្រចាំថ្ងៃ 2", "បន្ទាន់ 1", "ការងារ 1"]);
+    expect(
+      reportRow("rep-1")?.querySelector(".ao-rep-title")?.textContent,
+    ).toBe("ការពិនិត្យថ្ងៃ អាទិត្យ 29 វិច្ឆិកា");
+    // No Khmer words: the English ones.
+    expect(
+      reportRow("rep-4")?.querySelector(".ao-rep-title")?.textContent,
+    ).toBe("Urgent problem UP-0123 in U204: Water leak");
+    expect(reportBody("en", report({ body_en: null, body_km: "ក" }))).toBe("ក");
+    expect(reportBody("km", report({ body_km: null }))).toContain("Day review");
+    expect(reportsTotal(null)).toBe(0);
+    expect(reportsTotal(REPORTS)).toBe(4);
+  });
+
+  it("TEST-FE-2532 opens the Reports list from its link and reads the reports of the day shown", async () => {
+    window.location.hash = "#/aioffice?list=reports";
+    const reports = vi.fn().mockResolvedValue(REPORTS);
+    page(fakeApi({ reports }));
+    expect(
+      await screen.findByRole("heading", { name: "Reports" }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("button", { name: "Reports 4" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    await waitFor(() => {
+      expect(reports).toHaveBeenLastCalledWith("p1", {
+        day: "2026-11-28",
+        topic: null,
+        search: null,
+      });
+    });
+  });
+});
+
 describe("AI office client and rights", () => {
   it("TEST-FE-2522 reads and decides at the AI office addresses with the token, and keeps the refusal code", async () => {
     vi.spyOn(document, "cookie", "get").mockReturnValue(
@@ -839,6 +1122,66 @@ describe("AI office client and rights", () => {
     expect(fetchMock.mock.calls[4]?.[0]).toBe(
       "/properties/p1/ai-office/faq/3/decision",
     );
+  });
+
+  it("TEST-FE-2533 reads the reports of a day or a search of all days, and leaves out a topic it does not know", async () => {
+    const page = (patch: Record<string, unknown> = {}) =>
+      new Response(
+        JSON.stringify({
+          data: {
+            day: "2026-11-28",
+            today: "2026-11-29",
+            search: null,
+            counts: { MONEY: 1, SERVER: 2 },
+            items: [
+              report({ topic: "MONEY", kind: "BIG_PAYMENT" }),
+              report({ id: "rep-x", topic: "SERVER" as ReportItem["topic"] }),
+            ],
+            ...patch,
+          },
+        }),
+        { status: 200 },
+      );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page({ day: null, search: "U 204", counts: {} }))
+      .mockResolvedValueOnce(page())
+      .mockResolvedValueOnce(page({ today: "29/11/2026" }))
+      .mockResolvedValueOnce(new Response("{}", { status: 403 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const read = await aiOfficeApi.reports("p 1", {
+      day: "2026-11-28",
+      topic: "MONEY",
+      search: null,
+    });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/properties/p%201/ai-office/reports?day=2026-11-28&topic=MONEY",
+    );
+    expect(read.counts).toEqual({ MONEY: 1 });
+    expect(read.items.map((item) => item.topic)).toEqual(["MONEY"]);
+    // A search reads all days: the day is not sent.
+    const found = await aiOfficeApi.reports("p1", {
+      day: "2026-11-28",
+      topic: null,
+      search: "U 204",
+    });
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      "/properties/p1/ai-office/reports?q=U+204",
+    );
+    expect(found.day).toBeNull();
+    expect(found.search).toBe("U 204");
+    await aiOfficeApi.reports("p1", { day: null, topic: null, search: null });
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+      "/properties/p1/ai-office/reports",
+    );
+    await expect(
+      aiOfficeApi.reports("p1", { day: null, topic: null, search: null }),
+    ).rejects.toBeInstanceOf(AiOfficeRequestError);
+    await expect(
+      aiOfficeApi.reports("p1", { day: null, topic: null, search: null }),
+    ).rejects.toBeInstanceOf(AiOfficeForbiddenError);
   });
 
   it("TEST-FE-2523 is for the AI office right only and is the first item under AI staff", () => {

@@ -15,11 +15,16 @@ const OWNER = 4242;
 const MANAGER = 5151;
 
 function managerEnv() {
-  return {
+  const env = {
     ...testEnv(keys.publicPem),
     MANAGER_BOT_TOKEN: "999999:MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",
     MANAGER_WEBHOOK_SECRET: "manager-webhook-secret",
   };
+  // The office collects the AI Manager's items (DL-294: else the relay says the app is down).
+  env.DB.sqlite
+    .prepare("INSERT INTO office_seen (what, at) VALUES ('manager', ?)")
+    .run(NOW);
+  return env;
 }
 
 function managerUpdate(

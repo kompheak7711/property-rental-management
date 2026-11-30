@@ -168,6 +168,17 @@ def test_the_register_reads_need_an_allowed_property_and_the_runtime_role(
     expected["report_actor_property"] = False
     # V1-060 B6 (DL-104): the Report broken meter command shares the name prefix; the API calls it.
     expected["report_utility_meter_failure_api"] = True
+    # DL-292 (migration 479): the report feed's own functions share the prefix too. The app calls
+    # only the daily "tasks not done" list; the others are triggers and the internal put.
+    expected |= {
+        "report_feed_copy": False,
+        "report_feed_handover": False,
+        "report_feed_handover_answer": False,
+        "report_feed_put": False,
+        "report_feed_staff_summary": False,
+        "report_feed_task_event": False,
+        "report_feed_tasks_not_done": True,
+    }
     assert {name: runtime for name, public, runtime in grants} == expected
     assert all(not public for _, public, _ in grants)
 

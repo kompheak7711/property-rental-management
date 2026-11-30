@@ -289,6 +289,13 @@ export const SCREENS: readonly Screen[] = [
     fixture: "aioffice",
     ready: "Oil the gate lock",
   },
+  // All reports in one place (DL-292): the Reports list of the same day, from made-up reports.
+  {
+    name: "ai-office-reports",
+    hash: "#/aioffice?list=reports",
+    fixture: "aioffice",
+    ready: "Day review, Sunday 29 Nov",
+  },
 ];
 
 /**

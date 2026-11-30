@@ -209,7 +209,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(await invoiceQrApi.load(PROPERTY)).toBeNull();
   });
 
-  it("TEST-FE-2400 the printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-292)", async () => {
+  it("TEST-FE-2400 the printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-295)", async () => {
     function Shown({ api }: { api: Pick<InvoiceQrApi, "load"> | undefined }) {
       const { view } = useInvoiceQr(api, PROPERTY);
       return (

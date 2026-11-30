@@ -48,6 +48,7 @@ import anthropic
 import psycopg
 from psycopg.rows import dict_row
 
+from property_rental import report_feed
 from property_rental.accountant_ai_month_note import telegram_message
 from property_rental.ai_manager_answer import MAX_BODY, AiManagerAnswerStore, ManagerTools
 from property_rental.ai_manager_bot import MANAGER_ROLE, OWNER_ROLE, manager_account, owner_account
@@ -735,6 +736,17 @@ def _save(
     return True
 
 
+def _feed(
+    feed: report_feed.ReportFeedStore, item: Mapping[str, Any], log: Callable[[str], None]
+) -> None:
+    """Saves a report that has no message of its own (DL-292); a failure is logged, never
+    stops the reports."""
+    try:
+        feed.save(item)
+    except psycopg.Error:
+        log(f"report_feed:not_saved:{item.get('kind')}")
+
+
 def _uuid(value: object) -> UUID | None:
     try:
         return UUID(str(value)) if value else None
@@ -933,50 +945,71 @@ def review_messages(
             "cost_micro_usd": review.cost,
             "model": review.model,
         }
+    owner_bodies = {
+        language: _review_body(
+            kind=kind,
+            language=language,
+            tools=tools,
+            actor_id=actor_id,
+            property_id=property_id,
+            today=today,
+            books=books,
+            facts=owner_facts,
+            review=review,
+            limited=limited,
+            owner=True,
+            cards=counts.get(OWNER_ROLE),
+        )
+        for language in ("en", "km")
+    }
+    # DL-292: the Owner's copy is saved for the Reports list in English and Khmer (the bot sends
+    # the English one), so the Reports group (step 2) can post it in either language.
     messages = [
         {
             "id": message_id(property_id, name, today.isoformat()),
             "kind": kind,
             "chat_role": OWNER_ROLE,
             "telegram_user_id": owner_account(settings),
-            "body": _review_body(
-                kind=kind,
-                language="en",
-                tools=tools,
-                actor_id=actor_id,
-                property_id=property_id,
-                today=today,
-                books=books,
-                facts=owner_facts,
-                review=review,
-                limited=limited,
-                owner=True,
-                cards=counts.get(OWNER_ROLE),
+            "body": owner_bodies["en"],
+            "feed": report_feed.feed_item(
+                report_feed.DAILY,
+                kind,
+                en=owner_bodies["en"],
+                km=owner_bodies["km"],
+                reader=report_feed.OWNER,
             ),
         }
         | spent
     ]
     if manager is not None:
         account, manager_actor, rights, language = manager
+        body = _review_body(
+            kind=kind,
+            language=language,
+            tools=ManagerTools(tools, rights),
+            actor_id=manager_actor,
+            property_id=property_id,
+            today=today,
+            books=books if AREA_RIGHTS["BOOKS"] in rights else None,
+            facts=visible_facts(facts, rights) if facts is not None else None,
+            review=review,
+            limited=limited,
+            owner=False,
+            cards=counts.get(MANAGER_ROLE),
+        )
         messages.append(
             {
                 "id": message_id(property_id, name, today.isoformat(), MANAGER_ROLE),
                 "kind": kind,
                 "chat_role": MANAGER_ROLE,
                 "telegram_user_id": account,
-                "body": _review_body(
-                    kind=kind,
-                    language=language,
-                    tools=ManagerTools(tools, rights),
-                    actor_id=manager_actor,
-                    property_id=property_id,
-                    today=today,
-                    books=books if AREA_RIGHTS["BOOKS"] in rights else None,
-                    facts=visible_facts(facts, rights) if facts is not None else None,
-                    review=review,
-                    limited=limited,
-                    owner=False,
-                    cards=counts.get(MANAGER_ROLE),
+                "body": body,
+                "feed": report_feed.feed_item(
+                    report_feed.DAILY,
+                    kind,
+                    en=body if language == "en" else None,
+                    km=body if language == "km" else None,
+                    reader=report_feed.MANAGER,
                 ),
             }
         )
@@ -1073,11 +1106,14 @@ def run_reports(
     client: Any | None = None,
     cards: CardStore | None = None,
     faqs: FaqStore | None = None,
+    feed: report_feed.ReportFeedStore | None = None,
 ) -> ReportResult:
     """Make the morning report and the warnings that are due (DL-266). With `reviews` (DL-289)
     the morning report carries the review of yesterday's team work, the 18:00 day review is
     made, both go to the Manager too, and an urgent repair nobody has taken is warned about.
-    With `faqs` both reviews may bring FAQ suggestion cards (DL-290)."""
+    With `faqs` both reviews may bring FAQ suggestion cards (DL-290). Each report and warning
+    is saved with its topic for the Reports list (DL-292); with `feed` also the night's Books
+    check line and, at the day review time, the tasks not done by the due day."""
     result = ReportResult()
     settings = store.settings()
     owner = owner_account(settings)
@@ -1101,6 +1137,19 @@ def run_reports(
             except psycopg.Error:
                 log("ai_manager_report:books_check_not_read")
                 books = None
+            line = books_check_line(books)
+            if feed is not None and line:
+                _feed(
+                    feed,
+                    report_feed.feed_item(
+                        report_feed.MONEY,
+                        "BOOKS_CHECK",
+                        en=line,
+                        right=report_feed.BOOKS_RIGHT,
+                        source=f"books-check:{today.isoformat()}",
+                    ),
+                    log,
+                )
             if reviews is None:
                 body = morning_report(tools, actor_id, property_id, today, books)
                 result.morning_report = _save(
@@ -1110,6 +1159,9 @@ def run_reports(
                         "kind": "MORNING_REPORT",
                         "telegram_user_id": owner,
                         "body": body,
+                        "feed": report_feed.feed_item(
+                            report_feed.DAILY, "MORNING_REPORT", en=body, reader=report_feed.OWNER
+                        ),
                     },
                 )
             else:
@@ -1159,6 +1211,11 @@ def run_reports(
                 faqs=faqs,
             )
             result.day_review = any([_save(store, message, cards, faqs) for message in made])
+            if feed is not None:
+                try:
+                    feed.tasks_not_done(today)
+                except psycopg.Error:
+                    log("report_feed:tasks_not_done_not_saved")
         state["review_day"] = today.isoformat()
         changed = True
 
@@ -1167,25 +1224,45 @@ def run_reports(
     if due and store.has_right(actor_id):
         known = [str(item) for item in cast(list[object], state.get("known") or [])]
         quiet = in_quiet_hours(settings, now)
-        found: list[tuple[str, str]] = []
+        found: list[tuple[str, str, dict[str, Any] | None]] = []
         try:
             for problem in warnings.urgent_problems(actor_id, property_id, now - PROBLEM_WINDOW):
-                found.append((message_id("problem", problem["id"]), _warning_problem(problem)))
+                body = _warning_problem(problem)
+                found.append(
+                    (
+                        message_id("problem", problem["id"]),
+                        body,
+                        report_feed.feed_item(
+                            report_feed.URGENT,
+                            "URGENT_PROBLEM",
+                            en=body,
+                            right=report_feed.PROBLEMS_RIGHT,
+                        ),
+                    )
+                )
             if not quiet:
                 big = int(settings.get("big_payment_usd_cents") or 0)
                 if big > 0:
                     for payment in warnings.big_payments(
                         actor_id, property_id, today - timedelta(days=1), big
                     ):
+                        body = _warning_payment(payment)
                         found.append(
                             (
                                 message_id("payment", payment["payment_id"]),
-                                _warning_payment(payment),
+                                body,
+                                report_feed.feed_item(
+                                    report_feed.MONEY,
+                                    "BIG_PAYMENT",
+                                    en=body,
+                                    right=report_feed.PAYMENTS_RIGHT,
+                                ),
                             )
                         )
+                costs: list[tuple[str, str]] = []
                 limit = int(settings.get("monthly_limit_usd_cents") or 0)
                 if limit > 0 and store.month_cost() * 100 >= limit * 10_000 * COST_WARNING_PERCENT:
-                    found.append(
+                    costs.append(
                         (
                             message_id(property_id, "cost-80", local.strftime("%Y-%m")),
                             f"The AI has used {COST_WARNING_PERCENT}% of this month's limit of "
@@ -1195,18 +1272,29 @@ def run_reports(
                         )
                     )
                 helper, helper_cost = warnings.tenant_helper_cost(property_id)
-                found.extend(
+                costs.extend(
                     tenant_helper_warnings(
                         helper, helper_cost, property_id, local.strftime("%Y-%m")
                     )
                 )
                 desk, desk_cost = warnings.front_desk_cost(property_id)
-                found.extend(
+                costs.extend(
                     front_desk_warnings(desk, desk_cost, property_id, local.strftime("%Y-%m"))
                 )
                 books, books_cost = warnings.accountant_ai_cost(property_id)
-                found.extend(
+                costs.extend(
                     accountant_ai_warnings(books, books_cost, property_id, local.strftime("%Y-%m"))
+                )
+                # The AI staff costs are for the Owner only (DL-292).
+                found.extend(
+                    (
+                        item,
+                        body,
+                        report_feed.feed_item(
+                            report_feed.AI_STAFF, "AI_COST", en=body, reader=report_feed.OWNER
+                        ),
+                    )
+                    for item, body in costs
                 )
         except psycopg.Error:
             log("ai_manager_report:warnings_not_read")
@@ -1227,8 +1315,19 @@ def run_reports(
             manager = _manager(store, settings) if waiting else None
             for problem in waiting:
                 not_taken[message_id("not-taken", problem["id"])] = problem
+                body = _warning_not_taken(problem, "en")
                 found.append(
-                    (message_id("not-taken", problem["id"]), _warning_not_taken(problem, "en"))
+                    (
+                        message_id("not-taken", problem["id"]),
+                        body,
+                        report_feed.feed_item(
+                            report_feed.URGENT,
+                            "REPAIR_NOT_TAKEN",
+                            en=body,
+                            km=_warning_not_taken(problem, "km"),
+                            right=report_feed.PROBLEMS_RIGHT,
+                        ),
+                    )
                 )
                 if manager is not None and AREA_RIGHTS["REPAIRS"] in manager[2]:
                     to_manager.append(
@@ -1238,25 +1337,42 @@ def run_reports(
                         )
                     )
         # The Accountant AI's month note of a month just closed (DL-283), outside the quiet hours.
-        notices: list[tuple[str, str]] = []
+        notices: list[tuple[str, str, dict[str, Any] | None]] = []
         if not quiet:
             try:
                 notices = [
-                    (message_id("month-note", note["id"]), telegram_message(note))
+                    (
+                        message_id("month-note", note["id"]),
+                        telegram_message(note),
+                        report_feed.feed_item(
+                            report_feed.MONEY,
+                            "MONTH_NOTE",
+                            en=telegram_message(note),
+                            right=report_feed.LEDGER_RIGHT,
+                        ),
+                    )
                     for note in warnings.month_notes(property_id, now)
                 ]
             except psycopg.Error:
                 log("ai_manager_report:month_notes_not_read")
         manager_account_id = manager_account(settings)
         new_not_taken: list[dict[str, Any]] = []
-        for warning_id, body, kind, role in [
-            *((item, text, "WARNING", OWNER_ROLE) for item, text in found),
-            *((item, text, "NOTICE", OWNER_ROLE) for item, text in notices),
-            *((item, text, "WARNING", MANAGER_ROLE) for item, text in to_manager),
+        for warning_id, body, kind, role, item in [
+            *((key, text, "WARNING", OWNER_ROLE, made) for key, text, made in found),
+            *((key, text, "NOTICE", OWNER_ROLE, made) for key, text, made in notices),
+            # The Manager's copy is the same warning: the Reports list keeps the Owner's one.
+            *((key, text, "WARNING", MANAGER_ROLE, None) for key, text in to_manager),
         ]:
             if warning_id in known:
                 continue
-            message = {"id": warning_id, "kind": kind, "telegram_user_id": owner, "body": body}
+            message: dict[str, Any] = {
+                "id": warning_id,
+                "kind": kind,
+                "telegram_user_id": owner,
+                "body": body,
+            }
+            if item is not None:
+                message["feed"] = item
             if role == MANAGER_ROLE:
                 message |= {"chat_role": MANAGER_ROLE, "telegram_user_id": manager_account_id}
             if _save(store, message):

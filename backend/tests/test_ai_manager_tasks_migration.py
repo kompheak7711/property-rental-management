@@ -158,7 +158,7 @@ def _events(connection: Db, task: str) -> list[tuple[Any, ...]]:
 
 def test_tasks_migration_follows_474_and_is_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270926_478"]  # step 4 (DL-290) follows 475
+    assert scripts.get_heads() == ["20270928_479"]  # step 4 (DL-290) follows 475
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270918_474"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

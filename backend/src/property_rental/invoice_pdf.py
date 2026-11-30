@@ -5,9 +5,9 @@ office computer so the Tenant bot can send it.
 The page is the template's own markup and styles; only the sample label is left out. The QR box
 holds the business's own ABA QR code from Settings (DL-270, owner 23 Nov 2026) with the
 template's words "enter the amount and write the Invoice number"; with no QR saved it has no
-picture and asks the tenant to pay at the office, as the app's printed Invoice does (DL-292).
+picture and asks the tenant to pay at the office, as the app's printed Invoice does (DL-295).
 Before DL-270 it held the PayWay QR of this Invoice, with the amount already inside, and said
-"scan" instead; since DL-292 no PayWay Invoice QR is made (that code goes in plan item C1).
+"scan" instead; since DL-295 no PayWay Invoice QR is made (that code goes in plan item C1).
 WeasyPrint draws the page because it joins
 Khmer letters (reportlab does not). Nothing here reads the database: the caller passes the
 Invoice resource (``app.invoice_resource_snapshot``) and the Customer, Unit and QR.

@@ -28,7 +28,9 @@ import {
   LINK_BLOCK_SECONDS,
   noteLanguage,
   noteOfficeAsk,
+  noteOfficeManager,
   noteOfficePull,
+  officeAway,
   offlineTexts,
   send,
   tenantAnswer,
@@ -52,6 +54,7 @@ import {
   MANAGER_TAP,
   type ManagerFacts,
 } from "./manager.ts";
+import { officeBack, watchOffice } from "./away.ts";
 import { tenantAppPage } from "./tenant_app.ts";
 import { staffAppPage } from "./staff_app.ts";
 import { BOTS, type BotCode, type Bytes, type Env } from "./types.ts";
@@ -86,7 +89,7 @@ async function chatAnswer(
 ): Promise<Answered | null> {
   if (bot === "MANAGER") {
     // The Owner's AI Manager bot (DL-264): the relay never answers a question itself.
-    const answered = await managerAnswer(env, update);
+    const answered = await managerAnswer(env, update, now);
     return { relay: answered.facts, out: answered.out };
   }
   if (bot === "TENANT") {
@@ -621,6 +624,8 @@ async function formAnswer(
   now: number,
   fetcher: typeof fetch,
 ): Promise<Answered | null> {
+  // DL-294: while the office is away the person hears that the system is down for a short time.
+  const away = await officeAway(env, now);
   if (bot === "STAFF") {
     const texts = await offlineBody<StaffTexts>(env, "STAFF");
     if (!texts) return null;
@@ -633,6 +638,7 @@ async function formAnswer(
       fields,
       choices ? (JSON.parse(choices.body) as Record<string, unknown>) : null,
       now,
+      away,
     );
     let alerted = false;
     for (const alert of answers.alerts) {
@@ -658,6 +664,7 @@ async function formAnswer(
       fields,
       caller.data ? (JSON.parse(caller.data) as Record<string, unknown>) : null,
       now,
+      away,
     );
     let alerted = false;
     for (const alert of answers.alerts) {
@@ -671,7 +678,13 @@ async function formAnswer(
   return null;
 }
 
-async function office(request: Request, env: Env, now: number, path: string[]) {
+async function office(
+  request: Request,
+  env: Env,
+  now: number,
+  path: string[],
+  fetcher: typeof fetch,
+) {
   const body = new Uint8Array(await request.arrayBuffer());
   if (!(await officeSigned(request, body, env, now))) {
     return json({ error: "signature" }, 401);
@@ -686,9 +699,14 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     const onlyAsks = lane === "ask";
     if (onlyAsks) {
       await noteOfficeAsk(env, now);
-    } else if (!onlyManager) {
+    } else if (onlyManager) {
+      await noteOfficeManager(env, now);
+    } else {
       await noteOfficePull(env, now);
     }
+    // DL-294: the first collection after a stop says "back" to the Owner and to each person who
+    // heard the "system down" words.
+    await officeBack(env, now, fetcher);
     const limit = Math.max(
       1,
       Math.min(
@@ -992,6 +1010,10 @@ export async function cleanUp(env: Env, now: number): Promise<number> {
     env.DB.prepare("DELETE FROM start_codes_used WHERE used_at < ?").bind(
       now - LINK_BLOCK_SECONDS,
     ),
+    // DL-294: a "back" message not sent in 7 days (the office never came back) is dropped.
+    env.DB.prepare("DELETE FROM waiting WHERE at < ?").bind(
+      now - KEEP_DAYS * 86400,
+    ),
   ]);
   return old.results.length;
 }
@@ -1119,7 +1141,7 @@ export async function handle(
     });
   }
   if (path[0] === "office") {
-    return office(request, env, now, path.slice(1));
+    return office(request, env, now, path.slice(1), fetcher);
   }
   if (
     path[0] === "aba" &&
@@ -1132,11 +1154,28 @@ export async function handle(
   return new Response("not found", { status: 404 });
 }
 
+// The relay's timer runs every 5 minutes (wrangler.toml): the Owner's alert when the office
+// stopped collecting (DL-294), and once an hour the clean-up.
+export async function onTimer(
+  env: Env,
+  scheduledTime: number,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const now = Math.floor(scheduledTime / 1000);
+  await watchOffice(env, now, fetcher);
+  if (new Date(scheduledTime).getUTCMinutes() < 5) {
+    await cleanUp(env, now);
+  }
+}
+
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handle(request, env);
   },
-  async scheduled(_event: unknown, env: Env): Promise<void> {
-    await cleanUp(env, Math.floor(Date.now() / 1000));
+  async scheduled(
+    event: { scheduledTime?: number } | undefined,
+    env: Env,
+  ): Promise<void> {
+    await onTimer(env, event?.scheduledTime ?? Date.now(), fetch);
   },
 };

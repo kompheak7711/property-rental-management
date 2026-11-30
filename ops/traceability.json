@@ -74297,60 +74297,6 @@
       "notes": "The Invoice page with the business's own QR has the template words (enter the amount and write the Invoice number) and no end date; the PayWay page is unchanged."
     },
     {
-      "test_id": "test_a_saved_qr_goes_on_the_pdf",
-      "upstream_ids": [
-        "DL-270",
-        "DL-292"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "With an Invoice QR saved in Settings the Invoice message goes as the PDF with it (U0: no PayWay QR is made for an Invoice any more)."
-    },
-    {
-      "test_id": "test_a_paid_invoice_goes_as_text_with_or_without_a_saved_qr",
-      "upstream_ids": [
-        "DL-270",
-        "DL-292"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "A paid Invoice, or a message not about an Invoice to pay, goes as text whether or not a QR is saved."
-    },
-    {
-      "test_id": "test_with_no_qr_saved_the_invoice_still_goes_as_the_pdf_without_a_qr",
-      "upstream_ids": [
-        "DL-292",
-        "DL-270"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "U0 (owner 30 Nov 2026): with no Invoice QR saved the Invoice message still goes as the PDF, with no QR and no PayWay QR, as the app's printed Invoice."
-    },
-    {
-      "test_id": "test_the_pay_words_match_the_apps_printed_invoice",
-      "upstream_ids": [
-        "DL-292",
-        "DL-270"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "U0: the Khmer and English words of the PDF's pay box, with and without a QR, are exactly the words of the app's printed Invoice (TEST-FE-2527, TEST-FE-2528)."
-    },
-    {
-      "test_id": "test_with_no_qr_saved_the_page_has_no_qr_and_says_to_pay_at_the_office",
-      "upstream_ids": [
-        "DL-292"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "U0: with no Invoice QR saved the PDF page has no picture and no QR words in its pay box, only the words to pay at the office."
-    },
-    {
       "test_id": "test_a_draft_or_void_invoice_is_never_made_with_the_general_qr",
       "upstream_ids": [
         "DL-270"
@@ -74407,12 +74353,12 @@
       "upstream_ids": [
         "DL-270",
         "DL-271",
-        "DL-292"
+        "DL-295"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
       "status": "implemented",
-      "notes": "The printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-292 replaced the picture that came with the app)."
+      "notes": "The printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-295 replaced the picture that came with the app)."
     },
     {
       "test_id": "test_a_file_with_no_qr_code_in_it_is_refused",
@@ -79335,9 +79281,313 @@
       "notes": "Only the Owner sets the day review lines, with the browser check, the version and a reason, within the ranges."
     },
     {
+      "test_id": "test_report_feed_migration_follows_478_and_is_forward_only",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "Migration 479 follows 478, is forward-only, and grants only the three app functions; the table is read-only to the app."
+    },
+    {
+      "test_id": "test_a_report_is_saved_once_with_its_topic_and_never_changed",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "A report is saved once by its source with its topic and kind; a wrong topic or kind is refused; saved reports are never changed or removed."
+    },
+    {
+      "test_id": "test_tasks_are_copied_when_given_done_or_cannot_do_and_late_ones_once_a_day",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "Staff tasks are copied to the Tasks topic when given, done or cannot be done; the tasks not done by the due day are listed once a day."
+    },
+    {
+      "test_id": "test_the_staff_summary_and_the_hand_overs_are_copied_without_the_customers_words",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "The 18:00 staff summary and the AI staff hand-overs and answers are copied; only the AI summary, never the customer's or the answer's own words."
+    },
+    {
+      "test_id": "test_the_backfill_copies_the_reports_saved_before",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "The reports saved before the migration are copied once, with their topics."
+    },
+    {
+      "test_id": "test_the_reports_list_by_day_topic_search_and_the_readers_rights",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_report_feed_migration.py",
+      "status": "implemented",
+      "notes": "The Reports list reads a day, a topic or a search of all days, newest 50, and leaves out what the reader's rights do not open."
+    },
+    {
+      "test_id": "test_the_reports_list_needs_ai_office_and_passes_the_day_topic_and_search",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_report_feed_api.py",
+      "status": "implemented",
+      "notes": "The Reports list address needs the AI office right and passes the day, topic and search; bad values are refused."
+    },
+    {
+      "test_id": "test_the_reports_list_without_a_database_answers_503",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_report_feed_api.py",
+      "status": "implemented",
+      "notes": "The Reports list answers 503 without a database."
+    },
+    {
+      "test_id": "test_a_feed_item_holds_the_topic_kind_words_reader_and_right",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "A report item holds its topic, kind, English and Khmer words, reader and the right needed."
+    },
+    {
+      "test_id": "test_each_warning_carries_its_topic_and_the_right_it_needs",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "Each AI Manager report and warning carries its topic and the right it needs; AI staff costs are for the Owner only."
+    },
+    {
+      "test_id": "test_the_books_check_line_is_saved_on_its_own_and_a_failure_never_stops_the_report",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "The night's Books check line is saved on its own; a failure is logged and never stops the morning report."
+    },
+    {
+      "test_id": "test_the_reviews_are_saved_for_the_owner_in_both_languages_and_the_managers_copy_in_its_own",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "The reviews are saved for the Owner in English and Khmer and the Manager's copy in its own language; the tasks not done are listed at the day review."
+    },
+    {
+      "test_id": "test_an_urgent_repair_nobody_has_taken_is_saved_once_in_both_languages",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "An urgent repair nobody has taken is saved once, in English and Khmer; the Manager's copy is not saved again."
+    },
+    {
+      "test_id": "test_the_bot_saves_a_reports_feed_item_in_the_same_transaction_as_its_message",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "The bot saves a report's item in the same transaction as its message."
+    },
+    {
+      "test_id": "test_the_feed_store_saves_by_source_and_lists_the_tasks_not_done",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_report_feed.py",
+      "status": "implemented",
+      "notes": "The feed store saves by source and asks for the tasks not done."
+    },
+    {
       "test_id": "TEST-FE-2527",
       "upstream_ids": [
-        "DL-292",
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The Reports list shows the day's reports with their topics and numbers, filters by topic, and keeps all the words of each report."
+    },
+    {
+      "test_id": "TEST-FE-2528",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The search reads all days from 2 letters, shows each report's day, and clearing the search goes back to the day."
+    },
+    {
+      "test_id": "TEST-FE-2529",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The search says when it finds nothing or only the newest 50, when it fails, and when it is refused."
+    },
+    {
+      "test_id": "TEST-FE-2530",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The page keeps working when the reports cannot be read; Try again reads them."
+    },
+    {
+      "test_id": "TEST-FE-2531",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The reports read in Khmer, and in the other language when one is missing."
+    },
+    {
+      "test_id": "TEST-FE-2532",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The Reports list opens from its link and reads the reports of the day shown."
+    },
+    {
+      "test_id": "TEST-FE-2533",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/aioffice/AiOffice.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads a day or a search of all days at the Reports address and leaves out a topic it does not know."
+    },
+    {
+      "test_id": "test_a_full_batch_after_a_stop_is_collected_again_at_the_next_run",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_jobs.py",
+      "status": "implemented",
+      "notes": "After the server was away, a full batch of relay items is collected again at the next 10-second run."
+    },
+    {
+      "test_id": "test_the_relay_never_says_the_office_is_closed_and_has_the_down_and_back_words",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_offline.py",
+      "status": "implemented",
+      "notes": "No relay message says the office is closed; the system-down words and the We are back message are in each bot body."
+    },
+    {
+      "test_id": "test_the_relay_gets_the_alert_bot_for_this_servers_office_key_only",
+      "upstream_ids": [
+        "DL-294"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_cloud_deployment_files.py",
+      "status": "implemented",
+      "notes": "The cloud Telegram setup gives the relay the alert bot tied to this server's office key, only when the alert bot is set up."
+    },
+    {
+      "test_id": "test_a_saved_qr_goes_on_the_pdf",
+      "upstream_ids": [
+        "DL-270",
+        "DL-295"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "With an Invoice QR saved in Settings the Invoice message goes as the PDF with it (U0: no PayWay QR is made for an Invoice any more)."
+    },
+    {
+      "test_id": "test_a_paid_invoice_goes_as_text_with_or_without_a_saved_qr",
+      "upstream_ids": [
+        "DL-270",
+        "DL-295"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "A paid Invoice, or a message not about an Invoice to pay, goes as text whether or not a QR is saved."
+    },
+    {
+      "test_id": "test_with_no_qr_saved_the_invoice_still_goes_as_the_pdf_without_a_qr",
+      "upstream_ids": [
+        "DL-295",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0 (owner 30 Nov 2026): with no Invoice QR saved the Invoice message still goes as the PDF, with no QR and no PayWay QR, as the app's printed Invoice."
+    },
+    {
+      "test_id": "test_the_pay_words_match_the_apps_printed_invoice",
+      "upstream_ids": [
+        "DL-295",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0: the Khmer and English words of the PDF's pay box, with and without a QR, are exactly the words of the app's printed Invoice (TEST-FE-2527, TEST-FE-2528)."
+    },
+    {
+      "test_id": "test_with_no_qr_saved_the_page_has_no_qr_and_says_to_pay_at_the_office",
+      "upstream_ids": [
+        "DL-295"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0: with no Invoice QR saved the PDF page has no picture and no QR words in its pay box, only the words to pay at the office."
+    },
+    {
+      "test_id": "TEST-FE-2547",
+      "upstream_ids": [
+        "DL-295",
         "DL-270",
         "DL-271",
         "UI-048"
@@ -79348,9 +79598,9 @@
       "notes": "U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used."
     },
     {
-      "test_id": "TEST-FE-2528",
+      "test_id": "TEST-FE-2548",
       "upstream_ids": [
-        "DL-292",
+        "DL-295",
         "UI-048"
       ],
       "test_level": "UI component",
@@ -79359,9 +79609,9 @@
       "notes": "U0: with no QR code saved the printed Invoice has no QR code and says to pay at the office, in the same words as the PDF, and it prints."
     },
     {
-      "test_id": "TEST-FE-2529",
+      "test_id": "TEST-FE-2549",
       "upstream_ids": [
-        "DL-292",
+        "DL-295",
         "UI-012"
       ],
       "test_level": "UI component",
@@ -79370,9 +79620,9 @@
       "notes": "U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture."
     },
     {
-      "test_id": "TEST-FE-2530",
+      "test_id": "TEST-FE-2550",
       "upstream_ids": [
-        "DL-292",
+        "DL-295",
         "UI-014"
       ],
       "test_level": "UI component",

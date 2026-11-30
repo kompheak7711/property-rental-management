@@ -764,7 +764,7 @@ describe("Invoices page (V1-058 R5)", () => {
     ).toBeTruthy();
   });
 
-  it("TEST-FE-2527 U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used", async () => {
+  it("TEST-FE-2547 U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used", async () => {
     window.location.hash = "#/invoices/inv:inv-r1";
     show({ qr: savedQr() });
     const button = await printButton();
@@ -781,7 +781,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(payWords(sheet)).toEqual(qrWords("$450.00", "INV260001"));
   });
 
-  it("TEST-FE-2528 U0: with no QR code saved, the printed Invoice has no QR code and says to pay at the office, in the same words as the Tenant bot's PDF; it prints", async () => {
+  it("TEST-FE-2548 U0: with no QR code saved, the printed Invoice has no QR code and says to pay at the office, in the same words as the Tenant bot's PDF; it prints", async () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
     window.location.hash = "#/invoices/inv:inv-r1";
     show({ qr: { load: vi.fn(() => Promise.resolve(null)) } });
@@ -799,7 +799,7 @@ describe("Invoices page (V1-058 R5)", () => {
     print.mockRestore();
   });
 
-  it("TEST-FE-2529 U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture", async () => {
+  it("TEST-FE-2549 U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture", async () => {
     window.location.hash = "#/invoices/inv:inv-r1";
     show({ qr: { load: vi.fn(() => new Promise<null>(() => undefined)) } });
     const button = await printButton();
@@ -810,7 +810,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
   });
 
-  it("TEST-FE-2530 U0: when the QR code cannot load, the sheet shows no QR picture, a message asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again", async () => {
+  it("TEST-FE-2550 U0: when the QR code cannot load, the sheet shows no QR picture, a message asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again", async () => {
     const load = vi
       .fn<InvoiceQrApi["load"]>()
       .mockRejectedValueOnce(new Error("offline"))
