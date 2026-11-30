@@ -2,6 +2,8 @@
 // page for the Owner and the Manager (right "AI office"), one day at a time, and New task (right
 // "Give tasks"). The server checks every right again and shows only what the reader's rights
 // open; this file only reads and checks the answers.
+// All reports in one place, step 1 (DL-292): the Reports list, one day's reports or a search of
+// all days; the server leaves out the topics the reader's rights do not open.
 
 export type AiStaffId =
   | "AI_MANAGER"
@@ -198,8 +200,47 @@ export interface GivenTask {
   number: string;
 }
 
+export type ReportTopic = "DAILY" | "URGENT" | "MONEY" | "TASKS" | "AI_STAFF";
+
+export const REPORT_TOPICS: readonly ReportTopic[] = [
+  "DAILY",
+  "URGENT",
+  "MONEY",
+  "TASKS",
+  "AI_STAFF",
+];
+
+export interface ReportItem {
+  id: string;
+  topic: ReportTopic;
+  kind: string;
+  day: string;
+  time: string;
+  /** One of the two may be empty (the staff summary is Khmer only). */
+  body_en: string | null;
+  body_km: string | null;
+}
+
+export interface ReportsPage {
+  /** The day shown; null for a search of all days. */
+  day: string | null;
+  today: string;
+  search: string | null;
+  /** The number of reports of each topic on that day (empty for a search). */
+  counts: Partial<Record<ReportTopic, number>>;
+  items: ReportItem[];
+}
+
+export interface ReportsQuery {
+  day: string | null;
+  topic: ReportTopic | null;
+  /** At least 2 letters: all days, newest 50. */
+  search: string | null;
+}
+
 export interface AiOfficeApi {
   day: (propertyId: string, day: string | null) => Promise<AiOfficeDay>;
+  reports: (propertyId: string, query: ReportsQuery) => Promise<ReportsPage>;
   choices: (propertyId: string, day: string) => Promise<TaskChoices>;
   give: (propertyId: string, task: NewTaskInput) => Promise<GivenTask>;
   decide: (
@@ -538,6 +579,56 @@ export function aiOfficeDay(value: unknown): AiOfficeDay {
   };
 }
 
+function reportItem(value: unknown): ReportItem {
+  if (!isObject(value)) throw new AiOfficeRequestError();
+  const topic = oneOf(value.topic, REPORT_TOPICS);
+  const body_en = text(value.body_en);
+  const body_km = text(value.body_km);
+  if (topic === null || (body_en === null && body_km === null)) {
+    throw new AiOfficeRequestError();
+  }
+  return {
+    id: need(value.id),
+    topic,
+    kind: need(value.kind),
+    day: need(value.day),
+    time: need(value.time),
+    body_en,
+    body_km,
+  };
+}
+
+export function reportsPage(value: unknown): ReportsPage {
+  if (
+    !isObject(value) ||
+    typeof value.today !== "string" ||
+    !DAY.test(value.today) ||
+    (value.day !== null &&
+      (typeof value.day !== "string" || !DAY.test(value.day)))
+  ) {
+    throw new AiOfficeRequestError();
+  }
+  const counts: Partial<Record<ReportTopic, number>> = {};
+  if (isObject(value.counts)) {
+    for (const topic of REPORT_TOPICS) {
+      const found = value.counts[topic];
+      if (typeof found === "number") counts[topic] = found;
+    }
+  }
+  return {
+    day: value.day,
+    today: value.today,
+    search: text(value.search),
+    counts,
+    // A topic this screen does not know yet (a newer server) is left out, not an error.
+    items: list(value.items, (item) => item).flatMap((item) =>
+      isObject(item) && oneOf(item.topic, REPORT_TOPICS) === null
+        ? []
+        : [reportItem(item)],
+    ),
+  };
+}
+
 export function taskChoices(value: unknown): TaskChoices {
   if (
     !isObject(value) ||
@@ -590,6 +681,21 @@ export const aiOfficeApi: AiOfficeApi = {
       day === null ? "" : `?${new URLSearchParams({ day }).toString()}`;
     return aiOfficeDay(
       await request(`${base(propertyId)}${query}`, { method: "GET" }),
+    );
+  },
+  async reports(propertyId, query) {
+    const params = new URLSearchParams();
+    if (query.search !== null) {
+      params.set("q", query.search);
+    } else if (query.day !== null) {
+      params.set("day", query.day);
+    }
+    if (query.topic !== null) params.set("topic", query.topic);
+    const found = params.toString();
+    return reportsPage(
+      await request(`${base(propertyId)}/reports${found ? `?${found}` : ""}`, {
+        method: "GET",
+      }),
     );
   },
   async choices(propertyId, day) {

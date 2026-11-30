@@ -289,6 +289,50 @@ const TEXT = {
   ],
   // Record links.
   ln_unit: ["Unit {0}", "បន្ទប់ {0}"],
+  // All reports in one place (DL-292): the Reports list. The Khmer is new and needs the
+  // native check.
+  rp_title: ["Reports", "របាយការណ៍"],
+  rp_topics: ["Report topics", "ប្រធានបទរបាយការណ៍"],
+  rp_all: ["All", "ទាំងអស់"],
+  rp_DAILY: ["Daily reports", "របាយការណ៍ប្រចាំថ្ងៃ"],
+  rp_URGENT: ["Urgent", "បន្ទាន់"],
+  rp_MONEY: ["Money", "ប្រាក់"],
+  rp_TASKS: ["Tasks", "ការងារ"],
+  rp_AI_STAFF: ["AI staff", "បុគ្គលិក AI"],
+  rp_search: ["Search all days", "ស្វែងរកគ្រប់ថ្ងៃ"],
+  rp_search_hint: ["Search all days, e.g. U305", "ស្វែងរកគ្រប់ថ្ងៃ ឧ. U305"],
+  rp_search_button: ["Search", "ស្វែងរក"],
+  rp_clear: ["Clear search", "សម្អាតការស្វែងរក"],
+  rp_searching: ["Searching…", "កំពុងស្វែងរក…"],
+  rp_short: [
+    "Type at least 2 letters to search.",
+    "សូមវាយយ៉ាងហោចណាស់ 2 តួអក្សរ ដើម្បីស្វែងរក។",
+  ],
+  rp_search_failed: [
+    "The search did not work. Try again.",
+    "ការស្វែងរកមិនដំណើរការទេ។ សូមព្យាយាមម្ដងទៀត។",
+  ],
+  rp_found: [
+    '{0} found for "{1}" in all days. Clear the search to go back to the day.',
+    'រកឃើញ {0} សម្រាប់ "{1}" ក្នុងគ្រប់ថ្ងៃ។ សម្អាតការស្វែងរក ដើម្បីត្រឡប់ទៅថ្ងៃនោះវិញ។',
+  ],
+  rp_found_max: [
+    'The newest {0} found for "{1}" in all days. Add more words to find fewer. Clear the search to go back to the day.',
+    'របាយការណ៍ថ្មីបំផុត {0} សម្រាប់ "{1}" ក្នុងគ្រប់ថ្ងៃ។ បន្ថែមពាក្យ ដើម្បីរកឱ្យចំជាងនេះ។ សម្អាតការស្វែងរក ដើម្បីត្រឡប់ទៅថ្ងៃនោះវិញ។',
+  ],
+  rp_failed: [
+    "The reports could not be read. Try again.",
+    "មិនអាចអានរបាយការណ៍បានទេ។ សូមព្យាយាមម្ដងទៀត។",
+  ],
+  rp_none: ["No reports here.", "គ្មានរបាយការណ៍នៅទីនេះទេ។"],
+  rp_none_found: [
+    "No report has these words.",
+    "គ្មានរបាយការណ៍ណាមានពាក្យទាំងនេះទេ។",
+  ],
+  rp_note: [
+    "Tap a report to open it. The Manager sees the Manager's own copy of the AI reviews. A report shows only to people with the right to see what it is about, such as payments.",
+    "ចុចលើរបាយការណ៍ ដើម្បីបើកវា។ អ្នកគ្រប់គ្រងឃើញច្បាប់ចម្លងរបស់ខ្លួននៃការពិនិត្យ AI។ របាយការណ៍បង្ហាញតែអ្នកដែលមានសិទ្ធិមើលរឿងដែលវានិយាយអំពី ដូចជាការទូទាត់។",
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AoTextKey = keyof typeof TEXT;
