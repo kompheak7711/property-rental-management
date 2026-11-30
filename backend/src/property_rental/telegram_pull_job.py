@@ -48,6 +48,7 @@ from property_rental import (
     front_desk_ai_answer,
     payway,
     report_feed,
+    reports_group,
     telegram_send_job,
     tenant_helper_answer,
 )
@@ -625,6 +626,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 status_directory=config.status_directory,
                 answer=answerer,
                 tap=answerer.tap,
+                group=answerer.group,
             )
         # The Accountant AI reads the bills waiting on Expense forms (DL-281), on every run.
         run_bill_readings(
@@ -942,6 +944,7 @@ def run_manager(
     answer: Callable[[ai_manager_answer.AiManagerAnswerStore], None] | None = None,
     log: Callable[[str], None] = lambda line: print(line, flush=True),
     tap: ai_manager_bot.TapHandler | None = None,
+    group: ai_manager_bot.GroupHandler | None = None,
 ) -> ai_manager_bot.CollectResult | None:
     """Collect the AI Manager bot's items, send the relay the Owner's and the Manager's accounts,
     then answer the questions and send the answers (DL-265, DL-288). A failure here is logged
@@ -950,7 +953,9 @@ def run_manager(
         ai_manager_bot.push_owner(
             client=client, store=store, status_directory=status_directory, log=log
         )
-        result = ai_manager_bot.collect(client=client, key=key, store=store, log=log, tap=tap)
+        result = ai_manager_bot.collect(
+            client=client, key=key, store=store, log=log, tap=tap, group=group
+        )
         if answer is not None:
             answer(cast(ai_manager_answer.AiManagerAnswerStore, store))
     except RelayError as error:
@@ -963,7 +968,7 @@ def run_manager(
         log(
             f"ai_manager_bot:received={result.received},questions={len(result.questions)},"
             f"blocked={result.blocked},skipped={result.skipped},refused={result.refused},"
-            f"taps={result.taps}"
+            f"taps={result.taps},groups={result.groups}"
         )
     return result
 
@@ -973,7 +978,8 @@ class ManagerAnswerer:
     the Manager's as the Manager's app user (DL-288), makes the morning report and the warnings
     (DL-266) with the 07:30 and 18:00 reviews and their suggestion cards (DL-289) and FAQ
     suggestion cards (DL-290), reads the card taps, and sends and edits the app's messages with
-    the AI Manager bot."""
+    the AI Manager bot. It also runs the Reports group (DL-293): the group items, the posts and
+    the member check."""
 
     def __init__(
         self,
@@ -997,11 +1003,44 @@ class ManagerAnswerer:
         self._tools = PostgresAiManagerTools(database_url)
         self._cards = ai_manager_cards.PostgresCardStore(database_url, property_id)
         self._answers = ai_manager_answer.PostgresAiManagerAnswerStore(database_url, property_id)
+        self._group = reports_group.ReportsGroup(
+            store=reports_group.PostgresReportsGroupStore(database_url, property_id),
+            call=self._call,
+            own_id=reports_group.bot_id(self._token),
+            notify=self._notify_owner,
+        )
 
     def _post(self, method: str, body: dict[str, object]) -> tuple[int, bytes]:
         from property_rental.telegram_send_job import _post_json
 
         return _post_json(f"https://{self._bots.api_host}/bot{self._token}/{method}", body)
+
+    def _call(self, method: str, body: dict[str, object]) -> tuple[int, bytes]:
+        """A Bot API call that keeps Telegram's answer to a refusal (DL-293)."""
+        return telegram_send_job.post_json_answer(
+            f"https://{self._bots.api_host}/bot{self._token}/{method}", body
+        )
+
+    def _notify_owner(self, message_id: str, body: str) -> None:
+        """A notice about the Reports group to the Owner's private chat (DL-293)."""
+        owner = ai_manager_bot.owner_account(self._answers.settings())
+        if owner is None:
+            return
+        self._answers.record(
+            {
+                "id": message_id,
+                "kind": "NOTICE",
+                "chat_role": ai_manager_bot.OWNER_ROLE,
+                "telegram_user_id": owner,
+                "body": body,
+            }
+        )
+
+    def group(self, plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        """A group item for the Reports group (DL-293); False when it is not from a group."""
+        if self._token is None:
+            return False
+        return self._group.handle(plain, owner, manager)
 
     def send(self, chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
         body: dict[str, object] = {"chat_id": chat, "text": text}
@@ -1125,6 +1164,15 @@ class ManagerAnswerer:
         if token is None:
             print("ai_manager_send:no_bot_token", flush=True)
             return
+        # DL-293: the Reports group first, so a link found broken sends the reports privately.
+        try:
+            settings = store.settings()
+            self._group.check_members(
+                ai_manager_bot.owner_account(settings), ai_manager_bot.manager_account(settings)
+            )
+            self._group.post(quiet=ai_manager_report.in_quiet_hours(settings, now))
+        except psycopg.Error:
+            print("reports_group:failed:database", flush=True)
         sent = ai_manager_answer.deliver(store=store, send=self.send, now=now)
         # DL-289: the cards of a decided suggestion, and those nobody tapped in time, are edited.
         try:
@@ -1144,12 +1192,14 @@ class ManagerAnswerer:
             or made
             or sent.sent
             or sent.failed
+            or sent.in_group
         ):
             print(
                 f"ai_manager_answer:answered={answered.answered},limited={answered.limited},"
                 f"notices={answered.notices},report={int(reports.morning_report)},"
                 f"review={int(reports.day_review)},"
-                f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed}",
+                f"warnings={reports.warnings},sent={sent.sent},failed={sent.failed},"
+                f"in_group={sent.in_group}",
                 flush=True,
             )
 

@@ -34,6 +34,11 @@ import {
 import { type SettingsTextKey, sst } from "./text";
 import { AiManagerSettingsCard } from "../aimanager/AiManagerCard";
 import { type AiManagerApi, aiManagerApi } from "../aimanager/aiManagerClient";
+import { ReportsGroupCard } from "../aimanager/ReportsGroupCard";
+import {
+  type ReportsGroupApi,
+  reportsGroupApi,
+} from "../aimanager/reportsGroupClient";
 import { AccountantAiSettingsCard } from "../accountantai/AccountantAiCard";
 import {
   type AccountantAiApi,
@@ -195,6 +200,8 @@ export interface SettingsPageProps {
   stayApi?: ShortStaysApi;
   /** The AI Manager tab (tests pass a fake). */
   aiApi?: AiManagerApi;
+  /** DL-293: the Reports group card, under the AI Manager card. */
+  groupApi?: ReportsGroupApi;
   /** The Tenant helper tab (tests pass a fake). */
   helperApi?: TenantHelperApi;
   /** The Front desk AI tab (tests pass a fake). */
@@ -453,6 +460,7 @@ export function SettingsPage({
   testApp = false,
   stayApi = shortStaysApi,
   aiApi = aiManagerApi,
+  groupApi = reportsGroupApi,
   helperApi = tenantHelperApi,
   deskApi = frontDeskAiApi,
   accountantApi = accountantAiApi,
@@ -594,12 +602,20 @@ export function SettingsPage({
             />
           )}
           {tab === "aimanager" && !noProperty && (
-            <AiManagerSettingsCard
-              active={active}
-              api={aiApi}
-              language={language}
-              propertyId={propertyId}
-            />
+            <>
+              <AiManagerSettingsCard
+                active={active}
+                api={aiApi}
+                language={language}
+                propertyId={propertyId}
+              />
+              <ReportsGroupCard
+                active={active}
+                api={groupApi}
+                language={language}
+                propertyId={propertyId}
+              />
+            </>
           )}
           {tab === "tenanthelper" && !noProperty && (
             <TenantHelperSettingsCard

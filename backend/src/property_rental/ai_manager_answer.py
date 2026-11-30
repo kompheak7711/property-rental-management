@@ -131,6 +131,8 @@ class AiManagerAnswerStore(AiManagerBotStore, Protocol):
         self, message_id: str, outcome: str, telegram_message_id: int | None, error_code: str | None
     ) -> str: ...
 
+    def skip_in_group(self, message_id: str) -> bool: ...
+
     def month_cost(self) -> int: ...
 
     def has_right(self, actor_id: UUID) -> bool: ...
@@ -160,6 +162,14 @@ class PostgresAiManagerAnswerStore(PostgresAiManagerBotStore):
             self._one(
                 "SELECT app.record_ai_manager_delivery(%s, %s, %s, %s)",
                 (message_id, outcome, telegram_message_id, error_code),
+            )
+        )
+
+    def skip_in_group(self, message_id: str) -> bool:
+        """DL-293: a report to a person in the Reports group is recorded instead of sent."""
+        return bool(
+            self._one(
+                "SELECT app.skip_ai_manager_delivery_in_group(%s, %s)", (self._property, message_id)
             )
         )
 
@@ -240,6 +250,7 @@ class AnswerResult:
     notices: int = 0
     sent: int = 0
     failed: int = 0
+    in_group: int = 0
 
 
 def cost_micro_usd(model: str, usage: Any, requested: str = MODEL) -> int:
@@ -634,7 +645,9 @@ def deliver(
     """Send the app's messages that are not sent yet (5 tries each, 24 hours), each to its own
     chat: the Owner's or the Manager's (DL-288). A suggestion card carries its buttons (DL-289),
     a hand-over to the Manager carries Reply, Send or Change, or opens the reply box, and an FAQ
-    suggestion card carries Add to FAQ and No (DL-290)."""
+    suggestion card carries Add to FAQ and No (DL-290). A report to a person who reads it in the
+    Reports group is recorded there instead of sent (DL-293); when that cannot be saved, it is
+    sent as before."""
     result = AnswerResult()
     waiting = store.undelivered(now - SEND_WINDOW)
     if not waiting:
@@ -645,6 +658,13 @@ def deliver(
         chat = chats.get(str(message.get("chat_role") or OWNER_ROLE))
         if chat is None:
             continue  # off, or no Manager: it waits (24 hours) until there is one again
+        if message.get("in_group") is True:
+            try:
+                if store.skip_in_group(str(message["id"])):
+                    result.in_group += 1
+                    continue
+            except psycopg.Error:
+                log("ai_manager_send:in_group_not_saved")
         buttons: tuple[object, ...] = ()
         if message.get("kind") == "HELLO":
             if message.get("telegram_user_id") != chat:
