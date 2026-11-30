@@ -98,6 +98,7 @@ describe("Building on the papers (DL-250 step 5)", () => {
         invoice={INVOICE}
         name="Sok Dara"
         phone={null}
+        qr={{ kind: "none" }}
         unit="B101"
       />,
     );
@@ -109,6 +110,7 @@ describe("Building on the papers (DL-250 step 5)", () => {
         invoice={INVOICE}
         name="Sok Dara"
         phone={null}
+        qr={{ kind: "none" }}
         unit="B101"
       />,
     );

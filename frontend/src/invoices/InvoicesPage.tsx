@@ -56,7 +56,7 @@ export interface InvoicesPageProps {
   reports?: Pick<typeof reportsApi, "customerPaidOnTime">;
   /** The late-payment card on the Invoice page (R5d). */
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
-  /** DL-270: the business's own ABA QR code printed on the Invoice; none keeps the old one. */
+  /** U0: the Invoice QR code from Settings printed on the Invoice; without it, no QR. */
   invoiceQrApi?: Pick<InvoiceQrApi, "load">;
   capabilities: ReadonlySet<string> | null;
   /** Today in Phnom Penh; tests pass a fixed day. */

@@ -74297,35 +74297,58 @@
       "notes": "The Invoice page with the business's own QR has the template words (enter the amount and write the Invoice number) and no end date; the PayWay page is unchanged."
     },
     {
-      "test_id": "test_a_saved_qr_goes_on_the_pdf_and_payway_is_not_asked",
-      "upstream_ids": [
-        "DL-270"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "With a QR saved in Settings the Invoice message goes as the PDF with it and no PayWay QR is made."
-    },
-    {
-      "test_id": "test_a_paid_invoice_goes_as_text_even_with_a_saved_qr",
-      "upstream_ids": [
-        "DL-270"
-      ],
-      "test_level": "unit",
-      "test_path": "backend/tests/test_invoice_qr_general.py",
-      "status": "implemented",
-      "notes": "A paid Invoice, or a message not about an Invoice, goes as text even with a saved QR."
-    },
-    {
-      "test_id": "test_without_a_saved_qr_the_invoice_goes_as_before",
+      "test_id": "test_a_saved_qr_goes_on_the_pdf",
       "upstream_ids": [
         "DL-270",
-        "DL-180"
+        "DL-292"
       ],
       "test_level": "unit",
       "test_path": "backend/tests/test_invoice_qr_general.py",
       "status": "implemented",
-      "notes": "Without a saved QR the Invoice goes as before (text, or the PayWay QR, which waits while PayWay is not ready); a saved QR is used even then."
+      "notes": "With an Invoice QR saved in Settings the Invoice message goes as the PDF with it (U0: no PayWay QR is made for an Invoice any more)."
+    },
+    {
+      "test_id": "test_a_paid_invoice_goes_as_text_with_or_without_a_saved_qr",
+      "upstream_ids": [
+        "DL-270",
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "A paid Invoice, or a message not about an Invoice to pay, goes as text whether or not a QR is saved."
+    },
+    {
+      "test_id": "test_with_no_qr_saved_the_invoice_still_goes_as_the_pdf_without_a_qr",
+      "upstream_ids": [
+        "DL-292",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0 (owner 30 Nov 2026): with no Invoice QR saved the Invoice message still goes as the PDF, with no QR and no PayWay QR, as the app's printed Invoice."
+    },
+    {
+      "test_id": "test_the_pay_words_match_the_apps_printed_invoice",
+      "upstream_ids": [
+        "DL-292",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0: the Khmer and English words of the PDF's pay box, with and without a QR, are exactly the words of the app's printed Invoice (TEST-FE-2527, TEST-FE-2528)."
+    },
+    {
+      "test_id": "test_with_no_qr_saved_the_page_has_no_qr_and_says_to_pay_at_the_office",
+      "upstream_ids": [
+        "DL-292"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "U0: with no Invoice QR saved the PDF page has no picture and no QR words in its pay box, only the words to pay at the office."
     },
     {
       "test_id": "test_a_draft_or_void_invoice_is_never_made_with_the_general_qr",
@@ -74383,12 +74406,13 @@
       "test_id": "TEST-FE-2400",
       "upstream_ids": [
         "DL-270",
-        "DL-271"
+        "DL-271",
+        "DL-292"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
       "status": "implemented",
-      "notes": "The printed Invoice shows only the QR cut out of the uploaded sticker, and the picture that came with the app while none is saved or it cannot be read."
+      "notes": "The printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-292 replaced the picture that came with the app)."
     },
     {
       "test_id": "test_a_file_with_no_qr_code_in_it_is_refused",
@@ -79309,6 +79333,52 @@
       "test_path": "backend/tests/test_ai_manager_api.py",
       "status": "implemented",
       "notes": "Only the Owner sets the day review lines, with the browser check, the version and a reason, within the ranges."
+    },
+    {
+      "test_id": "TEST-FE-2527",
+      "upstream_ids": [
+        "DL-292",
+        "DL-270",
+        "DL-271",
+        "UI-048"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used."
+    },
+    {
+      "test_id": "TEST-FE-2528",
+      "upstream_ids": [
+        "DL-292",
+        "UI-048"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U0: with no QR code saved the printed Invoice has no QR code and says to pay at the office, in the same words as the PDF, and it prints."
+    },
+    {
+      "test_id": "TEST-FE-2529",
+      "upstream_ids": [
+        "DL-292",
+        "UI-012"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture."
+    },
+    {
+      "test_id": "TEST-FE-2530",
+      "upstream_ids": [
+        "DL-292",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U0: when the QR code cannot load, the sheet shows no QR picture, an alert asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again."
     }
   ]
 }

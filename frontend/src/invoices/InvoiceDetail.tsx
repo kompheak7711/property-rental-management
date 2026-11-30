@@ -26,11 +26,7 @@ import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
-import {
-  InvoiceDocument,
-  SheetFrame,
-  useInvoiceQrSrc,
-} from "./InvoiceDocument";
+import { InvoiceDocument, SheetFrame, useInvoiceQr } from "./InvoiceDocument";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -255,7 +251,7 @@ export function InvoiceDetail({
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
   /** The reads of the shared Customer card (design v81); none shows the short card. */
   payerCard?: PayerCardReads;
-  /** DL-270: the business's own ABA QR code from Settings; none keeps the bundled one. */
+  /** U0: the Invoice QR code from Settings; without it the sheet has no QR. */
   invoiceQrApi?: Pick<InvoiceQrApi, "load">;
   /** Something was saved; the list reads again. */
   onChanged: () => void;
@@ -268,7 +264,7 @@ export function InvoiceDetail({
   capabilities: ReadonlySet<string> | null;
 }) {
   const { buildingOfUnitNumber } = useBuildingChoice();
-  const qrSrc = useInvoiceQrSrc(invoiceQrApi, propertyId);
+  const { view: qr, reload: reloadQr } = useInvoiceQr(invoiceQrApi, propertyId);
   const [invoice, setInvoice] = useState<InvoiceResource | null>(null);
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
@@ -365,6 +361,12 @@ export function InvoiceDetail({
   const mayVoid = changeable && may("invoices.void");
   // Owner 23/11/2026: the phone's "More" menu only when Print, Adjust and Void are all there.
   const moreMenu = mayAdjust && mayVoid;
+  // U0 (owner 30/11/2026): an Invoice to pay prints with the Settings QR code (or, with none
+  // saved, "Please pay at the office"); Print Invoice waits while the QR loads or cannot be read,
+  // so the paper never differs from the Tenant bot's PDF.
+  const qrNeeded = changeable && cents(invoice.outstanding_balance) > 0;
+  const printWaits =
+    qrNeeded && (qr.kind === "loading" || qr.kind === "failed");
   const openAdjust = () => {
     setNotice(null);
     setDialog("adjust");
@@ -522,6 +524,7 @@ export function InvoiceDetail({
                 sit in one "More" menu when all three are there. Above 640 px all show. */}
             <button
               className={moreMenu ? "ui-btn ui-nophone" : "ui-btn"}
+              disabled={printWaits}
               onClick={printSheet}
               type="button"
             >
@@ -558,7 +561,12 @@ export function InvoiceDetail({
                   label={ivt(language, "act_more")}
                   name={ivt(language, "act_more")}
                 >
-                  <button className="ui-btn" onClick={printSheet} type="button">
+                  <button
+                    className="ui-btn"
+                    disabled={printWaits}
+                    onClick={printSheet}
+                    type="button"
+                  >
                     <Icon name="print" />
                     {ivt(language, "act_print")}
                   </button>
@@ -775,6 +783,21 @@ export function InvoiceDetail({
           <p>{ivt(language, "draft_banner")}</p>
         </div>
       )}
+      {qrNeeded && qr.kind === "loading" && (
+        <div className="ui-notice" role="status">
+          <Icon name="info" />
+          <p>{ivt(language, "qr_loading")}</p>
+        </div>
+      )}
+      {qrNeeded && qr.kind === "failed" && (
+        <div className="ui-notice err" role="alert">
+          <Icon name="alert" />
+          <p>{ivt(language, "qr_failed")}</p>
+          <button className="ui-btn" onClick={reloadQr} type="button">
+            {ivt(language, "qr_reload")}
+          </button>
+        </div>
+      )}
       <DetailLayout
         main={
           <SheetFrame>
@@ -783,7 +806,7 @@ export function InvoiceDetail({
               name={name}
               phone={data?.phones.get(invoice.customer_id) ?? null}
               building={buildingOfUnitNumber(unit)}
-              qrSrc={qrSrc}
+              qr={qr}
               unit={unit}
             />
           </SheetFrame>

@@ -168,6 +168,13 @@ const TEXT = {
   open_customer: ["Open Customer", "បើកអតិថិជន"],
   // new
   act_print: ["Print Invoice", "បោះពុម្ពវិក្កយបត្រ"],
+  // U0 (owner 30/11/2026): Print Invoice waits for the Invoice QR code from Settings.
+  qr_loading: ["Loading the QR code…", "កំពុងផ្ទុកឃ្យូអកូដ…"], // new
+  qr_failed: [
+    "QR code could not load. Reload before printing.",
+    "មិនអាចផ្ទុកឃ្យូអកូដបានទេ។ សូមផ្ទុកឡើងវិញ មុនពេលបោះពុម្ព។",
+  ], // new
+  qr_reload: ["Reload", "ផ្ទុកឡើងវិញ"], // new
   // V1.1 part 6 (DL-123): New Quotation replaced Create Invoice.
   nq_btn: ["New Quotation", "សម្រង់តម្លៃថ្មី"],
   ni_btn: ["Create Invoice", "បង្កើតវិក្កយបត្រ"],

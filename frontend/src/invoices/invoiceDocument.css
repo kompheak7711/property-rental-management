@@ -219,6 +219,17 @@
   border-radius: 2mm;
   align-items: center;
 }
+/* U0 (owner 30/11/2026): with no QR saved the box has only the words, as on the PDF. */
+.doc .pay.office {
+  grid-template-columns: 1fr;
+}
+/* U0: the QR's place while it loads or cannot be read; Print Invoice waits meanwhile. */
+.doc .pay .qrwait {
+  width: 34mm;
+  height: 34mm;
+  border: 0.3mm dashed var(--rule);
+  border-radius: 1mm;
+}
 /* DL-270: the business's own QR may be a taller ABA card; it keeps its shape. */
 .doc .pay img {
   width: 34mm;

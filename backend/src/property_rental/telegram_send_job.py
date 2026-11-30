@@ -619,18 +619,15 @@ def learn_bot_names(
     return changed
 
 
-def invoice_documents(
-    qr_store: aba_qr.GeneralQrStore, payway_documents: InvoiceDocuments | None
-) -> InvoiceDocuments:
-    """The PDF of each Invoice message (DL-270): with the business's own ABA QR code when one is
-    saved in Settings (read at every message, so a new upload counts at once), else with its
-    PayWay QR when PayWay is set up, else none (the message goes as text)."""
+def invoice_documents(qr_store: aba_qr.GeneralQrStore) -> InvoiceDocuments:
+    """The PDF of each Invoice message (DL-270, U0): with the Invoice QR code saved in Settings
+    (read at every message, so a new upload counts at once), or, with none saved, the same PDF
+    with no QR and the words to pay at the office (owner 30 Nov 2026). No PayWay QR is made for
+    an Invoice any more; a paid, draft or void Invoice still goes as text."""
 
     def documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
         picture = qr_store.invoice_qr_picture()
-        if picture is not None:
-            return aba_qr.general_invoice_document(outbox_id, store=qr_store, picture=picture)
-        return None if payway_documents is None else payway_documents(outbox_id)
+        return aba_qr.general_invoice_document(outbox_id, store=qr_store, picture=picture)
 
     return documents
 
@@ -665,8 +662,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         status_directory=config.status_directory,
         today=format_time(utc_now())[:10],
     )
-    # ABA PayWay (DL-180): the Invoice PDF with its QR, and every 10 minutes a check of the
-    # open QRs (a payment ABA tells the relay about is checked by the pull job at once).
+    # ABA PayWay (DL-180): every 10 minutes a check of the PayWay QRs still open (a payment ABA
+    # tells the relay about is checked by the pull job at once). U0 (owner 30 Nov 2026): no new
+    # PayWay QR is made for an Invoice; the ones already sent are checked until they end.
     aba: aba_qr.AbaJob | None = None
     try:
         aba = aba_qr.load_job(
@@ -678,32 +676,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     except payway.PayWayError as error:
         print(f"telegram_send:payway:{error.code}", flush=True)
-        aba_broken = True
     except Exception as error:
         print(f"telegram_send:payway:{type(error).__name__}", flush=True)
-        aba_broken = True
-    else:
-        aba_broken = False
-    payway_documents: InvoiceDocuments | None = None
-    if aba_broken:
-        # PayWay is on but not ready: Invoice messages wait for their QR (owner: every Invoice
-        # comes with its QR); the other messages go.
-        def payway_documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
-            raise payway.PayWayError("payway_not_ready")
-
-    elif aba is not None:
-        job = aba
-
-        def payway_documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
-            return aba_qr.invoice_document(outbox_id, store=job.store, config=job.config)
-
-    # DL-270 (owner 23 Nov 2026): the business's own ABA QR code saved in Settings goes on every
-    # Invoice, and then no PayWay QR is made. Without it the Invoice goes as before.
+    # DL-270 and U0 (owner 30 Nov 2026): every Invoice PDF prints the Invoice QR code saved in
+    # Settings, or no QR when none is saved; never a PayWay QR or a picture that came with the app.
     qr_store = aba_qr.PostgresAbaStore(
         database_url, property_id=args.property_id, actor_id=args.actor_id
     )
 
-    documents = invoice_documents(qr_store, payway_documents)
+    documents = invoice_documents(qr_store)
     # The Joint Inspection copy (DL-244) reads the signatures from the app's files folder.
     folder = os.environ.get("APP_INSPECTION_FILES_DIRECTORY")
     signature_files = InspectionFiles(folder) if folder else None

@@ -254,13 +254,14 @@ def invoice_document(
 
 
 def general_invoice_document(
-    outbox_id: str, *, store: GeneralQrStore, picture: bytes
+    outbox_id: str, *, store: GeneralQrStore, picture: bytes | None
 ) -> InvoiceDocument | None:
     """DL-270 (owner 23 Nov 2026): the PDF for an Invoice message with the business's own ABA QR
     code from Settings (``picture``, a PNG; only the QR code cut out of it is printed, DL-271),
     or None when the message is not about an Invoice to
     pay. No PayWay QR is made: the tenant enters the amount and the Invoice number, and the staff
-    record the payment in Receive payment."""
+    record the payment in Receive payment. U0 (owner 30 Nov 2026): with no QR saved
+    (``picture`` None) the PDF still goes, with no QR and the words to pay at the office."""
     info = store.invoice_for_outbox(outbox_id)
     if info is None:
         return None
@@ -272,7 +273,7 @@ def general_invoice_document(
         customer_name=info.get("customer_name"),
         customer_phone=info.get("customer_phone"),
         unit=info.get("unit"),
-        qr=GeneralQr(qr_only(picture)),
+        qr=None if picture is None else GeneralQr(qr_only(picture)),
         building=info.get("building"),
     )
     return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", "")
