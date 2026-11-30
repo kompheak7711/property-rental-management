@@ -116,8 +116,11 @@ def test_a_lease_that_starts_later_leaves_the_unit_vacant_until_its_start(
         create_reservation(
             connection, actor_id=actor, property_id=prop, unit_id=unit, customer_id=customer
         )
-    # A Lease for the free days before it (not a renewal) is refused, as before.
-    _sign(actor, prop, unit, customer, today, first_end, refused=True)
+    # A Lease for the free days before it (not a renewal) is refused, as before. It ends at the
+    # end of next month (a Lease ends on the last day of a month, BR-LEASE-031): before the later
+    # Lease starts, and after today even when today is the last day of a month.
+    free_days_end = month_end(first_end + timedelta(days=1))
+    _sign(actor, prop, unit, customer, today, free_days_end, refused=True)
 
 
 def test_a_reservation_holds_the_unit_and_staff_keep_its_condition(
