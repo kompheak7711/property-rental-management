@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -18,7 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from textwrap import dedent
-from typing import cast
+from typing import IO, cast
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -106,6 +107,50 @@ def _run_alembic(*arguments: str, cwd: Path = BACKEND_ROOT) -> subprocess.Comple
         capture_output=True,
         text=True,
     )
+
+
+class _BackgroundUpgrade:
+    """`alembic upgrade head` started in the background, its output in temporary files.
+
+    Not in pipes: the tests that use it hold a database lock while the migration runs, and the
+    migration log (one line per revision, more than 64 KiB since migration 480) would fill a pipe
+    that nobody reads yet. Alembic would then wait for a reader while it holds the lock that the
+    test waits on, and the test would never end.
+    """
+
+    def __init__(self, environment: dict[str, str]) -> None:
+        self._stdout: IO[str] = tempfile.TemporaryFile("w+", encoding="utf-8")
+        self._stderr: IO[str] = tempfile.TemporaryFile("w+", encoding="utf-8")
+        self._process = subprocess.Popen(
+            ["alembic", "upgrade", "head"],
+            cwd=BACKEND_ROOT,
+            env=environment,
+            stdout=self._stdout,
+            stderr=self._stderr,
+            text=True,
+        )
+
+    @property
+    def returncode(self) -> int | None:
+        return self._process.returncode
+
+    def poll(self) -> int | None:
+        return self._process.poll()
+
+    def terminate(self) -> None:
+        self._process.terminate()
+
+    def communicate(self, timeout: float) -> tuple[str, str]:
+        """Wait for the end, then the whole output (stdout, stderr)."""
+        self._process.wait(timeout=timeout)
+        return self._read(self._stdout), self._read(self._stderr)
+
+    @staticmethod
+    def _read(output: IO[str]) -> str:
+        output.seek(0)
+        text = output.read()
+        output.close()
+        return text
 
 
 def _url_with_database(url: str, database: str) -> str:
@@ -5055,18 +5100,11 @@ def test_v1_039_upgrade_serializes_user_creation_across_actor_identity_backfill(
         actor_id = uuid.uuid4()
         migration_environment = os.environ.copy()
         migration_environment[MIGRATION_URL_ENV] = migration_url
-        migration: subprocess.Popen[str] | None = None
+        migration: _BackgroundUpgrade | None = None
         with psycopg.connect(migration_url) as downstream_blocker:
             downstream_blocker.execute("LOCK TABLE app.properties IN ACCESS EXCLUSIVE MODE")
             try:
-                migration = subprocess.Popen(
-                    ["alembic", "upgrade", "head"],
-                    cwd=BACKEND_ROOT,
-                    env=migration_environment,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                )
+                migration = _BackgroundUpgrade(migration_environment)
                 deadline = time.monotonic() + 15
                 actor_backfill_lock_observed = False
                 while time.monotonic() < deadline:
@@ -5489,18 +5527,11 @@ def test_v1_042_upgrade_front_door_gate_prevents_service_writer_deadlock() -> No
 
         migration_environment = os.environ.copy()
         migration_environment[MIGRATION_URL_ENV] = migration_url
-        migration: subprocess.Popen[str] | None = None
+        migration: _BackgroundUpgrade | None = None
         with psycopg.connect(migration_url) as validation_blocker:
             validation_blocker.execute("SELECT pg_advisory_xact_lock(10420033)")
             try:
-                migration = subprocess.Popen(
-                    ["alembic", "upgrade", "head"],
-                    cwd=BACKEND_ROOT,
-                    env=migration_environment,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                )
+                migration = _BackgroundUpgrade(migration_environment)
                 deadline = time.monotonic() + 15
                 validation_wait_observed = False
                 while time.monotonic() < deadline:
@@ -5684,16 +5715,9 @@ def test_v1_042_upgrade_serializes_unrepresentable_effective_basis_correction() 
             ).fetchone() == (Decimal("20000000000.000000"), Decimal("10000000000.000000"))
             migration_environment = os.environ.copy()
             migration_environment[MIGRATION_URL_ENV] = migration_url
-            migration: subprocess.Popen[str] | None = None
+            migration: _BackgroundUpgrade | None = None
             try:
-                migration = subprocess.Popen(
-                    ["alembic", "upgrade", "head"],
-                    cwd=BACKEND_ROOT,
-                    env=migration_environment,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                )
+                migration = _BackgroundUpgrade(migration_environment)
                 deadline = time.monotonic() + 15
                 correction_lock_wait_observed = False
                 while time.monotonic() < deadline:
