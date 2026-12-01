@@ -22,7 +22,7 @@ import {
   useHashDetail,
   useShowFromAddress,
 } from "../shell/useHashPage";
-import { Chip, type Tone, useSubTab } from "../shell/ui";
+import { useSubTab } from "../shell/ui";
 import { TabHead } from "../shell/layouts";
 import type { Language } from "../signInText";
 import { BookingDetail } from "./BookingDetail";
@@ -31,6 +31,7 @@ import { CreditsDue } from "./CreditsDue";
 import { DamageDue } from "./DamageDue";
 import { NewBookingForm } from "./NewBooking";
 import { forShortStays } from "./nights";
+import { BookingChip, nightsText, unitTypeText } from "./parts";
 import { StayChart } from "./StayChart";
 import { TodayPanel } from "./TodayPanel";
 import {
@@ -41,7 +42,7 @@ import {
   type StayCalendar,
   shortStaysApi as defaultShortStaysApi,
 } from "./shortStaysClient";
-import { hasText, st } from "./text";
+import { st } from "./text";
 import { PageHead } from "../shell/pageHead";
 
 export interface ShortStaysPageProps {
@@ -61,36 +62,6 @@ export interface ShortStaysPageProps {
 const VIEWS = { week: 7, "2weeks": 14, month: 30 } as const;
 type View = keyof typeof VIEWS;
 const STEP = 7;
-
-const CHIPS: Record<BookingStatus, Tone> = {
-  BOOKED: "info",
-  CHECKED_IN: "ok",
-  CHECKED_OUT: "neutral",
-  CANCELLED: "neutral",
-  NO_SHOW: "warn",
-};
-
-export function BookingChip({
-  language,
-  status,
-}: {
-  language: Language;
-  status: BookingStatus;
-}) {
-  return <Chip tone={CHIPS[status]}>{st(language, `st_${status}`)}</Chip>;
-}
-
-/** "Studio", "1 bedroom"; a type the app does not know shows its code. */
-export function unitTypeText(language: Language, type: string): string {
-  const key = `t_${type}`;
-  return hasText(key) ? st(language, key) : type;
-}
-
-export function nightsText(language: Language, nights: number): string {
-  return nights === 1
-    ? st(language, "nights1")
-    : st(language, "nights", nights);
-}
 
 /** A plain click opens the record here; with a key held the browser opens the link itself. */
 function plainClick(event: React.MouseEvent): boolean {

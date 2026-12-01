@@ -7,7 +7,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
-import { nightsText } from "./ShortStaysPage";
+import { nightsText } from "./parts";
 import { addDays, daysBetween } from "./shortStaysClient";
 import { st } from "./text";
 

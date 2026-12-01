@@ -10,7 +10,7 @@ import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
 import { type Night, nightOf } from "./nights";
 import { weekdayName } from "./StayDates";
-import { unitTypeText } from "./ShortStaysPage";
+import { unitTypeText } from "./parts";
 import type {
   CalendarBooking,
   CalendarUnit,

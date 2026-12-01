@@ -17,13 +17,13 @@ import { dayText, usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
-import { Chip, CountCard, type Tone } from "../shell/ui";
+import { CountCard, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import { NewQuotationForm } from "./NewQuotation";
 import { QuotationDetail } from "./QuotationDetail";
+import { QuotationChip } from "./parts";
 import {
   type Quotation,
-  type QuotationState,
   type QuotationsApi,
   quotationsApi as defaultQuotationsApi,
 } from "./quotationsClient";
@@ -41,29 +41,6 @@ export interface QuotationsPageProps {
   productsApi?: Pick<ProductsApi, "catalogue" | "locations">;
   /** Today in Phnom Penh; tests pass a fixed day. */
   today?: string;
-}
-
-const CHIPS: Record<QuotationState, [Tone, ShellIcon | undefined]> = {
-  WAITING: ["warn", "clock"],
-  SIGNED: ["ok", "check"],
-  REPLACED: ["neutral", undefined],
-  REFUSED: ["neutral", "x"],
-  EXPIRED: ["err", "alert"],
-};
-
-export function QuotationChip({
-  language,
-  state,
-}: {
-  language: Language;
-  state: QuotationState;
-}) {
-  const [tone, icon] = CHIPS[state];
-  return (
-    <Chip icon={icon} tone={tone}>
-      {qt(language, `st_${state}`)}
-    </Chip>
-  );
 }
 
 type Card = "all" | "wait" | "signed" | "closed";

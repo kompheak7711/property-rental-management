@@ -20,7 +20,7 @@ import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { freeForStay } from "./nights";
 import { quoteMessage } from "./Quotes";
-import { nightsText, unitTypeText } from "./ShortStaysPage";
+import { nightsText, unitTypeText } from "./parts";
 import { StayDates } from "./StayDates";
 import { copyText } from "./StaySteps";
 import {

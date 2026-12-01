@@ -8,7 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ProblemReportsPage, whereText } from "./ProblemReportsPage";
+import { ProblemReportsPage } from "./ProblemReportsPage";
+import { whereText } from "./parts";
 import {
   type FindingSource,
   type ProblemChoices,
