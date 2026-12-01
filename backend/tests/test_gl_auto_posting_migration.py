@@ -250,6 +250,10 @@ def test_a_record_in_a_closed_month_posts_in_the_first_open_month_with_a_note(
         (prop,),
     ).fetchone()
     assert today is not None and today[0].year == 2026
+    # In December every month of 2026 is closed below, so the first open month is January 2027:
+    # its fiscal year must be open too (the accounts are there already).
+    if today[0].month == 12:
+        connection.execute("SELECT app.gl_start_ledger(%s, 2027::smallint, %s)", (prop, human))
     for period in connection.execute(
         "SELECT id FROM app.gl_periods WHERE property_id=%s AND period_no <= %s "
         "AND starts_on >= DATE '2026-01-01' AND starts_on < DATE '2027-01-01' ORDER BY starts_on",
@@ -260,7 +264,7 @@ def test_a_record_in_a_closed_month_posts_in_the_first_open_month_with_a_note(
             (period[0], human, Jsonb({"books_check": True})),
         )
     post(connection, prop, human)
-    first_open = date(2026, today[0].month + 1, 1)
+    first_open = date(2026 + today[0].month // 12, today[0].month % 12 + 1, 1)
     posted = entry(connection, f"payment:{payment}")
     assert posted is not None and posted[0] == first_open
     assert "in a closed month; posted in the first open month" in str(posted[2])
