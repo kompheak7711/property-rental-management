@@ -814,6 +814,42 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     });
   });
 
+  it("TEST-FE-2551 keeps a number typed as soon as the review lines show (the flaky TEST-FE-2525)", async () => {
+    // Resolves in the microtask right after React shows the lines, before React's own after-paint
+    // work runs; the draft used to be reset there, undoing what was typed.
+    const shown = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (
+          document.body.textContent.includes("Day review and needs attention")
+        ) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    render(
+      <AiManagerSettingsCard
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    await shown;
+    const urgent = screen.getByLabelText<HTMLInputElement>(
+      "Urgent repair with nobody on it (minutes)",
+    );
+    fireEvent.change(urgent, { target: { value: "10" } });
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLInputElement>(
+          "Urgent repair with nobody on it (minutes)",
+        ).value,
+      ).toBe("10");
+    });
+  });
+
   it("TEST-FE-2526 sends the review lines to their own address with the version and token; a card without them shows the agreed numbers", async () => {
     vi.spyOn(document, "cookie", "get").mockReturnValue(
       "__Host-prm_csrf=token-1",
