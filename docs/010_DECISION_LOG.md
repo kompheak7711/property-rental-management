@@ -4126,3 +4126,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `test_the_openapi_document_matches_its_snapshot`, `test_the_app_wiring_matches_its_snapshot`, `test_the_snapshots_do_not_depend_on_the_environment`.
 - **Links:** DL-081 (the route authorization inventory, `test_route_authorization_inventory.py`).
 - **Decision date:** 2026-11-30.
+
+## DL-297 — R1: no import loops in the Short stays, Problem reports, Quotations and Settings screens
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item R1: "ok start next steps"). A refactor: nothing a user sees changes.
+- **Before.** Four groups of screen files imported each other in a loop: a page file showed its child screens, and the child screens imported small shared parts back from the page file. The loops were Short stays (9 files, around `ShortStaysPage.tsx`), Problem reports (5 files, around `ProblemReportsPage.tsx`), Quotations (`QuotationsPage.tsx` and `QuotationDetail.tsx`) and Settings (`BusinessTab.tsx` and `InvoiceQrCard.tsx`, for `Card`). A loop makes the load order fragile and stops a screen being split or loaded on its own.
+- **Rule.** A part that a page and its child screens share lives in the folder's `parts.tsx` (as `moveout/parts.tsx` and `reports/parts.tsx` already do). A child screen never imports its page file.
+- **Built.** The shared parts moved word for word:
+  - `shortstays/parts.tsx`: `BookingChip`, `unitTypeText`, `nightsText`.
+  - `problems/parts.tsx`: `StatusChip`, `typeIcon`, `typeName`, `whereText`, `ageText`, `isOpen` and the closed states.
+  - `quotations/parts.tsx`: `QuotationChip`.
+  - `settings/parts.tsx`: `Card`.
+  - The page files and child screens import them from there. No other change; no backend, API or test change (the same 2,576 frontend tests).
+- **Check.** A search of the relative imports under `frontend/src` finds no loop (4 before).
+- **Links:** DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-11-30.

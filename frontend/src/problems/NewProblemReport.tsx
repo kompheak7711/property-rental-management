@@ -14,7 +14,7 @@ import { dayText } from "../shell/format";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
-import { isOpen, typeIcon, typeName, whereText } from "./ProblemReportsPage";
+import { isOpen, typeIcon, typeName, whereText } from "./parts";
 import {
   type BestTime,
   type FindingSource,

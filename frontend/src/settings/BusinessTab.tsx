@@ -61,6 +61,7 @@ import {
   ruleValueText,
 } from "./businessSettingsClient";
 import { InvoiceQrCard } from "./InvoiceQrCard";
+import { Card } from "./parts";
 import { type SettingsTextKey, hasSettingsText, sst } from "./text";
 
 export interface BusinessApi {
@@ -112,28 +113,6 @@ function Rows({ rows }: { rows: [string, ReactNode][] }) {
         </Fragment>
       ))}
     </dl>
-  );
-}
-
-export function Card({
-  id,
-  title,
-  action,
-  children,
-}: {
-  id: string;
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="ui-card">
-      <header className="ui-chead">
-        <h2 id={id}>{title}</h2>
-        {action}
-      </header>
-      {children}
-    </section>
   );
 }
 
