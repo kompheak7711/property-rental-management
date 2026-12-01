@@ -11,7 +11,7 @@ import psycopg
 
 from test_automatic_late_payment_charge_migration import no_pass_yet as no_pass_yet
 from test_credit_adjustment_excess_migration import credit
-from test_gl_auto_posting_migration import lines, open_2026, post
+from test_gl_auto_posting_migration import lines, open_books, post
 from test_late_payment_migration import migrated_database_url as migrated_database_url
 from test_v12_late_payment_invoice_migration import charged, void
 
@@ -22,7 +22,7 @@ def test_the_ledger_counts_a_late_payment_invoice_as_late_payment_income(
     url = migrated_database_url
     case = charged(url, 6)
     with psycopg.connect(url) as connection:
-        open_2026(connection, case["prop"], case["human"])
+        open_books(connection, case["prop"], case["human"])
         post(connection, case["prop"], case["human"])
         assert lines(connection, f"invoice:{case['late']}:issue") == [
             ("1100", 8_000, 0),
@@ -47,7 +47,7 @@ def test_the_ledger_takes_a_lowered_and_a_void_late_payment_invoice_out_of_late_
             "SELECT id FROM app.invoice_adjustments WHERE invoice_id=%s", (lowered["late"],)
         ).fetchone()
         assert adjustment is not None
-        open_2026(connection, lowered["prop"], lowered["human"])
+        open_books(connection, lowered["prop"], lowered["human"])
         post(connection, lowered["prop"], lowered["human"])
         assert lines(connection, f"invoice_adjustment:{adjustment[0]}") == [
             ("1100", 0, 2_000),
@@ -58,7 +58,7 @@ def test_the_ledger_takes_a_lowered_and_a_void_late_payment_invoice_out_of_late_
     ended = charged(url, 8)
     void(url, ended, ended["late"])
     with psycopg.connect(url) as connection:
-        open_2026(connection, ended["prop"], ended["human"])
+        open_books(connection, ended["prop"], ended["human"])
         post(connection, ended["prop"], ended["human"])
         assert lines(connection, f"invoice:{ended['late']}:void") == [
             ("1100", 0, 8_000),

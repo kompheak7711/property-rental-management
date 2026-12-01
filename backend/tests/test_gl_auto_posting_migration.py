@@ -4,7 +4,8 @@ Owner decisions: accrual (01/11/2026), the automatic posting table of the Genera
 page and PRD v2 (PR-GL-020 to PR-GL-031), and the phase 6 plan of 03/11/2026 (L3: posting starts
 on the ledger's first day; L4: a record dated in a closed month posts on the first day of the first
 open month, with a note). The V1 records here are real ones made through the V1 services; each
-test opens fiscal year 2026 inside its own transaction, posts, checks and rolls back.
+test opens the books from 2026 to this year inside its own transaction, posts, checks and rolls
+back.
 """
 
 from __future__ import annotations
@@ -83,20 +84,35 @@ def accounts_right(connection: Connection, prop: UUID, human: UUID) -> None:
     )
 
 
-def open_2026(connection: Connection, prop: UUID, human: UUID) -> None:
-    """The real ledger starts on 01/01/2027; the records made today need 2026 open.
+def today_at(connection: Connection, prop: UUID) -> date:
+    """Today at the Property, in its own time zone, by the database clock."""
+    row = connection.execute(
+        "SELECT timezone(timezone_name, statement_timestamp())::date FROM app.properties "
+        "WHERE id=%s",
+        (prop,),
+    ).fetchone()
+    assert row is not None
+    return cast(date, row[0])
+
+
+def open_books(connection: Connection, prop: UUID, human: UUID) -> None:
+    """The real ledger starts on 01/01/2027; here the books start on 01/01/2026, and every year
+    up to the one of the records made today is open (2026 until 31/12/2026; 2026 and 2027 from
+    01/01/2027).
 
     The person opens the books as the Owner, so they also get the Owner's right to set a
     method's ledger account (``accounts_right``).
     """
-    connection.execute("SELECT app.gl_start_ledger(%s, 2026::smallint, %s)", (prop, human))
+    for year in range(2026, today_at(connection, prop).year + 1):
+        connection.execute("SELECT app.gl_start_ledger(%s, %s::smallint, %s)", (prop, year, human))
     accounts_right(connection, prop, human)
 
 
 def post(connection: Connection, prop: UUID, human: UUID) -> tuple[int, int]:
+    """Post the records dated up to the end of this year (the records made today)."""
     row = connection.execute(
         "SELECT posted, needs_check FROM app.gl_post_app_records(%s, %s, %s, 5000)",
-        (prop, human, date(2026, 12, 31)),
+        (prop, human, date(today_at(connection, prop).year, 12, 31)),
     ).fetchone()
     assert row is not None
     connection.execute("SET CONSTRAINTS app.gl_journal_entries_balanced IMMEDIATE")
@@ -161,7 +177,7 @@ def invoice_paid(
         actor=allocation_actor(human, prop),
     )
     with psycopg.connect(migrated_database_url) as connection:
-        open_2026(connection, prop, human)
+        open_books(connection, prop, human)
         yield connection, prop, human, invoice, payment, allocation
         connection.rollback()
 
@@ -244,27 +260,25 @@ def test_a_record_in_a_closed_month_posts_in_the_first_open_month_with_a_note(
 ) -> None:
     connection, prop, human, invoice, payment, _ = invoice_paid
     connection.execute(SET_ACCOUNT, (prop, method_of(connection, payment), None, "1010", human))
-    today = connection.execute(
-        "SELECT timezone(timezone_name, statement_timestamp())::date FROM app.properties "
-        "WHERE id=%s",
-        (prop,),
-    ).fetchone()
-    assert today is not None and today[0].year == 2026
-    # In December every month of 2026 is closed below, so the first open month is January 2027:
-    # its fiscal year must be open too (the accounts are there already).
-    if today[0].month == 12:
-        connection.execute("SELECT app.gl_start_ledger(%s, 2027::smallint, %s)", (prop, human))
+    today = today_at(connection, prop)
+    # In December every month of this year is closed below, so the first open month is January
+    # of next year: its fiscal year must be open too (the accounts are there already).
+    if today.month == 12:
+        connection.execute(
+            "SELECT app.gl_start_ledger(%s, %s::smallint, %s)", (prop, today.year + 1, human)
+        )
+    # Months close in order, so every month from the books' start up to this one closes.
     for period in connection.execute(
-        "SELECT id FROM app.gl_periods WHERE property_id=%s AND period_no <= %s "
-        "AND starts_on >= DATE '2026-01-01' AND starts_on < DATE '2027-01-01' ORDER BY starts_on",
-        (prop, today[0].month),
+        "SELECT id FROM app.gl_periods WHERE property_id=%s AND period_no <= 12 "
+        "AND starts_on <= %s ORDER BY starts_on",
+        (prop, today),
     ).fetchall():
         connection.execute(
             "SELECT app.gl_close_period(%s, %s, %s)",
             (period[0], human, Jsonb({"books_check": True})),
         )
     post(connection, prop, human)
-    first_open = date(2026 + today[0].month // 12, today[0].month % 12 + 1, 1)
+    first_open = date(today.year + today.month // 12, today.month % 12 + 1, 1)
     posted = entry(connection, f"payment:{payment}")
     assert posted is not None and posted[0] == first_open
     assert "in a closed month; posted in the first open month" in str(posted[2])
@@ -289,9 +303,9 @@ def test_credit_refund_and_deposit_receipts_move_money_not_used_yet(
     credit_id = str(cast(dict[str, object], credit["credit"])["id"])
     refund_key = f"refund:{refund_id(refund)}"
     with psycopg.connect(migrated_database_url) as connection:
-        open_2026(connection, prop, human)
+        open_books(connection, prop, human)
         if service.property_id != prop:
-            open_2026(connection, service.property_id, human)
+            open_books(connection, service.property_id, human)
         for each in {method_of(connection, payment), method_of(connection, deposit_payment)}:
             for where in {prop, service.property_id}:
                 connection.execute(SET_ACCOUNT, (where, each, None, "1010", human))
