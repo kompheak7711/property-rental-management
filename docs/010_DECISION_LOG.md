@@ -4230,3 +4230,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests.** Rewritten: TEST-FE-898, TEST-FE-899, TEST-FE-903, TEST-FE-1066, TEST-FE-2257. New: TEST-FE-2559, TEST-FE-2560, and in `backend/tests/test_invoice_document.py` the building's Khmer name, the late-payment note only on a monthly Rent Invoice, a typed item's quantity and price, and the guard. Removed with the app's sheet, now checked by the server's tests: TEST-FE-1023 (Initial Rent note), TEST-FE-2321 (building lines), TEST-FE-2400 (the cut-out QR), TEST-FE-2547 to TEST-FE-2550 (the QR on the app's sheet and Print waiting for it).
 - **Links:** DL-180, DL-250, DL-270, DL-271, DL-295, DL-300, DL-301, DL-302.
 - **Decision date:** 2026-12-02.
+
+## DL-304 — D1: the owner's screen-style answers Q2 to Q7, and where the Invoice QR answers are recorded
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, questions Q2 to Q7: "Q2 - Q7 All recommended"; this entry: "start d1", 3 Dec 2026). The wording of each rule is the recommendation the owner accepted.
+- **Before.** The UI review of 29 Nov 2026 found text under 12 px, corners of many sizes, phone rules at `max-width: 640px` and at 639 px, a light-only sign-in screen and forms that only moved the focus. The answers were only in the conversation.
+- **Rules (each is built by its own later PR, which links this entry):**
+  - **Q2, text sizes (plan item U3):** text is at least 12 px in English and 13 px in Khmer, in a scale of about 7 named sizes. Sizes under these go.
+  - **Q3, corners (U5):** corner sizes are 4, 8, 12 and 999 px (pills), plus circles, as named tokens.
+  - **Q4, screen widths (U4):** phone is under 640 px, tablet 640 to 1023 px, desktop 1024 px and up, as three named widths; the 16 `max-width: 640px` rules become 639 px. The menu still turns into a drawer at 1080 px.
+  - **Q5, booking colours (U10):** the booking colours stay. Every booking bar also has words, so no state is shown by colour alone.
+  - **Q6, sign-in screen (U7):** the sign-in screen follows the device's dark setting, with the reversed logo on dark.
+  - **Q7, form errors (U8):** on a short form, the first wrong field gets the focus, as now. A long form (more than about 8 fields, or with sections) also shows an error summary at its top.
+- **The Invoice QR answers (Q1 and the eight open items of 29 Nov 2026) are recorded where they were built:** DL-295 (U0: only the Settings QR, or "Please pay at the office"; no PayWay QR for Invoices and no picture that came with the app, replacing those parts of DL-180 and DL-270), DL-298 and DL-299 (F1: a second QR for the Tenant bot, replacing DL-271's single upload; a warning when the two differ; the Invoice QR when the bot has none), DL-300 (D3: the owner's Invoice template), DL-302 and DL-303 (U9: one Invoice page from the server, the QR recorded on each sent PDF, the screen showing it in a script-free frame and Print opening its PDF). C1 (removing the code that made PayWay Invoice QRs) starts 30 days after U0 went live on the Mac mini on 2 Dec 2026, so from 2 Jan 2027.
+- **No code, test or screen change.**
+- **Links:** DL-180, DL-270, DL-271, DL-295, DL-298, DL-299, DL-300, DL-302, DL-303.
+- **Decision date:** 2026-12-03.
