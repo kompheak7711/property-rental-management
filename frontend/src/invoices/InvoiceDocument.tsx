@@ -5,15 +5,9 @@
 
 import type { Building } from "../buildingClient";
 import { BuildingLines } from "../shell/buildingChoice";
-import "./invoiceDocument.css";
+import "../shell/paperSheet.css";
 
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_FullColor.svg";
 import type { InvoiceLine, InvoiceResource, JsonValue } from "../invoiceClient";
@@ -343,43 +337,5 @@ export function InvoiceDocument({
         <span className="tag">Live with intention.</span>
       </div>
     </article>
-  );
-}
-
-/**
- * The sheet at the width of its column, at most 1.6 times its size; printing shows it at its
- * real size.
- */
-export function SheetFrame({ children }: { children: ReactNode }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const outer = frame.current;
-    const inner = sheet.current;
-    if (outer === null || inner === null) return;
-    const fit = () => {
-      inner.style.transform = "none";
-      inner.style.marginBottom = "0";
-      const width = inner.offsetWidth;
-      const height = inner.offsetHeight;
-      if (width === 0) return;
-      const scale = Math.min(1.6, (outer.clientWidth - 4) / width);
-      inner.style.transform = `scale(${String(scale)})`;
-      inner.style.marginBottom = `${String(height * scale - height)}px`;
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(outer);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  return (
-    <figure className="ui-sheetwrap" ref={frame}>
-      <div className="ui-sheet" ref={sheet}>
-        {children}
-      </div>
-    </figure>
   );
 }

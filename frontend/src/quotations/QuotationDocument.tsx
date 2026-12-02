@@ -3,7 +3,7 @@
 // until, each line with its quantity and price (a lowered price shows the list price under it),
 // the total, the due-days sentence, and the Customer and CHETANA signature lines.
 
-import "../invoices/invoiceDocument.css";
+import "../shell/paperSheet.css";
 import "./quotationDocument.css";
 
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_FullColor.svg";

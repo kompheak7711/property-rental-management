@@ -4187,4 +4187,13 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Checked before adding:** the template holds only sample data (the tenant "Sok Dara", the phone number "010 000 000" and the amounts), no links and no secrets.
 - **No code, test or screen change.**
 - **Links:** DL-074, DL-180, DL-270, DL-295.
+
+## DL-301 — R11: the printed sheet's frame and styles move to the shell, shared by the Invoice, Receipt and Quotation
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 2 Dec 2026, the U9 plan, "Approved. All recommended."). A refactor before U9: nothing a user sees changes.
+- **Before.** The Invoice, Receipt and Quotation pages show their printed sheet with `SheetFrame` from `invoices/InvoiceDocument.tsx` and the sheet styles of `invoices/invoiceDocument.css`. U9 removes the app's own Invoice page, so these shared parts could not stay inside it.
+- **Rule.** The sheet frame and styles shared by the printed documents live in the shell: `shell/SheetFrame.tsx` and `shell/paperSheet.css`.
+- **Built.** `SheetFrame` moved word for word to `shell/SheetFrame.tsx`; `invoices/invoiceDocument.css` moved unchanged to `shell/paperSheet.css` (`git mv`; only its first comment says where it came from). `InvoiceDocument.tsx`, `InvoiceDetail.tsx`, `ReceiptDocument.tsx`, `ReceiptPage.tsx`, `QuotationDocument.tsx` and `QuotationDetail.tsx` import them from there; comments that named the old file name the new one. No backend, API or test change.
+- **Check.** The built stylesheet is byte for byte the same as before (the same file name and hash); the same 2,584 frontend tests; the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-297 (R1), DL-300 (D3).
 - **Decision date:** 2026-12-02.
