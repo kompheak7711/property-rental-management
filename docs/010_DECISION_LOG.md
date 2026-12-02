@@ -4246,3 +4246,13 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **No code, test or screen change.**
 - **Links:** DL-180, DL-270, DL-271, DL-295, DL-298, DL-299, DL-300, DL-302, DL-303.
 - **Decision date:** 2026-12-03.
+
+## DL-305 — U1: each page names itself in the browser tab
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U1; "merge #133 and start U1", 3 Dec 2026). The title's form is Claude's, following DL-074's app name.
+- **Before.** Every page had the same browser tab title, "Property Rental Management", the name the app had before DL-074. A person with many tabs open, or a screen reader user, could not tell the pages apart from the tab (WCAG 2.4.2 Page Titled, level A).
+- **Rule.** The tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management", "វិក្កយបត្រ · CHETANA Residence Management". The page name is the one the menu and the page heading use. The sign-in screens show "CHETANA Residence Management", which is also the page's own title and description in `index.html`.
+- **Built.** `frontend/src/shell/pageTitle.ts` (`APP_TITLE`, `usePageTitle`), used by `AppShell.tsx`; `frontend/index.html`. `docs/006` UI-007.
+- **Tests:** TEST-FE-2561 in `frontend/src/shell/pageTitle.test.tsx`.
+- **Links:** DL-074, DL-304.
+- **Decision date:** 2026-12-03.
