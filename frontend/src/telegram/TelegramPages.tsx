@@ -624,7 +624,7 @@ export function LinkedTenantsPage({
                       {operate && (
                         <td>
                           <button
-                            className="ui-btn"
+                            className="ui-btn danger"
                             onClick={() => {
                               setDone(null);
                               setStale(false);

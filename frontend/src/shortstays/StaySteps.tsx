@@ -1253,7 +1253,7 @@ export function CancelCard({
       </div>
       <div className="ui-actions">
         <button
-          className="ui-btn"
+          className="ui-btn danger"
           disabled={busy}
           onClick={() => {
             send(false);
