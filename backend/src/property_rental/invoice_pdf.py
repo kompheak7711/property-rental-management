@@ -342,13 +342,17 @@ def _office_words() -> str:
 
 def building_lines(building: Mapping[str, Any] | None) -> str:
     """DL-250 step 5: under the business name, the name and address of the Unit's building (only
-    sent when the business has two or more buildings)."""
+    sent when the business has two or more buildings), with its Khmer name between them, as the
+    app's printed Invoice showed it (U9, DL-303)."""
     if not building:
         return ""
     name = _text(building.get("name"))
+    name_km = _text(building.get("name_km"))
     address = _text(building.get("address"))
-    return "".join(
-        f'<span class="bld">{html.escape(part)}</span>' for part in (name, address) if part
+    return (
+        (f'<span class="bld">{html.escape(name)}</span>' if name else "")
+        + (f'<span class="bld kh" lang="km">{html.escape(name_km)}</span>' if name_km else "")
+        + (f'<span class="bld">{html.escape(address)}</span>' if address else "")
     )
 
 

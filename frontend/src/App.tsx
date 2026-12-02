@@ -1622,7 +1622,6 @@ export function App({
             capabilities={capabilities}
             customerApi={customerApi ?? defaultCustomerApi}
             invoiceApi={invoiceApi}
-            invoiceQrApi={invoiceQrApi}
             language={language}
             lateApi={paymentsApi}
             leaseApi={leaseApi}

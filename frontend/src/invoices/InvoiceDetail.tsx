@@ -6,8 +6,6 @@
 // a Draft made with Create Invoice again (DL-103). D6 (DL-239): Delete Draft takes a Draft made by
 // a person out of the list; one that another record uses is made Void instead.
 
-import type { InvoiceQrApi } from "../invoiceQrClient";
-import { useBuildingChoice } from "../shell/buildingChoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "../shell/backNav";
 
@@ -27,7 +25,10 @@ import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
 import { SheetFrame } from "../shell/SheetFrame";
-import { InvoiceDocument, useInvoiceQr } from "./InvoiceDocument";
+import {
+  type InvoiceDocumentApi,
+  invoiceDocumentApi as defaultInvoiceDocumentApi,
+} from "./invoiceDocumentClient";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -48,14 +49,42 @@ function textOf(value: JsonValue | undefined): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** Prints only the Invoice sheet (shell/paperSheet.css), then the page is as before. */
-function printSheet() {
-  document.body.classList.add("ui-printing");
-  const done = () => {
-    document.body.classList.remove("ui-printing");
-  };
-  window.addEventListener("afterprint", done, { once: true });
-  window.print();
+type InvoicePageView =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; html: string };
+
+/**
+ * U9 (DL-303): the Invoice page from the server, the same page the Tenant bot sends. It is read
+ * again when the Invoice changes (a new version) and on Reload.
+ */
+function useInvoicePage(
+  api: InvoiceDocumentApi,
+  invoiceId: string,
+  version: number | null,
+): { page: InvoicePageView; reload: () => void } {
+  const [page, setPage] = useState<InvoicePageView>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (version === null) return undefined;
+    let current = true;
+    setPage({ kind: "loading" });
+    api.page(invoiceId).then(
+      (html) => {
+        if (current) setPage({ kind: "ready", html });
+      },
+      () => {
+        if (current) setPage({ kind: "failed" });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, invoiceId, version, attempt]);
+  const reload = useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+  return { page, reload };
 }
 
 /** The bar from the issue date to the later of the Due Date and today, with a dot for each. */
@@ -241,7 +270,7 @@ export function InvoiceDetail({
   onChanged,
   lateApi,
   payerCard,
-  invoiceQrApi,
+  invoiceDocumentApi = defaultInvoiceDocumentApi,
 }: {
   language: Language;
   api: Pick<
@@ -252,8 +281,8 @@ export function InvoiceDetail({
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
   /** The reads of the shared Customer card (design v81); none shows the short card. */
   payerCard?: PayerCardReads;
-  /** U0: the Invoice QR code from Settings; without it the sheet has no QR. */
-  invoiceQrApi?: Pick<InvoiceQrApi, "load">;
+  /** U9 (DL-303): the Invoice page from the server; the real server when not given. */
+  invoiceDocumentApi?: InvoiceDocumentApi;
   /** Something was saved; the list reads again. */
   onChanged: () => void;
   invoiceId: string;
@@ -264,9 +293,12 @@ export function InvoiceDetail({
   today: string;
   capabilities: ReadonlySet<string> | null;
 }) {
-  const { buildingOfUnitNumber } = useBuildingChoice();
-  const { view: qr, reload: reloadQr } = useInvoiceQr(invoiceQrApi, propertyId);
   const [invoice, setInvoice] = useState<InvoiceResource | null>(null);
+  const { page, reload: reloadPage } = useInvoicePage(
+    invoiceDocumentApi,
+    invoiceId,
+    invoice?.version ?? null,
+  );
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
     "issue" | "adjust" | "void" | "delete" | null
@@ -362,12 +394,10 @@ export function InvoiceDetail({
   const mayVoid = changeable && may("invoices.void");
   // Owner 23/11/2026: the phone's "More" menu only when Print, Adjust and Void are all there.
   const moreMenu = mayAdjust && mayVoid;
-  // U0 (owner 30/11/2026): an Invoice to pay prints with the Settings QR code (or, with none
-  // saved, "Please pay at the office"); Print Invoice waits while the QR loads or cannot be read,
-  // so the paper never differs from the Tenant bot's PDF.
-  const qrNeeded = changeable && cents(invoice.outstanding_balance) > 0;
-  const printWaits =
-    qrNeeded && (qr.kind === "loading" || qr.kind === "failed");
+  // U9 (DL-303): Print Invoice opens the PDF of the server's page, the one the Tenant bot sends.
+  const printPdf = () => {
+    window.open(invoiceDocumentApi.pdfUrl(invoice.id), "_blank", "noopener");
+  };
   const openAdjust = () => {
     setNotice(null);
     setDialog("adjust");
@@ -525,8 +555,7 @@ export function InvoiceDetail({
                 sit in one "More" menu when all three are there. Above 640 px all show. */}
             <button
               className={moreMenu ? "ui-btn ui-nophone" : "ui-btn"}
-              disabled={printWaits}
-              onClick={printSheet}
+              onClick={printPdf}
               type="button"
             >
               <Icon name="print" />
@@ -562,12 +591,7 @@ export function InvoiceDetail({
                   label={ivt(language, "act_more")}
                   name={ivt(language, "act_more")}
                 >
-                  <button
-                    className="ui-btn"
-                    disabled={printWaits}
-                    onClick={printSheet}
-                    type="button"
-                  >
+                  <button className="ui-btn" onClick={printPdf} type="button">
                     <Icon name="print" />
                     {ivt(language, "act_print")}
                   </button>
@@ -784,33 +808,39 @@ export function InvoiceDetail({
           <p>{ivt(language, "draft_banner")}</p>
         </div>
       )}
-      {qrNeeded && qr.kind === "loading" && (
+      {page.kind === "loading" && (
         <div className="ui-notice" role="status">
           <Icon name="info" />
-          <p>{ivt(language, "qr_loading")}</p>
+          <p>{ivt(language, "doc_loading")}</p>
         </div>
       )}
-      {qrNeeded && qr.kind === "failed" && (
+      {page.kind === "failed" && (
         <div className="ui-notice err" role="alert">
           <Icon name="alert" />
-          <p>{ivt(language, "qr_failed")}</p>
-          <button className="ui-btn" onClick={reloadQr} type="button">
-            {ivt(language, "qr_reload")}
+          <p>{ivt(language, "doc_failed")}</p>
+          <button className="ui-btn" onClick={reloadPage} type="button">
+            {ivt(language, "doc_reload")}
           </button>
         </div>
       )}
       <DetailLayout
         main={
-          <SheetFrame>
-            <InvoiceDocument
-              invoice={invoice}
-              name={name}
-              phone={data?.phones.get(invoice.customer_id) ?? null}
-              building={buildingOfUnitNumber(unit)}
-              qr={qr}
-              unit={unit}
-            />
-          </SheetFrame>
+          page.kind === "ready" ? (
+            <SheetFrame>
+              {/* The server's page, the one the Tenant bot sends. Without allow-scripts no
+                  script runs in the frame; allow-same-origin lets it load its fonts and logo. */}
+              <iframe
+                className="ui-docframe"
+                sandbox="allow-same-origin"
+                srcDoc={page.html}
+                title={
+                  invoice.status === "DRAFT"
+                    ? ivt(language, "doc_title")
+                    : `${ivt(language, "doc_title")} ${invoice.invoice_number}`
+                }
+              />
+            </SheetFrame>
+          ) : null
         }
         side={
           <>

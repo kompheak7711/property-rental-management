@@ -2,8 +2,6 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Building } from "../buildingClient";
-import type { InvoiceResource } from "../invoiceClient";
-import { InvoiceDocument } from "../invoices/InvoiceDocument";
 import type { ReceiptView } from "../payments/paymentsClient";
 import { ReceiptDocument } from "../payments/ReceiptDocument";
 import { bookingRefusal } from "../shortstays/NewBooking";
@@ -37,34 +35,6 @@ function building(id: string, name: string, order: number): Building {
 
 const TWO = building("building-2", "Building Two", 1);
 
-const money = (cents: number) => ({
-  amount: (cents / 100).toFixed(2),
-  currency: "USD",
-  minor_units: cents,
-});
-
-const INVOICE = {
-  id: "inv-1",
-  property_id: "property-1",
-  customer_id: "cust-1",
-  lease_id: "lease-1",
-  invoice_number: "INV260001",
-  category: "RENT",
-  status: "UNPAID",
-  invoice_date: "2026-11-01",
-  due_date: "2026-11-05",
-  billing_period: null,
-  version: 1,
-  original_total: money(30000),
-  adjusted_total: money(30000),
-  active_application_total: money(0),
-  outstanding_balance: money(30000),
-  lines: [],
-  adjustments: [],
-  void_event: null,
-  evidence: { issued_at: "2026-11-01T00:00:00Z" },
-} as unknown as InvoiceResource;
-
 const RECEIPT: ReceiptView = {
   paymentId: "p-1",
   receiptId: "r-1",
@@ -92,33 +62,6 @@ function bizText(): string {
 }
 
 describe("Building on the papers (DL-250 step 5)", () => {
-  it("TEST-FE-2321 the Invoice names the Unit's building, its Khmer name and address under the business name; with one building only the business name shows", () => {
-    render(
-      <InvoiceDocument
-        invoice={INVOICE}
-        name="Sok Dara"
-        phone={null}
-        qr={{ kind: "none" }}
-        unit="B101"
-      />,
-    );
-    expect(bizText()).toBe("CHETANA Residence");
-    cleanup();
-    render(
-      <InvoiceDocument
-        building={TWO}
-        invoice={INVOICE}
-        name="Sok Dara"
-        phone={null}
-        qr={{ kind: "none" }}
-        unit="B101"
-      />,
-    );
-    expect(bizText()).toBe(
-      "CHETANA ResidenceBuilding Twoអគារ ២Street 2, Phnom Penh",
-    );
-  });
-
   it("TEST-FE-2322 the Receipt names the Unit's building under the business name; with one building only the business name shows", () => {
     render(
       <ReceiptDocument

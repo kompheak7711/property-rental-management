@@ -4215,3 +4215,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `backend/tests/test_invoice_document.py`, `backend/tests/test_invoice_document_api.py`, `backend/tests/test_invoice_document_migration.py`, and `test_the_pdf_takes_the_screens_source_and_records_its_qr` in `backend/tests/test_invoice_qr_general.py`.
 - **Links:** DL-180, DL-221, DL-270, DL-271, DL-295, DL-296, DL-300, DL-301.
 - **Decision date:** 2026-12-02.
+
+## DL-303 — U9, step 2: the Invoices screen shows the server's Invoice page and prints its PDF
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, plan item U9; the U9 plan of four PRs, "Approved. All recommended.", 2 Dec 2026: Print Invoice opens the PDF in a new tab). Technical shape by Claude.
+- **Before.** The Invoices screen drew its own copy of the Invoice (`InvoiceDocument.tsx`), loaded the Invoice QR itself, and printed with the browser; Print Invoice waited while the QR loaded. DL-302 made the server's page the one for both, but the screen still showed its own copy.
+- **Rule.**
+  - The Invoice page on the screen is the server's page (`GET /api/v1/invoices/{id}/document`), in a frame where no script runs (`sandbox="allow-same-origin"`, without `allow-scripts`), scaled to its column. It is read again when the Invoice changes and on Reload.
+  - Print Invoice opens the server's PDF of the same page (`.../document.pdf`) in a new tab. It does not wait for the QR code: the server puts it on the page.
+  - While the page loads, "Loading the Invoice…"; when it cannot load, "The Invoice could not load." with Reload. The Khmer is Claude's and needs the owner's native check.
+  - The app has no Invoice page of its own: a test fails if an app source file holds the Invoice pay words again.
+  - The building lines on the server's page now include the building's Khmer name, as the app's own sheet did (the Tenant bot's PDF left it out).
+- **Built.** `invoices/invoiceDocumentClient.ts`; `invoices/InvoiceDetail.tsx` (the frame, the states, Print Invoice); `InvoicesPage.tsx` and `App.tsx` (the client instead of the Invoice QR read); `invoices/text.ts` (`doc_title`, `doc_loading`, `doc_failed`, `doc_reload` instead of the three QR texts); `shell/paperSheet.css` (the frame at A4 size). Removed: `invoices/InvoiceDocument.tsx` (the app's Invoice and `useInvoiceQr`). Backend: `invoice_pdf.building_lines` adds the Khmer name. Screen checks: the recorded answers gain the server's page for the one Invoice the check opens, made by `invoice_html` from that Invoice's recorded data, and the replay serves the page's fonts and logo from `invoice_pdf_assets`.
+- **Tests.** Rewritten: TEST-FE-898, TEST-FE-899, TEST-FE-903, TEST-FE-1066, TEST-FE-2257. New: TEST-FE-2559, TEST-FE-2560, and in `backend/tests/test_invoice_document.py` the building's Khmer name, the late-payment note only on a monthly Rent Invoice, a typed item's quantity and price, and the guard. Removed with the app's sheet, now checked by the server's tests: TEST-FE-1023 (Initial Rent note), TEST-FE-2321 (building lines), TEST-FE-2400 (the cut-out QR), TEST-FE-2547 to TEST-FE-2550 (the QR on the app's sheet and Print waiting for it).
+- **Links:** DL-180, DL-250, DL-270, DL-271, DL-295, DL-300, DL-301, DL-302.
+- **Decision date:** 2026-12-02.
