@@ -4266,3 +4266,13 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2562 in `frontend/src/shell/destructiveButtons.test.tsx` reads each of these ten buttons and fails if one is not red.
 - **Links:** DL-277, DL-304, DL-305.
 - **Decision date:** 2026-12-03.
+
+## DL-307 — R2: the recovery charge's placeholder line id says it must match migration 123
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R2; "Start with R2", 3 Dec 2026). A comment only: nothing a user sees or the database holds changes.
+- **Before.** Two places compute the placeholder line id of a recovery charge in a Deposit receipt correction (V1-056 sub-slice 10e-2b-2, DL-069): the service helper `deposit_receipt_recovery_line_id` and the database function `app.settlement_deposit_receipt_recovery_lines` of migration `20261127_123`. Both use `md5('deposit-receipt-recovery:' || draft || ':' || refund_id)::uuid`. A client names the line in its DL-032 plan steps with the helper's id; the draft holds the database's. Nothing in the helper said that the two must stay the same.
+- **Rule.** The helper's docstring says that its formula must match migration 123's, that a difference makes a plan step name a line id the draft does not have, and that the database side changes only with a new migration, together with the helper.
+- **Built.** The docstring of `deposit_receipt_recovery_line_id` in `backend/src/property_rental/settlement_correction.py`. No code, schema, API or test change.
+- **Tests:** unchanged. `test_a_recovery_charge_placeholder_line_id_is_fixed_by_the_draft_and_the_refund` in `backend/tests/test_settlement_correction.py` pins the helper's value for one draft and Refund; the PostgreSQL tests in `backend/tests/test_settlement_deposit_receipt_recovery_line_migration.py` use the helper's id against drafts the database records.
+- **Links:** DL-069 (V1-056 sub-slice 10e-2b-2), DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-12-03.
