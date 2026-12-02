@@ -475,6 +475,8 @@ Amended by DL-270 (owner, 23 Nov 2026): the ABA KHQR code on the printed Invoice
 
 Amended by DL-295 (owner, 30 Nov 2026): the printed Invoice and the Tenant bot's Invoice PDF use only the Invoice QR saved in Settings, with the same box and words. With no QR saved, both have no QR and say "Please pay at the office." / "សូមបង់ប្រាក់នៅការិយាល័យ។". No picture comes with the app any more and no PayWay QR is made for an Invoice. While the QR loads, or when it cannot be read, the sheet shows no picture and Print Invoice waits; a failed read shows "QR code could not load. Reload before printing." with a Reload button.
 
+Amended by DL-303 (owner, 29 Nov and 2 Dec 2026; U9 step 2): the Invoice page beside the status card is the server's Invoice page (DL-302), the same page the Tenant bot sends as a PDF, shown in a frame where no script runs and scaled to its column. While it loads, a note says "Loading the Invoice…"; when it cannot load, an alert says "The Invoice could not load." with Reload. Print Invoice opens the PDF of the same page in a new tab, to print from there (it no longer waits for the QR code). The app has no Invoice page of its own any more.
+
 ## UI-049 — Draft Invoice
 
 Draft entry exposes only fields/categories authorized by API/product requirements.

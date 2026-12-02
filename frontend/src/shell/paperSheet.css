@@ -350,3 +350,12 @@
     border-radius: 0;
   }
 }
+
+/* U9 (DL-303): the server's Invoice page in its frame, at A4 size; SheetFrame scales it. */
+.ui-sheet .ui-docframe {
+  display: block;
+  width: 210mm;
+  height: 297mm;
+  border: 0;
+  background: #fff;
+}

@@ -54628,12 +54628,13 @@
       "test_id": "TEST-FE-898",
       "upstream_ids": [
         "DL-074",
-        "UI-057"
+        "UI-057",
+        "DL-303"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R5a Invoices: An overdue Invoice page names the day it became overdue (the day after the Due Date, no grace period), counts the days past the Due Date on the status card with its bar, lists what is billed, links the Customer and Lease, and opens the list for one Customer."
+      "notes": "V1-058 R5a Invoices: An overdue Invoice page names the day it became overdue (the day after the Due Date, no grace period), counts the days past the Due Date on the status card with its bar, lists what is billed, links the Customer and Lease, and opens the list for one Customer. U9 (DL-303): the Invoice page beside it is the server's page, shown in a frame where no script runs."
     },
     {
       "test_id": "TEST-FE-899",
@@ -54683,12 +54684,13 @@
       "test_id": "TEST-FE-903",
       "upstream_ids": [
         "DL-074",
-        "UI-057"
+        "UI-057",
+        "DL-303"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R5b-1 printed Invoice: Print Invoice prints only the sheet; a Utility line shows its use and rate; a Draft or void sheet is stamped; a paid, Draft or void sheet has no QR code. TEST-FE-898/899 now check the printed Invoice on the Invoice page."
+      "notes": "U9 (DL-303): Print Invoice opens the PDF of the server's Invoice page in a new tab; a Draft and a Void Invoice show the server's page too (the server's tests check the stamps, the Utility readings and the pay box)."
     },
     {
       "test_id": "TEST-FE-904",
@@ -57849,18 +57851,6 @@
       "notes": "V1-060 B6 (DL-101): the signing preview shows the Reservation's Security Deposit (money received) only to a person with deposits.read or reservations.read; the draft's own amount stays visible with leases.read."
     },
     {
-      "test_id": "TEST-FE-1023",
-      "upstream_ids": [
-        "BR-RENT-009",
-        "BR-RENT-029",
-        "DL-080"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
-      "status": "implemented",
-      "notes": "V1-060 B6: the printed Initial Rent Invoice has no late-payment note, paid or still owed (it never gets a late-payment charge); its QR code still shows while money is owed; a monthly Rent Invoice keeps the note."
-    },
-    {
       "test_id": "test_the_invoice_resource_marks_the_initial_rent_line_for_the_printed_invoice",
       "upstream_ids": [
         "BR-RENT-009",
@@ -58619,7 +58609,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-060 B6: the printed Invoice writes the quantity and unit price under each typed item (2 \u00d7 $15.00); Edit items shows only on a Draft made with Create Invoice to someone with invoices.create, and another Invoice opened for editing says it is changed with Adjust or Void."
+      "notes": "V1-060 B6: Edit items shows only on a Draft made with Create Invoice to someone with invoices.create, and another Invoice opened for editing is refused. U9 (DL-303): the item's quantity and unit price (2 \u00d7 $15.00) are on the server's page (test_a_typed_item_shows_its_quantity_and_unit_price)."
     },
     {
       "test_id": "TEST-FE-1067",
@@ -71233,7 +71223,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "A Late-payment Invoice shows the type Late-payment, a link to the Invoice that was late and the Khmer line name on the printed Invoice; Adjust offers only to lower it; another Invoice shows no such link."
+      "notes": "A Late-payment Invoice shows the type Late-payment and a link to the Invoice that was late; Adjust offers only to lower it; another Invoice shows no such link. U9 (DL-303): the Khmer line name is on the server's page (test_a_late_payment_invoice_names_its_line_in_khmer)."
     },
     {
       "test_id": "TEST-FE-2258",
@@ -72634,16 +72624,6 @@
       "test_path": "backend/tests/test_aba_invoice_qr.py",
       "status": "implemented",
       "notes": "DL-250 buildings step 5: the Invoice PDF names the Unit's building and address, escaped, only when given."
-    },
-    {
-      "test_id": "TEST-FE-2321",
-      "upstream_ids": [
-        "DL-250"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/shell/buildingPapers.test.tsx",
-      "status": "implemented",
-      "notes": "DL-250 buildings step 5: the Invoice names the Unit's building under the business name only with two or more buildings."
     },
     {
       "test_id": "TEST-FE-2322",
@@ -74348,18 +74328,6 @@
       "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
       "status": "implemented",
       "notes": "The client sends the file itself with its type and the CSRF token, and reads the server's refusal code."
-    },
-    {
-      "test_id": "TEST-FE-2400",
-      "upstream_ids": [
-        "DL-270",
-        "DL-271",
-        "DL-295"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
-      "status": "implemented",
-      "notes": "The printed Invoice takes only the QR cut out of the uploaded sticker; with none saved, or while it cannot be read, it has no QR picture (DL-295 replaced the picture that came with the app)."
     },
     {
       "test_id": "test_a_file_with_no_qr_code_in_it_is_refused",
@@ -79946,52 +79914,6 @@
       "notes": "U0: with no Invoice QR saved the PDF page has no picture and no QR words in its pay box, only the words to pay at the office."
     },
     {
-      "test_id": "TEST-FE-2547",
-      "upstream_ids": [
-        "DL-295",
-        "DL-270",
-        "DL-271",
-        "UI-048"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
-      "status": "implemented",
-      "notes": "U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used."
-    },
-    {
-      "test_id": "TEST-FE-2548",
-      "upstream_ids": [
-        "DL-295",
-        "UI-048"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
-      "status": "implemented",
-      "notes": "U0: with no QR code saved the printed Invoice has no QR code and says to pay at the office, in the same words as the PDF, and it prints."
-    },
-    {
-      "test_id": "TEST-FE-2549",
-      "upstream_ids": [
-        "DL-295",
-        "UI-012"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
-      "status": "implemented",
-      "notes": "U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture."
-    },
-    {
-      "test_id": "TEST-FE-2550",
-      "upstream_ids": [
-        "DL-295",
-        "UI-014"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
-      "status": "implemented",
-      "notes": "U0: when the QR code cannot load, the sheet shows no QR picture, an alert asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again."
-    },
-    {
       "test_id": "test_the_openapi_document_matches_its_snapshot",
       "upstream_ids": [
         "DL-296"
@@ -80499,6 +80421,72 @@
       "test_path": "backend/tests/test_invoice_qr_general.py",
       "status": "implemented",
       "notes": "The Tenant bot's Invoice PDF takes its Customer, Unit and building from the screen's source and records the QR of each PDF made; a paid Invoice records none."
+    },
+    {
+      "test_id": "TEST-FE-2559",
+      "upstream_ids": [
+        "DL-303",
+        "UI-012"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U9: while the Invoice page loads from the server a note says so; Print Invoice does not wait for it."
+    },
+    {
+      "test_id": "TEST-FE-2560",
+      "upstream_ids": [
+        "DL-303",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "U9: when the Invoice page cannot load an alert says so, and Reload reads it again and shows it."
+    },
+    {
+      "test_id": "test_the_units_building_shows_its_khmer_name_between_its_name_and_address",
+      "upstream_ids": [
+        "DL-303",
+        "DL-250"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "The Invoice page names the Unit's building, its Khmer name and its address (the Tenant bot's PDF left the Khmer name out; replaces TEST-FE-2321)."
+    },
+    {
+      "test_id": "test_only_a_monthly_rent_invoice_has_the_late_payment_note",
+      "upstream_ids": [
+        "DL-303",
+        "BR-RENT-009",
+        "BR-RENT-029"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "The Initial Rent Invoice has no late-payment note, paid or not; a monthly Rent Invoice keeps it (replaces TEST-FE-1023)."
+    },
+    {
+      "test_id": "test_a_typed_item_shows_its_quantity_and_unit_price",
+      "upstream_ids": [
+        "DL-303",
+        "DL-103"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "Each item of an Invoice made with Create Invoice shows its quantity and unit price (2 \u00d7 $15.00)."
+    },
+    {
+      "test_id": "test_the_app_has_no_invoice_page_of_its_own",
+      "upstream_ids": [
+        "DL-303"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "No app source file holds the Invoice page's pay words: the server's page is the only Invoice page."
     }
   ]
 }

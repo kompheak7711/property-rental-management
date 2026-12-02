@@ -17,9 +17,9 @@ import {
   type InvoiceResource,
   type InvoiceStatus,
 } from "../invoiceClient";
-import type { InvoiceQr, InvoiceQrApi } from "../invoiceQrClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
 import { editableItems } from "./CreateInvoice";
+import type { InvoiceDocumentApi } from "./invoiceDocumentClient";
 import { InvoicesPage } from "./InvoicesPage";
 import { periodMonth } from "./invoicesData";
 
@@ -278,34 +278,27 @@ function customerApi(): Pick<CustomerApi, "list"> {
   };
 }
 
-/** The Invoice QR saved in Settings (DL-270). */
-const SAVED_QR: InvoiceQr = {
-  id: "qr-7",
-  source_type: "image/png",
-  bytes: 2048,
-  saved_at: "2026-11-25T03:00:00Z",
-  saved_by_name: "Owner",
-};
-
-function savedQr(): Pick<InvoiceQrApi, "load"> {
-  return { load: vi.fn(() => Promise.resolve(SAVED_QR)) };
-}
-
 /**
- * U0 (owner 30/11/2026): the words around the QR code are the same on the printed Invoice and on
- * the Invoice PDF the Tenant bot sends. The backend test test_invoice_qr_general.py checks the
- * PDF page against these same words; change both together.
+ * U9 (DL-303): the Invoice page comes from the server, the same page the Tenant bot sends; the
+ * screen shows it in a frame. The server's tests check what is on the page.
  */
-function qrWords(amount: string, number: string) {
+function documentApi(
+  page: (invoiceId: string) => Promise<string> = (invoiceId) =>
+    Promise.resolve(
+      `<!doctype html><title>${invoiceId}</title><p>The page of ${invoiceId}</p>`,
+    ),
+): InvoiceDocumentApi & { page: ReturnType<typeof vi.fn> } {
   return {
-    kh: `សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ ${amount} និងសរសេរលេខ ${number} នៅក្នុងកំណត់សម្គាល់។`,
-    en: `Pay via QR Code on invoice. Enter ${amount} and write ${number} in the payment note.`,
+    page: vi.fn(page),
+    pdfUrl: (invoiceId) => `/api/v1/invoices/${invoiceId}/document.pdf`,
   };
 }
-const OFFICE_WORDS = {
-  kh: "សូមបង់ប្រាក់នៅការិយាល័យ។",
-  en: "Please pay at the office.",
-};
+
+async function sheetFrame(): Promise<HTMLIFrameElement> {
+  const frame = await screen.findByTitle(/^Invoice/);
+  if (!(frame instanceof HTMLIFrameElement)) throw new Error("No Invoice page");
+  return frame;
+}
 
 function show(
   options: {
@@ -313,7 +306,7 @@ function show(
     leases?: Pick<LeaseApi, "list">;
     customers?: Pick<CustomerApi, "list">;
     capabilities?: ReadonlySet<string> | null;
-    qr?: Pick<InvoiceQrApi, "load">;
+    document?: InvoiceDocumentApi;
   } = {},
 ) {
   const api = options.invoices ?? invoiceApi();
@@ -323,7 +316,7 @@ function show(
       capabilities={options.capabilities ?? null}
       customerApi={options.customers ?? customerApi()}
       invoiceApi={api}
-      invoiceQrApi={options.qr ?? savedQr()}
+      invoiceDocumentApi={options.document ?? documentApi()}
       language="en"
       leaseApi={options.leases ?? leaseApi()}
       propertyId="property-1"
@@ -331,15 +324,6 @@ function show(
     />,
   );
   return api;
-}
-
-/** The words of the pay box on the printed Invoice: the Khmer line and the English line. */
-function payWords(sheet: HTMLElement) {
-  const words = sheet.querySelector(".pay p");
-  if (!(words instanceof HTMLElement)) throw new Error("No pay words");
-  const kh = words.querySelector(".kh")?.textContent ?? "";
-  const all = words.textContent;
-  return { kh, en: all.slice(kh.length) };
 }
 
 async function printButton(): Promise<HTMLButtonElement> {
@@ -450,23 +434,11 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(within(status).getByText("Today (day +20)")).toBeTruthy();
     expect(within(status).getByText("Overdue now")).toBeTruthy();
     expect(within(status).getByText("$0.00 (0%)")).toBeTruthy();
-    // The printed Invoice shows at once, Khmer above English, with the QR code while owed.
-    const sheet = document.querySelector("article.doc");
-    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
-    expect(within(sheet).getByText("Rent, October")).toBeTruthy();
-    expect(within(sheet).getByText("ថ្លៃឈ្នួល")).toBeTruthy();
-    expect(within(sheet).getByText("01/10/2026 - 31/10/2026")).toBeTruthy();
-    expect(within(sheet).getByText("Phone 012 345 678")).toBeTruthy();
-    expect(within(sheet).getByText("Unit U101")).toBeTruthy();
-    expect(sheet.querySelector(".due .n")?.textContent).toBe("$450.00");
-    expect(
-      within(sheet).getByRole("img", {
-        name: "ABA KHQR code",
-      }),
-    ).toBeTruthy();
-    expect(
-      within(sheet).getByText(/a late-payment charge of 10%/),
-    ).toBeTruthy();
+    // U9 (DL-303): the Invoice page is the server's, in a frame where no script runs.
+    const frame = await sheetFrame();
+    expect(frame.getAttribute("title")).toBe("Invoice INV260001");
+    expect(frame.getAttribute("srcdoc")).toContain("The page of inv-r1");
+    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
     expect(screen.getByText("Became overdue with $450.00 unpaid")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Open Customer" }).getAttribute("href"),
@@ -514,8 +486,8 @@ describe("Invoices page (V1-058 R5)", () => {
       .closest("section");
     if (card === null) throw new Error("No status card");
     expect(within(card).getByText("Balance due")).toBeTruthy();
-    // The printed Invoice takes off what is paid.
-    expect(screen.getByText("− $200.00")).toBeTruthy();
+    // U9 (DL-303): the Invoice page (with what is paid taken off) is the server's.
+    expect((await sheetFrame()).getAttribute("srcdoc")).toContain("inv-");
     cleanup();
 
     window.location.hash = "#/invoices/inv:inv-d1";
@@ -655,185 +627,55 @@ describe("Invoices page (V1-058 R5)", () => {
     ).toBeTruthy();
   });
 
-  it("TEST-FE-903 Print Invoice prints only the sheet; a Utility line shows its use and rate; a Draft or void sheet is stamped and a paid, Draft or void one has no QR code", async () => {
-    const list = invoices();
-    const utility = list[2];
-    if (utility === undefined) throw new Error("No Utility Invoice");
-    const line = utility.lines[0];
-    if (line === undefined) throw new Error("No line");
-    line.calculation_evidence = {
-      utility_type: "ELECTRICITY",
-      consumption_quantity: "1240",
-      rate_usd_per_unit: "0.25",
-    };
-    const print = vi.spyOn(window, "print").mockImplementation(() => {
-      expect(document.body.classList.contains("ui-printing")).toBe(true);
-    });
+  it("TEST-FE-903 Print Invoice opens the PDF of the server's page in a new tab; a Draft and a Void Invoice show the server's page too (U9, DL-303)", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
     window.location.hash = "#/invoices/inv:inv-r1";
-    show({ invoices: invoiceApi(list) });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Print Invoice" }),
+    show();
+    await sheetFrame();
+    fireEvent.click(await printButton());
+    expect(open).toHaveBeenCalledWith(
+      "/api/v1/invoices/inv-r1/document.pdf",
+      "_blank",
+      "noopener",
     );
-    expect(print).toHaveBeenCalledTimes(1);
-    window.dispatchEvent(new Event("afterprint"));
-    expect(document.body.classList.contains("ui-printing")).toBe(false);
-    print.mockRestore();
+    open.mockRestore();
     cleanup();
-
-    const sheetOf = async (id: string) => {
+    for (const id of ["inv-d1", "inv-v1"]) {
       window.location.hash = `#/invoices/inv:${id}`;
-      show({ invoices: invoiceApi(list) });
-      await screen.findByRole("button", { name: "Print Invoice" });
-      const sheet = document.querySelector("article.doc");
-      if (!(sheet instanceof HTMLElement)) throw new Error("No sheet");
-      return sheet;
-    };
-    let sheet = await sheetOf("inv-u1");
-    expect(within(sheet).getByText("ថ្លៃភ្លើង")).toBeTruthy();
-    expect(within(sheet).getByText("1,240 kWh × $0.25")).toBeTruthy();
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
-    expect(within(sheet).queryByText(/late-payment charge/)).toBeNull();
-    cleanup();
-
-    sheet = await sheetOf("inv-d1");
-    expect(within(sheet).getByText("DRAFT · សេចក្តីព្រាង")).toBeTruthy();
-    expect(within(sheet).queryByText("INV260004")).toBeNull();
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
-    cleanup();
-
-    sheet = await sheetOf("inv-v1");
-    expect(within(sheet).getByText("VOID · មោឃៈ")).toBeTruthy();
-    expect(sheet.querySelector(".due .n")?.textContent).toBe("$0.00");
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
+      const pages = documentApi();
+      show({ document: pages });
+      expect((await sheetFrame()).getAttribute("srcdoc")).toContain(
+        `The page of ${id}`,
+      );
+      expect(pages.page).toHaveBeenCalledWith(id);
+      cleanup();
+    }
   });
 
-  it("TEST-FE-1023 The printed Initial Rent Invoice has no late-payment note, paid or not; a monthly Rent Invoice keeps it", async () => {
-    const billed = (
-      number: string,
-      kind: string,
-      fields: Parameters<typeof invoice>[2],
-    ) => {
-      const made = invoice(`inv-${kind.toLowerCase()}`, number, fields);
-      const line = made.lines[0];
-      if (line === undefined) throw new Error("No line");
-      line.calculation_evidence = { billing_kind: kind };
-      return made;
-    };
-    const list = [
-      billed("INV260006", "INITIAL", {
-        customer: "cust-sok",
-        lease: "lease-101",
-        status: "PAID",
-        total: 30500,
-        paid: 30500,
-      }),
-      billed("INV260007", "RECURRING", {
-        customer: "cust-sok",
-        lease: "lease-101",
-        total: 30500,
-      }),
-    ];
-    const sheetOf = async (id: string) => {
-      window.location.hash = `#/invoices/inv:${id}`;
-      show({ invoices: invoiceApi(list) });
-      await screen.findByRole("button", { name: "Print Invoice" });
-      const sheet = document.querySelector("article.doc");
-      if (!(sheet instanceof HTMLElement)) throw new Error("No sheet");
-      return sheet;
-    };
-    let sheet = await sheetOf("inv-initial");
-    expect(sheet.querySelector(".due .n")?.textContent).toBe("$0.00");
-    expect(within(sheet).queryByText(/late-payment charge/)).toBeNull();
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
-    cleanup();
-
-    // Still owed (an older Initial Rent Invoice): the QR code shows, the note does not.
-    const initial = list[0];
-    if (initial === undefined) throw new Error("No Initial Rent Invoice");
-    initial.status = "UNPAID";
-    initial.active_application_total = usd(0);
-    initial.outstanding_balance = usd(30500);
-    sheet = await sheetOf("inv-initial");
-    expect(within(sheet).queryByText(/late-payment charge/)).toBeNull();
-    expect(within(sheet).getByRole("img", { name: /KHQR/ })).toBeTruthy();
-    cleanup();
-
-    sheet = await sheetOf("inv-recurring");
-    expect(
-      within(sheet).getByText(/a late-payment charge of 10%/),
-    ).toBeTruthy();
-  });
-
-  it("TEST-FE-2547 U0: the printed Invoice shows only the QR code saved in Settings, cut out of the upload, with the same words as the Tenant bot's PDF; the picture that came with the app is never used", async () => {
+  it("TEST-FE-2559 U9: while the Invoice page loads, a note says so; Print Invoice does not wait for it", async () => {
     window.location.hash = "#/invoices/inv:inv-r1";
-    show({ qr: savedQr() });
-    const button = await printButton();
-    await waitFor(() => {
-      expect(button.disabled).toBe(false);
-    });
-    const sheet = document.querySelector("article.doc");
-    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
-    const qr = within(sheet).getByRole("img", { name: "ABA KHQR code" });
-    expect(qr.getAttribute("src")).toBe(
-      "/properties/property-1/invoice-qr/picture?v=qr-7&part=qr",
-    );
-    expect(sheet.querySelectorAll("img[src*='ABA_KHQR']")).toHaveLength(0);
-    expect(payWords(sheet)).toEqual(qrWords("$450.00", "INV260001"));
+    show({ document: documentApi(() => new Promise<string>(() => undefined)) });
+    expect(await screen.findByText("Loading the Invoice…")).toBeTruthy();
+    expect(screen.queryByTitle(/^Invoice/)).toBeNull();
+    expect((await printButton()).disabled).toBe(false);
   });
 
-  it("TEST-FE-2548 U0: with no QR code saved, the printed Invoice has no QR code and says to pay at the office, in the same words as the Tenant bot's PDF; it prints", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
-    window.location.hash = "#/invoices/inv:inv-r1";
-    show({ qr: { load: vi.fn(() => Promise.resolve(null)) } });
-    const button = await printButton();
-    await waitFor(() => {
-      expect(button.disabled).toBe(false);
-    });
-    const sheet = document.querySelector("article.doc");
-    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
-    expect(payWords(sheet)).toEqual(OFFICE_WORDS);
-    fireEvent.click(button);
-    expect(print).toHaveBeenCalledTimes(1);
-    window.dispatchEvent(new Event("afterprint"));
-    print.mockRestore();
-  });
-
-  it("TEST-FE-2549 U0: while the QR code loads, Print Invoice waits and the sheet shows no QR picture", async () => {
-    window.location.hash = "#/invoices/inv:inv-r1";
-    show({ qr: { load: vi.fn(() => new Promise<null>(() => undefined)) } });
-    const button = await printButton();
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText("Loading the QR code…")).toBeTruthy();
-    const sheet = document.querySelector("article.doc");
-    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
-  });
-
-  it("TEST-FE-2550 U0: when the QR code cannot load, the sheet shows no QR picture, a message asks to reload before printing and Print Invoice waits; Reload loads it and Print Invoice works again", async () => {
-    const load = vi
-      .fn<InvoiceQrApi["load"]>()
+  it("TEST-FE-2560 U9: when the Invoice page cannot load, an alert says so and Reload reads it again", async () => {
+    const pages = documentApi();
+    pages.page
       .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue(SAVED_QR);
+      .mockResolvedValue("<p>The page of inv-r1</p>");
     window.location.hash = "#/invoices/inv:inv-r1";
-    show({ qr: { load } });
+    show({ document: pages });
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain(
-      "QR code could not load. Reload before printing.",
-    );
-    const button = await printButton();
-    expect(button.disabled).toBe(true);
-    const sheet = document.querySelector("article.doc");
-    if (!(sheet instanceof HTMLElement)) throw new Error("No printed Invoice");
-    expect(within(sheet).queryByRole("img", { name: /KHQR/ })).toBeNull();
+    expect(alert.textContent).toContain("The Invoice could not load.");
+    expect(screen.queryByTitle(/^Invoice/)).toBeNull();
     fireEvent.click(within(alert).getByRole("button", { name: "Reload" }));
-    await waitFor(() => {
-      expect(button.disabled).toBe(false);
-    });
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(
-      within(sheet).getByRole("img", { name: "ABA KHQR code" }),
-    ).toBeTruthy();
+    expect((await sheetFrame()).getAttribute("srcdoc")).toBe(
+      "<p>The page of inv-r1</p>",
+    );
+    expect(pages.page).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("TEST-FE-904 V1.1 part 6: New Quotation replaced Create Invoice: the list links to it for a person who may make Quotations, and an old Create Invoice address opens it", async () => {
@@ -1002,16 +844,16 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(latest[3]).not.toBe(kept?.[3]);
   });
 
-  it("TEST-FE-1066 The printed Invoice shows each typed item with its quantity and unit price; Edit items shows only on a Draft made with Create Invoice and needs invoices.create; another Invoice cannot be edited", async () => {
+  it("TEST-FE-1066 Edit items shows only on a Draft made with Create Invoice and needs invoices.create; another Invoice cannot be edited", async () => {
     window.location.hash = "#/invoices/inv:inv-d2";
     show({
       invoices: invoiceApi([...invoices(), typedDraft()]),
       capabilities: new Set(["invoices.create", "invoices.issue"]),
     });
-    expect(await screen.findByText("2 × $15.00")).toBeTruthy();
-    expect(screen.getByText("1 × $39.99")).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Edit items" }).getAttribute("href"),
+      (await screen.findByRole("link", { name: "Edit items" })).getAttribute(
+        "href",
+      ),
     ).toBe("#/invoices/edit%3Ainv-d2");
     cleanup();
 
@@ -1020,7 +862,7 @@ describe("Invoices page (V1-058 R5)", () => {
       invoices: invoiceApi([...invoices(), typedDraft()]),
       capabilities: new Set(["invoices.issue"]),
     });
-    expect(await screen.findByText("2 × $15.00")).toBeTruthy();
+    await sheetFrame();
     expect(screen.queryByRole("link", { name: "Edit items" })).toBeNull();
     cleanup();
 
@@ -1865,8 +1707,6 @@ describe("Invoices page (V1-058 R5)", () => {
     });
     expect(link.getAttribute("href")).toBe("#/invoices/inv%3Ainv-u1");
     expect(screen.getByText("Late-payment · Sok Dara · U101")).toBeTruthy();
-    // The printed Invoice names its line in Khmer as a late-payment charge.
-    expect(screen.getAllByText("ថ្លៃពិន័យបង់យឺត").length).toBeGreaterThan(0);
     // The charge only goes down: Adjust offers to lower it, never to raise it.
     fireEvent.click(screen.getByRole("button", { name: "Adjust" }));
     const adjust = screen.getByRole("dialog", { name: "Adjust INV260007" });

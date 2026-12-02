@@ -260,6 +260,9 @@ async function contrast(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .include("#shell-view")
     .include("#shell-nav")
+    // U9 (DL-303): the Invoice page is the server's printed paper in a frame where no script
+    // runs, so axe cannot work inside it; its colours are the owner's approved template.
+    .exclude("iframe.ui-docframe")
     .withRules(["color-contrast"])
     .analyze();
   return results.violations.flatMap((violation) =>
