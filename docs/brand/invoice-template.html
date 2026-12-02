@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CHETANA Invoice template</title>
+<style>
+@font-face{font-family:"Montserrat";src:url("../04_Typography/CHETANA_Fonts/Montserrat%5Bwght%5D.ttf") format("truetype");font-weight:100 900}
+@font-face{font-family:"Kantumruy Pro";src:url("../04_Typography/CHETANA_Fonts/KantumruyPro%5Bwght%5D.ttf") format("truetype");font-weight:100 700}
+@font-face{font-family:"Spectral SC";src:url("../04_Typography/CHETANA_Fonts/SpectralSC-Medium.ttf") format("truetype");font-weight:500}
+
+@page{size:A4;margin:0} html,body{margin:0;background:#E4DED2} body{display:grid;gap:10mm;justify-content:center;padding:10mm 0}
+@media print{html,body{background:#fff} body{display:block;padding:0} .doc{break-after:page}}
+
+.doc{--ink:#252A28;--ink2:#5C625E;--green:#4D6153;--bronze:#836547;--rule:#CEC7BA;--soft:#F4F1EA;--err:#9E3A2F;
+  background:#fff;color:var(--ink);font-family:"Montserrat",Arial,sans-serif;font-size:9.5pt;line-height:1.45;
+  font-feature-settings:"tnum" 1,"lnum" 1;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.doc *{box-sizing:border-box}
+.doc .push{flex:1 0 9mm}   /* QR box and signatures sit at the bottom of the page (owner, 17/10/2026) */
+.doc.a4{width:210mm;min-height:297mm;padding:14mm 16mm 12mm}
+.doc.a5{width:148mm;min-height:210mm;padding:10mm 11mm 9mm;font-size:9pt}
+.doc .kh,.doc :lang(km){font-family:"Kantumruy Pro","Noto Sans Khmer",sans-serif;letter-spacing:0;text-transform:none}
+.doc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm}
+.doc .logo{height:17mm;width:auto;display:block}
+.doc.a5 .logo{height:12mm}
+.doc .biz{margin-top:3mm;color:var(--ink2);font-size:8pt;line-height:1.5}
+.doc .biz b{color:var(--ink);font-weight:600}
+.doc .title{text-align:right}
+.doc .title>.kh{display:block;font-size:17pt;font-weight:600;color:var(--green);line-height:1.5}
+.doc .title>.en{display:block;font-family:"Spectral SC",Georgia,serif;font-weight:500;font-size:20pt;letter-spacing:.06em;color:var(--green);line-height:1}
+.doc.a5 .title>.kh{font-size:13pt}.doc.a5 .title>.en{font-size:15pt}
+.doc .meta{margin-top:4mm;display:grid;grid-template-columns:auto auto;gap:1.2mm 5mm;justify-content:end;text-align:left}
+.doc .meta dd{margin:0;font-weight:600;text-align:right}
+.doc .lbl{display:flex;flex-direction:column;line-height:1.25}
+.doc .lbl .kh{font-size:7.5pt;color:var(--ink2);font-weight:500}
+.doc .lbl .en{font-size:6.8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze);font-weight:600}
+.doc hr{border:0;border-top:.5mm solid var(--green);margin:6mm 0 5mm}
+.doc .parties{display:grid;grid-template-columns:1.3fr 1fr;gap:8mm}
+.doc .parties .v{margin-top:1.2mm;font-size:10.5pt;font-weight:600}
+.doc .parties .v small{display:block;font-weight:400;font-size:8.5pt;color:var(--ink2)}
+.doc table{width:100%;border-collapse:collapse;margin-top:7mm}
+.doc th{text-align:left;padding:0 0 2mm;border-bottom:.3mm solid var(--ink);vertical-align:bottom}
+.doc th.r,.doc td.r{text-align:right}
+.doc td{padding:2.6mm 2mm 2.6mm 0;border-bottom:.2mm solid var(--rule);vertical-align:top}
+.doc td.r{padding-right:0;white-space:nowrap;font-weight:600}
+.doc td .cat{font-weight:600}.doc td .cat .kh{font-weight:500;color:var(--ink2);margin-right:1.5mm}
+.doc td .det{color:var(--ink2);font-size:8.3pt;margin-top:.6mm}
+.doc .sum{margin-left:auto;width:78mm;margin-top:4mm;display:grid;grid-template-columns:1fr auto;gap:1.6mm 4mm;align-items:center}
+.doc .sum .n{text-align:right;font-weight:600}
+.doc .sum .due{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-left:1.2mm solid var(--green);padding:3mm 4mm;margin-top:1.5mm}
+.doc .sum .due .n{font-size:16pt;color:var(--green)}
+.doc .pay{margin:0 0 7mm;display:grid;grid-template-columns:34mm 1fr;gap:6mm;padding:5mm;border:.3mm solid var(--rule);border-radius:2mm;align-items:center}
+.doc .pay img{width:34mm;height:34mm;display:block}
+.doc .pay h4{margin:0 0 1.5mm;font-size:10pt;font-weight:600;color:var(--green)}
+.doc .pay h4 .kh{display:block;font-size:9.5pt}
+.doc .pay p{margin:0;font-size:9.5pt;line-height:1.6;color:var(--ink2)}
+.doc .pay p .kh{display:block;margin-bottom:.4mm}
+.doc .pay p b{color:var(--ink)}
+.doc .ref{display:inline-block;font-weight:700;color:var(--ink);border:.3mm dashed var(--bronze);padding:0 1.5mm;border-radius:1mm}
+.doc .note{margin-top:5mm;font-size:8pt;color:var(--ink2)}
+.doc .note .kh{display:block}
+.doc .foot{position:absolute;left:16mm;right:16mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7.5pt;color:var(--ink2);border-top:.2mm solid var(--rule);padding-top:2mm}
+.doc.a5 .foot{left:11mm;right:11mm;bottom:7mm}
+.doc .foot .tag{font-family:"Spectral SC",Georgia,serif;color:var(--green);letter-spacing:.04em}
+.doc .amount{margin-top:6mm;background:var(--soft);border-left:1.2mm solid var(--green);padding:4mm 5mm;display:flex;justify-content:space-between;align-items:flex-end;gap:4mm}
+.doc .amount .n{font-size:20pt;font-weight:700;color:var(--green);line-height:1}
+.doc .riel{font-size:1.4em;line-height:0;vertical-align:-.04em}
+.doc .amount .khr{font-size:8.3pt;color:var(--ink2);text-align:right;margin-top:1.5mm;line-height:1.5}
+.doc.a5 table.paidfor{margin-top:4mm}.doc.a5 table.paidfor td{padding:1.5mm 2mm 1.5mm 0}.doc.a5 table.paidfor th.r{white-space:nowrap}.doc.a5 table.paidfor.many td{padding:1mm 2mm 1mm 0}.doc.a5 table.paidfor.many .cat,.doc.a5 table.paidfor.many .det{display:inline}.doc.a5 table.paidfor.many .det{margin-left:2mm}
+.doc.a5 .amount{margin-top:4mm;padding:3mm 5mm}.doc.a5 .rows{margin-top:4mm;gap:1.6mm 6mm}.doc.a5 .push{flex:1 0 5mm}.doc.a5 hr{margin:4mm 0}
+.doc .rows{margin-top:5mm;display:grid;grid-template-columns:auto 1fr;gap:2.4mm 6mm;align-items:baseline}
+.doc .rows dd{margin:0;font-weight:600}
+.doc .rows dd small{font-weight:400;color:var(--ink2)}
+.doc .sign{margin:0 0 9mm;display:grid;grid-template-columns:1fr 1fr;gap:8mm;font-size:8pt;color:var(--ink2)}
+.doc .sign div{border-top:.2mm solid var(--ink);padding-top:1.5mm}
+.doc .stamp{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);border:1.2mm solid var(--err);color:var(--err);
+  font-weight:700;font-size:30pt;letter-spacing:.12em;padding:2mm 8mm;opacity:.22;white-space:nowrap;pointer-events:none}
+.doc .reprint{display:inline-block;margin-top:2mm;font-size:7.5pt;font-weight:700;letter-spacing:.08em;color:var(--err);border:.3mm solid var(--err);padding:.3mm 2mm;border-radius:1mm}
+.doc .sample{position:absolute;top:5mm;left:50%;transform:translateX(-50%);font-size:6.5pt;letter-spacing:.2em;color:#999388;font-weight:600}
+</style></head><body>
+<article class="doc a4" lang="en">
+<div class="sample">SAMPLE · <span class="kh">ឧទាហរណ៍</span></div>
+<div class="top"><div><img class="logo" src="assets/CHETANA_Logo_Horizontal_FullColor.svg" alt="CHETANA"><div class="biz"><b>CHETANA Residence</b></div></div>
+<div class="title"><span class="kh">វិក្កយបត្រ</span><span class="en">Invoice</span>
+<dl class="meta"><span class="lbl"><span class="kh">លេខវិក្កយបត្រ</span><span class="en">Invoice No.</span></span><dd>INV260015</dd><span class="lbl"><span class="kh">កាលបរិច្ឆេទ</span><span class="en">Invoice date</span></span><dd>25/10/2026</dd><span class="lbl"><span class="kh">ថ្ងៃកំណត់បង់</span><span class="en">Due date</span></span><dd>05/11/2026</dd></dl></div></div>
+<hr>
+<div class="parties"><div><div class="v">Sok Dara<small>Phone 010 000 000</small></div></div>
+<div><div class="v">Unit U203<small>01/11/2026 - 30/11/2026</small></div></div></div>
+<table><thead><tr><th><span class="lbl"><span class="kh">ការពិពណ៌នា</span><span class="en">Description</span></span></th><th class="r"><span class="lbl"><span class="kh">ចំនួនទឹកប្រាក់</span><span class="en">Amount (USD)</span></span></th></tr></thead><tbody><tr><td><div class="cat"><span class="kh">ថ្លៃឈ្នួល</span>Rent</div></td><td class="r">$350.00</td></tr><tr><td><div class="cat"><span class="kh">ថ្លៃសំរាម</span>Trash Collection</div></td><td class="r">$3.00</td></tr></tbody></table>
+<div class="sum"><span class="lbl"><span class="kh">សរុប</span><span class="en">Total</span></span><span class="n">$353.00</span>
+<div class="due"><span class="lbl"><span class="kh">សមតុល្យត្រូវបង់</span><span class="en">Balance due</span></span><span class="n">$353.00</span></div></div>
+<p class="note"><span class="kh">ប្រសិនបើមិនបង់ទាន់ថ្ងៃកំណត់ អាចមានការគិតថ្លៃបង់យឺត ១០% នៃសមតុល្យមិនទាន់បង់។</span>If this Invoice is not paid by the Due Date, a late-payment charge of 10% of the unpaid balance may be added.</p>
+<div class="push"></div>
+<section class="pay"><img src="assets/ABA_KHQR_CHETANA_APARTMENT.png" alt="ABA KHQR code for CHETANA APARTMENT">
+<div><p><span class="kh">សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ <b>$353.00</b> និងសរសេរលេខ <span class="ref">INV260015</span> នៅក្នុងកំណត់សម្គាល់។</span>Pay via QR Code on invoice. Enter <b>$353.00</b> and write <span class="ref">INV260015</span> in the payment note.</p></div></section>
+<div class="foot"><span>INV260015 · Page 1 of 1</span><span class="tag">Live with intention.</span></div>
+</article><article class="doc a4" lang="en">
+<div class="sample">SAMPLE · <span class="kh">ឧទាហរណ៍</span></div>
+<div class="top"><div><img class="logo" src="assets/CHETANA_Logo_Horizontal_FullColor.svg" alt="CHETANA"><div class="biz"><b>CHETANA Residence</b></div></div>
+<div class="title"><span class="kh">វិក្កយបត្រ</span><span class="en">Invoice</span>
+<dl class="meta"><span class="lbl"><span class="kh">លេខវិក្កយបត្រ</span><span class="en">Invoice No.</span></span><dd>INV260021</dd><span class="lbl"><span class="kh">កាលបរិច្ឆេទ</span><span class="en">Invoice date</span></span><dd>25/10/2026</dd><span class="lbl"><span class="kh">ថ្ងៃកំណត់បង់</span><span class="en">Due date</span></span><dd>05/11/2026</dd></dl></div></div>
+<hr>
+<div class="parties"><div><div class="v">Sok Dara<small>Phone 010 000 000</small></div></div>
+<div><div class="v">Unit U203<small>25/09/2026 - 24/10/2026</small></div></div></div>
+<table><thead><tr><th><span class="lbl"><span class="kh">ការពិពណ៌នា</span><span class="en">Description</span></span></th><th class="r"><span class="lbl"><span class="kh">ចំនួនទឹកប្រាក់</span><span class="en">Amount (USD)</span></span></th></tr></thead><tbody><tr><td><div class="cat"><span class="kh">ថ្លៃភ្លើង</span>Electricity</div><div class="det">EL-U203 · 12,450 → 12,690 = 240 kWh × $0.25</div></td><td class="r">$60.00</td></tr><tr><td><div class="cat"><span class="kh">ថ្លៃទឹក</span>Water</div><div class="det">WA-U203 · 512 → 520 = 8 m³ × $0.60</div></td><td class="r">$4.80</td></tr></tbody></table>
+<div class="sum"><span class="lbl"><span class="kh">សរុប</span><span class="en">Total</span></span><span class="n">$64.80</span><span class="lbl"><span class="kh">បានបង់រួច</span><span class="en">Paid so far</span></span><span class="n">− $20.00</span>
+<div class="due"><span class="lbl"><span class="kh">សមតុល្យត្រូវបង់</span><span class="en">Balance due</span></span><span class="n">$44.80</span></div></div>
+
+<div class="push"></div>
+<section class="pay"><img src="assets/ABA_KHQR_CHETANA_APARTMENT.png" alt="ABA KHQR code for CHETANA APARTMENT">
+<div><p><span class="kh">សូមបង់ប្រាក់តាមរយៈ ឃ្យូអកូដ នៅលើវិក្កយបត្រ។ បញ្ចូលទឹកប្រាក់ <b>$44.80</b> និងសរសេរលេខ <span class="ref">INV260021</span> នៅក្នុងកំណត់សម្គាល់។</span>Pay via QR Code on invoice. Enter <b>$44.80</b> and write <span class="ref">INV260021</span> in the payment note.</p></div></section>
+<div class="foot"><span>INV260021 · Page 1 of 1</span><span class="tag">Live with intention.</span></div>
+</article>
+</body></html>
