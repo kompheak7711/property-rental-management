@@ -6246,6 +6246,12 @@ Migration `20270827_453_invoice_qr_picture` (on `20270826_452`). Additive, forwa
 - `app.invoice_qr_picture_details(property)`: `id`, `source_type`, `bytes`, `saved_at`, `saved_by_name` of the QR in use, or null.
 - `app.invoice_qr_picture(property)`: the PNG of the QR in use, or null. The Tenant bot's send job reads it for every Invoice message.
 
+Amended by DL-298 (2 Dec 2026; migration `20271002_482_tenant_bot_qr_picture`, on `20271001_481`; additive, forward-only): a second QR picture, for the Tenant bot.
+
+- `app.invoice_qr_pictures.purpose`: `invoice` (printed on every Invoice and its PDF) or `tenant_bot` (sent whole by the Tenant bot's "Pay with ABA QR"); default `invoice`, so every row saved before is an Invoice QR. Another value is refused with `SQLSTATE 23514`. The newest row of each purpose is the QR in use for it.
+- `app.invoice_qr_picture_details(property)` and `app.invoice_qr_picture(property)` read only `invoice` rows; their names, inputs and answers do not change. `app.save_invoice_qr_picture` does not change (its rows are `invoice`).
+- `app.tenant_bot_qr_picture_details(property)`, `app.tenant_bot_qr_picture(property)` and `app.save_tenant_bot_qr_picture(property, actor, id, picture, source_type, authorization)`: the same as the Invoice QR functions for `tenant_bot` rows. Saving needs `settings.manage`, takes its own lock and writes the audit event `tenant_bot_qr.uploaded` or `tenant_bot_qr.removed` (entity type `invoice_qr_picture`). `prm_runtime` may run them; PUBLIC may not.
+
 ## DB-SSN-001 — Short-stay guest notices by the Tenant bot (DL-238)
 
 Migration `20270727_414_short_stay_guest_notices` (Leasing range, on the ui-v81 join `20270728_405`). Forward-only. No money, Invoice, booking or Unit status change; nothing made before is changed.

@@ -109,10 +109,30 @@ def qr_only(png: bytes) -> bytes:
     return _png(framed)
 
 
+@lru_cache(maxsize=8)
+def qr_text(png: bytes) -> str | None:
+    """What the largest QR code in a saved picture says (for ABA, the account it pays into), or
+    None when no code can be read. DL-298: Settings warns when the Tenant bot's QR and the
+    Invoice QR say different things."""
+    try:
+        with Image.open(io.BytesIO(png)) as opened:
+            picture = opened.convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    largest = _largest_qr(picture)
+    return None if largest is None else largest[1]
+
+
 def _qr_box(picture: Image.Image) -> tuple[int, int, int, int] | None:
     """The box around the largest QR code that can be read in the picture, or None."""
+    largest = _largest_qr(picture)
+    return None if largest is None else largest[0]
+
+
+def _largest_qr(picture: Image.Image) -> tuple[tuple[int, int, int, int], str] | None:
+    """The box around the largest QR code that can be read in the picture, and its text."""
     found = zxingcpp.read_barcodes(picture, formats=QR_ONLY)
-    boxes: list[tuple[int, int, int, int]] = []
+    boxes: list[tuple[tuple[int, int, int, int], str]] = []
     for code in found:
         if not code.valid:
             continue
@@ -127,15 +147,18 @@ def _qr_box(picture: Image.Image) -> tuple[int, int, int, int] | None:
         # One pixel more on each side, so the edge modules are never cut.
         boxes.append(
             (
-                max(0, min(xs) - 1),
-                max(0, min(ys) - 1),
-                min(picture.width, max(xs) + 2),
-                min(picture.height, max(ys) + 2),
+                (
+                    max(0, min(xs) - 1),
+                    max(0, min(ys) - 1),
+                    min(picture.width, max(xs) + 2),
+                    min(picture.height, max(ys) + 2),
+                ),
+                code.text,
             )
         )
     if not boxes:
         return None
-    return max(boxes, key=lambda box: (box[2] - box[0]) * (box[3] - box[1]))
+    return max(boxes, key=lambda found: (found[0][2] - found[0][0]) * (found[0][3] - found[0][1]))
 
 
 def _png(picture: Image.Image) -> bytes:
