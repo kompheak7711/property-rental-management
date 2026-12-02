@@ -24,7 +24,7 @@ import {
 
 import { InvoiceClientError } from "../invoiceClient";
 import type { InvoicesData } from "../invoices/invoicesData";
-import { SheetFrame } from "../invoices/InvoiceDocument";
+import { SheetFrame } from "../shell/SheetFrame";
 import { BackLink } from "../shell/backNav";
 import {
   dayText,
@@ -43,7 +43,7 @@ import { PaymentChip } from "./PaymentsList";
 import { ReceiptDocument } from "./ReceiptDocument";
 import { pyt } from "./text";
 
-/** Prints only the Receipt sheet (invoiceDocument.css) on A5 paper, then the page is as before.
+/** Prints only the Receipt sheet (shell/paperSheet.css) on A5 paper, then the page is as before.
  * The A5 page size is added only while printing, because the sheet prints out of the page flow
  * and a named page would never apply to it. */
 function printSheet() {

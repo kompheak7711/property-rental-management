@@ -1,6 +1,7 @@
 /* V1-058 R5: the printed Invoice, from the approved template
    brand-kit/05_Templates/invoice-template.html (A4, mm sizes). The fonts are hosted with the
-   app, like the sign-in fonts. Receipt rules come with the Receipt in R5c. */
+   app, like the sign-in fonts. Receipt rules come with the Receipt in R5c. R11 moved this file
+   from invoices/invoiceDocument.css: the Receipt and the Quotation use the same sheet. */
 
 @font-face {
   font-family: "Spectral SC";
