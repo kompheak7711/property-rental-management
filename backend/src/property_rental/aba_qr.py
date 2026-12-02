@@ -138,6 +138,12 @@ class PostgresAbaStore:
         result = self._one("SELECT app.invoice_qr_picture(%s)", self._property)
         return bytes(result) if result is not None else None
 
+    def tenant_bot_pay_picture(self) -> bytes | None:
+        """DL-299: the picture the Tenant bot's Pay with ABA QR sends (PNG): the QR saved for
+        the Tenant bot in Settings, else the Invoice QR, or None when neither is saved."""
+        result = self._one("SELECT app.tenant_bot_pay_qr_picture(%s)", self._property)
+        return bytes(result) if result is not None else None
+
     def payment_method_id(self, code: str | None) -> UUID | None:
         """The method marked for ABA QR in Settings (DL-227), else the one with ``code``."""
         result = self._one(

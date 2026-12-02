@@ -74310,12 +74310,13 @@
       "test_id": "TEST-FE-2396",
       "upstream_ids": [
         "DL-270",
-        "DL-271"
+        "DL-271",
+        "DL-299"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/settings/InvoiceQrCard.test.tsx",
       "status": "implemented",
-      "notes": "Settings uploads a PDF of the ABA QR and shows the full sticker (Tenant bot) and the QR alone (Invoices) with who uploaded it and when."
+      "notes": "Settings uploads a PDF of the ABA QR and shows the full sticker (Tenant bot, while it has no QR of its own) and the QR alone (Invoices) with who uploaded it and when."
     },
     {
       "test_id": "TEST-FE-2397",
@@ -80039,7 +80040,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
       "status": "implemented",
-      "notes": "Migration 20271002_482 follows 20271001_481, is the head and cannot be undone."
+      "notes": "Migration 20271002_482 follows 20271001_481 and cannot be undone."
     },
     {
       "test_id": "test_the_tenant_bot_qr_and_the_invoice_qr_are_kept_apart",
@@ -80160,6 +80161,126 @@
       "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
       "status": "implemented",
       "notes": "The API's database flow runs the Tenant bot QR functions by name as the app's own role: an unknown Property has no QR, and a save for it reaches the save function, which refuses it."
+    },
+    {
+      "test_id": "test_the_migration_follows_482_and_is_forward_only",
+      "upstream_ids": [
+        "DL-299",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_pay_qr_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20271003_483 follows 20271002_482, is the head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_bot_sends_its_own_qr_else_the_invoice_qr_else_none",
+      "upstream_ids": [
+        "DL-299",
+        "DB-BS-016",
+        "DB-AI-008"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_pay_qr_migration.py",
+      "status": "implemented",
+      "notes": "Pay with ABA QR says a QR is saved when the Tenant bot's or the Invoice QR is, and sends the Tenant bot's QR, else the Invoice QR, else none (Please pay at the office); the Invoice QR stays the Invoices' QR."
+    },
+    {
+      "test_id": "test_only_the_app_reads_the_picture_the_bot_sends",
+      "upstream_ids": [
+        "DL-299",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_pay_qr_migration.py",
+      "status": "implemented",
+      "notes": "Only prm_runtime may run app.tenant_bot_pay_qr_picture; PUBLIC may not."
+    },
+    {
+      "test_id": "test_both_senders_send_the_tenant_bots_own_qr_else_the_invoice_qr",
+      "upstream_ids": [
+        "DL-299",
+        "DL-272"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_telegram_tenant_bot.py",
+      "status": "implemented",
+      "notes": "The pull job's quick send and the send job send the picture the database gives for the Tenant bot (its own QR, else the Invoice QR), not the Invoice QR alone."
+    },
+    {
+      "test_id": "TEST-FE-2552",
+      "upstream_ids": [
+        "DL-299",
+        "DL-298"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Settings uploads the Tenant bot's QR and shows it whole (no cut-out QR) with who uploaded it and when; with none saved it says the bot sends the Invoice QR sticker or asks to pay at the office."
+    },
+    {
+      "test_id": "TEST-FE-2553",
+      "upstream_ids": [
+        "DL-299",
+        "DL-298"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "The Tenant bot QR card warns, and still saves, when its QR code is not the one on Invoices; no warning when the codes match or cannot be compared."
+    },
+    {
+      "test_id": "TEST-FE-2554",
+      "upstream_ids": [
+        "DL-299",
+        "DL-298"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Another file type or a file over 10 MB is refused before sending; the server's TENANT_BOT_QR refusal codes and a missing right are said in plain words."
+    },
+    {
+      "test_id": "TEST-FE-2555",
+      "upstream_ids": [
+        "DL-299",
+        "DL-298"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "Remove asks first, says what the bot sends instead, then removes the Tenant bot's QR and its warning."
+    },
+    {
+      "test_id": "TEST-FE-2556",
+      "upstream_ids": [
+        "DL-299"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "The Tenant bot QR card reads its QR again when told the Invoice QR changed, keeping the picture shown until the answer comes."
+    },
+    {
+      "test_id": "TEST-FE-2557",
+      "upstream_ids": [
+        "DL-299",
+        "DL-298"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/TenantBotQrCard.test.tsx",
+      "status": "implemented",
+      "notes": "The client reads, uploads and removes the Tenant bot's QR at /tenant-bot-qr with the CSRF token, reads same_code_as_invoice_qr and the server's refusal code, and refuses an answer without the comparison."
+    },
+    {
+      "test_id": "TEST-FE-2558",
+      "upstream_ids": [
+        "DL-299"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/BusinessTab.test.tsx",
+      "status": "implemented",
+      "notes": "Settings, General shows ABA QR code on Invoices and under it ABA QR code for the Tenant bot; a new Invoice QR makes the Tenant bot card read again and warn when the codes differ."
     }
   ]
 }

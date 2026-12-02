@@ -6252,6 +6252,13 @@ Amended by DL-298 (2 Dec 2026; migration `20271002_482_tenant_bot_qr_picture`, o
 - `app.invoice_qr_picture_details(property)` and `app.invoice_qr_picture(property)` read only `invoice` rows; their names, inputs and answers do not change. `app.save_invoice_qr_picture` does not change (its rows are `invoice`).
 - `app.tenant_bot_qr_picture_details(property)`, `app.tenant_bot_qr_picture(property)` and `app.save_tenant_bot_qr_picture(property, actor, id, picture, source_type, authorization)`: the same as the Invoice QR functions for `tenant_bot` rows. Saving needs `settings.manage`, takes its own lock and writes the audit event `tenant_bot_qr.uploaded` or `tenant_bot_qr.removed` (entity type `invoice_qr_picture`). `prm_runtime` may run them; PUBLIC may not.
 
+Amended by DL-299 (2 Dec 2026; migration `20271003_483_tenant_bot_pay_qr`, on `20271002_482`; forward-only, no table or data change): the Tenant bot sends its own QR.
+
+- `app.tenant_bot_pay_qr_picture(property)`: the PNG the Tenant bot's "Pay with ABA QR" sends: the Tenant bot's QR in use, else the Invoice QR in use, else null. Only `prm_runtime` may run it; the send job reads it for every Pay with ABA QR message. The Invoice PDF still reads `app.invoice_qr_picture`.
+- `app.tenant_helper_pay` (DB-AI-008) says `qr` true when either QR is saved.
+
+Tests: `backend/tests/test_tenant_bot_pay_qr_migration.py`.
+
 ## DB-SSN-001 — Short-stay guest notices by the Tenant bot (DL-238)
 
 Migration `20270727_414_short_stay_guest_notices` (Leasing range, on the ui-v81 join `20270728_405`). Forward-only. No money, Invoice, booking or Unit status change; nothing made before is changed.
@@ -6401,7 +6408,7 @@ Added by DL-272 (migration `20270831_458`, Tenant helper step 5). Every function
 - **`app.tenant_helper_fill_report(property, actor, question, kind, type, urgent, description)`**: `SAVED` with the filled report (a safety type is always urgent), once per question (a second call returns the first); `INVALID` for an unknown kind or type or empty words; `NOT_LINKED` when the person's link is not live; an unknown question `P0002`.
 - **`app.tenant_helper_report_sent(property, actor, question, user, report)`**: `SENT` (once) when the same person sends a report within 30 minutes of the filled one; `TOO_LATE` after that; `NOT_FOUND` for another person or an unknown report.
 - **`app.tenant_helper_send_copy(property, actor, question, number)`**: queues once per question a copy of the person's issued Invoice (not Void) or Receipt message with that number, in the person's language now; `NOT_FOUND` otherwise; `NOT_LINKED` when the link is not live.
-- **`app.tenant_helper_pay(property, actor, user, number)`**: `OK` with the amount still owed in cents and whether a QR code is saved (`qr`) for one of the person's unpaid Invoices; `NOT_OWED` for any other number; `NOT_LINKED`.
+- **`app.tenant_helper_pay(property, actor, user, number)`**: `OK` with the amount still owed in cents and whether a QR code is saved (`qr`) for one of the person's unpaid Invoices; `NOT_OWED` for any other number; `NOT_LINKED`. Amended by DL-299 (migration `20271003_483`): `qr` is true when the Tenant bot's own QR or the Invoice QR is saved (it read only the Invoice QR).
 - **`app.aba_invoice_for_outbox`** (replaced, same signature): a copy finds its original's Invoice, so it goes as the same PDF.
 
 Tests: `backend/tests/test_tenant_helper_buttons_migration.py`.

@@ -53,7 +53,8 @@ InvoiceDocuments = Callable[[str], "aba_qr.InvoiceDocument | None"]
 # The Joint Inspection copy for an outbox message (DL-244), or None for a message without one.
 InspectionDocuments = Callable[[str], "InspectionDocument | None"]
 INSPECTION_MESSAGES: Final = frozenset({"tenant.joint_inspection"})
-# Pay with ABA QR (DL-272): the full ABA sticker saved in Settings goes as a picture (DL-271).
+# Pay with ABA QR (DL-272): the full ABA sticker saved in Settings goes as a picture (DL-271):
+# the one saved for the Tenant bot, else the Invoice QR (DL-299).
 PHOTO_MESSAGES: Final = frozenset({"tenant.helper_pay"})
 # The business's own ABA QR code (PNG), or None when none is saved.
 QrPicture = Callable[[], "bytes | None"]
@@ -541,7 +542,7 @@ def send_quick(
                 tokens=load_bot_tokens(bots.bot_token_files),
                 post_json=post_json,
                 app_host=bots.relay_host,
-                qr_picture=qr_store.invoice_qr_picture,
+                qr_picture=qr_store.tenant_bot_pay_picture,
                 unit_photos=unit_photo_reader(database_url, property_id),
                 photo_ids=PhotoIds(status_directory),
                 only_codes=QUICK_TEXT_CODES,
@@ -722,7 +723,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 app_host=bots.relay_host,
                 invoice_documents=documents,
                 inspection_documents=inspections,
-                qr_picture=qr_store.invoice_qr_picture,
+                qr_picture=qr_store.tenant_bot_pay_picture,
                 unit_photos=unit_photo_reader(database_url, args.property_id),
                 photo_ids=PhotoIds(config.status_directory),
             )

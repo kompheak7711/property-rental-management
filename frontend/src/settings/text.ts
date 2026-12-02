@@ -659,33 +659,37 @@ const TEXT = {
   ],
   pm_aba_chip: ["ABA QR", "ABA QR"],
   // DL-270 (owner 23/11/2026): the business's own ABA QR code on every Invoice. new
-  qr_title: ["ABA QR code for payments", "ឃ្យូអកូដ ABA សម្រាប់ការបង់ប្រាក់"],
+  // DL-299 (owner 29/11/2026): two QR cards; this one is the Invoices' QR. new
+  qr_title: ["ABA QR code on Invoices", "ឃ្យូអកូដ ABA លើវិក្កយបត្រ"],
   qr_upload: ["Upload QR code", "ផ្ទុកឃ្យូអកូដ"],
   qr_replace: ["Upload a new one", "ផ្ទុកឃ្យូអកូដថ្មី"],
   qr_remove: ["Remove", "ដកចេញ"],
   qr_alt: ["Your ABA QR code", "ឃ្យូអកូដ ABA របស់អ្នក"],
   // DL-271 (owner 25/11/2026): the full sticker for the Tenant bot, the QR code alone on Invoices. new
   qr_alt_full: ["Your ABA QR sticker", "ស្ទីគ័រឃ្យូអកូដ ABA របស់អ្នក"],
-  qr_for_bot: ["Tenant bot shows", "Tenant bot បង្ហាញ"],
+  qr_for_bot: [
+    "Tenant bot shows, while it has no QR of its own",
+    "Tenant bot បង្ហាញ ពេលវាមិនទាន់មានឃ្យូអកូដផ្ទាល់ខ្លួន",
+  ],
   qr_for_invoice: ["Invoices print", "វិក្កយបត្របោះពុម្ព"],
   qr_e_none: [
     "No QR code can be read in this file. Try a clearer picture of the sticker.",
     "មិនអាចអានឃ្យូអកូដក្នុងឯកសារនេះបានទេ។ សូមសាករូបស្ទីគ័រដែលច្បាស់ជាងនេះ។",
   ],
   qr_none: [
-    "No QR code uploaded yet. Upload your full ABA QR sticker so every Invoice and the Tenant bot show it.",
-    "មិនទាន់មានឃ្យូអកូដទេ។ សូមផ្ទុកស្ទីគ័រឃ្យូអកូដ ABA ពេញរបស់អ្នក ដើម្បីឱ្យវិក្កយបត្រទាំងអស់ និង Tenant bot បង្ហាញវា។",
+    "No QR code uploaded yet. Upload your full ABA QR sticker so every Invoice shows it.",
+    "មិនទាន់មានឃ្យូអកូដទេ។ សូមផ្ទុកស្ទីគ័រឃ្យូអកូដ ABA ពេញរបស់អ្នក ដើម្បីឱ្យវិក្កយបត្រទាំងអស់បង្ហាញវា។",
   ],
   qr_by: ["Uploaded {0} by {1}", "បានផ្ទុក {0} ដោយ {1}"],
   qr_at: ["Uploaded {0}", "បានផ្ទុក {0}"],
   qr_from_pdf: ["From a PDF (its first page)", "ពី PDF (ទំព័រទីមួយ)"],
   qr_note: [
-    "Upload the full ABA sticker. The Tenant bot shows it as it is when a tenant taps Pay with ABA QR. Every Invoice, in the app and on Telegram, prints only the QR code, cut out by the app. It has no end date. Tenants enter the amount and write the Invoice number in the payment note; staff record each payment in Receive payment. JPG, PNG or PDF, up to 10 MB.",
-    "សូមផ្ទុកស្ទីគ័រ ABA ពេញ។ Tenant bot បង្ហាញវាដដែល ពេលអ្នកជួលចុច Pay with ABA QR។ វិក្កយបត្រទាំងអស់ ក្នុងកម្មវិធី និងតាម Telegram បោះពុម្ពតែឃ្យូអកូដ ដែលកម្មវិធីកាត់ចេញ។ វាគ្មានថ្ងៃផុតកំណត់ទេ។ អ្នកជួលបញ្ចូលទឹកប្រាក់ ហើយសរសេរលេខវិក្កយបត្រក្នុងកំណត់សម្គាល់; បុគ្គលិកកត់ត្រាការបង់នីមួយៗក្នុង ទទួលការបង់ប្រាក់។ JPG, PNG ឬ PDF មិនលើស 10 MB។",
+    "Upload the full ABA sticker. The Tenant bot shows it as it is when a tenant taps Pay with ABA QR, while no Tenant bot QR is saved below. Every Invoice, in the app and on Telegram, prints only the QR code, cut out by the app. It has no end date. Tenants enter the amount and write the Invoice number in the payment note; staff record each payment in Receive payment. JPG, PNG or PDF, up to 10 MB.",
+    "សូមផ្ទុកស្ទីគ័រ ABA ពេញ។ Tenant bot បង្ហាញវាដដែល ពេលអ្នកជួលចុច Pay with ABA QR ប្រសិនបើមិនទាន់មានឃ្យូអកូដ Tenant bot ខាងក្រោម។ វិក្កយបត្រទាំងអស់ ក្នុងកម្មវិធី និងតាម Telegram បោះពុម្ពតែឃ្យូអកូដ ដែលកម្មវិធីកាត់ចេញ។ វាគ្មានថ្ងៃផុតកំណត់ទេ។ អ្នកជួលបញ្ចូលទឹកប្រាក់ ហើយសរសេរលេខវិក្កយបត្រក្នុងកំណត់សម្គាល់; បុគ្គលិកកត់ត្រាការបង់នីមួយៗក្នុង ទទួលការបង់ប្រាក់។ JPG, PNG ឬ PDF មិនលើស 10 MB។",
   ],
   qr_saved: [
-    "QR code saved. Every Invoice and the Tenant bot use it now.",
-    "បានរក្សាទុកឃ្យូអកូដ។ វិក្កយបត្រទាំងអស់ និង Tenant bot ប្រើវាឥឡូវនេះ។",
+    "QR code saved. Every Invoice uses it now.",
+    "បានរក្សាទុកឃ្យូអកូដ។ វិក្កយបត្រទាំងអស់ប្រើវាឥឡូវនេះ។",
   ],
   qr_removed: ["QR code removed.", "បានដកឃ្យូអកូដចេញ។"],
   qr_remove_q: [
@@ -712,6 +716,33 @@ const TEXT = {
     "មានតែអ្នកដែលអាចប្តូរការកំណត់ទេ ដែលអាចធ្វើបាន។",
   ],
   qr_cannot: ["The QR code could not be loaded.", "មិនអាចអានឃ្យូអកូដបានទេ។"],
+  // DL-299 (owner 29/11/2026): the Tenant bot's own QR, which Pay with ABA QR sends whole. new
+  bq_title: [
+    "ABA QR code for the Tenant bot",
+    "ឃ្យូអកូដ ABA សម្រាប់ Tenant bot",
+  ],
+  bq_alt: ["Your Tenant bot QR code", "ឃ្យូអកូដ Tenant bot របស់អ្នក"],
+  bq_none: [
+    "None saved. The Tenant bot sends the sticker from the card above, or asks the tenant to pay at the office when there is none.",
+    "មិនទាន់មានទេ។ Tenant bot ផ្ញើស្ទីគ័រពីកាតខាងលើ ឬប្រាប់អ្នកជួលឱ្យបង់ប្រាក់នៅការិយាល័យ ពេលគ្មាន។",
+  ],
+  bq_differs: [
+    "This QR code is not the same as the one on Invoices. Tenants who use the Tenant bot will pay into a different account. Check that both are right.",
+    "ឃ្យូអកូដនេះមិនដូចឃ្យូអកូដលើវិក្កយបត្រទេ។ អ្នកជួលដែលប្រើ Tenant bot នឹងបង់ប្រាក់ចូលគណនីផ្សេង។ សូមពិនិត្យថាទាំងពីរត្រឹមត្រូវ។",
+  ],
+  bq_note: [
+    "The Tenant bot sends this picture as it is when a tenant taps Pay with ABA QR. Invoices still print the QR code from the card above. JPG, PNG or PDF, up to 10 MB.",
+    "Tenant bot ផ្ញើរូបនេះដដែល ពេលអ្នកជួលចុច Pay with ABA QR។ វិក្កយបត្រនៅតែបោះពុម្ពឃ្យូអកូដពីកាតខាងលើ។ JPG, PNG ឬ PDF មិនលើស 10 MB។",
+  ],
+  bq_saved: [
+    "Tenant bot QR code saved. The Tenant bot sends it now.",
+    "បានរក្សាទុកឃ្យូអកូដ Tenant bot។ Tenant bot ផ្ញើវាឥឡូវនេះ។",
+  ],
+  bq_removed: ["Tenant bot QR code removed.", "បានដកឃ្យូអកូដ Tenant bot ចេញ។"],
+  bq_remove_q: [
+    "Remove the Tenant bot's QR code? The Tenant bot then sends the sticker from the card above, or asks the tenant to pay at the office when there is none.",
+    "ដកឃ្យូអកូដ Tenant bot ចេញ? បន្ទាប់មក Tenant bot ផ្ញើស្ទីគ័រពីកាតខាងលើ ឬប្រាប់អ្នកជួលឱ្យបង់ប្រាក់នៅការិយាល័យ ពេលគ្មាន។",
+  ],
   pm_e_last: [
     "Keep at least one method turned on.",
     "ត្រូវបើកយ៉ាងហោចណាស់មួយវិធី។",

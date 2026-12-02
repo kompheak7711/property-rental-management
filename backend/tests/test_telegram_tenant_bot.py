@@ -5,23 +5,29 @@ Contact office and FAQ (DL-170, step 2d part 2)."""
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from property_rental import aba_qr, telegram_send_job
 from property_rental.telegram_pull_job import push_form_data
 from property_rental.telegram_relay_client import RelayClient
-from property_rental.telegram_send_job import PhotoIds, run_send
+from property_rental.telegram_send_job import PhotoIds, SendResult, run_send
 from property_rental.telegram_tenant_bot import (
     handle_tenant_form,
     handle_tenant_update,
     relay_person,
 )
 from property_rental.telegram_texts import TextError, keyboard_markup, render
-from test_telegram_jobs import NOW, PULL_KEY, FakeRelay, FakeStore, _client
+from test_telegram_jobs import NOW, PULL_KEY, TOKEN, FakeRelay, FakeStore, _client
 from test_telegram_jobs import office_key as office_key
 
 USER = 777
@@ -665,3 +671,47 @@ def test_the_qr_picture_is_uploaded_once_then_sent_as_telegrams_copy(tmp_path: P
     assert ids.get("TENANT", hashlib.sha256(b"\x89PNG-new").hexdigest()) == "big-copy"
     assert ids.get("STAFF", hashlib.sha256(b"\x89PNG-new").hexdigest()) is None
     assert [attempt[1] for attempt in store.attempts] == ["SENT"] * 4
+
+
+def test_both_senders_send_the_tenant_bots_own_qr_else_the_invoice_qr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DL-299 (owner 29 Nov 2026, F1 step 2): Pay with ABA QR sends the picture the database
+    # gives for the Tenant bot (its own QR, else the Invoice QR), not the Invoice QR alone.
+    monkeypatch.setattr(aba_qr.PostgresAbaStore, "tenant_bot_pay_picture", lambda self: b"bot")
+    monkeypatch.setattr(aba_qr.PostgresAbaStore, "invoice_qr_picture", lambda self: b"invoice")
+    given: list[dict[str, Any]] = []
+
+    def run(**options: Any) -> SendResult:
+        given.append(options)
+        return SendResult()
+
+    monkeypatch.setattr(telegram_send_job, "run_send", run)
+    (tmp_path / "tenant").write_text(TOKEN)
+    bots = SimpleNamespace(
+        api_host="api.telegram.org",
+        relay_host="relay.example.workers.dev",
+        bot_token_files={"TENANT": tmp_path / "tenant"},
+    )
+
+    @contextmanager
+    def lock(database_url: str, property_id: UUID) -> Iterator[bool]:
+        yield True
+
+    # The pull job's quick send (where a tap on Pay with ABA QR is answered).
+    telegram_send_job.send_quick(
+        store=FakeStore(),
+        database_url="postgresql://unused",
+        property_id=UUID(int=1),
+        actor_id=UUID(int=2),
+        bots=bots,
+        status_directory=tmp_path,
+        lock=lock,
+        log=lambda line: None,
+    )
+    [options] = given
+    assert options["qr_picture"]() == b"bot"
+    # The send job's own run is wired the same way.
+    source = inspect.getsource(telegram_send_job.main)
+    assert "qr_picture=qr_store.tenant_bot_pay_picture" in source
+    assert "qr_picture=qr_store.invoice_qr_picture" not in source

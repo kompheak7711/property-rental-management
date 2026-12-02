@@ -81,7 +81,7 @@ def _a_manager(connection: Db, prop: UUID, *rights: str) -> UUID:
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271002_482"]  # step 2 (DL-289) follows 473
+    assert scripts.get_heads() == ["20271003_483"]  # step 2 (DL-289) follows 473
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270915_472"
     source = Path(str(revision.path)).read_text(encoding="utf-8")
