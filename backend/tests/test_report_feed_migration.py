@@ -85,7 +85,7 @@ def _bodies(found: dict[str, Any]) -> list[str]:
 
 def test_report_feed_migration_follows_478_and_is_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271002_482"]  # step 2 (DL-293) follows
+    assert scripts.get_heads() == ["20271003_483"]  # step 2 (DL-293) follows
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270926_478"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

@@ -44,7 +44,9 @@ import {
 } from "./propertyClient";
 import {
   type InvoiceQrApi,
+  type TenantBotQrApi,
   invoiceQrApi as defaultInvoiceQrApi,
+  tenantBotQrApi as defaultTenantBotQrApi,
 } from "./invoiceQrClient";
 import {
   type BusinessSettingsApi,
@@ -246,6 +248,8 @@ export interface AppProps {
   propertyApi?: PropertyConfigurationApi;
   /** DL-270: the business's own ABA QR code on every Invoice; the real server when not given. */
   invoiceQrApi?: InvoiceQrApi;
+  /** DL-299: the Tenant bot's own QR; the real server when not given. */
+  tenantBotQrApi?: TenantBotQrApi;
   unitApi?: UnitApi;
   /** DL-253: the parking spaces; the real server when not given. */
   parkingApi?: ParkingApi;
@@ -741,6 +745,7 @@ export function App({
   shortStaysApi,
   propertyApi = propertyConfigurationApi,
   invoiceQrApi = defaultInvoiceQrApi,
+  tenantBotQrApi = defaultTenantBotQrApi,
   unitApi,
   parkingApi,
   buildingApi = defaultBuildingApi,
@@ -788,6 +793,7 @@ export function App({
       // Owner 12/11/2026: the Exchange card shows the riel rate now.
       payments: paymentsApi,
       invoiceQr: invoiceQrApi,
+      tenantBotQr: tenantBotQrApi,
     }),
     [
       propertyApi,
@@ -797,6 +803,7 @@ export function App({
       effectiveConfigApi,
       paymentsApi,
       invoiceQrApi,
+      tenantBotQrApi,
     ],
   );
   const client = useMemo<AuthenticationApi>(

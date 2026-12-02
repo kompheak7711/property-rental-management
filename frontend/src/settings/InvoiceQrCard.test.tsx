@@ -77,7 +77,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(api.upload.mock.calls[0]?.[0]).toBe(PROPERTY);
     expect(onDone).toHaveBeenCalledWith(
       true,
-      "QR code saved. Every Invoice and the Tenant bot use it now.",
+      "QR code saved. Every Invoice uses it now.",
     );
     const whole = await screen.findByRole("img", {
       name: "Your ABA QR sticker",
@@ -88,7 +88,9 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(
       screen.getByRole("img", { name: "Your ABA QR code" }).getAttribute("src"),
     ).toBe(`/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}&part=qr`);
-    expect(screen.getByText("Tenant bot shows")).toBeTruthy();
+    expect(
+      screen.getByText("Tenant bot shows, while it has no QR of its own"),
+    ).toBeTruthy();
     expect(screen.getByText("Invoices print")).toBeTruthy();
     expect(screen.getByText(/Uploaded .* by Kompheak/)).toBeTruthy();
     expect(screen.getByText("From a PDF (its first page)")).toBeTruthy();

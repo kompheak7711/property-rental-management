@@ -4159,3 +4159,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `backend/tests/test_tenant_bot_qr_picture_migration.py`, `backend/tests/test_tenant_bot_qr_api.py`; the existing Invoice QR tests pass unchanged.
 - **Links:** DL-270, DL-271, DL-272, DL-295, DL-296.
 - **Decision date:** 2026-12-02.
+
+## DL-299 — F1, step 2: the Tenant bot sends its own QR, and Settings has its card with a warning
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item F1, with the recommended answers; this step's plan and words: "you should start", 2 Dec 2026). Technical shape by Claude.
+- **Before.** DL-298 (step 1) saved the Tenant bot's QR apart from the Invoice QR, but nothing used it: the bot's "Pay with ABA QR" still sent the Invoice QR picture, and Settings had one QR card.
+- **Rule.**
+  - "Pay with ABA QR" sends the Tenant bot's own QR whole; with none saved, the Invoice QR picture whole, as before; with neither, "Please pay at the office". The Invoice PDF and the printed Invoice still use the Invoice QR.
+  - Settings, Business, General: the card "ABA QR code on Invoices" (its sticker captioned "Tenant bot shows, while it has no QR of its own"), and under it the card "ABA QR code for the Tenant bot".
+  - When the two QR codes say different things, the Tenant bot card warns: "This QR code is not the same as the one on Invoices. Tenants who use the Tenant bot will pay into a different account. Check that both are right." The upload is still saved. The warning is read again after the Invoice QR changes.
+- **Built.**
+  - Migration `20271003_483` (DB-BS-016, DB-AI-008; no table or data change): `app.tenant_helper_pay` says `qr` true when either QR is saved; new `app.tenant_bot_pay_qr_picture` (the Tenant bot's QR, else the Invoice QR), run by `prm_runtime` only.
+  - Backend: `aba_qr.PostgresAbaStore.tenant_bot_pay_picture`; the send job and the pull job's quick send use it for Pay with ABA QR (`telegram_send_job.py`). No API change: the routes are DL-298's.
+  - Frontend: `invoiceQrClient.ts` (`tenantBotQrApi`, `TenantBotQr`, `tenantBotQrPictureUrl`; one client for both routes), `settings/QrPictureCard.tsx` (the card both use; refusal codes read without their `INVOICE_QR_` or `TENANT_BOT_QR_` start), `settings/InvoiceQrCard.tsx`, `settings/TenantBotQrCard.tsx`, `settings/BusinessTab.tsx`, `settings/text.ts`, `App.tsx`.
+  - Words also changed so they stay true with two QRs: the Invoice QR card's empty text ("so every Invoice shows it"), its saved message ("QR code saved. Every Invoice uses it now.") and its note (the Tenant bot shows the sticker "while no Tenant bot QR is saved below"). The Khmer words are Claude's and need the owner's native check.
+- **Tests:** `backend/tests/test_tenant_bot_pay_qr_migration.py`, `backend/tests/test_telegram_tenant_bot.py` (both senders), `frontend/src/settings/TenantBotQrCard.test.tsx` (TEST-FE-2552 to TEST-FE-2557), `frontend/src/settings/BusinessTab.test.tsx` (TEST-FE-2558); TEST-FE-2396 checks the new caption and saved message; the other Invoice QR and Pay with ABA QR tests pass unchanged.
+- **Links:** DL-270, DL-271, DL-272, DL-298.
+- **Decision date:** 2026-12-02.
