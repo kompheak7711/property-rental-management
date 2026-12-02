@@ -26,7 +26,8 @@ import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
-import { InvoiceDocument, SheetFrame, useInvoiceQr } from "./InvoiceDocument";
+import { SheetFrame } from "../shell/SheetFrame";
+import { InvoiceDocument, useInvoiceQr } from "./InvoiceDocument";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -47,7 +48,7 @@ function textOf(value: JsonValue | undefined): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** Prints only the Invoice sheet (invoiceDocument.css), then the page is as before. */
+/** Prints only the Invoice sheet (shell/paperSheet.css), then the page is as before. */
 function printSheet() {
   document.body.classList.add("ui-printing");
   const done = () => {

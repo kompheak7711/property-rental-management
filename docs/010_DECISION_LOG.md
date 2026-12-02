@@ -4177,6 +4177,26 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-270, DL-271, DL-272, DL-298.
 - **Decision date:** 2026-12-02.
 
+## DL-300 — D3: the owner's Invoice template is in the repository; DESIGN.md stays private
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item D3; the U9 plan, "Approved. All recommended.", 2 Dec 2026; DESIGN.md: "Keep it out", 2 Dec 2026). The placement and the note are Claude's.
+- **Before.** The approved Invoice template (Brand kit `05_Templates/invoice-template.html`, owner 12 and 17 Oct 2026) was outside the repository; the server's Invoice PDF (`invoice_pdf.py`, `invoice_pdf_assets/invoice.css`) and the app's printed Invoice (`InvoiceDocument.tsx`) were each made from it by hand. DL-074 said the owner's design file DESIGN.md would come into the repository with the screen rebuild; it never did, and code comments cite it by version only.
+- **Rule.**
+  - `docs/brand/invoice-template.html` is the owner's file, kept byte for byte as received on 2 Dec 2026. Nobody edits it in the repository: a newer version from the owner replaces the file and gets a decision log entry. `docs/brand/README.md` says what it is and what in it is sample data or no longer used (the bundled QR picture, DL-270 and DL-295).
+  - DESIGN.md (version 0.62, 4 Nov 2026) is not added. The repository is public, and a full read found private details in it: the owner's first name, map coordinates of the QR check-in places, the business registration and tax status, prices and spending limits, door-code and check-in handling, and links to the owner's private pages. It stays in the owner's "Property Rental Management" project. A change that needs one of its rules quotes the rule in the decision log. This replaces DL-074's "comes into the repository".
+- **Checked before adding:** the template holds only sample data (the tenant "Sok Dara", the phone number "010 000 000" and the amounts), no links and no secrets.
+- **No code, test or screen change.**
+- **Links:** DL-074, DL-180, DL-270, DL-295.
+
+## DL-301 — R11: the printed sheet's frame and styles move to the shell, shared by the Invoice, Receipt and Quotation
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 2 Dec 2026, the U9 plan, "Approved. All recommended."). A refactor before U9: nothing a user sees changes.
+- **Before.** The Invoice, Receipt and Quotation pages show their printed sheet with `SheetFrame` from `invoices/InvoiceDocument.tsx` and the sheet styles of `invoices/invoiceDocument.css`. U9 removes the app's own Invoice page, so these shared parts could not stay inside it.
+- **Rule.** The sheet frame and styles shared by the printed documents live in the shell: `shell/SheetFrame.tsx` and `shell/paperSheet.css`.
+- **Built.** `SheetFrame` moved word for word to `shell/SheetFrame.tsx`; `invoices/invoiceDocument.css` moved unchanged to `shell/paperSheet.css` (`git mv`; only its first comment says where it came from). `InvoiceDocument.tsx`, `InvoiceDetail.tsx`, `ReceiptDocument.tsx`, `ReceiptPage.tsx`, `QuotationDocument.tsx` and `QuotationDetail.tsx` import them from there; comments that named the old file name the new one. No backend, API or test change.
+- **Check.** The built stylesheet is byte for byte the same as before (the same file name and hash); the same 2,584 frontend tests; the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-297 (R1), DL-300 (D3).
+
 ## DL-302 — U9, step 1: one Invoice page from the server, for the Invoices screen and the Tenant bot
 
 - **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U9 with the recommended answers; the U9 plan of four PRs, "Approved. All recommended.", 2 Dec 2026: Print Invoice opens the PDF in a new tab; Products Invoices say ផលិតផល on both). Technical shape by Claude.
