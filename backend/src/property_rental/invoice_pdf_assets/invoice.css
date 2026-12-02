@@ -55,3 +55,5 @@
 .doc .note .kh{display:block}
 .doc .foot{position:absolute;left:16mm;right:16mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#5C625E;border-top:.2mm solid #CEC7BA;padding-top:2mm}
 .doc .foot .tag{font-family:"Spectral SC",Georgia,serif;color:#4D6153;letter-spacing:.04em}
+/* U9 (DL-302): the Draft and Void stamps of the Invoices screen, the template's own. */
+.doc .stamp{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-18deg);border:1.2mm solid #9E3A2F;color:#9E3A2F;font-weight:700;font-size:30pt;letter-spacing:.12em;padding:2mm 8mm;opacity:.22;white-space:nowrap;pointer-events:none}

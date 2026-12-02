@@ -4196,4 +4196,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Built.** `SheetFrame` moved word for word to `shell/SheetFrame.tsx`; `invoices/invoiceDocument.css` moved unchanged to `shell/paperSheet.css` (`git mv`; only its first comment says where it came from). `InvoiceDocument.tsx`, `InvoiceDetail.tsx`, `ReceiptDocument.tsx`, `ReceiptPage.tsx`, `QuotationDocument.tsx` and `QuotationDetail.tsx` import them from there; comments that named the old file name the new one. No backend, API or test change.
 - **Check.** The built stylesheet is byte for byte the same as before (the same file name and hash); the same 2,584 frontend tests; the 288 screen checks pass.
 - **Links:** DL-296 (R0), DL-297 (R1), DL-300 (D3).
+
+## DL-302 — U9, step 1: one Invoice page from the server, for the Invoices screen and the Tenant bot
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U9 with the recommended answers; the U9 plan of four PRs, "Approved. All recommended.", 2 Dec 2026: Print Invoice opens the PDF in a new tab; Products Invoices say ផលិតផល on both). Technical shape by Claude.
+- **Before.** Two copies of the owner's approved Invoice template: the server's (`invoice_pdf.py`, `invoice_pdf_assets/invoice.css`), which made the PDF the Tenant bot sends, and the app's (`InvoiceDocument.tsx`), which the Invoices screen showed and printed. They had drifted: a Products Invoice said ផលិតផល in the app but ថ្លៃផ្សេងៗ in the PDF, and an Invoice with no Lease showed the Customer's Unit in the app but none in the PDF. The server's copy took only Invoices to pay.
+- **Rule.**
+  - There is one Invoice page, `invoice_html`. The Tenant bot sends it as a PDF (only an issued Invoice with something to pay, as before). The Invoices screen shows the same page: a Draft has the stamp "DRAFT · សេចក្តីព្រាង" and no number or Invoice date yet; a Void Invoice has "VOID · មោឃៈ" and nothing to pay; a Draft, Void or paid Invoice has no pay box. For an Invoice to pay, the two are the same page.
+  - The page's Customer, Unit and building come from one database function for both. An Invoice with no Lease shows the Unit of the Customer's newest Lease that is not Drafted or Cancelled (as the app did). A Products Invoice names its lines ផលិតផល in both.
+  - The screen's page shows the Customer's name and the Unit only to people with Lease or Customer read rights, and the phone only with Customer read rights, as the app did.
+  - Each Invoice PDF the send job makes records the Invoice QR upload it printed, or none (owner, 29 Nov 2026).
+- **Built (step 1: the server; the screen is unchanged until step 2).**
+  - Migration `20271004_484` (DB-INV-001, DB-BS-016): `app.invoice_document_source`, `app.invoice_pdf_qrs`, `app.invoice_qr_for_pdf`.
+  - `invoice_pdf.py`: `invoice_html(..., for_sending=False, asset_base=...)` for the screen, the stamps, the Products word, and `page_pdf`. `invoice_pdf_assets/invoice.css`: the template's stamp style.
+  - `aba_qr.py` and `telegram_send_job.py`: the Tenant bot's Invoice PDF reads `app.invoice_document_source` and `app.invoice_qr_for_pdf`.
+  - API (API-050): `GET /api/v1/invoices/{invoice_id}/document` (the page, with a policy that runs no script), `.../document.pdf` (the same page as a PDF) and `GET /api/v1/invoice-document/assets/{name}` (its fonts and logo). `invoice_document_api.py`, `app.py`; the API snapshots gain only these routes (DL-296).
+- **Step 2 (next PR).** The Invoices screen shows this page in a frame where no script runs, and Print Invoice opens the PDF in a new tab; the app's own Invoice page (`InvoiceDocument.tsx`) is removed, with a check that no second Invoice template is left.
+- **Tests:** `backend/tests/test_invoice_document.py`, `backend/tests/test_invoice_document_api.py`, `backend/tests/test_invoice_document_migration.py`, and `test_the_pdf_takes_the_screens_source_and_records_its_qr` in `backend/tests/test_invoice_qr_general.py`.
+- **Links:** DL-180, DL-221, DL-270, DL-271, DL-295, DL-296, DL-300, DL-301.
 - **Decision date:** 2026-12-02.

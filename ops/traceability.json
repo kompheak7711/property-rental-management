@@ -80171,7 +80171,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_tenant_bot_pay_qr_migration.py",
       "status": "implemented",
-      "notes": "Migration 20271003_483 follows 20271002_482, is the head and cannot be undone."
+      "notes": "Migration 20271003_483 follows 20271002_482 and cannot be undone."
     },
     {
       "test_id": "test_the_bot_sends_its_own_qr_else_the_invoice_qr_else_none",
@@ -80281,6 +80281,224 @@
       "test_path": "frontend/src/settings/BusinessTab.test.tsx",
       "status": "implemented",
       "notes": "Settings, General shows ABA QR code on Invoices and under it ABA QR code for the Tenant bot; a new Invoice QR makes the Tenant bot card read again and warn when the codes differ."
+    },
+    {
+      "test_id": "test_an_invoice_to_pay_is_the_same_page_on_the_screen_and_in_the_tenant_bots_pdf",
+      "upstream_ids": [
+        "DL-302",
+        "DL-295"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "For an Invoice to pay, the Invoices screen's page and the Tenant bot's PDF page are the same, with or without a saved Invoice QR."
+    },
+    {
+      "test_id": "test_a_draft_shows_its_stamp_no_number_and_no_pay_box",
+      "upstream_ids": [
+        "DL-302"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "A Draft Invoice on the screen has the DRAFT stamp in English and Khmer, no number or Invoice date, no pay box and the amount it will ask for."
+    },
+    {
+      "test_id": "test_a_void_invoice_shows_its_stamp_nothing_to_pay_and_no_pay_box",
+      "upstream_ids": [
+        "DL-302"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "A Void Invoice on the screen has the VOID stamp, a balance due of $0.00 and no pay box."
+    },
+    {
+      "test_id": "test_a_paid_invoice_shows_no_pay_box_and_is_never_sent",
+      "upstream_ids": [
+        "DL-302",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "A paid Invoice shows Paid so far and no pay box; the Tenant bot never sends a paid, draft or void Invoice."
+    },
+    {
+      "test_id": "test_a_products_invoice_names_its_lines_products_in_khmer",
+      "upstream_ids": [
+        "DL-302",
+        "DL-221"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "A Products Invoice names its lines \u1795\u179b\u17b7\u178f\u1795\u179b on the screen and in the Tenant bot's PDF (the PDF said \u1790\u17d2\u179b\u17c3\u1795\u17d2\u179f\u17c1\u1784\u17d7)."
+    },
+    {
+      "test_id": "test_the_fonts_and_logo_come_from_the_given_address",
+      "upstream_ids": [
+        "DL-302"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_document.py",
+      "status": "implemented",
+      "notes": "The page's fonts and logo come from the given address (the server's asset route for the screen), with no file address."
+    },
+    {
+      "test_id": "test_the_screen_shows_the_page_the_tenant_bot_sends",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "GET /api/v1/invoices/{id}/document answers the Tenant bot's page as HTML, no-store, with a policy that allows no script and only the app as its frame."
+    },
+    {
+      "test_id": "test_a_draft_and_a_void_invoice_show_their_stamps",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "The Invoice page route shows a Draft and a Void Invoice with their stamps and no pay box."
+    },
+    {
+      "test_id": "test_with_no_invoice_qr_saved_the_page_asks_to_pay_at_the_office",
+      "upstream_ids": [
+        "DL-302",
+        "DL-295",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "With no Invoice QR saved the page has no QR picture and asks the tenant to pay at the office."
+    },
+    {
+      "test_id": "test_the_name_phone_and_unit_show_only_with_the_rights_the_app_needed",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "The page shows the name and Unit only with Lease or Customer read rights and the phone only with Customer read rights, as the app's own printed Invoice did."
+    },
+    {
+      "test_id": "test_an_invoice_the_person_may_not_read_is_not_found",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "Without Invoice read rights, or for an unknown Invoice, the page and the PDF are not found; signed out is 401; a query is 400; a database failure is 503."
+    },
+    {
+      "test_id": "test_print_invoice_gets_the_pdf_of_the_same_page",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "GET /api/v1/invoices/{id}/document.pdf makes the same page into a PDF, inline, named after the Invoice (invoice-draft.pdf for a Draft)."
+    },
+    {
+      "test_id": "test_the_fonts_and_the_logo_are_served_to_people_signed_in_only",
+      "upstream_ids": [
+        "DL-302",
+        "API-050"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_invoice_document_api.py",
+      "status": "implemented",
+      "notes": "The page's three fonts and the logo are served to people signed in; any other name is not found."
+    },
+    {
+      "test_id": "test_the_migration_follows_483_and_is_forward_only",
+      "upstream_ids": [
+        "DL-302",
+        "DB-INV-001",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20271004_484 follows 20271003_483, is the head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_page_shows_the_invoice_with_its_customer_and_its_leases_unit",
+      "upstream_ids": [
+        "DL-302",
+        "DB-INV-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "app.invoice_document_source gives the Invoice snapshot, its Property, the Customer's name and phone, the Lease's Unit and, with one building, no building; NULL for an unknown Invoice."
+    },
+    {
+      "test_id": "test_an_invoice_with_no_lease_shows_the_unit_of_the_customers_signed_lease",
+      "upstream_ids": [
+        "DL-302",
+        "DB-INV-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "An Invoice with no Lease takes the Unit of the Customer's newest Lease that is not Drafted or Cancelled."
+    },
+    {
+      "test_id": "test_each_pdf_records_the_invoice_qr_it_printed",
+      "upstream_ids": [
+        "DL-302",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "app.invoice_qr_for_pdf gives the Invoice QR (never the Tenant bot's) and records each PDF with the upload it printed, or none; the records are append-only."
+    },
+    {
+      "test_id": "test_the_store_reads_the_page_source_as_the_app",
+      "upstream_ids": [
+        "DL-302"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "The send job's store reads the page source by name as the app's role."
+    },
+    {
+      "test_id": "test_only_the_app_runs_the_functions_and_reads_no_table",
+      "upstream_ids": [
+        "DL-302",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_invoice_document_migration.py",
+      "status": "implemented",
+      "notes": "Only prm_runtime may run the two functions, and it cannot read app.invoice_pdf_qrs."
+    },
+    {
+      "test_id": "test_the_pdf_takes_the_screens_source_and_records_its_qr",
+      "upstream_ids": [
+        "DL-302",
+        "DL-270"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_invoice_qr_general.py",
+      "status": "implemented",
+      "notes": "The Tenant bot's Invoice PDF takes its Customer, Unit and building from the screen's source and records the QR of each PDF made; a paid Invoice records none."
     }
   ]
 }

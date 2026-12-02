@@ -8,6 +8,9 @@ template's words "enter the amount and write the Invoice number"; with no QR sav
 picture and asks the tenant to pay at the office, as the app's printed Invoice does (DL-295).
 Before DL-270 it held the PayWay QR of this Invoice, with the amount already inside, and said
 "scan" instead; since DL-295 no PayWay Invoice QR is made (that code goes in plan item C1).
+U9 (DL-302): the same page is the Invoice on the Invoices screen (``for_sending`` False), which
+also shows a Draft or Void Invoice with its stamp and a paid Invoice without a pay box; the app
+has no Invoice page of its own any more.
 WeasyPrint draws the page because it joins
 Khmer letters (reportlab does not). Nothing here reads the database: the caller passes the
 Invoice resource (``app.invoice_resource_snapshot``) and the Customer, Unit and QR.
@@ -120,6 +123,9 @@ def _khmer(line: Mapping[str, Any], short_stay: Any, invoice_type: Any = None) -
         return "ថ្លៃស្នាក់នៅ"
     if short_stay == "SHORT_STAY_DAMAGE":
         return "ថ្លៃខូចខាត"
+    # DL-221: an Invoice from a Quotation sells Products.
+    if invoice_type == "PRODUCTS":
+        return "ផលិតផល"
     # L1 (DL-233): the late-payment charge is an Invoice of the type Late-payment.
     if invoice_type == "LATE_PAYMENT":
         return "ថ្លៃពិន័យបង់យឺត"
@@ -180,20 +186,31 @@ def invoice_html(
     unit: str | None,
     qr: InvoiceQr | GeneralQr | None,
     building: Mapping[str, Any] | None = None,
+    for_sending: bool = True,
+    asset_base: str | None = None,
 ) -> str:
     """The page as HTML: the approved template filled with this Invoice. ``qr`` is None when no
     Invoice QR is saved in Settings (U0, owner 30 Nov 2026): the pay box then has no picture and
-    asks the tenant to pay at the office, as the app's printed Invoice does."""
+    asks the tenant to pay at the office.
+
+    ``for_sending`` (the Tenant bot's PDF) takes only an issued Invoice with something to pay.
+    Without it (the Invoices screen, U9) a Draft has its stamp and no number or Invoice date yet,
+    a Void Invoice has its stamp and nothing to pay, and neither, nor a paid Invoice, has a pay
+    box. For an Invoice to pay both pages are the same. ``asset_base`` is the address of the
+    fonts and the logo (this package's folder when not given)."""
     status = invoice.get("status")
-    if status in ("DRAFT", "VOID"):
-        raise InvoicePdfError("invoice_not_issued")
-    owed = amount_to_pay(invoice)
-    if owed <= 0:
-        raise InvoicePdfError("invoice_nothing_to_pay")
-    if isinstance(qr, InvoiceQr) and qr.amount_cents != owed:
-        raise InvoicePdfError("qr_amount_not_balance")
+    draft, void = status == "DRAFT", status == "VOID"
+    # What is still to pay: nothing on a Void Invoice (amount_to_pay for an issued one).
+    owed = 0 if void else max(0, _cents(invoice.get("outstanding_balance")))
+    if for_sending:
+        if draft or void:
+            raise InvoicePdfError("invoice_not_issued")
+        if owed <= 0:
+            raise InvoicePdfError("invoice_nothing_to_pay")
+        if isinstance(qr, InvoiceQr) and qr.amount_cents != owed:
+            raise InvoicePdfError("qr_amount_not_balance")
     e = html.escape
-    number = e(str(invoice.get("invoice_number") or "—"))
+    number = "—" if draft else e(str(invoice.get("invoice_number") or "—"))
     lines = sorted(invoice.get("lines") or [], key=lambda line: int(line.get("sequence") or 0))
     period = _period(invoice.get("billing_period")) or next(
         (found for found in (_period(line.get("period")) for line in lines) if found), None
@@ -227,7 +244,9 @@ def invoice_html(
         else ""
     )
     amount = usd(owed)
-    if qr is None:
+    if draft or void or owed <= 0:
+        pay_box = ""
+    elif qr is None:
         pay_box = f'<section class="pay office"><div><p>{_office_words()}</p></div></section>'
     else:
         qr_src = "data:image/png;base64," + base64.b64encode(qr.png).decode("ascii")
@@ -245,20 +264,28 @@ def invoice_html(
     # A Unit number may be kept as "U203" or as "Unit 203": the page says "Unit" once.
     unit_name = unit.strip().removeprefix("Unit ").strip() if unit else ""
     unit_html = f"Unit {e(unit_name)}" if unit_name else ""
-    style = STYLE.replace("FONT_DIR", ASSETS.as_uri())
+    base = asset_base if asset_base is not None else ASSETS.as_uri()
+    style = STYLE.replace("FONT_DIR", base)
     building_html = building_lines(building)
+    stamp = (
+        '<div aria-hidden="true" class="stamp">DRAFT · <span class="kh">សេចក្តីព្រាង</span></div>'
+        if draft
+        else '<div aria-hidden="true" class="stamp">VOID · <span class="kh">មោឃៈ</span></div>'
+        if void
+        else ""
+    )
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f"<title>{number}</title><style>{style}</style></head><body>"
-        '<article class="doc a4" lang="en">'
+        f'<article class="doc a4" lang="en">{stamp}'
         '<div class="top"><div><img class="logo" src="'
-        f'{(ASSETS / "CHETANA_Logo_Horizontal_FullColor.svg").as_uri()}" alt="CHETANA">'
+        f'{base}/CHETANA_Logo_Horizontal_FullColor.svg" alt="CHETANA">'
         f'<div class="biz"><b>CHETANA Residence</b>{building_html}</div></div>'
         '<div class="title"><span class="kh">វិក្កយបត្រ</span><span class="en">Invoice</span>'
         '<table class="meta">'
         f'<tr><td>{_label("លេខវិក្កយបត្រ", "Invoice No.")}</td><td class="dd">{number}</td></tr>'
         f"<tr><td>{_label('កាលបរិច្ឆេទ', 'Invoice date')}</td>"
-        f'<td class="dd">{day_text(invoice.get("invoice_date"))}</td></tr>'
+        f'<td class="dd">{"—" if draft else day_text(invoice.get("invoice_date"))}</td></tr>'
         f"<tr><td>{_label('ថ្ងៃកំណត់បង់', 'Due date')}</td>"
         f'<td class="dd">{day_text(invoice.get("due_date"))}</td></tr>'
         "</table></div></div><hr>"
@@ -335,17 +362,23 @@ def invoice_pdf(
     building: Mapping[str, Any] | None = None,
 ) -> bytes:
     """The A4 PDF of the Invoice (one page)."""
-    # Imported here: it loads Pango, which only the sender needs.
+    return page_pdf(
+        invoice_html(
+            invoice,
+            customer_name=customer_name,
+            customer_phone=customer_phone,
+            unit=unit,
+            qr=qr,
+            building=building,
+        )
+    )
+
+
+def page_pdf(page: str) -> bytes:
+    """A page of ``invoice_html`` (its fonts and logo in this package's folder) as a PDF."""
+    # Imported here: it loads Pango, which only the PDF maker needs.
     from weasyprint import HTML  # type: ignore[import-untyped]
 
-    page = invoice_html(
-        invoice,
-        customer_name=customer_name,
-        customer_phone=customer_phone,
-        unit=unit,
-        qr=qr,
-        building=building,
-    )
     document = HTML(string=page, base_url=ASSETS.as_uri()).write_pdf()
     if not isinstance(document, bytes):  # pragma: no cover - write_pdf without a target
         raise InvoicePdfError("pdf_not_made")

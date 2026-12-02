@@ -29,12 +29,24 @@ class FakeQrStore:
         self.info = info
         self.picture = picture
         self.asked: list[str] = []
+        self.sources: list[str] = []
+        self.recorded: list[str] = []
 
     def invoice_for_outbox(self, outbox_id: str) -> dict[str, Any] | None:
         self.asked.append(outbox_id)
         return self.info
 
-    def invoice_qr_picture(self) -> bytes | None:
+    def invoice_document_source(self, invoice_id: str) -> dict[str, Any] | None:
+        """U9 (DL-302): the same source as the Invoices screen."""
+        self.sources.append(invoice_id)
+        if self.info is None:
+            return None
+        keys = ("invoice", "customer_name", "customer_phone", "unit", "building")
+        return {key: self.info.get(key) for key in keys}
+
+    def invoice_qr_for_pdf(self, outbox_id: str) -> bytes | None:
+        """U9 (DL-302): the picture, with a record of the PDF it went on."""
+        self.recorded.append(outbox_id)
         return self.picture
 
 
@@ -117,6 +129,33 @@ def test_a_saved_qr_goes_on_the_pdf() -> None:
     assert made.pdf.startswith(b"%PDF")
     assert made.file_name == "INV260015.pdf"
     assert store.asked == ["m1"]
+
+
+def test_the_pdf_takes_the_screens_source_and_records_its_qr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """U9 (DL-302): the Customer, Unit and building come from the Invoices screen's source, and
+    each PDF made records the Invoice QR it printed (one record per PDF, none for a message that
+    goes as text)."""
+    printed: list[dict[str, Any]] = []
+
+    def capture(invoice: dict[str, Any], **parts: Any) -> bytes:
+        printed.append(parts)
+        return b"%PDF-1.7 made"
+
+    monkeypatch.setattr(aba_qr, "invoice_pdf", capture)
+    info = invoice_info(unit="Unit 306", building={"name": "Building B"})
+    store = FakeQrStore(info, PICTURE)
+    made = invoice_documents(store)("m1")
+    assert made is not None
+    assert store.sources == [info["invoice_id"]]
+    assert store.recorded == ["m1"]
+    [parts] = printed
+    assert parts["unit"] == "Unit 306" and parts["building"] == {"name": "Building B"}
+    assert parts["customer_name"] == "Sok Dara"
+    paid = FakeQrStore(invoice_info(to_pay=0), PICTURE)
+    assert invoice_documents(paid)("m2") is None
+    assert paid.recorded == []
 
 
 def test_a_paid_invoice_goes_as_text_with_or_without_a_saved_qr() -> None:

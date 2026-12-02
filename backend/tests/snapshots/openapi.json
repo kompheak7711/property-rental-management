@@ -17876,6 +17876,47 @@
     ]
    }
   },
+  "/api/v1/invoice-document/assets/{name}": {
+   "get": {
+    "description": "The page's fonts and logo, to people signed in.",
+    "operationId": "invoice_document_asset_api_v1_invoice_document_assets__name__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invoice Document Asset",
+    "tags": [
+     "invoices"
+    ]
+   }
+  },
   "/api/v1/invoices/{invoice_id}": {
    "delete": {
     "description": "D6 (DL-239): delete a Draft made by a person; an issued Invoice is never deleted.",
@@ -18136,6 +18177,92 @@
      }
     },
     "summary": "Adjust Invoice",
+    "tags": [
+     "invoices"
+    ]
+   }
+  },
+  "/api/v1/invoices/{invoice_id}/document": {
+   "get": {
+    "description": "The Invoice page, for the Invoices screen's frame.",
+    "operationId": "invoice_document_api_v1_invoices__invoice_id__document_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invoice Document",
+    "tags": [
+     "invoices"
+    ]
+   }
+  },
+  "/api/v1/invoices/{invoice_id}/document.pdf": {
+   "get": {
+    "description": "The same page as a PDF, for Print Invoice.",
+    "operationId": "invoice_document_pdf_api_v1_invoices__invoice_id__document_pdf_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invoice Document Pdf",
     "tags": [
      "invoices"
     ]
