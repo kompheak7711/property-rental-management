@@ -134,7 +134,17 @@ def deposit_receipt_recovery_line_id(draft_id: UUID, refund_id: UUID) -> UUID:
     """The placeholder line id under which a Deposit receipt correction's DL-032 plan names the
     recovery charge of one Refund on the Settlement's Lease (sub-slice 10e-2b-2). The draft shows
     each placeholder's Customer and exact amount; the confirm checks that the real charge equals
-    it and the steps on it pay the real charge line."""
+    it and the steps on it pay the real charge line.
+
+    The formula must stay the same as the database's. Migration 123
+    (``20261127_123_deposit_receipt_correction_recovery_lines.py``, the function
+    ``app.settlement_deposit_receipt_recovery_lines``) writes the draft's placeholder as
+    ``md5('deposit-receipt-recovery:' || draft || ':' || refund_id)::uuid``. If the two differ, a
+    plan step names a line id that the draft does not have. Migration 123 is already applied, so
+    change the database side only with a new migration, and change both sides together.
+    ``test_a_recovery_charge_placeholder_line_id_is_fixed_by_the_draft_and_the_refund`` pins the
+    value; the PostgreSQL tests in ``test_settlement_deposit_receipt_recovery_line_migration.py``
+    use it against a recorded draft (DL-307)."""
     digest = hashlib.md5(
         f"deposit-receipt-recovery:{draft_id}:{refund_id}".encode(), usedforsecurity=False
     )
