@@ -44,6 +44,7 @@ import {
   type PageId,
   type SubItem,
 } from "./navigation";
+import { usePageTitle } from "./pageTitle";
 
 const TEXT = {
   menu: ["Menu", "ម៉ឺនុយ"],
@@ -500,6 +501,8 @@ export function AppShell({
   // bar is named after the menu item.
   const title = pageName(page, language);
   const tabsName = openItem === null ? title : menuItemName(openItem, language);
+  // U1 (DL-305): the browser tab names the open page and the app.
+  usePageTitle(title);
   const subTab = subTabFromHash(hash);
   const menu = MENU.map((group) => ({
     group,

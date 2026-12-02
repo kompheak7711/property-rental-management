@@ -71,6 +71,8 @@ Amended by DL-107 (V1-060 B6, 2026-10-28): a button never looks like a text box.
 
 # 3. Application Shell and Navigation
 
+Amended by DL-305 (owner, 29 Nov 2026, plan item U1; WCAG 2.4.2 Page Titled): the browser tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management" (Khmer: "វិក្កយបត្រ · CHETANA Residence Management"). The sign-in screens, and any time no page is open, show "CHETANA Residence Management".
+
 ## UI-008 — Primary Navigation
 
 The application shell provides capability-sensitive navigation to:
