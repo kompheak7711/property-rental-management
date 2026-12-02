@@ -48236,6 +48236,178 @@
     ]
    }
   },
+  "/properties/{property_id}/tenant-bot-qr": {
+   "get": {
+    "operationId": "tenant_bot_qr_properties__property_id__tenant_bot_qr_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Tenant Bot Qr Properties  Property Id  Tenant Bot Qr Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Tenant Bot Qr",
+    "tags": [
+     "properties"
+    ]
+   }
+  },
+  "/properties/{property_id}/tenant-bot-qr/picture": {
+   "delete": {
+    "operationId": "remove_tenant_bot_qr_properties__property_id__tenant_bot_qr_picture_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Tenant Bot Qr Properties  Property Id  Tenant Bot Qr Picture Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Tenant Bot Qr",
+    "tags": [
+     "properties"
+    ]
+   },
+   "get": {
+    "operationId": "tenant_bot_qr_picture_properties__property_id__tenant_bot_qr_picture_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Tenant Bot Qr Picture",
+    "tags": [
+     "properties"
+    ]
+   },
+   "put": {
+    "operationId": "upload_tenant_bot_qr_properties__property_id__tenant_bot_qr_picture_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Upload Tenant Bot Qr Properties  Property Id  Tenant Bot Qr Picture Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload Tenant Bot Qr",
+    "tags": [
+     "properties"
+    ]
+   }
+  },
   "/properties/{property_id}/tenant-helper": {
    "get": {
     "operationId": "read_settings_properties__property_id__tenant_helper_get",

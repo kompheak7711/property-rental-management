@@ -4141,3 +4141,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A search of the relative imports under `frontend/src` finds no loop (4 before).
 - **Links:** DL-296 (R0, the safety net for refactors).
 - **Decision date:** 2026-11-30.
+
+## DL-298 — F1, step 1: a second QR picture, for the Tenant bot, saved apart from the Invoice QR
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item F1, with the recommended answers to the open items: "all 8 open items recommended"; this first PR: "start this first PR on a new branch", 2 Dec 2026). Technical shape by Claude.
+- **Before.** DL-270 and DL-271: Settings had one QR upload. Every Invoice printed the QR code cut out of it, and the Tenant bot's "Pay with ABA QR" sent the same picture whole.
+- **Rule.**
+  - Settings has two QR uploads: the Invoice QR (as before) and the Tenant bot's QR, which "Pay with ABA QR" sends whole.
+  - Both are JPG, PNG or PDF files of up to 10 MB, made into one PNG by the server. A file with no QR code the app can read is refused, the same as the Invoice QR.
+  - Each keeps every upload and removal, and each change writes an audit event. A change to one never changes the other.
+  - When the two QR codes say different things (pay into different accounts), Settings warns but saves the upload. The details of the bot's QR say whether its code is the same as the Invoice QR's.
+  - With no bot QR saved, the bot sends the Invoice QR picture whole, as before; with neither, it says "Please pay at the office". This step does not change the bot yet (step 2).
+- **Built (step 1: database and API; nothing a user sees changes).**
+  - Migration `20271002_482` (DB-BS-016): `app.invoice_qr_pictures` gets `purpose` (`invoice` or `tenant_bot`; rows saved before are `invoice`). The Invoice QR functions read only `invoice` rows (same names, inputs and answers). New functions `app.tenant_bot_qr_picture_details`, `app.tenant_bot_qr_picture` and `app.save_tenant_bot_qr_picture` (audit events `tenant_bot_qr.uploaded` and `tenant_bot_qr.removed`).
+  - API (API-008): `GET /properties/{property_id}/tenant-bot-qr` and `GET`, `PUT` and `DELETE /properties/{property_id}/tenant-bot-qr/picture`, with `same_code_as_invoice_qr` in the details and the refusal codes `TENANT_BOT_QR_*`. The `/invoice-qr` routes do not change. `invoice_qr_api.py`, `invoice_qr_picture.qr_text`, `app.py`; the API snapshots gain only the new routes (DL-296).
+- **Step 2 (next PR).** The second Settings card with the warning; the bot sends its own QR, else the Invoice QR picture, else "Please pay at the office"; the "Pay with ABA QR" button counts either picture as a QR.
+- **Tests:** `backend/tests/test_tenant_bot_qr_picture_migration.py`, `backend/tests/test_tenant_bot_qr_api.py`; the existing Invoice QR tests pass unchanged.
+- **Links:** DL-270, DL-271, DL-272, DL-295, DL-296.
+- **Decision date:** 2026-12-02.

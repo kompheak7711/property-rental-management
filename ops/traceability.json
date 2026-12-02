@@ -80029,6 +80029,137 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "A number typed as soon as the Day review and needs attention lines show is kept: the saved lines are copied into the form while rendering, not in an after-paint effect (the cause of the flaky TEST-FE-2525)."
+    },
+    {
+      "test_id": "test_the_migration_follows_481_and_is_forward_only",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20271002_482 follows 20271001_481, is the head and cannot be undone."
+    },
+    {
+      "test_id": "test_the_tenant_bot_qr_and_the_invoice_qr_are_kept_apart",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "A Tenant bot QR upload or removal never changes the Invoice QR and the other way round; each writes its own audit event (tenant_bot_qr.uploaded, tenant_bot_qr.removed); removing when none is saved changes nothing."
+    },
+    {
+      "test_id": "test_rows_saved_without_a_purpose_are_invoice_qrs",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "A row saved with no purpose, as every row before the migration, is the Invoice QR and not the bot's."
+    },
+    {
+      "test_id": "test_only_settings_save_the_tenant_bot_qr_and_only_as_a_png",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "Only a Settings person saves the bot's QR, only as a PNG with its type; another purpose is refused; rows still never change."
+    },
+    {
+      "test_id": "test_the_app_reads_and_saves_the_tenant_bot_qr_only_through_its_functions",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "The runtime role cannot read the QR table and may run the three Tenant bot QR functions; PUBLIC cannot."
+    },
+    {
+      "test_id": "test_the_qr_code_in_a_saved_picture_is_read",
+      "upstream_ids": [
+        "DL-298"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "The text of the QR code in a saved picture is read (the account it pays into); a picture with no code, or no picture, gives none."
+    },
+    {
+      "test_id": "test_settings_uploads_reads_and_removes_the_tenant_bot_qr_apart_from_the_invoice_qr",
+      "upstream_ids": [
+        "DL-298",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "Settings uploads, reads (the whole picture) and removes the Tenant bot's QR; the Invoice QR is not touched."
+    },
+    {
+      "test_id": "test_the_details_say_whether_the_two_qr_codes_are_the_same",
+      "upstream_ids": [
+        "DL-298",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "same_code_as_invoice_qr is null with only the bot's QR, true for the same code in another picture, false for another account; the Invoice QR answer has no new field."
+    },
+    {
+      "test_id": "test_a_bad_file_is_refused_with_a_tenant_bot_code",
+      "upstream_ids": [
+        "DL-298",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "A wrong type, an unreadable or an empty file is refused with a TENANT_BOT_QR_ code and nothing is saved."
+    },
+    {
+      "test_id": "test_a_picture_with_no_qr_code_is_refused",
+      "upstream_ids": [
+        "DL-298",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "A picture with no QR code that can be read is refused with TENANT_BOT_QR_QR_NOT_FOUND."
+    },
+    {
+      "test_id": "test_only_settings_people_change_the_tenant_bot_qr",
+      "upstream_ids": [
+        "DL-298",
+        "API-008"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_tenant_bot_qr_api.py",
+      "status": "implemented",
+      "notes": "Changing the bot's QR needs settings.manage and the CSRF pair; reading needs property.read."
+    },
+    {
+      "test_id": "test_the_app_flow_runs_the_tenant_bot_functions_as_the_runtime_role",
+      "upstream_ids": [
+        "DL-298",
+        "DB-BS-016"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_tenant_bot_qr_picture_migration.py",
+      "status": "implemented",
+      "notes": "The API's database flow runs the Tenant bot QR functions by name as the app's own role: an unknown Property has no QR, and a save for it reaches the save function, which refuses it."
     }
   ]
 }
