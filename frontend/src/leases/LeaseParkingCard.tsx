@@ -821,7 +821,7 @@ function AgreementCard({
           )}
           {mayEnd && (
             <button
-              className="ui-btn"
+              className="ui-btn danger"
               onClick={() => {
                 setNotice(null);
                 setEnding(true);

@@ -525,7 +525,7 @@ export function InvoiceDetail({
               )}
             {state === "draft" && may("invoices.create") && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   setNotice(null);
                   setDialog("delete");

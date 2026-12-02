@@ -700,7 +700,7 @@ export function LeaseDetail({
             )}
             {lease.status === "DRAFTED" && lease.can_edit && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   open("cancel");
                 }}

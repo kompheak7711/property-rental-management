@@ -4256,3 +4256,13 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2561 in `frontend/src/shell/pageTitle.test.tsx`.
 - **Links:** DL-074, DL-304.
 - **Decision date:** 2026-12-03.
+
+## DL-306 — U2: the destructive buttons DL-277 left plain are red
+
+- **Type:** `OWNER DECISION` (owner, 23 Nov 2026 in DL-277: destructive buttons are red at every width; 29 Nov 2026, UI and refactoring plan, item U2; "merge #134 and start U2", 3 Dec 2026).
+- **Before.** DL-277 made Terminate, Invoice Void, Reverse payment and the Void buttons on expenses red, and listed the rest as still plain, for a later PR.
+- **Rule.** These are red now (the existing `.ui-btn.danger`), at every width: Invoice Delete Draft, Lease Cancel draft, Cancel Reservation, Customer Deactivate, Parking End agreement, Users Disable and End all sessions, Telegram Remove link, Short stay Cancel the booking, and Letters End the Lease. Users Disable was a text link; it is a red button like the others. Captions, icons, confirm dialogs and rights are unchanged.
+- **Built.** One class each in `InvoiceDetail.tsx`, `LeaseDetail.tsx`, `ReservationDetail.tsx`, `CustomerDetail.tsx`, `LeaseParkingCard.tsx`, `UsersTab.tsx` (two), `TelegramPages.tsx`, `StaySteps.tsx` and `LettersPage.tsx`.
+- **Tests:** TEST-FE-2562 in `frontend/src/shell/destructiveButtons.test.tsx` reads each of these ten buttons and fails if one is not red.
+- **Links:** DL-277, DL-304, DL-305.
+- **Decision date:** 2026-12-03.

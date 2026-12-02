@@ -80498,6 +80498,18 @@
       "test_path": "frontend/src/shell/pageTitle.test.tsx",
       "status": "implemented",
       "notes": "U1: the browser tab names the open page in the app's language, then CHETANA Residence Management; signed out it names only the app (WCAG 2.4.2)."
+    },
+    {
+      "test_id": "TEST-FE-2562",
+      "upstream_ids": [
+        "DL-306",
+        "DL-277",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/destructiveButtons.test.tsx",
+      "status": "implemented",
+      "notes": "U2: Invoice Delete Draft, Lease Cancel draft, Cancel Reservation, Customer Deactivate, Parking End agreement, Users Disable and End all sessions, Telegram Remove link, Short stay Cancel the booking and Letters End the Lease are red (.ui-btn.danger)."
     }
   ]
 }

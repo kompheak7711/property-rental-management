@@ -568,7 +568,7 @@ function RentLettersTab({
                           canTerminate && row.lease !== undefined ? (
                             <>
                               <a
-                                className="ui-btn ui-btn-wrap"
+                                className="ui-btn ui-btn-wrap danger"
                                 href={hashForPage(
                                   "leases",
                                   `terminate:${row.lease.lease_id}`,

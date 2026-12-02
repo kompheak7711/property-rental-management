@@ -376,7 +376,7 @@ export function CustomerDetail({
           )}
           {customer.active && customer.can_deactivate && (
             <button
-              className="ui-btn"
+              className="ui-btn danger"
               onClick={() => {
                 setNotice(null);
                 setWarning(null);
