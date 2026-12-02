@@ -951,6 +951,8 @@ Constraints and indexes:
 - Amended by DL-071 (owner, 2026-10-20; answer 10): `invoice_number` is given only at issue, in the format `INV` + 2-digit year of the issue date in `Asia/Phnom_Penh` + 4-digit running number restarting each year (for example `INV260001`; 5 digits after 9999), never reused. A DRAFT Invoice carries only an internal draft reference, never printed and never shown to a Customer. This replaces the rule that every Invoice, DRAFT included, has an `invoice_number`. Not built yet (V1-059); recorded Invoices keep their numbers.
   Built in V1-059 part B (2026-10-24; migration `20270207_195`): `app.next_document_number` keeps one counter per type and Phnom Penh year in `app.document_number_counters` (forward only) and the letters in `app.document_number_series` (INV, RCP, RFD; 2 to 5 capital letters, all different; Settings later, DL-075). The trigger `invoices_zz_document_number` keeps the writer's internal reference in `invoice_number` while the Invoice is a DRAFT (also in the new `draft_reference`) and replaces it with the next INV number when the Invoice is issued; a dropped DRAFT keeps its reference; nobody else may change either column. Decided by Claude: the reference stays in `invoice_number` until issue, so no reader needs a null number.
 
+- Amended by DL-302 (2 Dec 2026, U9 step 1; migration `20271004_484_invoice_document`, on `20271003_483`; additive, forward-only): `app.invoice_document_source(invoice)` gives what the Invoice page shows besides the Invoice, the same for the Invoices screen and the Tenant bot's PDF: `invoice_id`, `property_id`, `invoice` (`app.invoice_resource_snapshot`), `customer_name` (legal name), `customer_phone`, `unit` and `building` (`app.unit_building_heading`, only with two or more buildings); NULL for an unknown Invoice. The Unit is the Invoice's Lease's; an Invoice with no Lease takes the Unit of the Customer's newest Lease (by start date) as primary tenant that is not `DRAFTED` or `CANCELLED`. Run by `prm_runtime` only. Tests: `backend/tests/test_invoice_document_migration.py`.
+
 ## DB-INV-002 — `invoice_lines`
 
 | Column | Type | Null | Rule |
@@ -6258,6 +6260,11 @@ Amended by DL-299 (2 Dec 2026; migration `20271003_483_tenant_bot_pay_qr`, on `2
 - `app.tenant_helper_pay` (DB-AI-008) says `qr` true when either QR is saved.
 
 Tests: `backend/tests/test_tenant_bot_pay_qr_migration.py`.
+
+Amended by DL-302 (2 Dec 2026, U9 step 1; migration `20271004_484`): each Invoice PDF the Tenant bot's send job makes records the Invoice QR it printed.
+
+- `app.invoice_pdf_qrs` (append-only, `SQLSTATE 55000` on change): `id`, `property_id`, `outbox_id` (the Telegram message), `invoice_qr_picture_id` (the Invoice QR upload printed, NULL when none was saved and the PDF asked to pay at the office) and `made_at`. One row per PDF made, so a message tried again has one row per try. `prm_runtime` cannot read it.
+- `app.invoice_qr_for_pdf(property, outbox)`: the Invoice QR picture in use (never the Tenant bot's), or NULL, with its row in `app.invoice_pdf_qrs` in the same step. Run by `prm_runtime` only.
 
 ## DB-SSN-001 — Short-stay guest notices by the Tenant bot (DL-238)
 

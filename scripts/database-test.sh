@@ -387,6 +387,7 @@ database_test_suites='
   tests/test_invoice_qr_picture_migration.py
   tests/test_tenant_bot_qr_picture_migration.py
   tests/test_tenant_bot_pay_qr_migration.py
+  tests/test_invoice_document_migration.py
   tests/test_tenant_helper_records_migration.py
   tests/test_tenant_helper_read_migration.py
   tests/test_tenant_helper_answer_migration.py

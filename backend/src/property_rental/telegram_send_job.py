@@ -643,11 +643,11 @@ def invoice_documents(qr_store: aba_qr.GeneralQrStore) -> InvoiceDocuments:
     """The PDF of each Invoice message (DL-270, U0): with the Invoice QR code saved in Settings
     (read at every message, so a new upload counts at once), or, with none saved, the same PDF
     with no QR and the words to pay at the office (owner 30 Nov 2026). No PayWay QR is made for
-    an Invoice any more; a paid, draft or void Invoice still goes as text."""
+    an Invoice any more; a paid, draft or void Invoice still goes as text. U9 (DL-302): each
+    PDF records the Invoice QR upload it printed."""
 
     def documents(outbox_id: str) -> aba_qr.InvoiceDocument | None:
-        picture = qr_store.invoice_qr_picture()
-        return aba_qr.general_invoice_document(outbox_id, store=qr_store, picture=picture)
+        return aba_qr.general_invoice_document(outbox_id, store=qr_store)
 
     return documents
 

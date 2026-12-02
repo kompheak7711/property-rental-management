@@ -211,6 +211,14 @@ from property_rental.invoice_api import (
     invoice_idempotency_key_reused_response,
     invoice_line_fully_paid_response,
 )
+from property_rental.invoice_document_api import (
+    InvoiceDocumentFlow,
+    PagePdf,
+    PostgresInvoiceDocumentFlow,
+    UnavailableInvoiceDocumentFlow,
+    create_invoice_document_router,
+)
+from property_rental.invoice_pdf import page_pdf
 from property_rental.invoice_qr_api import (
     InvoiceQrFlow,
     PostgresInvoiceQrFlow,
@@ -722,6 +730,8 @@ def create_app(
     property_resource_flow: PropertyResourceFlow | None = None,
     invoice_qr_flow: InvoiceQrFlow | None = None,
     tenant_bot_qr_flow: InvoiceQrFlow | None = None,
+    invoice_document_flow: InvoiceDocumentFlow | None = None,
+    invoice_document_pdf: PagePdf | None = None,
     unit_resource_flow: UnitResourceFlow | None = None,
     unit_inventory_flow: UnitInventoryFlow | None = None,
     building_flow: BuildingFlow | None = None,
@@ -1405,6 +1415,19 @@ def create_app(
             ),
             resolved_invoice_qr_flow,
             resolved_settings,
+        )
+    )
+    # U9 (DL-302): the Invoice page for the Invoices screen, the same page the Tenant bot sends.
+    include_signed_in(
+        create_invoice_document_router(
+            actor_resolver,
+            invoice_document_flow
+            or (
+                PostgresInvoiceDocumentFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableInvoiceDocumentFlow()
+            ),
+            invoice_document_pdf or page_pdf,
         )
     )
     include_signed_in(

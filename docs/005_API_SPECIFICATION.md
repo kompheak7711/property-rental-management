@@ -889,6 +889,13 @@ one/two-period history, or averaging of separately rounded period averages.
 Every request/response has exactly one `customer_id`; `lease_id` is nullable and
 at most one. Rent requires the applicable signed Lease.
 
+Amended by DL-302 (2 Dec 2026, U9 step 1; migration `20271004_484`): the Invoice page, the same page the Tenant bot sends as a PDF.
+
+- `GET /api/v1/invoices/{invoice_id}/document` answers the page as `text/html` (`Cache-Control: private, no-store`) with the policy `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`: no script runs in it and only the app may frame it. A Draft or Void Invoice has its stamp; a Draft, Void or paid Invoice has no pay box; an Invoice to pay has the Invoice QR saved in Settings (only the QR code cut out of it), or "Please pay at the office" when none is saved.
+- `GET /api/v1/invoices/{invoice_id}/document.pdf` answers the same page as `application/pdf`, inline, named `<Invoice number>.pdf` (`invoice-draft.pdf` for a Draft), no-store.
+- Both need `invoices.read` on the Invoice's Property; otherwise, or for an unknown Invoice, 404. Signed out: 401. Any query: 400. The database cannot be read: 503. The page shows the Customer's name and the Unit (with its building) only with `leases.read` or `customers.read`, and the phone only with `customers.read`, as the app's own printed Invoice did.
+- `GET /api/v1/invoice-document/assets/{name}` answers the page's three fonts and the CHETANA logo to anyone signed in (`private, max-age=86400`); any other name is 404.
+
 ## API-051 — Invoice Schema
 
 An Invoice includes:
