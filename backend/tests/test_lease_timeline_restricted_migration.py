@@ -19,8 +19,10 @@ from property_rental.billing import (
     set_initial_rent_due_date,
 )
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
-from property_rental.lease_api import PostgresLeaseResourceFlow
 from property_rental.lease_enforcement import NonpaymentEventKind, RecordLeaseWarning
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from test_billing_service_migration import authenticated, financial_database_url
 from test_initial_rent_lease_start_migration import signed_lease
 from test_invoice_migration import runtime_database_url

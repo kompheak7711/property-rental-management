@@ -4513,3 +4513,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A parser comparison shows each of the 68 Telegram and 48 Spending top-level parts is the same code as before, apart from the added `export`. The same 2,588 frontend tests give the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). The built style sheet is byte for byte the same as the base's. A search of the relative imports under `frontend/src` finds no loop. Formatting, lint, type check, build and the 288 screen checks pass.
 - **Links:** DL-296 (R0), DL-297 (R1, `parts.tsx`), DL-321 (R7a).
 - **Decision date:** 2026-12-04.
+
+## DL-323 — R9, part a: the Lease SQL moves out of the Lease routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's overnight instruction of 4 Dec 2026 to build and merge the remaining waves). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/lease_api.py` (2,053 lines) held three things: the Lease resource records, errors and flow protocol; `PostgresLeaseResourceFlow`, the class with every Lease SQL query and command; and the request models, permission checks and routes.
+- **Rule.** A routes module holds the routes, request models and permission checks. The SQL behind them lives in a `*_resource_store.py` module, and the records, errors and flow protocol both use live in a `*_resource.py` module. The store and the routes import the contract; neither imports the other, so there is no import loop.
+- **Built.**
+  - `lease_resource.py` (new): the paging limits, `LeasePeriodFilter`, the three `LeaseResource*` errors, the resource records (`LeaseResource`, signers, Occupancies, planned occupants, service terms, timeline events and visibility, the pages), `NO_RESTRICTED_EVENTS`, `LeaseResourceFlow` and `UnavailableLeaseResourceFlow`.
+  - `lease_resource_store.py` (new): `PostgresLeaseResourceFlow` and its cursor helpers.
+  - `lease_api.py` keeps the capabilities, the move-out refusals, `timeline_visibility`, the request models, the permission checks, the error translation and `create_lease_router`; it is 1,090 lines.
+  - `app.py` and seven test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Check.** A parser comparison shows that all 53 top-level statements and all 15 comments of the old file are in the three new files unchanged. The API and wiring snapshots of R0 are unchanged: the routes stay in `lease_api.py`. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Not done, for the owner to decide.** `customer_api.py` and `unit_api.py` cannot be split the same way without changing an R0 snapshot. The wiring snapshot records the module of each error class that has its own handler (`customer_api.CustomerIdempotencyKeyReused`, `customer_api.CustomerLifecycleConflict`, `unit_api.UnitVersionConflict`), and their SQL classes raise these errors. Moving the errors changes that snapshot; leaving them means the store imports the routes module. For Customers, the routes module also checks whether its flow is the Postgres class, so that import would make a loop.
+- **Links:** DL-296 (R0).
+- **Decision date:** 2026-12-04.

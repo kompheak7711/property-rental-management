@@ -25,7 +25,9 @@ from property_rental.lease import (
     LeaseCancelCommand,
     LeaseSignCommand,
 )
-from property_rental.lease_api import PostgresLeaseResourceFlow
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from property_rental.move_in import (
     MOVE_IN_CAPABILITY,
     AddLeaseOccupantCommand,

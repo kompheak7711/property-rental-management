@@ -18,7 +18,9 @@ from fastapi.testclient import TestClient
 
 from property_rental.app import create_app
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
-from property_rental.lease_api import PostgresLeaseResourceFlow
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from property_rental.unit_api import (
     PostgresUnitResourceFlow,
     UnitResourceInvalid,

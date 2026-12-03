@@ -26,7 +26,9 @@ from property_rental.api_refusals import RefusedRequest
 from property_rental.app import create_app
 from property_rental.billing import month_end
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
-from property_rental.lease_api import PostgresLeaseResourceFlow
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from test_lease_api_migration import headers
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_short_stay_booking_migration import (
