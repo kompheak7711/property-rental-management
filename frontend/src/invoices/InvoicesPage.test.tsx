@@ -1347,7 +1347,7 @@ describe("Invoices page (V1-058 R5)", () => {
     const parts = [...actions.children].map((part) => part.textContent);
     // Owner 23/11/2026 (phone button fixes): each button and its "Manager only" are one unit
     // that wraps together; on a phone Print, Adjust and Void sit in the "More" menu (CSS shows
-    // the menu under 640 px and the buttons above).
+    // the menu under 640 px and the buttons from 640 px).
     expect(parts).toEqual([
       "Receive payment",
       "Print Invoice",

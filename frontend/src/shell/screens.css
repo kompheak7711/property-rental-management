@@ -2087,7 +2087,7 @@ table.ui-table.ui-grid th[scope="row"] {
 }
 /* On a phone the reading list keeps Unit, New reading and Result; Last reading folds under
    the Unit and Used is left out, so the box to type in stays on the screen. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-entry {
     min-width: 0;
   }
@@ -2107,7 +2107,7 @@ table.ui-table.ui-grid th[scope="row"] {
   }
 }
 /* On a phone each reading line puts its Result and Save under the Unit and the box. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-entry tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -2132,7 +2132,7 @@ table.ui-table.ui-grid th[scope="row"] {
   }
 }
 /* On a phone the Meters list keeps Meter, Last reading and Status; the serial says the type. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-meters {
     min-width: 0;
   }
@@ -3291,7 +3291,7 @@ a.ui-kpi.ui-home-kpi {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-items-head {
     display: none;
   }
@@ -3484,7 +3484,7 @@ a.ui-kpi.ui-home-kpi {
   background: var(--surface);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-dlg.ui-drawer,
   .ui-dlg.ui-drawer.wide {
     width: 100%;
@@ -3603,7 +3603,7 @@ a.ui-kpi.ui-home-kpi {
   color: inherit;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-subtabs {
     flex-wrap: nowrap;
     margin-right: -16px;
@@ -3804,7 +3804,7 @@ a.ui-kpi.ui-home-kpi {
   color: var(--heading);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-tabline {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -3841,7 +3841,7 @@ table.ui-numbering td.ui-num {
 /* Owner 12/11/2026: the Business rules tables, one per group, share their column widths, so
    Value, Effective from and Edit line up down the card. A long rule name or value wraps. On a
    phone each table keeps its own widths, so it still fits the screen. */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   table.ui-rules {
     table-layout: fixed;
   }
@@ -4781,7 +4781,7 @@ ul.ui-unitinv li b {
 /* Administration review fix 9 (owner 13/11/2026): on a phone the tabs of Settings and Users and
    access are equal buttons, two in a row (an odd last one takes the whole row), as on the
    Payments switch, so no tab hides past the right edge. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-page:is([data-page="settings"], [data-page="access"]) .ui-subtabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5173,7 +5173,7 @@ table.ui-table.ui-prodlist td.ui-lowstock {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-stockacts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5190,7 +5190,7 @@ table.ui-table.ui-prodlist td.ui-lowstock {
 }
 
 /* Products review: the tab row keeps one height on every tab, with or without buttons. */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
     > .shell-head-actions,
   .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)

@@ -35,7 +35,7 @@
 
 /* Fix 4: on a phone the 5 Telegram tabs are equal buttons, two in a row (the last one takes the
    whole row), like Users and access, so no tab hides past the right edge. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-tabs:has(> a[href="#/tghealth"]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -107,7 +107,7 @@
   justify-self: start;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-seg.tg-sent-switch {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

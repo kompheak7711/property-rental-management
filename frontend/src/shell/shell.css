@@ -1136,6 +1136,12 @@ html[lang="km"] .shell-head h1 {
 
 /* ---------- narrow screens (DESIGN.md breakpoints) ---------- */
 
+/* U4 (DL-311; the owner's answer Q4 in DL-304), the three screen widths, named in
+   shell/screenWidths.ts: a phone is under 640 px (max-width: 639px), a tablet 640 to 1023 px
+   (min-width: 640px, max-width: 1023px) and a desktop 1024 px and up (min-width: 1024px). The menu
+   is a drawer at 1080 px and narrower (max-width: 1080px; beside the page from 1081px). A few
+   parts keep their own fold widths; TEST-FE-2563 lists them and refuses any other width. */
+
 @media (max-width: 1080px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -1331,7 +1337,7 @@ a.shell-me-text[aria-current="page"] b {
   color: var(--text-2);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-topbar {
     flex-wrap: wrap;
   }
@@ -1352,7 +1358,7 @@ a.shell-me-text[aria-current="page"] b {
 
 /* Staff review fix 3 (owner 16/11/2026): the head is as tall as a button row on every tab, so
    the tab row stays in the same place whether the open tab has buttons or not. */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   .shell-head.shell-head-tabbed:not(.shell-head-many) {
     min-height: 50px;
   }
@@ -1436,7 +1442,7 @@ a.shell-me-text[aria-current="page"] b {
 
 /* On a phone the tab row takes the whole width and the page's buttons sit under it, full
    width and of equal size. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-head.shell-head-tabbed > .shell-tabs,
   .shell-head.shell-head-tabbed > .ui-subtabs {
     flex: 1 1 100%;
@@ -1476,7 +1482,7 @@ a.shell-me-text[aria-current="page"] b {
 }
 
 /* Owner 16/11/2026: on a phone the buttons under a long tab row share one row, equal width. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-head.shell-head-many > .shell-head-actions > .ui-actions,
   .shell-head.shell-head-grouped > .shell-head-actions > .ui-actions {
     display: grid;
@@ -1549,7 +1555,7 @@ a.shell-me-text[aria-current="page"] b {
   font-weight: 700;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-head.shell-head-grouped > .shell-groupsw {
     order: 1;
   }

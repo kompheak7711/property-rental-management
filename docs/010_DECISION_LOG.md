@@ -4319,3 +4319,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** The moved lines are identical to the old ones (compared line by line). `backend/tests/snapshots/openapi.json` and `app_wiring.txt` are unchanged (DL-296), and the same 9,360 tests are collected.
 - **Links:** DL-296 (R0, the safety net for refactors).
 - **Decision date:** 2026-12-03.
+
+## DL-311 — U4: one phone limit; a 640 px window is a tablet
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q4 in DL-304 and item U4; "ok U4", 3 Dec 2026, keeping the parts' own widths).
+- **Before.** DL-304 Q4 set a phone under 640 px, a tablet 640 to 1023 px and a desktop 1024 px and up. 16 media rules used `max-width: 640px` and 3 used `min-width: 641px`, so a window exactly 640 px wide got phone layouts in those places and tablet layouts elsewhere. The phone's Back closed a drawer up to 640 px (`ui.tsx`).
+- **Rule.**
+  - A phone is under 640 px (`max-width: 639px`), a tablet 640 to 1023 px (`min-width: 640px`, `max-width: 1023px`) and a desktop 1024 px and up (`min-width: 1024px`). The menu is a drawer at 1080 px and narrower, as before.
+  - The three are named in `frontend/src/shell/screenWidths.ts` (`PHONE`, `TABLET_UP`, `DESKTOP`) and in a note at the top of the narrow-screen part of `shell.css`. CSS cannot use the names in a media rule, so it writes the numbers.
+  - The parts that fold at their own width keep it (owner, "ok U4"): 480, 520, 600, 620, 760, 900, 1280 and 1399 px (`max-width`), and 700 and 1200 px (`min-width`). Any other width needs a decision first.
+- **Built.** The 16 rules are now `max-width: 639px` and the 3 rules `min-width: 640px`, in `shell/screens.css`, `shell/shell.css`, `telegram/telegram.css` and `shortstays/shortStays.css`; `ui.tsx` uses `PHONE`; three comments that said "above 640 px" say "from 640 px". Only a window exactly 640 px wide looks different; no screen check size is 640 px, so their pictures do not change.
+- **Tests:** TEST-FE-2563 in `frontend/src/shell/screenWidths.test.tsx` reads every CSS file and fails on `max-width: 640px`, `min-width: 641px`, `max-width: 1024px` or `min-width: 1023px`, and on any media width not on its list; it also checks the three names and that the drawer's Back uses `PHONE`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308 (UI-008: the menu drawer at 1080 px).
+- **Decision date:** 2026-12-03.
