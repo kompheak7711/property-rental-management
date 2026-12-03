@@ -1128,6 +1128,8 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03; the rule is the owner's answ
 - A long form (more than about 8 fields, or with sections) also shows an error summary at its top. Each line of the summary names a wrong field and links to it (built by plan item U8).
 - A short form has no summary.
 
+Amended by DL-317 (owner, plan item U8, 2026-12-03): the summary is built for every form in the app (`ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`). A form is long when it has more than 8 fields (a group of option buttons or check boxes counts as one field; buttons are not fields) or 2 or more section headings. After a refused Save the summary says how many boxes to check ("Check these 4 boxes"), and each of its lines gives a wrong box's label and red message and moves the cursor to that box. It is made again at each Save and goes away when no box is wrong. A form that already shows its own summary (Receive payment, Create Invoice) keeps it and gets no second one.
+
 ## UI-095 — Dates and Periods
 
 Display dates in Property-local business context and timestamps with timezone where

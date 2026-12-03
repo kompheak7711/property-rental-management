@@ -80583,6 +80583,19 @@
       "test_path": "frontend/src/shortstays/barWords.test.tsx",
       "status": "implemented",
       "notes": "U10: draws the Short stays Calendar with a booking of each kind (booked and paid, booked and not paid, checked in, checked out, from a booking site, and one whose nights a booking site also holds); each bar shows its state in words under the guest's name (Booked, Checked in, Checked out or Booking site, then Not paid and Also on <site>) and has the same words in its accessible name, in English and Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2569",
+      "upstream_ids": [
+        "DL-317",
+        "DL-304",
+        "DL-308",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/errorSummary.test.tsx",
+      "status": "implemented",
+      "notes": "U8: a refused long form (more than 8 fields, a group of option buttons counting as one, or 2 or more section headings) shows an error summary at its top: \"Check these N boxes\", one line per wrong box in the form's order with its label (without Required) and its red message; a line moves the cursor to its box; the cursor still goes to the first wrong box; the summary is made again at each Save and goes away when nothing is wrong; a short form and a form with its own summary get none; the summary spans all columns; Khmer words."
     }
   ]
 }
