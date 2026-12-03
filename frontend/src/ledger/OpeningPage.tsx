@@ -23,7 +23,7 @@ import {
   openingApi as defaultOpeningApi,
   type TypedLine,
 } from "./openingClient";
-import { Done, Failure, FieldError, useBusy } from "./SpendingPage";
+import { Done, Failure, FieldError, useBusy } from "./parts";
 import { lt } from "./text";
 
 export interface OpeningBalancesProps {

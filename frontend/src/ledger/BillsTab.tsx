@@ -1,0 +1,592 @@
+import { FormEvent, useCallback, useState } from "react";
+import { centsFromText } from "../products/productsClient";
+import { DateInput } from "../shell/DateInput";
+import { dayText, momentText } from "../shell/format";
+import { Icon } from "../shell/icons";
+import { hashForPage } from "../shell/navigation";
+import { PageHead } from "../shell/pageHead";
+import { Chip, CountCard, Dialog } from "../shell/ui";
+import { type Language } from "../signInText";
+import { ExpenseDialog } from "./ExpenseDialog";
+import { accountName, money, useRead, Waiting } from "./LedgerPage";
+import { AmountField, Done, Failure, pick, useBusy } from "./parts";
+import {
+  type BillPayment,
+  type SpendingApi,
+  type SpendingForm,
+  type SupplierBill,
+} from "./spendingClient";
+import {
+  daysBetween,
+  EntryLines,
+  MoneyFrom,
+  named,
+  ReasonField,
+  type Rights,
+} from "./spendingParts";
+import { type LedgerTextKey, lt } from "./text";
+
+/** Reverse a bill payment (mock-up v77): DR the paid-from account, CR 2010. */
+function ReversePaymentDialog({
+  language,
+  propertyId,
+  bill,
+  payment,
+  api,
+  onClose,
+  onDone,
+}: {
+  language: Language;
+  propertyId: string;
+  bill: SupplierBill;
+  payment: BillPayment;
+  api: SpendingApi;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const why = reason.trim();
+    if (why === "") {
+      setError(lt(language, "br_e_reason"));
+      return;
+    }
+    setError(null);
+    work.run(async () => {
+      await api.reverseBillPayment(propertyId, payment.id, why);
+      const again = (await api.bills(propertyId))
+        .find((item) => item.id === bill.id)
+        ?.payments.find((item) => item.id === payment.id);
+      return lt(
+        language,
+        "sb39_rev_done",
+        bill.bill_number,
+        again?.reversal_entry_number ?? "",
+      );
+    }, onDone);
+  }
+
+  return (
+    <Dialog
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, "sb39_rev")}
+      title={lt(language, "sb39_rev_t", bill.bill_number)}
+    >
+      <p>
+        {lt(
+          language,
+          "sb39_rev_b",
+          money(payment.amount_cents),
+          dayText(payment.paid_on),
+          named(
+            language,
+            payment.paid_from_code,
+            payment.paid_from_name,
+            payment.paid_from_name_km,
+          ),
+          bill.supplier_name,
+        )}
+      </p>
+      <ReasonField
+        error={error}
+        language={language}
+        onChange={setReason}
+        value={reason}
+      />
+      <EntryLines
+        language={language}
+        lines={[
+          {
+            code: payment.paid_from_code,
+            debit: payment.amount_cents,
+            credit: 0,
+          },
+          { code: "2010", debit: 0, credit: payment.amount_cents },
+        ]}
+      />
+      <p className="ui-muted">
+        <Icon name="info" small /> {lt(language, "sb39_rev_n")}
+      </p>
+      <Failure text={work.failure} />
+    </Dialog>
+  );
+}
+
+/* ---------- Supplier bills ---------- */
+
+type BillFilter = "open" | "late" | "paid";
+
+export function BillsTab({
+  language,
+  propertyId,
+  active,
+  rights,
+  api,
+}: {
+  language: Language;
+  propertyId: string;
+  active: boolean;
+  rights: Rights;
+  api: SpendingApi;
+}) {
+  const readList = useCallback(() => api.bills(propertyId), [api, propertyId]);
+  const readForm = useCallback(() => api.form(propertyId), [api, propertyId]);
+  const list = useRead<SupplierBill[]>(active, readList);
+  const form = useRead<SpendingForm>(active, readForm);
+  const [filter, setFilter] = useState<BillFilter>("open");
+  const [adding, setAdding] = useState(false);
+  const [paying, setPaying] = useState<SupplierBill | null>(null);
+  const [reversing, setReversing] = useState<{
+    bill: SupplierBill;
+    payment: BillPayment;
+  } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const formData = form.data;
+  const today = formData?.today ?? "";
+  const rows = list.data;
+  const lateDays = (bill: SupplierBill) =>
+    today === "" ? 0 : daysBetween(bill.due_date, today);
+  const header = (
+    <PageHead>
+      <div>
+        <h2 id="sb-title">{lt(language, "sb_t")}</h2>
+        <p>{lt(language, "sb_sub")}</p>
+      </div>
+      {rights.pay && (
+        <span className="ui-actions">
+          <button
+            className="ui-btn primary"
+            disabled={formData === null}
+            onClick={() => {
+              setDone(null);
+              setAdding(true);
+            }}
+            aria-label={lt(language, "sb_new")}
+            title={lt(language, "sb_new")}
+            type="button"
+          >
+            <Icon name="plus" small />
+            {lt(language, "b_bill")}
+          </button>
+        </span>
+      )}
+    </PageHead>
+  );
+  const reloadAll = (text: string) => {
+    setAdding(false);
+    setPaying(null);
+    setReversing(null);
+    setDone(text);
+    list.reload();
+    form.reload();
+  };
+  const dialogs = (
+    <>
+      {adding && formData !== null && (
+        <ExpenseDialog
+          api={api}
+          form={formData}
+          language={language}
+          onClose={() => {
+            setAdding(false);
+          }}
+          onSaved={reloadAll}
+          pay="later"
+          propertyId={propertyId}
+        />
+      )}
+      {reversing !== null && (
+        <ReversePaymentDialog
+          api={api}
+          bill={reversing.bill}
+          language={language}
+          onClose={() => {
+            setReversing(null);
+          }}
+          onDone={reloadAll}
+          payment={reversing.payment}
+          propertyId={propertyId}
+        />
+      )}
+      {paying !== null && formData !== null && (
+        <PayBillDialog
+          api={api}
+          bill={paying}
+          form={formData}
+          language={language}
+          onClose={() => {
+            setPaying(null);
+          }}
+          onPaid={reloadAll}
+          propertyId={propertyId}
+        />
+      )}
+    </>
+  );
+  if (rows === null) {
+    return (
+      <section aria-labelledby="sb-title" className="ui-card">
+        {header}
+        <Waiting
+          failed={list.failed}
+          language={language}
+          onRetry={list.reload}
+        />
+      </section>
+    );
+  }
+  const live = rows.filter((bill) => bill.status !== "VOID");
+  const sets: Record<BillFilter, SupplierBill[]> = {
+    open: live.filter((bill) => bill.still_to_pay_cents > 0),
+    late: live.filter(
+      (bill) => bill.still_to_pay_cents > 0 && lateDays(bill) > 0,
+    ),
+    paid: live.filter((bill) => bill.still_to_pay_cents <= 0),
+  };
+  const left = (items: SupplierBill[]) =>
+    items.reduce((total, bill) => total + bill.still_to_pay_cents, 0);
+  const shown = sets[filter]
+    .slice()
+    .sort((a, b) =>
+      filter === "paid"
+        ? b.bill_date.localeCompare(a.bill_date)
+        : a.due_date.localeCompare(b.due_date),
+    );
+  const listTitle: Record<BillFilter, LedgerTextKey> = {
+    open: "sb_l_open",
+    late: "sb_l_late",
+    paid: "sb_l_paid",
+  };
+  return (
+    <>
+      <Done text={done} />
+      <section aria-labelledby="sb-title" className="ui-card">
+        {header}
+        <div className="ui-kpis">
+          <CountCard
+            icon="invoice"
+            label={lt(language, "sb_c_open")}
+            note={lt(language, "sb_c_n", String(sets.open.length))}
+            onPress={() => {
+              setFilter("open");
+            }}
+            pressed={filter === "open"}
+            tone="warn"
+            value={sets.open.length}
+            valueText={money(left(sets.open))}
+          />
+          <CountCard
+            icon="alert"
+            label={lt(language, "sb_c_late")}
+            note={lt(language, "sb_c_n", String(sets.late.length))}
+            onPress={() => {
+              setFilter(filter === "late" ? "open" : "late");
+            }}
+            pressed={filter === "late"}
+            tone="err"
+            value={sets.late.length}
+            valueText={money(left(sets.late))}
+          />
+          <CountCard
+            icon="check"
+            label={lt(language, "sb_c_paid")}
+            onPress={() => {
+              setFilter(filter === "paid" ? "open" : "paid");
+            }}
+            pressed={filter === "paid"}
+            tone="ok"
+            value={sets.paid.length}
+          />
+        </div>
+      </section>
+      <section aria-labelledby="sb-list" className="ui-card pad0">
+        <h2 className="pad" id="sb-list">
+          {lt(language, listTitle[filter])}{" "}
+          <span className="ui-count ui-num">{shown.length}</span>
+        </h2>
+        {shown.length === 0 ? (
+          <p className="ui-empty pad">{lt(language, "sb_none")}</p>
+        ) : (
+          <div className="ui-tablewrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th scope="col">{lt(language, "no")}</th>
+                  <th scope="col">{lt(language, "x_sup")}</th>
+                  <th scope="col">{lt(language, "sb_due")}</th>
+                  <th className="r" scope="col">
+                    {lt(language, "amount")}
+                  </th>
+                  <th className="r" scope="col">
+                    {lt(language, "sb_left")}
+                  </th>
+                  <th scope="col">{lt(language, "col_status")}</th>
+                  <th scope="col">
+                    <span className="ui-sr">{lt(language, "sb_pay")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((bill) => {
+                  const late = lateDays(bill);
+                  const unpaid = bill.still_to_pay_cents > 0;
+                  return (
+                    <tr key={bill.id}>
+                      <td>
+                        <span className="ui-num">{bill.bill_number}</span>
+                        <span className="ui-sub2 ui-num">
+                          {dayText(bill.bill_date)}
+                        </span>
+                      </td>
+                      <td>
+                        {bill.supplier_name}
+                        {bill.account_name !== null && (
+                          <span className="ui-sub2">
+                            {accountName(language, {
+                              name_en: bill.account_name,
+                              name_km: bill.account_name_km,
+                            })}
+                          </span>
+                        )}
+                        {bill.supplier_reference !== null && (
+                          <span className="ui-sub2">
+                            {bill.supplier_reference}
+                          </span>
+                        )}
+                        {bill.entry_number !== null && (
+                          <span className="ui-sub2">
+                            <a
+                              className="ui-num"
+                              href={hashForPage("journal", bill.entry_number)}
+                            >
+                              {lt(language, "er_s_entry", bill.entry_number)}
+                            </a>
+                          </span>
+                        )}
+                        {bill.payments.map((payment) => {
+                          const paidText = lt(
+                            language,
+                            "sb39_paid",
+                            money(payment.amount_cents),
+                            dayText(payment.paid_on),
+                            named(
+                              language,
+                              payment.paid_from_code,
+                              payment.paid_from_name,
+                              payment.paid_from_name_km,
+                            ),
+                          );
+                          const entry = payment.reversed
+                            ? payment.reversal_entry_number
+                            : payment.entry_number;
+                          return (
+                            <span className="ui-sub2" key={payment.id}>
+                              {payment.reversed ? (
+                                <>
+                                  <s>{paidText}</s> ·{" "}
+                                  {lt(
+                                    language,
+                                    "sb39_reved",
+                                    payment.reversed_by_name ?? "",
+                                    momentText(payment.reversed_at),
+                                    payment.reversal_reason ?? "",
+                                  )}
+                                </>
+                              ) : (
+                                paidText
+                              )}
+                              {entry !== null && (
+                                <>
+                                  {" · "}
+                                  <a
+                                    className="ui-num"
+                                    href={hashForPage("journal", entry)}
+                                  >
+                                    {entry}
+                                  </a>
+                                </>
+                              )}
+                              {!payment.reversed && rights.pay && (
+                                <>
+                                  {" "}
+                                  <button
+                                    className="ui-btn danger"
+                                    onClick={() => {
+                                      setDone(null);
+                                      setReversing({ bill, payment });
+                                    }}
+                                    type="button"
+                                  >
+                                    <Icon name="swap" small />
+                                    {lt(language, "sb39_rev")}
+                                  </button>
+                                </>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </td>
+                      <td className="ui-num">{dayText(bill.due_date)}</td>
+                      <td className="r ui-num">{money(bill.amount_cents)}</td>
+                      <td className="r ui-num">
+                        {money(Math.max(bill.still_to_pay_cents, 0))}
+                      </td>
+                      <td>
+                        {!unpaid ? (
+                          <Chip icon="check" tone="ok">
+                            {lt(language, "sb_st_paid")}
+                          </Chip>
+                        ) : late > 0 ? (
+                          <Chip icon="alert" tone="err">
+                            {lt(language, "sb_st_late", String(late))}
+                          </Chip>
+                        ) : (
+                          <Chip icon="clock" tone="info">
+                            {lt(language, "sb_st_open")}
+                          </Chip>
+                        )}
+                      </td>
+                      <td>
+                        {unpaid && rights.pay && (
+                          <button
+                            className="ui-btn"
+                            disabled={formData === null}
+                            onClick={() => {
+                              setDone(null);
+                              setPaying(bill);
+                            }}
+                            type="button"
+                          >
+                            <Icon name="payments" small />
+                            {lt(language, "sb_pay")}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="ui-muted pad">
+          <Icon name="info" small /> {lt(language, "sb_note")}
+        </p>
+      </section>
+      {dialogs}
+    </>
+  );
+}
+
+function PayBillDialog({
+  language,
+  propertyId,
+  form,
+  bill,
+  api,
+  onClose,
+  onPaid,
+}: {
+  language: Language;
+  propertyId: string;
+  form: SpendingForm;
+  bill: SupplierBill;
+  api: SpendingApi;
+  onClose: () => void;
+  onPaid: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [day, setDay] = useState(form.today);
+  const [amount, setAmount] = useState(
+    (bill.still_to_pay_cents / 100).toFixed(2),
+  );
+  const [from, setFrom] = useState(pick(form.money_accounts, "1020"));
+  const [error, setError] = useState<string | null>(null);
+  const cents = centsFromText(amount);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (cents === null || cents <= 0) {
+      setError(lt(language, "x_e_amt"));
+      return;
+    }
+    if (cents > bill.still_to_pay_cents) {
+      setError(lt(language, "sb_e_more", money(bill.still_to_pay_cents)));
+      return;
+    }
+    if (day === "") return;
+    setError(null);
+    work.run(async () => {
+      const made = await api.payBill(propertyId, bill.id, {
+        from_code: from,
+        paid_on: day,
+        amount_cents: cents,
+      });
+      const paid = (await api.bills(propertyId))
+        .find((item) => item.id === bill.id)
+        ?.payments.find((payment) => payment.id === made);
+      return lt(
+        language,
+        "sb_paid",
+        bill.bill_number,
+        paid?.entry_number ?? "",
+      );
+    }, onPaid);
+  }
+
+  return (
+    <Dialog
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, "sb_pay")}
+      title={lt(language, "sb_pay_t", bill.bill_number)}
+    >
+      <p>
+        {bill.supplier_name} · {lt(language, "sb_left")}{" "}
+        {money(bill.still_to_pay_cents)}
+      </p>
+      <div className="ui-row2">
+        <div className="ui-field">
+          <label htmlFor="sp-day">
+            {lt(language, "date")}
+            <span className="req">{lt(language, "required")}</span>
+          </label>
+          <DateInput
+            calendarLabel={lt(language, "date")}
+            id="sp-day"
+            language={language}
+            onChange={setDay}
+            required
+            value={day}
+          />
+        </div>
+        <AmountField
+          error={error}
+          id="sp-amount"
+          label={lt(language, "amount")}
+          language={language}
+          onChange={setAmount}
+          value={amount}
+        />
+      </div>
+      <MoneyFrom
+        accounts={form.money_accounts}
+        id="sp-from"
+        label={lt(language, "x_from")}
+        language={language}
+        onChange={setFrom}
+        value={from}
+      />
+      <Failure text={work.failure} />
+    </Dialog>
+  );
+}

@@ -16,7 +16,7 @@ const DESTRUCTIVE: readonly (readonly [string, string, string])[] = [
   ["leases/LeaseParkingCard.tsx", "pe_end", "Parking End agreement"],
   ["settings/UsersTab.tsx", "dis_btn", "Users Disable"],
   ["settings/UsersTab.tsx", "se_revoke", "Users End all sessions"],
-  ["telegram/TelegramPages.tsx", "remove", "Telegram Remove link"],
+  ["telegram/LinkedTenantsPage.tsx", "remove", "Telegram Remove link"],
   ["shortstays/StaySteps.tsx", "can_b", "Short stay Cancel the booking"],
   ["letters/LettersPage.tsx", "term", "Letters End the Lease"],
 ];
