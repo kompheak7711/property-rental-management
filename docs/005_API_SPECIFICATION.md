@@ -1694,7 +1694,7 @@ slice 11e-1, and both may be left out when the released value pays nothing.
 
 V1-056 slice 11f (2026-10-25; no migration; no new route): the browser client of the slice 11
 routes, `frontend/src/settlementClient.ts`, with the request forms in
-`frontend/src/settlementForms.ts`, written from the routes' request models (a backend test fails
+`frontend/src/moveout/settlementForms.ts`, written from the routes' request models (a backend test fails
 when they differ). Every command sends its `X-CSRF-Token` and, where the route takes one, its
 `Idempotency-Key` (the cleaning rate and charge use their own `rate_id` and `charge_id`); the
 hand-back resolution sends the Invoice version as `If-Match`; a financial draft, Final
