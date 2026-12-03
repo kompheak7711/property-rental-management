@@ -65736,7 +65736,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
       "status": "implemented",
-      "notes": "Short stays: shows one row per Unit and one bar per stay with the guest's name (Leasing batch 13/11/2026: the Calendar as a booking chart, the Units under their Unit type; not paid is said on the bar); a free night opens New booking."
+      "notes": "Short stays: shows one row per Unit and one bar per stay with the guest's name (Leasing batch 13/11/2026: the Calendar as a booking chart, the Units under their Unit type; not paid is said on the bar; U10, DL-316: its state in words under the name and in its accessible name); a free night opens New booking."
     },
     {
       "test_id": "TEST-FE-1601",
@@ -80570,6 +80570,19 @@
       "test_path": "frontend/src/signInColours.test.tsx",
       "status": "implemented",
       "notes": "U7: reads the light --si-* tokens of .sign-in-layer and the dark ones under @media (prefers-color-scheme: dark) :root:not([data-theme=\"light\"]) .sign-in-layer in signIn.css; every token has a dark value; words reach 4.5:1 (text, headings, links, field errors, the brand panel's words, the main button, the three notices) and edges and the focus ring 3:1, in light and dark; the brand panel uses --si-brand-bg, the text boxes --si-input, and the panel keeps the reversed logo."
+    },
+    {
+      "test_id": "TEST-FE-2568",
+      "upstream_ids": [
+        "DL-316",
+        "DL-304",
+        "UI-007",
+        "PR-SS-STEP2"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/barWords.test.tsx",
+      "status": "implemented",
+      "notes": "U10: draws the Short stays Calendar with a booking of each kind (booked and paid, booked and not paid, checked in, checked out, from a booking site, and one whose nights a booking site also holds); each bar shows its state in words under the guest's name (Booked, Checked in, Checked out or Booking site, then Not paid and Also on <site>) and has the same words in its accessible name, in English and Khmer."
     }
   ]
 }

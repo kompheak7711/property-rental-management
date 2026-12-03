@@ -4387,3 +4387,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2567 in `frontend/src/signInColours.test.tsx`: every `--si-*` token has a dark value; the words, edges and focus ring reach their contrast in light and dark; the panel and the text boxes use their tokens; the panel keeps the reversed logo. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-314.
 - **Decision date:** 2026-12-03.
+
+## DL-316 — U10: every booking bar says its state in words
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q5 in DL-304 and item U10; "ok U10", 3 Dec 2026).
+- **Before.** On the Short stays Calendar a booking bar showed only the guest's name. Booked, Checked in, Checked out and From a booking site differed only by the bar's colour; not paid only by an orange dot; a booking site holding the same nights only by a red outline, with its words in a hover tip that a phone cannot show. A screen reader heard "not paid" and "checked out", but never "Checked in" or "Booking site".
+- **Rule.** The booking colours, the orange dot and the red outline stay, and every booking bar also says its state in words, so no state is shown by colour alone (WCAG 1.4.1; UI-007 as amended by DL-308).
+- **Built.**
+  - Under the guest's name, a line of small words (12 px, 13 px in Khmer): Booked, Checked in, Checked out or Booking site, the words of the colour legend; then "· Not paid" when the booking is not paid; then "· Also on <site>" when a booking site also holds its nights. In Khmer: បានកក់, បានចូល, បានចេញ, គេហទំព័រកក់, មិនទាន់បង់, and the one new text ក៏មាននៅ <site>.
+  - The bar's name for a screen reader and its hover text say the same words, for example "Lim Dara · Booked · Not paid · ST260001". They replace the texts "{0}, not paid" and "{0}, checked out".
+  - Both lines fit the 44 px bar. Like the guest's name, the words widen the night columns where they need to, so they are never cut off: in the screen checks the phone calendar is 36 px wider (its first two nights 54.5 px to 72.5 px).
+  - The other bars (Lease, Reserved, Not for rent, Closed and a booking site's own hold) already showed a word and are unchanged, as are the colours and the legend.
+- **Tests:** TEST-FE-2568 in `frontend/src/shortstays/barWords.test.tsx`: a bar of each kind (booked, not paid, checked in, checked out, booking site, also on a booking site) shows its words under the guest's name and has them in its name, in English and Khmer. TEST-FE-1600 expects the new name and words. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308.
+- **Decision date:** 2026-12-03.
