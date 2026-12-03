@@ -80510,6 +80510,18 @@
       "test_path": "frontend/src/shell/destructiveButtons.test.tsx",
       "status": "implemented",
       "notes": "U2: Invoice Delete Draft, Lease Cancel draft, Cancel Reservation, Customer Deactivate, Parking End agreement, Users Disable and End all sessions, Telegram Remove link, Short stay Cancel the booking and Letters End the Lease are red (.ui-btn.danger)."
+    },
+    {
+      "test_id": "TEST-FE-2563",
+      "upstream_ids": [
+        "DL-311",
+        "DL-304",
+        "UI-008"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/screenWidths.test.tsx",
+      "status": "implemented",
+      "notes": "U4: a phone is under 640 px, a tablet 640 to 1023 px and a desktop 1024 px and up (shell/screenWidths.ts). No media rule uses max-width 640px, min-width 641px, max-width 1024px or min-width 1023px; every media width is one of these, the 1080 px menu drawer or a part's own width on the list; the phone's Back closes a drawer only under 640 px."
     }
   ]
 }

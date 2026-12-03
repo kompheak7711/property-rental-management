@@ -552,7 +552,7 @@ export function InvoiceDetail({
               )}
             {/* Owner 23/11/2026 (phone button fixes, items 1, 2 and 5): each button keeps its
                 "Manager only" note with it, Void is red, and on a phone Print, Adjust and Void
-                sit in one "More" menu when all three are there. Above 640 px all show. */}
+                sit in one "More" menu when all three are there. From 640 px all show. */}
             <button
               className={moreMenu ? "ui-btn ui-nophone" : "ui-btn"}
               onClick={printPdf}

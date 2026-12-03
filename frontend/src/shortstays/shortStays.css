@@ -759,7 +759,7 @@ form.ss-form .ui-date input {
   justify-content: center;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ss-views {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

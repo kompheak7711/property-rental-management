@@ -1717,7 +1717,7 @@ function StatementsTab({
           )}
         </PageHead>
         {/* Owner 23/11/2026 (phone button fixes, item 3): on a phone the 8 report choices are
-            one native list, "Report"; above 640 px the buttons stay. Both set the same report
+            one native list, "Report"; from 640 px the buttons stay. Both set the same report
             and the same address. */}
         <div
           aria-label={lt(language, "r_title")}
