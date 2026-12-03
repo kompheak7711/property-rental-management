@@ -4306,3 +4306,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** unchanged. TEST-FE-1076 in `frontend/src/shell/buttons.test.ts` checks the button colours and their contrast in light and dark, the outline rule of buttons, switches, the date and calendar buttons and the icon buttons, the bold centred words, and the switch's selected-card look.
 - **Links:** DL-107, DL-306, DL-308.
 - **Decision date:** 2026-12-03.
+
+## DL-310 — R3: the error handlers and the request middleware move out of `create_app()`
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R3; "ok R3", 3 Dec 2026). A refactor: nothing a user or a client sees changes.
+- **Before.** `create_app()` in `backend/src/property_rental/app.py` was about 1,600 lines: the settings and the `FastAPI` object, 35 error handlers, the request middleware and about 90 router includes, all in one function.
+- **Rule.**
+  - The 35 error handlers live in `_add_error_handlers(app)`, and the request middleware (`add_request_id`: the request id, the 500 answer for an unhandled exception, the no-store caching rule and the log lines) in `_add_request_middleware(app, logger)`. Both are moved word for word, in the same order.
+  - `create_app()` calls them where the code was: after the `FastAPI` object is made and before the routers. Its parameters do not change (109 test files call it by keyword).
+  - The routers stay in `create_app()`. One function for all of them would need about 90 parameters; splitting them by area is a possible later step (R3b), only if the owner asks for it.
+- **Built.** `backend/src/property_rental/app.py`: two new module functions; `create_app()` is 1,156 lines (was 1,615). No API, schema, migration or test change.
+- **Check.** The moved lines are identical to the old ones (compared line by line). `backend/tests/snapshots/openapi.json` and `app_wiring.txt` are unchanged (DL-296), and the same 9,360 tests are collected.
+- **Links:** DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-12-03.
