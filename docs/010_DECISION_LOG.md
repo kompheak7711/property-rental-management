@@ -4332,3 +4332,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2563 in `frontend/src/shell/screenWidths.test.tsx` reads every CSS file and fails on `max-width: 640px`, `min-width: 641px`, `max-width: 1024px` or `min-width: 1023px`, and on any media width not on its list; it also checks the three names and that the drawer's Back uses `PHONE`. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-308 (UI-008: the menu drawer at 1080 px).
 - **Decision date:** 2026-12-03.
+
+## DL-312 — U5: five corner tokens; every corner on a screen uses one
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q3 in DL-304 and item U5; "ok U5", 3 Dec 2026).
+- **Before.** The screens used 20 corner sizes: 2, 3, 4, 6, 7, 8, 10, 12 and 999 px, 0.375, 0.4, 0.5 and 0.75 rem, 50%, a `--radius` token of 8 px and a `--r` that nothing set (always 12 px).
+- **Rule.**
+  - Five tokens in `shell.css` `:root`, which every screen loads, the sign-in screen too: `--radius-s` 4 px, `--radius-m` 8 px, `--radius-l` 12 px, `--radius-pill` 999 px and `--radius-circle` 50%.
+  - Every corner on a screen is one of them or 0. A size off the scale moved to the nearest token, a tie upwards: 2 and 3 px to 4; 6 and 7 px, 0.375 and 0.4 rem to 8; 10 px to 12. The old `--radius` is gone (its 20 uses are `--radius-m`).
+  - The printed sheets keep their corners in mm (`shell/paperSheet.css`, `payments/receiptDocument.css`, `hr/staffCard.css`): they are paper sizes.
+- **Built.** 155 corner rules in 11 CSS files. What looks different: 35 corners grow by 1 to 2 px (the menu items, the booking bars, the older forms, the menu's fly-out, the bill field, the booking lines, Telegram visits and two legend swatches). No screen's size or layout changes: of the 288 screen check pictures none changes height, and 123 change by a few corner pixels only (at most 1,313 pixels, the Short stays calendar's bars).
+- **Tests:** TEST-FE-2564 in `frontend/src/shell/corners.test.tsx` checks the five tokens and that every corner is 0 or a token, with mm only on the printed sheets. TEST-FE-1933 (`subTabs.test.tsx`) reads the sub-tab box's corner as `var(--radius-m)` instead of `8px`, and its no-pill check also refuses `--radius-pill`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-311.
+- **Decision date:** 2026-12-03.

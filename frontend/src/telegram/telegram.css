@@ -58,7 +58,7 @@
     min-height: 44px;
     padding: 6px 10px;
     border: 1px solid var(--btn-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--btn-bg);
     text-align: center;
     white-space: normal;

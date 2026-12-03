@@ -65,7 +65,7 @@ h1 {
   width: min(100%, 30rem);
   padding: clamp(1.5rem, 5vw, 2.5rem);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-l);
   background: var(--surface);
   box-shadow: 0 0.75rem 2rem rgb(23 32 51 / 8%);
 }
@@ -108,7 +108,7 @@ h1 {
   min-height: 2.75rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   color: inherit;
   background-color: var(--surface);
   font: inherit;
@@ -124,7 +124,7 @@ h1 {
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
   border: 0;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   color: var(--surface);
   background: var(--primary);
   font: inherit;
@@ -172,7 +172,7 @@ h1 {
   margin: 0;
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
 }
 
 .form-stack fieldset label {
@@ -192,7 +192,7 @@ h1 {
   margin-block: 1.25rem;
   padding: 1rem;
   border: 0.125rem solid var(--warn);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--warn-bg);
 }
 
@@ -234,7 +234,7 @@ h1 {
 .information-card {
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
@@ -300,7 +300,7 @@ h1 {
   justify-content: space-between;
   padding: 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 
@@ -325,7 +325,7 @@ h1 {
   margin-top: 1rem;
   padding: 1rem;
   border: 0.125rem solid var(--err);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--err-bg);
 }
 
@@ -374,7 +374,7 @@ h1 {
 .correction-source {
   padding: 1rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
@@ -402,7 +402,7 @@ h1 {
   margin-top: 1rem;
   padding: 1rem;
   border: 0.125rem solid var(--info);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--info-bg);
 }
 
@@ -507,7 +507,7 @@ h1 {
   margin: 0;
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
 }
 
 .financial-management label {
@@ -525,7 +525,7 @@ h1 {
   min-height: 2.75rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border-strong);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   color: inherit;
   background-color: var(--surface);
   font: inherit;
@@ -540,7 +540,7 @@ h1 {
   min-height: 2.75rem;
   padding: 0.625rem 1rem;
   border: 1px solid var(--primary);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-m);
   background: var(--primary);
   color: var(--on-primary);
   font: inherit;
@@ -633,7 +633,7 @@ h1 {
   margin: 0;
   padding: clamp(1rem, 3vw, 2rem);
   border: 2px solid var(--primary);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-l);
   background: var(--surface);
   box-shadow: 0 1rem 3rem rgb(23 32 51 / 25%);
 }
@@ -709,7 +709,7 @@ h1 {
 .ledger-position > div {
   padding: 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius-m);
 }
 .ledger-position > div:first-child {
   background: var(--sunken);

@@ -140,7 +140,7 @@ html[lang="km"] .sign-in-layer {
 .sign-in-language {
   display: flex;
   border: 1px solid var(--si-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   overflow: hidden;
 }
 
@@ -165,7 +165,7 @@ html[lang="km"] .sign-in-layer {
   margin-block: auto;
   background: var(--si-surface);
   border: 1px solid var(--si-border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   box-shadow: 0 1px 3px rgb(37 42 40 / 12%);
   padding: 30px 28px;
   display: grid;
@@ -215,7 +215,7 @@ html[lang="km"] .sign-in-layer {
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--si-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--si-surface);
   color: var(--si-text);
   font: inherit;
@@ -258,7 +258,7 @@ html[lang="km"] .sign-in-layer {
   min-height: 44px;
   padding: 8px 16px;
   border: 1px solid var(--si-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--si-surface);
   color: var(--si-text);
   font: inherit;
@@ -304,7 +304,7 @@ html[lang="km"] .sign-in-layer {
   display: grid;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--si-sunken);
 }
 
@@ -333,7 +333,7 @@ html[lang="km"] .sign-in-layer {
 
 .sign-in-box {
   border: 1px solid var(--si-border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   padding: 14px 16px;
   display: grid;
   gap: 10px;
@@ -390,7 +390,7 @@ html[lang="km"] .sign-in-layer {
   width: 200px;
   height: 200px;
   border: 1px solid var(--si-border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   flex: none;
   background: #fff;
 }
@@ -407,7 +407,7 @@ html[lang="km"] .sign-in-layer {
   margin: 0;
   padding: 14px 16px 14px 40px;
   background: var(--si-sunken);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 22px;
@@ -443,7 +443,7 @@ html[lang="km"] .sign-in-layer {
 .sign-in-icon {
   width: 52px;
   height: 52px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--si-sunken);
   display: grid;
   place-items: center;
