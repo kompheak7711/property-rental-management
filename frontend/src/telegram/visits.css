@@ -22,7 +22,7 @@
 }
 
 .vr-month b {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 @media (max-width: 760px) {
