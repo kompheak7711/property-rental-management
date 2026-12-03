@@ -15,12 +15,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { App } from "./App";
+import type { CustomerReconciliationRequirement } from "./customers/CustomerManagement";
 import {
-  App,
   clearCustomerReconciliation,
   reserveCustomerReconciliation,
-} from "./App";
-import type { CustomerReconciliationRequirement } from "./customers/CustomerManagement";
+} from "./customers/reconciliationStore";
 import { defaultFinancialUiServices } from "./financial/FinancialManagement";
 import {
   FINANCIAL_CAPABILITIES,

@@ -4486,3 +4486,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A comparison of all 100 changed frontend files with the base shows only import paths and Prettier's wrapping changed. The frontend run has the same 2,588 tests with the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). Formatting, lint, type check, build and the 288 screen checks pass. The trace check passes, and still fails when a moved entry's notes or path is changed. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED`, is Linux-only and unchanged).
 - **Links:** DL-296 (R0), DL-297 (R1), DL-319 (R5).
 - **Decision date:** 2026-12-04.
+
+## DL-321 — R7a: the saved customer reconciliation moves out of App.tsx
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R7; the owner's overnight instruction of 4 Dec 2026 to build and merge the remaining waves). A move of code only: nothing a user sees or the browser stores changes.
+- **Before.** `App.tsx` (2,939 lines) held, above the `App` component, the about 415 lines that keep a Customer command whose result is not yet known: the IndexedDB key store, the AES sealing of the saved record in local storage, reading and writing it, and the browser lock that makes a reload or a second tab check it first.
+- **Rule.** The saved customer reconciliation lives in `frontend/src/customers/reconciliationStore.ts`. `App.tsx` imports the five names it uses: `CUSTOMER_RECONCILIATION_STORAGE_KEY`, `sameCustomerReconciliation`, `readStoredCustomerReconciliation`, `reserveCustomerReconciliation` and `clearCustomerReconciliation`.
+- **Built.**
+  - The new file is the old lines unchanged, with `export` on three of them and an import of the `CustomerReconciliationRequirement` type. `App.tsx` is the old file without those lines and with one import; it is now 2,529 lines.
+  - The storage key, database name, key id, sealed format and lock name are unchanged, so a record saved before this change is still read. The open database is still kept once per page.
+  - `App.test.tsx` imports the reserve and clear functions from the new file; its tests stay where they are, so no trace entry changes.
+  - Left for later parts of R7: App's customer-gate state and handlers, then the property configuration and the recovery codes, each into a hook. The 51 page blocks use about 60 of App's values and 46 of its props, so moving them as one block would not help. The only provider, `BuildingChoiceProvider`, is already its own component.
+- **Check.** A comparison shows the two files are exactly the old lines, as described. The same 2,588 frontend tests give the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). Formatting, lint, type check, build and the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-320 (R6).
+- **Decision date:** 2026-12-04.
