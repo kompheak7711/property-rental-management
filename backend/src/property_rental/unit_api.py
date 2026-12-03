@@ -445,12 +445,12 @@ class UnavailableUnitResourceFlow:
         raise AssertionError
 
 
-def _encode_cursor(values: tuple[str, str]) -> str:
+def _encode_unit_sort_cursor(values: tuple[str, str]) -> str:
     payload = json.dumps(values, separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(payload).decode().rstrip("=")
 
 
-def _decode_cursor(value: str | None) -> tuple[str, UUID] | None:
+def _decode_unit_sort_cursor(value: str | None) -> tuple[str, UUID] | None:
     if value is None:
         return None
     try:
@@ -542,7 +542,7 @@ class PostgresUnitResourceFlow:
         cursor: str | None,
         for_rent: bool | None = None,
     ) -> UnitPage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_unit_sort_cursor(cursor)
         # DL-253: the Units list holds rooms; parking spaces are on the Parking page.
         clauses = ["unit.property_id = %s", "unit.unit_kind = 'HOME'"]
         parameters: list[object] = [property_id]
@@ -576,7 +576,7 @@ class PostgresUnitResourceFlow:
         next_cursor = None
         if len(rows) > limit and units:
             last = units[-1]
-            next_cursor = _encode_cursor((last.unit_number, str(last.unit_id)))
+            next_cursor = _encode_unit_sort_cursor((last.unit_number, str(last.unit_id)))
         return UnitPage(units, next_cursor)
 
     def get(self, unit_id: UUID) -> Unit:
@@ -1086,7 +1086,7 @@ class PostgresUnitResourceFlow:
         limit: int,
         cursor: str | None,
     ) -> UnitTimelinePage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_unit_sort_cursor(cursor)
         parameters: list[object] = [unit_id]
         cursor_clause = ""
         if decoded is not None:
@@ -1133,7 +1133,9 @@ class PostgresUnitResourceFlow:
         next_cursor = None
         if len(rows) > limit and events:
             last = events[-1]
-            next_cursor = _encode_cursor((last.occurred_at.isoformat(), str(last.event_id)))
+            next_cursor = _encode_unit_sort_cursor(
+                (last.occurred_at.isoformat(), str(last.event_id))
+            )
         return UnitTimelinePage(events, next_cursor)
 
 

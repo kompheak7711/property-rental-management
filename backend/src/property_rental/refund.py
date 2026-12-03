@@ -56,7 +56,7 @@ REFUND_METHOD_READ_CAPABILITIES: Final = (
 )
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise RefundInvalidError("A non-nil UUID is required")
 
@@ -89,7 +89,7 @@ def _instant(value: datetime) -> datetime:
 def _source(kind: str, identity: UUID) -> None:
     if kind not in ("PAYMENT", "CREDIT"):
         raise RefundInvalidError("Unsupported USD Refund source")
-    _uuid(identity)
+    _require_nonzero_uuid(identity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +101,7 @@ class CreateUsdRefundCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _source(self.source_kind, self.source_id)
         _amount(self.amount_usd_cents)
         _text(self.reason, 1000)
@@ -126,8 +126,8 @@ class CreateCreditCustomerRefundCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
-        _uuid(self.credit_id)
+        _require_nonzero_uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.credit_id)
         _amount(self.amount_usd_cents)
         _text(self.reason, 1000)
 
@@ -147,7 +147,7 @@ class RefundMethodChoice:
     reference_note: str
 
     def __post_init__(self) -> None:
-        _uuid(self.refund_method_id)
+        _require_nonzero_uuid(self.refund_method_id)
         _text(self.reference_note, 500)
 
 
@@ -166,7 +166,7 @@ class AddRefundMethodCommand:
     display_name: str
 
     def __post_init__(self) -> None:
-        _uuid(self.refund_method_id)
+        _require_nonzero_uuid(self.refund_method_id)
         if not isinstance(self.code, str) or REFUND_METHOD_CODE.fullmatch(self.code) is None:
             raise RefundInvalidError("A Refund method code is 2 to 40 capital letters, digits or _")
         _text(self.display_name, 120)
@@ -180,7 +180,7 @@ class SignerRecipient:
     agreement: str
 
     def __post_init__(self) -> None:
-        _uuid(self.customer_id)
+        _require_nonzero_uuid(self.customer_id)
         _text(self.agreement, 2000)
 
 
@@ -193,9 +193,9 @@ class CreatePetRefundCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
-        _uuid(self.deposit_id)
-        _uuid(self.pet_refund_review_id)
+        _require_nonzero_uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.deposit_id)
+        _require_nonzero_uuid(self.pet_refund_review_id)
         _amount(self.amount_usd_cents)
         _text(self.reason, 1000)
 
@@ -210,7 +210,7 @@ class VerifyUsdRefundReturnCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _amount(self.returned_amount_minor)
         object.__setattr__(self, "returned_at", _instant(self.returned_at))
         _text(self.return_method_reference, 500)
@@ -225,7 +225,7 @@ class ReverseRefundCorrectionCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _text(self.evidence_reference, 500)
         _text(self.reason, 1000)
 
@@ -243,7 +243,7 @@ class RefundPage:
             raise RefundInvalidError("Both Refund cursor fields are required")
         if self.after_at is not None and self.after_id is not None:
             object.__setattr__(self, "after_at", _instant(self.after_at))
-            _uuid(self.after_id)
+            _require_nonzero_uuid(self.after_id)
 
     def parameters(self) -> tuple[int, datetime | None, UUID | None]:
         page = RefundPage(self.limit, self.after_at, self.after_id)
@@ -262,12 +262,12 @@ class RefundService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise RefundAuthorizationError("Refund action is not authorized")
         try:
             identity = UUID(actor.actor_id)
-            _uuid(identity)
+            _require_nonzero_uuid(identity)
         except (ValueError, TypeError, AttributeError) as exc:
             raise RefundAuthorizationError("Refund actor identity is invalid") from exc
         return identity
@@ -325,7 +325,7 @@ class RefundService:
         page: RefundPage | None = None,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "refunds.read")
-        _uuid(refund_id)
+        _require_nonzero_uuid(refund_id)
         return self._query(
             "SELECT app.refund_resource(%s,%s,%s,%s,%s,%s)",
             (property_id, refund_id, actor_id, *(page or RefundPage()).parameters()),
@@ -341,7 +341,7 @@ class RefundService:
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "refunds.read")
         if customer_id is not None:
-            _uuid(customer_id)
+            _require_nonzero_uuid(customer_id)
         return self._query(
             "SELECT app.list_refunds(%s,%s,%s,%s,%s,%s)",
             (property_id, actor_id, customer_id, *(page or RefundPage()).parameters()),
@@ -366,8 +366,8 @@ class RefundService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "refunds.create")
-        _uuid(deposit_id)
-        _uuid(pet_refund_review_id)
+        _require_nonzero_uuid(deposit_id)
+        _require_nonzero_uuid(pet_refund_review_id)
         return self._query(
             "SELECT app.pet_refund_source(%s,%s,%s,%s)",
             (property_id, actor_id, deposit_id, pet_refund_review_id),
@@ -375,7 +375,7 @@ class RefundService:
 
     def refund_methods(self, property_id: UUID, *, actor: AuthenticatedActor) -> dict[str, object]:
         """List the configured Refund methods (BR-REFUND-014)."""
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not any(
             is_authorized(actor, AuthorizationRequirement(capability, str(property_id)))
             for capability in REFUND_METHOD_READ_CAPABILITIES
@@ -414,7 +414,7 @@ class RefundService:
     ) -> dict[str, object]:
         """Turn a Refund method off or on again; the last method that is on stays on."""
         actor_id = self._authorize(actor, property_id, SETTINGS_MANAGE_CAPABILITY)
-        _uuid(method_id)
+        _require_nonzero_uuid(method_id)
         if type(on) is not bool:
             raise RefundInvalidError("A Refund method is turned on or off")
         return self._method_change(
@@ -580,7 +580,7 @@ class RefundService:
     ) -> dict[str, object]:
         """Create the Refund of a draft; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, "financial.approve")
-        _uuid(draft_id)
+        _require_nonzero_uuid(draft_id)
         # A check violation at confirmation (for example a Credit Refund to a recipient the Refund
         # rules refuse, or a competing confirmation that took the value first) or a unique
         # violation (a Refund id or number already taken) rolled the command back and left the
@@ -636,7 +636,7 @@ class RefundService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "refunds.correct")
-        _uuid(refund_id)
+        _require_nonzero_uuid(refund_id)
         request = VerifyUsdRefundReturnCommand(
             command.idempotency_key,
             command.returned_amount_minor,
@@ -671,8 +671,8 @@ class RefundService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "refunds.corrections.reverse")
-        _uuid(refund_id)
-        _uuid(correction_id)
+        _require_nonzero_uuid(refund_id)
+        _require_nonzero_uuid(correction_id)
         request = ReverseRefundCorrectionCommand(
             command.idempotency_key, command.evidence_reference, command.reason
         )

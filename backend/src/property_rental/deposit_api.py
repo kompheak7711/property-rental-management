@@ -315,7 +315,7 @@ def _cursor(value: tuple[datetime, UUID]) -> str:
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
-def _decode_cursor(value: str | None) -> tuple[datetime, UUID] | None:
+def _decode_deposit_ledger_cursor(value: str | None) -> tuple[datetime, UUID] | None:
     if value is None:
         return None
     try:
@@ -541,7 +541,7 @@ class PostgresDepositResourceFlow:
 
     def ledger(self, deposit_id: UUID, *, limit: int, cursor: str | None) -> DepositLedgerPage:
         snapshot = self.get(deposit_id)
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_deposit_ledger_cursor(cursor)
         rows = self._fetchall(
             """
             WITH history AS (

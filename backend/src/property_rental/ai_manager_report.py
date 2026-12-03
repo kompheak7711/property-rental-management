@@ -821,7 +821,7 @@ def _feed(
         log(f"report_feed:not_saved:{item.get('kind')}")
 
 
-def _uuid(value: object) -> UUID | None:
+def _uuid_or_none(value: object) -> UUID | None:
     try:
         return UUID(str(value)) if value else None
     except ValueError:
@@ -834,7 +834,7 @@ def _manager(
     """The Manager who gets the reviews (DL-288): account, app user, rights and language. A
     Manager who has not picked a language yet reads Khmer (Claude's choice)."""
     account = manager_account(settings)
-    actor = _uuid(settings.get("manager_actor_id"))
+    actor = _uuid_or_none(settings.get("manager_actor_id"))
     if account is None or actor is None or not store.may_be_manager(actor):
         return None
     picked = settings.get("manager_language")

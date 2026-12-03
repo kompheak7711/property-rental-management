@@ -151,7 +151,7 @@ def deposit_receipt_recovery_line_id(draft_id: UUID, refund_id: UUID) -> UUID:
     return UUID(digest.hexdigest())
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise FinalSettlementInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -196,8 +196,8 @@ class RecordExtraChargeCorrectionCommand:
     due_date_reason: str | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
         if not isinstance(self.category, ExtraChargeCategory):
             raise FinalSettlementInvalidError("Extra charge category is invalid")
         _text(self.description, "description", 1000)
@@ -216,9 +216,9 @@ class RecordExtraChargeCorrectionCommand:
                 "A Damage charge names one inspection finding; a Miscellaneous charge names none"
             )
         if self.inspection_damage_finding_id is not None:
-            _uuid(self.inspection_damage_finding_id, "inspection_damage_finding_id")
+            _nonzero_uuid(self.inspection_damage_finding_id, "inspection_damage_finding_id")
         if self.corrects_invoice_id is not None:
-            _uuid(self.corrects_invoice_id, "corrects_invoice_id")
+            _nonzero_uuid(self.corrects_invoice_id, "corrects_invoice_id")
         if (self.due_date is None) != (self.due_date_reason is None):
             raise FinalSettlementInvalidError("Due Date override and its reason come together")
         if self.due_date is not None and (
@@ -261,10 +261,10 @@ class RecordChargeReductionCorrectionCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.invoice_id, "invoice_id")
-        _uuid(self.invoice_line_id, "invoice_line_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.invoice_id, "invoice_id")
+        _nonzero_uuid(self.invoice_line_id, "invoice_line_id")
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= MAX_USD_CENTS
@@ -299,9 +299,9 @@ class RecordLateChargeReductionCorrectionCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.late_payment_charge_id, "late_payment_charge_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.late_payment_charge_id, "late_payment_charge_id")
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= MAX_USD_CENTS
@@ -346,10 +346,10 @@ class RecordRefundCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.invoice_id, "invoice_id")
-        _uuid(self.invoice_line_id, "invoice_line_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.invoice_id, "invoice_id")
+        _nonzero_uuid(self.invoice_line_id, "invoice_line_id")
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= MAX_USD_CENTS
@@ -357,7 +357,7 @@ class RecordRefundCorrectionCommand:
             raise FinalSettlementInvalidError(
                 "amount_usd_cents must be a positive whole number of cents"
             )
-        _uuid(self.refund_method_id, "refund_method_id")
+        _nonzero_uuid(self.refund_method_id, "refund_method_id")
         _text(self.reference_note, "reference_note", 500)
         _text(self.reason, "reason", 500)
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
@@ -413,9 +413,9 @@ class RecordLateChargeRefundCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.late_payment_charge_id, "late_payment_charge_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.late_payment_charge_id, "late_payment_charge_id")
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= MAX_USD_CENTS
@@ -423,7 +423,7 @@ class RecordLateChargeRefundCorrectionCommand:
             raise FinalSettlementInvalidError(
                 "amount_usd_cents must be a positive whole number of cents"
             )
-        _uuid(self.refund_method_id, "refund_method_id")
+        _nonzero_uuid(self.refund_method_id, "refund_method_id")
         _text(self.reference_note, "reference_note", 500)
         _text(self.reason, "reason", 500)
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
@@ -478,10 +478,10 @@ class RecordPetClassificationCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.invoice_id, "invoice_id")
-        _uuid(self.invoice_line_id, "invoice_line_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.invoice_id, "invoice_id")
+        _nonzero_uuid(self.invoice_line_id, "invoice_line_id")
         if type(self.pet_related) is not bool:
             raise FinalSettlementInvalidError("pet_related must be true or false")
         _text(self.evidence_reference, "evidence_reference", 500)
@@ -543,9 +543,9 @@ class RecordRefundReturnCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.refund_id, "refund_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.refund_id, "refund_id")
         if (
             type(self.returned_amount_usd_cents) is not int
             or not 1 <= self.returned_amount_usd_cents <= MAX_USD_CENTS
@@ -575,7 +575,7 @@ class RecordRefundReturnCorrectionCommand:
                 "A new Refund needs both its Refund method and its reference note"
             )
         if self.new_refund_method_id is not None:
-            _uuid(self.new_refund_method_id, "new_refund_method_id")
+            _nonzero_uuid(self.new_refund_method_id, "new_refund_method_id")
             _text(self.new_refund_reference_note, "new_refund_reference_note", 500)
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
             raise FinalSettlementInvalidError(
@@ -636,11 +636,11 @@ class RecordHeldValueRefundCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.held_from_correction_id, "held_from_correction_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.held_from_correction_id, "held_from_correction_id")
         _text(self.reason, "reason", 500)
-        _uuid(self.new_refund_method_id, "new_refund_method_id")
+        _nonzero_uuid(self.new_refund_method_id, "new_refund_method_id")
         _text(self.new_refund_reference_note, "new_refund_reference_note", 500)
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
             raise FinalSettlementInvalidError(
@@ -695,12 +695,12 @@ class RecordForfeitureReversalCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.deposit_disposition_id, "deposit_disposition_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.deposit_disposition_id, "deposit_disposition_id")
         _text(self.reason, "reason", 500)
         _text(self.evidence_reference, "evidence_reference", 500)
-        _uuid(self.refund_method_id, "refund_method_id")
+        _nonzero_uuid(self.refund_method_id, "refund_method_id")
         _text(self.reference_note, "reference_note", 500)
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
             raise FinalSettlementInvalidError(
@@ -751,9 +751,9 @@ class RecordReturnedPaymentCorrectionCommand:
     evidence_reference: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.payment_id, "payment_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.payment_id, "payment_id")
         _text(self.reason, "reason", 500)
         _text(self.evidence_reference, "evidence_reference", 500)
 
@@ -798,9 +798,9 @@ class RecordDepositReceiptCorrectionCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.deposit_receipt_id, "deposit_receipt_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.deposit_receipt_id, "deposit_receipt_id")
         _text(self.reason, "reason", 500)
         _text(self.evidence_reference, "evidence_reference", 500)
         if not isinstance(self.receipts, tuple) or len(self.receipts) > 2:
@@ -861,7 +861,7 @@ class CorrectionDepositReceipt:
     outcome_reason: str | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.deposit_id, "deposit_id")
+        _nonzero_uuid(self.deposit_id, "deposit_id")
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= MAX_USD_CENTS
@@ -909,9 +909,9 @@ class RecordReturnReversalCorrectionCommand:
     evidence_reference: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.earlier_correction_id, "earlier_correction_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.earlier_correction_id, "earlier_correction_id")
         _text(self.reason, "reason", 500)
         _text(self.evidence_reference, "evidence_reference", 500)
 
@@ -979,7 +979,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_extra_charge(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1033,7 +1033,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_charge_reduction(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1086,7 +1086,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_late_charge_reduction(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1146,7 +1146,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_refund(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1204,7 +1204,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_late_charge_refund(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1260,7 +1260,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_pet_classification(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1320,7 +1320,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_refund_return(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1375,7 +1375,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_held_value_refund(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1431,7 +1431,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_forfeiture_reversal(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1484,7 +1484,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_returned_payment(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1540,7 +1540,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_deposit_receipt_correction(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -1597,7 +1597,7 @@ class SettlementCorrectionService:
         actor_id = FinalSettlementService._authorize(
             actor, property_id, FINANCIAL_APPROVE_CAPABILITY
         )
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return FinalSettlementService(self.financial_database_url)._call(
             "SELECT app.confirm_settlement_return_reversal(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

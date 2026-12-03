@@ -79,7 +79,7 @@ def lease_deposit_reversal_draft_id(
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise LeaseDepositForfeitureInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -106,9 +106,9 @@ class RecordLeaseDepositForfeitureCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.deposit_id, "deposit_id")
-        _uuid(self.disposition_id, "disposition_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.deposit_id, "deposit_id")
+        _nonzero_uuid(self.disposition_id, "disposition_id")
         _text(self.reason, "reason", 1000)
 
 
@@ -123,9 +123,9 @@ class RecordLeaseDepositReversalCommand:
     evidence_reference: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.disposition_id, "disposition_id")
-        _uuid(self.reversal_id, "reversal_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.disposition_id, "disposition_id")
+        _nonzero_uuid(self.reversal_id, "reversal_id")
         if self.reversal_id == self.disposition_id:
             raise LeaseDepositForfeitureInvalidError("reversal_id must differ from disposition_id")
         _text(self.reason, "reason", 500)
@@ -148,7 +148,7 @@ class LeaseDepositForfeitureService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise LeaseDepositForfeitureAuthorizationError(
                 "Lease Deposit forfeiture action is not authorized"
@@ -244,8 +244,8 @@ class LeaseDepositForfeitureService:
     ) -> dict[str, object]:
         """Forfeit the Deposit as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(deposit_id, "deposit_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(deposit_id, "deposit_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_lease_deposit_forfeiture_draft(%s,%s,%s,%s,%s)",
             (property_id, actor_id, deposit_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -291,8 +291,8 @@ class LeaseDepositForfeitureService:
     ) -> dict[str, object]:
         """Reverse the forfeiture as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(disposition_id, "disposition_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(disposition_id, "disposition_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_lease_deposit_reversal_draft(%s,%s,%s,%s,%s)",
             (property_id, actor_id, disposition_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

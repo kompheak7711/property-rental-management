@@ -497,12 +497,12 @@ class UnavailableLeaseResourceFlow:
         raise AssertionError
 
 
-def _encode_cursor(created_at: datetime, lease_id: UUID) -> str:
+def _encode_lease_created_cursor(created_at: datetime, lease_id: UUID) -> str:
     raw = json.dumps([created_at.isoformat(), str(lease_id)]).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_cursor(value: str | None) -> tuple[datetime, UUID] | None:
+def _decode_lease_created_cursor(value: str | None) -> tuple[datetime, UUID] | None:
     if value is None:
         return None
     try:
@@ -646,7 +646,7 @@ class PostgresLeaseResourceFlow:
         limit: int,
         cursor: str | None,
     ) -> LeasePage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_lease_created_cursor(cursor)
         clauses = ["unit.property_id = %s"]
         parameters: list[object] = [property_id]
         if lease_status is not None:
@@ -700,7 +700,7 @@ class PostgresLeaseResourceFlow:
         next_cursor = None
         if len(rows) > limit and resources:
             last = resources[-1]
-            next_cursor = _encode_cursor(last.created_at, last.lease_id)
+            next_cursor = _encode_lease_created_cursor(last.created_at, last.lease_id)
         return LeasePage(resources, next_cursor)
 
     @staticmethod
@@ -724,7 +724,7 @@ class PostgresLeaseResourceFlow:
         cursor: str | None,
         visibility: LeaseTimelineVisibility = NO_RESTRICTED_EVENTS,
     ) -> LeaseTimelinePage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_lease_created_cursor(cursor)
         cursor_time = None if decoded is None else decoded[0]
         cursor_id = None if decoded is None else decoded[1]
         rows = connection.execute(
@@ -763,7 +763,7 @@ class PostgresLeaseResourceFlow:
         next_cursor = None
         if len(rows) > limit and items:
             last = items[-1]
-            next_cursor = _encode_cursor(last.occurred_at, last.event_id)
+            next_cursor = _encode_lease_created_cursor(last.occurred_at, last.event_id)
         return LeaseTimelinePage(items, next_cursor)
 
     _SIGNER_OPERATIONS: Final = {

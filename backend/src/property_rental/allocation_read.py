@@ -20,7 +20,7 @@ from property_rental.payment_allocation import (
     AllocationNotFoundError,
     AllocationUnavailableError,
     PaymentAllocationService,
-    _uuid,
+    _require_nonzero_uuid,
 )
 
 _CONTEXT = """
@@ -40,7 +40,7 @@ class AllocationReadService:
         self, property_id: UUID, payment_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         actor_id = PaymentAllocationService._authorize(actor, property_id, "payments.allocate")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         try:
             with psycopg.connect(self.database_url, connect_timeout=3) as connection:
                 # Recheck the human and project all dependencies in the same
@@ -93,9 +93,9 @@ class AllocationReadService:
         Cursor anchors are resolved inside the exact Payment/allocation scope.
         """
         actor_id = PaymentAllocationService._authorize(actor, property_id, "payments.read")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         if allocation_id is not None:
-            _uuid(allocation_id)
+            _require_nonzero_uuid(allocation_id)
         supplied = page or AllocationHistoryPage()
         checked = AllocationHistoryPage(supplied.limit, supplied.after_id)
         try:
@@ -200,7 +200,7 @@ class AllocationHistoryPage:
         if type(self.limit) is not int or not 1 <= self.limit <= 100:
             raise AllocationInvalidError("Allocation history page size is invalid")
         if self.after_id is not None:
-            _uuid(self.after_id)
+            _require_nonzero_uuid(self.after_id)
 
 
 def _history_objects(rows: list[tuple[object, ...]]) -> list[dict[str, object]]:

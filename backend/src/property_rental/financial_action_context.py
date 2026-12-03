@@ -21,7 +21,7 @@ from property_rental.payment_read import (
     PaymentReadNotFoundError,
     PaymentReadUnavailableError,
     _exact_json,
-    _uuid,
+    _require_nonzero_uuid,
 )
 
 ACTION_CAPABILITIES = {
@@ -58,7 +58,7 @@ class FinancialActionContextRequest:
     def __post_init__(self) -> None:
         if not isinstance(self.purpose, str) or self.purpose not in ACTION_CAPABILITIES:
             raise PaymentReadInvalidError("Invalid financial action context")
-        _uuid(self.source_id)
+        _require_nonzero_uuid(self.source_id)
         if self.target_kind is not None and (
             not isinstance(self.target_kind, str)
             or self.target_kind not in {"INVOICE", "LATE_PAYMENT_CHARGE"}
@@ -71,7 +71,7 @@ class FinancialActionContextRequest:
             raise PaymentReadInvalidError("Invalid original Refund context")
         for identity in (self.target_id, self.refund_id):
             if identity is not None:
-                _uuid(identity)
+                _require_nonzero_uuid(identity)
         if type(self.limit) is not int or not 1 <= self.limit <= 100:
             raise PaymentReadInvalidError("Invalid financial action page size")
         if self.cursor is not None:
@@ -79,7 +79,7 @@ class FinancialActionContextRequest:
                 raise PaymentReadInvalidError("Invalid financial action cursor")
             if int(match[2]) > 32767:
                 raise PaymentReadInvalidError("Invalid financial detail sequence")
-            _uuid(UUID(match[3]))
+            _require_nonzero_uuid(UUID(match[3]))
 
     @property
     def anchor(self) -> tuple[str | None, int | None, UUID | None]:
@@ -113,7 +113,7 @@ class FinancialActionContextService:
         *,
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         checked = FinancialActionContextRequest(
             request.purpose,
             request.source_id,
@@ -173,7 +173,7 @@ class FinancialActionContextService:
             if payment_id is not None:
                 try:
                     identity = UUID(payment_id)
-                    _uuid(identity)
+                    _require_nonzero_uuid(identity)
                     if str(identity) != payment_id:
                         raise ValueError
                 except (ValueError, TypeError, AttributeError) as exc:
@@ -254,7 +254,7 @@ class FinancialActionContextService:
                 raise _unavailable()
             try:
                 identity = UUID(item["id"])
-                _uuid(identity)
+                _require_nonzero_uuid(identity)
             except (ValueError, TypeError, AttributeError) as exc:
                 raise _unavailable() from exc
             if (

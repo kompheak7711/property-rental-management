@@ -378,7 +378,7 @@ class _Asker:
     refusal: str | None  # a notice key when this person may not ask now
 
 
-def _uuid(value: object) -> UUID | None:
+def _uuid_or_none(value: object) -> UUID | None:
     try:
         return UUID(str(value)) if value else None
     except ValueError:
@@ -399,7 +399,7 @@ def _asker(
     body = str(question.get("body", ""))
     if (question.get("chat_role") or OWNER_ROLE) == MANAGER_ROLE:
         manager = manager_account(settings)
-        manager_actor = _uuid(settings.get("manager_actor_id"))
+        manager_actor = _uuid_or_none(settings.get("manager_actor_id"))
         if manager is None or sender != manager or manager_actor is None:
             return None
         picked = settings.get("manager_language")
