@@ -4361,3 +4361,13 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2565 in `frontend/src/shell/textSizes.test.tsx` checks the tokens, the Khmer rule and the `:where()` sizes, and that every text size in the CSS is a token, apart from print and the KPI range. The screen checks (`frontend/e2e/screens.spec.ts`) have a check 8: every drawn text on every screen and size is on the scale. TEST-FE-1940 (`layouts.test.tsx`) reads the narrow KPI number's range as `clamp(var(--fs-xs), 13cqi, var(--fs-body))`. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-308, DL-312.
 - **Decision date:** 2026-12-03.
+
+## DL-314 — U6: every text colour reaches 4.5:1 on every background, light and dark
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U6; "ok U6" with the warning and accent colours as well, 3 Dec 2026).
+- **Before.** Five text colours fell under 4.5:1 (WCAG 2.2 AA, normal text) on some backgrounds of the app: light `--muted` `#6b6962` on `--sunken` (4.10:1) and `--selected` (4.13:1); dark `--muted` and `--nav-muted` `#999388` on `--selected` and the chosen menu item (3.76:1), `--hover` and the menu item under the pointer (4.17:1) and the green, amber and blue notice fills (4.41 to 4.49:1); light `--warn` `#8f5b0f` on `--sunken` (4.27:1) and `--selected` (4.30:1); light `--accent-text` `#836547` on `--sunken` (4.00:1), `--selected` (4.03:1) and the red notice fill (4.44:1). No screen check drew these pairs in light, and the screen checks do not look at dark.
+- **Rule.** Every text colour reaches 4.5:1 on every background colour of the app, in light and in dark, and the menu's words on the menu.
+- **Built.** In `frontend/src/shell/shell.css`: light `--muted` `#62605a` (lowest 4.69:1); dark `--muted` and `--nav-muted` `#aba599` (lowest 4.69:1); light `--warn` `#88560e` (lowest 4.63:1); light `--accent-text` `#785c41` (lowest 4.60:1). `--focus` keeps `#836547`: a focus ring needs 3:1. Grey text is a little darker in light and a little lighter in dark; warnings and the accent's words are a little darker in light. Nothing moves: no screen check picture changes size. The sign-in screen has its own copy of the colours (`--si-warning` `#8f5b0f` on its own amber fill, 4.5:1 or more); it is left for U7, the sign-in item.
+- **Tests:** TEST-FE-2566 in `frontend/src/shell/textContrast.test.tsx` reads the light and dark tokens and checks every text colour on every background, the menu's words on the menu and the chosen menu item. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-107, DL-313.
+- **Decision date:** 2026-12-03.

@@ -11,15 +11,19 @@
   --border-strong: #79776f;
   --text: #252a28;
   --text-2: #5c625e;
-  /* Design v81 --muted (Home batch, 08/11/2026); was the edge colour #79776f. */
-  --muted: #6b6962;
+  /* Design v81 --muted (Home batch, 08/11/2026); was the edge colour #79776f. U6 (DL-314):
+     #62605a, not #6b6962, so grey text reaches 4.5:1 on every background, --sunken and
+     --selected too. TEST-FE-2566 checks every text colour on every background. */
+  --muted: #62605a;
   --heading: #4d6153;
   --primary: #4d6153;
   --primary-hover: #445549;
   --primary-pressed: #3b493f;
   --on-primary: #faf8f3;
   --accent: #9a7450;
-  --accent-text: #836547;
+  /* U6 (DL-314): the accent's words are #785c41, not #836547, for 4.5:1 on --sunken,
+     --selected and the red notice fill; the focus ring needs only 3:1 and keeps #836547. */
+  --accent-text: #785c41;
   --focus: #836547;
   --link: #4d6153;
   --selected: #dee0d9;
@@ -41,7 +45,8 @@
   --nav-active-text: #3b493f;
   --ok: #2f6b4a;
   --ok-bg: #e6ede9;
-  --warn: #8f5b0f;
+  /* U6 (DL-314): #88560e, not #8f5b0f, for 4.5:1 on --sunken and --selected. */
+  --warn: #88560e;
   --warn-bg: #f2ebe2;
   --err: #9e3a2f;
   --err-bg: #f3e7e6;
@@ -86,7 +91,8 @@
     --border-strong: #79776f;
     --text: #f2eee5;
     --text-2: #b9b0a3;
-    --muted: #999388;
+    /* U6 (DL-314): #aba599, not #999388, for 4.5:1 on --selected, --hover and the notices. */
+    --muted: #aba599;
     --heading: #99bba3;
     --primary: #99bba3;
     --primary-hover: #abcab4;
@@ -105,7 +111,7 @@
     --btn-shadow: none;
     --nav-bg: #1b201e;
     --nav-text: #f2eee5;
-    --nav-muted: #999388;
+    --nav-muted: #aba599;
     --nav-hover: #2e3431;
     --nav-active-bg: #313c35;
     --nav-active-text: #f2eee5;
