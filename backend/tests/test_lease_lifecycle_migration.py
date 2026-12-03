@@ -15,6 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
+from database_test_support import database_clock
 from property_rental.billing import month_end
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
 from property_rental.lease import (
@@ -56,16 +57,8 @@ def runtime_database_url() -> str:
 
 
 def database_now() -> datetime:
-    """Read the time from the database's own clock.
-
-    The database refuses a signing time later than its statement time, and it runs in a
-    container whose clock can lag the host clock, so a signing time taken from the host
-    clock can fail at random (TEST-019).
-    """
-    with psycopg.connect(runtime_database_url()) as connection:
-        value = connection.execute("SELECT clock_timestamp()").fetchone()
-    assert value is not None and isinstance(value[0], datetime)
-    return value[0]
+    """Read the time from the database's own clock (TEST-019, `database_clock`)."""
+    return database_clock(runtime_database_url())
 
 
 def setup_sources(

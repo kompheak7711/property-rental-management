@@ -10,6 +10,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from database_test_support import deposit_held_value, invoice_line_outstanding
 from deposit_disposition_test_support import terminate_for_disposition
 from payment_test_support import seed_payment
 from property_rental.deposit import PostgresDepositService
@@ -124,11 +125,11 @@ def refused(url: str, *arguments: object) -> str | None:
 
 
 def held(url: str, deposit: UUID) -> int:
-    return int(one(url, "SELECT app.deposit_held_value_at(%s,'infinity')", deposit)[0])
+    return deposit_held_value(url, deposit)
 
 
 def outstanding(url: str, line: UUID) -> int:
-    return int(one(url, "SELECT app.invoice_line_outstanding(%s)", line)[0])
+    return invoice_line_outstanding(url, line)
 
 
 def charge_remaining(url: str, charge: UUID) -> int:
