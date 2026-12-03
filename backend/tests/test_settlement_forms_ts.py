@@ -1,6 +1,7 @@
 """The slice 11 browser forms stay in step with the API's request models (V1-056 slice 11; API-072,
-API-101, API-102). ``frontend/src/settlementForms.ts`` is written from the OpenAPI request bodies
-of the slice 11 routes; this test fails when a model changes and the file was not written again.
+API-101, API-102). ``frontend/src/moveout/settlementForms.ts`` is written from the OpenAPI request
+bodies of the slice 11 routes; this test fails when a model changes and the file was not written
+again.
 
 Write it again with ``uv run python tests/test_settlement_forms_ts.py`` from ``backend``."""
 
@@ -15,7 +16,9 @@ from typing import Final, cast
 from property_rental.app import create_app
 from property_rental.settings import Settings
 
-FORMS_PATH: Final = Path(__file__).resolve().parents[2] / "frontend" / "src" / "settlementForms.ts"
+FORMS_PATH: Final = (
+    Path(__file__).resolve().parents[2] / "frontend" / "src" / "moveout" / "settlementForms.ts"
+)
 # Each slice 11 route with a request body, by the client function that sends it.
 ROUTES: Final[dict[str, str]] = {
     "POST /api/v1/properties/{property_id}/units/{unit_id}/cleaning-rates": "CleaningRateInput",

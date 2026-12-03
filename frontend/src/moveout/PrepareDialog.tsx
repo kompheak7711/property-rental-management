@@ -18,7 +18,7 @@ import {
 import type {
   DepositRefundStepInput,
   FinalSettlementDraftInput,
-} from "../settlementForms";
+} from "./settlementForms";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";

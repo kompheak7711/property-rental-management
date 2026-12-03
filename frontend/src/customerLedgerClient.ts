@@ -4,8 +4,8 @@ import {
   financialInstant,
   financialObject,
   invalidFinancial,
-} from "./financialContracts";
-import { parseFinancialJson } from "./financialJson";
+} from "./financial/financialContracts";
+import { parseFinancialJson } from "./financial/financialJson";
 
 export const LEDGER_REPLY_BYTES = 5_242_880;
 export const LEDGER_DEADLINE_MS = 15_000;

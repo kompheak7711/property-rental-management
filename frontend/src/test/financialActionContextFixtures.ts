@@ -1,6 +1,6 @@
-import type { FinancialActionContextInput } from "../financialActionContext";
-import type { FinancialObject } from "../financialContracts";
-import { parseFinancialJson } from "../financialJson";
+import type { FinancialActionContextInput } from "../financial/financialActionContext";
+import type { FinancialObject } from "../financial/financialContracts";
+import { parseFinancialJson } from "../financial/financialJson";
 export interface FinancialActionFixture {
   request: FinancialActionContextInput;
   actorId: string;

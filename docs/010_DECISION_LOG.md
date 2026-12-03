@@ -4457,3 +4457,32 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A token comparison of all 44 changed files shows that only the names, line wrapping and import order changed. The R0 API snapshots (DL-296) are unchanged. The same 9,360 tests are collected. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged). The PostgreSQL suites run in CI.
 - **Links:** DL-296 (R0), DL-318 (R4).
 - **Decision date:** 2026-12-03.
+
+## DL-320 — R6: the screens at the frontend/src/ root move into their feature folders
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R6; "ok R6", 4 Dec 2026). A move of files only: nothing a user sees changes.
+- **Before.** 117 files sat at the `frontend/src/` root: the older workspace screens (for example `CustomerManagement.tsx`, `InvoiceManagement.tsx`, the Financial workspace), their helpers and tests, the API clients, and the app's entry files. The feature folders already held their own screens and clients.
+- **Rule.**
+  - A screen lives in its feature folder, with its tests.
+  - A helper or client moves into a feature folder when only that feature uses it.
+  - A client that several features or `App.tsx` use stays at the root for now, beside `App.tsx`, `main.tsx`, `styles.css`, `vite-env.d.ts` and `signInText.ts` (the language helper 206 files use).
+- **Built.** 73 files moved with `git mv`, so their history follows them; 44 stay at the root (19 shared clients and their tests, and the entry files):
+  - `financial/` (31): `financialActionContext.ts`, `financialActionContextSequence.ts`, `FinancialAllocationReceiptWorkspace.tsx`, `FinancialConfirmation.test.tsx`, `FinancialConfirmation.tsx`, `financialContracts.test.ts`, `financialContracts.ts`, `FinancialCreditWorkspace.tsx`, `FinancialEvidence.tsx`, `FinancialEvidencePaging.test.tsx`, `financialJson.test.ts`, `financialJson.ts`, `FinancialManagement.test.tsx`, `FinancialManagement.tsx`, `FinancialPaymentWorkspace.tsx`, `financialRecovery.test.ts`, `financialRecovery.ts`, `FinancialRecoveryNotice.tsx`, `financialReferenceClient.test.ts`, `financialReferenceClient.ts`, `FinancialRefundWorkspace.tsx`, `financialResponse.ts`, `financialUi.test.ts`, `financialUi.ts`, `financialUiContext.test.ts`, `financialUiContext.ts`, `FinancialWorkspaces.test.tsx`, `paymentReversalContext.ts`, `paymentReversalContextSequence.ts`, `sealedIntentStore.test.ts`, `sealedIntentStore.ts`.
+  - `leases/` (16): `DepositManagement.test.tsx`, `DepositManagement.tsx`, `leaseEnforcementClient.test.ts`, `leaseEnforcementClient.ts`, `leaseEnforcementContract.ts`, `LeaseEnforcementEvidence.tsx`, `LeaseEnforcementManagement.test.tsx`, `LeaseEnforcementManagement.tsx`, `leaseEnforcementRecovery.test.ts`, `leaseEnforcementUi.ts`, `LeaseManagement.test.tsx`, `LeaseManagement.tsx`, `leaseParkingClient.test.ts`, `leaseParkingClient.ts`, `LeaseWarningWorkspace.tsx`, `RentNonpaymentWorkspace.tsx`.
+  - `customers/` (6): `CustomerAccountLedger.test.tsx`, `CustomerAccountLedger.tsx`, `CustomerLedgerEvidence.tsx`, `customerLedgerFixtures.ts`, `CustomerManagement.test.tsx`, `CustomerManagement.tsx`.
+  - `utilities/` (5): `measurementUnits.ts`, `UtilityLeaseWorkflows.test.tsx`, `UtilityLeaseWorkflows.tsx`, `UtilityManagement.test.tsx`, `UtilityManagement.tsx`.
+  - `invoices/` (4): `billingJournal.test.ts`, `BillingRunDiagnostics.tsx`, `InvoiceManagement.test.tsx`, `InvoiceManagement.tsx`.
+  - `signin/` (4): `signIn.css`, `signInColours.test.tsx`, `SignInScreens.test.tsx`, `SignInScreens.tsx`.
+  - `settings/` (2): `ConfigurationManagement.test.tsx`, `ConfigurationManagement.tsx`.
+  - `reservations/` (2): `ReservationManagement.test.tsx`, `ReservationManagement.tsx`.
+  - `units/` (2): `UnitInventoryPanel.test.tsx`, `UnitInventoryPanel.tsx`.
+  - `moveout/` (1): `settlementForms.ts`.
+  - `financial/` and `signin/` are new folders. 186 relative imports in 100 files were rewritten; `signInColours.test.tsx` reads its two files at their new paths, and `backend/tests/test_settlement_forms_ts.py` checks `moveout/settlementForms.ts`.
+  - `LeaseManagement.tsx`, `ReservationManagement.tsx` and `UnitInventoryPanel.tsx` are used only by their own tests, not by the app. They moved like the rest; removing them is a separate owner decision.
+- **Trace.**
+  - 508 entries in `ops/traceability.json` name one of the 28 moved test files; only their `test_path` changed. Test numbers, names and notes are unchanged.
+  - `backend/tests/test_traceability.py` lists the 28 moved files (`MOVED_TEST_FILES`), so its history checks read those entries at their first-recorded paths, as V1-058 R2 did for the Unit tests. `as_first_recorded` now applies a recorded entry change and a path move together, which TEST-FE-189 needs. The 16 hard-coded test file names carry their folder.
+  - The decision log, `ops/STATE.json` and the earlier `ops/` slice plans keep the paths they recorded at the time. `docs/005` and `docs/007` name the new paths.
+- **Check.** A comparison of all 100 changed frontend files with the base shows only import paths and Prettier's wrapping changed. The frontend run has the same 2,588 tests with the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). Formatting, lint, type check, build and the 288 screen checks pass. The trace check passes, and still fails when a moved entry's notes or path is changed. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED`, is Linux-only and unchanged).
+- **Links:** DL-296 (R0), DL-297 (R1), DL-319 (R5).
+- **Decision date:** 2026-12-04.

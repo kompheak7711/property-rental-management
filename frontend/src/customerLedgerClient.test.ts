@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { financialObject, type FinancialObject } from "./financialContracts";
+import {
+  financialObject,
+  type FinancialObject,
+} from "./financial/financialContracts";
 import {
   createCustomerLedgerClient,
   ledgerMoney,
@@ -21,7 +24,7 @@ import {
   ledgerIds,
   ledgerWireResponse,
   syntheticLedgerResponse,
-} from "./customerLedgerFixtures";
+} from "./customers/customerLedgerFixtures";
 const scope = () => ({
   actorId: ledgerIds.actor,
   propertyId: ledgerIds.property,

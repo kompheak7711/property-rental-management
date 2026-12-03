@@ -17,7 +17,7 @@ import {
   SettlementRequestError,
   type SettlementApi,
 } from "../settlementClient";
-import type { ExtraChargeInput } from "../settlementForms";
+import type { ExtraChargeInput } from "./settlementForms";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { Dialog } from "../shell/ui";

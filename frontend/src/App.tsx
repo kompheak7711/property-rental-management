@@ -27,7 +27,7 @@ import {
   authenticationApi,
   signIn,
 } from "./authClient";
-import { SignInEntry, SignInScreens } from "./SignInScreens";
+import { SignInEntry, SignInScreens } from "./signin/SignInScreens";
 import {
   AccessAdministrationApi,
   accessAdministrationApi,
@@ -62,12 +62,12 @@ import { type SearchSources, TopSearch } from "./shell/TopSearch";
 import {
   CustomerManagement,
   CustomerReconciliationRequirement,
-} from "./CustomerManagement";
+} from "./customers/CustomerManagement";
 import {
   CustomerApi,
   customerApi as defaultCustomerApi,
 } from "./customerClient";
-import { ConfigurationManagement } from "./ConfigurationManagement";
+import { ConfigurationManagement } from "./settings/ConfigurationManagement";
 import {
   EffectiveConfigurationApi,
   effectiveConfigurationApi,
@@ -90,10 +90,10 @@ import {
 } from "./moveout/moveoutClient";
 import { mt } from "./moveout/text";
 import { LeaseApi, leaseApi as leaseClient } from "./leaseClient";
-import { DepositManagement } from "./DepositManagement";
+import { DepositManagement } from "./leases/DepositManagement";
 import { DepositApi, depositApi as depositClient } from "./depositClient";
-import { UtilityManagement } from "./UtilityManagement";
-import { UtilityLeaseWorkflows } from "./UtilityLeaseWorkflows";
+import { UtilityManagement } from "./utilities/UtilityManagement";
+import { UtilityLeaseWorkflows } from "./utilities/UtilityLeaseWorkflows";
 import {
   type UtilityLeaseApi,
   utilityLeaseApi as utilityLeaseClient,
@@ -101,7 +101,7 @@ import {
 import { UtilityApi, utilityApi as utilityClient } from "./utilityClient";
 import { UtilitiesPage } from "./utilities/UtilitiesPage";
 import { utt } from "./utilities/text";
-import { InvoiceManagement } from "./InvoiceManagement";
+import { InvoiceManagement } from "./invoices/InvoiceManagement";
 import { InvoicesPage } from "./invoices/InvoicesPage";
 import { PaymentsPage } from "./payments/PaymentsPage";
 import { type HomeApi, HomeScreen } from "./home/HomeScreen";
@@ -140,14 +140,14 @@ import {
   InvoiceApi,
   invoiceApi as invoiceClient,
 } from "./invoiceClient";
-import { LeaseEnforcementManagement } from "./LeaseEnforcementManagement";
-import type { EnforcementServices } from "./leaseEnforcementUi";
-import { FinancialManagement } from "./FinancialManagement";
-import type { FinancialUiServices } from "./financialUi";
+import { LeaseEnforcementManagement } from "./leases/LeaseEnforcementManagement";
+import type { EnforcementServices } from "./leases/leaseEnforcementUi";
+import { FinancialManagement } from "./financial/FinancialManagement";
+import type { FinancialUiServices } from "./financial/financialUi";
 import {
   CustomerAccountLedger,
   type LedgerSelection,
-} from "./CustomerAccountLedger";
+} from "./customers/CustomerAccountLedger";
 import {
   type CustomerLedgerApi,
   customerLedgerClient,

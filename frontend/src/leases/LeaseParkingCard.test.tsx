@@ -21,7 +21,7 @@ import {
   LeaseParkingError,
   type LeaseParkingHold,
   type LeaseParkingTerm,
-} from "../leaseParkingClient";
+} from "./leaseParkingClient";
 import { endDay, LeaseParkingCard } from "./LeaseParkingCard";
 
 afterEach(() => {

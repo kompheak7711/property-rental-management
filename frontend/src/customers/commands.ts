@@ -12,7 +12,7 @@ import {
   customerUpdateRequestFingerprint,
   normalizeCustomerText,
   type CustomerReconciliationRequirement,
-} from "../CustomerManagement";
+} from "./CustomerManagement";
 import {
   CustomerRequestError,
   type CustomerApi,
