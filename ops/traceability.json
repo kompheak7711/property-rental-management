@@ -80546,6 +80546,18 @@
       "test_path": "frontend/src/shell/textSizes.test.tsx",
       "status": "implemented",
       "notes": "U3: shell.css holds the seven text size tokens (--fs-xs 12, --fs-s 14, --fs-m 15, --fs-body 16, --fs-l 18, --fs-xl 22, --fs-xxl 28 px, in rem), the Khmer rule (--fs-xs 13 px under html[lang=\"km\"]) and the :where() sizes for text the browser would size itself; every font-size in the app's CSS is a token, inherit or 0, apart from print rules, the printed sheets' pt sizes and the KPI number's clamp between two tokens. The screen checks (e2e/screens.spec.ts, check 8) measure the drawn text on every screen."
+    },
+    {
+      "test_id": "TEST-FE-2566",
+      "upstream_ids": [
+        "DL-314",
+        "DL-304",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/textContrast.test.tsx",
+      "status": "implemented",
+      "notes": "U6: reads the light and dark colour tokens of shell.css; every text colour (--text, --text-2, --muted, --heading, --link, --accent-text, --ok, --warn, --err, --info) reaches 4.5:1 on every background (--bg, --surface, --sunken, --input, --selected, --hover, --btn-bg, --btn-hover and the four notice fills), --nav-text and --nav-muted on --nav-bg and --nav-hover, and --nav-active-text on --nav-active-bg, in light and dark."
     }
   ]
 }
