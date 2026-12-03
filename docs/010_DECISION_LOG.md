@@ -4276,3 +4276,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** unchanged. `test_a_recovery_charge_placeholder_line_id_is_fixed_by_the_draft_and_the_refund` in `backend/tests/test_settlement_correction.py` pins the helper's value for one draft and Refund; the PostgreSQL tests in `backend/tests/test_settlement_deposit_receipt_recovery_line_migration.py` use the helper's id against drafts the database records.
 - **Links:** DL-069 (V1-056 sub-slice 10e-2b-2), DL-296 (R0, the safety net for refactors).
 - **Decision date:** 2026-12-03.
+
+## DL-308 — D2: docs/006 says what the app does for UI-007, UI-008, UI-011 and UI-094
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item D2; "ok D2", 3 Dec 2026). Docs only: the rules are the owner's earlier answers and the app as built; nothing a user sees changes.
+- **Before.** Four rules in `docs/006` did not say what the app does or will do. UI-007 named only WCAG 2.2 AA and the button look. UI-008 listed 12 menu items from before DL-074. UI-011 asked for breadcrumbs, which the app does not have. UI-094 asked for error summaries, which no form has. The DL-304 answers were only in the decision log.
+- **Rule.** Each of the four rules gets an "Amended by DL-308" note under its old text:
+  - **UI-007:** text is at least 12 px in English and 13 px in Khmer (DL-304 Q2, plan item U3); no state is shown by colour alone, and every booking bar has words (DL-304 Q5, U10); buttons that delete, end or undo a record are red at every width (DL-277, DL-306, built).
+  - **UI-008:** the menu as built: Home and seven sections (Operations, Leasing, Property, Ledger, Human resources, AI staff, Administration) with their items and tabs. A tab or item a person has no capability for is hidden, never shown as unavailable; the server still checks every route. At 1080 px and narrower the menu is a drawer (DL-304 Q4). `MENU` in `frontend/src/shell/navigation.ts` is the one place it is set.
+  - **UI-011:** no breadcrumbs. Pages and record pages have stable addresses; a long list on a record has a `?view=` page; "Back to X" returns to the page the person came from with its tab, filters, sort, page and scroll place, or to the parent list when the record was opened directly; tabs replace the address; the Unit page's record buttons open the record (DL-107).
+  - **UI-094:** every form puts the cursor on its first wrong field after a refused Save (built 29 Nov 2026); a long form (more than about 8 fields, or with sections) also shows an error summary at its top that links to each wrong field (DL-304 Q7, U8); a short form has no summary.
+- **Not in D2.** DL-304 Q3 (corners) and the widths of Q4 are design tokens, not `docs/006` rules. Q6 (the sign-in screen on dark) belongs with the sign-in rules UI-109 to UI-113. Plan items U4, U5 and U7 update their own docs.
+- **Built.** `docs/006_UI_SPECIFICATION.md` (UI-007, UI-008, UI-011, UI-094). No code, schema, API or test change.
+- **Links:** DL-074, DL-107, DL-277, DL-304, DL-305, DL-306.
+- **Decision date:** 2026-12-03.
