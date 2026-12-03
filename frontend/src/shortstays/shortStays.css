@@ -85,20 +85,20 @@ button.ss-kpi:hover {
 
 .ss-kpi > span:first-child {
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
 .ss-kpi > b {
   grid-row: 1;
   grid-column: 2;
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   line-height: 1.1;
   color: var(--heading);
 }
 
 .ss-kpi > b.ss-kpitime {
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   line-height: 1.5;
 }
 
@@ -111,7 +111,7 @@ button.ss-kpi:hover {
 .ss-kpi > span:not(:first-child) {
   grid-column: 1 / -1;
   color: var(--text-2);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
 .ss-kpi.warn {
@@ -140,18 +140,18 @@ button.ss-kpi:hover {
   justify-content: space-between;
   gap: 6px;
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 .ss-today h2 .ui-muted {
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   font-weight: 500;
 }
 
 .ss-today h3 {
   margin: 4px 0 0;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -223,7 +223,7 @@ table.ss-chart {
   border-collapse: separate;
   border-spacing: 0;
   min-width: 100%;
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   table-layout: fixed;
 }
 
@@ -281,7 +281,7 @@ table.ss-chart th.ss-unitcol b {
 .ss-room {
   display: block;
   color: var(--text-2);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
@@ -299,7 +299,7 @@ tr.ss-grp > td {
   height: 30px;
   background: var(--sunken);
   color: var(--text-2);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-align: center;
 }
@@ -326,7 +326,7 @@ td.ss-free > a {
   min-height: 44px;
   border-radius: var(--radius-m);
   color: var(--link);
-  font-size: 1.1rem;
+  font-size: var(--fs-l);
   text-decoration: none;
   opacity: 0.35;
 }
@@ -428,7 +428,7 @@ td.ss-clash .ss-bar {
   padding: 0;
   list-style: none;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 .ss-legend > li {
@@ -618,7 +618,7 @@ fieldset.ss-problems > legend {
   align-items: center;
   flex-wrap: wrap;
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
   font-weight: 600;
 }
 
@@ -876,7 +876,7 @@ form.ss-form .ui-date input {
   }
 
   table.ui-table.ss-booklist td:nth-child(4) {
-    font-size: 0.875rem;
+    font-size: var(--fs-s);
   }
 }
 
@@ -918,7 +918,7 @@ form.ss-form .ui-date input {
   padding: 2px 10px;
   border-radius: var(--radius-pill);
   background: var(--selected);
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
 }
 
 .ss-range-panel {
@@ -938,7 +938,7 @@ form.ss-form .ui-date input {
 
 .ss-range-title {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   line-height: 44px;
   text-align: center;
 }
@@ -984,7 +984,7 @@ form.ss-form .ui-date input {
 .ss-range-wd {
   padding: 4px 0;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-align: center;
 }

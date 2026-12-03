@@ -80534,6 +80534,18 @@
       "test_path": "frontend/src/shell/corners.test.tsx",
       "status": "implemented",
       "notes": "U5: shell.css holds the five corner tokens (--radius-s 4px, --radius-m 8px, --radius-l 12px, --radius-pill 999px, --radius-circle 50%) and no old --radius; every border-radius in the app's CSS is 0 or these tokens, and only the printed sheets (paperSheet.css, receiptDocument.css, staffCard.css) keep mm corners."
+    },
+    {
+      "test_id": "TEST-FE-2565",
+      "upstream_ids": [
+        "DL-313",
+        "DL-304",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/textSizes.test.tsx",
+      "status": "implemented",
+      "notes": "U3: shell.css holds the seven text size tokens (--fs-xs 12, --fs-s 14, --fs-m 15, --fs-body 16, --fs-l 18, --fs-xl 22, --fs-xxl 28 px, in rem), the Khmer rule (--fs-xs 13 px under html[lang=\"km\"]) and the :where() sizes for text the browser would size itself; every font-size in the app's CSS is a token, inherit or 0, apart from print rules, the printed sheets' pt sizes and the KPI number's clamp between two tokens. The screen checks (e2e/screens.spec.ts, check 8) measure the drawn text on every screen."
     }
   ]
 }

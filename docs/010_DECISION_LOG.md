@@ -4345,3 +4345,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2564 in `frontend/src/shell/corners.test.tsx` checks the five tokens and that every corner is 0 or a token, with mm only on the printed sheets. TEST-FE-1933 (`subTabs.test.tsx`) reads the sub-tab box's corner as `var(--radius-m)` instead of `8px`, and its no-pill check also refuses `--radius-pill`. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-311.
 - **Decision date:** 2026-12-03.
+
+## DL-313 — U3: seven text sizes; every text size on a screen uses one
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q2 in DL-304 and item U3; the scale 12, 14, 15, 16, 18, 22 and 28 px, "scale ok", and "ok U3" with the nearest-size rule, 3 Dec 2026).
+- **Before.** The screen CSS set text in 196 places with 38 sizes from 10.9 to 32 px. Measured on the 36 screens, 34 sizes were drawn outside the printed sheets, 29 of them off the scale: 0.8rem (12.8 px, on 2,897 pieces of text), 0.82rem, 0.86rem and others; the browser's own sizes on the older Invoices, Utilities and Meters parts (plain buttons and `small` 13.3 px, headings 18.7 and 24 px, `code` 13 px); and KPI numbers that fit their card at any size from 16.8 to 21.4 px.
+- **Rule.**
+  - Seven tokens in `shell.css` `:root`, in rem: `--fs-xs` 12 px, `--fs-s` 14, `--fs-m` 15, `--fs-body` 16, `--fs-l` 18, `--fs-xl` 22 and `--fs-xxl` 28 px. (`--text` is a colour name, so the tokens are `--fs-`.)
+  - Khmer text is at least 13 px: `html[lang="km"]` sets `--fs-xs` to 13 px.
+  - Every text size on a screen is a token, `inherit` or 0. A size moved to the nearest token, a tie upwards, and under 12 px to 12: 12.5 and 12.8 px to 12; 13 to 14.4 px to 14; 14.7 to 15.2 px to 15; 16 to 16.8 px to 16; 17.6 to 19.2 px to 18; 20 to 24 px to 22; 25.6 to 32 px to 28. The two `em` sizes are 14 px.
+  - Text the browser would size itself has a size, by `:where()` rules that any class rule overrides: h2 22 px, h3 18, h4 16, h5, plain buttons, `small`, `code` and `pre` 14, h6 12, and form fields 16 px (a phone does not zoom in on a field of 16 px). The printed sheets keep the browser's own sizes.
+  - A KPI number still grows and shrinks to fit its card, between two tokens: 12 to 16 px in a very narrow card, else 16 to 22 px.
+  - The printed sheets (`shell/paperSheet.css`, `payments/receiptDocument.css`, `hr/staffCard.css`, `quotations/quotationDocument.css`) and `@media print` rules keep their pt sizes.
+- **Built.** 174 text sizes in 10 CSS files; the age bar's day label on the Invoice (`.ui-agelbl small`) is 12 px like its date. Measured again on the 36 screens in English and Khmer at 1440 and 390 px: all drawn text is on the scale (12 px in English, 13 px in Khmer) apart from the KPI numbers, the printed sheets are unchanged, and every form field is 16 px. What looks different: small text moves by up to 1.3 px; the older parts' headings drop from 24 to 22 px and from 18.7 to 18 px and their buttons grow from 13.3 to 14 px; page titles of 23.2 px are 22 px. Many pages grow or shrink a little in height (145 of the 288 screen check pictures); no screen overflows, cuts text or has a small target.
+- **Tests:** TEST-FE-2565 in `frontend/src/shell/textSizes.test.tsx` checks the tokens, the Khmer rule and the `:where()` sizes, and that every text size in the CSS is a token, apart from print and the KPI range. The screen checks (`frontend/e2e/screens.spec.ts`) have a check 8: every drawn text on every screen and size is on the scale. TEST-FE-1940 (`layouts.test.tsx`) reads the narrow KPI number's range as `clamp(var(--fs-xs), 13cqi, var(--fs-body))`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308, DL-312.
+- **Decision date:** 2026-12-03.

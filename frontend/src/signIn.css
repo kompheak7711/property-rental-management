@@ -47,7 +47,7 @@
   background: var(--si-neutral);
   color: var(--si-text);
   font-family: "Montserrat", "Kantumruy Pro", "Segoe UI", Arial, sans-serif;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 
@@ -89,7 +89,7 @@ html[lang="km"] .sign-in-layer {
 
 .sign-in-app {
   font-family: "Montserrat", "Segoe UI", Arial, sans-serif;
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   font-weight: 600;
@@ -97,7 +97,7 @@ html[lang="km"] .sign-in-layer {
 
 .sign-in-where {
   color: var(--si-nav-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 
 .sign-in-facts {
@@ -107,7 +107,7 @@ html[lang="km"] .sign-in-layer {
   border-top: 1px solid rgb(242 238 229 / 18%);
   display: grid;
   gap: 12px;
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
   color: var(--si-nav-muted);
 }
 
@@ -175,7 +175,7 @@ html[lang="km"] .sign-in-layer {
 .sign-in-card h1 {
   margin: 0;
   color: var(--si-heading);
-  font-size: 1.625rem;
+  font-size: var(--fs-xxl);
   line-height: 1.3;
   font-weight: 600;
 }
@@ -193,7 +193,7 @@ html[lang="km"] .sign-in-layer {
 }
 
 .sign-in-small {
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
 }
 
 .sign-in-form {
@@ -228,7 +228,7 @@ html[lang="km"] .sign-in-layer {
 .sign-in-code-input {
   font-family: "Montserrat", "Segoe UI", Arial, sans-serif;
   font-variant-numeric: tabular-nums lining-nums;
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   letter-spacing: 0.3em;
   font-weight: 600;
 }
@@ -245,12 +245,12 @@ html[lang="km"] .sign-in-layer {
 
 .sign-in-help {
   color: var(--si-text-2);
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
 }
 
 .sign-in-field-error {
   color: var(--si-error);
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
   font-weight: 600;
 }
 
@@ -293,7 +293,7 @@ html[lang="km"] .sign-in-layer {
   background: none;
   color: var(--si-primary);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--fs-m);
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;
@@ -344,7 +344,7 @@ html[lang="km"] .sign-in-layer {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 .sign-in-rules {
@@ -353,7 +353,7 @@ html[lang="km"] .sign-in-layer {
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   color: var(--si-text-2);
 }
 
@@ -454,7 +454,7 @@ html[lang="km"] .sign-in-layer {
   display: flex;
   gap: 12px;
   color: var(--si-text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 
 @media (max-width: 900px) {
