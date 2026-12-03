@@ -69,6 +69,12 @@ Amended by DL-074 (owner, 2026-10-04): the accessibility target is WCAG 2.2 leve
 
 Amended by DL-107 (V1-060 B6, 2026-10-28): a button never looks like a text box. Buttons have a light green fill, green words and a green edge (words 4.5:1, edges 3:1, in light and dark); text boxes stay Paper with a grey edge.
 
+Amended by DL-308 (owner, plan item D2, 2026-12-03; the rules are the owner's answers in DL-277, DL-304 and DL-306):
+
+- Text is at least 12 px in English and 13 px in Khmer, in a scale of about 7 named sizes (DL-304 Q2; built by plan item U3).
+- No state is shown by colour alone (WCAG 1.4.1). The booking colours stay, and every booking bar also has words (DL-304 Q5; built by plan item U10).
+- A button that deletes, ends or undoes a record (for example Delete Draft, Cancel Reservation, Terminate, Void, Reverse payment, Disable, Remove link) is red at every screen width (DL-277, DL-306; built).
+
 # 3. Application Shell and Navigation
 
 Amended by DL-305 (owner, 29 Nov 2026, plan item U1; WCAG 2.4.2 Page Titled): the browser tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management" (Khmer: "វិក្កយបត្រ · CHETANA Residence Management"). The sign-in screens, and any time no page is open, show "CHETANA Residence Management".
@@ -93,6 +99,19 @@ The application shell provides capability-sensitive navigation to:
 Items with no permitted content are hidden or shown as unavailable according to
 security design; direct URL access still uses server authorization.
 
+Amended by DL-308 (owner, plan item D2, 2026-12-03): the list above is from before DL-074. The menu as built has Home and seven sections, in this order (an item's tabs in brackets):
+
+1. Home.
+2. Operations: Payments; Invoices (Invoices, Quotations); Utilities; Approvals.
+3. Leasing: Viewing requests; Long stays (Reservations, Leases, Move-outs); Short stays; Notices; Customers.
+4. Property: Units; Parking; Inspections; Problem reports; Products (Products, Stock movements, Storage locations).
+5. Ledger: Spending (Requests, Expenses, Supplier bills); Books (Journal entries, Needs check, Chart of accounts); Financial reports (Financial statements, Budget); Assets and cash (Fixed assets, Bank and cash); Month-end close (Month-end close, Books check).
+6. Human resources: Employees; Salary loans; Payroll; Attendance.
+7. AI staff: AI office; AI Manager; Tenant helper; Front desk AI; Accountant AI.
+8. Administration: Reports; Audit log; Telegram (Linked tenants, Sent on Telegram, Contact office, FAQ, Office news, Telegram health); Users and access; Settings.
+
+A tab shows only to a person who holds one of its page's capabilities (everyone signed in, for a page that needs none), and a menu item shows when at least one of its tabs does; the rest are hidden, never shown as unavailable. The menu is display only: every route still checks the capability on the server. At 1080 px wide and narrower the menu is a drawer behind the ☰ button (DL-304 Q4). The sections, items, tabs and their order are set in one place, `MENU` in `frontend/src/shell/navigation.ts`; a change there is also made in this list.
+
 ## UI-009 — Global Context
 
 The shell displays Property name, Property-local date/time context, authenticated
@@ -114,6 +133,15 @@ Amended by DL-074 (owner, 2026-10-04): the top bar search finds Units, Customer 
 Record screens provide breadcrumbs and stable deep links. Links between Customer,
 Unit, Reservation, Lease, Invoice, Payment, and Settlement preserve workflow
 context without duplicating state in the URL.
+
+Amended by DL-308 (owner, plan item D2, 2026-12-03): record screens have no breadcrumbs. They have a "Back to X" link and stable addresses:
+
+- Every page has its own address (`#/<page>`), and a record page its own (`#/<page>/<record>`), so it can be bookmarked or sent as a link.
+- A long list on a record (History, Receipts) shows only the latest few, with a button to a full page of its own at the record's address with `?view=<name>`.
+- "Back to X" names the page the person came from and returns to it with its tab, filters, sort, page number and scroll place. It is the browser's own Back, so the browser's Back button does the same. When the record was opened directly (a bookmark or a typed address), Back opens the parent list.
+- Changing a tab or sub-tab replaces the address instead of adding a step, so Back does not walk through tabs.
+- On the Unit page, Open Lease, Open draft Lease and Open Reservation open that record, not its list (DL-107).
+- The rules are built in `frontend/src/shell/backNav.tsx` and `frontend/src/shell/recordViews.tsx`.
 
 # 4. Common Screen States
 
@@ -1085,6 +1113,12 @@ the protected production-server command-line procedure.
 
 Labels identify required fields, units, currency, timezone/date interpretation,
 and valid formats before submission. Error summaries link to invalid fields.
+
+Amended by DL-308 (owner, plan item D2, 2026-12-03; the rule is the owner's answer in DL-304 Q7):
+
+- Every form: when a refused Save leaves a field marked wrong, the cursor goes to the first wrong field, which is scrolled into view, unless the form has already put the cursor on a field of its own choice (built 29 Nov 2026 for every form in the app, `useFocusAfterRefusedForm` in `frontend/src/shell/focusRefused.ts`).
+- A long form (more than about 8 fields, or with sections) also shows an error summary at its top. Each line of the summary names a wrong field and links to it (built by plan item U8).
+- A short form has no summary.
 
 ## UI-095 — Dates and Periods
 
