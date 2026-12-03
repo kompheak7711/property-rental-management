@@ -27,13 +27,7 @@ import {
   type MoneyAccount,
 } from "./cashClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import {
-  AmountField,
-  Done,
-  Failure,
-  FieldError,
-  useBusy,
-} from "./SpendingPage";
+import { AmountField, Done, Failure, FieldError, useBusy } from "./parts";
 import { lt, monthLabel } from "./text";
 import { PageHead } from "../shell/pageHead";
 

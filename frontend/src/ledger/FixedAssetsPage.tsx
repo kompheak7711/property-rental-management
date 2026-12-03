@@ -46,7 +46,7 @@ import {
   SupplierField,
   supplierId,
   useBusy,
-} from "./SpendingPage";
+} from "./parts";
 import { lt, monthLabel } from "./text";
 import { PageHead } from "../shell/pageHead";
 

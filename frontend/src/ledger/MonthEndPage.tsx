@@ -21,7 +21,7 @@ import {
   type MonthEndApi,
   monthEndApi as defaultMonthEndApi,
 } from "./monthEndClient";
-import { Done, Failure, useBusy } from "./SpendingPage";
+import { Done, Failure, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthLabel } from "./text";
 import { PageHead } from "../shell/pageHead";
 
