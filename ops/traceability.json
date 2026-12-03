@@ -80558,6 +80558,18 @@
       "test_path": "frontend/src/shell/textContrast.test.tsx",
       "status": "implemented",
       "notes": "U6: reads the light and dark colour tokens of shell.css; every text colour (--text, --text-2, --muted, --heading, --link, --accent-text, --ok, --warn, --err, --info) reaches 4.5:1 on every background (--bg, --surface, --sunken, --input, --selected, --hover, --btn-bg, --btn-hover and the four notice fills), --nav-text and --nav-muted on --nav-bg and --nav-hover, and --nav-active-text on --nav-active-bg, in light and dark."
+    },
+    {
+      "test_id": "TEST-FE-2567",
+      "upstream_ids": [
+        "DL-315",
+        "DL-304",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/signInColours.test.tsx",
+      "status": "implemented",
+      "notes": "U7: reads the light --si-* tokens of .sign-in-layer and the dark ones under @media (prefers-color-scheme: dark) :root:not([data-theme=\"light\"]) .sign-in-layer in signIn.css; every token has a dark value; words reach 4.5:1 (text, headings, links, field errors, the brand panel's words, the main button, the three notices) and edges and the focus ring 3:1, in light and dark; the brand panel uses --si-brand-bg, the text boxes --si-input, and the panel keeps the reversed logo."
     }
   ]
 }

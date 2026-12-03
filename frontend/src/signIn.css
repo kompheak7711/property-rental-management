@@ -21,9 +21,12 @@
 .sign-in-layer {
   --si-primary: #4d6153;
   --si-primary-hover: #445549;
+  /* U7 (DL-315): the brand panel has its own colour, as it is not the button's in dark. */
+  --si-brand-bg: #4d6153;
   --si-on-primary: #faf8f3;
   --si-neutral: #f2eee5;
   --si-surface: #faf8f3;
+  --si-input: #faf8f3;
   --si-sunken: #e4ded2;
   --si-border: #cec7ba;
   --si-border-strong: #79776f;
@@ -35,7 +38,8 @@
   --si-nav-muted: #dee0d9;
   --si-success: #2f6b4a;
   --si-success-bg: #e6ede9;
-  --si-warning: #8f5b0f;
+  /* U6 (DL-314): the app's warning colour, #88560e. */
+  --si-warning: #88560e;
   --si-warning-bg: #f2ebe2;
   --si-error: #9e3a2f;
   --si-error-bg: #f3e7e6;
@@ -49,6 +53,36 @@
   font-family: "Montserrat", "Kantumruy Pro", "Segoe UI", Arial, sans-serif;
   font-size: var(--fs-body);
   line-height: 1.6;
+}
+
+/* U7 (DL-315; the owner's answer Q6 in DL-304): the sign-in screen follows the device's dark
+   setting, as the signed-in app does (shell.css), with the app's dark colours and the reversed
+   logo on a dark panel. TEST-FE-2567 checks every token has a dark value and the contrast. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sign-in-layer {
+    --si-primary: #99bba3;
+    --si-primary-hover: #abcab4;
+    --si-brand-bg: #1b201e;
+    --si-on-primary: #1b201e;
+    --si-neutral: #161b18;
+    --si-surface: #252a28;
+    --si-input: #1b201e;
+    --si-sunken: #1b201e;
+    --si-border: #3f423e;
+    --si-border-strong: #79776f;
+    --si-text: #f2eee5;
+    --si-text-2: #b9b0a3;
+    --si-heading: #99bba3;
+    --si-focus: #d0b08a;
+    --si-nav-text: #f2eee5;
+    --si-nav-muted: #aba599;
+    --si-success: #8ec7a1;
+    --si-success-bg: #1f3326;
+    --si-warning: #d9af7f;
+    --si-warning-bg: #392b1a;
+    --si-error: #e6a599;
+    --si-error-bg: #3e2723;
+  }
 }
 
 html[lang="km"] .sign-in-layer {
@@ -69,7 +103,7 @@ html[lang="km"] .sign-in-layer {
 }
 
 .sign-in-brand {
-  background: var(--si-primary);
+  background: var(--si-brand-bg);
   color: var(--si-nav-text);
   padding: 48px 40px;
   display: flex;
@@ -216,7 +250,7 @@ html[lang="km"] .sign-in-layer {
   padding: 8px 12px;
   border: 1px solid var(--si-border-strong);
   border-radius: var(--radius-m);
-  background: var(--si-surface);
+  background: var(--si-input);
   color: var(--si-text);
   font: inherit;
 }

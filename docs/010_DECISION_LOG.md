@@ -4371,3 +4371,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2566 in `frontend/src/shell/textContrast.test.tsx` reads the light and dark tokens and checks every text colour on every background, the menu's words on the menu and the chosen menu item. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-107, DL-313.
 - **Decision date:** 2026-12-03.
+
+## DL-315 — U7: the sign-in screen follows the device's dark setting
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q6 in DL-304 and item U7; "ok U7", 3 Dec 2026).
+- **Before.** The sign-in screen took all its colours from its own `--si-*` tokens in `frontend/src/signIn.css`, copies of the app's light colours, and had no dark rules: a phone or computer in dark mode signed in on a bright screen, and only the build line under the card followed the dark setting. The brand panel shared `--si-primary` with the main button.
+- **Rule.** The sign-in screen follows the device's dark setting, as the signed-in app does (`:root:not([data-theme="light"])` under `prefers-color-scheme: dark`), with the app's dark colours and the reversed logo on a dark panel. Its words reach 4.5:1 and its edges and focus ring 3:1, in light and dark.
+- **Built.**
+  - Every `--si-*` token has a dark value, the app's own (`shell.css`): page `#161b18`, card `#252a28`, text `#f2eee5`, grey text `#b9b0a3`, headings, links and the main button `#99bba3` with dark words, and the app's dark green, amber and red notices. The brand panel's grey words are `#aba599` (DL-314).
+  - The brand panel has its own token, `--si-brand-bg`: green `#4d6153` in light, as before, and `#1b201e` in dark, like the app's dark menu. The reversed logo (`CHETANA_Logo_Horizontal_Reverse.svg`, the light one) is unchanged on it.
+  - Text boxes have their own token, `--si-input`: `#faf8f3` in light, `#1b201e` in dark, as in the app; their edge is 3.68:1 on it.
+  - The light warning colour is the app's `#88560e` (DL-314).
+  - The QR box of the two-step setup stays white, so a phone can read the code.
+  - In light the sign-in screen is unchanged to the pixel (sign-in and "Forgot your password?", desktop and phone).
+- **Tests:** TEST-FE-2567 in `frontend/src/signInColours.test.tsx`: every `--si-*` token has a dark value; the words, edges and focus ring reach their contrast in light and dark; the panel and the text boxes use their tokens; the panel keeps the reversed logo. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-314.
+- **Decision date:** 2026-12-03.
