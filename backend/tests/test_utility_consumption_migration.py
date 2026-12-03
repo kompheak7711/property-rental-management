@@ -20,6 +20,7 @@ from alembic.script import ScriptDirectory
 from psycopg import Connection, Error
 from psycopg.conninfo import make_conninfo
 
+from database_test_support import database_clock
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
 from property_rental.utility import (
     UTILITY_CALCULATE_CAPABILITY,
@@ -161,11 +162,7 @@ def primary_tenant_id(connection: Connection[tuple[object, ...]], actor_id: UUID
 
 
 def database_now() -> datetime:
-    with psycopg.connect(financial_database_url()) as connection:
-        row = connection.execute("SELECT clock_timestamp()").fetchone()
-    assert row is not None
-    assert isinstance(row[0], datetime)
-    return row[0]
+    return database_clock(financial_database_url())
 
 
 def finalize_actual(

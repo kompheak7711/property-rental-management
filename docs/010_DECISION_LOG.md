@@ -4419,3 +4419,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2569 in `frontend/src/shell/errorSummary.test.tsx`: a refused 9-field form shows the summary at its top with one line per wrong box (label without "Required", the red message, not the hint, also when the message is only in the field); a line moves the cursor; the cursor still goes to the first wrong box; the summary is made again at the next Save and goes away when nothing is wrong or the form clears its wrong boxes; an 8-field form has none; a short form with sections has one; a form with its own summary gets none; the summary spans all columns; the Khmer words. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-308.
 - **Decision date:** 2026-12-03.
+
+## DL-318 — R4: the shared test reads and colour checks are written once
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R4; "ok R4", 3 Dec 2026). A refactor of test code only: nothing a user sees, a client receives or the database holds changes.
+- **Before.**
+  - Backend: three database reads were copied in several PostgreSQL suites: a deposit's held value (`app.deposit_held_value_at`) in 4 suites and inside one test, an Invoice line's outstanding amount (`app.invoice_line_outstanding`) in 2, and the database's own clock (`clock_timestamp()`, TEST-019) in 3. About 90 other suites import these names (`held`, `outstanding`, `database_now`) from those suites.
+  - Frontend: the three colour tests (buttons, TEST-FE-1076; text colours, TEST-FE-2566; sign-in colours, TEST-FE-2567) each had their own copy of the same helpers: find a CSS rule, read its colour tokens, and measure contrast.
+- **Rule.**
+  - A read or check that several tests share is written once, in a support file next to them: `backend/tests/database_test_support.py` (named like the other `*_test_support.py` files) and `frontend/src/shell/colourChecks.ts`, which only tests import.
+  - The suites keep the names other suites import. `held`, `outstanding` and `database_now` stay where they were, with the same arguments, and call the shared reads; the strict type check does not let a suite pass on a name it only imported.
+- **Built.**
+  - `database_test_support.py`: `database_clock(url)`, `deposit_held_value(url, deposit, *, as_of_now=False)` and `invoice_line_outstanding(url, line)`. Each suite keeps its own choice: three read the held value for all time (`'infinity'`), two as of the statement's time (`as_of_now=True`). Nine suites changed; the importing suites did not.
+  - `colourChecks.ts`: `rule`, `colourMap`, `colours` and `contrast`. `rule` finds the "{" right after the selector, as the sign-in test did, which gives the same block as before for every selector used. The three tests import it; their test numbers and checks are unchanged.
+  - Left out (a possible R4b, only if the owner asks): each suite's own small query helper (`one`, `row`, `rows`, `scalar`, about 17 copies of different shapes), and the look-alikes that read something else (the reservation's `held`, the staff `held` capabilities, the reports `held`).
+- **Check.** Backend formatting, lint and the strict type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged); the same 9,360 tests are collected. The nine PostgreSQL suites run in CI on a new database (they are on its list, and `scripts/ci-what-changed.py` asks for the database checks for this change). Frontend formatting, lint, type check, build and the 288 screen checks pass; the three colour tests still fail when a text, button or sign-in colour is made too light or a dark sign-in colour is missing.
+- **Links:** DL-296 (R0), DL-314 (U6), DL-315 (U7).
+- **Decision date:** 2026-12-03.
