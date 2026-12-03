@@ -121,7 +121,7 @@ a.rp-card {
   min-height: 44px;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -146,7 +146,7 @@ a.rp-card:hover {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
@@ -165,7 +165,7 @@ a.rp-card:hover {
 
 .rp-tag {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--info-bg);
   color: var(--info);
   font-size: 0.7rem;
@@ -314,7 +314,7 @@ table.rp-mini tfoot td {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-s);
 }
 
 .rp-vc {
@@ -390,7 +390,7 @@ table.rp-mini tfoot td {
   width: 100%;
   max-width: 24px;
   overflow: hidden;
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
 }
 
 .rp-vc-seg {
@@ -424,7 +424,7 @@ table.rp-mini tfoot td {
   left: 50%;
   z-index: 5;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--text);
   box-shadow: var(--shadow);
   color: var(--surface);
@@ -494,7 +494,7 @@ table.rp-mini tfoot td {
   display: block;
   min-width: 2px;
   height: 100%;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
 .rp-hc-v {

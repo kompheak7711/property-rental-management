@@ -80522,6 +80522,18 @@
       "test_path": "frontend/src/shell/screenWidths.test.tsx",
       "status": "implemented",
       "notes": "U4: a phone is under 640 px, a tablet 640 to 1023 px and a desktop 1024 px and up (shell/screenWidths.ts). No media rule uses max-width 640px, min-width 641px, max-width 1024px or min-width 1023px; every media width is one of these, the 1080 px menu drawer or a part's own width on the list; the phone's Back closes a drawer only under 640 px."
+    },
+    {
+      "test_id": "TEST-FE-2564",
+      "upstream_ids": [
+        "DL-312",
+        "DL-304",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/corners.test.tsx",
+      "status": "implemented",
+      "notes": "U5: shell.css holds the five corner tokens (--radius-s 4px, --radius-m 8px, --radius-l 12px, --radius-pill 999px, --radius-circle 50%) and no old --radius; every border-radius in the app's CSS is 0 or these tokens, and only the printed sheets (paperSheet.css, receiptDocument.css, staffCard.css) keep mm corners."
     }
   ]
 }
