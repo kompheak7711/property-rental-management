@@ -4290,3 +4290,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Built.** `docs/006_UI_SPECIFICATION.md` (UI-007, UI-008, UI-011, UI-094). No code, schema, API or test change.
 - **Links:** DL-074, DL-107, DL-277, DL-304, DL-305, DL-306.
 - **Decision date:** 2026-12-03.
+
+## DL-309 — D2b: plain buttons are outline buttons, and only the main action of an area is filled
+
+- **Type:** `OWNER DECISION` (owner, 7 Nov 2026 17:30, UI v81 round 3: "one filled button per area", plain buttons as outline buttons as in design v81; recorded by plan item D2b, "ok, start D2b", 3 Dec 2026). The rule was built in round 3; this entry and the `docs/006` note record it. The round 3 report left the decision log entry for another thread, and none was written.
+- **Before.** DL-107 part (2) (28 Oct 2026) gave every button a light green fill, green words and a green edge with a small shadow, and made the chosen part of a switch green with Paper words. UI-007 in `docs/006` still described that look.
+- **Rule.** It replaces DL-107 part (2)'s look; DL-107's rule that a button never looks like a text box stays.
+  - A plain button is an outline button: a Paper fill (in dark, the dark card colour), a dark edge, bold centred words in the text colour, no shadow; under the pointer the fill changes shade.
+  - Its bold centred words and its hover shade tell it from a text box, whose words are normal and start at the left.
+  - Only the one main action of an area is a filled green button, with Paper words.
+  - The chosen part of a switch has the selected-card look (a tint, a green line under it, bold words), so an area never shows two filled buttons.
+  - Words reach 4.5:1 on the fill and under the pointer; the edge 3:1 on cards and on the page; in light and dark.
+- **Built** (UI v81 round 3, 7 Nov 2026): the button colours `--btn-bg`, `--btn-hover`, `--btn-text`, `--btn-edge` and `--btn-shadow` in `frontend/src/shell/shell.css`; `.ui-btn`, `.ui-seg` and the switch's chosen part in `frontend/src/shell/screens.css`. This entry changes only `docs/006` UI-007; no code, schema, API or test change.
+- **Found while recording it.** The comments in `shell.css` and `buttons.test.ts` say that a text box keeps a light grey edge. The text boxes of the signed-in app use `--border-strong` (`#79776f`), the same colour as a button's edge, so the edge does not tell them apart; the bold centred words and the hover shade do. The comments are left for a later code PR.
+- **Tests:** unchanged. TEST-FE-1076 in `frontend/src/shell/buttons.test.ts` checks the button colours and their contrast in light and dark, the outline rule of buttons, switches, the date and calendar buttons and the icon buttons, the bold centred words, and the switch's selected-card look.
+- **Links:** DL-107, DL-306, DL-308.
+- **Decision date:** 2026-12-03.

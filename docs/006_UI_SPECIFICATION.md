@@ -75,6 +75,14 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03; the rules are the owner's an
 - No state is shown by colour alone (WCAG 1.4.1). The booking colours stay, and every booking bar also has words (DL-304 Q5; built by plan item U10).
 - A button that deletes, ends or undoes a record (for example Delete Draft, Cancel Reservation, Terminate, Void, Reverse payment, Disable, Remove link) is red at every screen width (DL-277, DL-306; built).
 
+Amended by DL-309 (owner, 7 Nov 2026, UI v81 round 3; recorded by plan item D2b, 2026-12-03): the button look in the DL-107 note above is replaced. The rule that a button never looks like a text box stays.
+
+- A plain button is an outline button, as in design v81: a Paper fill (in dark, the dark card colour), a dark edge and bold, centred words in the text colour, with no shadow. Under the pointer its fill changes shade.
+- Its bold, centred words and its hover shade tell it from a text box, whose words are normal and start at the left.
+- Only the one main action of an area is a filled green button, with Paper words.
+- The chosen part of a switch has the selected-card look: a tint with a green line under it and bold words, not a green fill. So an area never shows two filled buttons.
+- The words on a button reach 4.5:1 on its fill and under the pointer, and its edge 3:1 on cards and on the page, in light and dark (TEST-FE-1076). Destructive buttons are red (DL-306, above).
+
 # 3. Application Shell and Navigation
 
 Amended by DL-305 (owner, 29 Nov 2026, plan item U1; WCAG 2.4.2 Page Titled): the browser tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management" (Khmer: "វិក្កយបត្រ · CHETANA Residence Management"). The sign-in screens, and any time no page is open, show "CHETANA Residence Management".
