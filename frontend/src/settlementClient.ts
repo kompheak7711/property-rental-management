@@ -30,7 +30,7 @@ import type {
   ReturnReversalCorrectionInput,
   ReturnedPaymentInput,
   ReversalInput,
-} from "./settlementForms";
+} from "./moveout/settlementForms";
 
 export type DraftState = "PENDING" | "CONFIRMED" | "REJECTED" | "WITHDRAWN";
 

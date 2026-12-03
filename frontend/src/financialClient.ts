@@ -1,4 +1,7 @@
-import { parseFinancialJson, stringifyFinancialJson } from "./financialJson";
+import {
+  parseFinancialJson,
+  stringifyFinancialJson,
+} from "./financial/financialJson";
 import {
   FINANCIAL_OPERATIONS,
   FINANCIAL_ENVELOPE_BYTES,
@@ -11,11 +14,11 @@ import {
   isEnforcementCommand,
   type CapturedFinancialRequest,
   type FinancialRequest,
-} from "./financialContracts";
+} from "./financial/financialContracts";
 import {
   validateFinancialReply,
   type FinancialReply,
-} from "./financialResponse";
+} from "./financial/financialResponse";
 
 // A defensive availability limit, not a guarantee about every historical text field.
 // Covers the existing 1 MiB inner history/audit ceilings plus envelopes and headroom.

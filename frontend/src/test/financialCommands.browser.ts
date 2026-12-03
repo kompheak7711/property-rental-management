@@ -1,12 +1,15 @@
 // Real IndexedDB/WebCrypto and same-origin tab checks with newly generated synthetic actors.
 import { billingJournal } from "../invoiceClient";
-import { INTENT_DATABASE, sealedIntentStore } from "../sealedIntentStore";
-import { createFinancialRecovery } from "../financialRecovery";
+import {
+  INTENT_DATABASE,
+  sealedIntentStore,
+} from "../financial/sealedIntentStore";
+import { createFinancialRecovery } from "../financial/financialRecovery";
 import {
   FinancialClientError,
   type FinancialTransport,
 } from "../financialClient";
-import { validateFinancialReply } from "../financialResponse";
+import { validateFinancialReply } from "../financial/financialResponse";
 import { ids, command, fixture } from "./financialFixtures";
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
@@ -295,7 +298,9 @@ const initialAttempts = new Map<
   string,
   {
     finish: () => void;
-    done: Promise<import("../financialRecovery").FinancialExecutionResult>;
+    done: Promise<
+      import("../financial/financialRecovery").FinancialExecutionResult
+    >;
   }
 >();
 export async function holdInitialFinancialAttempt(): Promise<{

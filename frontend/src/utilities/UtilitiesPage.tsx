@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProblemsApi } from "../problems/problemsClient";
 import type { LeaseApi } from "../leaseClient";
-import { measurementUnitLabel } from "../measurementUnits";
+import { measurementUnitLabel } from "./measurementUnits";
 import { dayText, todayInPhnomPenh } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage, pageName } from "../shell/navigation";
