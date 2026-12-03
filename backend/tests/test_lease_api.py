@@ -17,7 +17,7 @@ from property_rental.lease import (
     LeaseTerminateCommand,
     LeaseUpdateDraftCommand,
 )
-from property_rental.lease_api import (
+from property_rental.lease_resource import (
     NO_RESTRICTED_EVENTS,
     LeasePage,
     LeaseResource,

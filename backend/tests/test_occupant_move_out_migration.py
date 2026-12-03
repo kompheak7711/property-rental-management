@@ -21,7 +21,9 @@ from alembic.script import ScriptDirectory
 
 from property_rental.billing import month_end
 from property_rental.lease import LEASE_SIGN_CAPABILITY, LeaseDraftSigner, LeaseSignCommand
-from property_rental.lease_api import PostgresLeaseResourceFlow
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from property_rental.move_in import (
     MOVE_IN_CAPABILITY,
     MoveInConflictError,

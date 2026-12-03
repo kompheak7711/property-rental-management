@@ -246,9 +246,6 @@ from property_rental.late_payment_api import (
     late_payment_idempotency_key_reused_response,
 )
 from property_rental.lease_api import (
-    LeaseResourceFlow,
-    PostgresLeaseResourceFlow,
-    UnavailableLeaseResourceFlow,
     create_lease_router,
 )
 from property_rental.lease_enforcement import PostgresLeaseEnforcementService
@@ -269,6 +266,13 @@ from property_rental.lease_parking_api import (
     PostgresLeaseParkingFlow,
     UnavailableLeaseParkingFlow,
     create_lease_parking_router,
+)
+from property_rental.lease_resource import (
+    LeaseResourceFlow,
+    UnavailableLeaseResourceFlow,
+)
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
 )
 from property_rental.lease_signing_api import (
     LeaseSigningFlow,
