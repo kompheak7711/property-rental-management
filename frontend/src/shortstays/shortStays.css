@@ -359,6 +359,31 @@ td.ss-free > a:focus-visible {
   text-overflow: ellipsis;
 }
 
+/* U10 (DL-316): a booking bar says its state under the guest's name, so no state is shown by
+   colour alone. Both lines fit the 44 px bar. Like the name, the words size the night columns,
+   so they are not cut off. */
+.ss-bar-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.ss-bar-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-bar-state {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+html[lang="km"] .ss-bar-text {
+  line-height: 1.45;
+}
+
 a.ss-bar:hover {
   filter: brightness(0.96);
 }
