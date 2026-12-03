@@ -155,6 +155,7 @@ import {
 import { type Language, storeLanguage, storedLanguage } from "./signInText";
 import { AppShell } from "./shell/AppShell";
 import { act } from "./account/text";
+import { ErrorSummaries } from "./shell/errorSummary";
 import { useFocusAfterRefusedForm } from "./shell/focusRefused";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
@@ -1521,6 +1522,8 @@ export function App({
       refreshKey={page}
       unitApi={unitApi ?? defaultUnitApi}
     >
+      {/* U8 (DL-317): a refused long form also shows an error summary at its top. */}
+      <ErrorSummaries language={language} />
       <AppShell
         accountClass={session.account_class ?? null}
         buildId={buildId}

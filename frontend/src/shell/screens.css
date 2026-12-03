@@ -2177,6 +2177,48 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   padding-left: 18px;
   color: var(--text);
 }
+
+/* U8 (DL-317): the error summary at the top of a refused long form. Each line is a button that
+   looks like a link and moves the cursor to its box; like every target it is 44 px tall. */
+/* Above every column of a form laid out in columns (New Lease). */
+.ui-errsum-place {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.ui-errsum {
+  border: 1px solid var(--err);
+}
+
+.ui-errsum > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-errsum-head {
+  font-weight: 700;
+}
+
+.ui-errsum ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-errsum-line {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .ui-imnotes {
   display: grid;
   gap: 4px;

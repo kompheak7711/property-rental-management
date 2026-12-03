@@ -4401,3 +4401,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2568 in `frontend/src/shortstays/barWords.test.tsx`: a bar of each kind (booked, not paid, checked in, checked out, booking site, also on a booking site) shows its words under the guest's name and has them in its name, in English and Khmer. TEST-FE-1600 expects the new name and words. Trace entry in `ops/traceability.json`.
 - **Links:** DL-304, DL-308.
 - **Decision date:** 2026-12-03.
+
+## DL-317 — U8: a refused long form shows an error summary at its top
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q7 in DL-304 and item U8; "ok U8", 3 Dec 2026).
+- **Before.** After a refused Save every form put the cursor on its first wrong box (`useFocusAfterRefusedForm`, 29 Nov 2026), and each wrong box showed its red message. A long form gave no overview of what to fix, except Receive payment and Create Invoice, which draw their own summary.
+- **Rule.** On a short form the first wrong field gets the cursor, as before. A long form (more than about 8 fields, or with sections) also shows an error summary at its top that links to each wrong field (UI-094 as amended by DL-308).
+- **Built.**
+  - One rule for every form, like the cursor rule: `ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`, drawn once by `App.tsx`, reads a refused form after its Save. Forms already mark a wrong box with `aria-invalid="true"` and show its red message (`ui-error`), so no form has its own code for it.
+  - A form is long when it has more than 8 fields or 2 or more section headings (h2 to h4). A group of option buttons or check boxes in a fieldset with a legend counts as one field, and so do option buttons with one name; hidden boxes and buttons are not fields.
+  - The summary is a red notice at the top of the form, across all its columns: "Check these 4 boxes" ("Check this box" for one; Khmer "ពិនិត្យប្រអប់ 4 នេះ", "ពិនិត្យប្រអប់នេះ"), then one line per wrong box in the form's order: its label without "Required" and its red message (the one the box points at, else the one in its own field), for example "Monthly Rent: Enter the monthly Rent." Khmer uses "៖" after the label.
+  - Each line moves the cursor to its box and scrolls it into view. The lines are buttons that look like links, 44 px tall: the app's addresses are `#/` pages, and a dialog keeps Tab among its buttons and boxes.
+  - The cursor still goes to the first wrong box, so the summary is not read aloud as well; it is the first thing in the form.
+  - It is made again at each Save, not while typing, and goes away when a Save finds no wrong box or no box is marked wrong any more.
+  - A form that already shows its own summary (a red notice with a list: Receive payment, Create Invoice) keeps it and gets no second one.
+  - Of the forms on the 36 screens of the screen checks, New Lease is long (sections) and gets the summary; Receive payment is long but keeps its own. Forms in dialogs follow the same rule when they are refused.
+- **Tests:** TEST-FE-2569 in `frontend/src/shell/errorSummary.test.tsx`: a refused 9-field form shows the summary at its top with one line per wrong box (label without "Required", the red message, not the hint, also when the message is only in the field); a line moves the cursor; the cursor still goes to the first wrong box; the summary is made again at the next Save and goes away when nothing is wrong or the form clears its wrong boxes; an 8-field form has none; a short form with sections has one; a form with its own summary gets none; the summary spans all columns; the Khmer words. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308.
+- **Decision date:** 2026-12-03.
