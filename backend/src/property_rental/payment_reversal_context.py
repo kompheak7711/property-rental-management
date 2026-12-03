@@ -20,7 +20,7 @@ from property_rental.payment_read import (
     PaymentReadNotFoundError,
     PaymentReadUnavailableError,
     _exact_json,
-    _uuid,
+    _require_nonzero_uuid,
 )
 
 MAX_CONTEXT_DATA_BYTES = 1_000_000
@@ -59,7 +59,7 @@ class ReversalContextPage:
         if self.cursor is not None:
             if not isinstance(self.cursor, str) or (match := CURSOR.fullmatch(self.cursor)) is None:
                 raise PaymentReadInvalidError("Invalid reversal context cursor")
-            _uuid(UUID(match[3]))
+            _require_nonzero_uuid(UUID(match[3]))
             if self.view == "result" and int(match[2]) > 4:
                 raise PaymentReadInvalidError("Invalid reversal result cursor")
 
@@ -87,10 +87,10 @@ class PaymentReversalContextService:
         *,
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement("payments.reverse", str(property_id))):
             raise PaymentReadAuthorizationError("Payment reversal context is not authorized")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         checked = ReversalContextPage(page.view, page.limit, page.cursor)
         expected, ordinal, after_id = checked.anchor
         with FinancialReferenceService(self.database_url)._read(actor, property_id) as connection:
@@ -159,7 +159,7 @@ class PaymentReversalContextService:
                 raise _unavailable()
             try:
                 identity = UUID(item["id"])
-                _uuid(identity)
+                _require_nonzero_uuid(identity)
             except (ValueError, TypeError, AttributeError) as exc:
                 raise _unavailable() from exc
             if (

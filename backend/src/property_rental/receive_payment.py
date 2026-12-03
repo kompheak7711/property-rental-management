@@ -30,7 +30,7 @@ from property_rental.payment_confirmation import (
     PaymentConfirmationNotFoundError,
     PaymentConfirmationUnavailableError,
     _exact_json,
-    _uuid,
+    _require_nonzero_uuid,
 )
 
 MAX_AMOUNT = 9_000_000_000_000_000
@@ -55,7 +55,7 @@ class PaysTarget:
     amount_usd_cents: int
 
     def __post_init__(self) -> None:
-        _uuid(self.target_id)
+        _require_nonzero_uuid(self.target_id)
         if self.kind not in ("INVOICE", "LATE_PAYMENT_CHARGE"):
             raise PaymentConfirmationInvalidError("A target is an Invoice or a charge")
         if type(self.amount_usd_cents) is not int or not 1 <= self.amount_usd_cents <= MAX_AMOUNT:
@@ -134,7 +134,7 @@ class ReceivePaymentService:
     def receive(
         self, property_id: UUID, command: ReceivePaymentCommand, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not isinstance(command, ReceivePaymentCommand):
             raise PaymentConfirmationInvalidError("An explicit Receive payment command is required")
         confirmation = command.confirmation
@@ -148,7 +148,7 @@ class ReceivePaymentService:
                 raise PaymentConfirmationAuthorizationError("Receive payment is not authorized")
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise PaymentConfirmationAuthorizationError(
                 "Payment actor identity is invalid"
@@ -208,8 +208,8 @@ def read_payable(
     database_url: str, property_id: UUID, customer_id: UUID, *, actor: AuthenticatedActor
 ) -> dict[str, object]:
     """What the Customer owes, in the order oldest-first ticks pay it (the screen's list)."""
-    _uuid(property_id)
-    _uuid(customer_id)
+    _require_nonzero_uuid(property_id)
+    _require_nonzero_uuid(customer_id)
     if not is_authorized(actor, AuthorizationRequirement("payments.record", str(property_id))):
         raise PaymentConfirmationAuthorizationError("Receive payment is not authorized")
     try:

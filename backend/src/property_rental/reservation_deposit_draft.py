@@ -83,7 +83,7 @@ def reservation_deposit_draft_id(property_id: UUID, actor_id: UUID, idempotency_
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise ReservationDepositDraftInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -141,9 +141,9 @@ class RecordReservationDepositDraftCommand:
     method: RefundMethodChoice | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.reservation_id, "reservation_id")
-        _uuid(self.outcome_id, "outcome_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.reservation_id, "reservation_id")
+        _nonzero_uuid(self.outcome_id, "outcome_id")
         _text(self.reason, "reason", 1000)
 
 
@@ -168,7 +168,7 @@ class RecordReservationDepositCorrectionDraftCommand:
             "correction_id",
             "replacement_outcome_id",
         ):
-            _uuid(getattr(self, name), name)
+            _nonzero_uuid(getattr(self, name), name)
         if self.correction_id == self.replacement_outcome_id:
             raise ReservationDepositDraftInvalidError("Correction and replacement ids must differ")
         _text(self.reason, "reason", 1000)
@@ -195,7 +195,7 @@ class ReservationDepositDecisionPage:
                 raise ReservationDepositDraftInvalidError("Page cursor time must carry a time zone")
             object.__setattr__(self, "after_cancelled_at", self.after_cancelled_at.astimezone(UTC))
         if self.after_id is not None:
-            _uuid(self.after_id, "after_id")
+            _nonzero_uuid(self.after_id, "after_id")
 
 
 def _actor_identity(actor: AuthenticatedActor) -> UUID:
@@ -215,7 +215,7 @@ class ReservationDepositDraftService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, *capabilities: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         for capability in capabilities:
             if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
                 raise ReservationDepositDraftAuthorizationError(
@@ -370,8 +370,8 @@ class ReservationDepositDraftService:
     ) -> dict[str, object]:
         """Apply the draft's outcome; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(reservation_id, "reservation_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(reservation_id, "reservation_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_reservation_deposit_draft(%s,%s,%s,%s,%s)",
             (property_id, actor_id, reservation_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -389,8 +389,8 @@ class ReservationDepositDraftService:
     ) -> dict[str, object]:
         """Reject a pending draft; only a financial.approve holder may. No money moves."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(reservation_id, "reservation_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(reservation_id, "reservation_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.reject_reservation_deposit_draft(%s,%s,%s,%s,%s,%s)",
             (
@@ -419,8 +419,8 @@ class ReservationDepositDraftService:
             raise ReservationDepositDraftInvalidError("Reservation Deposit decision is invalid")
         capability = DECISION_CAPABILITIES[decision]
         actor_id = self._authorize(actor, property_id, capability)
-        _uuid(reservation_id, "reservation_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(reservation_id, "reservation_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.withdraw_reservation_deposit_draft(%s,%s,%s,%s,%s,%s)",
             (

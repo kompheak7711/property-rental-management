@@ -611,12 +611,12 @@ class UnavailableCustomerResourceFlow:
         raise AssertionError
 
 
-def _encode_cursor(customer_id: UUID) -> str:
+def _encode_customer_cursor(customer_id: UUID) -> str:
     raw = json.dumps(str(customer_id), separators=(",", ":")).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_cursor(cursor: str | None) -> UUID | None:
+def _decode_customer_cursor(cursor: str | None) -> UUID | None:
     if cursor is None:
         return None
     try:
@@ -793,7 +793,7 @@ class PostgresCustomerResourceFlow:
         limit: int,
         cursor: str | None,
     ) -> CustomerPage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_customer_cursor(cursor)
         clauses = ["property.id = %s"]
         parameters: list[object] = [property_id]
         if query is not None:
@@ -851,7 +851,7 @@ class PostgresCustomerResourceFlow:
         next_cursor = None
         if len(rows) > limit and records:
             last = records[-1].customer
-            next_cursor = _encode_cursor(last.customer_id)
+            next_cursor = _encode_customer_cursor(last.customer_id)
         return CustomerPage(records, next_cursor)
 
     def get(self, customer_id: UUID) -> CustomerRecord:

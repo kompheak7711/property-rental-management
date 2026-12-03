@@ -42,7 +42,7 @@ class AllocationUnavailableError(RuntimeError):
     """Outcome may be unknown; retain and replay the exact command identity."""
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value == NIL_UUID:
         raise AllocationInvalidError("A non-nil UUID is required")
 
@@ -89,7 +89,7 @@ class PostAllocationsCommand:
     intent: dict[str, object]
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _exact_json(self.intent)
         if self.intent.get("mode") == "PROPOSAL":
             if set(self.intent) != {"mode", "proposal"}:
@@ -109,7 +109,7 @@ class PostAllocationsCommand:
             if type(amount) is not int or not 1 <= amount <= MAX_AMOUNT:
                 raise AllocationInvalidError("Direct Charge amount must be positive exact cents")
             try:
-                _uuid(UUID(str(self.intent["late_payment_charge_id"])))
+                _require_nonzero_uuid(UUID(str(self.intent["late_payment_charge_id"])))
             except ValueError as exc:
                 raise AllocationInvalidError("Direct Charge identity is invalid") from exc
         else:
@@ -122,7 +122,7 @@ class ReverseAllocationCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _reason(self.reason)
 
 
@@ -133,7 +133,7 @@ class ReversePaymentCommand:
     expected_status: str = "RECEIVED"
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _reason(self.reason)
         if self.expected_status != "RECEIVED":
             raise AllocationInvalidError("Payment reversal requires expected RECEIVED state")
@@ -146,12 +146,12 @@ class PaymentAllocationService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise AllocationAuthorizationError("Payment capability is not authorized")
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise AllocationAuthorizationError("Payment actor identity is invalid") from exc
         return actor_id
@@ -200,7 +200,7 @@ class PaymentAllocationService:
         self, property_id: UUID, payment_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         self._authorize(actor, property_id, "payments.allocate")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         return self._query(
             "SELECT app.payment_allocation_proposal(%s,%s,clock_timestamp(),%s)",
             (property_id, payment_id, uuid4()),
@@ -216,7 +216,7 @@ class PaymentAllocationService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "payments.allocate")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         # Capture a single immutable serialization for both digest and SQL payload.
         command = PostAllocationsCommand(command.idempotency_key, command.intent)
         encoded = _exact_json(command.intent)
@@ -243,7 +243,7 @@ class PaymentAllocationService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "payments.allocations.reverse")
-        _uuid(allocation_id)
+        _require_nonzero_uuid(allocation_id)
         digest = self._digest(
             "REVERSE_ALLOCATION",
             property_id,
@@ -265,7 +265,7 @@ class PaymentAllocationService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "payments.reverse")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         digest = self._digest(
             "REVERSE_PAYMENT",
             property_id,

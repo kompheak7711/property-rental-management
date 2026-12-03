@@ -439,12 +439,12 @@ class UnavailableReservationResourceFlow:
         raise AssertionError
 
 
-def _encode_cursor(reservation_date: date, reservation_id: UUID) -> str:
+def _encode_reservation_cursor(reservation_date: date, reservation_id: UUID) -> str:
     raw = json.dumps([reservation_date.isoformat(), str(reservation_id)]).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_cursor(value: str | None) -> tuple[date, UUID] | None:
+def _decode_reservation_cursor(value: str | None) -> tuple[date, UUID] | None:
     if value is None:
         return None
     try:
@@ -581,7 +581,7 @@ class PostgresReservationResourceFlow:
         limit: int,
         cursor: str | None,
     ) -> ReservationPage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_reservation_cursor(cursor)
         clauses = ["unit.property_id = %s"]
         parameters: list[object] = [property_id]
         if reservation_status is not None:
@@ -603,7 +603,7 @@ class PostgresReservationResourceFlow:
         next_cursor = None
         if len(rows) > limit and resources:
             last = resources[-1]
-            next_cursor = _encode_cursor(last.reservation_date, last.reservation_id)
+            next_cursor = _encode_reservation_cursor(last.reservation_date, last.reservation_id)
         return ReservationPage(resources, next_cursor)
 
     def get(self, reservation_id: UUID) -> ReservationResource:

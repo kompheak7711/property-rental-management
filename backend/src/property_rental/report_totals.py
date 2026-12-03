@@ -76,7 +76,7 @@ class MonthFact:
     estimate: bool = False
 
 
-def _uuid(value: object) -> UUID | None:
+def _optional_uuid(value: object) -> UUID | None:
     if value is None:
         return None
     return value if isinstance(value, UUID) else UUID(str(value))
@@ -91,7 +91,7 @@ def _month(value: object) -> date:
 def income_facts(rows: Iterable[Mapping[str, object]]) -> list[MonthFact]:
     return [
         MonthFact(
-            _uuid(row["unit_id"]),
+            _optional_uuid(row["unit_id"]),
             _month(row["month"]),
             INCOME_GROUPS.get(str(row["kind"]), "other"),
             int(cast(int, row["amount_usd_cents"])),
@@ -103,7 +103,7 @@ def income_facts(rows: Iterable[Mapping[str, object]]) -> list[MonthFact]:
 def payment_facts(rows: Iterable[Mapping[str, object]]) -> list[MonthFact]:
     return [
         MonthFact(
-            _uuid(row["unit_id"]),
+            _optional_uuid(row["unit_id"]),
             _month(row["month"]),
             PAYMENT_GROUPS.get(str(row["kind"]), "other"),
             int(cast(int, row["amount_usd_cents"])),
@@ -115,7 +115,7 @@ def payment_facts(rows: Iterable[Mapping[str, object]]) -> list[MonthFact]:
 def utility_facts(rows: Iterable[Mapping[str, object]], utility_type: str) -> list[MonthFact]:
     return [
         MonthFact(
-            _uuid(row["unit_id"]),
+            _optional_uuid(row["unit_id"]),
             _month(row["month"]),
             "estimate" if row["is_estimate"] else "reading",
             int(cast(int, row["amount_usd_cents"])),
@@ -178,13 +178,15 @@ def build_totals(
     chosen: TotalsFilter,
 ) -> dict[str, object]:
     """The year-by-month table, its summary and its chart data."""
-    numbers = {cast(UUID, _uuid(unit["id"])): str(unit["unit_number"]) for unit in units}
+    numbers = {cast(UUID, _optional_uuid(unit["id"])): str(unit["unit_number"]) for unit in units}
     floors = {
-        cast(UUID, _uuid(unit["id"])): (None if unit["floor"] is None else str(unit["floor"]))
+        cast(UUID, _optional_uuid(unit["id"])): (
+            None if unit["floor"] is None else str(unit["floor"])
+        )
         for unit in units
     }
     buildings = {
-        cast(UUID, _uuid(unit["id"])): (
+        cast(UUID, _optional_uuid(unit["id"])): (
             None if unit.get("building_id") is None else str(unit.get("building_id"))
         )
         for unit in units

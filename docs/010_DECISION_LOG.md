@@ -4436,3 +4436,24 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** Backend formatting, lint and the strict type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged); the same 9,360 tests are collected. The nine PostgreSQL suites run in CI on a new database (they are on its list, and `scripts/ci-what-changed.py` asks for the database checks for this change). Frontend formatting, lint, type check, build and the 288 screen checks pass; the three colour tests still fail when a text, button or sign-in colour is made too light or a dark sign-in colour is missing.
 - **Links:** DL-296 (R0), DL-314 (U6), DL-315 (U7).
 - **Decision date:** 2026-12-03.
+
+## DL-319 — R5: the private helpers called `_uuid` and `_decode_cursor` are named for what each does
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R5; "ok R5", 3 Dec 2026). A rename of private functions only: no API answer, cursor format, error or stored value changes.
+- **Before.**
+  - 23 private functions in `backend/src/property_rental/` were called `_uuid` (22 module functions and one request validator), and they did six different jobs. Nine more modules imported three of them. A reader, a search or the code graph could not tell them apart.
+  - 10 modules each had their own `_decode_cursor` (and 6 an `_encode_cursor`), each for a different page-cursor format.
+- **Rule.** A private helper is named for what it does, not only for the type it handles, so two helpers that do different things do not share a name. Helpers are merged only when they are identical copies, and not merely because they share a name.
+- **Built.**
+  - `_nonzero_uuid(value, name)`: checks that a command's id is a nonzero UUID and returns it; the module's own error names the field. 8 modules (Adjustment reversal, Deposit receipt reversal, Final Settlement, Lease deposit forfeiture, Payment move, Payment return, Reservation deposit draft, Settlement correction).
+  - `_require_nonzero_uuid(value)`: the same check with no return value ("A non-nil UUID is required"). 7 modules (Credit, Credit and Refund reads, Payment allocation, Payment confirmation, Payment reads, Receipt, Refund), and the 9 modules that import it from Payment allocation, Payment confirmation or Payment reads.
+  - `_response_uuid(value)`: reads an id from a database answer, which must be canonical UUID text. Customer ledger read, Termination deposit, Termination invoice.
+  - `_uuid_or_none(value)`: an optional id from AI Manager input, where empty or unreadable text gives none. AI Manager answer and report.
+  - `_optional_uuid(value)`: none stays none, other values must be a UUID. Report totals, now with the name Units and Utilities already used for the same job.
+  - `_uuid_from_text`: the request validators that turn text into a UUID (Ledger money API, Ledger posting API).
+  - Each cursor pair is named for the list it pages: `_invoice_cursor`, `_customer_cursor`, `_reservation_cursor`, `_lease_created_cursor` (the Lease list and timeline), `_unit_sort_cursor` (the Unit list and timeline), `_utility_date_cursor` (meters and readings), `_rate_cursor` (the three rate lists), `_deposit_ledger_cursor`, `_credit_refund_cursor` and `_draft_cursor`, each with `_encode_` or `_decode_` in front.
+  - Not merged: the identical copies (Final Settlement and Settlement correction; the two AI Manager modules; Utilities and the Utility API) are one to five lines each, and merging them would make one module import another module's private function. The look-alikes `_target_uuid`, `_actor_uuid`, `_cursor` and `_timestamp` keep their names.
+  - Two tests import a renamed cursor helper (`test_invoice.py`, `test_credit_refund_api.py`); only their imports and calls changed.
+- **Check.** A token comparison of all 44 changed files shows that only the names, line wrapping and import order changed. The R0 API snapshots (DL-296) are unchanged. The same 9,360 tests are collected. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged). The PostgreSQL suites run in CI.
+- **Links:** DL-296 (R0), DL-318 (R4).
+- **Decision date:** 2026-12-03.

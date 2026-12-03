@@ -321,13 +321,13 @@ class UnavailableUtilityResourceFlow:
         raise UtilityResourceUnavailable("Utility persistence is unavailable")
 
 
-def _encode_cursor(value: date, record_id: UUID) -> str:
+def _encode_utility_date_cursor(value: date, record_id: UUID) -> str:
     return (
         base64.urlsafe_b64encode(f"{value.isoformat()}|{record_id}".encode()).decode().rstrip("=")
     )
 
 
-def _decode_cursor(value: str | None) -> tuple[date, UUID] | None:
+def _decode_utility_date_cursor(value: str | None) -> tuple[date, UUID] | None:
     if value is None:
         return None
     try:
@@ -561,7 +561,7 @@ class PostgresUtilityResourceFlow:
         )
 
     def list_meters(self, unit_id: UUID, *, limit: int, cursor: str | None) -> ResourcePage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_utility_date_cursor(cursor)
         clause = "" if decoded is None else "AND (meter.installed_date,meter.id)<(%s,%s)"
         parameters: list[object] = [unit_id]
         if decoded is not None:
@@ -581,7 +581,7 @@ class PostgresUtilityResourceFlow:
             raise self._map_error(exc) from exc
         records = tuple(_meter(row) for row in rows[:limit])
         next_cursor = (
-            _encode_cursor(records[-1].installed_date, records[-1].id)
+            _encode_utility_date_cursor(records[-1].installed_date, records[-1].id)
             if len(rows) > limit and records
             else None
         )
@@ -699,7 +699,7 @@ class PostgresUtilityResourceFlow:
         return self.get_meter(result)
 
     def list_readings(self, meter_id: UUID, *, limit: int, cursor: str | None) -> ResourcePage:
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_utility_date_cursor(cursor)
         clause = "" if decoded is None else "AND (reading.reading_date,reading.id)<(%s,%s)"
         parameters: list[object] = [meter_id]
         if decoded is not None:
@@ -717,7 +717,7 @@ class PostgresUtilityResourceFlow:
             raise self._map_error(exc) from exc
         records = tuple(_reading(row) for row in rows[:limit])
         next_cursor = (
-            _encode_cursor(records[-1].reading_date, records[-1].id)
+            _encode_utility_date_cursor(records[-1].reading_date, records[-1].id)
             if len(rows) > limit and records
             else None
         )

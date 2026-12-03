@@ -39,7 +39,7 @@ def _identity(value: object) -> UUID:
     return value
 
 
-def _uuid(value: object) -> UUID:
+def _response_uuid(value: object) -> UUID:
     if not isinstance(value, str):
         raise ValueError("Response identity is invalid")
     identity = _identity(UUID(value))
@@ -103,7 +103,10 @@ def parse_termination_deposit_readiness(
             "financial_completion_assessed",
         }:
             raise ValueError("Response shape is invalid")
-        if _uuid(value["lease_id"]) != lease_id or _uuid(value["property_id"]) != property_id:
+        if (
+            _response_uuid(value["lease_id"]) != lease_id
+            or _response_uuid(value["property_id"]) != property_id
+        ):
             raise ValueError("Response scope is invalid")
         observed = value["observed_at"]
         if not isinstance(observed, str):
@@ -127,7 +130,9 @@ def parse_termination_deposit_readiness(
             if actual.isoformat() != actual_raw:
                 raise ValueError("Actual termination date is invalid")
         event = (
-            None if value["termination_event_id"] is None else _uuid(value["termination_event_id"])
+            None
+            if value["termination_event_id"] is None
+            else _response_uuid(value["termination_event_id"])
         )
         if (status == "TERMINATED") != (actual is not None):
             raise ValueError("Actual termination state is inconsistent")
@@ -207,9 +212,9 @@ def parse_termination_deposit_readiness(
                 raise ValueError("Financial revision exceeds bigint")
             deposits.append(
                 TerminationDepositBalance(
-                    deposit_id=_uuid(row["deposit_id"]),
+                    deposit_id=_response_uuid(row["deposit_id"]),
                     deposit_type=kind,
-                    customer_id=_uuid(row["customer_id"]),
+                    customer_id=_response_uuid(row["customer_id"]),
                     version=version,
                     disposition_state_version=financial_version,
                     required_usd_cents=amounts["required_usd_cents"],

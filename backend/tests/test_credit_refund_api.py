@@ -28,7 +28,11 @@ from property_rental.credit import (
     CreditUnavailableError,
     CustomerCreditService,
 )
-from property_rental.credit_refund_api import PostgresCreditRefundFlow, _binding, _decode_cursor
+from property_rental.credit_refund_api import (
+    PostgresCreditRefundFlow,
+    _binding,
+    _decode_credit_refund_cursor,
+)
 from property_rental.credit_refund_read import (
     FinancialReadAuthorizationError,
     FinancialReadInvalidError,
@@ -678,7 +682,9 @@ def test_credit_refund_http_cursor_binds_collection_resource_property_filter_and
 )
 def test_credit_refund_http_cursor_malformed_encoding_is_not_an_empty_page(value: str) -> None:
     with pytest.raises(HTTPException) as caught:
-        _decode_cursor(value, _binding("credit-ledger", uuid4(), uuid4()), ledger=True)
+        _decode_credit_refund_cursor(
+            value, _binding("credit-ledger", uuid4(), uuid4()), ledger=True
+        )
     assert caught.value.status_code == 400
 
 
