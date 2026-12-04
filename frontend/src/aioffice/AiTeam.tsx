@@ -90,11 +90,13 @@ function staffName(language: Language, staff: AiStaffCard["staff"]) {
   return aot(language, `st_${staff}`);
 }
 
-function handoverStaff(item: OfficeHandover): AiStaffCard["staff"] {
+/** The AI that passed a hand-over to the office. */
+export function handoverStaff(item: OfficeHandover): AiStaffCard["staff"] {
   return item.source === "Tenant helper" ? "TENANT_HELPER" : "FRONT_DESK_AI";
 }
 
-function sentTo(language: Language, item: OfficeHandover): string {
+/** Who a hand-over was sent to ("Sophea, the Manager"). */
+export function sentTo(language: Language, item: OfficeHandover): string {
   return [
     ...item.sent_to,
     ...(item.to_manager ? [aot(language, "ho_manager")] : []),
@@ -123,7 +125,8 @@ export function needSpan(index: number, count: number): 2 | 3 | 6 {
   return 2;
 }
 
-function NeedCard({
+/** One Needs you card (also on the AI Manager's Today tab, DL-368). */
+export function NeedCard({
   language,
   day,
   need,

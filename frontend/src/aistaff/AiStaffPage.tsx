@@ -6,6 +6,8 @@
 // the AI's manage right, who also gets the switch). The menu item and an old link open Today;
 // links that meant the history open "?tab=chats". The status and This month come from the AI
 // team day read; the server checks every right again.
+// PR 4 (DL-368): the Today tab has the day's numbers, the AI's own sections (each AI page gives
+// them) and This month with the AI's main setting in one line for the person who may change it.
 
 import {
   type FormEvent,
@@ -17,10 +19,12 @@ import {
 
 import {
   type AiOfficeApi,
+  type AiOfficeDay,
   AiOfficeForbiddenError,
   type AiStaffCard,
 } from "../aioffice/aiOfficeClient";
-import { staffWork } from "../aioffice/officeParts";
+import { COUNT_KEYS } from "../aioffice/officeParts";
+import { dayName } from "../aioffice/text";
 import { backLabel } from "../shell/backNav";
 import { Icon } from "../shell/icons";
 import { PageHeader } from "../shell/layouts";
@@ -33,9 +37,21 @@ import {
   useSubTab,
 } from "../shell/ui";
 import type { Language } from "../signInText";
-import { AiFace, type AiStaffId, AiStatus, aiStatus } from "./AiFace";
+import {
+  AiFace,
+  type AiStaffId,
+  AiStatus,
+  aiStatus,
+  NEAR_LIMIT_PERCENT,
+} from "./AiFace";
 import { AI_MANAGE, type AiPageTab, aiPageHash } from "./aiPages";
-import { aiLine, aiName, ast } from "./text";
+import { aiLine, aiName, type AiStaffTextKey, ast, hasAstText } from "./text";
+
+/** The AI's main setting as one line of This month ("Up to 20 AI answers per tenant a day."). */
+export interface MainSetting {
+  key: AiStaffTextKey;
+  values: (string | number)[];
+}
 
 /** Turns an AI on or off: reads its settings and saves them back as they were, with only On or
  *  Off changed and the reason. Throws the AI's own errors. */
@@ -44,6 +60,16 @@ export interface AiPower {
   /** What On and Off mean for this AI (the words of its settings card). */
   onText: (language: Language) => string;
   offText: (language: Language) => string;
+  /** Reads the AI's settings for This month's line; none for an AI without one. */
+  setting?: (propertyId: string) => Promise<MainSetting | null>;
+}
+
+/** What an AI page's own Today sections are drawn from. */
+export interface TodayContext {
+  data: AiOfficeDay;
+  card: AiStaffCard;
+  /** Reads the day again (after a decision on a suggestion). */
+  refresh: () => void;
 }
 
 type SwitchFailure = "changed" | "invalid" | "forbidden" | "failed";
@@ -59,7 +85,7 @@ export function switchFailure(error: unknown): SwitchFailure {
 
 type DayState =
   | { kind: "loading" }
-  | { kind: "ready"; card: AiStaffCard | null }
+  | { kind: "ready"; data: AiOfficeDay; card: AiStaffCard | null }
   | { kind: "forbidden" }
   | { kind: "failed" };
 
@@ -75,6 +101,8 @@ export interface AiStaffPageProps {
   chats: (shown: boolean) => ReactNode;
   /** The Settings tab's cards, drawn only while it is shown. */
   settings: (shown: boolean) => ReactNode;
+  /** The AI's own Today sections, under the day's numbers. */
+  today?: (context: TodayContext) => ReactNode;
 }
 
 export function AiStaffPage({
@@ -87,6 +115,7 @@ export function AiStaffPage({
   power,
   chats,
   settings,
+  today,
 }: AiStaffPageProps) {
   const mayManage = capabilities === null || capabilities.has(AI_MANAGE[staff]);
   const ids: AiPageTab[] = mayManage
@@ -110,6 +139,7 @@ export function AiStaffPage({
         if (ticket !== reads.current) return;
         setDay({
           kind: "ready",
+          data: answer,
           card: answer.staff.find((card) => card.staff === staff) ?? null,
         });
       },
@@ -212,7 +242,14 @@ export function AiStaffPage({
               setDay({ kind: "loading" });
               setRevision((value) => value + 1);
             }}
+            power={power}
+            propertyId={propertyId}
+            refresh={() => {
+              setRevision((value) => value + 1);
+            }}
+            revision={revision}
             staff={staff}
+            today={today}
           />
         </SubTabPanel>
       )}
@@ -251,18 +288,43 @@ export function AiStaffPage({
   );
 }
 
+/** The word under a number of the day ("answered by the AI"); one or many in English. */
+export function numberWord(
+  language: Language,
+  staff: AiStaffId,
+  key: string,
+  value: number,
+): string {
+  // The Tenant helper's and the Front desk AI's answers are the tenants' and customers'.
+  const word = key === "answers" && staff !== "AI_MANAGER" ? "ai_answers" : key;
+  const one = `n_${word}_1`;
+  const many = `n_${word}`;
+  if (value === 1 && hasAstText(one)) return ast(language, one);
+  return hasAstText(many) ? ast(language, many) : key;
+}
+
 function TodayTab({
   staff,
   language,
   day,
   mayManage,
   onRetry,
+  power,
+  propertyId,
+  revision,
+  refresh,
+  today,
 }: {
   staff: AiStaffId;
   language: Language;
   day: DayState;
   mayManage: boolean;
   onRetry: () => void;
+  power: AiPower;
+  propertyId: string;
+  revision: number;
+  refresh: () => void;
+  today: AiStaffPageProps["today"];
 }) {
   if (day.kind === "loading")
     return (
@@ -288,47 +350,129 @@ function TodayTab({
       </div>
     );
   const card = day.card;
-  const percent = card.month_used_percent;
+  const keys = COUNT_KEYS[staff];
   return (
     <div className="ais-today">
-      <section aria-labelledby={`ais-${staff}-day`} className="ui-card">
-        <h2 id={`ais-${staff}-day`}>{ast(language, "today_title")}</h2>
-        <p>{staffWork(language, card)}</p>
-      </section>
-      <section aria-labelledby={`ais-${staff}-month`} className="ui-card">
-        <h2 id={`ais-${staff}-month`}>{ast(language, "month_title")}</h2>
-        {card.month_cost !== null &&
-        card.monthly_limit !== null &&
-        percent !== null ? (
-          <>
-            <p className="ais-month ui-num">
-              {ast(
-                language,
-                "month_cost",
-                card.month_cost,
-                card.monthly_limit,
-                percent,
-              )}
-            </p>
-            <div
-              aria-hidden="true"
-              className="ais-meter"
-              data-status={aiStatus(card.enabled, percent)}
-            >
-              <span style={{ width: `${String(Math.min(100, percent))}%` }} />
-            </div>
-            <p className="ui-small ui-muted">{ast(language, "month_warn")}</p>
-          </>
-        ) : (
-          <p className="ui-muted">{ast(language, "month_no_cost")}</p>
-        )}
-        {mayManage && (
-          <a className="ais-link" href={aiPageHash(staff, "settings")}>
-            {ast(language, "change_in_settings")}
-          </a>
-        )}
-      </section>
+      <div className="ais-today-main">
+        <section
+          aria-labelledby={`ais-${staff}-day`}
+          className="ui-card ais-day"
+        >
+          <h2 id={`ais-${staff}-day`}>
+            {ast(language, "day_title", dayName(language, day.data.day))}
+          </h2>
+          <ul className="ais-nums" data-count={keys.length}>
+            {keys.map((key) => {
+              const value = card.counts[key] ?? 0;
+              return (
+                <li key={key}>
+                  <b className="ui-num">{value}</b>
+                  <span>{numberWord(language, staff, key, value)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {today?.({ data: day.data, card, refresh })}
+      </div>
+      <div className="ais-today-side">
+        <MonthCard
+          card={card}
+          language={language}
+          mayManage={mayManage}
+          power={power}
+          propertyId={propertyId}
+          revision={revision}
+          staff={staff}
+        />
+      </div>
     </div>
+  );
+}
+
+/** This month: the cost against the limit, the 80% line and, for the person who may change it,
+ *  the AI's main setting. The setting is read while the Today tab is open, and again after the
+ *  switch saves. */
+function MonthCard({
+  staff,
+  language,
+  card,
+  mayManage,
+  power,
+  propertyId,
+  revision,
+}: {
+  staff: AiStaffId;
+  language: Language;
+  card: AiStaffCard;
+  mayManage: boolean;
+  power: AiPower;
+  propertyId: string;
+  revision: number;
+}) {
+  const [setting, setSetting] = useState<MainSetting | null>(null);
+  const read = power.setting;
+  useEffect(() => {
+    if (!mayManage || read === undefined || propertyId === "") return;
+    let live = true;
+    read(propertyId).then(
+      (found) => {
+        if (live) setSetting(found);
+      },
+      // The line is left out when the settings cannot be read.
+      () => {
+        if (live) setSetting(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [mayManage, read, propertyId, revision]);
+
+  const percent = card.month_used_percent;
+  const status = aiStatus(card.enabled, percent);
+  return (
+    <section
+      aria-labelledby={`ais-${staff}-month`}
+      className="ui-card ais-month-card"
+    >
+      <h2 id={`ais-${staff}-month`}>{ast(language, "month_title")}</h2>
+      {card.month_cost !== null &&
+      card.monthly_limit !== null &&
+      percent !== null ? (
+        <>
+          <div aria-hidden="true" className="ais-meter" data-status={status}>
+            <span style={{ width: `${String(Math.min(100, percent))}%` }} />
+          </div>
+          <p className="ais-month ui-num">
+            {ast(
+              language,
+              "month_cost",
+              card.month_cost,
+              card.monthly_limit,
+              percent,
+            )}
+          </p>
+          <p
+            className={`ui-small ${percent >= NEAR_LIMIT_PERCENT ? "ais-warned" : "ui-muted"}`}
+          >
+            {ast(language, "month_warn")}
+          </p>
+        </>
+      ) : (
+        <p className="ui-muted">{ast(language, "month_no_cost")}</p>
+      )}
+      {mayManage && setting !== null && (
+        <p className="ui-small ui-muted">
+          {ast(language, setting.key, ...setting.values)}
+        </p>
+      )}
+      {mayManage && (
+        <a className="ais-link" href={aiPageHash(staff, "settings")}>
+          {ast(language, "change_in_settings")}
+        </a>
+      )}
+    </section>
   );
 }
 

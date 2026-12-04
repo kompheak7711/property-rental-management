@@ -2,6 +2,9 @@
 // Chats tab (Work log for the Accountant AI) and the AI's settings cards, moved here unchanged
 // from Administration, Settings, in the Settings tab. The switch saves each AI's settings back
 // as they were read, with only On or Off changed.
+// PR 4 (DL-368): each page gives its own Today sections, and its main setting for This month.
+
+import { useMemo } from "react";
 
 import { AccountantAiSettingsCard } from "../accountantai/AccountantAiCard";
 import { AccountantAiHistoryPage } from "../accountantai/AccountantAiHistoryPage";
@@ -36,6 +39,7 @@ import {
 } from "../tenanthelper/tenantHelperClient";
 import { tht } from "../tenanthelper/text";
 import { type AiPower, AiStaffPage } from "./AiStaffPage";
+import { AccountantToday, HandoversToday, ManagerToday } from "./TodayParts";
 import { ast } from "./text";
 
 interface PageProps {
@@ -43,8 +47,9 @@ interface PageProps {
   language: Language;
   propertyId: string;
   capabilities: ReadonlySet<string> | null;
-  /** The AI team day read, for the status and This month (tests pass a fake). */
-  office?: Pick<AiOfficeApi, "day">;
+  /** The AI team reads: the day for the status, Today and This month, the Reports list, and the
+   *  decisions on suggestions (tests pass a fake). */
+  office?: Pick<AiOfficeApi, "day" | "reports" | "decide" | "faqDecide">;
 }
 
 export function aiManagerPower(api: AiManagerApi): AiPower {
@@ -61,6 +66,10 @@ export function aiManagerPower(api: AiManagerApi): AiPower {
         monthly_limit_usd_cents: card.monthly_limit_usd_cents,
         reason,
       });
+    },
+    async setting(propertyId) {
+      const card = await api.read(propertyId);
+      return { key: "set_quiet", values: [card.quiet_from, card.quiet_until] };
     },
     onText: (language) => ait(language, "ai_on_help"),
     offText: (language) =>
@@ -79,6 +88,10 @@ export function tenantHelperPower(api: TenantHelperApi): AiPower {
         reason,
       });
     },
+    async setting(propertyId) {
+      const card = await api.read(propertyId);
+      return { key: "set_tenant", values: [card.daily_answers_per_tenant] };
+    },
     onText: (language) => tht(language, "th_on_help"),
     offText: (language) => tht(language, "th_off_help"),
   };
@@ -96,6 +109,10 @@ export function frontDeskAiPower(api: FrontDeskAiApi): AiPower {
         keep_months: card.keep_months,
         reason,
       });
+    },
+    async setting(propertyId) {
+      const card = await api.read(propertyId);
+      return { key: "set_person", values: [card.daily_answers_per_person] };
     },
     onText: (language) => fdt(language, "fd_on_help"),
     offText: (language) => fdt(language, "fd_off_help"),
@@ -123,6 +140,7 @@ export function AiManagerPage({
   office = aiOfficeApi,
   ...page
 }: PageProps & { api?: AiManagerApi; groupApi?: ReportsGroupApi }) {
+  const power = useMemo(() => aiManagerPower(api), [api]);
   return (
     <AiStaffPage
       {...page}
@@ -135,7 +153,7 @@ export function AiManagerPage({
         />
       )}
       office={office}
-      power={aiManagerPower(api)}
+      power={power}
       settings={(shown) => (
         <>
           <AiManagerSettingsCard
@@ -153,6 +171,14 @@ export function AiManagerPage({
         </>
       )}
       staff="AI_MANAGER"
+      today={(context) => (
+        <ManagerToday
+          {...context}
+          language={page.language}
+          office={office}
+          propertyId={page.propertyId}
+        />
+      )}
     />
   );
 }
@@ -162,6 +188,7 @@ export function TenantHelperPage({
   office = aiOfficeApi,
   ...page
 }: PageProps & { api?: TenantHelperApi }) {
+  const power = useMemo(() => tenantHelperPower(api), [api]);
   return (
     <AiStaffPage
       {...page}
@@ -174,7 +201,7 @@ export function TenantHelperPage({
         />
       )}
       office={office}
-      power={tenantHelperPower(api)}
+      power={power}
       settings={(shown) => (
         <TenantHelperSettingsCard
           active={shown}
@@ -184,6 +211,13 @@ export function TenantHelperPage({
         />
       )}
       staff="TENANT_HELPER"
+      today={({ data }) => (
+        <HandoversToday
+          data={data}
+          language={page.language}
+          staff="TENANT_HELPER"
+        />
+      )}
     />
   );
 }
@@ -193,6 +227,7 @@ export function FrontDeskAiPage({
   office = aiOfficeApi,
   ...page
 }: PageProps & { api?: FrontDeskAiApi }) {
+  const power = useMemo(() => frontDeskAiPower(api), [api]);
   return (
     <AiStaffPage
       {...page}
@@ -205,7 +240,7 @@ export function FrontDeskAiPage({
         />
       )}
       office={office}
-      power={frontDeskAiPower(api)}
+      power={power}
       settings={(shown) => (
         <FrontDeskAiTab
           active={shown}
@@ -215,6 +250,13 @@ export function FrontDeskAiPage({
         />
       )}
       staff="FRONT_DESK_AI"
+      today={({ data }) => (
+        <HandoversToday
+          data={data}
+          language={page.language}
+          staff="FRONT_DESK_AI"
+        />
+      )}
     />
   );
 }
@@ -224,6 +266,7 @@ export function AccountantAiPage({
   office = aiOfficeApi,
   ...page
 }: PageProps & { api?: AccountantAiApi }) {
+  const power = useMemo(() => accountantAiPower(api), [api]);
   return (
     <AiStaffPage
       {...page}
@@ -236,7 +279,7 @@ export function AccountantAiPage({
         />
       )}
       office={office}
-      power={accountantAiPower(api)}
+      power={power}
       settings={(shown) => (
         <AccountantAiSettingsCard
           active={shown}
@@ -246,6 +289,15 @@ export function AccountantAiPage({
         />
       )}
       staff="ACCOUNTANT_AI"
+      today={({ data, card }) => (
+        <AccountantToday
+          api={api}
+          card={card}
+          data={data}
+          language={page.language}
+          propertyId={page.propertyId}
+        />
+      )}
     />
   );
 }

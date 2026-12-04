@@ -110,25 +110,187 @@
   }
 }
 
+/* PR 4 (DL-368): the Today tab. The AI's day on the left and This month beside it on a wide
+   screen; under each other on an iPad and a phone (mock-up "Tenant helper: Today"). */
 .ais-today {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
 }
 
-.ais-today > .ui-card {
+.ais-today-main {
+  display: flex;
+  flex: 3 1 520px;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ais-today-side {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ais-day,
+.ais-month-card,
+.ais-books {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.ais-today h2 {
+.ais-day h2,
+.ais-month-card h2 {
   margin: 0;
   font-size: var(--fs-l);
 }
 
 .ais-today p {
   margin: 0;
+}
+
+/* The day's numbers: a big number and one word under it. Three or fewer in one row; four in
+   one row from an iPad up; six in two rows of three (two on a phone). */
+.ais-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ais-nums[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ais-nums[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ais-nums[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 639px) {
+  .ais-nums[data-count="4"],
+  .ais-nums[data-count="6"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ais-nums li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--sunken);
+}
+
+.ais-nums b {
+  color: var(--heading);
+  font-size: var(--fs-xxl);
+  line-height: 1.1;
+}
+
+.ais-nums span {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  overflow-wrap: anywhere;
+}
+
+.ais-warned {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.ais-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A hand-over of the Tenant helper or the Front desk AI. */
+.ais-ho {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ais-ho-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.ais-ho-top h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.ais-ho-top > .ui-chip {
+  margin-left: auto;
+}
+
+.ais-ho p {
+  overflow-wrap: anywhere;
+}
+
+/* Rows with a time: questions to staff and the Work log lines of the day. */
+.ais-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  list-style: none;
+}
+
+.ais-lines li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ais-lines li:first-child {
+  border-top: 0;
+}
+
+.ais-time {
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.ais-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .ais-lines li > .ui-chip {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.ais-reps > .ao-rep:first-child {
+  border-top: 0;
 }
 
 .ais-month {
