@@ -4789,3 +4789,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** the lines under the AI names, the tab names, the switch box and This month are new and need the native check (PR 6 lists them).
 - **Links:** DL-366 (faces, status, AI team), DL-263, DL-274, DL-280, DL-281 (the AI settings and histories), DL-293 (Reports group card), UI-007.
 - **Decision date:** 2026-12-04.
+
+## DL-368 — AI staff design, pull request 4: each AI's Today tab
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": mock-up OK 17:08 (boards "AI Manager: Today" and "Tenant helper: Today"), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.
+- **Before.** The Today tab of each AI page (DL-367) showed the day's work in one line and This month.
+- **Rule (tech plan "PR 4").**
+  - Every Today tab starts with the day's numbers under "Today, Friday 04/12/2026": a big number and one word for each count the AI team card has, in the same order, zeros too (AI Manager: reviews, suggestions, questions to staff, warnings, answers, FAQ suggestions; Tenant helper: answered by the AI, passed to staff; Front desk AI: answered by the AI, request cards, passed to staff; Accountant AI: bills read, bills not read).
+  - **AI Manager:** Waiting for you, the open suggestions and FAQ suggestions of the day as the same cards and buttons as AI team's Needs you (Give task, Not now, Add to FAQ, No, for a reader who may use them), saving through the same calls; then Reports today, the day's reports from the Reports list (time, topic, first line, open for the rest) with "All reports"; then Questions to staff with each answer or "No answer yet".
+  - **Tenant helper and Front desk AI:** Hand-overs today, only that AI's, each with who, when, "Passed to Sophea · no answer yet" or "Answered by Sophea at 10:05", the AI's summary and Open chat; then "See all chats" (the Chats tab).
+  - **Accountant AI:** Books check last night (the AI team day's Books check, for a reader with the Books right) with "Open Books check"; then Today's work, the Work log lines of the day (Phnom Penh time) with "See the whole Work log".
+  - **This month** stays at the end (beside the day on a wide screen): the cost against the limit with its bar, the 80% line (marked from 80%), and for the Owner the AI's main setting in one line and "Change in Settings". The main setting is read from the AI's settings only for the Owner, while Today is open: AI Manager "Quiet hours 22:00 to 06:00: only urgent problems are sent.", Tenant helper "Up to 20 AI answers per tenant a day.", Front desk AI "Up to 15 AI answers per person a day."; the Accountant AI has only its limit. If the settings cannot be read the line is left out.
+  - Two mock-up lines are left out because the app does not send them: the "Why passed" line and waiting time of a hand-over, and "Day review: not sent yet, goes out at 18:00". The number of chats is the number of answers, as agreed in the tech plan.
+- **Built.**
+  - `frontend/src/aistaff/TodayParts.tsx` (the AI Manager's, the hand-over and the Accountant AI's sections), `aistaff/AiStaffPage.tsx` (the numbers, the layout and This month with the main setting), `aistaff/staffPages.tsx` (each page's sections and main setting), `aistaff/text.ts` (the words), `aistaff/aiStaff.css`.
+  - `aioffice/AiTeam.tsx` shares the Needs you card and the hand-over helpers, `aioffice/ReportsList.tsx` the report row, and `aioffice/officeParts.tsx` the Books check line and the words for a refused or failed decision (the AI team page uses them too).
+- **Screen check.** The Today tabs of the AI Manager (English and Khmer), the Tenant helper and the Accountant AI join the list. All AI screens pass at the 8 sizes.
+- **Tests:** TEST-FE-2720 (the numbers), TEST-FE-2721 (Waiting for you and the decisions), TEST-FE-2722 (Reports today and Questions to staff), TEST-FE-2723 (hand-overs), TEST-FE-2724 (Books check and today's work), TEST-FE-2725 (This month's main setting and the Manager). Changed on purpose: TEST-FE-2688 (Today shows the numbers) and TEST-FE-2677 (the new screens). Trace entries in `ops/traceability.json`.
+- **Khmer:** the number words, the section headings and the hand-over and setting lines are new and need the native check (PR 6 lists them).
+- **Links:** DL-366, DL-367, DL-291 (AI office), DL-292 (Reports list), DL-281 (Accountant AI history), UI-007.
+- **Decision date:** 2026-12-04.

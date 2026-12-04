@@ -1,6 +1,7 @@
 // AI staff design PR 3 (DL-367): the words of the page each AI has (header, tabs, the Owner's
 // On and Off switch and its reason box, This month). The English lines under the names are the
-// mock-up's (04/12/2026). All Khmer here is new and needs the native check.
+// mock-up's (04/12/2026). PR 4 (DL-368): the Today tab of each AI. All Khmer here is new and
+// needs the native check.
 
 import type { Language } from "../signInText";
 import type { AiStaffId } from "./AiFace";
@@ -75,8 +76,78 @@ const TEXT = {
     "Not saved. Check the connection and try again.",
     "មិនបានរក្សាទុកទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។",
   ],
-  // The Today tab until PR 4 fills it.
-  today_title: ["Today", "ថ្ងៃនេះ"],
+  // The Today tab (DL-368): the day's numbers, one word under each.
+  day_title: ["Today, {0}", "ថ្ងៃនេះ៖ {0}"],
+  n_reviews: ["reviews", "ការពិនិត្យ"],
+  n_reviews_1: ["review", "ការពិនិត្យ"],
+  n_suggestions: ["suggestions", "ការណែនាំ"],
+  n_suggestions_1: ["suggestion", "ការណែនាំ"],
+  n_questions: ["questions to staff", "សំណួរទៅបុគ្គលិក"],
+  n_questions_1: ["question to staff", "សំណួរទៅបុគ្គលិក"],
+  n_warnings: ["warnings", "ការព្រមាន"],
+  n_warnings_1: ["warning", "ការព្រមាន"],
+  n_answers: ["answers", "ចម្លើយ"],
+  n_answers_1: ["answer", "ចម្លើយ"],
+  n_faq: ["FAQ suggestions", "សំណើ FAQ"],
+  n_faq_1: ["FAQ suggestion", "សំណើ FAQ"],
+  n_ai_answers: ["answered by the AI", "ឆ្លើយដោយ AI"],
+  n_handovers: ["passed to staff", "បានបញ្ជូនទៅបុគ្គលិក"],
+  n_requests: ["request cards", "កាតសំណើ"],
+  n_requests_1: ["request card", "កាតសំណើ"],
+  n_bills_read: ["bills read", "វិក្កយបត្របានអាន"],
+  n_bills_read_1: ["bill read", "វិក្កយបត្របានអាន"],
+  n_bills_not_read: ["bills not read", "វិក្កយបត្រមិនបានអាន"],
+  n_bills_not_read_1: ["bill not read", "វិក្កយបត្រមិនបានអាន"],
+  // The AI Manager's Today tab.
+  wait_title: ["Waiting for you", "កំពុងរង់ចាំអ្នក"],
+  wait_none: ["Nothing waits for you now.", "គ្មានអ្វីរង់ចាំអ្នកឥឡូវនេះទេ។"],
+  reports_title: ["Reports today", "របាយការណ៍ថ្ងៃនេះ"],
+  reports_none: [
+    "No reports sent yet today.",
+    "មិនទាន់មានរបាយការណ៍ផ្ញើនៅថ្ងៃនេះទេ។",
+  ],
+  reports_failed: [
+    "The reports could not be read.",
+    "មិនអាចអានរបាយការណ៍បានទេ។",
+  ],
+  reports_all: ["All reports", "របាយការណ៍ទាំងអស់"],
+  questions_none: [
+    "No questions to staff today.",
+    "គ្មានសំណួរទៅបុគ្គលិកនៅថ្ងៃនេះទេ។",
+  ],
+  question_to: ["To {0}", "ទៅ {0}"],
+  // The Tenant helper's and the Front desk AI's Today tab.
+  ho_title: ["Hand-overs today", "ការបញ្ជូនបន្តថ្ងៃនេះ"],
+  ho_none: ["No hand-overs today.", "គ្មានការបញ្ជូនបន្តនៅថ្ងៃនេះទេ។"],
+  ho_waiting: [
+    "Passed to {0} · no answer yet",
+    "បានបញ្ជូនទៅ {0} · មិនទាន់មានចម្លើយ",
+  ],
+  ho_office: ["the office", "ការិយាល័យ"],
+  ho_answered: ["Answered by {0} at {1}", "ឆ្លើយដោយ {0} នៅម៉ោង {1}"],
+  chats_all: ["See all chats", "មើលការជជែកទាំងអស់"],
+  // The Accountant AI's Today tab.
+  books_title: ["Books check last night", "ការពិនិត្យបញ្ជីយប់មិញ"],
+  work_title: ["Today's work", "ការងារថ្ងៃនេះ"],
+  work_none: ["No work yet today.", "មិនទាន់មានការងារនៅថ្ងៃនេះទេ។"],
+  work_failed: [
+    "The work log could not be read.",
+    "មិនអាចអានកំណត់ហេតុការងារបានទេ។",
+  ],
+  work_all: ["See the whole Work log", "មើលកំណត់ហេតុការងារទាំងមូល"],
+  // This month: the AI's main setting in one line, for the person who may change it.
+  set_quiet: [
+    "Quiet hours {0} to {1}: only urgent problems are sent.",
+    "ម៉ោងស្ងាត់ {0} ដល់ {1}៖ ផ្ញើតែបញ្ហាបន្ទាន់ប៉ុណ្ណោះ។",
+  ],
+  set_tenant: [
+    "Up to {0} AI answers per tenant a day.",
+    "ចម្លើយ AI រហូតដល់ {0} ក្នុងមួយអ្នកជួល ក្នុងមួយថ្ងៃ។",
+  ],
+  set_person: [
+    "Up to {0} AI answers per person a day.",
+    "ចម្លើយ AI រហូតដល់ {0} ក្នុងមួយនាក់ ក្នុងមួយថ្ងៃ។",
+  ],
   month_title: ["This month", "ខែនេះ"],
   month_cost: ["{0} of {1} ({2}%)", "{0} នៃ {1} ({2}%)"],
   month_warn: [
@@ -118,6 +189,11 @@ export function ast(
     const value = values[Number(index)];
     return value === undefined ? match : String(value);
   });
+}
+
+/** Whether a text key exists (the number words are looked up by the count's name). */
+export function hasAstText(key: string): key is AiStaffTextKey {
+  return Object.hasOwn(TEXT, key);
 }
 
 /** The AI's name ("Tenant helper"). */

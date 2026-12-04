@@ -1,11 +1,18 @@
 // AI staff design PR 2 (DL-366): the parts the AI team page and its lists share, moved out of
 // AiOfficePage.tsx: each AI's day in one line, names, times and the record links under a line.
-// The addresses of the AI pages are in aistaff/aiPages.ts (DL-367).
+// The addresses of the AI pages are in aistaff/aiPages.ts (DL-367). AI staff design PR 4
+// (DL-368): the Books check line and the words for a refused or failed decision, shared with
+// the AI Manager's Today tab.
 
 import { dayText } from "../shell/format";
 import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
-import type { AiStaffCard } from "./aiOfficeClient";
+import {
+  type AiStaffCard,
+  type BooksCheck,
+  AiOfficeForbiddenError,
+  AiOfficeInvalidError,
+} from "./aiOfficeClient";
 import { aot, hasAoText } from "./text";
 
 /** The count lines of each AI staff card, in the mock-up's order. */
@@ -55,17 +62,33 @@ export function staffWork(
   const parts = COUNT_KEYS[card.staff]
     .filter((key) => key !== skip && (card.counts[key] ?? 0) > 0)
     .map((key) => countText(language, key, card.counts[key] ?? 0));
-  const books = card.books;
-  if (books !== null) {
-    if (books.status === "ASKING") parts.push(aot(language, "books_running"));
-    else if (books.status === "NO_AI") parts.push(aot(language, "books_no_ai"));
-    else if (books.status === "FAILED")
-      parts.push(aot(language, "books_failed"));
-    else if (books.fix + books.check > 0)
-      parts.push(aot(language, "books_found", books.fix, books.check));
-    else parts.push(aot(language, "books_ok"));
-  }
+  if (card.books !== null) parts.push(booksText(language, card.books));
   return parts.length === 0 ? aot(language, "st_nothing") : parts.join(" · ");
+}
+
+/** The Accountant AI's night Books check in one line. */
+export function booksText(language: Language, books: BooksCheck): string {
+  if (books.status === "ASKING") return aot(language, "books_running");
+  if (books.status === "NO_AI") return aot(language, "books_no_ai");
+  if (books.status === "FAILED") return aot(language, "books_failed");
+  if (books.fix + books.check > 0)
+    return aot(language, "books_found", books.fix, books.check);
+  return aot(language, "books_ok");
+}
+
+/** Why the server did not take a decision on a suggestion or an FAQ suggestion. */
+export function refusedText(language: Language, code: string): string {
+  const key = `sg_r_${code}`;
+  return aot(language, hasAoText(key) ? key : "sg_r_other");
+}
+
+/** A decision that failed: no right, refused, or no connection. */
+export function actFailedText(language: Language, error: unknown): string {
+  if (error instanceof AiOfficeForbiddenError)
+    return aot(language, "ao_forbidden");
+  if (error instanceof AiOfficeInvalidError)
+    return refusedText(language, error.code.replace(/^AI_OFFICE_/, ""));
+  return aot(language, "ao_failed");
 }
 
 export function name(language: Language, en: string | null, km: string | null) {

@@ -3,7 +3,7 @@
 // account number; the bot then answers the Manager too, with only the Manager's rights. A change
 // needs a reason and is saved with the version read (412 if someone saved first).
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { FieldError } from "../settings/BusinessTab";
 import { Icon } from "../shell/icons";
@@ -43,15 +43,20 @@ export function ManagerTelegramSection({
   const [saved, setSaved] = useState<"set" | "cleared" | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // A newer card (saved here, above, or by someone else) shows its saved Manager.
-  useEffect(() => {
+  // A newer card (saved here, above, or by someone else) shows its saved Manager. The check runs
+  // while rendering, not in an effect: an effect ran after the first paint and could undo a
+  // Manager picked at once (the flaky TEST-FE-2502, as in ReviewLinesSection).
+  const savedManager = `${card.manager_actor_id ?? ""}|${String(card.manager_telegram_user_id ?? "")}`;
+  const [shownManager, setShownManager] = useState(savedManager);
+  if (shownManager !== savedManager) {
+    setShownManager(savedManager);
     setUser(card.manager_actor_id ?? "");
     setAccount(
       card.manager_telegram_user_id === null
         ? ""
         : String(card.manager_telegram_user_id),
     );
-  }, [card.manager_actor_id, card.manager_telegram_user_id]);
+  }
 
   // The saved Manager stays in the list even if the role was taken away since.
   const choices =

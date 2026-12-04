@@ -79,7 +79,18 @@ function dayOf(cards: AiOfficeDay["staff"]): AiOfficeDay {
 }
 
 function office(cards: AiOfficeDay["staff"]) {
-  return { day: vi.fn().mockResolvedValue(dayOf(cards)) };
+  return {
+    day: vi.fn().mockResolvedValue(dayOf(cards)),
+    reports: vi.fn().mockResolvedValue({
+      day: "2026-12-04",
+      today: "2026-12-04",
+      search: null,
+      counts: {},
+      items: [],
+    }),
+    decide: vi.fn(),
+    faqDecide: vi.fn(),
+  };
 }
 
 function power(): AiPower & { turn: ReturnType<typeof vi.fn> } {
@@ -323,7 +334,7 @@ describe("One page per AI", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("TEST-FE-2688 Today shows the day's work and This month; Chats draws the history only while shown; Settings holds the moved settings cards", async () => {
+  it("TEST-FE-2688 Today shows the day's numbers and This month; Chats draws the history only while shown; Settings holds the moved settings cards", async () => {
     window.location.hash = "#/helperhistory";
     const { chats, settings } = showPage("TENANT_HELPER");
     const month = await screen.findByRole("region", { name: "This month" });
@@ -336,11 +347,14 @@ describe("One page per AI", () => {
         .getByRole("link", { name: "Change in Settings" })
         .getAttribute("href"),
     ).toBe("#/helperhistory?tab=settings");
+    const numbers = screen.getByRole("region", {
+      name: "Today, Friday 04/12/2026",
+    });
     expect(
-      within(screen.getByRole("region", { name: "Today" })).getByText(
-        "41 answers · 2 hand-overs",
-      ),
-    ).toBeTruthy();
+      within(numbers)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["41answered by the AI", "2passed to staff"]);
     expect(chats).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
     expect(await screen.findByText("Chats shown")).toBeTruthy();
@@ -440,6 +454,7 @@ describe("One page per AI", () => {
     );
     window.location.hash = "#/deskhistory";
     const forbidden = {
+      ...office([]),
       day: vi.fn().mockRejectedValue(new AiOfficeForbiddenError()),
     };
     showPage("FRONT_DESK_AI", {
