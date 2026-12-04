@@ -260,3 +260,49 @@ describe("Month-end close", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("Ledger design 2 (DL-342)", () => {
+  it("TEST-FE-2615 shows the checks and the months as lists and the riel as values, so the page has one table (the years)", async () => {
+    show(
+      fakeApi({
+        read: vi.fn(() =>
+          Promise.resolve({
+            ...DATA,
+            riel_accounts: [
+              {
+                code: "1011",
+                name_en: "Cash on hand (KHR)",
+                name_km: null,
+                cash_kind: "CASH_KHR",
+                riel_held: 367_470,
+                khr_per_usd: 4_100,
+                before_cents: 9_000,
+                after_cents: 8_963,
+                gain_cents: -37,
+                entry_number: "JE270031",
+              },
+            ],
+          }),
+        ),
+      }),
+    );
+    const checks = await screen.findByRole("list", {
+      name: "Close October 2026",
+    });
+    const items = within(checks).getAllByRole("listitem");
+    expect(items).toHaveLength(DATA.checks.length);
+    // A check that is not done has its Open link in its own row.
+    expect(within(checks).getAllByRole("link", { name: "Open" })).toHaveLength(
+      2,
+    );
+    const months = screen.getByRole("list", { name: "Months" });
+    expect(within(months).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(months).getByText("September 2026")).toBeInTheDocument();
+    const riel = screen.getByRole("region", { name: /Riel at month end/ });
+    expect(within(riel).getByText("Gain or loss")).toBeInTheDocument();
+    expect(
+      within(riel).getByRole("link", { name: "JE270031" }),
+    ).toHaveAttribute("href", "#/journal/JE270031");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+  });
+});
