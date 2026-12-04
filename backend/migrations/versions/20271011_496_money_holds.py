@@ -281,6 +281,16 @@ BEGIN
     -- D4 and DL-373: the Owner's own big expense posts at once, kept with the Owner's note.
     IF app.gl_can(p_actor, p_property, 'expenses.approve_over_limit') THEN
         IF v_note IS NULL THEN
+            -- A form that cannot post says why first (a trial post, rolled back).
+            BEGIN
+                PERFORM app.gl_post_expense_now(p_property, p_actor, p_expense_date,
+                    p_account_code, p_description, p_amount_cents, p_currency,
+                    p_original_minor, p_rate_record, p_paid_from_code, p_supplier,
+                    p_bill_number, p_due_date, p_unit, p_correlation, NULL);
+                RAISE EXCEPTION 'trial post' USING ERRCODE = 'PRMH1';
+            EXCEPTION WHEN SQLSTATE 'PRMH1' THEN
+                NULL;
+            END;
             RAISE EXCEPTION 'Above the Expense limit, write a note on your own expense'
                 USING ERRCODE = '22023', HINT = 'OWNER_NOTE_NEEDED';
         END IF;
