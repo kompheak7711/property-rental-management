@@ -38,7 +38,7 @@ def test_migration_490_follows_484_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271004_484"
-    assert scripts.get_heads() == [REVISION]
+    assert "20271010_495" in scripts.get_heads()  # money controls (DL-372) follow 490
     with pytest.raises(NotImplementedError, match="forward-only"):
         migration.module.downgrade()
 

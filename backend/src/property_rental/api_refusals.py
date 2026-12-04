@@ -52,6 +52,25 @@ DRAFT_WITHDRAW_PREPARER_ONLY = Refusal(
     "Only the person who prepared this draft may withdraw it.",
     ("BR-AUTH-010",),
 )
+# DL-372 (finance fix 2): nobody confirms a money draft they prepared; the Owner may, with a note.
+DRAFT_SELF_CONFIRM = Refusal(
+    403,
+    "DRAFT_SELF_CONFIRM",
+    "Someone else must confirm this draft, because you prepared it.",
+    ("DL-372",),
+)
+DRAFT_OWN_NOTE_OWNER_ONLY = Refusal(
+    403,
+    "DRAFT_OWN_NOTE_OWNER_ONLY",
+    "Only the Owner writes a note to confirm a draft the Owner prepared.",
+    ("DL-372",),
+)
+DRAFT_OWN_NOTE_OTHER = Refusal(
+    409,
+    "DRAFT_OWN_NOTE_OTHER",
+    "This draft already has another note.",
+    ("DL-372",),
+)
 DRAFT_DECISION_NOT_ALLOWED = Refusal(
     409,
     "DRAFT_DECISION_NOT_ALLOWED",

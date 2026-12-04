@@ -81413,6 +81413,97 @@
       "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
       "status": "implemented",
       "notes": "This month ends with the AI's main setting for the person who may change it (quiet hours, answers per tenant or per person); the Manager gets no setting line and no settings read; the 80% line is marked from 80%."
+    },
+    {
+      "test_id": "test_the_preparer_cannot_confirm_and_someone_else_can",
+      "upstream_ids": [
+        "DL-372",
+        "BR-AUTH-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "Finance fix 2: the person who prepared a money draft is refused at confirm; a Manager cannot write the Owner's note; another person confirms."
+    },
+    {
+      "test_id": "test_the_owner_confirms_their_own_draft_after_a_note",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "The Owner confirms a draft the Owner prepared only after a trimmed note of 1 to 500 characters; the same note answers again, another is refused; the note is the decision's reason."
+    },
+    {
+      "test_id": "test_the_owner_notes_only_their_own_waiting_draft_and_notes_are_kept",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "The Owner cannot note someone else's draft or a decided one; a note can never be changed or removed."
+    },
+    {
+      "test_id": "test_only_the_financial_login_may_write_a_note",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "Only the financial login runs the note function; no login reads or writes the note table directly."
+    },
+    {
+      "test_id": "test_an_account_that_cannot_sign_in_keeps_the_older_one_person_flow",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "A person with no account class cannot sign in, so the rule is not needed for them; their one-person confirm still works."
+    },
+    {
+      "test_id": "test_the_preparer_is_told_someone_else_must_confirm",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_financial_draft_api.py",
+      "status": "implemented",
+      "notes": "The confirm route answers DRAFT_SELF_CONFIRM to the preparer and a plain 403 to anyone else."
+    },
+    {
+      "test_id": "test_the_owner_writes_a_note_on_their_own_draft",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_financial_draft_api.py",
+      "status": "implemented",
+      "notes": "The own-note route needs financial.approve and the person's own draft; its refusals are named."
+    },
+    {
+      "test_id": "TEST-FE-2691",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
+      "status": "implemented",
+      "notes": "On a draft the person prepared, Confirm is greyed out and the dialog says someone else must confirm it."
+    },
+    {
+      "test_id": "TEST-FE-2692",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner confirms their own draft with a note: the note is needed, is sent first, then the confirm."
     }
   ]
 }

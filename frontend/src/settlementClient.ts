@@ -480,6 +480,13 @@ export interface SettlementApi {
     form: ReversalInput,
     key: string,
   ) => Promise<SettlementRecord>;
+  // DL-372: the Owner's note on a draft the Owner prepared, sent before the Owner confirms it.
+  noteOwnDraft: (
+    propertyId: string,
+    draftId: string,
+    form: ReversalInput,
+    key: string,
+  ) => Promise<SettlementRecord>;
   refundMethods: (propertyId: string) => Promise<SettlementRecord[]>;
   // Slice 11h: adding a Refund method and turning one off or on (Settings access). The id is
   // chosen by the client, so sending the same form again answers the same method.
@@ -712,6 +719,13 @@ export const settlementApi: SettlementApi = {
   withdrawDraft: (propertyId, draftId, form, key) =>
     post(
       `${property(propertyId)}/financial-drafts/${id(draftId)}/withdraw`,
+      form,
+      key,
+      propertyId,
+    ),
+  noteOwnDraft: (propertyId, draftId, form, key) =>
+    post(
+      `${property(propertyId)}/financial-drafts/${id(draftId)}/own-note`,
       form,
       key,
       propertyId,
