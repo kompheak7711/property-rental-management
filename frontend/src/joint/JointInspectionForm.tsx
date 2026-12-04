@@ -1330,7 +1330,8 @@ function SignStep({
           <p className="ui-small" key={meter.utility_type}>
             {jt(language, meter.utility_type)}:{" "}
             <span className="ui-num">
-              {meter.reading ?? "–"} {meter.measurement_unit_code}
+              {meter.reading ?? "–"}{" "}
+              {measurementUnitLabel(meter.measurement_unit_code)}
             </span>
           </p>
         ))}
@@ -1634,7 +1635,7 @@ function DoneView({
               {jt(language, meter.utility_type)}{" "}
               <span className="ui-num">
                 {meter.serial_number}: {meter.reading ?? "–"}{" "}
-                {meter.measurement_unit_code}
+                {measurementUnitLabel(meter.measurement_unit_code)}
               </span>
             </p>
             {meter.photo !== null && (

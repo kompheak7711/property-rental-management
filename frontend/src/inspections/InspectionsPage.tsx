@@ -75,7 +75,7 @@ function newestFirst(a: JointRow, b: JointRow): number {
 }
 
 function problemsText(language: Language, row: JointRow): string {
-  if (row.problems === 0) return jt(language, "problems_n", 0);
+  if (row.problems === 0) return jt(language, "problems_none");
   return row.kind === "MOVE_OUT" &&
     row.new_problems !== null &&
     row.new_problems > 0
@@ -270,7 +270,9 @@ export function InspectionsPage({
               setTab("done");
             }}
             onStart={startOne}
-            recent={finished.slice(0, RECENT_SHOWN)}
+            recent={finished
+              .filter((row) => row.status === "DONE")
+              .slice(0, RECENT_SHOWN)}
             today={today}
           />
         )}

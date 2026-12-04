@@ -146,17 +146,6 @@
   object-fit: cover;
 }
 
-.ji-photos figure button {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  border-radius: var(--radius-circle);
-  background: var(--surface);
-}
-
 .ji-addphoto {
   position: relative;
   cursor: pointer;
@@ -549,6 +538,10 @@
   flex: 1 1 120px;
 }
 
+.ji-form > .ji-progress {
+  margin: 4px 0 12px;
+}
+
 .ji-more {
   min-height: 44px;
   margin-top: 4px;
@@ -566,11 +559,33 @@
   }
 
   .ji-rowact {
-    grid-column: 1 / -1;
+    grid-column: 2;
     justify-content: flex-start;
   }
 
   .ji-pickrows .ji-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* DL-340: on a phone the steps and the room buttons are one row each that slides sideways, so
+   the first lines of the room are on the first screen. */
+@media (max-width: 639px) {
+  .ji-steps,
+  .ji-rooms {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .ji-steps button,
+  .ji-rooms button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .ji-saved {
+    flex: 0 0 auto;
   }
 }

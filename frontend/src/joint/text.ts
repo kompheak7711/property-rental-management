@@ -258,6 +258,7 @@ const TEXT = {
   more_n: ["Show {0} more", "បង្ហាញ {0} ទៀត"],
   progress_of: ["{0} of {1} lines marked", "បានសម្គាល់ {0} ក្នុងចំណោម {1} ជួរ"],
   problems_n: ["Problems: {0}", "បញ្ហា៖ {0}"],
+  problems_none: ["No problems", "គ្មានបញ្ហា"],
   problems_new: ["Problems: {0} ({1} new)", "បញ្ហា៖ {0} ({1} ថ្មី)"],
   done_none: [
     "No finished inspection yet.",
