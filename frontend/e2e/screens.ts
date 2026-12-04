@@ -283,6 +283,8 @@ export const SCREENS: readonly Screen[] = [
       ["ledger-bills", "#/bills", "SB270043"],
       ["ledger-needs-check", "#/needscheck", "PY270413"],
       ["ledger-chart", "#/chart", "Cash on hand (USD)"],
+      // Ledger design 6 (DL-346): Opening balances is its own tab under Accounting.
+      ["ledger-opening", "#/lopening", "Security Deposits held for 21 Leases"],
       ["ledger-fixed-assets", "#/fassets", "FA270005"],
       ["ledger-bank-cash", "#/bankcash", "Riel held"],
       ["ledger-month-end", "#/lclose", "Close September 2027"],

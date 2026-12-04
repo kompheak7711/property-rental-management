@@ -71,7 +71,8 @@ export type LedgerTab =
   | "statements"
   | "booksrec";
 
-/** The Chart of accounts address that opens Opening balances (#/chart/opening). */
+/** The old Chart of accounts address of Opening balances (#/chart/opening); Ledger design 6
+ *  (DL-346) sends it on to the Opening balances tab (#/lopening). */
 export const OPENING = "opening";
 
 export interface LedgerPageProps {
@@ -1236,22 +1237,9 @@ function ChartTab({
   const detail = useHashDetail("chart");
   const read = useCallback(() => api.accounts(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<Chart>(active, read);
-  const head = (
-    <PageHead>
-      <p>{lt(language, "hd_chart")}</p>
-      <span className="ui-actions">
-        <a
-          className="ui-btn"
-          href={hashForPage("chart", OPENING)}
-          aria-label={lt(language, "ob_t")}
-          title={lt(language, "ob_t")}
-        >
-          <Icon name="list" small />
-          {lt(language, "b_opening")}
-        </a>
-      </span>
-    </PageHead>
-  );
+  // Ledger design 6 (DL-346): Opening balances is a tab beside the Chart, so the Chart has no
+  // button for it.
+  const head = <PageHead sub={<p>{lt(language, "hd_chart")}</p>} />;
   if (data === null && detail === null)
     return (
       <>

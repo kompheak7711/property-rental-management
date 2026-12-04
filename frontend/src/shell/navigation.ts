@@ -41,6 +41,8 @@ export type PageId =
   | "journal"
   | "needscheck"
   | "chart"
+  // Ledger design 6 (DL-346): Opening balances is its own tab (it was "#/chart/opening").
+  | "lopening"
   | "statements"
   | "budget"
   | "fassets"
@@ -187,17 +189,15 @@ export const MENU: readonly MenuGroup[] = [
         icon: "meter",
         label: ["Overview", "ទិដ្ឋភាពទូទៅ"],
       },
+      // Ledger design 6 (DL-346, mock-up of 04/12/2026): the items follow the jobs of the day,
+      // as in Xero, QuickBooks and Zoho Books: money in and out, reports, the month end, and
+      // the accounting records last. Staff see only Money in and out with Expense requests.
+      // The Khmer words of the new items need the native check.
       {
-        page: "exreqs",
-        icon: "invoice",
-        label: ["Spending", "ការចំណាយ"],
-        tabs: ["exreqs", "expenses", "bills"],
-      },
-      {
-        page: "journal",
-        icon: "list",
-        label: ["Books", "សៀវភៅបញ្ជី"],
-        tabs: ["journal", "needscheck", "chart"],
+        page: "bankcash",
+        icon: "payments",
+        label: ["Money in and out", "ប្រាក់ចូល និងប្រាក់ចេញ"],
+        tabs: ["bankcash", "exreqs", "expenses", "bills"],
       },
       {
         page: "statements",
@@ -206,18 +206,19 @@ export const MENU: readonly MenuGroup[] = [
         tabs: ["statements", "budget"],
       },
       {
-        page: "fassets",
-        icon: "box",
-        label: ["Assets and cash", "ទ្រព្យ និងសាច់ប្រាក់"],
-        tabs: ["fassets", "bankcash"],
-      },
-      {
         page: "lclose",
         icon: "check",
-        label: ["Month-end close", "ការបិទចុងខែ"],
+        label: ["Month end", "ចុងខែ"],
         // Accountant AI step 4 (DL-282): the Books check sits with the month close.
         // Ledger design 3 (DL-343): the Books reconciliation sits with the month close too.
-        tabs: ["lclose", "bookscheck", "booksrec"],
+        // Ledger design 6 (DL-346): the Needs check is fixed before a month is closed.
+        tabs: ["lclose", "needscheck", "bookscheck", "booksrec"],
+      },
+      {
+        page: "journal",
+        icon: "list",
+        label: ["Accounting", "គណនេយ្យ"],
+        tabs: ["journal", "chart", "fassets", "lopening"],
       },
     ],
   },
@@ -348,6 +349,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   journal: ["Journal entries", "ធាតុទិនានុប្បវត្តិ"],
   needscheck: ["Needs check", "ត្រូវពិនិត្យ"],
   chart: ["Chart of accounts", "តារាងគណនី"],
+  // Ledger design 6 (DL-346).
+  lopening: ["Opening balances", "សមតុល្យដើម"],
   statements: ["Financial statements", "របាយការណ៍ហិរញ្ញវត្ថុ"],
   // Owner 23/11/2026: Khmer "គម្រោងថវិកា" (budget plan).
   budget: ["Budget", "គម្រោងថវិកា"],
@@ -449,6 +452,9 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   journal: ["ledger.read"],
   needscheck: ["ledger.read"],
   chart: ["ledger.read"],
+  // Ledger design 6 (DL-346): read by the Owner and the Manager, typed only by the Owner
+  // (ledger.opening_balances, checked on the page and on the server).
+  lopening: ["ledger.read"],
   statements: ["ledger.read"],
   budget: ["ledger.read"],
   fassets: ["ledger.read"],

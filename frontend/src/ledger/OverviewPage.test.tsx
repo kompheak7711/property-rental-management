@@ -671,7 +671,7 @@ describe("Ledger design 5 (DL-345): the Ledger Overview", () => {
     ).toBeInTheDocument();
     expect(
       within(start).getByRole("link", { name: "Set up Opening balances" }),
-    ).toHaveAttribute("href", "#/chart/opening");
+    ).toHaveAttribute("href", "#/lopening");
     expect(
       within(start).getByText("Without an account: Wing transfer"),
     ).toBeInTheDocument();
