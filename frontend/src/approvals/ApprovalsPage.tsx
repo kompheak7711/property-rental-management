@@ -30,13 +30,13 @@ import {
   type WaitingDraft,
   type WaitingPage,
 } from "./approvalsClient";
-import { apt, draftEffect, draftLabel } from "./text";
+import { apt, draftEffect, draftLabel, type ApprovalsTextKey } from "./text";
 
 export const FINANCIAL_APPROVE = "financial.approve";
 
 export type DraftDecisionApi = Pick<
   SettlementApi,
-  "confirmDraft" | "rejectDraft" | "withdrawDraft"
+  "confirmDraft" | "rejectDraft" | "withdrawDraft" | "noteOwnDraft"
 > &
   // Round 15: the Refund method's name in Review. Without it the row is left out.
   Partial<Pick<SettlementApi, "refundMethods">>;
@@ -51,10 +51,12 @@ export interface ApprovalsPageProps {
   capabilities: ReadonlySet<string> | null;
   /** The person signed in: the one who prepared a draft may withdraw it. */
   actorId: string | null;
+  /** DL-372: only the Owner may confirm a draft they prepared, with a note. */
+  isOwner?: boolean;
 }
 
 type Filter = "all" | "wait" | "out" | "kept" | "done";
-type Step = "open" | "reject" | "withdraw";
+type Step = "open" | "reject" | "withdraw" | "own";
 
 function sum(drafts: WaitingDraft[]): number {
   return drafts.reduce(
@@ -205,7 +207,7 @@ function ReasonDialog({
 }: {
   language: Language;
   draft: WaitingDraft;
-  step: "reject" | "withdraw";
+  step: "reject" | "withdraw" | "own";
   busy: boolean;
   problem: string | null;
   onClose: () => void;
@@ -214,6 +216,12 @@ function ReasonDialog({
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const reject = step === "reject";
+  const own = step === "own";
+  const words = (
+    rejectKey: ApprovalsTextKey,
+    withdrawKey: ApprovalsTextKey,
+    ownKey: ApprovalsTextKey,
+  ) => apt(language, reject ? rejectKey : own ? ownKey : withdrawKey);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reason.trim() === "") {
@@ -222,14 +230,14 @@ function ReasonDialog({
     }
     onSend(reason.trim());
   }
-  const title = apt(language, reject ? "ap_rej_t" : "ap_wdr_t");
+  const title = words("ap_rej_t", "ap_wdr_t", "ap_own_t");
   return (
     <Dialog
       busy={busy}
       closeLabel={apt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={apt(language, reject ? "ap_reject" : "ap_withdraw")}
+      submitLabel={words("ap_reject", "ap_withdraw", "ap_own_btn")}
       title={
         draft.summary.unit_number === null
           ? title
@@ -246,14 +254,14 @@ function ReasonDialog({
       </dl>
       <div className="ui-field">
         <label htmlFor="draft-reason">
-          {apt(language, reject ? "ap_rej_why" : "ap_wdr_why")}
+          {words("ap_rej_why", "ap_wdr_why", "ap_own_why")}
           <span className="req">{apt(language, "required")}</span>
         </label>
         <textarea
           aria-describedby={missing ? "draft-reason-error" : undefined}
           aria-invalid={missing}
           id="draft-reason"
-          maxLength={2000}
+          maxLength={own ? 500 : 2000}
           onChange={(event) => {
             setReason(event.currentTarget.value);
             setMissing(false);
@@ -264,12 +272,12 @@ function ReasonDialog({
         {missing && (
           <p className="ui-error" id="draft-reason-error" role="alert">
             <Icon name="alert" small />
-            <span>{apt(language, reject ? "ap_rej_e" : "ap_wdr_e")}</span>
+            <span>{words("ap_rej_e", "ap_wdr_e", "ap_own_e")}</span>
           </p>
         )}
       </div>
       <p className="ui-small ui-muted">
-        {apt(language, reject ? "ap_rej_note" : "ap_wdr_note")}
+        {words("ap_rej_note", "ap_wdr_note", "ap_own_note")}
       </p>
       {problem !== null && (
         <div className="ui-notice warn" role="alert">
@@ -295,6 +303,7 @@ export function ApprovalsPage({
   decisionApi,
   capabilities,
   actorId,
+  isOwner = false,
 }: ApprovalsPageProps) {
   const mayApprove =
     capabilities === null || capabilities.has(FINANCIAL_APPROVE);
@@ -419,6 +428,9 @@ export function ApprovalsPage({
     opened === null
       ? undefined
       : [...waiting, ...done].find((item) => item.draft_id === opened.id);
+  // DL-372: the person who prepared a draft never confirms it; the Owner may, with a note.
+  const own =
+    draft !== undefined && actorId !== null && draft.prepared_by === actorId;
 
   const close = () => {
     if (busy) return;
@@ -428,7 +440,7 @@ export function ApprovalsPage({
 
   function decide(
     target: WaitingDraft,
-    step: "confirm" | "reject" | "withdraw",
+    step: "confirm" | "reject" | "withdraw" | "own",
     reason?: string,
   ) {
     // A new reason is a new request, so it gets its own key.
@@ -440,21 +452,33 @@ export function ApprovalsPage({
     setBusy(true);
     setProblem(null);
     const request =
-      step === "confirm"
-        ? decisionApi.confirmDraft(propertyId, target.draft_id, key)
-        : step === "reject"
-          ? decisionApi.rejectDraft(
+      step === "own"
+        ? // DL-372: the Owner's note first; the confirm then keeps it as the reason.
+          decisionApi
+            .noteOwnDraft(
               propertyId,
               target.draft_id,
               { reason: reason ?? "" },
               key,
             )
-          : decisionApi.withdrawDraft(
-              propertyId,
-              target.draft_id,
-              { reason: reason ?? "" },
-              key,
-            );
+            .then(() =>
+              decisionApi.confirmDraft(propertyId, target.draft_id, key),
+            )
+        : step === "confirm"
+          ? decisionApi.confirmDraft(propertyId, target.draft_id, key)
+          : step === "reject"
+            ? decisionApi.rejectDraft(
+                propertyId,
+                target.draft_id,
+                { reason: reason ?? "" },
+                key,
+              )
+            : decisionApi.withdrawDraft(
+                propertyId,
+                target.draft_id,
+                { reason: reason ?? "" },
+                key,
+              );
     request
       .then(() => {
         if (shownProperty.current !== asked) return;
@@ -463,7 +487,7 @@ export function ApprovalsPage({
         setToast(
           apt(
             language,
-            step === "confirm"
+            step === "confirm" || step === "own"
               ? "ap_ok_toast"
               : step === "reject"
                 ? "ap_rej_toast"
@@ -693,14 +717,22 @@ export function ApprovalsPage({
                       </button>
                       <button
                         className="ui-btn primary"
-                        disabled={busy}
+                        disabled={busy || (own && !isOwner)}
                         onClick={() => {
-                          decide(draft, "confirm");
+                          if (own) {
+                            setProblem(null);
+                            setOpened({ id: draft.draft_id, step: "own" });
+                          } else {
+                            decide(draft, "confirm");
+                          }
                         }}
                         type="button"
                       >
                         <Icon name="check" />
-                        {apt(language, "ap_confirm")}
+                        {apt(
+                          language,
+                          own && isOwner ? "ap_own_btn" : "ap_confirm",
+                        )}
                       </button>
                     </>
                   )}
@@ -730,10 +762,17 @@ export function ApprovalsPage({
                     {draftEffect(language, draft)}
                   </p>
                 </div>
-                <p className="ui-small ui-muted">
-                  <Icon name="lock" small />{" "}
-                  {apt(language, mayApprove ? "ap_lock" : "ap_lock_view")}
-                </p>
+                {mayApprove && own && !isOwner ? (
+                  <div className="ui-notice info">
+                    <Icon name="info" />
+                    <p>{apt(language, "ap_self")}</p>
+                  </div>
+                ) : (
+                  <p className="ui-small ui-muted">
+                    <Icon name="lock" small />{" "}
+                    {apt(language, mayApprove ? "ap_lock" : "ap_lock_view")}
+                  </p>
+                )}
               </>
             ) : (
               <div
@@ -777,7 +816,11 @@ export function ApprovalsPage({
             onSend={(reason) => {
               decide(
                 draft,
-                opened.step === "reject" ? "reject" : "withdraw",
+                opened.step === "own"
+                  ? "own"
+                  : opened.step === "reject"
+                    ? "reject"
+                    : "withdraw",
                 reason,
               );
             }}

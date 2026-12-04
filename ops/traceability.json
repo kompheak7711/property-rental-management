@@ -81113,6 +81113,147 @@
       "notes": "A payroll month's net pay total sits under the Net pay column; the Salary loans name and status cells wrap."
     },
     {
+      "test_id": "TEST-FE-2646",
+      "upstream_ids": [
+        "DL-356",
+        "DL-357"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Add employee: Cambodia first, an FDC needs its end date, probation within 3 months of the start, the night shift note, and the ID end date is sent."
+    },
+    {
+      "test_id": "TEST-FE-2647",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The employee page shows sex, nationality, emergency contact, contract and probation; staff added before 04/12/2026 show Missing and Add contract."
+    },
+    {
+      "test_id": "TEST-FE-2648",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Add contract for older staff starts on their start date, needs the contract type and sends the CONTRACT step."
+    },
+    {
+      "test_id": "TEST-FE-2649",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Change details completes sex, nationality and the emergency contact; an unchanged emergency contact is not sent again."
+    },
+    {
+      "test_id": "TEST-FE-2650",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employment history says why someone left, and shows the note only when it adds something."
+    },
+    {
+      "test_id": "TEST-FE-2651",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Probation dates: 3 months after the start, the last day of a short month; Cambodia is first in English and Khmer."
+    },
+    {
+      "test_id": "test_the_migration_follows_495_and_is_forward_only",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "HR design PR 2: migration 492 follows 495 and is forward-only."
+    },
+    {
+      "test_id": "test_add_employee_needs_the_new_items",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Add employee needs the sex, nationality, emergency contact and contract type; FDC end and probation rules; the ID end date is saved."
+    },
+    {
+      "test_id": "test_old_staff_show_what_is_missing_and_can_be_completed",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Staff added before the migration show what is missing; Change details and the CONTRACT step complete it."
+    },
+    {
+      "test_id": "test_set_end_date_needs_why_they_left",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Set end date needs why they left; the note is optional."
+    },
+    {
+      "test_id": "test_nobody_under_18_works_the_night_shift",
+      "upstream_ids": [
+        "DL-357"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Nobody under 18 works the night shift: job change, Add employee and Weekly plan are refused; no date of birth is not blocked."
+    },
+    {
+      "test_id": "test_new_tables_are_append_only_and_hidden_from_runtime",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "The emergency contact and contract tables are append-only and hidden from the runtime role."
+    },
+    {
+      "test_id": "test_the_new_employee_items_go_through_the_steps",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_hr_api.py",
+      "status": "implemented",
+      "notes": "The API sends the new items for Add employee, Change details, Set end date and the CONTRACT step."
+    },
+    {
+      "test_id": "test_the_migration_lists_earlier_night_shifts_under_18",
+      "upstream_ids": [
+        "DL-357"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
@@ -81282,147 +81423,6 @@
       "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team."
     },
     {
-      "test_id": "TEST-FE-2646",
-      "upstream_ids": [
-        "DL-356",
-        "DL-357"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "Add employee: Cambodia first, an FDC needs its end date, probation within 3 months of the start, the night shift note, and the ID end date is sent."
-    },
-    {
-      "test_id": "TEST-FE-2647",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "The employee page shows sex, nationality, emergency contact, contract and probation; staff added before 04/12/2026 show Missing and Add contract."
-    },
-    {
-      "test_id": "TEST-FE-2648",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "Add contract for older staff starts on their start date, needs the contract type and sends the CONTRACT step."
-    },
-    {
-      "test_id": "TEST-FE-2649",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "Change details completes sex, nationality and the emergency contact; an unchanged emergency contact is not sent again."
-    },
-    {
-      "test_id": "TEST-FE-2650",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "Employment history says why someone left, and shows the note only when it adds something."
-    },
-    {
-      "test_id": "TEST-FE-2651",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/hr/HrPages.test.tsx",
-      "status": "implemented",
-      "notes": "Probation dates: 3 months after the start, the last day of a short month; Cambodia is first in English and Khmer."
-    },
-    {
-      "test_id": "test_the_migration_follows_490_and_is_forward_only",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "HR design PR 2: migration 492 follows 490 and is forward-only."
-    },
-    {
-      "test_id": "test_add_employee_needs_the_new_items",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "Add employee needs the sex, nationality, emergency contact and contract type; FDC end and probation rules; the ID end date is saved."
-    },
-    {
-      "test_id": "test_old_staff_show_what_is_missing_and_can_be_completed",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "Staff added before the migration show what is missing; Change details and the CONTRACT step complete it."
-    },
-    {
-      "test_id": "test_set_end_date_needs_why_they_left",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "Set end date needs why they left; the note is optional."
-    },
-    {
-      "test_id": "test_nobody_under_18_works_the_night_shift",
-      "upstream_ids": [
-        "DL-357"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "Nobody under 18 works the night shift: job change, Add employee and Weekly plan are refused; no date of birth is not blocked."
-    },
-    {
-      "test_id": "test_new_tables_are_append_only_and_hidden_from_runtime",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "The emergency contact and contract tables are append-only and hidden from the runtime role."
-    },
-    {
-      "test_id": "test_the_new_employee_items_go_through_the_steps",
-      "upstream_ids": [
-        "DL-356"
-      ],
-      "test_level": "API",
-      "test_path": "backend/tests/test_hr_api.py",
-      "status": "implemented",
-      "notes": "The API sends the new items for Add employee, Change details, Set end date and the CONTRACT step."
-    },
-    {
-      "test_id": "test_the_migration_lists_earlier_night_shifts_under_18",
-      "upstream_ids": [
-        "DL-357"
-      ],
-      "test_level": "DB",
-      "test_path": "backend/tests/test_hr_employee_items_migration.py",
-      "status": "implemented",
-      "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
-    },
-    {
       "test_id": "TEST-FE-2684",
       "upstream_ids": [
         "DL-367",
@@ -81554,6 +81554,97 @@
       "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
       "status": "implemented",
       "notes": "This month ends with the AI's main setting for the person who may change it (quiet hours, answers per tenant or per person); the Manager gets no setting line and no settings read; the 80% line is marked from 80%."
+    },
+    {
+      "test_id": "test_the_preparer_cannot_confirm_and_someone_else_can",
+      "upstream_ids": [
+        "DL-372",
+        "BR-AUTH-010"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "Finance fix 2: the person who prepared a money draft is refused at confirm; a Manager cannot write the Owner's note; another person confirms."
+    },
+    {
+      "test_id": "test_the_owner_confirms_their_own_draft_after_a_note",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "The Owner confirms a draft the Owner prepared only after a trimmed note of 1 to 500 characters; the same note answers again, another is refused; the note is the decision's reason."
+    },
+    {
+      "test_id": "test_the_owner_notes_only_their_own_waiting_draft_and_notes_are_kept",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "The Owner cannot note someone else's draft or a decided one; a note can never be changed or removed."
+    },
+    {
+      "test_id": "test_only_the_financial_login_may_write_a_note",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "Only the financial login runs the note function; no login reads or writes the note table directly."
+    },
+    {
+      "test_id": "test_an_account_that_cannot_sign_in_keeps_the_older_one_person_flow",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_own_draft_confirm_migration.py",
+      "status": "implemented",
+      "notes": "A person with no account class cannot sign in, so the rule is not needed for them; their one-person confirm still works."
+    },
+    {
+      "test_id": "test_the_preparer_is_told_someone_else_must_confirm",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_financial_draft_api.py",
+      "status": "implemented",
+      "notes": "The confirm route answers DRAFT_SELF_CONFIRM to the preparer and a plain 403 to anyone else."
+    },
+    {
+      "test_id": "test_the_owner_writes_a_note_on_their_own_draft",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_financial_draft_api.py",
+      "status": "implemented",
+      "notes": "The own-note route needs financial.approve and the person's own draft; its refusals are named."
+    },
+    {
+      "test_id": "TEST-FE-2691",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
+      "status": "implemented",
+      "notes": "On a draft the person prepared, Confirm is greyed out and the dialog says someone else must confirm it."
+    },
+    {
+      "test_id": "TEST-FE-2692",
+      "upstream_ids": [
+        "DL-372"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner confirms their own draft with a note: the note is needed, is sent first, then the confirm."
     }
   ]
 }

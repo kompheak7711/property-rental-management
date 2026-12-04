@@ -4720,6 +4720,34 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-306 (red buttons), DL-309 (one filled button), DL-313 (text sizes), DL-317 (error summary), DL-341 (the same page head on the Ledger pages).
 - **Decision date:** 2026-12-04.
 
+## DL-356 — HR design, pull request 2: six new employee items (sex, nationality, emergency contact, contract, why they left, ID end date)
+
+- **Type:** `BUSINESS RULE` and `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": the 6 employee items OK 14:40 "Yes, all 6 changes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"). The table and API shapes are Claude's under the owner's 2026-10-23 rule for non-money questions. No money rule changes.
+- **Before.** An employee record had the names, phone, ID details, job, shift, start and end dates and pay, but no sex, no nationality, no one to call in an emergency and no contract. The Labour Ministry's overtime and holiday reports count women (Prakas 112/25), a foreigner needs a work permit, and the Labour Law treats a fixed-term contract (FDC) and a contract with no end date (UDC) differently. Set end date only asked for a free reason, and the ID end date was asked only for files added later.
+- **Rule.**
+  1. **Sex:** Male or Female. Add employee needs it.
+  2. **Nationality:** a country (2-letter ISO code, Cambodia first and chosen at the start). Add employee needs it; the screen shows the country's name in English or Khmer.
+  3. **Emergency contact:** one person with a name, how they are related (father, mother, husband, wife, brother, sister, son, daughter, other relative, friend, other) and a phone of 6 to 30 letters. Add employee needs it. A change is a new line; the newest counts.
+  4. **Contract:** No end date (UDC), or Fixed end date (FDC) with an end date after its start; an optional probation end after the start and at most 3 months after it (the note says 1 month for unskilled work), and not after an FDC's end. Add employee needs the type; the first contract starts on the start date. "Add contract" (no contract yet) or "New contract" on the employee page adds a new line from a date inside the employment; the old line stays in Employment history.
+  5. **Why they left:** Set end date needs one of Resigned, Contract ended, Dismissed, Serious misconduct, Death, Other. The note is now optional; with no note the history shows the reason once.
+  6. **ID end date:** Add employee can save the ID card or passport end date on the ID photo (optional).
+  - Staff added before 4 Dec 2026 keep empty values. Their page shows "Missing" beside each missing item, and Change details or Add contract completes them. Nothing blocks their pay, attendance or the Staff bot.
+  - Everyone who can open Employees sees the items; Owner and Manager (Manage employees) change them. The new tables are append-only like the other HR records.
+- **Built.** Migration `20271005_492` adds `app.employees.sex` and `nationality`, the append-only `app.employee_emergency_contacts` and `app.employee_contracts`, and `app.employment_events.leave_type` (only on a LEFT line); `app.hr_add_employee`, `app.hr_employee_step` (Change details, Set end date and the new step `CONTRACT`), `app.hr_employee_json` (`sex`, `nationality`, `contract`, `missing`) and `app.hr_employee_read` (`emergency_contact`, `contracts`, `leave_type` on history lines). `hr_api.py`: `NewEmployee` needs `sex`, `nationality`, `emergency_contact` and `contract` and takes `id_expires_on`; `EmployeeStep` takes the new fields and the `CONTRACT` step. Screens: `hr/EmployeesPage.tsx` (Add employee in the approved picture's groups: Who they are, ID details, How to reach them, Job and contract, Pay and app sign-in; the new Details rows; the contract window; Set end date asks why they left), `hr/countries.ts` (the 249 ISO countries, names from the browser), `hr/hrClient.ts`, `hr/text.ts`, `hr/hr.css` (an empty choice marks its option boxes red). The screen check's made-up staff have the new items (`e2e/make_hr_fixture.ts`).
+- **Tests:** TEST-FE-2646 to TEST-FE-2651 (Add employee with an FDC, probation and the ID end date; the employee page and "Missing"; Add contract; Change details; why they left in the history; the 3-month probation date and Cambodia first). Database: `test_add_employee_needs_the_new_items`, `test_old_staff_show_what_is_missing_and_can_be_completed`, `test_set_end_date_needs_why_they_left`, `test_new_tables_are_append_only_and_hidden_from_runtime`, `test_the_migration_follows_495_and_is_forward_only`. API: `test_the_new_employee_items_go_through_the_steps`. TEST-FE-1300, TEST-FE-1301, TEST-FE-1400, TEST-FE-1402, TEST-FE-1403 and TEST-FE-2643 now fill the new items.
+- **Khmer:** about 60 new lines (the group names, the items, the 11 relations, the contract words, the 6 leaving types and their messages); they need the native check.
+- **Links:** DL-317 (error summary), DL-357 (night shift), DL-359 (pull request 1).
+- **Decision date:** 2026-12-04.
+
+## DL-357 — Nobody under 18 works the night shift
+
+- **Type:** `BUSINESS RULE` (owner, 4 Dec 2026, one of the 6 employee changes OK 14:40; Labour Law Art. 175).
+- **Rule.** A Property caretaker under 18 on a day does not work the night shift that day. The app refuses a job or shift change to the night shift, and a Weekly plan night shift, for someone under 18 on that day ("Someone under 18 does not work the night shift"). It reads the newest date of birth on file; someone with no date of birth on file is not blocked. The shift box shows "Night shift is only for staff aged 18 or older."
+- **Built.** Migration `20271005_492`: `app.hr_refuse_young_night()` and the constraint triggers `employment_events_night_age` and `shift_plan_entries_night_age`, checked at the end of the transaction (so Add employee's date of birth, saved after the job, is on file). Rows saved before the migration are not refused (all app data is sample data); the migration lists any it finds in its log (tech plan risk 4).
+- **Tests:** `test_nobody_under_18_works_the_night_shift`, `test_the_migration_lists_earlier_night_shifts_under_18`; TEST-FE-2646 (the note under the shift box).
+- **Links:** DL-356.
+- **Decision date:** 2026-12-04.
+
 ## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.
@@ -4737,6 +4765,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2621 to TEST-FE-2627. TEST-FE-801 and TEST-FE-2233 have the new first Ledger item.
 - **Khmer:** every new Overview and Getting started line and the menu name need the native check.
 - **Links:** DL-344 (the Overview read, API-GL-017), DL-341 to DL-343 (pull requests 1 to 3), finance review fix 4.
+
+## DL-372 — Nobody confirms a money draft they prepared; the Owner may, with a note (finance fix 2)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 2 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD and its answer "the Owner or Accountant (anyone with the approve right) confirms, never the preparer" OK 14:50, users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** A person with `financial.approve` could prepare a money draft and confirm it alone (plan Q4 of the settlement corrections allowed it). One person could move money with no second check.
+- **Rule.** The person who prepared a money draft never confirms it: someone else with the approve right does. This covers every draft kind: Refund, Deposit use or keep, Payment move, Returned Payment, Final Settlement, Settlement correction and Invoice adjustment reversal. The Owner may confirm a draft the Owner prepared, but only after writing a note (1 to 500 characters); the note is kept as the decision's reason and can never be changed.
+- **Built.**
+  - Migration `20271010_495`: the append-only table `app.financial_draft_own_notes`; `app.note_own_financial_draft` (only the Owner account, only on a waiting draft the Owner prepared; the same note again answers the same draft, another note is refused); `app.confirm_financial_draft_record`, which every draft kind confirms through, refuses the preparer unless the Owner's note is there. The check applies to every account with an account class, which is every account that can sign in; older test people without a class keep their one-person flow. The Owner's one-step write-off (`gl_write_off`) keeps its reason as the Owner's note, so it still works.
+  - API: `POST /properties/{id}/financial-drafts/{draft_id}/own-note` (financial.approve, body `reason`). The confirm route answers the named refusal `DRAFT_SELF_CONFIRM` (403) to the preparer; the note route answers `DRAFT_OWN_NOTE_OWNER_ONLY` (403) and `DRAFT_OWN_NOTE_OTHER` (409).
+  - Approvals screen: on a draft you prepared, Confirm is greyed out with "You prepared this draft, so someone else must confirm it. It waits on the Owner's list." The Owner sees "Confirm with note" instead, writes the note, and the screen sends the note and then the confirm. Khmer for the new words needs the native check.
+- **Tests:** `test_own_draft_confirm_migration.py` (the preparer is refused and another person confirms; the Owner's note path, its checks and its reason; notes are append-only; only the financial login runs the note; an account with no class keeps the older flow), `test_financial_draft_api.py` (`DRAFT_SELF_CONFIRM`; the own-note route and its refusals), `test_gl_write_off_migration.py` (the one-step write-off still works), TEST-FE-2691 (Confirm greyed out for the preparer) and TEST-FE-2692 (the Owner's note, then the confirm).
+- **Links:** BR-AUTH-010, DL-371, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
@@ -4754,34 +4794,6 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-801, TEST-FE-2233, TEST-FE-2610 and TEST-FE-1219 have the new menu, tab row name and address.
 - **Khmer:** the menu names "ប្រាក់ចូល និងប្រាក់ចេញ" (Money in and out), "ចុងខែ" (Month end) and "គណនេយ្យ" (Accounting) need the native check.
 - **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
-- **Decision date:** 2026-12-04.
-
-## DL-356 — HR design, pull request 2: six new employee items (sex, nationality, emergency contact, contract, why they left, ID end date)
-
-- **Type:** `BUSINESS RULE` and `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": the 6 employee items OK 14:40 "Yes, all 6 changes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"). The table and API shapes are Claude's under the owner's 2026-10-23 rule for non-money questions. No money rule changes.
-- **Before.** An employee record had the names, phone, ID details, job, shift, start and end dates and pay, but no sex, no nationality, no one to call in an emergency and no contract. The Labour Ministry's overtime and holiday reports count women (Prakas 112/25), a foreigner needs a work permit, and the Labour Law treats a fixed-term contract (FDC) and a contract with no end date (UDC) differently. Set end date only asked for a free reason, and the ID end date was asked only for files added later.
-- **Rule.**
-  1. **Sex:** Male or Female. Add employee needs it.
-  2. **Nationality:** a country (2-letter ISO code, Cambodia first and chosen at the start). Add employee needs it; the screen shows the country's name in English or Khmer.
-  3. **Emergency contact:** one person with a name, how they are related (father, mother, husband, wife, brother, sister, son, daughter, other relative, friend, other) and a phone of 6 to 30 letters. Add employee needs it. A change is a new line; the newest counts.
-  4. **Contract:** No end date (UDC), or Fixed end date (FDC) with an end date after its start; an optional probation end after the start and at most 3 months after it (the note says 1 month for unskilled work), and not after an FDC's end. Add employee needs the type; the first contract starts on the start date. "Add contract" (no contract yet) or "New contract" on the employee page adds a new line from a date inside the employment; the old line stays in Employment history.
-  5. **Why they left:** Set end date needs one of Resigned, Contract ended, Dismissed, Serious misconduct, Death, Other. The note is now optional; with no note the history shows the reason once.
-  6. **ID end date:** Add employee can save the ID card or passport end date on the ID photo (optional).
-  - Staff added before 4 Dec 2026 keep empty values. Their page shows "Missing" beside each missing item, and Change details or Add contract completes them. Nothing blocks their pay, attendance or the Staff bot.
-  - Everyone who can open Employees sees the items; Owner and Manager (Manage employees) change them. The new tables are append-only like the other HR records.
-- **Built.** Migration `20271005_492` adds `app.employees.sex` and `nationality`, the append-only `app.employee_emergency_contacts` and `app.employee_contracts`, and `app.employment_events.leave_type` (only on a LEFT line); `app.hr_add_employee`, `app.hr_employee_step` (Change details, Set end date and the new step `CONTRACT`), `app.hr_employee_json` (`sex`, `nationality`, `contract`, `missing`) and `app.hr_employee_read` (`emergency_contact`, `contracts`, `leave_type` on history lines). `hr_api.py`: `NewEmployee` needs `sex`, `nationality`, `emergency_contact` and `contract` and takes `id_expires_on`; `EmployeeStep` takes the new fields and the `CONTRACT` step. Screens: `hr/EmployeesPage.tsx` (Add employee in the approved picture's groups: Who they are, ID details, How to reach them, Job and contract, Pay and app sign-in; the new Details rows; the contract window; Set end date asks why they left), `hr/countries.ts` (the 249 ISO countries, names from the browser), `hr/hrClient.ts`, `hr/text.ts`, `hr/hr.css` (an empty choice marks its option boxes red). The screen check's made-up staff have the new items (`e2e/make_hr_fixture.ts`).
-- **Tests:** TEST-FE-2646 to TEST-FE-2651 (Add employee with an FDC, probation and the ID end date; the employee page and "Missing"; Add contract; Change details; why they left in the history; the 3-month probation date and Cambodia first). Database: `test_add_employee_needs_the_new_items`, `test_old_staff_show_what_is_missing_and_can_be_completed`, `test_set_end_date_needs_why_they_left`, `test_new_tables_are_append_only_and_hidden_from_runtime`, `test_the_migration_follows_490_and_is_forward_only`. API: `test_the_new_employee_items_go_through_the_steps`. TEST-FE-1300, TEST-FE-1301, TEST-FE-1400, TEST-FE-1402, TEST-FE-1403 and TEST-FE-2643 now fill the new items.
-- **Khmer:** about 60 new lines (the group names, the items, the 11 relations, the contract words, the 6 leaving types and their messages); they need the native check.
-- **Links:** DL-317 (error summary), DL-357 (night shift), DL-359 (pull request 1).
-- **Decision date:** 2026-12-04.
-
-## DL-357 — Nobody under 18 works the night shift
-
-- **Type:** `BUSINESS RULE` (owner, 4 Dec 2026, one of the 6 employee changes OK 14:40; Labour Law Art. 175).
-- **Rule.** A Property caretaker under 18 on a day does not work the night shift that day. The app refuses a job or shift change to the night shift, and a Weekly plan night shift, for someone under 18 on that day ("Someone under 18 does not work the night shift"). It reads the newest date of birth on file; someone with no date of birth on file is not blocked. The shift box shows "Night shift is only for staff aged 18 or older."
-- **Built.** Migration `20271005_492`: `app.hr_refuse_young_night()` and the constraint triggers `employment_events_night_age` and `shift_plan_entries_night_age`, checked at the end of the transaction (so Add employee's date of birth, saved after the job, is on file). Rows saved before the migration are not refused (all app data is sample data); the migration lists any it finds in its log (tech plan risk 4).
-- **Tests:** `test_nobody_under_18_works_the_night_shift`, `test_the_migration_lists_earlier_night_shifts_under_18`; TEST-FE-2646 (the note under the shift box).
-- **Links:** DL-356.
 - **Decision date:** 2026-12-04.
 
 ## DL-347 — Ledger design, pull request 7: the Month end card names the next month to close

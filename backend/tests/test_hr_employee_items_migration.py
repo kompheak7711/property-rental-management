@@ -47,11 +47,11 @@ def hr_database(migrated_database_url: str) -> Iterator[HrDatabase]:
     yield from make_hr_database("prm_hr_items")
 
 
-def test_the_migration_follows_490_and_is_forward_only() -> None:
+def test_the_migration_follows_495_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     assert scripts.get_heads() == [REVISION]
     migration = scripts.get_revision(REVISION)
-    assert migration is not None and migration.down_revision == "20271010_490"
+    assert migration is not None and migration.down_revision == "20271010_495"
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
 
