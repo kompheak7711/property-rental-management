@@ -108,6 +108,12 @@ describe("V1-058 R1 app shell", () => {
     ]) {
       expect(within(menu).getByText(group)).toBeInTheDocument();
     }
+    // Accessibility check 04/12/2026: every group button controls a list whose id has no space.
+    for (const button of menu.querySelectorAll("button[aria-controls]")) {
+      const target = button.getAttribute("aria-controls") ?? "";
+      expect(target).not.toMatch(/\s/);
+      expect(document.getElementById(target)).not.toBeNull();
+    }
     expect(MENU.flatMap((group) => group.items)).toHaveLength(34);
   });
 

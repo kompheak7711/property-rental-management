@@ -114,6 +114,12 @@ const SUBS_KEY = "chetana-navopen";
 /** Wide screens show the menu beside the page; the collapsed rail exists only there. */
 const WIDE = "(min-width: 1081px)";
 
+/** The id of a menu group's list. A group key can hold spaces ("human resources"), and an id
+ *  with a space breaks aria-controls, so spaces become dashes (accessibility check 04/12/2026). */
+function groupDomId(key: string): string {
+  return `shell-grp-${key.trim().replace(/\s+/g, "-")}`;
+}
+
 function readFlag(key: string): boolean {
   try {
     return window.localStorage.getItem(key) === "1";
@@ -605,7 +611,7 @@ export function AppShell({
               >
                 {group.label !== null && (
                   <button
-                    aria-controls={`shell-grp-${key}`}
+                    aria-controls={groupDomId(key)}
                     aria-expanded={groupOpen}
                     className="shell-grph"
                     onClick={() => {
@@ -621,7 +627,7 @@ export function AppShell({
                 <div
                   className={groupOpen ? "shell-col" : "shell-col shut"}
                   hidden={!groupOpen}
-                  id={`shell-grp-${key}`}
+                  id={groupDomId(key)}
                 >
                   <ul>
                     {items.map(({ item, first, subs }) => {
