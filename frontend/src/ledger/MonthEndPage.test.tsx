@@ -306,3 +306,30 @@ describe("Ledger design 2 (DL-342)", () => {
     expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 });
+
+describe("Ledger design 3 (DL-343)", () => {
+  it("TEST-FE-2620 a Books check that is not done opens the Books reconciliation page beside Month-end close", async () => {
+    show(
+      fakeApi({
+        read: vi.fn(() =>
+          Promise.resolve({
+            ...DATA,
+            checks: DATA.checks.map((check) =>
+              check.code === "BOOKS_CHECK"
+                ? { ...check, ok: false, open_items: 1 }
+                : check,
+            ),
+          }),
+        ),
+      }),
+    );
+    const checks = await screen.findByRole("list", {
+      name: "Close October 2026",
+    });
+    const hrefs = within(checks)
+      .getAllByRole("link", { name: "Open" })
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toContain("#/booksrec");
+    expect(hrefs).not.toContain("#/statements?show=books-check");
+  });
+});

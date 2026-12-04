@@ -62663,12 +62663,13 @@
       "test_id": "TEST-FE-1165",
       "upstream_ids": [
         "DL-117",
-        "API-GL-007"
+        "API-GL-007",
+        "DL-343"
       ],
       "test_level": "unit",
       "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
       "status": "implemented",
-      "notes": "General Ledger phase 6 step 6 part 1 (Ledger screens, mock-up v76): Shows the Books check lines."
+      "notes": "General Ledger phase 6 step 6 part 1 (Ledger screens, mock-up v76): Shows the Books check lines; since DL-343 on the Books reconciliation page beside Month-end close."
     },
     {
       "test_id": "test_the_books_need_the_ledger_right_and_are_not_cached",
@@ -69251,12 +69252,13 @@
     {
       "test_id": "TEST-FE-2122",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-343"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 round 11 Financial statements: \"#/statements?show=...\" opens that statement and reads only it; a statement chosen by hand is kept in the address; a card's address reads its statement for this month."
+      "notes": "UI v81 round 11 Financial statements: \"#/statements?show=...\" opens that statement and reads only it; a card's address reads its statement for this month; since DL-343 \"All reports\" goes back to the list of reports."
     },
     {
       "test_id": "TEST-FE-2123",
@@ -80723,6 +80725,46 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "Bank and cash shows the bank's sum as a list of values, the tick box inside its pressable label, and Open Expenses as a button."
+    },
+    {
+      "test_id": "TEST-FE-2617",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "The plain Financial statements address lists the reports in 4 groups, each a link to its own address with a short line, says where the Books reconciliation went, and reads no report."
+    },
+    {
+      "test_id": "TEST-FE-2618",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "An old #/statements?show=books-check address opens the Books reconciliation page (#/booksrec)."
+    },
+    {
+      "test_id": "TEST-FE-2619",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Books reconciliation page has one short line, no second title and one table."
+    },
+    {
+      "test_id": "TEST-FE-2620",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthEndPage.test.tsx",
+      "status": "implemented",
+      "notes": "A Books check that is not done on Month-end close opens the Books reconciliation page (#/booksrec)."
     },
     {
       "test_id": "TEST-FE-2640",

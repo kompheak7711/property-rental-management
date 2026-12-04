@@ -228,12 +228,49 @@ export const SCREENS: readonly Screen[] = [
   },
   // Ledger design (DL-341, owner 04/12/2026): the Ledger pages on made-up data for a busy, open
   // September 2027 (e2e/fixtures/ledger.har.json, made by e2e/make_ledger_fixture.py; the data
-  // has every Ledger page). Since Ledger design 2 (DL-342) all 12 Ledger pages are here.
+  // has every Ledger page). Since Ledger design 2 (DL-342) all 12 Ledger pages are here; since
+  // Ledger design 3 (DL-343) the list of reports, each report and the Books reconciliation too.
   ...(
     [
       ["ledger-expense-requests", "#/exreqs", "Open requests and advances"],
       ["ledger-journal", "#/journal", "JE270921"],
-      ["ledger-statements", "#/statements", "Margin: water (4040 less 6020)"],
+      [
+        "ledger-statements",
+        "#/statements",
+        "Everything owned and owed on one day",
+      ],
+      [
+        "ledger-profit-and-loss",
+        "#/statements?show=profit-and-loss",
+        "Margin: water (4040 less 6020)",
+      ],
+      [
+        "ledger-balance-sheet",
+        "#/statements?show=balance-sheet",
+        "Assets within 12 months",
+      ],
+      ["ledger-cash-flow", "#/statements?show=cash-flow", "Cash at start"],
+      [
+        "ledger-trial-balance",
+        "#/statements?show=trial-balance",
+        "Furniture and appliances in Units",
+      ],
+      [
+        "ledger-customer-aging",
+        "#/statements?show=customer-aging",
+        "Chhay Sophea",
+      ],
+      [
+        "ledger-bills-aging",
+        "#/statements?show=bills-aging",
+        "Mekong Water Pumps",
+      ],
+      [
+        "ledger-budget-vs-actual",
+        "#/statements?show=budget",
+        "Budget year to date",
+      ],
+      ["ledger-books-rec", "#/booksrec", "Every entry is balanced"],
       ["ledger-budget", "#/budget", "Prepared by Chan Dara"],
       ["ledger-books-check", "#/bookscheck", "Night check"],
       ["ledger-expenses", "#/expenses", "EX270118"],

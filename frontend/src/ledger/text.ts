@@ -360,6 +360,50 @@ const TEXT = {
   ],
   // Ledger design 2 (DL-342, LD-3). The Khmer needs the native check.
   hd_chart_t: ["All accounts", "គណនីទាំងអស់"],
+  // Ledger design 3 (DL-343, mock-up LD-4): the reports in 4 groups. The Khmer needs the native
+  // check.
+  rg_doing: ["How we are doing", "អាជីវកម្មដំណើរការយ៉ាងដូចម្ដេច"],
+  rg_own: ["What we own and owe", "អ្វីដែលយើងមាន និងជំពាក់"],
+  rg_cash: ["Money in and out", "ប្រាក់ចូល និងប្រាក់ចេញ"],
+  rg_acct: ["For the accountant", "សម្រាប់គណនេយ្យករ"],
+  rg_all: ["All reports", "របាយការណ៍ទាំងអស់"],
+  rg_moved: [
+    "The Books reconciliation is now beside Month-end close.",
+    "ការត្រួតពិនិត្យសៀវភៅ ឥឡូវនៅជាមួយការបិទចុងខែ។",
+  ],
+  rg_moved_go: ["Open it", "បើក"],
+  rd_profit_and_loss: [
+    "Money earned and spent, and what is left",
+    "ប្រាក់ចំណូល ប្រាក់ចំណាយ និងអ្វីដែលនៅសល់",
+  ],
+  rd_budget: [
+    "The plan next to what really happened",
+    "ផែនការ ធៀបនឹងអ្វីដែលបានកើតឡើងពិត",
+  ],
+  rd_balance_sheet: [
+    "Everything owned and owed on one day",
+    "អ្វីៗដែលមាន និងជំពាក់ នៅថ្ងៃមួយ",
+  ],
+  rd_customer_aging: [
+    "Money customers owe, by how late",
+    "ប្រាក់ដែលអតិថិជនជំពាក់ តាមចំនួនថ្ងៃយឺត",
+  ],
+  rd_bills_aging: [
+    "Bills to pay, by how late",
+    "វិក្កយបត្រត្រូវបង់ តាមចំនួនថ្ងៃយឺត",
+  ],
+  rd_cash_flow: [
+    "Where cash came from and where it went",
+    "សាច់ប្រាក់មកពីណា និងទៅណា",
+  ],
+  rd_trial_balance: [
+    "Every account, debits and credits",
+    "គណនីទាំងអស់ ឥណពន្ធ និងឥណទាន",
+  ],
+  hd_booksrec: [
+    "Each control account in the books against the app record it comes from.",
+    "គណនីត្រួតពិនិត្យនីមួយៗក្នុងសៀវភៅ ធៀបនឹងកំណត់ត្រាក្នុងកម្មវិធីដែលវាមកពី។",
+  ],
   r_unit: [
     "In US dollars. Minus amounts in brackets.",
     "គិតជាដុល្លារអាមេរិក។ ចំនួនដកនៅក្នុងវង់ក្រចក។",
