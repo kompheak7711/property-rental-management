@@ -141,6 +141,10 @@ const TEXT = {
   md_out: ["Take out of stock (broken or lost)", "ដកចេញពីស្តុក (ខូច ឬបាត់)"],
   md_way: ["Which way", "ទិសដៅ"],
   md_unit_cost: ["Cost of one", "ថ្លៃដើមមួយ"],
+  md_money_5010: [
+    "This adds to stock only. Record the money in Spending, account 5010 Products bought.",
+    "នេះបន្ថែមស្តុកតែប៉ុណ្ណោះ។ សូមកត់ត្រាប្រាក់នៅក្នុងការចំណាយ គណនី 5010 ផលិតផលដែលបានទិញ។",
+  ],
   md_supplier: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
   md_receipt: ["Receipt number", "លេខបង្កាន់ដៃ"],
   md_reason: ["Reason", "មូលហេតុ"],

@@ -4645,6 +4645,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2617 (the list in 4 groups, each a link to its address, no report read), TEST-FE-2618 (the old Books check address opens #/booksrec), TEST-FE-2619 (the Books reconciliation page: one short line, no second title, one table), TEST-FE-2620 (Month-end close opens #/booksrec). TEST-FE-1162 to 1164, 2474, 2613 open their report from its address; TEST-FE-1165 reads the Books reconciliation on its page; TEST-FE-2122 goes back to the list with "All reports"; TEST-FE-2233 has the new Month-end close tab.
 - **Khmer:** new lines for the 4 group names, the 7 short report lines, "All reports", the moved note and its link, the Books reconciliation page line and its menu name; they need the native check.
 - **Links:** DL-341 and DL-342 (pull requests 1 and 2), UI v81 round 11 (Home's cards open a report by its address).
+
+## DL-371 — Products bought are recorded on 5010 "Products bought" (finance fix 7)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 7 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD OK 14:50, users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** The Spending forms did not offer 5010 Cost of products sold, and 1300 Stock of products is refused by the database (DL-117 note of 04/11/2026: "how a stock purchase is paid is still an open owner question"). A product purchase had no right account.
+- **Rule.** Products bought (to sell, or to use in Units) are a cost on the day they are bought: account 5010. Full stock books on 1300 wait until stock grows (a later owner decision). The Expense limit applies to 5010 like any other expense.
+- **Built.**
+  - `ledger_spending_api.py` `SPEND_ACCOUNTS`: 5010 is offered in the Expense request, Expense and Supplier bill forms. In these forms it reads "Products bought" (Khmer "ផលិតផលដែលបានទិញ", needs the native check); reports keep its chart name "Cost of products sold". No database change: `gl_spend_account` already took 5010.
+  - Products › Stock movements › New purchase shows one line: "This adds to stock only. Record the money in Spending, account 5010 Products bought." (`md_money_5010`, Khmer needs the native check). The stock Purchase itself is unchanged.
+- **Tests:** `test_gl_spending_migration.py` (5010 offered with its form name; an expense on 5010 posts 5010 / 2010; 1300 still refused), TEST-FE-2690 (the New purchase line).
+- **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check

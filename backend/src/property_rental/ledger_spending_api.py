@@ -39,15 +39,20 @@ from property_rental.ledger_money_api import (
 )
 
 # Accounts a request or an expense may be for: every active expense account a person spends on
-# (not salaries, depreciation, write-offs, stock losses or cash short, which the app posts), and the
-# asset accounts for stock, prepaid costs and equipment.
+# (not salaries, depreciation, write-offs, stock losses or cash short, which the app posts), the
+# asset accounts for prepaid costs and equipment, and 5010 for products bought (DL-371, owner
+# 04/12/2026 finance fix 7: products are a cost the day they are bought; 1300 Stock stays refused).
+# In these forms 5010 reads "Products bought"; reports keep its chart name.
 SPEND_ACCOUNTS: Final = """
-    SELECT account.code, account.name_en, account.name_km, account.account_type
+    SELECT account.code,
+           CASE WHEN account.code = '5010' THEN 'Products bought' ELSE account.name_en END,
+           CASE WHEN account.code = '5010' THEN 'ផលិតផលដែលបានទិញ' ELSE account.name_km END,
+           account.account_type
     FROM app.gl_accounts AS account
     WHERE account.property_id = %(prop)s AND account.is_active AND account.is_postable
       AND ((account.account_type = 'EXPENSE'
             AND account.code NOT IN ('6030', '6040', '6140', '6160', '6170', '6180'))
-           OR account.code IN ('1200', '1510', '1520', '1530'))
+           OR account.code IN ('1200', '1510', '1520', '1530', '5010'))
     ORDER BY account.code
 """
 MONEY_ACCOUNTS: Final = """
