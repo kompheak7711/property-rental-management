@@ -29,6 +29,12 @@ import {
   type TaskPerson,
   addDays,
 } from "./aiOfficeClient";
+import {
+  AiFace,
+  AiStatus,
+  aiStatus,
+  NEAR_LIMIT_PERCENT,
+} from "../aistaff/AiFace";
 import { NewTaskForm } from "./NewTaskForm";
 import { ReportsList, reportsTotal } from "./ReportsList";
 import { type AoTextKey, aot, dayName, hasAoText } from "./text";
@@ -171,11 +177,12 @@ function StaffCards({
           >
             <h3>
               <span>
-                <Icon name="bot" small /> {label}
+                <AiFace staff={card.staff} /> {label}
               </span>
-              {!card.enabled && (
-                <Chip tone="neutral">{aot(language, "st_off")}</Chip>
-              )}
+              <AiStatus
+                code={aiStatus(card.enabled, card.month_used_percent)}
+                language={language}
+              />
             </h3>
             <p className="ao-work">{staffWork(language, card)}</p>
             {card.month_cost !== null && card.monthly_limit !== null && (
@@ -189,7 +196,7 @@ function StaffCards({
                   aria-valuemax={100}
                   aria-valuemin={0}
                   aria-valuenow={percent}
-                  className={`ui-progress${percent >= 80 ? " ao-high" : ""}`}
+                  className={`ui-progress${percent >= NEAR_LIMIT_PERCENT ? " ao-high" : ""}`}
                   role="progressbar"
                 >
                   <span style={{ width: `${String(percent)}%` }} />

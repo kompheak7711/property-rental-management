@@ -4676,6 +4676,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
+## DL-366 — AI staff design, pull request 1: every AI has its own face and one status word, and the AI pages join the screen check
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": 7 ideas OK 16:34, PRD OK 16:52 "all as recommended", mock-up OK 17:08, tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
+- **Before.** The four AI staff cards of the AI office showed the same robot icon, and only an Off chip when the Owner had turned an AI off; nothing said that an AI was near its monthly limit except an amber bar. None of the four AI history pages, the AI settings or the AI office in Khmer were in the screen check.
+- **Rule (mock-up, AI team board).**
+  - Each AI has its own face: a rounded square with two eyes and a smile, in its own colour (AI Manager green #4d6153, Tenant helper blue #36607e, Front desk AI brown #9a7450, Accountant AI plum #6a5478; lighter in dark mode). The face sits beside the AI's name, so screen readers skip it.
+  - Each AI has one status: Off when the Owner turned it off; else Limit reached from 100% of this month's limit, Near limit from 80%, and Working below 80% or when the reader may not see the cost. The status is a chip with a dot and one word (green, amber, red, grey).
+- **Built.**
+  - `frontend/src/aistaff/AiFace.tsx` and `aiStaff.css`: `AiFace`, `aiStatus` and `AiStatus`, shared by the AI staff screens of the next pull requests.
+  - `aioffice/AiOfficePage.tsx`: the four AI cards show the face and the status chip; the amber bar uses the same 80%.
+  - `e2e/make_ai_fixture.mjs` writes `e2e/fixtures/aistaff.har.json` from the AI office answers: made-up answers of 29 Nov 2026 for the four AI settings, the four AI histories, the Reports group and the Front desk office days and photos; the Owner may also manage the Tenant helper and the Front desk AI.
+- **Screen check.** AI Manager history, Tenant helper history, Front desk AI history, Accountant AI history, Administration > Settings > AI staff and the AI office in Khmer join the list and pass at all 8 sizes.
+- **Tests:** TEST-FE-2674 (the status rule and its words), TEST-FE-2675 (four face colours, dark mode, hidden from screen readers), TEST-FE-2676 (the AI office cards show face and status), TEST-FE-2677 (the six AI screens in the screen check and the answers they read). Trace entries in `ops/traceability.json`.
+- **Khmer:** "ដល់កម្រិតហើយ" (Limit reached) is new; "កំពុងធ្វើការ" (Working) and "ជិតដល់កម្រិត" (Near limit) are the mock-up's. They need the native check.
+- **Links:** DL-291 (AI office), DL-365 (AI history tables), DL-309 (one filled button), UI-007.
+- **Decision date:** 2026-12-04.
+
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": Idea OK, PRD and users OK with "the 7 layout fixes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"; the two extra fixes the screen check found are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
