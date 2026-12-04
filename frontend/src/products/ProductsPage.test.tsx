@@ -601,6 +601,16 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     });
   });
 
+  it("TEST-FE-2690 (DL-371, finance fix 7) a New purchase says it adds to stock only and the money is recorded in Spending on 5010 Products bought", async () => {
+    show("stock", apiOf({}), STAFF);
+    const card = await screen.findByRole("region", { name: "Stock movements" });
+    fireEvent.click(within(card).getByRole("button", { name: "New purchase" }));
+    const dialog = screen.getByRole("dialog", { name: "New purchase" });
+    expect(dialog.textContent).toContain(
+      "This adds to stock only. Record the money in Spending, account 5010 Products bought.",
+    );
+  });
+
   it("TEST-FE-1146 Locations: the warehouse shows every place with what it holds, a Unit for rent only when it holds items, and Add place gives the next number", async () => {
     const api = apiOf();
     show("locations", api, MANAGER);

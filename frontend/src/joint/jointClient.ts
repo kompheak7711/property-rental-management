@@ -40,6 +40,8 @@ export interface JointLine {
   problem_report: { report_id: string; report_number: string } | null;
   finding_id: string | null;
   photos: JointFileRef[];
+  /** DL-340: the photos of the same line at move-in, for a side-by-side look at move-out. */
+  move_in_photos: JointFileRef[];
 }
 
 export interface JointMeter {
@@ -342,6 +344,7 @@ function lineOf(value: unknown): JointLine {
           },
     finding_id: maybeText(row.finding_id),
     photos: list(row.photos ?? []).map(fileOf),
+    move_in_photos: list(row.move_in_photos ?? []).map(fileOf),
   };
 }
 

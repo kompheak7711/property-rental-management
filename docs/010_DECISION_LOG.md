@@ -4589,6 +4589,24 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-263 (AI Manager history), DL-274 (Tenant helper history), DL-281 (Accountant AI history), UI-007.
 - **Decision date:** 2026-12-04.
 
+## DL-340 — The Inspections page opens on the work to do, and the Joint Inspection form goes room by room
+
+- **Type:** `OWNER DECISION` (the choice of design) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape). A screen change with one read-only database function change: no data, money rule or right changes.
+- **Source.** Thread "Improve the Property screens", 4 Dec 2026. The owner asked for a review of the Inspections page (15 fixes, review page of 4 Dec), then wrote that the page "look unprofessional" and asked for research on top maintenance apps and "what is first thing that maintenance will do when open the app". The research (HappyCo, MaintainX, UpKeep, SnapInspect, RentCheck) found that each opens on today's work: due today, late, in progress. The owner chose "Full redesign (A + B)" on the decision card at 14:18 UTC.
+- **The page (Property › Inspections).** Three tabs: **To do** (first), **Done** and **Unit checks**. The head says "1 late · 2 today · 1 this week · 1 in progress" and has **Start inspection** for a role with `joint_inspections.record`.
+  - **To do.** "Continue": the Draft Joint Inspections, each with a progress bar ("8 of 13 lines marked") and Continue. "Due": each Lease that starts or ends from 7 days ago to 7 days ahead and has no live (Draft or Done) Joint Inspection of that kind, with Late, Today or the day, and Start. A move-in is due for a signed Lease that is not a renewal; a move-out is due on the end date, or the termination date of a terminated Lease, unless a renewal follows it. "Done recently" shows the last 3 finished ones.
+  - **Done.** The finished Joint Inspections, newest first, with a Move-in / Move-out filter and "Problems: 3 (1 new)". The older move-out inspections made before Joint Inspections come last, as "Older move-out inspections (before Joint Inspections)".
+  - **Unit checks.** The Unit checks from the Staff bot, as before, in the same rows.
+  - **Start inspection.** Find the Unit, tenant or Lease number; the app shows the Lease and Move-in or Move-out (or "Go on with" its Draft). The server checks every rule again (a signed Lease, one live Draft of each kind).
+  - The page reads both lists at once and shows one message when it cannot, with Try again, or the right it needs.
+- **The 7-day window** is Claude's choice, said to the owner with the research: it only changes what the list shows, not a rule.
+- **The form.** The title is "U305 · Move-out", with the number, tenant, Lease and date under it, and a progress bar. Step 1 shows one room at a time; the room buttons say "2 left" or have a tick; a line not marked yet has a dashed box and "Not marked yet". At move-out each line shows the photos taken of it at move-in. A bar fixed at the bottom holds Back and the next room, then "Next: Keys and meters", "Next: Sign" and Finish. The review's fixes: times in Phnom Penh time; "Meter reading (kWh)" or "(m³)" (Khmer អំណាន) instead of "Meter number (KWH)"; removing a photo is a red button that asks once more; the signature pads take the full width with a hint above them; the Done view's summary is one card with Replace; the step 2 cards have the same heading size; links and buttons are at least 44 px.
+- **Database:** migration `20271010_490`, forward-only, read only. `app.property_inspections_read` adds `leases` (each Lease signed, or ended in the last 30 days, with its live move-in and move-out Joint Inspection); `app.joint_inspection_json` adds `move_in_photos` to each move-out line (the photos of the same line at the move-in it compares with). No route or right changes.
+- **Open.** A native Khmer check of the new words.
+- **Tests:** backend `test_inspections_due_migration.py`; frontend TEST-FE-2600 to TEST-FE-2609.
+- **Links:** DL-201, DL-243, DL-244, DL-277, DL-309, DL-312, DL-313.
+- **Decision date:** 2026-12-04.
+
 ## DL-341 — Ledger design, pull request 1: every Ledger page has the same page head, and the screen check has Ledger data
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas OK 14:10, PRD and its 4 answers OK 14:16, users and flows OK 14:31, mock-up OK 14:40, tech plan OK 14:51). Screens only: no route, answer, database, money rule or permission change.
@@ -4645,6 +4663,34 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2617 (the list in 4 groups, each a link to its address, no report read), TEST-FE-2618 (the old Books check address opens #/booksrec), TEST-FE-2619 (the Books reconciliation page: one short line, no second title, one table), TEST-FE-2620 (Month-end close opens #/booksrec). TEST-FE-1162 to 1164, 2474, 2613 open their report from its address; TEST-FE-1165 reads the Books reconciliation on its page; TEST-FE-2122 goes back to the list with "All reports"; TEST-FE-2233 has the new Month-end close tab.
 - **Khmer:** new lines for the 4 group names, the 7 short report lines, "All reports", the moved note and its link, the Books reconciliation page line and its menu name; they need the native check.
 - **Links:** DL-341 and DL-342 (pull requests 1 and 2), UI v81 round 11 (Home's cards open a report by its address).
+
+## DL-371 — Products bought are recorded on 5010 "Products bought" (finance fix 7)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 7 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD OK 14:50, users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** The Spending forms did not offer 5010 Cost of products sold, and 1300 Stock of products is refused by the database (DL-117 note of 04/11/2026: "how a stock purchase is paid is still an open owner question"). A product purchase had no right account.
+- **Rule.** Products bought (to sell, or to use in Units) are a cost on the day they are bought: account 5010. Full stock books on 1300 wait until stock grows (a later owner decision). The Expense limit applies to 5010 like any other expense.
+- **Built.**
+  - `ledger_spending_api.py` `SPEND_ACCOUNTS`: 5010 is offered in the Expense request, Expense and Supplier bill forms. In these forms it reads "Products bought" (Khmer "ផលិតផលដែលបានទិញ", needs the native check); reports keep its chart name "Cost of products sold". No database change: `gl_spend_account` already took 5010.
+  - Products › Stock movements › New purchase shows one line: "This adds to stock only. Record the money in Spending, account 5010 Products bought." (`md_money_5010`, Khmer needs the native check). The stock Purchase itself is unchanged.
+- **Tests:** `test_gl_spending_migration.py` (5010 offered with its form name; an expense on 5010 posts 5010 / 2010; 1300 still refused), TEST-FE-2690 (the New purchase line).
+- **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
+## DL-366 — AI staff design, pull request 1: every AI has its own face and one status word, and the AI pages join the screen check
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": 7 ideas OK 16:34, PRD OK 16:52 "all as recommended", mock-up OK 17:08, tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
+- **Before.** The four AI staff cards of the AI office showed the same robot icon, and only an Off chip when the Owner had turned an AI off; nothing said that an AI was near its monthly limit except an amber bar. None of the four AI history pages, the AI settings or the AI office in Khmer were in the screen check.
+- **Rule (mock-up, AI team board).**
+  - Each AI has its own face: a rounded square with two eyes and a smile, in its own colour (AI Manager green #4d6153, Tenant helper blue #36607e, Front desk AI brown #9a7450, Accountant AI plum #6a5478; lighter in dark mode). The face sits beside the AI's name, so screen readers skip it.
+  - Each AI has one status: Off when the Owner turned it off; else Limit reached from 100% of this month's limit, Near limit from 80%, and Working below 80% or when the reader may not see the cost. The status is a chip with a dot and one word (green, amber, red, grey).
+- **Built.**
+  - `frontend/src/aistaff/AiFace.tsx` and `aiStaff.css`: `AiFace`, `aiStatus` and `AiStatus`, shared by the AI staff screens of the next pull requests.
+  - `aioffice/AiOfficePage.tsx`: the four AI cards show the face and the status chip; the amber bar uses the same 80%.
+  - `e2e/make_ai_fixture.mjs` writes `e2e/fixtures/aistaff.har.json` from the AI office answers: made-up answers of 29 Nov 2026 for the four AI settings, the four AI histories, the Reports group and the Front desk office days and photos; the Owner may also manage the Tenant helper and the Front desk AI.
+- **Screen check.** AI Manager history, Tenant helper history, Front desk AI history, Accountant AI history, Administration > Settings > AI staff and the AI office in Khmer join the list and pass at all 8 sizes.
+- **Tests:** TEST-FE-2674 (the status rule and its words), TEST-FE-2675 (four face colours, dark mode, hidden from screen readers), TEST-FE-2676 (the AI office cards show face and status), TEST-FE-2677 (the six AI screens in the screen check and the answers they read). Trace entries in `ops/traceability.json`.
+- **Khmer:** "ដល់កម្រិតហើយ" (Limit reached) is new; "កំពុងធ្វើការ" (Working) and "ជិតដល់កម្រិត" (Near limit) are the mock-up's. They need the native check.
+- **Links:** DL-291 (AI office), DL-365 (AI history tables), DL-309 (one filled button), UI-007.
 - **Decision date:** 2026-12-04.
 
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check

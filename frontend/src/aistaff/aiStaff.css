@@ -1,0 +1,58 @@
+/* AI staff design PR 1 (DL-366): the face of each AI and its status chip. The four face colours
+   are the mock-up's (04/12/2026): AI Manager the app's green, Tenant helper blue, Front desk AI
+   the accent brown, Accountant AI plum. In dark mode each face is lighter and its eyes dark. */
+
+:root {
+  --ai-manager: #4d6153;
+  --ai-helper: #36607e;
+  --ai-desk: #9a7450;
+  --ai-accountant: #6a5478;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ai-manager: #99bba3;
+    --ai-helper: #88bfe6;
+    --ai-desk: #d0b08a;
+    --ai-accountant: #c4abd4;
+  }
+}
+
+.ais-face {
+  flex: 0 0 auto;
+  color: var(--ai-manager);
+}
+
+.ais-face[data-staff="TENANT_HELPER"] {
+  color: var(--ai-helper);
+}
+
+.ais-face[data-staff="FRONT_DESK_AI"] {
+  color: var(--ai-desk);
+}
+
+.ais-face[data-staff="ACCOUNTANT_AI"] {
+  color: var(--ai-accountant);
+}
+
+.ais-face rect {
+  fill: currentcolor;
+}
+
+.ais-face .ais-eye {
+  fill: var(--surface);
+}
+
+.ais-face .ais-smile {
+  fill: none;
+  stroke: var(--surface);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.ais-status .ais-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+  background: currentcolor;
+}
