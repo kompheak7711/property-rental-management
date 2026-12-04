@@ -1,5 +1,6 @@
 // DL-243: the Joint Inspection screens. TEST-FE-2290 to TEST-FE-2299.
 // DL-244: the printed copy and the Unit page card. TEST-FE-2305 and TEST-FE-2306.
+// DL-340: the form room by room, move-in photos and the review fixes. TEST-FE-2606 to 2609.
 import {
   cleanup,
   fireEvent,
@@ -68,6 +69,7 @@ function line(extra: Partial<JointLine>): JointLine {
     problem_report: null,
     finding_id: null,
     photos: [],
+    move_in_photos: [],
     ...extra,
   };
 }
@@ -265,7 +267,12 @@ function fakeApi(start: JointInspection, rows: JointRow[] = []) {
 // The Property's older move-out inspections and Unit checks: none here.
 const NO_OTHER_INSPECTIONS = {
   inspections: () =>
-    Promise.resolve({ as_of: "2026-11-16", move_outs: [], unit_checks: [] }),
+    Promise.resolve({
+      as_of: "2026-11-16",
+      move_outs: [],
+      unit_checks: [],
+      leases: [],
+    }),
 } as unknown as ProblemsApi;
 
 function openForm(api: JointApi, capabilities: ReadonlySet<string> = ALL) {
@@ -282,7 +289,7 @@ function openForm(api: JointApi, capabilities: ReadonlySet<string> = ALL) {
 }
 
 describe("Joint Inspection (DL-243)", () => {
-  it("TEST-FE-2290 lists Joint Inspections with their kind, problems and status, filters them and opens one", async () => {
+  it("TEST-FE-2290 (DL-340) lists Drafts to continue first and finished Joint Inspections on Done, with their kind, problems and status, filters them and opens one", async () => {
     const { api } = fakeApi(inspection(), [
       row({}),
       row({
@@ -311,27 +318,34 @@ describe("Joint Inspection (DL-243)", () => {
         propertyId={PROPERTY}
       />,
     );
-    const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(4);
-    expect(within(table).getByText("1 of 3 marked")).toBeInTheDocument();
-    expect(within(table).getByText("1 new")).toBeInTheDocument();
-    expect(within(table).getByText("Replaces JI260002")).toBeInTheDocument();
+    const going = await screen.findByRole("region", { name: "Continue 1" });
+    expect(
+      within(going).getByRole("progressbar", { name: "1 of 3 lines marked" }),
+    ).toBeInTheDocument();
+    expect(
+      within(going).getByRole("link", { name: "Continue JI260002" }),
+    ).toHaveAttribute("href", "#/inspections/ji%3Aji-2");
     expect(api.list).toHaveBeenCalledWith(PROPERTY);
-    fireEvent.change(screen.getByLabelText("Kind"), {
-      target: { value: "MOVE_OUT" },
-    });
-    fireEvent.change(screen.getByLabelText("Status"), {
-      target: { value: "DONE" },
-    });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "JI260003" })).toHaveAttribute(
+    fireEvent.click(screen.getByRole("tab", { name: /Done/ }));
+    const done = screen.getByRole("region", { name: "Joint Inspections 2" });
+    expect(
+      within(done).getByText(/Problems: 2 \(1 new\) · Replaces JI260002/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(done).getByRole("button", { name: "Move-in" }));
+    expect(
+      within(
+        screen.getByRole("region", { name: "Joint Inspections 1" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Move-out" }));
+    expect(screen.getByRole("link", { name: "Open JI260003" })).toHaveAttribute(
       "href",
       "#/inspections/ji%3Aji-3",
     );
-    // The older move-out inspections and Unit checks are listed below.
+    // There are no older move-out inspections, so that list is not shown.
     expect(
-      await screen.findByRole("heading", { name: /Move-out inspections/ }),
-    ).toBeInTheDocument();
+      screen.queryByRole("heading", { name: /Older move-out/ }),
+    ).toBeNull();
   });
 
   it("TEST-FE-2291 marks a line with one tap and marks a whole room Good with All good", async () => {
@@ -468,7 +482,9 @@ describe("Joint Inspection (DL-243)", () => {
     );
     openForm(api);
     fireEvent.click(
-      await screen.findByRole("button", { name: /Keys and meters/ }),
+      within(
+        await screen.findByRole("navigation", { name: "Steps" }),
+      ).getByRole("button", { name: /Keys and meters/ }),
     );
     expect(screen.getByText("Given at move-in: 2")).toBeInTheDocument();
     expect(screen.getByText("At move-in: 1000.5")).toBeInTheDocument();
@@ -481,7 +497,7 @@ describe("Joint Inspection (DL-243)", () => {
     expect(
       await screen.findByText("Fewer keys than were given at move-in."),
     ).toBeInTheDocument();
-    const reading = screen.getByLabelText("Meter number (KWH)");
+    const reading = screen.getByLabelText("Meter reading (kWh)");
     fireEvent.change(reading, { target: { value: "12,5" } });
     expect(
       screen.getByText("Write the number on the meter, for example 1250.5"),
@@ -772,5 +788,147 @@ describe("Joint Inspection (DL-243)", () => {
     const numbers = screen.getAllByRole("link").map((one) => one.textContent);
     expect(numbers).toEqual(["JI260003", "JI260001"]);
     expect(list).toHaveBeenCalledWith(PROPERTY);
+  });
+
+  it("TEST-FE-2606 (DL-340) the form shows one room at a time with how many lines are left, a progress bar, and Next in the bottom bar", async () => {
+    const { api } = fakeApi(inspection());
+    openForm(api);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "U101 · Move-in" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "0 of 3 lines marked" }),
+    ).toBeInTheDocument();
+    const rooms = screen.getByRole("navigation", { name: "Rooms" });
+    expect(
+      within(rooms).getByRole("button", { name: "Bedroom 2 left" }),
+    ).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByRole("region", { name: "Built-in" })).toBeNull();
+    // A line not marked yet says so.
+    expect(screen.getAllByText("Not marked yet")).toHaveLength(2);
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Bedroom" })).getByRole(
+        "button",
+        { name: "All good" },
+      ),
+    );
+    // The room is finished but stays on screen until the next room is chosen.
+    expect(
+      await within(rooms).findByRole("button", { name: "Bedroom" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bedroom" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "2 of 3 lines marked" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Built-in" }));
+    expect(
+      screen.getByRole("region", { name: "Built-in" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Next: Keys and meters" }),
+    );
+    expect(screen.getByLabelText("Door keys")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next: Sign" }));
+    expect(screen.getByRole("button", { name: "Finish" })).toBeDisabled();
+  });
+
+  it("TEST-FE-2607 (DL-340) a move-out line shows the photos taken of it at move-in", async () => {
+    const { api } = fakeApi(
+      inspection({
+        kind: "MOVE_OUT",
+        move_in_id: "ji-0",
+        lines: [
+          line({
+            move_in_result: "GOOD",
+            move_in_photos: [{ file_id: "f-in", media_type: "image/jpeg" }],
+          }),
+        ],
+      }),
+    );
+    openForm(api);
+    expect(await screen.findByText("Photos at move-in")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Move-in photo 1" }),
+    ).toHaveAttribute("src", "/files/f-in");
+    // A move-in photo cannot be removed from the move-out form.
+    expect(screen.queryByRole("button", { name: /Remove photo/ })).toBeNull();
+    expect(
+      screen.getByText(
+        /Lines with Tenant caused ticked become damage findings/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2608 (DL-340) removing a photo is red and asks once more", async () => {
+    const { api } = fakeApi(
+      inspection({
+        lines: [
+          line({
+            result: "BROKEN",
+            note: "Crack",
+            photos: [{ file_id: "f-1", media_type: "image/jpeg" }],
+          }),
+        ],
+      }),
+    );
+    openForm(api);
+    const remove = await screen.findByRole("button", {
+      name: "Remove photo 1",
+    });
+    expect(remove).toHaveClass("ji-photo-x");
+    fireEvent.click(remove);
+    expect(screen.getByText("Remove this photo?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(api.removeFile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo 1" }));
+    const yes = screen.getByRole("button", { name: "Remove" });
+    expect(yes).toHaveClass("danger");
+    fireEvent.click(yes);
+    await waitFor(() => {
+      expect(api.removeFile).toHaveBeenCalledWith(PROPERTY, "f-1");
+    });
+  });
+
+  it("TEST-FE-2609 (DL-340) times are Phnom Penh times, the finished summary is one card with Replace, and the meter box says Meter reading", async () => {
+    const done = inspection({
+      status: "DONE",
+      done_at: "2026-11-16T04:00:00Z",
+      done_by: "Chan Staff",
+      lines: [line({ result: "GOOD" })],
+      signatures: {
+        tenant: { file_id: "f-t", signed_at: "2026-11-16T03:50:00Z" },
+        staff: {
+          file_id: "f-s",
+          signed_at: "2026-11-16T03:55:00Z",
+          name: "Chan Staff",
+        },
+      },
+    });
+    openForm(fakeApi(done).api);
+    const card = await screen.findByRole("region", { name: "Finished" });
+    expect(
+      within(card).getByText("Done 16/11/2026 11:00 by Chan Staff"),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole("button", { name: "Replace" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Signed 16/11/2026 10:50")).toBeInTheDocument();
+    cleanup();
+    window.location.hash = "#/inspections/ji%3Aji-1";
+    render(
+      <InspectionsPage
+        api={NO_OTHER_INSPECTIONS}
+        capabilities={ALL}
+        jointApi={fakeApi(inspection()).api}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("navigation", { name: "ជំហាន" }),
+      ).getByRole("button", { name: /កូនសោ និងនាឡិកា/ }),
+    );
+    expect(screen.getByLabelText("អំណាន (kWh)")).toBeInTheDocument();
   });
 });

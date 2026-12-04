@@ -2,18 +2,30 @@
 // three steps (rooms and items; keys and meters; sign). A Done or Replaced one is read only,
 // with its Problem reports, photos and both signatures; a Manager can replace a Done one.
 // Every change saves at once; the server checks every right and rule again.
+// DL-340 (owner 04/12/2026, "Full redesign"): the form shows one room at a time with room
+// buttons that count the lines left, a progress bar, the move-in photos beside each move-out
+// line and a bar fixed at the bottom with Back and Next; plus the review's fixes (Phnom Penh
+// times, "Meter reading", lines not marked stand out, a safe red photo remove).
 
 import "./joint.css";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { BackLink } from "../shell/backNav";
+import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { PageHeader } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
+import { measurementUnitLabel } from "../utilities/measurementUnits";
 import {
   type FileRole,
   type JointApi,
@@ -26,6 +38,7 @@ import {
   type JointMeter,
   type JointResult,
 } from "./jointClient";
+import { Progress } from "./Progress";
 import { SignaturePad } from "./SignaturePad";
 import { dayText, jt } from "./text";
 
@@ -47,6 +60,15 @@ export const STATUS_TONE: Record<JointInspection["status"], Tone> = {
   DONE: "ok",
   REPLACED: "neutral",
 };
+
+/** "U305 · Move-out", how a Joint Inspection is named on screen. */
+export function kindTitle(
+  language: Language,
+  unit: string,
+  kind: JointInspection["kind"],
+): string {
+  return jt(language, "form_title", unit, jt(language, kind));
+}
 
 /** A move-out line worse than at move-in (or with no move-in record) is new. */
 export function isNew(line: JointLine): boolean {
@@ -77,6 +99,14 @@ function groups(lines: readonly JointLine[]): JointLine[][] {
     else found.push([line]);
   }
   return found;
+}
+
+/** The first room with a line not marked yet, or the first room. */
+function firstOpenRoom(lines: readonly JointLine[]): number {
+  const found = groups(lines).findIndex((room) =>
+    room.some((line) => line.result === null),
+  );
+  return Math.max(found, 0);
 }
 
 export function readyToSign(inspection: JointInspection): boolean {
@@ -127,6 +157,9 @@ export function JointInspectionForm({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  // The room on screen in step 1; null until the form is read, then the first room with lines
+  // left.
+  const [room, setRoom] = useState<number | null>(null);
   const [finished, setFinished] = useState<JointFinished | null>(null);
   const current = useRef<JointInspection | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -151,6 +184,13 @@ export function JointInspectionForm({
   useEffect(() => {
     load();
   }, [load]);
+
+  // The form opens on the first room with lines left, and then stays on the room the staff
+  // member chose (it does not jump away when the room is finished).
+  useEffect(() => {
+    if (room === null && inspection !== null)
+      setRoom(firstOpenRoom(inspection.lines));
+  }, [inspection, room]);
 
   /** One change at a time, each at the version the one before left. */
   const run = (
@@ -233,17 +273,15 @@ export function JointInspectionForm({
           {jt(language, inspection.status)}
         </Chip>
       }
-      numeric
       summary={[
-        `${jt(language, inspection.kind)} ${jt(language, "ji")}`,
-        inspection.unit_number,
-        inspection.lease_number,
+        inspection.inspection_number,
         inspection.tenant_name,
+        inspection.lease_number,
         dayText(inspection.inspection_date),
       ]
         .filter(Boolean)
         .join(" · ")}
-      title={inspection.inspection_number}
+      title={kindTitle(language, inspection.unit_number, inspection.kind)}
       actions={
         inspection.status !== "DRAFT" && (
           <a
@@ -310,8 +348,113 @@ export function JointInspectionForm({
 
   const canRecord = may("joint_inspections.record");
   const stepNames = ["step1", "step2", "step3"] as const;
+  const rooms = groups(inspection.lines);
+  const leftIn = (lines: readonly JointLine[]) =>
+    lines.filter((line) => line.result === null).length;
+  const shownRoom = Math.min(
+    room ?? firstOpenRoom(inspection.lines),
+    Math.max(rooms.length - 1, 0),
+  );
+  const marked = inspection.lines.filter((line) => line.result !== null).length;
+  const roomName = (index: number) => {
+    const first = rooms[index]?.[0];
+    return first === undefined ? "" : groupName(language, first);
+  };
+  const goStep = (next: 1 | 2 | 3) => {
+    setStep(next);
+    window.scrollTo(0, 0);
+  };
+  const goRoom = (next: number) => {
+    setRoom(next);
+    window.scrollTo(0, 0);
+  };
+  const ready = readyToSign(inspection);
+  const { tenant, staff } = inspection.signatures;
+  const finish = () =>
+    run(async (now) => {
+      const done = await api.finish(propertyId, now);
+      setFinished(done.finished);
+      setNotice(null);
+      return done.inspection;
+    });
+
+  let backButton: ReactNode = null;
+  let nextButton: ReactNode = null;
+  if (step === 1 && shownRoom > 0)
+    backButton = (
+      <button
+        className="ui-btn"
+        onClick={() => {
+          goRoom(shownRoom - 1);
+        }}
+        type="button"
+      >
+        <Icon name="back" small />
+        {roomName(shownRoom - 1)}
+      </button>
+    );
+  if (step > 1)
+    backButton = (
+      <button
+        className="ui-btn"
+        onClick={() => {
+          goStep((step - 1) as 1 | 2);
+        }}
+        type="button"
+      >
+        <Icon name="back" small />
+        {jt(language, "prev")}
+      </button>
+    );
+  if (step === 1 && shownRoom < rooms.length - 1)
+    nextButton = (
+      <button
+        className="ui-btn primary"
+        onClick={() => {
+          goRoom(shownRoom + 1);
+        }}
+        type="button"
+      >
+        {roomName(shownRoom + 1)}
+        <Icon name="forward" small />
+      </button>
+    );
+  else if (step < 3)
+    nextButton = (
+      <button
+        className="ui-btn primary"
+        onClick={() => {
+          goStep((step + 1) as 2 | 3);
+        }}
+        type="button"
+      >
+        {jt(
+          language,
+          "next_step",
+          jt(language, step === 1 ? "step2" : "step3"),
+        )}
+        <Icon name="forward" small />
+      </button>
+    );
+  else
+    nextButton = (
+      <button
+        className="ui-btn primary"
+        disabled={
+          busy || !canRecord || !ready || tenant === null || staff === null
+        }
+        onClick={() => {
+          void finish();
+        }}
+        type="button"
+      >
+        <Icon name="check" />
+        {jt(language, "finish")}
+      </button>
+    );
+
   return (
-    <>
+    <div className="ji-form">
       {head}
       {inspection.replaces !== null && (
         <p className="ui-small ui-muted">
@@ -320,13 +463,18 @@ export function JointInspectionForm({
             ` · ${inspection.replace_reason}`}
         </p>
       )}
+      <Progress
+        language={language}
+        lines={inspection.lines.length}
+        marked={marked}
+      />
       <nav aria-label={jt(language, "steps")} className="ji-steps">
         {stepNames.map((name, index) => (
           <button
             aria-current={step === index + 1 ? "step" : undefined}
             key={name}
             onClick={() => {
-              setStep((index + 1) as 1 | 2 | 3);
+              goStep((index + 1) as 1 | 2 | 3);
             }}
             type="button"
           >
@@ -343,16 +491,48 @@ export function JointInspectionForm({
         <p className="ui-small ui-muted">{jt(language, "not_allowed")}</p>
       )}
       {step === 1 && (
-        <LinesStep
-          api={api}
-          busy={busy || !canRecord}
-          inspection={inspection}
-          language={language}
-          onAddPhoto={(file, lineId) => addFile("PHOTO", file, lineId)}
-          onRemovePhoto={removeFile}
-          onSave={save}
-          propertyId={propertyId}
-        />
+        <>
+          <nav aria-label={jt(language, "rooms")} className="ji-rooms">
+            {rooms.map((lines, index) => {
+              const left = leftIn(lines);
+              return (
+                <button
+                  aria-current={index === shownRoom ? "true" : undefined}
+                  aria-label={
+                    left > 0
+                      ? `${roomName(index)} ${jt(language, "left_n", left)}`
+                      : roomName(index)
+                  }
+                  className={left === 0 ? "done" : undefined}
+                  key={`${lines[0]?.group_en ?? ""}:${String(index)}`}
+                  onClick={() => {
+                    goRoom(index);
+                  }}
+                  type="button"
+                >
+                  {left === 0 && <Icon name="check" small />}
+                  {roomName(index)}
+                  {left > 0 && (
+                    <span className="ji-left ui-num">
+                      {jt(language, "left_n", left)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+          <LinesStep
+            api={api}
+            busy={busy || !canRecord}
+            inspection={inspection}
+            language={language}
+            lines={rooms[shownRoom] ?? []}
+            onAddPhoto={(file, lineId) => addFile("PHOTO", file, lineId)}
+            onRemovePhoto={removeFile}
+            onSave={save}
+            propertyId={propertyId}
+          />
+        </>
       )}
       {step === 2 && (
         <KeysStep
@@ -371,43 +551,17 @@ export function JointInspectionForm({
           busy={busy || !canRecord}
           inspection={inspection}
           language={language}
-          onFinish={() =>
-            run(async (now) => {
-              const done = await api.finish(propertyId, now);
-              setFinished(done.finished);
-              setNotice(null);
-              return done.inspection;
-            })
-          }
           onSign={(role, picture) => addFile(role, picture)}
           propertyId={propertyId}
         />
       )}
-      <div className="ui-actions ji-nav">
-        {step > 1 && (
-          <button
-            className="ui-btn"
-            onClick={() => {
-              setStep((step - 1) as 1 | 2);
-            }}
-            type="button"
-          >
-            {jt(language, "prev")}
-          </button>
-        )}
-        {step < 3 && (
-          <button
-            className="ui-btn primary"
-            onClick={() => {
-              setStep((step + 1) as 2 | 3);
-            }}
-            type="button"
-          >
-            {jt(language, "next")}
-          </button>
-        )}
+      <div className="ji-bar">
+        <div className="ji-bar-in">
+          {backButton ?? <span />}
+          {nextButton}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -421,6 +575,7 @@ function Photos({
   onAdd,
   onRemove,
   label,
+  altKey = "photo_n",
 }: {
   api: JointApi;
   propertyId: string;
@@ -431,7 +586,12 @@ function Photos({
   onAdd?: (file: File) => void;
   onRemove?: (fileId: string) => void;
   label: string;
+  /** How each picture is named for a screen reader. */
+  altKey?: "photo_n" | "move_in_photo_n";
 }) {
+  // Review fix 7: removing a photo is red and asks once more, so a slip of the finger on the
+  // tablet does not lose it.
+  const [asking, setAsking] = useState<string | null>(null);
   return (
     <div className="ji-photos">
       {photos.map((photo, index) => (
@@ -442,22 +602,47 @@ function Photos({
             target="_blank"
           >
             <img
-              alt={jt(language, "photo_n", index + 1)}
+              alt={jt(language, altKey, index + 1)}
               src={api.fileUrl(propertyId, photo.file_id)}
             />
           </a>
-          {onRemove !== undefined && (
+          {onRemove !== undefined && asking !== photo.file_id && (
             <button
               aria-label={`${jt(language, "photo_remove")} ${String(index + 1)}`}
-              className="ui-btn link"
+              className="ji-photo-x"
               disabled={busy}
               onClick={() => {
-                onRemove(photo.file_id);
+                setAsking(photo.file_id);
               }}
               type="button"
             >
               <Icon name="x" small />
             </button>
+          )}
+          {onRemove !== undefined && asking === photo.file_id && (
+            <figcaption className="ji-photo-ask">
+              <span className="ui-small">{jt(language, "photo_remove_q")}</span>
+              <button
+                className="ui-btn danger"
+                disabled={busy}
+                onClick={() => {
+                  setAsking(null);
+                  onRemove(photo.file_id);
+                }}
+                type="button"
+              >
+                {jt(language, "photo_remove_yes")}
+              </button>
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setAsking(null);
+                }}
+                type="button"
+              >
+                {jt(language, "photo_keep")}
+              </button>
+            </figcaption>
           )}
         </figure>
       ))}
@@ -541,6 +726,7 @@ function LinesStep({
   propertyId,
   language,
   inspection,
+  lines,
   busy,
   onSave,
   onAddPhoto,
@@ -550,12 +736,18 @@ function LinesStep({
   propertyId: string;
   language: Language;
   inspection: JointInspection;
+  /** The lines of the room on screen. */
+  lines: readonly JointLine[];
   busy: boolean;
   onSave: (changes: JointChanges) => Promise<void>;
   onAddPhoto: (file: File, lineId: string) => Promise<void>;
   onRemovePhoto: (fileId: string) => Promise<void>;
 }) {
   const moveOut = inspection.kind === "MOVE_OUT";
+  const first = lines[0];
+  if (first === undefined) return null;
+  const name = groupName(language, first);
+  const open = lines.filter((line) => line.result === null);
   return (
     <>
       {moveOut && inspection.move_in_id === null && (
@@ -564,59 +756,47 @@ function LinesStep({
           <span>{jt(language, "out_no_move_in")}</span>
         </p>
       )}
-      {moveOut && (
-        <p className="ui-small ui-muted">{jt(language, "tenant_caused_h")}</p>
-      )}
-      {groups(inspection.lines).map((lines) => {
-        const first = lines[0];
-        if (first === undefined) return null;
-        const name = groupName(language, first);
-        const open = lines.filter((line) => line.result === null);
-        return (
-          <section
-            aria-label={name}
-            className="ui-card ji-group"
-            key={`${first.group_en}:${String(first.ordinal)}`}
+      <section aria-label={name} className="ui-card ji-group">
+        <div className="ui-chead">
+          <h2>{name}</h2>
+          <button
+            className="ui-btn"
+            disabled={busy || open.length === 0}
+            onClick={() => {
+              void onSave({
+                lines: open.map((line) => ({
+                  line_id: line.line_id,
+                  result: "GOOD",
+                })),
+              });
+            }}
+            title={jt(language, "all_good_h", name)}
+            type="button"
           >
-            <div className="ui-chead">
-              <h2>{name}</h2>
-              <button
-                className="ui-btn"
-                disabled={busy || open.length === 0}
-                onClick={() => {
-                  void onSave({
-                    lines: open.map((line) => ({
-                      line_id: line.line_id,
-                      result: "GOOD",
-                    })),
-                  });
-                }}
-                title={jt(language, "all_good_h", name)}
-                type="button"
-              >
-                <Icon name="check" small />
-                {jt(language, "all_good")}
-              </button>
-            </div>
-            <ul className="ui-plain ji-lines">
-              {lines.map((line) => (
-                <LineRow
-                  api={api}
-                  busy={busy}
-                  key={line.line_id}
-                  language={language}
-                  line={line}
-                  moveOut={moveOut}
-                  onAddPhoto={onAddPhoto}
-                  onRemovePhoto={onRemovePhoto}
-                  onSave={onSave}
-                  propertyId={propertyId}
-                />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+            <Icon name="check" small />
+            {jt(language, "all_good")}
+          </button>
+        </div>
+        {moveOut && (
+          <p className="ui-small ui-muted">{jt(language, "tenant_caused_h")}</p>
+        )}
+        <ul className="ui-plain ji-lines">
+          {lines.map((line) => (
+            <LineRow
+              api={api}
+              busy={busy}
+              key={line.line_id}
+              language={language}
+              line={line}
+              moveOut={moveOut}
+              onAddPhoto={onAddPhoto}
+              onRemovePhoto={onRemovePhoto}
+              onSave={onSave}
+              propertyId={propertyId}
+            />
+          ))}
+        </ul>
+      </section>
     </>
   );
 }
@@ -654,7 +834,15 @@ function LineRow({
       ? line.item_type_name
       : (line.item_type_name_km ?? line.item_type_name);
   return (
-    <li className={problem ? "ji-line problem" : "ji-line"}>
+    <li
+      className={
+        line.result === null
+          ? "ji-line open"
+          : problem
+            ? "ji-line problem"
+            : "ji-line"
+      }
+    >
       <div className="ji-linehead">
         <div className="ji-linename">
           <b>{name}</b>
@@ -681,7 +869,29 @@ function LineRow({
                   )}
             </span>
           )}
+          {line.result === null && (
+            <span className="ui-sub2 ji-notyet">
+              {jt(language, "not_marked")}
+            </span>
+          )}
           {fresh && <Chip tone="warn">{jt(language, "new_since")}</Chip>}
+          {moveOut && line.move_in_photos.length > 0 && (
+            <div className="ji-before">
+              <span className="ui-small ui-muted">
+                {jt(language, "move_in_photos")}
+              </span>
+              <Photos
+                altKey="move_in_photo_n"
+                api={api}
+                busy
+                label=""
+                language={language}
+                max={0}
+                photos={line.move_in_photos}
+                propertyId={propertyId}
+              />
+            </div>
+          )}
         </div>
         <div aria-label={name} className="ui-seg ji-results" role="group">
           {results.map((result) => (
@@ -861,14 +1071,15 @@ function MeterBox({
     meter.utilities_reading !== null &&
     Number(meter.reading) !== Number(meter.utilities_reading);
   return (
-    <div className="ui-card ji-meter">
-      <h3>
+    <section aria-labelledby={`${id}-t`} className="ui-card ji-meter">
+      <h2 id={`${id}-t`}>
         {jt(language, meter.utility_type)}{" "}
         <span className="ui-num ui-muted">{meter.serial_number}</span>
-      </h3>
+      </h2>
       <div className="ui-field">
         <label htmlFor={id}>
-          {jt(language, "reading")} ({meter.measurement_unit_code})
+          {jt(language, "reading")} (
+          {measurementUnitLabel(meter.measurement_unit_code)})
         </label>
         <input
           aria-describedby={bad ? `${id}-bad` : undefined}
@@ -918,7 +1129,7 @@ function MeterBox({
         photos={meter.photo === null ? [] : [meter.photo]}
         propertyId={propertyId}
       />
-    </div>
+    </section>
   );
 }
 
@@ -1067,7 +1278,6 @@ function SignStep({
   inspection,
   busy,
   onSign,
-  onFinish,
 }: {
   api: JointApi;
   propertyId: string;
@@ -1075,7 +1285,6 @@ function SignStep({
   inspection: JointInspection;
   busy: boolean;
   onSign: (role: FileRole, picture: Blob) => Promise<void>;
-  onFinish: () => Promise<void>;
 }) {
   const ready = readyToSign(inspection);
   const problems = inspection.lines.filter(
@@ -1086,7 +1295,7 @@ function SignStep({
   const [againStaff, setAgainStaff] = useState(false);
   return (
     <>
-      <section aria-labelledby="ji-check" className="ui-card">
+      <section aria-labelledby="ji-check" className="ui-card ji-check">
         <h2 id="ji-check">{jt(language, "sign_check")}</h2>
         <Summary inspection={inspection} language={language} />
         {problems.length > 0 && (
@@ -1132,14 +1341,18 @@ function SignStep({
           <span>{jt(language, "not_ready")}</span>
         </p>
       ) : (
-        <section className="ui-card ji-signs">
+        <section aria-labelledby="ji-sign-t" className="ui-card ji-signs">
+          <div>
+            <h2 id="ji-sign-t">{jt(language, "step3")}</h2>
+            <p className="ui-small ui-muted">{jt(language, "sign_hint")}</p>
+          </div>
           {tenant !== null && !againTenant ? (
             <Signed
               api={api}
               fileId={tenant.file_id}
               label={jt(language, "tenant_sign")}
               language={language}
-              note={jt(language, "signed_at", timeText(tenant.signed_at))}
+              note={jt(language, "signed_at", momentText(tenant.signed_at))}
               onAgain={
                 busy
                   ? undefined
@@ -1173,7 +1386,7 @@ function SignStep({
                 language,
                 "signed_by",
                 staff.name ?? "",
-                timeText(staff.signed_at),
+                momentText(staff.signed_at),
               )}
               onAgain={
                 busy
@@ -1198,34 +1411,9 @@ function SignStep({
           )}
         </section>
       )}
-      <div className="ui-actions">
-        <button
-          className="ui-btn primary"
-          disabled={busy || !ready || tenant === null || staff === null}
-          onClick={() => {
-            void onFinish();
-          }}
-          type="button"
-        >
-          <Icon name="check" />
-          {jt(language, "finish")}
-        </button>
-        <span className="ui-small ui-muted">{jt(language, "finish_h")}</span>
-      </div>
+      <p className="ui-small ui-muted">{jt(language, "finish_h")}</p>
     </>
   );
-}
-
-function timeText(at: string): string {
-  const moment = new Date(at);
-  if (Number.isNaN(moment.getTime())) return at;
-  const day = `${String(moment.getDate()).padStart(2, "0")}/${String(
-    moment.getMonth() + 1,
-  ).padStart(2, "0")}/${String(moment.getFullYear())}`;
-  const time = `${String(moment.getHours()).padStart(2, "0")}:${String(
-    moment.getMinutes(),
-  ).padStart(2, "0")}`;
-  return `${day} ${time}`;
 }
 
 function Signed({
@@ -1273,10 +1461,8 @@ function DoneView({
   may: (capability: string) => boolean;
 }) {
   const [replacing, setReplacing] = useState(false);
-  const [reason, setReason] = useState("");
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const canReplace =
+    inspection.status === "DONE" && may("joint_inspections.replace");
   const moveOut = inspection.kind === "MOVE_OUT";
   const { tenant, staff } = inspection.signatures;
   return (
@@ -1298,20 +1484,52 @@ function DoneView({
           </span>
         </p>
       )}
-      <p className="ui-small ui-muted">
-        {inspection.done_at !== null &&
-          jt(
-            language,
-            "done_on",
-            timeText(inspection.done_at),
-            inspection.done_by ?? "",
+      <section aria-labelledby="ji-done-t" className="ui-card ji-donecard">
+        <div className="ui-chead">
+          <h2 id="ji-done-t">
+            {jt(
+              language,
+              inspection.status === "DONE" ? "finished_t" : "REPLACED",
+            )}
+          </h2>
+          {canReplace && !replacing && (
+            <button
+              className="ui-btn ji-noprint"
+              onClick={() => {
+                setReplacing(true);
+              }}
+              type="button"
+            >
+              {jt(language, "replace")}
+            </button>
           )}
-        {inspection.replaces !== null &&
-          ` · ${jt(language, "replaces", inspection.replaces.inspection_number)}`}
-        {inspection.replace_reason !== null &&
-          ` · ${inspection.replace_reason}`}
-      </p>
-      <Summary inspection={inspection} language={language} />
+        </div>
+        <p className="ui-small ui-muted">
+          {inspection.done_at !== null &&
+            jt(
+              language,
+              "done_on",
+              momentText(inspection.done_at),
+              inspection.done_by ?? "",
+            )}
+          {inspection.replaces !== null &&
+            ` · ${jt(language, "replaces", inspection.replaces.inspection_number)}`}
+          {inspection.replace_reason !== null &&
+            ` · ${inspection.replace_reason}`}
+        </p>
+        <Summary inspection={inspection} language={language} />
+        {canReplace && replacing && (
+          <ReplaceForm
+            api={api}
+            inspection={inspection}
+            language={language}
+            onCancel={() => {
+              setReplacing(false);
+            }}
+            propertyId={propertyId}
+          />
+        )}
+      </section>
       {groups(inspection.lines).map((lines) => {
         const first = lines[0];
         if (first === undefined) return null;
@@ -1366,7 +1584,7 @@ function DoneView({
                       )}
                       {line.problem_report !== null && (
                         <a
-                          className="ui-num"
+                          className="ui-num ji-link"
                           href={hashForPage(
                             "problems",
                             `pr:${line.problem_report.report_id}`,
@@ -1440,7 +1658,7 @@ function DoneView({
             fileId={tenant.file_id}
             label={jt(language, "tenant_sign")}
             language={language}
-            note={jt(language, "signed_at", timeText(tenant.signed_at))}
+            note={jt(language, "signed_at", momentText(tenant.signed_at))}
             propertyId={propertyId}
           />
         )}
@@ -1454,110 +1672,98 @@ function DoneView({
               language,
               "signed_by",
               staff.name ?? "",
-              timeText(staff.signed_at),
+              momentText(staff.signed_at),
             )}
             propertyId={propertyId}
           />
         )}
       </section>
-      {inspection.status === "DONE" && may("joint_inspections.replace") && (
-        <section aria-labelledby="ji-replace" className="ui-card ji-noprint">
-          <h2 id="ji-replace">
-            {jt(language, "replace_t", inspection.inspection_number)}
-          </h2>
-          <p className="ui-small ui-muted">{jt(language, "replace_h")}</p>
-          {!replacing ? (
-            <button
-              className="ui-btn"
-              onClick={() => {
-                setReplacing(true);
-              }}
-              type="button"
-            >
-              {jt(language, "replace")}
-            </button>
-          ) : (
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                setTried(true);
-                if (reason.trim() === "") return;
-                setBusy(true);
-                setError(null);
-                void api
-                  .start(propertyId, {
-                    lease_id: inspection.lease_id,
-                    kind: inspection.kind,
-                    replaces_id: inspection.inspection_id,
-                    reason: reason.trim(),
-                  })
-                  .then((made) => {
-                    openPageInAddress(
-                      "inspections",
-                      false,
-                      `ji:${made.inspection_id}`,
-                    );
-                  })
-                  .catch((caught: unknown) => {
-                    setError(errorText(language, caught));
-                  })
-                  .finally(() => {
-                    setBusy(false);
-                  });
-              }}
-            >
-              <div className="ui-field">
-                <label htmlFor="ji-reason">{jt(language, "reason")}</label>
-                <input
-                  aria-describedby={
-                    tried && reason.trim() === "" ? "ji-reason-need" : undefined
-                  }
-                  className="ji-input"
-                  aria-invalid={
-                    tried && reason.trim() === "" ? true : undefined
-                  }
-                  id="ji-reason"
-                  maxLength={500}
-                  onChange={(event) => {
-                    setReason(event.currentTarget.value);
-                  }}
-                  type="text"
-                  value={reason}
-                />
-                {tried && reason.trim() === "" && (
-                  <p className="ui-error" id="ji-reason-need">
-                    {jt(language, "reason_need")}
-                  </p>
-                )}
-              </div>
-              {error !== null && (
-                <p className="ui-error" role="alert">
-                  {error}
-                </p>
-              )}
-              <div className="ui-actions">
-                <button
-                  className="ui-btn primary"
-                  disabled={busy}
-                  type="submit"
-                >
-                  {jt(language, "start_replace")}
-                </button>
-                <button
-                  className="ui-btn"
-                  onClick={() => {
-                    setReplacing(false);
-                  }}
-                  type="button"
-                >
-                  {jt(language, "cancel")}
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
     </>
+  );
+}
+
+function ReplaceForm({
+  api,
+  propertyId,
+  language,
+  inspection,
+  onCancel,
+}: {
+  api: JointApi;
+  propertyId: string;
+  language: Language;
+  inspection: JointInspection;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="ji-noprint ji-replace"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (reason.trim() === "") return;
+        setBusy(true);
+        setError(null);
+        void api
+          .start(propertyId, {
+            lease_id: inspection.lease_id,
+            kind: inspection.kind,
+            replaces_id: inspection.inspection_id,
+            reason: reason.trim(),
+          })
+          .then((made) => {
+            openPageInAddress("inspections", false, `ji:${made.inspection_id}`);
+          })
+          .catch((caught: unknown) => {
+            setError(errorText(language, caught));
+          })
+          .finally(() => {
+            setBusy(false);
+          });
+      }}
+    >
+      <h3>{jt(language, "replace_t", inspection.inspection_number)}</h3>
+      <p className="ui-small ui-muted">{jt(language, "replace_h")}</p>
+      <div className="ui-field">
+        <label htmlFor="ji-reason">{jt(language, "reason")}</label>
+        <input
+          aria-describedby={
+            tried && reason.trim() === "" ? "ji-reason-need" : undefined
+          }
+          aria-invalid={tried && reason.trim() === "" ? true : undefined}
+          className="ji-input"
+          id="ji-reason"
+          maxLength={500}
+          onChange={(event) => {
+            setReason(event.currentTarget.value);
+          }}
+          type="text"
+          value={reason}
+        />
+        {tried && reason.trim() === "" && (
+          <p className="ui-error" id="ji-reason-need">
+            {jt(language, "reason_need")}
+          </p>
+        )}
+      </div>
+      {error !== null && (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="ui-actions">
+        <button className="ui-btn" onClick={onCancel} type="button">
+          {jt(language, "cancel")}
+        </button>
+        <button className="ui-btn primary" disabled={busy} type="submit">
+          {jt(language, "start_replace")}
+        </button>
+      </div>
+    </form>
   );
 }
