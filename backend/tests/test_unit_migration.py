@@ -21,7 +21,12 @@ from property_rental.unit import (
     UnitStatus,
     UnitType,
 )
-from property_rental.unit_api import PostgresUnitResourceFlow, UnitDetails
+from property_rental.unit_resource import (
+    UnitDetails,
+)
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
+)
 
 
 @pytest.fixture(scope="session")

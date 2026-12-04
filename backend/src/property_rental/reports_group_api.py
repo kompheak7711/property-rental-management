@@ -29,7 +29,9 @@ from property_rental.identity import (
     is_authorized,
 )
 from property_rental.settings import Settings
-from property_rental.unit_api import UnitVersionConflict
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 
 CARD_READ: Final = "SELECT app.reports_group_card(%s, %s)"
 SAVE: Final = "SELECT app.set_reports_group(%s, %s, %s, %s, %s)"

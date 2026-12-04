@@ -37,7 +37,7 @@
   property_rental.reservation.ReservationDepositDraftRequired -> reservation_deposit_draft_required
   property_rental.reservation.ReservationIdempotencyKeyReused -> deposit_idempotency_key_reused
   property_rental.reservation_deposit_draft.ReservationDepositDraftKeyReused -> deposit_idempotency_key_reused
-  property_rental.unit_api.UnitVersionConflict -> unit_version_conflict
+  property_rental.unit_resource.UnitVersionConflict -> unit_version_conflict
   property_rental.utility_api.MeterSerialNumberInUse -> meter_serial_number_in_use
   property_rental.utility_api.UtilityResourceVersionConflict -> utility_resource_version_conflict
   starlette.exceptions.HTTPException -> http_error

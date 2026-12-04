@@ -16,7 +16,9 @@ from property_rental.parking_api import (
     ParkingSpace,
     TypeItem,
 )
-from property_rental.unit_api import UnitVersionConflict
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 from test_unit_api import BROWSER, actor_with
 
 

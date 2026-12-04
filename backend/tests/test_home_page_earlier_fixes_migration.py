@@ -20,7 +20,9 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-from property_rental.unit_api import PostgresUnitResourceFlow
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
+)
 from test_lease_api_migration import migrated_database_url as migrated_database_url
 from test_lease_api_migration import runtime_database_url
 from test_lease_migration import setup_sources

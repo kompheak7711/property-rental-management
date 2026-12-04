@@ -18,7 +18,9 @@ import pytest
 from alembic.script import ScriptDirectory
 from psycopg import Connection, Error
 
-from property_rental.unit_api import PostgresUnitResourceFlow
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
+)
 from test_customer_migration import insert_customer
 from test_lease_migration import create_draft
 from test_parking_spaces_migration import _config, add_vehicle, migrated_database_url, setup

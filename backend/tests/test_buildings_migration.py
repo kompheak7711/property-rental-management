@@ -20,7 +20,12 @@ from psycopg import Connection, Error
 
 from property_rental.reports import REPORT_UNITS_SELECT
 from property_rental.unit import unit_from_row
-from property_rental.unit_api import UNIT_SELECT, _body
+from property_rental.unit_api import (
+    _body,
+)
+from property_rental.unit_resource_store import (
+    UNIT_SELECT,
+)
 from test_migrations import _temporary_migration_database
 from test_unit_migration import insert_actor, insert_property, insert_unit
 
