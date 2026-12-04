@@ -24,7 +24,7 @@ from test_ai_manager_manager_migration import MANAGER_ACCOUNT, OWNER_ACCOUNT, _a
 from test_ai_manager_reviews_migration import _now, _today
 from test_customer_migration import insert_customer
 from test_default_role_bundles_migration import SEED_QUERY
-from test_hr_employees_migration import ADD, id_document
+from test_hr_employees_migration import ADD, NEW_ITEMS, id_document
 from test_parking_spaces_migration import Db, connection, migrated_database_url, refusal, setup
 from test_role_bundle_migration import add_account, assign
 from test_unit_migration import insert_unit
@@ -243,6 +243,8 @@ def test_the_faq_text_check_refuses_a_phone_an_amount_a_unit_or_a_name(connectio
             "place_of_birth": "Kandal",
         },
         "id_document": id_document(),
+        # DL-356: Add employee also needs these (migration 20271005_492).
+        **NEW_ITEMS,
     }
     _one(connection, ADD, (prop, json.dumps(form), owner))
     insert_customer(connection, actor, legal_name="Mekong Trading Co")

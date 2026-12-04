@@ -19,7 +19,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 from test_default_role_bundles_migration import SEED_QUERY
-from test_hr_employees_migration import ADD, READ, STEP, id_document
+from test_hr_employees_migration import ADD, NEW_ITEMS, READ, STEP, id_document
 from test_parking_spaces_migration import Db, connection, migrated_database_url, refusal, setup
 from test_role_bundle_migration import add_account, assign
 from test_unit_migration import insert_unit
@@ -116,6 +116,8 @@ def _employee(connection: Db, owner: UUID, prop: UUID, name: str, today: date) -
             "place_of_birth": "Kandal",
         },
         "id_document": id_document(),
+        # DL-356: Add employee also needs these (migration 20271005_492).
+        **NEW_ITEMS,
     }
     return UUID(str(_one(connection, ADD, (prop, json.dumps(form), owner))))
 
