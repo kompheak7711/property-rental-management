@@ -4589,6 +4589,24 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-263 (AI Manager history), DL-274 (Tenant helper history), DL-281 (Accountant AI history), UI-007.
 - **Decision date:** 2026-12-04.
 
+## DL-340 — The Inspections page opens on the work to do, and the Joint Inspection form goes room by room
+
+- **Type:** `OWNER DECISION` (the choice of design) and `TECHNICAL DECISION UNDER THE OWNER'S RULE` (the shape). A screen change with one read-only database function change: no data, money rule or right changes.
+- **Source.** Thread "Improve the Property screens", 4 Dec 2026. The owner asked for a review of the Inspections page (15 fixes, review page of 4 Dec), then wrote that the page "look unprofessional" and asked for research on top maintenance apps and "what is first thing that maintenance will do when open the app". The research (HappyCo, MaintainX, UpKeep, SnapInspect, RentCheck) found that each opens on today's work: due today, late, in progress. The owner chose "Full redesign (A + B)" on the decision card at 14:18 UTC.
+- **The page (Property › Inspections).** Three tabs: **To do** (first), **Done** and **Unit checks**. The head says "1 late · 2 today · 1 this week · 1 in progress" and has **Start inspection** for a role with `joint_inspections.record`.
+  - **To do.** "Continue": the Draft Joint Inspections, each with a progress bar ("8 of 13 lines marked") and Continue. "Due": each Lease that starts or ends from 7 days ago to 7 days ahead and has no live (Draft or Done) Joint Inspection of that kind, with Late, Today or the day, and Start. A move-in is due for a signed Lease that is not a renewal; a move-out is due on the end date, or the termination date of a terminated Lease, unless a renewal follows it. "Done recently" shows the last 3 finished ones.
+  - **Done.** The finished Joint Inspections, newest first, with a Move-in / Move-out filter and "Problems: 3 (1 new)". The older move-out inspections made before Joint Inspections come last, as "Older move-out inspections (before Joint Inspections)".
+  - **Unit checks.** The Unit checks from the Staff bot, as before, in the same rows.
+  - **Start inspection.** Find the Unit, tenant or Lease number; the app shows the Lease and Move-in or Move-out (or "Go on with" its Draft). The server checks every rule again (a signed Lease, one live Draft of each kind).
+  - The page reads both lists at once and shows one message when it cannot, with Try again, or the right it needs.
+- **The 7-day window** is Claude's choice, said to the owner with the research: it only changes what the list shows, not a rule.
+- **The form.** The title is "U305 · Move-out", with the number, tenant, Lease and date under it, and a progress bar. Step 1 shows one room at a time; the room buttons say "2 left" or have a tick; a line not marked yet has a dashed box and "Not marked yet". At move-out each line shows the photos taken of it at move-in. A bar fixed at the bottom holds Back and the next room, then "Next: Keys and meters", "Next: Sign" and Finish. The review's fixes: times in Phnom Penh time; "Meter reading (kWh)" or "(m³)" (Khmer អំណាន) instead of "Meter number (KWH)"; removing a photo is a red button that asks once more; the signature pads take the full width with a hint above them; the Done view's summary is one card with Replace; the step 2 cards have the same heading size; links and buttons are at least 44 px.
+- **Database:** migration `20271010_490`, forward-only, read only. `app.property_inspections_read` adds `leases` (each Lease signed, or ended in the last 30 days, with its live move-in and move-out Joint Inspection); `app.joint_inspection_json` adds `move_in_photos` to each move-out line (the photos of the same line at the move-in it compares with). No route or right changes.
+- **Open.** A native Khmer check of the new words.
+- **Tests:** backend `test_inspections_due_migration.py`; frontend TEST-FE-2600 to TEST-FE-2609.
+- **Links:** DL-201, DL-243, DL-244, DL-277, DL-309, DL-312, DL-313.
+- **Decision date:** 2026-12-04.
+
 ## DL-341 — Ledger design, pull request 1: every Ledger page has the same page head, and the screen check has Ledger data
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas OK 14:10, PRD and its 4 answers OK 14:16, users and flows OK 14:31, mock-up OK 14:40, tech plan OK 14:51). Screens only: no route, answer, database, money rule or permission change.
