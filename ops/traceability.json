@@ -80991,6 +80991,16 @@
       "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
       "status": "implemented",
       "notes": "Paired columns chart: money in and money out side by side on one axis from zero with a legend, a tooltip and a line under each month, a hidden table for screen readers, and an axis top close above the highest bar."
+    },
+    {
+      "test_id": "TEST-FE-2629",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "A Manager picked in the microtask right after the Manager's Telegram line shows is kept: the section copies the saved Manager while rendering, not in an effect after the paint (fixes the flaky TEST-FE-2502, CI run 47410247688)."
     }
   ]
 }
