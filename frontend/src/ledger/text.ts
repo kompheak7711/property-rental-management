@@ -358,6 +358,12 @@ const TEXT = {
     "Statement headings are shown in English. Account names appear in your chosen language.",
     "ពាក្យក្នុងរបាយការណ៍មកពីសៀវភៅបញ្ជីជាភាសាអង់គ្លេស ឈ្មោះគណនីតាមភាសារបស់អ្នក។",
   ],
+  // Ledger design 2 (DL-342, LD-3). The Khmer needs the native check.
+  hd_chart_t: ["All accounts", "គណនីទាំងអស់"],
+  r_unit: [
+    "In US dollars. Minus amounts in brackets.",
+    "គិតជាដុល្លារអាមេរិក។ ចំនួនដកនៅក្នុងវង់ក្រចក។",
+  ],
   // new
   x_done: ["Downloaded {0}.", "បានទាញយក {0}។"],
   // Books check lines (gl_books_check)
@@ -714,6 +720,7 @@ const TEXT = {
   ],
   bk_adj: ["Adjusted book balance", "សៀវភៅក្រោយទាំងនេះ"],
   bk_diff: ["Difference", "ភាពខុសគ្នា"],
+  bk_acct: ["Bank account", "គណនីធនាគារ"],
   bk_ok: ["Matches", "ត្រូវគ្នា"],
   bk_bad: ["Does not match", "មិនត្រូវគ្នា"],
   bk_ok_n: [
@@ -1008,6 +1015,7 @@ const TEXT = {
   cl_rbefore: ["Value before", "តម្លៃមុន"],
   cl_rafter: ["Value after", "តម្លៃក្រោយ"],
   cl_rgain: ["Gain or loss", "ចំណេញ ឬខាត"],
+  cl_rentry: ["Entry", "ធាតុ"],
   cl_fx_0: [
     "No change: the riel value is the same.",
     "គ្មានការប្ដូរ៖ តម្លៃរៀលដូចដើម។",

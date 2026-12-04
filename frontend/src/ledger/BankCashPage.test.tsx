@@ -160,12 +160,6 @@ function show(api: CashApi, capabilities: ReadonlySet<string> | null = null) {
   );
 }
 
-function at<T>(items: readonly T[], index: number): T {
-  const item = items[index];
-  if (item === undefined) throw new Error(`No item ${String(index)}`);
-  return item;
-}
-
 async function press(name: string | RegExp): Promise<void> {
   await waitFor(() => {
     expect(screen.getByRole("button", { name })).toBeEnabled();
@@ -298,9 +292,13 @@ describe("Bank and cash", () => {
     show(api);
     expect(await screen.findByText("Riel in the bank")).toBeInTheDocument();
     expect(screen.getAllByText("820,000 ៛").length).toBeGreaterThan(0);
-    const statement = at(
-      screen.getAllByLabelText("ABA statement balance on 31/10/2026"),
-      1,
+    // Ledger design 2 (DL-342): one bank account at a time; the dollar account comes first.
+    const account = screen.getByLabelText("Bank account");
+    expect(account).toHaveValue("1020");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    fireEvent.change(account, { target: { value: "1021" } });
+    const statement = screen.getByLabelText(
+      "ABA statement balance on 31/10/2026",
     );
     expect(statement).toHaveValue("820000");
     expect(
@@ -315,13 +313,11 @@ describe("Bank and cash", () => {
       }),
     );
     expect(screen.getByText("-410,000 ៛")).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", {
-      name: "Mark as reconciled",
-    });
+    const button = screen.getByRole("button", { name: "Mark as reconciled" });
     await waitFor(() => {
-      expect(at(buttons, 1)).toBeEnabled();
+      expect(button).toBeEnabled();
     });
-    fireEvent.click(at(buttons, 1));
+    fireEvent.click(button);
     await waitFor(() => {
       expect(api.matchBank).toHaveBeenCalledWith("prop-1", {
         account_code: "1021",
@@ -582,5 +578,24 @@ describe("Bank and cash", () => {
       amount_cents: 10_000,
       note: "Owner's school fees",
     });
+  });
+});
+
+describe("Ledger design 2 (DL-342)", () => {
+  it("TEST-FE-2616 shows the bank's sum as a list of values, a 44 px tick box and Open Expenses as a button", async () => {
+    show(fakeApi());
+    const box = await screen.findByRole("checkbox", {
+      name: "Not on the statement yet: JE260563",
+    });
+    // The tick box's label is its pressable area (44 × 44 px in the app's styles).
+    expect(box.closest("label")).toHaveClass("bc-tickbox");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    // One bank account: no account list.
+    expect(screen.queryByLabelText("Bank account")).toBeNull();
+    const sum = screen.getByText("Adjusted book balance").closest("dl");
+    expect(sum).toHaveClass("ui-kv");
+    expect(screen.getByRole("link", { name: "Open Expenses" })).toHaveClass(
+      "ui-btn",
+    );
   });
 });

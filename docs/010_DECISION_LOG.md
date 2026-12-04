@@ -4621,3 +4621,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2610 (a Ledger page shows its title with the tab row under it; Invoices keeps the tab row as its head), TEST-FE-2611 (Month-end close: one short line, no second title), TEST-FE-2612 (Bank and cash: Transfer is the one filled button).
 - **Links:** DL-309 (one filled button), DL-313 (text sizes), the Administration review of 13 Nov 2026 (the tab row as the head).
 - **Decision date:** 2026-12-04.
+
+## DL-342 — Ledger design, pull request 2: reports read like an accountant's, and every Ledger page passes the screen check
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": PRD answer Q1 "minus in brackets in the 8 reports" OK 14:16, mock-up OK 14:40, tech plan OK 14:51; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change. The Excel and PDF files of the reports do not change.
+- **Rule (mock-up LD-3 and LD-5).**
+  - In the 8 reports (Profit and loss, Balance sheet, Cash flow, Trial balance, the two agings, Budget against actual, Books reconciliation) an amount has no dollar sign; a line over the table says "In US dollars. Minus amounts in brackets." A minus amount is in brackets and red, for example (12.40); a zero is a dash. Everywhere else in the app an amount keeps its dollar sign and minus.
+  - A section's name is bold, its accounts are indented, a subtotal has a line above it and the last total of the report a line above and a double line under it. The last totals are "Profit (or loss)", "Total assets", "Owed plus Owner's equity", "Cash at end", the Trial balance and Customer aging "Total" and "Total supplier bills" (the names the server writes, the way Home already reads "Profit (or loss)"). The three Profit and loss margins are drawn as plain lines.
+  - The account's number and name share one Account cell (the number small and grey).
+  - On a phone the Account column stays on screen while the money columns slide; a report with one money column fits the phone and does not slide.
+- **Screen check (the owner's rule: never two tables one under the other; every target 44 × 44 px).**
+  - Chart of accounts: one table; each account type is a section row in it.
+  - Needs check: the Payment and Refund method accounts are lists of rows (method, account, Change), not tables, under the one table of records to fix.
+  - Month-end close: the checks are a list of rows (state, what is checked, Open), as in the mock-up; Riel at month end shows each riel account as a short list of values, as Bank and cash does; the months are a list of rows; the years stay a table.
+  - Bank and cash: one bank account is matched at a time (a Bank account list when there are two or more; the dollar account first); the "Do they match?" sum is a list of values; a bank line's tick box has a 44 × 44 px pressable area; Open Expenses is a button.
+  - A record number in the small line under a table cell or list row, and the entry link in the Fixed assets and Petty cash notes, can be pressed on 44 × 44 px.
+  - Expenses, Supplier bills, Chart of accounts, Needs check, Fixed assets, Bank and cash and Month-end close join the screen check; all 12 Ledger pages pass at all 8 sizes.
+- **Tests:** TEST-FE-2613 (a report: brackets and red for a minus, a dash for zero, no dollar sign, one Account column, section, subtotal and last-total rows), TEST-FE-2614 (Needs check has one table; the method accounts are lists), TEST-FE-2615 (Month-end close: checks and months are lists, riel as values, one table), TEST-FE-2616 (Bank and cash: the sum is a list of values, the tick box's label, Open Expenses is a button). TEST-FE-1194 finds the account types as section rows of one table; TEST-FE-1297 picks the riel bank account from the Bank account list.
+- **Khmer:** two new lines ("In US dollars. Minus amounts in brackets.", "Bank account") and two new words ("All accounts", "Entry"); they need the native check.
+- **Links:** DL-341 (pull request 1), DL-309 (one filled button), DL-313 (text sizes), the AI office decision that a page shows one list at a time (the same screen rule).
+- **Decision date:** 2026-12-04.

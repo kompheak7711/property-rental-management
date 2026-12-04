@@ -264,38 +264,36 @@ function NextMonth({
         )}
       </div>
       <p className="ui-muted">{lt(language, "cl_sub")}</p>
-      <div className="ui-tablewrap">
-        <table className="ui-table">
-          <tbody>
-            {lines.map(({ check, line }) => (
-              <tr key={check.code}>
-                <td>
-                  {check.ok ? (
-                    <Chip icon="check" tone="ok">
-                      {lt(language, "cl_ok")}
-                    </Chip>
-                  ) : (
-                    <Chip icon="alert" tone="err">
-                      {lt(language, "cl_bad")}
-                    </Chip>
-                  )}
-                </td>
-                <td>
-                  <b>{lt(language, line.title)}</b>
-                  <span className="ui-sub2">{line.detail}</span>
-                </td>
-                <td className="r">
-                  {!check.ok && line.go !== null && (
-                    <a className="ui-btn" href={hashForPage(line.go)}>
-                      {lt(language, "cl_fix")}
-                    </a>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Ledger design 2 (DL-342, mock-up "Month end"): the checks are a list of rows, each
+          with its state, what it checks and a Fix button when it is not done. */}
+      <ul aria-label={lt(language, "cl_next", name)} className="ui-rowlist">
+        {lines.map(({ check, line }) => (
+          <li key={check.code}>
+            <span>
+              {check.ok ? (
+                <Chip icon="check" tone="ok">
+                  {lt(language, "cl_ok")}
+                </Chip>
+              ) : (
+                <Chip icon="alert" tone="err">
+                  {lt(language, "cl_bad")}
+                </Chip>
+              )}
+            </span>
+            <span>
+              <b>{lt(language, line.title)}</b>
+              <span className="ui-sub2">{line.detail}</span>
+            </span>
+            <span>
+              {!check.ok && line.go !== null && (
+                <a className="ui-btn" href={hashForPage(line.go)}>
+                  {lt(language, "cl_fix")}
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
       {canClose ? (
         <>
           <button
@@ -335,56 +333,46 @@ function RielAtMonthEnd({
         </h2>
       </header>
       <p className="ui-muted pad">{lt(language, "cl_rs")}</p>
-      <div className="ui-tablewrap">
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th scope="col">{lt(language, "account")}</th>
-              <th className="r" scope="col">
-                {lt(language, "cl_rheld")}
-              </th>
-              <th className="r" scope="col">
-                {lt(language, "cl_rrate")}
-              </th>
-              <th className="r" scope="col">
-                {lt(language, "cl_rbefore")}
-              </th>
-              <th className="r" scope="col">
-                {lt(language, "cl_rafter")}
-              </th>
-              <th className="r" scope="col">
-                {lt(language, "cl_rgain")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.riel_accounts.map((item) => (
-              <tr key={item.code}>
-                <td>
-                  <span className="ui-num">{item.code}</span> ·{" "}
-                  {accountName(language, item)}
-                  {item.entry_number !== null && (
-                    <span className="ui-sub2">
-                      <EntryText
-                        language={language}
-                        number={item.entry_number}
-                      />
-                    </span>
-                  )}
-                </td>
-                <td className="r ui-num">
-                  {item.riel_held.toLocaleString("en-US")} ៛
-                </td>
-                <td className="r ui-num">
-                  {item.khr_per_usd.toLocaleString("en-US")}
-                </td>
-                <td className="r ui-num">{money(item.before_cents)}</td>
-                <td className="r ui-num">{money(item.after_cents)}</td>
-                <td className="r ui-num">{money(item.gain_cents)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Ledger design 2 (DL-342): each riel account's values are a short list, the way Bank
+          and cash shows riel, so the page has one table only (the years). */}
+      <div className="ui-grid2 pad cl-riel">
+        {data.riel_accounts.map((item) => (
+          <div key={item.code}>
+            <h3>
+              <span className="ui-num">{item.code}</span> ·{" "}
+              {accountName(language, item)}
+            </h3>
+            <dl className="ui-kv">
+              <dt>{lt(language, "cl_rheld")}</dt>
+              <dd className="ui-num">
+                {item.riel_held.toLocaleString("en-US")} ៛
+              </dd>
+              <dt>{lt(language, "cl_rrate")}</dt>
+              <dd className="ui-num">
+                {item.khr_per_usd.toLocaleString("en-US")}
+              </dd>
+              <dt>{lt(language, "cl_rbefore")}</dt>
+              <dd className="ui-num">{money(item.before_cents)}</dd>
+              <dt>{lt(language, "cl_rafter")}</dt>
+              <dd className="ui-num">{money(item.after_cents)}</dd>
+              <dt>{lt(language, "cl_rgain")}</dt>
+              <dd className="ui-num">{money(item.gain_cents)}</dd>
+              {item.entry_number !== null && (
+                <>
+                  <dt>{lt(language, "cl_rentry")}</dt>
+                  <dd>
+                    <a
+                      className="ui-num"
+                      href={hashForPage("journal", item.entry_number)}
+                    >
+                      {item.entry_number}
+                    </a>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -400,47 +388,37 @@ function MonthsTable({
   return (
     <section aria-labelledby="cl-months" className="ui-card">
       <h2 id="cl-months">{lt(language, "cl_months")}</h2>
-      <div className="ui-tablewrap">
-        <table className="ui-table">
-          <thead>
-            <tr>
-              <th scope="col">{lt(language, "month")}</th>
-              <th scope="col">{lt(language, "col_status")}</th>
-              <th scope="col">{lt(language, "br_by")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.months.map((month) => (
-              <tr key={month.id}>
-                <td>{monthLabel(language, month.starts_on)}</td>
-                <td>
-                  {month.status === "CLOSED" ? (
-                    <Chip icon="lock" tone="neutral">
-                      {lt(language, "gl_c_closed")}
-                    </Chip>
-                  ) : month.id === data.month?.id ? (
-                    <Chip icon="clock" tone="warn">
-                      {lt(language, "cl_now")}
-                    </Chip>
-                  ) : (
-                    <Chip tone="ok">{lt(language, "gl_c_open")}</Chip>
-                  )}
-                </td>
-                <td>
-                  {month.status === "CLOSED"
-                    ? lt(
-                        language,
-                        "gl_c_by",
-                        month.closed_by_name ?? lt(language, "by_unknown"),
-                        momentText(month.closed_at),
-                      )
-                    : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Ledger design 2 (DL-342): the months are a list of rows, not a second table. */}
+      <ul aria-labelledby="cl-months" className="ui-rowlist">
+        {data.months.map((month) => (
+          <li key={month.id}>
+            <b>{monthLabel(language, month.starts_on)}</b>
+            <span className="ui-muted">
+              {month.status === "CLOSED"
+                ? lt(
+                    language,
+                    "gl_c_by",
+                    month.closed_by_name ?? lt(language, "by_unknown"),
+                    momentText(month.closed_at),
+                  )
+                : ""}
+            </span>
+            <span>
+              {month.status === "CLOSED" ? (
+                <Chip icon="lock" tone="neutral">
+                  {lt(language, "gl_c_closed")}
+                </Chip>
+              ) : month.id === data.month?.id ? (
+                <Chip icon="clock" tone="warn">
+                  {lt(language, "cl_now")}
+                </Chip>
+              ) : (
+                <Chip tone="ok">{lt(language, "gl_c_open")}</Chip>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
       <p className="ui-muted">
         <Icon name="info" small /> {lt(language, "gl_c_sub")}
       </p>
