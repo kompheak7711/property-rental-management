@@ -87,8 +87,9 @@ describe("V1-058 R1 app shell", () => {
       "Salary loans",
       "Payroll",
       "Attendance",
-      // AI Manager upgrade step 6 (DL-291): the AI office, first under AI staff.
-      "AI office",
+      // AI Manager upgrade step 6 (DL-291): the AI office, first under AI staff; named AI team
+      // since the AI staff design (DL-366).
+      "AI team",
       "AI Manager",
       "Tenant helper",
       "Front desk AI",

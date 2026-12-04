@@ -51,7 +51,12 @@ def test_the_inspections_page_lists_the_unit_checks_with_their_problem_reports(
 ) -> None:
     db = inspections_database
     empty = run(db.runtime_url, READ, db.property_id, db.manager)
-    assert empty == {"as_of": str(db.today), "move_outs": [], "unit_checks": []}
+    assert empty == {
+        "as_of": str(db.today),
+        "move_outs": [],
+        "unit_checks": [],
+        "leases": [],
+    }
 
     technician = add_employee(
         db,

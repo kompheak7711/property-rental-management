@@ -436,10 +436,38 @@ export interface UnitCheckRow {
   reports: { report_id: string; report_number: string }[];
 }
 
+/** DL-340: a live move-in or move-out Joint Inspection of a Lease. */
+export interface LeaseJointRef {
+  inspection_id: string;
+  inspection_number: string;
+  status: "DRAFT" | "DONE";
+}
+
+/** DL-340: a Lease that is signed or ended in the last 30 days, for what is due. */
+export interface InspectionLeaseRow {
+  lease_id: string;
+  lease_number: string | null;
+  status: "SIGNED" | "TERMINATED";
+  unit_id: string;
+  unit_number: string;
+  tenant_name: string | null;
+  /** "yyyy-mm-dd". */
+  start_date: string;
+  /** The end date, or the termination date of a terminated Lease. */
+  move_out_date: string;
+  /** It renews an earlier Lease (the tenant stays: no move-in inspection). */
+  renewal: boolean;
+  /** A renewal follows it (the tenant stays: no move-out inspection). */
+  renewed: boolean;
+  move_in: LeaseJointRef | null;
+  move_out: LeaseJointRef | null;
+}
+
 export interface PropertyInspections {
   as_of: string;
   move_outs: MoveOutInspectionRow[];
   unit_checks: UnitCheckRow[];
+  leases: InspectionLeaseRow[];
 }
 
 export class ProblemsError extends Error {
@@ -1016,6 +1044,32 @@ function inspectionsOf(value: unknown): PropertyInspections {
             report_number: text(found.report_number),
           };
         }),
+      };
+    }),
+    leases: list(row.leases ?? []).map((item) => {
+      const one = record(item);
+      const joint = (value: unknown): LeaseJointRef | null => {
+        if (value === null || value === undefined) return null;
+        const found = record(value);
+        return {
+          inspection_id: text(found.inspection_id),
+          inspection_number: text(found.inspection_number),
+          status: oneOf(["DRAFT", "DONE"] as const, found.status),
+        };
+      };
+      return {
+        lease_id: text(one.lease_id),
+        lease_number: maybeText(one.lease_number),
+        status: oneOf(["SIGNED", "TERMINATED"] as const, one.status),
+        unit_id: text(one.unit_id),
+        unit_number: text(one.unit_number),
+        tenant_name: maybeText(one.tenant_name),
+        start_date: text(one.start_date),
+        move_out_date: text(one.move_out_date),
+        renewal: one.renewal === true,
+        renewed: one.renewed === true,
+        move_in: joint(one.move_in),
+        move_out: joint(one.move_out),
       };
     }),
   };

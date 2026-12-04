@@ -56,6 +56,10 @@ def test_the_form_answers_the_rules_accounts_suppliers_and_units(borrowed: Books
     assert "6050" in codes and "1520" in codes
     # 1300 Stock of products cannot take an expense (gl_spend_account), so it is not offered.
     assert not {"6030", "6140", "6160", "1010", "1300"} & set(codes)
+    # DL-371: 5010 is offered, named for the form; products bought post to it.
+    products = next(row for row in form["accounts"] if row["code"] == "5010")
+    assert products["name_en"] == "Products bought"
+    assert products["account_type"] == "COST_OF_SALES"
     assert {row["code"] for row in form["money_accounts"]} >= {"1010", "1011", "1020", "1030"}
     assert all(row["code"].startswith("10") for row in form["money_accounts"])
     assert form["suppliers"] and all(row["name"] for row in form["suppliers"])
@@ -155,3 +159,48 @@ def test_the_runtime_login_can_run_the_spending_reads(migrated_database_url: str
             connection.execute(query, {"id": uuid4()})
         for view in ("expenses", "supplier-bills"):
             connection.execute(VIEWS[view], {"prop": uuid4()})
+
+
+def test_products_bought_post_to_5010_and_stock_is_still_refused(books: Books) -> None:
+    """DL-371 (owner 04/12/2026, finance fix 7): products bought are a cost on the day they are
+    bought (5010); 1300 Stock of products still takes no expense."""
+    supplier = books.call(
+        "gl_add_supplier", books.property_id, books.owner, "Bulb shop", None, None
+    )
+    bought = books.call(
+        "gl_record_expense",
+        books.property_id,
+        books.manager,
+        books.today,
+        "5010",
+        "10 LED bulbs",
+        3_500,
+        "USD",
+        None,
+        None,
+        None,
+        supplier,
+        "BS-1",
+        None,
+        None,
+    )
+    assert books.lines(f"expense:{bought}") == [("5010", 3_500, 0), ("2010", 0, 3_500)]
+    books.refused(
+        "22023",
+        "gl_record_expense",
+        books.property_id,
+        books.manager,
+        books.today,
+        "1300",
+        "10 LED bulbs",
+        3_500,
+        "USD",
+        None,
+        None,
+        None,
+        supplier,
+        "BS-2",
+        None,
+        None,
+        match="cannot take an expense",
+    )
