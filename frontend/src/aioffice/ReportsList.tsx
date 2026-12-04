@@ -52,7 +52,9 @@ export function reportsTotal(page: ReportsPage | null): number {
   );
 }
 
-function Report({
+/** One report: its time, topic and first line, opened for the rest (also on the AI Manager's
+ *  Today tab, DL-368). */
+export function Report({
   language,
   item,
   withDay,
