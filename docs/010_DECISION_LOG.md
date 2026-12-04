@@ -4676,7 +4676,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
-## DL-366 — AI staff design, pull request 1: every AI has its own face and one status word, and the AI pages join the screen check
+## DL-366 — AI staff design, pull requests 1 and 2: every AI has its own face and one status word, the AI pages join the screen check, and the AI office becomes AI team
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": 7 ideas OK 16:34, PRD OK 16:52 "all as recommended", mock-up OK 17:08, tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
 - **Before.** The four AI staff cards of the AI office showed the same robot icon, and only an Off chip when the Owner had turned an AI off; nothing said that an AI was near its monthly limit except an amber bar. None of the four AI history pages, the AI settings or the AI office in Khmer were in the screen check.
@@ -4691,6 +4691,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2674 (the status rule and its words), TEST-FE-2675 (four face colours, dark mode, hidden from screen readers), TEST-FE-2676 (the AI office cards show face and status), TEST-FE-2677 (the six AI screens in the screen check and the answers they read). Trace entries in `ops/traceability.json`.
 - **Khmer:** "ដល់កម្រិតហើយ" (Limit reached) is new; "កំពុងធ្វើការ" (Working) and "ជិតដល់កម្រិត" (Near limit) are the mock-up's. They need the native check.
 - **Links:** DL-291 (AI office), DL-365 (AI history tables), DL-309 (one filled button), UI-007.
+- **Pull request 2: AI team (mock-up, first board; tech plan "PR 2").** The AI office page keeps its address, its right (AI office: Owner and Manager), its day bar, its five lists, New task and Reports, and is now called AI team in the menu and on the page.
+  - **Needs you** (today only): the hand-overs with no answer, the open suggestions, the late tasks, the open FAQ suggestions, the Books check when it found something or did not finish, and an AI at 80% or more of its monthly limit, in that order. At most 5 cards, then See all. Each card says which AI, what, when, and why, and has the same buttons as the lists (Give task, Not now, Add to FAQ, No) only for a reader who may use them; a late task opens the Tasks list, a hand-over the chats, the Books check its page.
+  - **Your AI team:** a card for each AI staff the reader may open (the server's history right), with its face, status, the day's main number (AI Manager suggestions, Tenant helper and Front desk AI answers, Accountant AI bills read), the other counts, and the cost this month against the limit. The whole card opens the AI's page. Over the cards, the cost of all of them this month.
+  - **Today:** what happened that day, newest first, at most 10 lines: suggestions and what was decided, questions to staff and their answers, hand-overs and who answered, FAQ suggestions, and tasks done or not possible. Each line opens its list or the chats.
+  - **All work today:** beside Today on a desktop, the five lists and Reports with their counts, and New task (moved here from the Tasks list). The list chosen shows under it, one at a time.
+  - The words "AI office" become "AI team" in the app (the refusal and failure lines, "(AI team)" after a decision made here, the Reports group line). The bots' own words do not change.
+  - New code: `aioffice/AiTeam.tsx` (Needs you, Your AI team, Today) and `aioffice/officeParts.tsx` (the parts the page and its lists share). TEST-FE-2511 now expects only the cards the reader may open and the card's big number.
+  - Tests: TEST-FE-2678 (Needs you: order, today only), TEST-FE-2679 (at most 5, why lines, See all, no card alone in a row), TEST-FE-2680 (the same saves, only for a reader who may), TEST-FE-2681 (Your AI team and its cost), TEST-FE-2682 (Today, newest first, at most 10 lines), TEST-FE-2683 (All work today, New task, the menu name).
+  - Khmer: the headings come from the mock-up; the other new lines are new. All need the native check.
 - **Decision date:** 2026-12-04.
 
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check

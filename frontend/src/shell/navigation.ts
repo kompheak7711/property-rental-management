@@ -329,7 +329,7 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   reports: ["Reports", "របាយការណ៍"],
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
   // new (AI Manager upgrade step 6, DL-291); Khmer needs the native check.
-  aioffice: ["AI office", "ការិយាល័យ AI"],
+  aioffice: ["AI team", "ក្រុម AI"],
   // new (AI Manager step 3, DL-263)
   aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
   // new (Tenant helper step 6, DL-274)

@@ -407,11 +407,14 @@ function row(attribute: string, value: string | number): HTMLElement {
 describe("AI office page", () => {
   it("TEST-FE-2511 shows each AI staff's work of the day and its cost only when the reader may see it", async () => {
     page(fakeApi());
+    // AI staff design (DL-366): Your AI team shows only the AI staff the reader may open; the
+    // card's big number is its main count of the day, the line under it the other counts.
     const manager = await screen.findByRole("article", { name: "AI Manager" });
+    expect(manager.querySelector(".ait-big")?.textContent).toBe(
+      "5 suggestions today",
+    );
     expect(
-      within(manager).getByText(
-        "2 reviews · 5 suggestions · 1 question to staff",
-      ),
+      within(manager).getByText("2 reviews · 1 question to staff"),
     ).toBeTruthy();
     expect(
       within(manager).getByText("$11.40 of $30.00 this month"),
@@ -421,22 +424,19 @@ describe("AI office page", () => {
     ).toBe("38");
     expect(
       within(manager)
-        .getByRole("link", { name: "Open the history" })
+        .getByRole("link", { name: "AI Manager" })
         .getAttribute("href"),
     ).toBe("#/aihistory");
-    const helper = screen.getByRole("article", { name: "Tenant helper" });
-    expect(within(helper).getByText("41 answers · 2 hand-overs")).toBeTruthy();
-    expect(within(helper).queryByRole("progressbar")).toBeNull();
-    expect(within(helper).queryByText(/this month/)).toBeNull();
-    expect(within(helper).queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("article", { name: "Tenant helper" })).toBeNull();
     const desk = screen.getByRole("article", { name: "Front desk AI" });
     expect(within(desk).getByText("Off")).toBeTruthy();
     expect(within(desk).getByText("Nothing this day")).toBeTruthy();
     expect(
       within(screen.getByRole("article", { name: "Accountant AI" })).getByText(
-        "3 bills read · Books check: no problem",
+        "Books check: no problem",
       ),
     ).toBeTruthy();
+    expect(screen.getByText("Cost this month: $17.10 of $70.00")).toBeTruthy();
     expect(
       staffWork("en", {
         staff: "ACCOUNTANT_AI",
@@ -472,7 +472,7 @@ describe("AI office page", () => {
     expect(within(given).queryByRole("button")).toBeNull();
     const later = row("data-suggestion", 11);
     expect(within(later).getByText("Not now")).toBeTruthy();
-    expect(within(later).getByText("Vanna, 08:10 (AI office)")).toBeTruthy();
+    expect(within(later).getByText("Vanna, 08:10 (AI team)")).toBeTruthy();
     const old = row("data-suggestion", 9);
     expect(within(old).getByText("27/11/2026 18:00")).toBeTruthy();
     expect(within(old).getByText("Not decided")).toBeTruthy();
@@ -800,9 +800,7 @@ describe("AI office page", () => {
       .mockResolvedValue(DAY);
     const { unmount } = page(fakeApi({ day }));
     expect(
-      await screen.findByText(
-        "The AI office is for the Owner and the Manager.",
-      ),
+      await screen.findByText("AI team is for the Owner and the Manager."),
     ).toBeTruthy();
     unmount();
     page(fakeApi({ day }), "km");
@@ -972,9 +970,7 @@ describe("Reports list (DL-292)", () => {
     expect(reportRow("rep-1")).not.toBeNull();
     searchFor("leak");
     expect(
-      await screen.findByText(
-        "The AI office is for the Owner and the Manager.",
-      ),
+      await screen.findByText("AI team is for the Owner and the Manager."),
     ).toBeTruthy();
   });
 
