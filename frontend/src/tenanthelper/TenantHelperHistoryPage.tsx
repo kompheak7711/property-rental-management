@@ -193,7 +193,7 @@ export function TenantHelperHistoryPage({
       {state === "ready" && rows.length > 0 && (
         <div className="ui-card pad0">
           <div className="ui-tablewrap">
-            <table className="ui-table">
+            <table className="ui-table ui-helperlist">
               <thead>
                 <tr>
                   <th scope="col">{tht(language, "hh_when")}</th>
@@ -217,10 +217,15 @@ export function TenantHelperHistoryPage({
                       <td className="num">
                         {whenText(row.message.occurred_at)}
                       </td>
-                      <td className="ui-num">{row.message.unit_number}</td>
+                      <td className="ui-num">
+                        {row.message.unit_number}
+                        <span className="ui-sub2 ui-phone">
+                          {row.message.tenant_name}
+                        </span>
+                      </td>
                       <td className="ui-wide">{row.message.tenant_name}</td>
-                      <td>{short(row.message.body)}</td>
-                      <td>
+                      <td className="wrap">{short(row.message.body)}</td>
+                      <td className="wrap">
                         {row.reply !== null
                           ? short(row.reply.body)
                           : row.message.kind === "QUESTION"
@@ -236,7 +241,7 @@ export function TenantHelperHistoryPage({
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td className="ui-marks">
                         {marks.length === 0
                           ? "–"
                           : marks.map(([tone, words]) => (

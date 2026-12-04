@@ -257,8 +257,8 @@ export function AccountantAiHistoryPage({
                     <td className="num">{whenText(item.occurred_at)}</td>
                     <td>{aat(language, `job_${item.job}`)}</td>
                     <td>{item.who_name ?? aat(language, "ah_app")}</td>
-                    <td>{didText(language, item)}</td>
-                    <td>{resultText(language, item)}</td>
+                    <td className="wrap">{didText(language, item)}</td>
+                    <td className="wrap">{resultText(language, item)}</td>
                     <td className="ui-num num">{item.cost}</td>
                   </tr>
                 ))}

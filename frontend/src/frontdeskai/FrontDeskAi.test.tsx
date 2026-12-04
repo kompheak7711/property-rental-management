@@ -456,6 +456,45 @@ describe("Front desk AI history", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 
+  it("TEST-FE-2672 (DL-365) wraps the question, the answer and the marks, so the cost stays in view", async () => {
+    const api = fakeApi({
+      history: vi.fn().mockResolvedValue({
+        items: [
+          message(
+            "a1",
+            "ANSWER",
+            "Yes, we have a studio on the 3rd floor for $350.00 a month. I sent you 4 photos.",
+            { reply_to: "q1", tools_used: ["send_photos"], cost: "$0.02" },
+          ),
+          message(
+            "q1",
+            "QUESTION",
+            "Do you have a studio with a balcony for one person from January?",
+          ),
+        ],
+        next_before: null,
+      }),
+    });
+    render(
+      <FrontDeskAiHistoryPage active api={api} language="en" propertyId="p1" />,
+    );
+    const answer = await screen.findByText(/^Yes, we have a studio/);
+    const question = screen.getByText(
+      "Do you have a studio with a balcony for one person from January?",
+    );
+    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(
+      screen
+        .getByText("Photos sent")
+        .closest("td")
+        ?.classList.contains("ui-marks"),
+    ).toBe(true);
+    expect(
+      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
+    ).toBe(false);
+  });
+
   it("TEST-FE-2444 filters by language, says when a language has no chats, and pages older chats", async () => {
     const history = vi
       .fn()

@@ -212,15 +212,15 @@ export function FrontDeskAiHistoryPage({
                           </span>
                         )}
                       </td>
-                      <td>{short(row.message.body)}</td>
-                      <td>
+                      <td className="wrap">{short(row.message.body)}</td>
+                      <td className="wrap">
                         {row.reply !== null
                           ? short(row.reply.body)
                           : row.message.kind === "QUESTION"
                             ? fdt(language, "dh_no_answer")
                             : "–"}
                       </td>
-                      <td>
+                      <td className="ui-marks">
                         {marks.length === 0
                           ? "–"
                           : marks.map(([tone, words]) => (

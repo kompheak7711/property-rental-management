@@ -4574,3 +4574,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Correction to DL-325.** DL-325 said the Customer store and routes do not import each other. The store never imports the routes module, but the routes module does import the store, for the Customer-search budget of a Postgres flow. There is still no import loop; DL-325 now says so.
 - **Links:** DL-296 (R0), DL-323 (R9, part a), DL-325 (R9, part b).
 - **Decision date:** 2026-12-04.
+
+## DL-365 — The AI history tables show the whole row: the AI's answer and the cost are never off the edge
+
+- **Type:** `TECHNICAL DESIGN DECISION` (a screen bug found in the AI staff design review of 4 Dec 2026; fixing it now was the coordinator's call under the owner's 2026-10-23 rule for non-money questions). Screen only: no route, answer, rule, right or database change.
+- **Before.** Every cell of a `ui-table` stays on one line unless it has the `wrap` class. The question, message and answer cells of the AI Manager, Tenant helper and Front desk AI history pages, and the "What the AI did" and "Result" cells of the Accountant AI history page, had no `wrap`. A long question pushed the AI's answer and the cost past the right edge of the table's scroll box, even at 1440 px; on an iPad the Tenant helper history showed only the question.
+- **Built.**
+  - Those cells now have `wrap`, so long text takes more lines and the columns after it stay in view.
+  - The Marks cell of the Tenant helper and Front desk AI history (`ui-marks`) may also take two lines, and so may a long mark inside it (for example "Passed to front desk: Asked for a lower price"); marks have a small gap between them.
+  - Below 1024 px the Tenant helper history shows the tenant's name in small words under the Unit, not in a column of its own (the `ui-wide` / `ui-phone` pattern of the Invoices and Payments lists).
+  - The 160-character cut of a long message or answer, the columns, the words and the Khmer are unchanged.
+- **Check.** Screen captures of the four pages at 1440 × 900 and 820 × 1180, in English and Khmer: no table is wider than its box (sideways overflow 0 px in all 16).
+- **Tests:** TEST-FE-2670 in `frontend/src/aimanager/AiManager.test.tsx`, TEST-FE-2671 in `frontend/src/tenanthelper/TenantHelper.test.tsx`, TEST-FE-2672 in `frontend/src/frontdeskai/FrontDeskAi.test.tsx` and TEST-FE-2673 in `frontend/src/accountantai/AccountantAi.test.tsx`: the long-text cells wrap, the Marks cell may take two lines, the tenant is also under the Unit, and the cost cell stays on one line. TEST-FE-2411 now finds the tenant's name twice (its column, and under the Unit for an iPad). Trace entries in `ops/traceability.json`.
+- **Links:** DL-263 (AI Manager history), DL-274 (Tenant helper history), DL-281 (Accountant AI history), UI-007.
+- **Decision date:** 2026-12-04.

@@ -148,8 +148,8 @@ export function AiManagerHistoryPage({
                         </span>
                       )}
                     </td>
-                    <td>{short(message.body)}</td>
-                    <td>
+                    <td className="wrap">{short(message.body)}</td>
+                    <td className="wrap">
                       {answer !== null
                         ? short(answer.body)
                         : message.kind === "MORNING_REPORT" ||
