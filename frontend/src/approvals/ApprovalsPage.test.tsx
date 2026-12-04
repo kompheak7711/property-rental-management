@@ -143,6 +143,7 @@ function decisions(overrides: Partial<DraftDecisionApi> = {}) {
     ),
     rejectDraft: vi.fn(() => Promise.resolve({})),
     withdrawDraft: vi.fn(() => Promise.resolve({})),
+    noteOwnDraft: vi.fn(() => Promise.resolve({})),
     ...overrides,
   };
 }
@@ -154,6 +155,7 @@ function show(
     actorId = OWNER,
     language = "en" as "en" | "km",
     decisionApi = decisions(),
+    isOwner = false,
   } = {},
 ) {
   const api = { waiting: vi.fn(waiting) };
@@ -164,6 +166,7 @@ function show(
       approvalsApi={api}
       capabilities={capabilities}
       decisionApi={decisionApi}
+      isOwner={isOwner}
       language={language}
       propertyId="property-1"
     />,
@@ -395,6 +398,81 @@ describe("Waiting for approval", () => {
     await waitFor(() => {
       expect(api.waiting).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("TEST-FE-2691 (DL-372) the person who prepared a draft cannot confirm it: Confirm is greyed out and the dialog says someone else must confirm it", async () => {
+    const decisionApi = decisions();
+    show(() => Promise.resolve(PAGE), { actorId: OWNER, decisionApi });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Review: Move payment to the right Unit",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Confirm" });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    expect(dialog.textContent).toContain(
+      "You prepared this draft, so someone else must confirm it. It waits on the Owner's list.",
+    );
+    // Reject and Withdraw stay; nothing was sent.
+    expect(
+      within(dialog).getByRole("button", { name: "Withdraw" }),
+    ).toBeTruthy();
+    fireEvent.click(confirm);
+    expect(decisionApi.confirmDraft).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2692 (DL-372) the Owner confirms their own draft with a note: the note is needed, is sent first, then the confirm", async () => {
+    const decisionApi = decisions();
+    show(() => Promise.resolve(PAGE), {
+      actorId: OWNER,
+      decisionApi,
+      isOwner: true,
+    });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Review: Move payment to the right Unit",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).not.toContain("someone else must confirm");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm with note" }),
+    );
+    const own = screen.getByRole("dialog", {
+      name: "Confirm your own draft · U201",
+    });
+    fireEvent.click(
+      within(own).getByRole("button", { name: "Confirm with note" }),
+    );
+    expect(
+      within(own).getByText("Write a note to confirm your own draft."),
+    ).toBeTruthy();
+    expect(decisionApi.noteOwnDraft).not.toHaveBeenCalled();
+    const note = within(own).getByLabelText(
+      /Write a note to confirm it yourself/,
+    );
+    expect(note.getAttribute("maxLength")).toBe("500");
+    fireEvent.change(note, {
+      target: { value: "  Paid back by ABA, checked the statement " },
+    });
+    fireEvent.click(
+      within(own).getByRole("button", { name: "Confirm with note" }),
+    );
+    expect(
+      await screen.findByText("Move payment to the right Unit confirmed."),
+    ).toBeTruthy();
+    expect(decisionApi.noteOwnDraft).toHaveBeenCalledWith(
+      "property-1",
+      "d-3",
+      { reason: "Paid back by ABA, checked the statement" },
+      expect.any(String),
+    );
+    expect(decisionApi.confirmDraft).toHaveBeenCalledWith(
+      "property-1",
+      "d-3",
+      expect.any(String),
+    );
   });
 
   it("TEST-FE-935 a failed read offers Retry and shows no old list; no right to read says so; nothing waiting says so; Khmer words come from the mock-up", async () => {

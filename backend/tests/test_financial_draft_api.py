@@ -145,6 +145,11 @@ class Flow:
             self.resource(draft_id, "WITHDRAWN"),
         )
 
+    def note_own(
+        self, property_id: UUID, draft_id: UUID, note: str, *, actor: AuthenticatedActor
+    ) -> dict[str, object]:
+        return self._answer("note_own", (property_id, draft_id, note), self.resource(draft_id))
+
 
 def api(flow: Flow, who: AuthenticatedActor | None) -> TestClient:
     client = TestClient(create_app(actor_resolver=lambda _: who, financial_draft_flow=flow))
@@ -748,3 +753,57 @@ def test_waiting_for_approval_lists_waiting_and_decided_today_drafts_with_their_
         .status_code
         == 503
     )
+
+
+def test_the_preparer_is_told_someone_else_must_confirm() -> None:
+    """DL-372: the database refuses the preparer; the answer names it, not a plain 403."""
+    flow = Flow()
+    who = actor(flow.prop, APPROVE)
+    flow.prepared_by = who.actor_id
+    flow.error = RefundAuthorizationError("database text 4471")
+    answer = api(flow, who).post(path(flow, "confirm"), json={}, headers=mutation_headers())
+    assert answer.status_code == 403
+    assert answer.json()["error"]["code"] == "DRAFT_SELF_CONFIRM"
+    assert "4471" not in answer.text
+    # Another approver refused the same way keeps the plain answer.
+    other = Flow(error=RefundAuthorizationError("database text 4471"))
+    plain = api(other, actor(other.prop, APPROVE)).post(
+        path(other, "confirm"), json={}, headers=mutation_headers()
+    )
+    assert plain.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_the_owner_writes_a_note_on_their_own_draft() -> None:
+    """DL-372: only financial.approve, only on a draft the person prepared; named refusals."""
+    flow = Flow()
+    who = actor(flow.prop, APPROVE)
+    flow.prepared_by = who.actor_id
+    note = {"reason": "Paid back by ABA, checked the statement"}
+    answer = api(flow, who).post(path(flow, "own-note"), json=note, headers=mutation_headers())
+    assert answer.status_code == 200
+    assert answer.json()["data"]["draft_id"] == str(flow.draft)
+    assert ("note_own", (flow.prop, flow.draft, note["reason"])) in flow.calls
+
+    staff = actor(flow.prop, "refunds.create")
+    flow.prepared_by = staff.actor_id
+    assert (
+        api(flow, staff).post(path(flow, "own-note"), json=note, headers=mutation_headers())
+    ).status_code == 404
+    # Someone else's draft never reaches the database.
+    calls = len(flow.calls)
+    other = api(flow, actor(flow.prop, APPROVE)).post(
+        path(flow, "own-note"), json=note, headers=mutation_headers()
+    )
+    assert other.json()["error"]["code"] == "DRAFT_OWN_NOTE_OWNER_ONLY"
+    assert [name for name, _ in flow.calls[calls:]] == ["get"]
+
+    flow.prepared_by = who.actor_id
+    for error, status_code, code in (
+        (FinancialDraftAuthorizationError("x"), 403, "DRAFT_OWN_NOTE_OWNER_ONLY"),
+        (FinancialDraftConflictError("x"), 409, "DRAFT_OWN_NOTE_OTHER"),
+        (FinancialDraftDecidedError("x"), 409, "DRAFT_ALREADY_DECIDED"),
+    ):
+        flow.error = error
+        refused = api(flow, who).post(path(flow, "own-note"), json=note, headers=mutation_headers())
+        assert refused.status_code == status_code
+        assert refused.json()["error"]["code"] == code

@@ -123,6 +123,25 @@ const TEXT = {
     "A withdrawn draft moves no money. You can prepare a new one.",
     "សេចក្តីព្រាងដែលដកវិញមិនផ្លាស់ទីប្រាក់ទេ។ អ្នកអាចរៀបចំថ្មីបាន។",
   ],
+  // DL-372 (finance fix 2): nobody confirms a money draft they prepared.
+  ap_self: [
+    "You prepared this draft, so someone else must confirm it. It waits on the Owner's list.",
+    "អ្នកបានរៀបចំសេចក្តីព្រាងនេះ ដូច្នេះអ្នកផ្សេងត្រូវបញ្ជាក់វា។ វារង់ចាំក្នុងបញ្ជីរបស់ម្ចាស់។",
+  ],
+  ap_own_btn: ["Confirm with note", "បញ្ជាក់ជាមួយកំណត់ចំណាំ"],
+  ap_own_t: ["Confirm your own draft", "បញ្ជាក់សេចក្តីព្រាងរបស់អ្នក"],
+  ap_own_why: [
+    "You prepared this. Write a note to confirm it yourself.",
+    "អ្នកបានរៀបចំវា។ សូមសរសេរកំណត់ចំណាំដើម្បីបញ្ជាក់វាដោយខ្លួនឯង។",
+  ],
+  ap_own_e: [
+    "Write a note to confirm your own draft.",
+    "សូមសរសេរកំណត់ចំណាំដើម្បីបញ្ជាក់សេចក្តីព្រាងរបស់អ្នក។",
+  ],
+  ap_own_note: [
+    "The note is kept with the decision. Money moves when you confirm.",
+    "កំណត់ចំណាំត្រូវបានរក្សាទុកជាមួយការសម្រេច។ ប្រាក់ផ្លាស់ទីពេលអ្នកបញ្ជាក់។",
+  ],
   // new
   ap_unknown: [
     "The answer did not come back. Close this and look at the list before trying again.",

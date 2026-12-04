@@ -29,6 +29,9 @@ from property_rental.api_refusals import (
     DRAFT_CONFIRM_REFUSED,
     DRAFT_DECISION_NOT_ALLOWED,
     DRAFT_OUT_OF_DATE,
+    DRAFT_OWN_NOTE_OTHER,
+    DRAFT_OWN_NOTE_OWNER_ONLY,
+    DRAFT_SELF_CONFIRM,
     DRAFT_WITHDRAW_PREPARER_ONLY,
     Refusal,
     RefusedRequest,
@@ -111,6 +114,9 @@ class FinancialDraftFlow(Protocol):
         prepare_capability: str,
         actor: AuthenticatedActor,
     ) -> dict[str, object]: ...
+    def note_own(
+        self, property_id: UUID, draft_id: UUID, note: str, *, actor: AuthenticatedActor
+    ) -> dict[str, object]: ...
     def confirm(
         self, property_id: UUID, draft: dict[str, object], *, actor: AuthenticatedActor
     ) -> dict[str, object]: ...
@@ -160,6 +166,11 @@ class PostgresFinancialDraftFlow:
             prepare_capability=prepare_capability,
             actor=actor,
         )
+
+    def note_own(
+        self, property_id: UUID, draft_id: UUID, note: str, *, actor: AuthenticatedActor
+    ) -> dict[str, object]:
+        return self._service(mutation=True).note_own(property_id, draft_id, note, actor=actor)
 
     def confirm(
         self, property_id: UUID, draft: dict[str, object], *, actor: AuthenticatedActor
@@ -524,6 +535,47 @@ def create_financial_draft_router(
         return envelope(request, _draft(result, property_id, draft_id))
 
     @router.post(
+        "/properties/{property_id}/financial-drafts/{draft_id}/own-note",
+        dependencies=[Depends(_financial_json)],
+    )
+    def note_own_draft(
+        property_id: Identity,
+        draft_id: Identity,
+        body: ReversalInput,
+        request: Request,
+        idempotency_key: Key,
+    ) -> dict[str, object]:
+        """DL-372: the Owner writes a note on a waiting draft the Owner prepared, so the Owner
+        may then confirm it; the same note again answers the same draft."""
+        del idempotency_key
+        _queries(request, set())
+        actor = context(request, property_id, frozenset({FINANCIAL_APPROVE_CAPABILITY}))
+        current = visible(
+            actor,
+            property_id,
+            _draft(
+                _invoke(lambda: flow.get(property_id, draft_id, actor=actor)),
+                property_id,
+                draft_id,
+            ),
+        )
+        if current.get("prepared_by") != _actor_text(actor):
+            raise RefusedRequest(DRAFT_OWN_NOTE_OWNER_ONLY)
+
+        def note() -> dict[str, object]:
+            try:
+                return flow.note_own(property_id, draft_id, body.reason, actor=actor)
+            except FinancialDraftAuthorizationError as exc:
+                raise RefusedRequest(DRAFT_OWN_NOTE_OWNER_ONLY) from exc
+            except FinancialDraftDecidedError:
+                raise
+            except FinancialDraftConflictError as exc:
+                raise RefusedRequest(DRAFT_OWN_NOTE_OTHER) from exc
+
+        result = _invoke(note)
+        return envelope(request, _draft(result, property_id, draft_id))
+
+    @router.post(
         "/properties/{property_id}/financial-drafts/{draft_id}/confirm",
         dependencies=[Depends(_financial_json)],
     )
@@ -554,10 +606,16 @@ def create_financial_draft_router(
             state == "CONFIRMED" and _confirmed_by(current) != _actor_text(actor)
         ):
             raise RefusedRequest(DRAFT_ALREADY_DECIDED)
+        own = state == "PENDING" and current.get("prepared_by") == _actor_text(actor)
         try:
             result = _confirm_invoke(
                 lambda: flow.confirm(property_id, current, actor=actor), current
             )
+        except HTTPException as exc:
+            # DL-372: the database refuses the preparer, unless the Owner wrote a note first.
+            if own and exc.status_code == 403:
+                raise RefusedRequest(DRAFT_SELF_CONFIRM) from exc
+            raise
         except RefusedRequest as exc:
             # Decided by someone else after the read above: say so, not "cannot be confirmed".
             if exc.refusal in {DRAFT_CONFIRM_REFUSED, DRAFT_CONFIRM_NOT_AVAILABLE}:

@@ -26143,6 +26143,82 @@
     ]
    }
   },
+  "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/own-note": {
+   "post": {
+    "description": "DL-372: the Owner writes a note on a waiting draft the Owner prepared, so the Owner\nmay then confirm it; the same note again answers the same draft.",
+    "operationId": "note_own_draft_api_v1_properties__property_id__financial_drafts__draft_id__own_note_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "draft_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Draft Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Idempotency-Key",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReversalInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Note Own Draft Api V1 Properties  Property Id  Financial Drafts  Draft Id  Own Note Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Note Own Draft",
+    "tags": [
+     "financial-drafts"
+    ]
+   }
+  },
   "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/reject": {
    "post": {
     "description": "Reject a waiting draft (financial.approve only). The draft id is the idempotency\nidentity: the header is required as on every financial command but is not stored.",

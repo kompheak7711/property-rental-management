@@ -1310,6 +1310,7 @@ export function App({
             active={shown("approvals")}
             actorId={session.actor_id}
             approvalsApi={approvalsApi}
+            isOwner={session.account_class === "owner"}
             capabilities={capabilities}
             decisionApi={draftDecisionApi}
             language={language}

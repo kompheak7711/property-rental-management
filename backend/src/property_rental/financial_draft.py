@@ -267,6 +267,19 @@ class FinancialDraftService:
             mutation=True,
         )
 
+    def note_own(
+        self, property_id: UUID, draft_id: UUID, note: str, *, actor: AuthenticatedActor
+    ) -> dict[str, object]:
+        """DL-372: the Owner's note on a money draft the Owner prepared, written before the
+        Owner confirms it; the database refuses everyone else and every other draft."""
+        actor_id = require_financial_approver(actor, property_id)
+        _identity(draft_id, "draft_id")
+        return self._call(
+            "SELECT app.note_own_financial_draft(%s,%s,%s,%s)",
+            (property_id, actor_id, draft_id, _reason(note)),
+            mutation=True,
+        )
+
     def withdraw(
         self,
         property_id: UUID,
