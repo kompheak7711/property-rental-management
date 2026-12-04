@@ -71920,13 +71920,14 @@
     {
       "test_id": "TEST-FE-2290",
       "upstream_ids": [
+        "DL-340",
         "DL-243",
         "DL-201"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/joint/JointInspections.test.tsx",
       "status": "implemented",
-      "notes": "Property \u203a Inspections lists the Joint Inspections (number, kind, Unit, Lease and tenant, date, problems, status), filters them by kind and status and links each to its form; the older inspections stay linked."
+      "notes": "Property \u203a Inspections lists the Draft Joint Inspections to continue on To do and the finished ones on Done (kind, Unit, Lease and tenant, date, problems, status), filters Done by kind and opens each in its form."
     },
     {
       "test_id": "TEST-FE-2291",
@@ -72114,6 +72115,28 @@
       "test_path": "backend/tests/test_joint_inspection_copy_migration.py",
       "status": "implemented",
       "notes": "A Done Joint Inspection is queued once for each person linked to its Lease in their language, never as a Draft nor to a late link; Staff cannot run the queue; the send job reads the inspection and its two signature files; a queued copy cannot be deleted."
+    },
+    {
+      "test_id": "test_migration_490_follows_484_and_is_forward_only",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_inspections_due_migration.py",
+      "status": "implemented",
+      "notes": "Migration 20271010_490 follows 484 and refuses a downgrade."
+    },
+    {
+      "test_id": "test_the_page_lists_the_lease_and_the_move_out_shows_the_move_in_photos",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_inspections_due_migration.py",
+      "status": "implemented",
+      "notes": "The Inspections read lists each signed or lately ended Lease with its Joint Inspections, and a move-out line carries the photos of the same line at move-in."
     },
     {
       "test_id": "TEST-FE-2305",
@@ -80701,6 +80724,116 @@
       "test_path": "frontend/src/shell/errorSummary.test.tsx",
       "status": "implemented",
       "notes": "U8: a refused long form (more than 8 fields, a group of option buttons counting as one, or 2 or more section headings) shows an error summary at its top: \"Check these N boxes\", one line per wrong box in the form's order with its label (without Required) and its red message; a line moves the cursor to its box; the cursor still goes to the first wrong box; the summary is made again at each Save and goes away when nothing is wrong; a short form and a form with its own summary get none; the summary spans all columns; Khmer words."
+    },
+    {
+      "test_id": "TEST-FE-2600",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A Lease is due from 7 days before to 7 days after it starts or ends, without renewals and without a Joint Inspection already started."
+    },
+    {
+      "test_id": "TEST-FE-2601",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Property \u203a Inspections opens on To do: the summary, the Draft to continue with its progress, and the due Leases with Start, which opens the new inspection."
+    },
+    {
+      "test_id": "TEST-FE-2602",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A refused start says why; a role that cannot record sees the lists without Start."
+    },
+    {
+      "test_id": "TEST-FE-2603",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Start inspection finds the Lease by Unit or tenant, starts what is not done yet and goes on with a Draft."
+    },
+    {
+      "test_id": "TEST-FE-2604",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A long Due list shows 5 first, and Done recently leads to all done inspections."
+    },
+    {
+      "test_id": "TEST-FE-2605",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/inspections/InspectionsPage.test.tsx",
+      "status": "implemented",
+      "notes": "One message when the page cannot be read, with Try again, and no tabs until it is."
+    },
+    {
+      "test_id": "TEST-FE-2606",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "The form shows one room at a time with how many lines are left, a progress bar, and Next in the bottom bar."
+    },
+    {
+      "test_id": "TEST-FE-2607",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "A move-out line shows the photos taken of it at move-in."
+    },
+    {
+      "test_id": "TEST-FE-2608",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "Removing a photo is red and asks once more."
+    },
+    {
+      "test_id": "TEST-FE-2609",
+      "upstream_ids": [
+        "DL-340",
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/JointInspections.test.tsx",
+      "status": "implemented",
+      "notes": "Times are Phnom Penh times, the finished summary is one card with Replace, and the meter box says Meter reading."
     },
     {
       "test_id": "TEST-FE-2670",

@@ -35,7 +35,7 @@ def test_migration_422_follows_430_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(config)
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270806_430"
-    assert scripts.get_heads() == ["20271004_484"]  # parking step 3b 440 follows 439
+    assert scripts.get_heads() == ["20271010_490"]  # parking step 3b 440 follows 439
     with pytest.raises(NotImplementedError, match="forward-only"):
         revision.module.downgrade()
 
@@ -51,7 +51,12 @@ def test_the_inspections_page_lists_the_unit_checks_with_their_problem_reports(
 ) -> None:
     db = inspections_database
     empty = run(db.runtime_url, READ, db.property_id, db.manager)
-    assert empty == {"as_of": str(db.today), "move_outs": [], "unit_checks": []}
+    assert empty == {
+        "as_of": str(db.today),
+        "move_outs": [],
+        "unit_checks": [],
+        "leases": [],
+    }
 
     technician = add_employee(
         db,

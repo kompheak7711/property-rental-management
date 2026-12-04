@@ -146,17 +146,6 @@
   object-fit: cover;
 }
 
-.ji-photos figure button {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  border-radius: var(--radius-circle);
-  background: var(--surface);
-}
-
 .ji-addphoto {
   position: relative;
   cursor: pointer;
@@ -173,10 +162,6 @@
   gap: 12px;
 }
 
-.ji-meter h3 {
-  margin: 0 0 8px;
-}
-
 .ji-summary {
   display: flex;
   flex-wrap: wrap;
@@ -187,10 +172,20 @@
   padding: 6px 0;
 }
 
+/* DL-340 review fix 8: the pads one under the other, each the full width of the card, so a
+   finger has room to sign on a tablet held upright. */
 .ji-signs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+
+.ji-signs h2 {
+  margin: 0;
+}
+
+.ji-signs p {
+  margin: 2px 0 0;
 }
 
 .ji-pad {
@@ -228,6 +223,163 @@
   margin-top: 16px;
 }
 
+/* DL-340: the room buttons; each says how many lines are left, a finished room has a tick. */
+.ji-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.ji-rooms button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ji-rooms button.done {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.ji-rooms button[aria-current="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.ji-left {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+/* Review fix 4: a line not marked yet stands out with a dashed box until it is marked. */
+.ji-line.open {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+}
+
+.ji-line.open + .ji-line {
+  border-top: 0;
+}
+
+.ji-notyet {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+/* The move-in photos of the same line, beside it at move-out. */
+.ji-before {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ji-before img {
+  width: 56px;
+  height: 56px;
+}
+
+/* Review fix 7: a red remove button on each photo, then a second tap to be sure. */
+.shell-view .ji-photos figure .ji-photo-x,
+.ji-photos figure .ji-photo-x {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-circle);
+  background: var(--err);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+
+.ji-photo-x::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
+.ji-photo-ask {
+  display: grid;
+  gap: 6px;
+  max-width: 180px;
+  margin-top: 6px;
+}
+
+/* DL-340: Back and Next stay at the bottom of the screen, in reach of a thumb. */
+.ji-form {
+  padding-bottom: 8px;
+}
+
+.ji-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 16px 0 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.ji-bar-in {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ji-bar .ui-btn {
+  min-height: 48px;
+}
+
+/* Review fix 12: the finished inspection's summary in one card. */
+.ji-donecard > p {
+  margin: 0 0 8px;
+}
+
+.ji-replace {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ji-replace h3,
+.ji-replace p {
+  margin: 0;
+}
+
+.ji-check p {
+  margin: 4px 0;
+}
+
+.ji-meter h2 {
+  margin: 0 0 8px;
+}
+
 .ji-lease ul {
   margin: 0;
 }
@@ -235,6 +387,8 @@
 @media print {
   .ji-noprint,
   .ji-steps,
+  .ji-rooms,
+  .ji-bar,
   .ji-nav {
     display: none;
   }
@@ -276,4 +430,162 @@
 #ji-key-note,
 #ji-reason {
   max-width: 560px;
+}
+
+/* DL-340 (owner 04/12/2026, "Full redesign"): the Inspections page lists. Every list is one
+   card with the same rows: when on the left, what and who in the middle, one action on the
+   right. On a phone the action goes under the words. */
+.ji-sechead {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.ji-sechead h2 {
+  margin: 0;
+}
+
+.ji-sechead p {
+  margin: 0;
+}
+
+.ji-sechead-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ji-rows {
+  display: grid;
+  margin: 0;
+}
+
+.ji-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ji-row:first-child {
+  border-top: 0;
+}
+
+.ji-pickrows .ji-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ji-when {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+
+.ji-when b {
+  font-size: var(--fs-s);
+}
+
+.ji-when-late {
+  color: var(--err);
+}
+
+.ji-when-today {
+  color: var(--primary);
+}
+
+.ji-rowmain {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ji-rowtitle,
+.ji-rowsub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 0;
+}
+
+.ji-rowsub {
+  color: var(--muted);
+  font-size: var(--fs-s);
+}
+
+.ji-rowact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.ji-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  max-width: 420px;
+  margin-top: 4px;
+}
+
+.ji-progress .ui-progress {
+  flex: 1 1 120px;
+}
+
+.ji-form > .ji-progress {
+  margin: 4px 0 12px;
+}
+
+.ji-more {
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.ji-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (max-width: 639px) {
+  .ji-row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .ji-rowact {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .ji-pickrows .ji-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* DL-340: on a phone the steps and the room buttons are one row each that slides sideways, so
+   the first lines of the room are on the first screen. */
+@media (max-width: 639px) {
+  .ji-steps,
+  .ji-rooms {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .ji-steps button,
+  .ji-rooms button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .ji-saved {
+    flex: 0 0 auto;
+  }
 }
