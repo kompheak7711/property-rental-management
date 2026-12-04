@@ -78,7 +78,9 @@ ReportRole = Literal["CLEANER", "TECHNICIAN", "CARETAKER", "METER_READER", "AUTH
 CaretakerShift = Literal["MORNING", "AFTERNOON", "NIGHT"]
 ShiftCode = Literal["MORNING", "AFTERNOON", "NIGHT", "OFFICE"]
 # DL-356 (owner 04/12/2026): the six new employee items.
-Sex = Literal["MALE", "FEMALE"]
+# The same order as CustomerGender: Python caches "Literal[...] | None" by equal value, so a
+# different order would make the OpenAPI document depend on which module loads first.
+Sex = Literal["FEMALE", "MALE"]
 Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Relation = Literal[
     "FATHER",

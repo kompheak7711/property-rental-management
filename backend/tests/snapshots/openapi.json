@@ -8165,8 +8165,8 @@
      },
      "sex": {
       "enum": [
-       "MALE",
-       "FEMALE"
+       "FEMALE",
+       "MALE"
       ],
       "title": "Sex",
       "type": "string"
