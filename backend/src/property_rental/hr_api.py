@@ -77,6 +77,26 @@ ReportRole = Literal["CLEANER", "TECHNICIAN", "CARETAKER", "METER_READER", "AUTH
 # Only the Property caretaker picks a shift; the database gives every other job OFFICE hours.
 CaretakerShift = Literal["MORNING", "AFTERNOON", "NIGHT"]
 ShiftCode = Literal["MORNING", "AFTERNOON", "NIGHT", "OFFICE"]
+# DL-356 (owner 04/12/2026): the six new employee items.
+Sex = Literal["MALE", "FEMALE"]
+Country = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
+Relation = Literal[
+    "FATHER",
+    "MOTHER",
+    "HUSBAND",
+    "WIFE",
+    "BROTHER",
+    "SISTER",
+    "SON",
+    "DAUGHTER",
+    "OTHER_RELATIVE",
+    "FRIEND",
+    "OTHER",
+]
+LeaveType = Literal[
+    "RESIGNED", "CONTRACT_ENDED", "DISMISSED", "SERIOUS_MISCONDUCT", "DEATH", "OTHER"
+]
+ContractType = Literal["UDC", "FDC"]
 
 
 class HrFlow(Protocol):
@@ -263,9 +283,25 @@ class IdPhoto(_Body):
     content_base64: Annotated[str, StringConstraints(min_length=4, max_length=28_000_000)]
 
 
+class EmergencyContact(_Body):
+    name: Name
+    relation: Relation
+    phone: Short
+
+
+class NewContract(_Body):
+    """UDC has no end date; FDC needs one. The probation end is optional (3 months at most)."""
+
+    contract_type: ContractType
+    ends_on: Day | None = None
+    probation_ends_on: Day | None = None
+
+
 class NewEmployee(_Body):
     name_en: Name
     name_km: Name
+    sex: Sex
+    nationality: Country
     phone: Short | None = None
     job_title_id: Id
     shift_code: CaretakerShift | None = None
@@ -276,6 +312,10 @@ class NewEmployee(_Body):
     pay: PayTerms | None = None
     identity: NewIdentity
     id_photo: IdPhoto
+    # The end date printed on the ID card or passport, kept on the ID photo's document.
+    id_expires_on: Day | None = None
+    emergency_contact: EmergencyContact
+    contract: NewContract
     # The ID number belonged to someone who has left: save only after "Hire again?".
     hire_again: bool | None = None
 
@@ -290,6 +330,7 @@ class EmployeeStep(_Body):
         "TELEGRAM_LINK",
         "TELEGRAM_UNLINK",
         "DOCUMENT_REMOVE",
+        "CONTRACT",
     ]
     reason: Text | None = None
     effective_date: Day | None = None
@@ -297,6 +338,13 @@ class EmployeeStep(_Body):
     name_km: Name | None = None
     phone: Short | None = None
     user_actor_id: Id | None = None
+    sex: Sex | None = None
+    nationality: Country | None = None
+    emergency_contact: EmergencyContact | None = None
+    leave_type: LeaveType | None = None
+    contract_type: ContractType | None = None
+    ends_on: Day | None = None
+    probation_ends_on: Day | None = None
     job_title_id: Id | None = None
     shift_code: CaretakerShift | None = None
     usual_day_off: Annotated[int, Field(ge=1, le=7)] | None = None
@@ -516,13 +564,17 @@ def create_hr_router(resolver: ActorResolver, flow: HrFlow, settings: Settings) 
             raise _http(exc) from exc
         change = body(form)
         del change["id_photo"]
-        change["id_document"] = {
+        expires_on = change.pop("id_expires_on", None)
+        document: dict[str, object] = {
             "original_name": form.id_photo.file_name.strip(),
             "media_type": form.id_photo.media_type,
             "byte_size": len(content),
             "sha256": hashlib.sha256(content).hexdigest(),
             "storage_key": key,
         }
+        if expires_on is not None:
+            document["expires_on"] = expires_on
+        change["id_document"] = document
         try:
             made = flow.call("hr_add_employee", (property_id, change, actor, uuid4()))
         except REFUSED as exc:

@@ -40,7 +40,7 @@ def invoice_database(migrated_database_url: str) -> Iterator[HrDatabase]:
 
 def test_the_migration_follows_483_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == [REVISION]
+    assert scripts.get_heads() == ["20271005_492"]
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271003_483"
     with pytest.raises(RuntimeError, match="forward-only"):

@@ -165,6 +165,15 @@ IDENTITY = {
 }
 
 
+# DL-356 (owner 04/12/2026): Add employee also needs these (migration 20271005_492).
+NEW_ITEMS: dict[str, Any] = {
+    "sex": "FEMALE",
+    "nationality": "KH",
+    "emergency_contact": {"name": "Chan Sokha", "relation": "MOTHER", "phone": "012888214"},
+    "contract": {"contract_type": "UDC"},
+}
+
+
 def id_document() -> dict[str, Any]:
     """What the API keeps for the ID photo it saved first (a new storage key each time)."""
     return {
@@ -189,6 +198,7 @@ def add_employee(db: HrDatabase, actor: uuid.UUID | None = None, **body: Any) ->
         "start_date": str(db.today - timedelta(days=60)),
         "identity": identity,
         "id_document": id_document(),
+        **NEW_ITEMS,
     } | body
     made = run(db.runtime_url, ADD, db.property_id, json.dumps(form), actor or db.owner)
     return uuid.UUID(str(made))
@@ -391,7 +401,14 @@ def test_owner_adds_salary_and_history_is_kept(hr_database: HrDatabase) -> None:
         db.accountant,
     )
     assert reads == 1
-    step(db, person, "LEAVE", effective_date=str(db.today - timedelta(days=1)), reason="Moved away")
+    step(
+        db,
+        person,
+        "LEAVE",
+        effective_date=str(db.today - timedelta(days=1)),
+        reason="Moved away",
+        leave_type="RESIGNED",
+    )
     assert read(db, person)["state"] == "LEFT"
     refused(
         db.runtime_url,
@@ -401,7 +418,7 @@ def test_owner_adds_salary_and_history_is_kept(hr_database: HrDatabase) -> None:
         person,
         None,
         "LEAVE",
-        json.dumps({"effective_date": str(db.today), "reason": "Again"}),
+        json.dumps({"effective_date": str(db.today), "reason": "Again", "leave_type": "OTHER"}),
         db.owner,
     )
 
@@ -480,7 +497,14 @@ def test_telegram_staff_request_and_links(hr_database: HrDatabase) -> None:
     links = read(db, worker)["telegram"]
     step(db, worker, "TELEGRAM_UNLINK", link_id=links[0]["link_id"], reason="Lost phone")
     assert len(read(db, worker)["telegram"]) == 1
-    step(db, worker, "LEAVE", effective_date=str(db.today - timedelta(days=1)), reason="Left")
+    step(
+        db,
+        worker,
+        "LEAVE",
+        effective_date=str(db.today - timedelta(days=1)),
+        reason="Left",
+        leave_type="RESIGNED",
+    )
     gone = run(
         db.runtime_url, "SELECT app.hr_telegram_staff(%s, %s, %s)", db.property_id, 5550001, db.bot
     )

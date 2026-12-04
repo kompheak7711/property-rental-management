@@ -21,13 +21,15 @@ import {
 import { ErrorSummaries } from "../shell/errorSummary";
 import { AttendancePage } from "./AttendancePage";
 import { failureText } from "./common";
-import { EmployeesPage } from "./EmployeesPage";
+import { countryChoices } from "./countries";
+import { EmployeesPage, monthsAfter } from "./EmployeesPage";
 import {
   type AttendanceDay,
   type AttendanceWeek,
   type Employee,
   type EmployeeDetail,
   type HrApi,
+  type HistoryLine,
   type HrChoices,
   HrError,
   hrApi,
@@ -392,8 +394,32 @@ const ID_PHOTO = {
   content_base64: btoa("sample ID"),
 };
 
-/** Fill the ID details and the ID photo of the Add employee form. */
+// HR design PR 2 (DL-356): every new employee has a sex, a nationality (Cambodia unless
+// changed), an emergency contact and a contract type.
+const NEW_ITEMS = {
+  sex: "FEMALE",
+  nationality: "KH",
+  emergency_contact: {
+    name: "Chan Sokha",
+    relation: "MOTHER",
+    phone: "012888214",
+  },
+  contract: { contract_type: "UDC" },
+};
+
+/** Fill the ID details, the ID photo and the other required items of the Add employee form. */
 function fillId(box: HTMLElement) {
+  fireEvent.click(within(box).getByLabelText("Female"));
+  fireEvent.change(within(box).getByLabelText(/^Emergency contact name/), {
+    target: { value: "Chan Sokha" },
+  });
+  fireEvent.change(within(box).getByLabelText(/^Relation/), {
+    target: { value: "MOTHER" },
+  });
+  fireEvent.change(within(box).getByLabelText(/^Emergency contact phone/), {
+    target: { value: "012888214" },
+  });
+  fireEvent.click(within(box).getByLabelText("No end date (UDC)"));
   fireEvent.change(within(box).getByLabelText(/ID card or passport number/), {
     target: { value: "010101010" },
   });
@@ -557,6 +583,7 @@ describe("HRIS phase 6 screens", () => {
     expect(api.addEmployee).toHaveBeenCalledWith(PROPERTY, {
       name_en: "Keo Sophea",
       name_km: "កែវ សុភា",
+      ...NEW_ITEMS,
       job_title_id: "job-1",
       usual_day_off: 7,
       start_date: "2026-11-05",
@@ -566,7 +593,7 @@ describe("HRIS phase 6 screens", () => {
     });
   });
 
-  it("TEST-FE-1301 an employee page hides pay without See salaries, and Set end date needs a reason", async () => {
+  it("TEST-FE-1301 an employee page hides pay without See salaries, and Set end date needs why they left (DL-356)", async () => {
     window.history.replaceState(null, "", "#/employees/emp-1");
     const api = fakeApi({
       employee: vi.fn(() =>
@@ -586,9 +613,10 @@ describe("HRIS phase 6 screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set end date" }));
     const box = dialog();
     fireEvent.click(within(box).getByRole("button", { name: "Set end date" }));
-    expect(within(box).getByText("Enter a reason.")).toBeInTheDocument();
+    expect(within(box).getByText("Choose why they left.")).toBeInTheDocument();
     expect(api.employeeStep).not.toHaveBeenCalled();
-    fireEvent.change(within(box).getByLabelText(/Reason/), {
+    fireEvent.click(within(box).getByLabelText("Resigned"));
+    fireEvent.change(within(box).getByLabelText(/^Note/), {
       target: { value: "Moves away" },
     });
     fireEvent.click(within(box).getByRole("button", { name: "Set end date" }));
@@ -596,7 +624,12 @@ describe("HRIS phase 6 screens", () => {
     expect(api.employeeStep).toHaveBeenCalledWith(
       PROPERTY,
       expect.objectContaining({ employee_id: "emp-1", version: 3 }),
-      { step: "LEAVE", effective_date: "2026-11-05", reason: "Moves away" },
+      {
+        step: "LEAVE",
+        effective_date: "2026-11-05",
+        leave_type: "RESIGNED",
+        reason: "Moves away",
+      },
     );
   });
 
@@ -1012,6 +1045,7 @@ describe("HRIS phase 6 screens", () => {
     expect(api.addEmployee).toHaveBeenCalledWith(PROPERTY, {
       name_en: "Sok Mara",
       name_km: "សុខ ម៉ារ៉ា",
+      ...NEW_ITEMS,
       job_title_id: "job-2",
       shift_code: "NIGHT",
       start_date: "2026-11-05",
@@ -1565,7 +1599,17 @@ describe("HR design (DL-359, owner 04/12/2026)", () => {
     );
     const box = dialog();
     fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
-    const summary = await within(box).findByText("Check these 7 boxes");
+    // Names (2), sex, ID number, date and place of birth, address, photo, the emergency
+    // contact (3) and the contract type: 12 boxes.
+    const summary = await within(box).findByText("Check these 12 boxes");
+    expect(
+      within(box).getByRole("button", { name: "Sex: Choose male or female." }),
+    ).toBeInTheDocument();
+    expect(
+      within(box).getByRole("button", {
+        name: "Contract type: Choose the contract type.",
+      }),
+    ).toBeInTheDocument();
     expect(
       within(box).getByRole("button", {
         name: "Name in English: Enter the name in English.",
@@ -1637,5 +1681,343 @@ describe("HR design (DL-359, owner 04/12/2026)", () => {
     expect(
       screen.getByText("Requested via Telegram").closest("td"),
     ).toHaveClass("wrap");
+  });
+});
+
+describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/2026)", () => {
+  const SOKHA = {
+    name: "Chan Sokha",
+    relation: "MOTHER" as const,
+    phone: "012888214",
+    at: "2026-12-04T10:00:00+07:00",
+  };
+  const FDC = {
+    contract_id: "con-1",
+    contract_type: "FDC" as const,
+    starts_on: "2026-08-22",
+    ends_on: "2027-08-21",
+    probation_ends_on: "2026-10-22",
+    at: "2026-12-04T10:00:00+07:00",
+  };
+  const COMPLETE: EmployeeDetail = {
+    ...DETAIL,
+    sex: "FEMALE",
+    nationality: "KH",
+    contract: FDC,
+    missing: [],
+    emergency_contact: SOKHA,
+    contracts: [{ ...FDC, reason: "New employee", by: "Owner" }],
+  };
+
+  it("TEST-FE-2646 Add employee: Cambodia first, a fixed-term contract needs its end date, probation within 3 months, the ID end date is sent", async () => {
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add employee" }),
+    );
+    const box = dialog();
+    const nationality: HTMLSelectElement =
+      within(box).getByLabelText(/^Nationality/);
+    expect(nationality.value).toBe("KH");
+    expect(nationality.options[0]?.textContent).toBe("Cambodia");
+    fireEvent.change(within(box).getByLabelText(/Name in English/), {
+      target: { value: "Keo Sophea" },
+    });
+    fireEvent.change(within(box).getByLabelText(/Name in Khmer/), {
+      target: { value: "កែវ សុភា" },
+    });
+    fillId(box);
+    // The caretaker's shift says the night shift is for staff aged 18 or older.
+    fireEvent.change(within(box).getByLabelText(/^Job/), {
+      target: { value: "job-2" },
+    });
+    expect(
+      within(box).getByText(/Night shift is only for staff aged 18 or older/),
+    ).toBeVisible();
+    expect(within(box).queryByLabelText(/^Contract end date/)).toBeNull();
+    fireEvent.click(within(box).getByLabelText("Fixed end date (FDC)"));
+    fireEvent.change(within(box).getByLabelText(/^Probation ends/), {
+      target: { value: "06/02/2027" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    expect(
+      await within(box).findByText("Choose the contract end date."),
+    ).toBeVisible();
+    expect(
+      within(box).getByText("Probation ends within 3 months of the start."),
+    ).toBeVisible();
+    expect(api.addEmployee).not.toHaveBeenCalled();
+    fireEvent.change(within(box).getByLabelText(/^Contract end date/), {
+      target: { value: "04/11/2027" },
+    });
+    fireEvent.change(within(box).getByLabelText(/^Probation ends/), {
+      target: { value: "05/02/2027" },
+    });
+    fireEvent.change(nationality, { target: { value: "TH" } });
+    fireEvent.change(within(box).getByLabelText(/^ID end date/), {
+      target: { value: "01/01/2030" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    await screen.findByText("Employee Keo Sophea added.");
+    expect(api.addEmployee).toHaveBeenCalledWith(
+      PROPERTY,
+      expect.objectContaining({
+        sex: "FEMALE",
+        nationality: "TH",
+        emergency_contact: NEW_ITEMS.emergency_contact,
+        contract: {
+          contract_type: "FDC",
+          ends_on: "2027-11-04",
+          probation_ends_on: "2027-02-05",
+        },
+        id_expires_on: "2030-01-01",
+      }),
+    );
+  });
+
+  it("TEST-FE-2647 the employee page shows sex, nationality, emergency contact, contract and probation; older staff show Missing", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi({
+      employee: vi.fn(() => Promise.resolve(COMPLETE)),
+    });
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const details = await screen.findByRole("region", { name: "Details" });
+    const row = (label: string) =>
+      within(details).getByText(label, { selector: "dt" })
+        .nextElementSibling as HTMLElement;
+    expect(row("Sex")).toHaveTextContent("Female");
+    expect(row("Nationality")).toHaveTextContent("Cambodia");
+    expect(row("Emergency contact")).toHaveTextContent(
+      "Chan Sokha (Mother) · 012888214",
+    );
+    expect(row("Contract")).toHaveTextContent(
+      "Fixed end date (FDC) · ends 21/08/2027",
+    );
+    expect(row("Probation")).toHaveTextContent("Ended 22/10/2026");
+    expect(
+      within(details).getByRole("button", { name: "New contract" }),
+    ).toBeVisible();
+    expect(within(details).queryByText("Missing")).toBeNull();
+    // Employment history: the contract is a line of its own.
+    const history = screen.getByRole("region", { name: "Employment history" });
+    expect(within(history).getByText(/· Contract$/)).toBeVisible();
+    expect(
+      within(history).getByText("Fixed end date (FDC) · ends 21/08/2027"),
+    ).toBeVisible();
+    cleanup();
+
+    // Someone added before 04/12/2026: the four items say Missing, and Add contract.
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const old = await screen.findByRole("region", { name: "Details" });
+    expect(within(old).getAllByText("Missing")).toHaveLength(4);
+    expect(
+      within(old).getByRole("button", { name: "Add contract" }),
+    ).toBeVisible();
+    expect(within(old).queryByText("Probation")).toBeNull();
+  });
+
+  it("TEST-FE-2648 Add contract for older staff starts on their start date and sends the CONTRACT step", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add contract" }),
+    );
+    const box = dialog();
+    expect(
+      within(box).getByRole("heading", { name: "Add contract · Chan Dara" }),
+    ).toBeVisible();
+    expect(within(box).getByLabelText(/^Contract start date/)).toHaveValue(
+      "22/08/2026",
+    );
+    fireEvent.click(within(box).getByRole("button", { name: "Add contract" }));
+    expect(
+      await within(box).findByText("Choose the contract type."),
+    ).toBeVisible();
+    expect(api.employeeStep).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByLabelText("No end date (UDC)"));
+    fireEvent.change(within(box).getByLabelText(/^Probation ends/), {
+      target: { value: "22/10/2026" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Add contract" }));
+    await screen.findByText("Chan Dara saved.");
+    expect(api.employeeStep).toHaveBeenCalledWith(
+      PROPERTY,
+      expect.objectContaining({ employee_id: "emp-1", version: 3 }),
+      {
+        step: "CONTRACT",
+        effective_date: "2026-08-22",
+        contract_type: "UDC",
+        probation_ends_on: "2026-10-22",
+      },
+    );
+  });
+
+  it("TEST-FE-2649 Change details completes the missing items; an unchanged emergency contact is not sent again", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change details" }),
+    );
+    let box = dialog();
+    fireEvent.click(within(box).getByLabelText("Male"));
+    fireEvent.change(within(box).getByLabelText(/^Nationality/), {
+      target: { value: "KH" },
+    });
+    // A half-typed contact is refused box by box.
+    fireEvent.change(within(box).getByLabelText(/^Emergency contact name/), {
+      target: { value: "Chan Sokha" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Save" }));
+    expect(
+      await within(box).findByText("Choose how they are related."),
+    ).toBeVisible();
+    expect(api.employeeStep).not.toHaveBeenCalled();
+    fireEvent.change(within(box).getByLabelText(/^Relation/), {
+      target: { value: "SISTER" },
+    });
+    fireEvent.change(within(box).getByLabelText(/^Emergency contact phone/), {
+      target: { value: "012888214" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Save" }));
+    await screen.findByText("Chan Dara saved.");
+    expect(api.employeeStep).toHaveBeenCalledWith(
+      PROPERTY,
+      expect.objectContaining({ employee_id: "emp-1" }),
+      {
+        step: "DETAILS",
+        name_en: "Chan Dara",
+        name_km: "ចាន់ ដារ៉ា",
+        phone: "012 345 678",
+        sex: "MALE",
+        nationality: "KH",
+        emergency_contact: {
+          name: "Chan Sokha",
+          relation: "SISTER",
+          phone: "012888214",
+        },
+      },
+    );
+    cleanup();
+
+    // With the contact already saved and not changed, it is left out.
+    const again = fakeApi({
+      employee: vi.fn(() => Promise.resolve(COMPLETE)),
+    });
+    render(
+      <EmployeesPage
+        active
+        api={again}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change details" }),
+    );
+    box = dialog();
+    fireEvent.click(within(box).getByRole("button", { name: "Save" }));
+    await screen.findByText("Chan Dara saved.");
+    const sent = vi.mocked(again.employeeStep).mock.calls[0]?.[2];
+    expect(sent).toBeDefined();
+    expect(sent).not.toHaveProperty("emergency_contact");
+  });
+
+  it("TEST-FE-2650 History says why someone left, and a note is shown only when it adds something", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const left = (id: string, day: string, reason: string): HistoryLine => ({
+      event_id: id,
+      event_type: "LEFT",
+      effective_date: day,
+      job_title_id: "job-1",
+      job_title_en: "Cleaner",
+      job_title_km: "អ្នកសម្អាត",
+      shift_code: "MORNING",
+      usual_day_off: 7,
+      leave_type: "RESIGNED",
+      reason,
+      at: "2026-11-04T10:00:00+07:00",
+      by: "Owner",
+    });
+    const api = fakeApi({
+      employee: vi.fn(() =>
+        Promise.resolve({
+          ...DETAIL,
+          history: [
+            ...DETAIL.history,
+            left("ev-2", "2026-09-30", "Resigned"),
+            left("ev-3", "2026-10-31", "Moves to Siem Reap"),
+          ],
+        }),
+      ),
+    });
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const history = await screen.findByRole("region", {
+      name: "Employment history",
+    });
+    expect(within(history).getAllByText("Resigned")).toHaveLength(2);
+    expect(within(history).getByText("Moves to Siem Reap")).toBeVisible();
+  });
+
+  it("TEST-FE-2651 probation dates: 3 months after the start, the last day of a short month; Cambodia is first in both languages", () => {
+    expect(monthsAfter("2026-11-05", 3)).toBe("2027-02-05");
+    expect(monthsAfter("2026-11-30", 3)).toBe("2027-02-28");
+    expect(monthsAfter("2027-11-30", 3)).toBe("2028-02-29");
+    expect(monthsAfter("2026-12-31", 1)).toBe("2027-01-31");
+    const english = countryChoices("en");
+    expect(english).toHaveLength(249);
+    expect(english[0]).toEqual({ code: "KH", name: "Cambodia" });
+    expect(english[1]?.name.localeCompare(english[2]?.name ?? "")).toBe(-1);
+    expect(countryChoices("km")[0]?.code).toBe("KH");
   });
 });

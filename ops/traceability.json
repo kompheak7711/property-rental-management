@@ -80991,6 +80991,147 @@
       "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
       "status": "implemented",
       "notes": "Paired columns chart: money in and money out side by side on one axis from zero with a legend, a tooltip and a line under each month, a hidden table for screen readers, and an axis top close above the highest bar."
+    },
+    {
+      "test_id": "TEST-FE-2646",
+      "upstream_ids": [
+        "DL-356",
+        "DL-357"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Add employee: Cambodia first, an FDC needs its end date, probation within 3 months of the start, the night shift note, and the ID end date is sent."
+    },
+    {
+      "test_id": "TEST-FE-2647",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The employee page shows sex, nationality, emergency contact, contract and probation; staff added before 04/12/2026 show Missing and Add contract."
+    },
+    {
+      "test_id": "TEST-FE-2648",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Add contract for older staff starts on their start date, needs the contract type and sends the CONTRACT step."
+    },
+    {
+      "test_id": "TEST-FE-2649",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Change details completes sex, nationality and the emergency contact; an unchanged emergency contact is not sent again."
+    },
+    {
+      "test_id": "TEST-FE-2650",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employment history says why someone left, and shows the note only when it adds something."
+    },
+    {
+      "test_id": "TEST-FE-2651",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Probation dates: 3 months after the start, the last day of a short month; Cambodia is first in English and Khmer."
+    },
+    {
+      "test_id": "test_the_migration_follows_484_and_is_forward_only",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "HR design PR 2: migration 492 follows 484 and is forward-only."
+    },
+    {
+      "test_id": "test_add_employee_needs_the_new_items",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Add employee needs the sex, nationality, emergency contact and contract type; FDC end and probation rules; the ID end date is saved."
+    },
+    {
+      "test_id": "test_old_staff_show_what_is_missing_and_can_be_completed",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Staff added before the migration show what is missing; Change details and the CONTRACT step complete it."
+    },
+    {
+      "test_id": "test_set_end_date_needs_why_they_left",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Set end date needs why they left; the note is optional."
+    },
+    {
+      "test_id": "test_nobody_under_18_works_the_night_shift",
+      "upstream_ids": [
+        "DL-357"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Nobody under 18 works the night shift: job change, Add employee and Weekly plan are refused; no date of birth is not blocked."
+    },
+    {
+      "test_id": "test_new_tables_are_append_only_and_hidden_from_runtime",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "The emergency contact and contract tables are append-only and hidden from the runtime role."
+    },
+    {
+      "test_id": "test_the_new_employee_items_go_through_the_steps",
+      "upstream_ids": [
+        "DL-356"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_hr_api.py",
+      "status": "implemented",
+      "notes": "The API sends the new items for Add employee, Change details, Set end date and the CONTRACT step."
+    },
+    {
+      "test_id": "test_the_migration_lists_earlier_night_shifts_under_18",
+      "upstream_ids": [
+        "DL-357"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_employee_items_migration.py",
+      "status": "implemented",
+      "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
     }
   ]
 }
