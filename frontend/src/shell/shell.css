@@ -287,8 +287,10 @@ html[lang="km"] {
 .shell-env {
   padding: 1px 6px;
   border-radius: var(--radius-s);
-  background: var(--accent);
-  color: #1b201e;
+  /* Accessibility check 04/12/2026: the darker accent with light words in the light theme
+     (5.8:1), the light accent with dark words in the dark theme (8.1:1); was 3.9:1. */
+  background: var(--accent-text);
+  color: var(--on-primary);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
