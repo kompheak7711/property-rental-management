@@ -61318,6 +61318,94 @@
       "notes": "General Ledger phase 6 step 5 (DESIGN.md round 22 Financial statements, G1 files): Migration 20270420_270 follows 20270419_269."
     },
     {
+      "test_id": "test_the_overview_shows_this_month_so_far_and_the_5_months_before_it_oldest_first",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "The Ledger Overview reads this month so far and the 5 months before it, oldest first, across a year end."
+    },
+    {
+      "test_id": "test_cash_in_and_out_come_from_the_cash_flow_amounts_and_a_month_with_no_money_is_zero",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "A month's cash in and out come from the Cash flow report's amounts (plus is in, minus is out); a month with no money is 0 and 0."
+    },
+    {
+      "test_id": "test_the_new_suppliers_make_one_to_do_item_with_what_was_spent_with_them",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "The suppliers added this month make one To-do item (new_suppliers, count, what was spent with them, link expenses), with who added each and the day; nothing waiting makes no item."
+    },
+    {
+      "test_id": "test_a_long_list_of_new_suppliers_is_cut_but_the_count_is_whole",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "At most 50 new suppliers are listed, and the To-do count still counts them all."
+    },
+    {
+      "test_id": "test_the_overview_needs_the_ledger_right_takes_no_values_and_is_not_cached",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "GET .../ledger/overview needs ledger.read (Staff are refused and nothing is read), takes no query values, is not cached, and answers 404 for no such Property."
+    },
+    {
+      "test_id": "test_the_overview_counts_cash_in_and_out_like_the_cash_flow_report",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "On PostgreSQL the Overview counts cash in and out like the Cash flow report: a move between own accounts is neither, a riel account counts in US cents, and this month's cash in less cash out is the report's change in cash."
+    },
+    {
+      "test_id": "test_the_overview_lists_the_suppliers_added_this_month_with_what_was_spent",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "On PostgreSQL the Overview lists the suppliers added this month with the day and the Expenses recorded with each (a Supplier bill counts, paid or not)."
+    },
+    {
+      "test_id": "test_the_runtime_login_reads_the_overview",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login can make both Overview reads (the new suppliers and the Cash flow amounts)."
+    },
+    {
       "test_id": "TEST-FE-1135",
       "upstream_ids": [
         "DL-118",
