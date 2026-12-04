@@ -261,15 +261,12 @@ export function BooksCheckPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="bkc-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="bkc-title">{lt(language, "bkc_t")}</h2>
-            <p>{lt(language, "bkc_head")}</p>
-          </div>
-        </PageHead>
-        {data !== null && <Counts data={data} language={language} />}
-      </section>
+      <PageHead sub={<p>{lt(language, "hd_bookscheck")}</p>} />
+      {data !== null && (
+        <section aria-label={lt(language, "bkc_t")} className="ui-card">
+          <Counts data={data} language={language} />
+        </section>
+      )}
       {data === null ? (
         <Waiting
           failed={answer.failed}

@@ -272,16 +272,22 @@ function JournalTab({
       />
     );
   }
+  const head = <PageHead sub={<p>{lt(language, "hd_journal")}</p>} />;
   if (data === null)
-    return <Waiting failed={failed} language={language} onRetry={reload} />;
+    return (
+      <>
+        {head}
+        <Waiting failed={failed} language={language} onRetry={reload} />
+      </>
+    );
   return (
     <section aria-labelledby="journal-title" className="ui-card pad0">
-      {/* Owner 16/11/2026: the tab already names the page, so the card title is for screen
+      {/* Owner 16/11/2026: the page head names the page, so the card title is for screen
           readers only, and the month box looks like the app's other choice boxes. */}
+      {head}
       <h2 className="ui-sr" id="journal-title">
         {lt(language, "j_title")}
       </h2>
-      <p className="ui-muted pad">{lt(language, "j_sub")}</p>
       <div className="ui-qa pad">
         <div className="ui-field">
           <label htmlFor="journal-month">{lt(language, "month")}</label>
@@ -631,8 +637,14 @@ function NeedsCheckTab({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const head = <PageHead sub={<p>{lt(language, "hd_needscheck")}</p>} />;
   if (data === null)
-    return <Waiting failed={failed} language={language} onRetry={reload} />;
+    return (
+      <>
+        {head}
+        <Waiting failed={failed} language={language} onRetry={reload} />
+      </>
+    );
   // A riel bank account is never a method's main account: it keeps riel only.
   const cash = data.chart.accounts.filter(
     (account) =>
@@ -648,6 +660,7 @@ function NeedsCheckTab({
   );
   return (
     <>
+      {head}
       {notice !== null && (
         <div className="ui-notice ok" role="status">
           <Icon name="check" />
@@ -661,7 +674,6 @@ function NeedsCheckTab({
             <span className="ui-num">{data.problems.length}</span>
           </h2>
         </header>
-        <p className="ui-muted pad">{lt(language, "nc_sub")}</p>
         {data.status !== undefined && (
           <div
             className={`ui-notice ${
@@ -1215,6 +1227,29 @@ function ChartTab({
   const detail = useHashDetail("chart");
   const read = useCallback(() => api.accounts(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<Chart>(active, read);
+  const head = (
+    <PageHead>
+      <p>{lt(language, "hd_chart")}</p>
+      <span className="ui-actions">
+        <a
+          className="ui-btn"
+          href={hashForPage("chart", OPENING)}
+          aria-label={lt(language, "ob_t")}
+          title={lt(language, "ob_t")}
+        >
+          <Icon name="list" small />
+          {lt(language, "b_opening")}
+        </a>
+      </span>
+    </PageHead>
+  );
+  if (data === null && detail === null)
+    return (
+      <>
+        {head}
+        <Waiting failed={failed} language={language} onRetry={reload} />
+      </>
+    );
   if (data === null)
     return <Waiting failed={failed} language={language} onRetry={reload} />;
   const chosen =
@@ -1234,25 +1269,7 @@ function ChartTab({
   }
   return (
     <>
-      <section aria-labelledby="chart-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="chart-title">{lt(language, "a_title")}</h2>
-            <p className="ui-muted">{lt(language, "a_sub")}</p>
-          </div>
-          <span className="ui-actions">
-            <a
-              className="ui-btn"
-              href={hashForPage("chart", OPENING)}
-              aria-label={lt(language, "ob_t")}
-              title={lt(language, "ob_t")}
-            >
-              <Icon name="list" small />
-              {lt(language, "b_opening")}
-            </a>
-          </span>
-        </PageHead>
-      </section>
+      {head}
       {ACCOUNT_TYPES.map((type) => {
         const accounts = data.accounts.filter(
           (account) => account.account_type === type,
@@ -1679,12 +1696,9 @@ function StatementsTab({
 
   return (
     <>
-      <section aria-labelledby="statements-title" className="ui-card">
+      <section aria-label={lt(language, "r_title")} className="ui-card">
         <PageHead>
-          <div>
-            <h2 id="statements-title">{lt(language, "r_title")}</h2>
-            <p>{lt(language, "r_sub")}</p>
-          </div>
+          <p>{lt(language, "hd_statements")}</p>
           {chosen !== "books-check" && (
             <span className="ui-actions">
               <button

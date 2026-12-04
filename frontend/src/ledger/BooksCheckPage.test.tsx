@@ -396,8 +396,11 @@ describe("Books check page", () => {
     expect(read).toHaveBeenCalledTimes(2);
     cleanup();
     show(fakeApi(), "km");
+    // DL-341: the page head says what the page is for, in one line.
     expect(
-      await screen.findByRole("heading", { name: "ពិនិត្យសៀវភៅបញ្ជី" }),
+      await screen.findByText(
+        "កម្មវិធី និង AI គណនេយ្យករ ពិនិត្យសៀវភៅបញ្ជីរៀងរាល់យប់ និងរាល់ពេលអ្នកបើកទំព័រនេះ។",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("ត្រូវកែមុនបិទខែ")).toBeInTheDocument();
   });

@@ -4239,8 +4239,9 @@ html[lang="km"] .ui-factlist dt {
 
 /* A link in running text keeps its place in the line but can be pressed on a 44 px tall and
    wide area (the owner's 44 × 44 rule): the padding grows the target, the margins give the
-   space back. */
+   space back. Ledger design (DL-341): a record number in a table (JE…, EX…, an account) too. */
 .shell-view a.ui-no,
+.shell-view .ui-table a.ui-num,
 .shell-view .ui-factlist a,
 .shell-view .ui-line a,
 .shell-view .ui-kv a,

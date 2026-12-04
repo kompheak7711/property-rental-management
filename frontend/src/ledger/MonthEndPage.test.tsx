@@ -112,6 +112,18 @@ function show(
 }
 
 describe("Month-end close", () => {
+  it("TEST-FE-2611 (DL-341) the page head has one short line and no second title", async () => {
+    show(fakeApi());
+    expect(
+      await screen.findByText(
+        "Close a month when every check is done. Nothing can be dated in a closed month.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Month-end close" }),
+    ).toBeNull();
+  });
+
   it("TEST-FE-1195 shows each check of the month to close and keeps Close off while one is red", async () => {
     show(fakeApi());
     expect(

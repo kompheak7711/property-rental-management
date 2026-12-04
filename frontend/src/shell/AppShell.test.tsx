@@ -644,3 +644,27 @@ describe("V1-058 R1 app shell", () => {
     expect(screen.getByText("letters")).toBeInTheDocument();
   });
 });
+
+describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
+  it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, while Invoices keeps the tab row as its head", () => {
+    renderShell("lclose");
+    const title = screen.getByRole("heading", {
+      level: 1,
+      name: "Month-end close",
+    });
+    expect(title).not.toHaveClass("ui-sr");
+    expect(title.closest(".shell-head")).not.toHaveClass("shell-head-tabbed");
+    const tabs = screen.getByRole("navigation", { name: "Month-end close" });
+    expect(
+      within(tabs).getByRole("link", { name: "Month-end close" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(tabs).getByRole("link", { name: "Books check" }),
+    ).toBeInTheDocument();
+    cleanup();
+    renderShell("invoices");
+    const invoices = screen.getByRole("heading", { level: 1 });
+    expect(invoices).toHaveClass("ui-sr");
+    expect(invoices.closest(".shell-head")).toHaveClass("shell-head-tabbed");
+  });
+});

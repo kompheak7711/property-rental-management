@@ -111,16 +111,7 @@ export function BudgetPage({
     );
   }
   const data = answer.data;
-  const header = (
-    <section aria-labelledby="bu-title" className="ui-card">
-      <PageHead>
-        <div>
-          <h2 id="bu-title">{lt(language, "bu_t")}</h2>
-          <p>{lt(language, "bu_sub")}</p>
-        </div>
-      </PageHead>
-    </section>
-  );
+  const header = <PageHead sub={<p>{lt(language, "hd_budget")}</p>} />;
   if (data === null) {
     return (
       <>

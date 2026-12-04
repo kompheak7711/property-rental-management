@@ -751,8 +751,13 @@ describe("Expense requests", () => {
 
   it("TEST-FE-1175 shows Khmer words when the screen is in Khmer", async () => {
     show("exreqs", fakeApi(), ACCOUNTANT, "km");
-    expect((await screen.findAllByText("សំណើចំណាយ")).length).toBeGreaterThan(0);
     expect(await rowOf("ER270001")).toHaveTextContent("ការជួសជុល និងថែទាំ");
+    // DL-341: the page head says what the page is for, in one line.
+    expect(
+      screen.getByText(
+        "ស្នើមុនពេលចំណាយ។ ចំណាយបន្ទាន់ ផ្ញើរបាយការណ៍ចំណាយក្រោយ ជាមួយវិក្កយបត្រ។",
+      ),
+    ).toBeInTheDocument();
   });
 });
 
