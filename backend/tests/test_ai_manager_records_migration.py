@@ -102,7 +102,7 @@ def _record(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20270826_452"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20271004_484"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270822_447"
 
@@ -115,7 +115,8 @@ def test_settings_start_off_with_the_owner_defaults(connection: Db) -> None:
     assert settings["report_time"] == "07:30"
     assert settings["big_payment_usd_cents"] == 50000
     assert (settings["quiet_from"], settings["quiet_until"]) == ("22:00", "06:00")
-    assert settings["monthly_limit_usd_cents"] == 2000
+    # AI Manager upgrade (DL-288, migration 20270916_473): the starting limit is $30.00.
+    assert settings["monthly_limit_usd_cents"] == 3000
     assert settings["version"] == 0
 
 
@@ -271,12 +272,37 @@ def test_the_app_reads_and_calls_but_never_writes_the_tables(connection: Db) -> 
         "JOIN pg_namespace AS n ON n.oid = p.pronamespace "
         "WHERE n.nspname = 'app' AND p.proname LIKE 'ai\\_manager%%' "
         "AND p.proname NOT LIKE 'ai\\_manager\\_tool\\_%%' "
-        "AND p.proname NOT IN ('ai_manager_unanswered', 'ai_manager_undelivered') "
+        "AND p.proname NOT IN ('ai_manager_unanswered', 'ai_manager_undelivered', "
+        "'ai_manager_card_info', 'ai_manager_question_buttons', 'ai_manager_questions_rules', "
+        "'ai_manager_faq_text_problem', 'ai_manager_faq_card_info', 'ai_manager_report_message') "
         "OR n.nspname = 'app' AND p.proname IN ('set_ai_manager_settings', "
         "'record_ai_manager_message')"
     ).fetchall()
-    assert len(functions) == 5
+    # AI Manager upgrade (DL-288) added `ai_manager_may_be_manager` and
+    # `ai_manager_manager_choices`: read-only, for the app alone like the rest. Step 2 (DL-289)
+    # added `ai_manager_review_facts`, `ai_manager_task_candidates` and
+    # `ai_manager_office_minutes`, also read-only and for the app alone. Step 3 (DL-289) added
+    # 8 for the suggestion cards and staff tasks (`ai_manager_card_info` is internal: no login).
+    # Step 4 (DL-290) added `ai_manager_ask_employees` and `ai_manager_question_facts`; the
+    # question buttons and the questions' trigger function are internal: no login. Step 5
+    # (DL-290) added 6 for the FAQ suggestions; the FAQ text check and the FAQ card's words are
+    # internal: no login. All reports in one place (DL-293) added `ai_manager_report_message`,
+    # internal too: no login.
+    assert len(functions) == 26
     assert all(row[1] is True and row[2] is False for row in functions)
+    for internal in (
+        "app.ai_manager_card_info(uuid,text)",
+        "app.ai_manager_question_buttons(uuid)",
+        "app.ai_manager_questions_rules()",
+        "app.ai_manager_faq_text_problem(uuid,text)",
+        "app.ai_manager_faq_card_info(uuid,text)",
+        "app.ai_manager_report_message(uuid)",
+    ):
+        assert connection.execute(
+            "SELECT has_function_privilege('prm_runtime', %s, 'EXECUTE'), "
+            "has_function_privilege('public', %s, 'EXECUTE')",
+            (internal, internal),
+        ).fetchone() == (False, False)
 
 
 @pytest.mark.parametrize("kind", ["ANSWER", "LIMIT", "NOTICE"])

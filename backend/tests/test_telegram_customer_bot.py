@@ -3,7 +3,8 @@ and Contact office."""
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from typing import Any, cast
 
 from property_rental.telegram_customer_bot import CUSTOMER_STEPS, handle_customer_update
 from property_rental.telegram_texts import keyboard_markup, render
@@ -44,8 +45,8 @@ def english_store() -> FakeStore:
 
 def test_start_asks_for_the_language_then_shows_the_three_choices() -> None:
     store = FakeStore()
-    assert codes(say(store, "/start")) == [("customer.welcome", "tenant.language")]
-    assert codes(say(store, "hello")) == [("customer.welcome", "tenant.language")]
+    assert codes(say(store, "/start")) == [("customer.welcome", "customer.language")]
+    assert codes(say(store, "hello")) == [("customer.welcome", "customer.language")]
     answer = say(store, "ភាសាខ្មែរ")
     assert codes(answer) == [("customer.menu", "customer.menu")]
     assert answer[0]["language"] == "km" and answer[0]["bot"] == "CUSTOMER"
@@ -272,3 +273,113 @@ def test_each_answer_names_the_message_it_answers_so_the_outbox_keeps_it_once() 
     store = FakeStore()
     say(store, "/start")
     assert store.reply_to == ["in-9"]
+
+
+def test_a_chinese_or_korean_speaker_gets_the_bot_in_their_language_and_the_faq_in_english() -> (
+    None
+):
+    # DL-279 (owner 24 Nov 2026): Khmer, English, Chinese and Korean.
+    store = FakeStore()
+    welcome = keyboard_markup("customer.language", "km")
+    assert welcome is not None
+    assert cast(list[Any], welcome["keyboard"])[1] == [{"text": "中文"}, {"text": "한국어"}]
+    say(store, "/start")
+    answer = say(store, "中文")
+    assert codes(answer) == [("customer.menu", "customer.menu")]
+    assert answer[0]["language"] == "zh" and store.languages[USER] == "zh"
+    assert render("customer.menu", "zh", {}) == "今天有什么可以帮您？"  # noqa: RUF001
+    menu = keyboard_markup("customer.menu", "zh")
+    assert menu is not None
+    assert cast(list[Any], menu["keyboard"])[0] == [{"text": "发送咨询"}]
+    # A Chinese button is understood; the FAQ the Owner approved shows its English.
+    store.faq = [{"number": 1, "question_en": "Pets?", "question_km": "សត្វ?", "answer_en": "No"}]
+    faq = say(store, "常见问题")
+    assert faq[0]["text_code"] == "tenant.faq_list"
+    assert faq[0]["details"]["choices"] == ["1. Pets?"]
+    korean = say(store, "한국어")
+    assert korean[0]["language"] == "ko"
+    # A text the Customer bot never says in Korean shows English, not Khmer.
+    assert render("tenant.hello", "ko", {"unit": "305"}) == render(
+        "tenant.hello", "en", {"unit": "305"}
+    )
+
+
+def test_a_card_the_front_desk_ai_filled_goes_from_the_name_to_the_check() -> None:
+    # DL-278: the Unit type and the move-in are on the card already.
+    store = english_store()
+    card = {
+        "unit_type": "STUDIO",
+        "move_in": "LATER",
+        "note": "Short stay 05/12/2026 to 08/12/2026",
+        "ai": {"kind": "SHORT_STAY", "check_in": "2026-12-05", "check_out": "2026-12-08"},
+    }
+    store.phones.add(USER)
+    store.steps[USER] = ("ask.how", dict(card))
+    assert codes(say(store, "Telegram")) == [("customer.ask_name", "tenant.back")]
+    summary = say(store, "Dara")
+    assert codes(summary) == [("customer.check", "customer.send")]
+    assert summary[0]["details"]["type"] == "Studio"
+    assert summary[0]["details"]["note"] == "Short stay 05/12/2026 to 08/12/2026"
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260020", "main_number": None})
+    say(store, "Send an inquiry")
+    assert store.marked == [("in-9", card["ai"])]
+
+
+def test_a_unit_types_photos_go_as_one_photo_group_with_the_caption_on_the_first() -> None:
+    """Front desk AI step 5 (DL-278): the Owner's photos of a type, read at sending time; a photo
+    removed meanwhile is left out, one photo goes alone, none leaves the words as text."""
+    from property_rental.telegram_send_job import run_send
+
+    store = FakeStore()
+    photos = {
+        "bot": "CUSTOMER",
+        "chat_id": USER,
+        "text_code": "customer.ai_photos",
+        "language": "zh",
+    }
+    store.due = [
+        photos | {"id": "m1", "details": {"type": "Studio", "photo_ids": ["a", "gone", "b"]}},
+        photos | {"id": "m2", "details": {"type": "Studio", "photo_ids": ["a"]}},
+        photos | {"id": "m3", "details": {"type": "Studio", "photo_ids": ["gone"]}},
+    ]
+    saved = {"a": b"\xff\xd8\xff-a", "b": b"\xff\xd8\xff-b"}
+    sent: list[tuple[str, dict[str, str], list[tuple[str, str, str, bytes]]]] = []
+    texts: list[dict[str, Any]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        texts.append(body)
+        return 200, b'{"ok": true, "result": {"message_id": 9}}'
+
+    def post_files(
+        address: str, fields: dict[str, str], files: list[tuple[str, str, str, bytes]]
+    ) -> tuple[int, bytes]:
+        sent.append((address, fields, files))
+        if address.endswith("/sendMediaGroup"):
+            return 200, b'{"ok": true, "result": [{"message_id": 7}, {"message_id": 8}]}'
+        return 200, b'{"ok": true, "result": {"message_id": 6}}'
+
+    result = run_send(
+        store=store,
+        api_host="api.telegram.org",
+        tokens={"CUSTOMER": "1:x"},
+        post_json=post,
+        unit_photos=saved.get,
+        post_files=post_files,
+        log=lambda line: None,
+    )
+    caption = render("customer.ai_photos", "zh", {"type": "Studio"})
+    assert result.sent == 3
+    assert [attempt[3] for attempt in store.attempts] == [7, 6, 9]
+    (group, fields, files), (single, one_fields, one_file) = sent
+    assert group.endswith("/sendMediaGroup")
+    assert json.loads(fields["media"]) == [
+        {"type": "photo", "media": "attach://photo0", "caption": caption},
+        {"type": "photo", "media": "attach://photo1"},
+    ]
+    assert files == [
+        ("photo0", "photo0.jpg", "image/jpeg", saved["a"]),
+        ("photo1", "photo1.jpg", "image/jpeg", saved["b"]),
+    ]
+    assert single.endswith("/sendPhoto") and one_fields["caption"] == caption
+    assert one_file == [("photo", "unit-photo.jpg", "image/jpeg", saved["a"])]
+    assert texts == [{"chat_id": USER, "text": caption}]

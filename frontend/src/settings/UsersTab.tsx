@@ -923,7 +923,7 @@ export function UsersTab({
                             </button>
                             <button
                               aria-label={`${sst(language, "dis_btn")}: ${user.display_name}`}
-                              className="ui-btn link"
+                              className="ui-btn danger"
                               onClick={() => {
                                 start({ kind: "disable", user });
                               }}
@@ -946,7 +946,7 @@ export function UsersTab({
             <span>{sst(language, "users_note")}</span>
             {myUserId !== null && others.length > 0 && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   start({ kind: "revoke" });
                 }}

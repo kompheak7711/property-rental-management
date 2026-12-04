@@ -2,15 +2,18 @@ import {
   financialObject,
   type FinancialObject,
   type EnforcementCommandOperation,
-} from "../financialContracts";
-import { stringifyFinancialJson } from "../financialJson";
-import type { FinancialCommandRequest } from "../financialUi";
+} from "../financial/financialContracts";
+import { stringifyFinancialJson } from "../financial/financialJson";
+import type { FinancialCommandRequest } from "../financial/financialUi";
 import {
   ENFORCEMENT_CAPABILITIES,
   type EnforcementRead,
-} from "../leaseEnforcementContract";
-import type { FinancialAttemptCoordinator } from "../financialRecovery";
-import type { OpenIntent, SealedIntentStore } from "../sealedIntentStore";
+} from "../leases/leaseEnforcementContract";
+import type { FinancialAttemptCoordinator } from "../financial/financialRecovery";
+import type {
+  OpenIntent,
+  SealedIntentStore,
+} from "../financial/sealedIntentStore";
 import { ids as financeIds } from "./financialFixtures";
 
 export const ids = {

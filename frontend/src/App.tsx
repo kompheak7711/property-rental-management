@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { todayInPhnomPenh } from "./shell/format";
+import { momentText, todayInPhnomPenh } from "./shell/format";
 
 import {
   type ApprovalsApi,
@@ -27,7 +27,7 @@ import {
   authenticationApi,
   signIn,
 } from "./authClient";
-import { SignInEntry, SignInScreens } from "./SignInScreens";
+import { SignInEntry, SignInScreens } from "./signin/SignInScreens";
 import {
   AccessAdministrationApi,
   accessAdministrationApi,
@@ -43,6 +43,12 @@ import {
   propertyConfigurationApi,
 } from "./propertyClient";
 import {
+  type InvoiceQrApi,
+  type TenantBotQrApi,
+  invoiceQrApi as defaultInvoiceQrApi,
+  tenantBotQrApi as defaultTenantBotQrApi,
+} from "./invoiceQrClient";
+import {
   type BusinessSettingsApi,
   businessSettingsApi as businessSettingsClient,
 } from "./settings/businessSettingsClient";
@@ -52,16 +58,23 @@ import {
   buildingApi as defaultBuildingApi,
 } from "./buildingClient";
 import { BuildingChoiceProvider } from "./shell/buildingChoice";
+import {
+  clearCustomerReconciliation,
+  CUSTOMER_RECONCILIATION_STORAGE_KEY,
+  readStoredCustomerReconciliation,
+  reserveCustomerReconciliation,
+  sameCustomerReconciliation,
+} from "./customers/reconciliationStore";
 import { type SearchSources, TopSearch } from "./shell/TopSearch";
 import {
   CustomerManagement,
   CustomerReconciliationRequirement,
-} from "./CustomerManagement";
+} from "./customers/CustomerManagement";
 import {
   CustomerApi,
   customerApi as defaultCustomerApi,
 } from "./customerClient";
-import { ConfigurationManagement } from "./ConfigurationManagement";
+import { ConfigurationManagement } from "./settings/ConfigurationManagement";
 import {
   EffectiveConfigurationApi,
   effectiveConfigurationApi,
@@ -84,10 +97,10 @@ import {
 } from "./moveout/moveoutClient";
 import { mt } from "./moveout/text";
 import { LeaseApi, leaseApi as leaseClient } from "./leaseClient";
-import { DepositManagement } from "./DepositManagement";
+import { DepositManagement } from "./leases/DepositManagement";
 import { DepositApi, depositApi as depositClient } from "./depositClient";
-import { UtilityManagement } from "./UtilityManagement";
-import { UtilityLeaseWorkflows } from "./UtilityLeaseWorkflows";
+import { UtilityManagement } from "./utilities/UtilityManagement";
+import { UtilityLeaseWorkflows } from "./utilities/UtilityLeaseWorkflows";
 import {
   type UtilityLeaseApi,
   utilityLeaseApi as utilityLeaseClient,
@@ -95,7 +108,7 @@ import {
 import { UtilityApi, utilityApi as utilityClient } from "./utilityClient";
 import { UtilitiesPage } from "./utilities/UtilitiesPage";
 import { utt } from "./utilities/text";
-import { InvoiceManagement } from "./InvoiceManagement";
+import { InvoiceManagement } from "./invoices/InvoiceManagement";
 import { InvoicesPage } from "./invoices/InvoicesPage";
 import { PaymentsPage } from "./payments/PaymentsPage";
 import { type HomeApi, HomeScreen } from "./home/HomeScreen";
@@ -107,7 +120,15 @@ import {
 } from "./history/historyClient";
 import { type HistoryExportApi, HistoryPage } from "./history/HistoryPage";
 import { AiManagerHistoryPage } from "./aimanager/AiManagerHistoryPage";
+import { AiOfficePage } from "./aioffice/AiOfficePage";
+import { aiOfficeApi } from "./aioffice/aiOfficeClient";
 import { aiManagerApi } from "./aimanager/aiManagerClient";
+import { TenantHelperHistoryPage } from "./tenanthelper/TenantHelperHistoryPage";
+import { tenantHelperApi } from "./tenanthelper/tenantHelperClient";
+import { FrontDeskAiHistoryPage } from "./frontdeskai/FrontDeskAiHistoryPage";
+import { AccountantAiHistoryPage } from "./accountantai/AccountantAiHistoryPage";
+import { accountantAiApi } from "./accountantai/accountantAiClient";
+import { frontDeskAiApi } from "./frontdeskai/frontDeskAiClient";
 import { settlementApi, type SettlementApi } from "./settlementClient";
 import {
   type HealthApi,
@@ -126,20 +147,23 @@ import {
   InvoiceApi,
   invoiceApi as invoiceClient,
 } from "./invoiceClient";
-import { LeaseEnforcementManagement } from "./LeaseEnforcementManagement";
-import type { EnforcementServices } from "./leaseEnforcementUi";
-import { FinancialManagement } from "./FinancialManagement";
-import type { FinancialUiServices } from "./financialUi";
+import { LeaseEnforcementManagement } from "./leases/LeaseEnforcementManagement";
+import type { EnforcementServices } from "./leases/leaseEnforcementUi";
+import { FinancialManagement } from "./financial/FinancialManagement";
+import type { FinancialUiServices } from "./financial/financialUi";
 import {
   CustomerAccountLedger,
   type LedgerSelection,
-} from "./CustomerAccountLedger";
+} from "./customers/CustomerAccountLedger";
 import {
   type CustomerLedgerApi,
   customerLedgerClient,
 } from "./customerLedgerClient";
 import { type Language, storeLanguage, storedLanguage } from "./signInText";
 import { AppShell } from "./shell/AppShell";
+import { act } from "./account/text";
+import { ErrorSummaries } from "./shell/errorSummary";
+import { useFocusAfterRefusedForm } from "./shell/focusRefused";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
@@ -160,6 +184,8 @@ import { BudgetPage } from "./ledger/BudgetPage";
 import { ChartPage } from "./ledger/ChartPage";
 import type { OpeningApi } from "./ledger/openingClient";
 import { FixedAssetsPage } from "./ledger/FixedAssetsPage";
+import { BooksCheckPage } from "./ledger/BooksCheckPage";
+import type { BooksCheckApi } from "./ledger/booksCheckClient";
 import { MonthEndPage } from "./ledger/MonthEndPage";
 import type { MonthEndApi } from "./ledger/monthEndClient";
 import { SpendingPage } from "./ledger/SpendingPage";
@@ -211,6 +237,7 @@ export interface AppProps {
   spendingApi?: SpendingApi;
   cashApi?: CashApi;
   monthEndApi?: MonthEndApi;
+  booksCheckApi?: BooksCheckApi;
   assetsApi?: AssetsApi;
   budgetApi?: BudgetApi;
   openingApi?: OpeningApi;
@@ -227,6 +254,10 @@ export interface AppProps {
   /** Daily and weekly rent: Tenants › Short stays; the real server when not given. */
   shortStaysApi?: ShortStaysApi;
   propertyApi?: PropertyConfigurationApi;
+  /** DL-270: the business's own ABA QR code on every Invoice; the real server when not given. */
+  invoiceQrApi?: InvoiceQrApi;
+  /** DL-299: the Tenant bot's own QR; the real server when not given. */
+  tenantBotQrApi?: TenantBotQrApi;
   unitApi?: UnitApi;
   /** DL-253: the parking spaces; the real server when not given. */
   parkingApi?: ParkingApi;
@@ -276,426 +307,9 @@ type SubmissionState = "idle" | "submitting" | "succeeded" | "failed";
 // Login sub-slice L6: every step before the session lives in the sign-in layer.
 type Screen = "sign_in" | "authenticated";
 
-function formatDateTime(value: string): string {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "Unavailable" : parsed.toISOString();
-}
-
-const CUSTOMER_RECONCILIATION_STORAGE_KEY =
-  "property-rental.customer-reconciliation.v2";
-const CUSTOMER_RECONCILIATION_DATABASE =
-  "property-rental.customer-reconciliation.v1";
-const CUSTOMER_RECONCILIATION_KEY_STORE = "non-extractable-keys";
-const CUSTOMER_RECONCILIATION_KEY_ID = "customer-command-gate-v1";
-const CUSTOMER_RECONCILIATION_SEALED_PREFIX = `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.sealed.`;
-
-interface SealedCustomerReconciliation {
-  ciphertext: string;
-  iv: string;
-  version: 1;
-}
-
-let customerReconciliationDatabase: Promise<IDBDatabase> | null = null;
-
-function openCustomerReconciliationDatabase(): Promise<IDBDatabase> {
-  if (customerReconciliationDatabase !== null) {
-    return customerReconciliationDatabase;
-  }
-  customerReconciliationDatabase = new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(CUSTOMER_RECONCILIATION_DATABASE, 1);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (
-        !database.objectStoreNames.contains(CUSTOMER_RECONCILIATION_KEY_STORE)
-      ) {
-        database.createObjectStore(CUSTOMER_RECONCILIATION_KEY_STORE);
-      }
-    };
-    request.onerror = () => {
-      customerReconciliationDatabase = null;
-      reject(
-        request.error ??
-          new Error("Customer coordination database unavailable"),
-      );
-    };
-    request.onsuccess = () => {
-      request.result.onversionchange = () => {
-        request.result.close();
-        customerReconciliationDatabase = null;
-      };
-      resolve(request.result);
-    };
-  });
-  return customerReconciliationDatabase;
-}
-
-function databaseRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onerror = () => {
-      reject(request.error ?? new Error("Browser storage failed"));
-    };
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-  });
-}
-
-function databaseTransactionCommitted(
-  transaction: IDBTransaction,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.onabort = () => {
-      reject(
-        transaction.error ?? new Error("Browser storage transaction aborted"),
-      );
-    };
-    transaction.onerror = () => {
-      reject(
-        transaction.error ?? new Error("Browser storage transaction failed"),
-      );
-    };
-    transaction.oncomplete = () => {
-      resolve();
-    };
-  });
-}
-
-async function customerReconciliationKey(): Promise<CryptoKey> {
-  const database = await openCustomerReconciliationDatabase();
-  const read = database.transaction(
-    CUSTOMER_RECONCILIATION_KEY_STORE,
-    "readonly",
-  );
-  const existing = await databaseRequest<unknown>(
-    read
-      .objectStore(CUSTOMER_RECONCILIATION_KEY_STORE)
-      .get(CUSTOMER_RECONCILIATION_KEY_ID),
-  );
-  if (existing !== undefined) return existing as CryptoKey;
-  const created = await crypto.subtle.generateKey(
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
-  const write = database.transaction(
-    CUSTOMER_RECONCILIATION_KEY_STORE,
-    "readwrite",
-  );
-  const committed = databaseTransactionCommitted(write);
-  await databaseRequest(
-    write
-      .objectStore(CUSTOMER_RECONCILIATION_KEY_STORE)
-      .put(created, CUSTOMER_RECONCILIATION_KEY_ID),
-  );
-  await committed;
-  return created;
-}
-
-function encodeBytes(value: ArrayBuffer | Uint8Array): string {
-  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return window.btoa(binary);
-}
-
-function decodeBytes(value: string): Uint8Array<ArrayBuffer> {
-  const binary = window.atob(value);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-async function sealCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<string> {
-  const key = await customerReconciliationKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
-    key,
-    new TextEncoder().encode(JSON.stringify(requirement)),
-  );
-  return JSON.stringify({
-    ciphertext: encodeBytes(ciphertext),
-    iv: encodeBytes(iv),
-    version: 1,
-  } satisfies SealedCustomerReconciliation);
-}
-
-async function unsealCustomerReconciliation(value: string): Promise<unknown> {
-  const sealed: unknown = JSON.parse(value);
-  if (
-    typeof sealed !== "object" ||
-    sealed === null ||
-    !("version" in sealed) ||
-    sealed.version !== 1 ||
-    !("iv" in sealed) ||
-    typeof sealed.iv !== "string" ||
-    !("ciphertext" in sealed) ||
-    typeof sealed.ciphertext !== "string"
-  ) {
-    throw new Error("Invalid Customer coordination envelope");
-  }
-  const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decodeBytes(sealed.iv) },
-    await customerReconciliationKey(),
-    decodeBytes(sealed.ciphertext),
-  );
-  return JSON.parse(new TextDecoder().decode(plaintext)) as unknown;
-}
-
-function isStoredCustomerSource(
-  value: unknown,
-  requireLegalName = true,
-): boolean {
-  if (typeof value !== "object" || value === null) return false;
-  const source = value as Record<string, unknown>;
-  if (
-    (requireLegalName && typeof source.legal_name !== "string") ||
-    (!requireLegalName &&
-      "legal_name" in source &&
-      typeof source.legal_name !== "string")
-  )
-    return false;
-  for (const field of [
-    "phone_number",
-    "email_address",
-    "contact_address",
-    "memo",
-  ]) {
-    if (
-      field in source &&
-      source[field] !== null &&
-      typeof source[field] !== "string"
-    ) {
-      return false;
-    }
-  }
-  return (
-    !("confirmed_distinct" in source) ||
-    typeof source.confirmed_distinct === "boolean"
-  );
-}
-
-type StoredCustomerReconciliation =
-  | { status: "empty"; requirement: null }
-  | { status: "valid"; requirement: CustomerReconciliationRequirement }
-  | { status: "invalid" | "unavailable"; requirement: null };
-
-async function readStoredCustomerReconciliation(
-  actorId: string,
-): Promise<StoredCustomerReconciliation> {
-  let value: string | null;
-  try {
-    const opaqueHandle = window.localStorage.getItem(
-      CUSTOMER_RECONCILIATION_STORAGE_KEY,
-    );
-    if (opaqueHandle === null) return { status: "empty", requirement: null };
-    if (!/^[0-9a-f-]{36}$/i.test(opaqueHandle)) {
-      return { status: "invalid", requirement: null };
-    }
-    value = window.localStorage.getItem(
-      `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${opaqueHandle}`,
-    );
-  } catch {
-    return { status: "unavailable", requirement: null };
-  }
-  if (value === null) return { status: "unavailable", requirement: null };
-  try {
-    const parsed = await unsealCustomerReconciliation(value);
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      !("actorId" in parsed) ||
-      !("commandNonce" in parsed) ||
-      !("kind" in parsed) ||
-      !("customerId" in parsed) ||
-      !("propertyId" in parsed) ||
-      !("resultFingerprint" in parsed) ||
-      !("requestFingerprint" in parsed) ||
-      !["create", "update", "deactivate"].includes(String(parsed.kind)) ||
-      parsed.actorId !== actorId ||
-      typeof parsed.commandNonce !== "string" ||
-      parsed.commandNonce.length === 0 ||
-      typeof parsed.customerId !== "string" ||
-      parsed.customerId.length === 0 ||
-      typeof parsed.propertyId !== "string" ||
-      parsed.propertyId.length === 0 ||
-      typeof parsed.requestFingerprint !== "string" ||
-      !/^[0-9a-f]{64}$/.test(parsed.requestFingerprint) ||
-      typeof parsed.resultFingerprint !== "string" ||
-      !/^[0-9a-f]{64}$/.test(parsed.resultFingerprint) ||
-      ("expectedVersion" in parsed &&
-        (typeof parsed.expectedVersion !== "number" ||
-          !Number.isInteger(parsed.expectedVersion) ||
-          parsed.expectedVersion < 1)) ||
-      ("createSource" in parsed &&
-        !isStoredCustomerSource(parsed.createSource)) ||
-      ("updateSource" in parsed &&
-        !isStoredCustomerSource(parsed.updateSource, false)) ||
-      ("deactivationReason" in parsed &&
-        typeof parsed.deactivationReason !== "string")
-    ) {
-      return { status: "invalid", requirement: null };
-    }
-    return {
-      status: "valid",
-      requirement: parsed as CustomerReconciliationRequirement,
-    };
-  } catch {
-    return { status: "invalid", requirement: null };
-  }
-}
-
-async function persistCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement | null,
-): Promise<boolean> {
-  try {
-    if (requirement === null) {
-      const opaqueHandle = window.localStorage.getItem(
-        CUSTOMER_RECONCILIATION_STORAGE_KEY,
-      );
-      window.localStorage.removeItem(CUSTOMER_RECONCILIATION_STORAGE_KEY);
-      if (opaqueHandle !== null) {
-        try {
-          window.localStorage.removeItem(
-            `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${opaqueHandle}`,
-          );
-        } catch {
-          // The active gate is already cleared. An unreachable sealed orphan is
-          // preferable to restoring a dangling handle that blocks all commands.
-        }
-      }
-    } else {
-      const sealed = await sealCustomerReconciliation(requirement);
-      window.localStorage.setItem(
-        `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${requirement.commandNonce}`,
-        sealed,
-      );
-      window.localStorage.setItem(
-        CUSTOMER_RECONCILIATION_STORAGE_KEY,
-        requirement.commandNonce,
-      );
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-interface CustomerReconciliationReservation {
-  existing: CustomerReconciliationRequirement | null;
-  reserved: boolean;
-  storageAvailable: boolean;
-}
-
-function sameCustomerReconciliation(
-  left: CustomerReconciliationRequirement | null,
-  right: CustomerReconciliationRequirement | null,
-): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left.actorId === right.actorId &&
-    left.commandNonce === right.commandNonce &&
-    left.kind === right.kind &&
-    left.customerId === right.customerId &&
-    left.propertyId === right.propertyId &&
-    left.resultFingerprint === right.resultFingerprint &&
-    left.requestFingerprint === right.requestFingerprint &&
-    left.expectedVersion === right.expectedVersion
-  );
-}
-
-export async function reserveCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<CustomerReconciliationReservation> {
-  const lockManager = Reflect.get(navigator, "locks") as
-    | LockManager
-    | undefined;
-  if (lockManager === undefined) {
-    return { existing: null, reserved: false, storageAvailable: false };
-  }
-  try {
-    return await lockManager.request(
-      `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.lock`,
-      { mode: "exclusive" },
-      async () => {
-        const stored = await readStoredCustomerReconciliation(
-          requirement.actorId,
-        );
-        if (stored.status === "unavailable" || stored.status === "invalid") {
-          return {
-            existing: null,
-            reserved: false,
-            storageAvailable: false,
-          };
-        }
-        if (stored.requirement !== null) {
-          if (sameCustomerReconciliation(stored.requirement, requirement)) {
-            return {
-              existing: null,
-              reserved: true,
-              storageAvailable: true,
-            };
-          }
-          return {
-            existing: stored.requirement,
-            reserved: false,
-            storageAvailable: true,
-          };
-        }
-        const reserved = await persistCustomerReconciliation(requirement);
-        return {
-          existing: null,
-          reserved,
-          storageAvailable: reserved,
-        };
-      },
-    );
-  } catch {
-    return { existing: null, reserved: false, storageAvailable: false };
-  }
-}
-
-type CustomerReconciliationClearance =
-  | { status: "cleared" }
-  | {
-      status: "superseded";
-      requirement: CustomerReconciliationRequirement | null;
-    }
-  | { status: "unavailable" };
-
-export async function clearCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<CustomerReconciliationClearance> {
-  const lockManager = Reflect.get(navigator, "locks") as
-    | LockManager
-    | undefined;
-  if (lockManager === undefined) return { status: "unavailable" };
-  try {
-    return await lockManager.request(
-      `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.lock`,
-      { mode: "exclusive" },
-      async () => {
-        const stored = await readStoredCustomerReconciliation(
-          requirement.actorId,
-        );
-        if (stored.status === "unavailable" || stored.status === "invalid") {
-          return { status: "unavailable" } as const;
-        }
-        if (!sameCustomerReconciliation(stored.requirement, requirement)) {
-          return {
-            status: "superseded",
-            requirement: stored.requirement,
-          } as const;
-        }
-        return (await persistCustomerReconciliation(null))
-          ? ({ status: "cleared" } as const)
-          : ({ status: "unavailable" } as const);
-      },
-    );
-  } catch {
-    return { status: "unavailable" };
-  }
+/** V1.3 29/11/2026: My account times as "24/10/2026 12:30" in Phnom Penh (were UTC). */
+function accountMoment(value: string): string {
+  return Number.isNaN(new Date(value).getTime()) ? "—" : momentText(value);
 }
 
 export function App({
@@ -710,6 +324,7 @@ export function App({
   spendingApi,
   cashApi,
   monthEndApi,
+  booksCheckApi,
   assetsApi,
   budgetApi,
   openingApi,
@@ -720,6 +335,8 @@ export function App({
   telegramApi,
   shortStaysApi,
   propertyApi = propertyConfigurationApi,
+  invoiceQrApi = defaultInvoiceQrApi,
+  tenantBotQrApi = defaultTenantBotQrApi,
   unitApi,
   parkingApi,
   buildingApi = defaultBuildingApi,
@@ -766,6 +383,8 @@ export function App({
       rates: effectiveConfigApi,
       // Owner 12/11/2026: the Exchange card shows the riel rate now.
       payments: paymentsApi,
+      invoiceQr: invoiceQrApi,
+      tenantBotQr: tenantBotQrApi,
     }),
     [
       propertyApi,
@@ -774,6 +393,8 @@ export function App({
       unitApi,
       effectiveConfigApi,
       paymentsApi,
+      invoiceQrApi,
+      tenantBotQrApi,
     ],
   );
   const client = useMemo<AuthenticationApi>(
@@ -790,6 +411,8 @@ export function App({
   );
   const accessSequence = useRef(0);
   const [language, setLanguage] = useState<Language>(storedLanguage);
+  // V1.3 29/11/2026: after a refused form the cursor goes to the first wrong box.
+  useFocusAfterRefusedForm();
   function changeLanguage(next: Language) {
     setLanguage(next);
     storeLanguage(next);
@@ -1086,12 +709,11 @@ export function App({
         setSession(result);
         setShowReauthentication(false);
         setSubmissionState("succeeded");
-        setNotice(
-          "Recent authentication confirmed for protected administration.",
-        );
+        setNotice(act(language, "reauth_done"));
       })
       .catch(() => {
         setSubmissionState("failed");
+        setNotice(act(language, "reauth_failed"));
       });
   }
 
@@ -1204,13 +826,11 @@ export function App({
         setRecoveryCodes(result);
         loadLiveRecoverySet();
         setSubmissionState("succeeded");
-        setNotice(
-          "Recovery codes were generated. Save them now; they will not be shown again.",
-        );
+        setNotice(act(language, "generated"));
       })
       .catch(() => {
         setSubmissionState("failed");
-        setNotice("Recovery codes could not be generated.");
+        setNotice(act(language, "generate_failed"));
       });
   }
 
@@ -1226,13 +846,11 @@ export function App({
         setRecoveryCodes(result);
         loadLiveRecoverySet();
         setSubmissionState("succeeded");
-        setNotice(
-          "The prior recovery-code set was invalidated. Save this replacement set now.",
-        );
+        setNotice(act(language, "replaced"));
       })
       .catch(() => {
         setSubmissionState("failed");
-        setNotice("Recovery codes could not be replaced.");
+        setNotice(act(language, "replace_failed"));
       });
   }
 
@@ -1494,6 +1112,8 @@ export function App({
       refreshKey={page}
       unitApi={unitApi ?? defaultUnitApi}
     >
+      {/* U8 (DL-317): a refused long form also shows an error summary at its top. */}
+      <ErrorSummaries language={language} />
       <AppShell
         accountClass={session.account_class ?? null}
         buildId={buildId}
@@ -1973,6 +1593,20 @@ export function App({
         </div>
         <div
           className="shell-page"
+          data-page="bookscheck"
+          hidden={!shown("bookscheck")}
+        >
+          <BooksCheckPage
+            active={shown("bookscheck")}
+            api={booksCheckApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
           data-page="employees"
           hidden={!shown("employees")}
         >
@@ -2410,12 +2044,68 @@ export function App({
         </div>
         <div
           className="shell-page"
+          data-page="aioffice"
+          hidden={!shown("aioffice")}
+        >
+          <AiOfficePage
+            active={shown("aioffice")}
+            api={aiOfficeApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
           data-page="aihistory"
           hidden={!shown("aihistory")}
         >
           <AiManagerHistoryPage
             active={shown("aihistory")}
             api={aiManagerApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="helperhistory"
+          hidden={!shown("helperhistory")}
+        >
+          <TenantHelperHistoryPage
+            active={shown("helperhistory")}
+            api={tenantHelperApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="deskhistory"
+          hidden={!shown("deskhistory")}
+        >
+          <FrontDeskAiHistoryPage
+            active={shown("deskhistory")}
+            api={frontDeskAiApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="accountanthistory"
+          hidden={!shown("accountanthistory")}
+        >
+          <AccountantAiHistoryPage
+            active={shown("accountanthistory")}
+            api={accountantAiApi}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
@@ -2449,44 +2139,40 @@ export function App({
           className="shell-page"
           data-page="account"
           hidden={!shown("account")}
-          lang="en"
+          lang={language}
         >
           <section className="workspace-panel">
             <div className="workspace-heading">
-              <h2 id="screen-heading">Account and access</h2>
+              <h2 id="screen-heading">{act(language, "heading")}</h2>
             </div>
             <section
               aria-labelledby="session-heading"
               className="information-card"
             >
-              <h3 id="session-heading">Current session</h3>
+              <h3 id="session-heading">{act(language, "session")}</h3>
               <dl className="detail-list">
                 <div>
-                  <dt>Inactivity expiry</dt>
-                  <dd>{formatDateTime(session.idle_expires_at)}</dd>
+                  <dt>{act(language, "idle_expiry")}</dt>
+                  <dd>{accountMoment(session.idle_expires_at)}</dd>
                 </div>
                 <div>
-                  <dt>Absolute expiry</dt>
-                  <dd>{formatDateTime(session.absolute_expires_at)}</dd>
+                  <dt>{act(language, "absolute_expiry")}</dt>
+                  <dd>{accountMoment(session.absolute_expires_at)}</dd>
                 </div>
                 <div>
-                  <dt>MFA assurance</dt>
-                  <dd>{session.mfa_assurance.replace("_", " ")}</dd>
+                  <dt>{act(language, "mfa")}</dt>
+                  <dd>{act(language, `mfa_${session.mfa_assurance}`)}</dd>
                 </div>
                 <div>
-                  <dt>Recent authentication</dt>
+                  <dt>{act(language, "recent")}</dt>
                   <dd>
                     {session.reauthenticated_at === null
-                      ? "Not recorded"
-                      : formatDateTime(session.reauthenticated_at)}
+                      ? act(language, "not_recorded")
+                      : accountMoment(session.reauthenticated_at)}
                   </dd>
                 </div>
               </dl>
-              <p className="panel-help">
-                The application returns to sign-in after 30 minutes of
-                inactivity or 24 hours total. Unsaved commands are never
-                reported as successful. Session timestamps are shown in UTC.
-              </p>
+              <p className="panel-help">{act(language, "session_help")}</p>
               <button
                 onClick={() => {
                   setShowReauthentication((shown) => !shown);
@@ -2494,8 +2180,8 @@ export function App({
                 type="button"
               >
                 {showReauthentication
-                  ? "Cancel reauthentication"
-                  : "Reauthenticate for protected administration"}
+                  ? act(language, "reauth_cancel")
+                  : act(language, "reauth_open")}
               </button>
               {showReauthentication && (
                 <form
@@ -2503,7 +2189,9 @@ export function App({
                   onSubmit={handleReauthentication}
                 >
                   <div className="form-field">
-                    <label htmlFor="reauth-password">Password</label>
+                    <label htmlFor="reauth-password">
+                      {act(language, "password")}
+                    </label>
                     <input
                       autoComplete="current-password"
                       id="reauth-password"
@@ -2513,9 +2201,7 @@ export function App({
                     />
                   </div>
                   <div className="form-field">
-                    <label htmlFor="reauth-code">
-                      Authenticator code, when required
-                    </label>
+                    <label htmlFor="reauth-code">{act(language, "code")}</label>
                     <input
                       autoComplete="one-time-code"
                       id="reauth-code"
@@ -2524,7 +2210,7 @@ export function App({
                     />
                   </div>
                   <button disabled={isSubmitting} type="submit">
-                    Confirm recent authentication
+                    {act(language, "reauth_confirm")}
                   </button>
                 </form>
               )}
@@ -2533,34 +2219,31 @@ export function App({
               aria-labelledby="recovery-heading"
               className="information-card"
             >
-              <h3 id="recovery-heading">Recovery safety</h3>
-              <p>
-                Recovery codes are single-use and are never displayed again
-                after issuance. Authorized administrative recovery requires
-                explicit consequence and audit confirmation.
-              </p>
-              <p className="panel-help">
-                Staff are not granted recovery authority for Owner or Manager
-                accounts. Role labels never replace server-side capability
-                checks.
-              </p>
+              <h3 id="recovery-heading">{act(language, "recovery")}</h3>
+              <p>{act(language, "recovery_help")}</p>
+              <p className="panel-help">{act(language, "recovery_staff")}</p>
               {liveRecoverySet !== undefined && recoveryCodes === null && (
                 <p>
                   {liveRecoverySet === null
-                    ? "You have no recovery codes."
-                    : `Your recovery codes: ${String(liveRecoverySet.usable_count)} still work. ${
-                        liveRecoverySet.made_by === "issued"
-                          ? "First made"
-                          : liveRecoverySet.made_by === "regenerated"
-                            ? "Replaced"
-                            : "Made by the server set-up"
-                      } ${formatDateTime(liveRecoverySet.created_at)}.`}
+                    ? act(language, "no_codes")
+                    : act(
+                        language,
+                        "codes_left",
+                        String(liveRecoverySet.usable_count),
+                        act(
+                          language,
+                          liveRecoverySet.made_by === "issued"
+                            ? "made_issued"
+                            : liveRecoverySet.made_by === "regenerated"
+                              ? "made_regenerated"
+                              : "made_setup",
+                        ),
+                        accountMoment(liveRecoverySet.created_at),
+                      )}
                 </p>
               )}
               {session.reauthenticated_at === null ? (
-                <p className="muted">
-                  Reauthenticate before generating or replacing recovery codes.
-                </p>
+                <p className="muted">{act(language, "reauth_first")}</p>
               ) : recoveryCodes === null ? (
                 liveRecoverySet === null ? (
                   <button
@@ -2568,15 +2251,12 @@ export function App({
                     onClick={issueRecoveryCodes}
                     type="button"
                   >
-                    Generate one-time recovery codes
+                    {act(language, "generate")}
                   </button>
                 ) : liveRecoverySet === undefined ? (
                   // Nothing while the read runs (review round 2).
                   liveRecoverySetFailed && (
-                    <p className="muted">
-                      Your recovery codes could not be checked. Reload the page
-                      to try again.
-                    </p>
+                    <p className="muted">{act(language, "check_failed")}</p>
                   )
                 ) : (
                   <button
@@ -2584,18 +2264,18 @@ export function App({
                     onClick={regenerateRecoveryCodes}
                     type="button"
                   >
-                    Replace my recovery codes
+                    {act(language, "replace")}
                   </button>
                 )
               ) : (
                 <div
-                  aria-label="One-time recovery codes"
+                  aria-label={act(language, "codes_region")}
                   className="one-time-material"
                   role="region"
                 >
                   <p>
-                    <strong>Shown once:</strong> save each code outside this
-                    application. Each code can be used only once.
+                    <strong>{act(language, "shown_once")}</strong>{" "}
+                    {act(language, "shown_once_help")}
                   </p>
                   <ol>
                     {recoveryCodes.codes.map((code) => (
@@ -2610,18 +2290,16 @@ export function App({
                       onClick={regenerateRecoveryCodes}
                       type="button"
                     >
-                      Invalidate and replace this set
+                      {act(language, "replace_set")}
                     </button>
                     <button
                       onClick={() => {
                         setRecoveryCodes(null);
-                        setNotice(
-                          "Recovery codes were cleared from this screen and cannot be displayed again.",
-                        );
+                        setNotice(act(language, "cleared"));
                       }}
                       type="button"
                     >
-                      I saved these codes—clear them
+                      {act(language, "saved")}
                     </button>
                   </div>
                 </div>

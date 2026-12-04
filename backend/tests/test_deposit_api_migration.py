@@ -21,7 +21,9 @@ from deposit_receipt_reversal_test_support import approver, reverse_receipt_thro
 from payment_test_support import seed_deposit_payment
 from pre_settlement_test_support import pre_settlement_database  # noqa: F401
 from property_rental.app import create_app
-from property_rental.customer_api import PostgresCustomerResourceFlow
+from property_rental.customer_resource_store import (
+    PostgresCustomerResourceFlow,
+)
 from property_rental.deposit import (
     DEPOSIT_REFUND_QUALIFY_CAPABILITY,
     AdjustDepositRequiredAmountCommand,

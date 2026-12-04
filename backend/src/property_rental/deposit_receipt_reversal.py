@@ -64,7 +64,7 @@ def deposit_receipt_reversal_draft_id(
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise DepositReceiptReversalInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -91,9 +91,9 @@ class RecordDepositReceiptReversalCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.receipt_id, "receipt_id")
-        _uuid(self.reversal_id, "reversal_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.receipt_id, "receipt_id")
+        _nonzero_uuid(self.reversal_id, "reversal_id")
         if self.reversal_id == self.receipt_id:
             raise DepositReceiptReversalInvalidError("reversal_id must differ from receipt_id")
         _text(self.reason, "reason", 500)
@@ -115,7 +115,7 @@ class DepositReceiptReversalService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise DepositReceiptReversalAuthorizationError(
                 "Deposit receipt reversal action is not authorized"
@@ -211,8 +211,8 @@ class DepositReceiptReversalService:
     ) -> dict[str, object]:
         """Reverse the receipt as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(receipt_id, "receipt_id")
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(receipt_id, "receipt_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_deposit_receipt_reversal_draft(%s,%s,%s,%s,%s)",
             (property_id, actor_id, receipt_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

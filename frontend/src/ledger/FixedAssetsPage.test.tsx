@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { billFile, fakeBillApi } from "../test/billFixtures";
+
 import type { AssetRegister, AssetsApi, FixedAsset } from "./assetsClient";
 import { FixedAssetsPage } from "./FixedAssetsPage";
 import type { ExpenseRow, SpendingApi, SpendingForm } from "./spendingClient";
@@ -154,6 +156,7 @@ function fakeSpending(extra: Partial<SpendingApi> = {}): SpendingApi {
     voidExpense: unused,
     payBill: unused,
     reverseBillPayment: unused,
+    bill: fakeBillApi(),
     ...extra,
   };
 }
@@ -242,6 +245,10 @@ describe("Fixed assets", () => {
         "Depreciation: $25.00 each month, first on 31/12/2026.",
       ),
     ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    fireEvent.change(within(dialog).getByLabelText(/^Why is there no bill/), {
+      target: { value: "Bought online, the bill comes by email" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText("Fixed asset FA260003 added. Entry JE261104."),
@@ -256,6 +263,11 @@ describe("Fixed assets", () => {
       bill_number: null,
       due_date: null,
       unit_id: null,
+      bill: {
+        photo_ids: [],
+        no_bill_reason: "Bought online, the bill comes by email",
+        repeat_reason: null,
+      },
     });
     expect(assets.changeLife).not.toHaveBeenCalled();
   });
@@ -291,6 +303,10 @@ describe("Fixed assets", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Supplier/), {
       target: { value: "Sok Hardware" },
     });
+    fireEvent.change(within(dialog).getByTestId("bill-supplier_bill-file"), {
+      target: { files: [billFile()] },
+    });
+    await within(dialog).findByRole("img", { name: "Bill photo 1" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText("Fixed asset FA260003 added. Entry JE261104."),

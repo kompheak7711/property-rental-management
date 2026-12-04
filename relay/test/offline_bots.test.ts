@@ -451,6 +451,170 @@ test("staff at night: a linked person gets Reports, a new person's join request 
   );
 });
 
+test("DL-289: a staff task tap stops its sign; a reply to a bot message is a note, not a hello", async () => {
+  const env = await setUp();
+  const { sent, fetcher: sender } = telegramFake();
+  const taps: { url: string; body: unknown }[] = [];
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/answerCallbackQuery")) {
+      taps.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return Response.json({ ok: true, result: true });
+    }
+    return sender(input, init);
+  }) as typeof fetch;
+  env.DB.sqlite
+    .prepare(
+      "INSERT INTO access (bot, user_id, role, data) VALUES ('STAFF', ?, 'STAFF', ?)",
+    )
+    .run(STAFF, JSON.stringify({ name_km: "សុខ" }));
+  const tap = (data: string) => {
+    updateId += 1;
+    return {
+      update_id: updateId,
+      callback_query: {
+        id: `tap-${updateId}`,
+        from: { id: STAFF, language_code: "km" },
+        message: { message_id: 70, chat: { id: STAFF, type: "private" } },
+        data,
+      },
+    };
+  };
+  const done = tap("tk:done:6b1c3f9e-0d6f-4a59-9a39-2b8e8f1d7a10");
+  await sendUpdate(env, "staff", done, fetcher);
+  await sendUpdate(
+    env,
+    "staff",
+    tap("hk:done:2f0d5a8e-5f43-4b8e-a5a1-0f6b2c7d9e31"),
+    fetcher,
+  );
+  await sendUpdate(env, "staff", tap("other:1"), fetcher);
+  assert.deepEqual(
+    taps.map((t) => t.body),
+    [
+      { callback_query_id: done.callback_query.id },
+      { callback_query_id: `tap-${updateId - 1}` },
+    ],
+  );
+  assert.match(taps[0]!.url, /\/bot654321:[^/]+\/answerCallbackQuery$/);
+  await sendUpdate(
+    env,
+    "staff",
+    message(STAFF, {
+      text: "គ្មានគ្រឿងបន្លាស់",
+      reply_to_message: {
+        message_id: 71,
+        from: { id: 654321, is_bot: true },
+        chat: { id: STAFF, type: "private" },
+      },
+    }),
+    fetcher,
+  );
+  await sendUpdate(
+    env,
+    "staff",
+    message(STAFF, {
+      text: "hello",
+      reply_to_message: {
+        message_id: 72,
+        from: { id: CUSTOMER, is_bot: false },
+        chat: { id: STAFF, type: "private" },
+      },
+    }),
+    fetcher,
+  );
+  assert.deepEqual(
+    sent.map((m) => [m.chat_id, m.text]),
+    [[STAFF, "km hello សុខ"]],
+  );
+  const items = await sealedItems(env);
+  const notes = items.filter((item) => item.payload.message);
+  assert.deepEqual(
+    notes.map((item) => [item.payload.message.text, item.relay]),
+    [
+      ["គ្មានគ្រឿងបន្លាស់", { answered: false, ask: { closed: true } }],
+      ["hello", { answered: true, step: "menu" }],
+    ],
+  );
+  assert.equal(items.filter((item) => item.payload.callback_query).length, 3);
+});
+
+test("DL-290: question and hand-over buttons stop their sign and, with the reply-box answers, go in the 10-second lane", async () => {
+  const env = await setUp();
+  const { sent, fetcher: sender } = telegramFake();
+  const taps: unknown[] = [];
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith("/answerCallbackQuery")) {
+      taps.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true, result: true });
+    }
+    return sender(input, init);
+  }) as typeof fetch;
+  env.DB.sqlite
+    .prepare(
+      "INSERT INTO access (bot, user_id, role, data) VALUES ('STAFF', ?, 'STAFF', ?)",
+    )
+    .run(STAFF, JSON.stringify({ name_km: "សុខ" }));
+  const pull = async (query: string, at: number) => {
+    const answer = await handle(
+      await officeRequest("GET", `/office/items?${query}`, at),
+      env,
+      () => at,
+    );
+    return (await answer.json()) as { items: { id: string }[] };
+  };
+  // The office collected the fast lane a moment ago: it is open.
+  await pull("limit=50&bot=ask", NOW - 5);
+  const tap = (data: string) => {
+    updateId += 1;
+    return {
+      update_id: updateId,
+      callback_query: {
+        id: `tap-${updateId}`,
+        from: { id: STAFF, language_code: "km" },
+        message: { message_id: 80, chat: { id: STAFF, type: "private" } },
+        data,
+      },
+    };
+  };
+  const yes = tap("aq:yes:6b1c3f9e-0d6f-4a59-9a39-2b8e8f1d7a10");
+  await sendUpdate(env, "staff", yes, fetcher);
+  const say = tap("fd:say:2f0d5a8e-5f43-4b8e-a5a1-0f6b2c7d9e31");
+  await sendUpdate(env, "staff", say, fetcher);
+  const cleaned = tap("hk:done:2f0d5a8e-5f43-4b8e-a5a1-0f6b2c7d9e31");
+  await sendUpdate(env, "staff", cleaned, fetcher);
+  await sendUpdate(
+    env,
+    "staff",
+    message(STAFF, {
+      text: "ចាំ 10 នាទី",
+      reply_to_message: {
+        message_id: 81,
+        from: { id: 654321, is_bot: true },
+        chat: { id: STAFF, type: "private" },
+      },
+    }),
+    fetcher,
+  );
+  assert.deepEqual(taps, [
+    { callback_query_id: yes.callback_query.id },
+    { callback_query_id: say.callback_query.id },
+    { callback_query_id: cleaned.callback_query.id },
+  ]);
+  assert.deepEqual(sent, []);
+  const items = await sealedItems(env);
+  assert.deepEqual(
+    items.map((item) => item.relay),
+    [
+      { answered: false, ask: { closed: false } },
+      { answered: false, ask: { closed: false } },
+      { answered: false },
+      { answered: false, ask: { closed: false } },
+    ],
+  );
+  const asks = await pull("limit=50&bot=ask", NOW + 5);
+  assert.equal(asks.items.length, 3);
+});
+
 test("staff forms at night: 'received' at once, and an urgent report reaches the caretaker on shift", async () => {
   const env = await setUp();
   const { sent, fetcher } = telegramFake();
@@ -548,4 +712,153 @@ test("staff forms at night: 'received' at once, and an urgent report reaches the
     [AUTHORIZER, CARETAKER_ON, STAFF, STAFF, CUSTOMER],
   );
   assert.equal((await sealedItems(env)).at(-1).relay.answered, true);
+});
+
+test("DL-279: Chinese and Korean, and with the Front desk AI on a typed question says Checking... and goes to the fast lane", async () => {
+  const env = await setUp();
+  const four = (text: string) => ({
+    ...said(text),
+    zh: { text: `zh ${text}` },
+    ko: { text: `ko ${text}` },
+  });
+  const aiTexts: CustomerTexts = {
+    ...CUSTOMER_TEXTS,
+    ai: true,
+    messages: {
+      ...CUSTOMER_TEXTS.messages,
+      menu: four("menu"),
+      faq_list: four("questions"),
+      ai_checking: four("Checking..."),
+      ai_closed: four("office closed"),
+    },
+    buttons: {
+      ...CUSTOMER_TEXTS.buttons,
+      "button.chinese": ["中文"],
+      "button.korean": ["한국어"],
+      "button.faq": ["FAQ", "常见问题"],
+    },
+  };
+  await handle(
+    await officeRequest("PUT", "/office/offline/customer", NOW - 900, {
+      texts: aiTexts,
+      links: {},
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const say = (fields: Record<string, unknown>, at = NOW) =>
+    sendUpdate(env, "customer", message(CUSTOMER, fields), fetcher, at);
+  const pull = async (query: string, at: number) => {
+    const answer = await handle(
+      await officeRequest("GET", `/office/items?${query}`, at),
+      env,
+      () => at,
+    );
+    return (await answer.json()) as { items: { id: string }[] };
+  };
+  await say({ text: "中文" });
+  assert.equal(sent.at(-1)?.text, "zh menu");
+  // The office has not collected questions yet: the office is closed.
+  await say({ text: "有一室的房间吗" });
+  assert.equal(sent.at(-1)?.text, "zh office closed");
+  // The office collects questions (every 10 seconds): the next one hears Checking...
+  await pull("limit=50&bot=ask", NOW);
+  await say({ text: "多少钱" }, NOW + 50);
+  assert.equal(sent.at(-1)?.text, "zh Checking...");
+  // A button, a command, a FAQ number and Send an inquiry are not questions for the AI.
+  await say({ text: "常见问题" }, NOW + 51);
+  assert.equal(sent.at(-1)?.text, "zh questions");
+  await say({ text: "1" }, NOW + 52);
+  await say({ text: "/help" }, NOW + 53);
+  await say({ text: "Send an inquiry" }, NOW + 54);
+  await say({ text: "my own words" }, NOW + 55);
+  assert.equal(sent.at(-1)?.text, "km how?");
+  // Korean is kept too.
+  await say({ text: "한국어" }, NOW + 56);
+  assert.equal(sent.at(-1)?.text, "ko menu");
+  const items = await sealedItems(env);
+  assert.deepEqual(
+    items.map((item) => item.relay.ask ?? null),
+    [
+      null,
+      { closed: true },
+      { closed: false },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ],
+  );
+  assert.equal(items[0].relay.language, "zh");
+  assert.equal(items.at(-1).relay.language, "ko");
+  // The fast lane hands over only the AI's questions.
+  const asks = await pull("limit=50&bot=ask", NOW + 60);
+  assert.equal(asks.items.length, 2);
+});
+
+test("DL-278: the office puts the AI's request card on a chat; the person gives how, phone and name, then checks and sends it", async () => {
+  const env = await setUp();
+  await handle(
+    await officeRequest("PUT", "/office/offline/customer", NOW - 900, {
+      texts: CUSTOMER_TEXTS,
+      links: {},
+    }),
+    env,
+    () => NOW - 900,
+  );
+  const { sent, fetcher } = telegramFake();
+  const say = (fields: Record<string, unknown>, at: number) =>
+    sendUpdate(env, "customer", message(CUSTOMER, fields), fetcher, at);
+  await say({ text: "English" }, NOW);
+  const card = {
+    unit_type: "STUDIO",
+    move_in: "LATER",
+    note: "Short stay 05/12/2026 to 08/12/2026, 2 guests.",
+    ai: { kind: "SHORT_STAY", check_in: "2026-12-05", check_out: "2026-12-08" },
+  };
+  const put = async (body: unknown, at: number) =>
+    handle(
+      await officeRequest("PUT", "/office/card/customer", at, body),
+      env,
+      () => at,
+    );
+  // Only the office (signed), with a person and a card.
+  const wrong = await put({ user_id: CUSTOMER, card: [] }, NOW + 1);
+  assert.equal(wrong.status, 400);
+  assert.equal(
+    (
+      await handle(
+        new Request("https://relay.test/office/card/customer", {
+          method: "PUT",
+          body: JSON.stringify({ user_id: CUSTOMER, card }),
+        }),
+        env,
+        () => NOW + 1,
+      )
+    ).status,
+    401,
+  );
+  const saved = await put({ user_id: CUSTOMER, card }, NOW + 2);
+  assert.deepEqual(await saved.json(), { saved: true });
+  // The chat goes on at "How should we contact you?": the type and move-in are not asked again.
+  await say({ text: "Telegram" }, NOW + 10);
+  assert.equal(sent.at(-1)?.text, "phone?");
+  await say(
+    { contact: { user_id: CUSTOMER, phone_number: "+85512000111" } },
+    NOW + 20,
+  );
+  assert.equal(sent.at(-1)?.text, "name?");
+  await say({ text: "Dara" }, NOW + 30);
+  assert.equal(
+    sent.at(-1)?.text,
+    "Dara|+85512000111|Telegram|Studio|No day yet|Later|Short stay 05/12/2026 to 08/12/2026, 2 guests.",
+  );
+  await say({ text: "Send an inquiry" }, NOW + 40);
+  assert.equal(sent.at(-1)?.text, "received, number later");
+  const inquiry = (await sealedItems(env)).at(-1).relay.inquiry;
+  assert.deepEqual(inquiry.ai, card.ai);
+  assert.equal(inquiry.name, "Dara");
 });

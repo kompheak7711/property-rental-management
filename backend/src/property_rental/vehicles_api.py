@@ -27,7 +27,9 @@ from property_rental.identity import (
     is_authorized,
 )
 from property_rental.settings import Settings
-from property_rental.unit_api import UnitVersionConflict
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 
 _T = TypeVar("_T")
 _MESSAGES: Final = {

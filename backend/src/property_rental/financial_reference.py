@@ -29,7 +29,7 @@ from property_rental.payment_read import (
     PaymentReadInvalidError,
     PaymentReadNotFoundError,
     PaymentReadUnavailableError,
-    _uuid,
+    _require_nonzero_uuid,
 )
 
 FINANCIAL_CAPABILITIES = (
@@ -53,7 +53,7 @@ FINANCIAL_CAPABILITIES = (
 
 
 def capabilities(actor: AuthenticatedActor, property_id: UUID) -> dict[str, bool]:
-    _uuid(property_id)
+    _require_nonzero_uuid(property_id)
     return {
         cap: is_authorized(actor, AuthorizationRequirement(cap, str(property_id)))
         for cap in (*FINANCIAL_CAPABILITIES, "exchange_rates.manage")
@@ -74,7 +74,7 @@ class ReferencePage:
         if type(self.limit) is not int or not 1 <= self.limit <= 100:
             raise PaymentReadInvalidError("Reference page limit is invalid")
         if self.after_id is not None:
-            _uuid(self.after_id)
+            _require_nonzero_uuid(self.after_id)
 
 
 _ACTIVE_ACTOR = """
@@ -96,11 +96,11 @@ class FinancialReferenceService:
     ) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise PaymentReadAuthorizationError("Financial actor is invalid") from exc
         if property_id is not None:
-            _uuid(property_id)
+            _require_nonzero_uuid(property_id)
         if self.database_url is None:
             raise PaymentReadUnavailableError("Financial references are unavailable")
         try:

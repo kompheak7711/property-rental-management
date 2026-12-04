@@ -285,7 +285,7 @@ def _binding(property_id: UUID, state: StateFilter | None) -> dict[str, str | No
     return {"collection": "financial-drafts", "property_id": str(property_id), "state": state}
 
 
-def _decode_cursor(
+def _decode_draft_cursor(
     cursor: str | None, binding: dict[str, str | None]
 ) -> tuple[datetime | None, UUID | None]:
     if cursor is None:
@@ -335,7 +335,7 @@ def _page(
         raise HTTPException(503)
     cursor = _cursor({**binding, "prepared_at": prepared_at, "id": identity})
     try:
-        _decode_cursor(cursor, binding)
+        _decode_draft_cursor(cursor, binding)
     except HTTPException as exc:
         raise HTTPException(503) from exc
     return drafts, cursor
@@ -393,7 +393,7 @@ def create_financial_draft_router(
         _queries(request, {"state", "limit", "cursor"})
         actor = context(request, property_id, READ_CAPABILITIES)
         binding = _binding(property_id, state)
-        after_prepared_at, after_id = _decode_cursor(cursor, binding)
+        after_prepared_at, after_id = _decode_draft_cursor(cursor, binding)
         page = FinancialDraftPage(
             limit,
             None if state is None else FinancialDraftState(state),

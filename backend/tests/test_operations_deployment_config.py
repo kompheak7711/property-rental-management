@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from property_rental.operations_config import load_operations_config
+from property_rental.operations_config import OperationsConfigError, load_operations_config
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_ROOT = REPOSITORY_ROOT / "config" / "deployment"
@@ -170,3 +170,77 @@ def test_resolved_production_warns_but_passes_without_telegram(tmp_path: Path) -
     (secrets / "prm_production_telegram_bot_token").write_text("123456789:" + "D" * 35)
     (secrets / "prm_production_telegram_chat_ids").write_text('{"owner":"1","manager":"2"}')
     assert module.check_resolved_operations(tmp_path) is None
+
+
+# --- the cloud server's operations file (DL-275, DL-285) --------------------------------------
+
+CLOUD_OPERATIONS = REPOSITORY_ROOT / "deploy" / "cloud" / "operations.json"
+
+
+def cloud_operations() -> dict[str, Any]:
+    value: dict[str, Any] = json.loads(CLOUD_OPERATIONS.read_text())
+    return value
+
+
+def test_the_cloud_operations_file_passes_and_alerts_only_the_owner() -> None:
+    validator().check_cloud_operations(cloud_operations(), production())
+    config = load_operations_config(CLOUD_OPERATIONS)
+    assert config.telegram.recipients == ("owner",)
+    assert config.readiness_url == "http://api:8000/api/v1/health/ready"
+    assert config.cloud_copy is not None
+    assert (config.cloud_copy.region, config.cloud_copy.host) == (
+        "sgp1",
+        "sgp1.digitaloceanspaces.com",
+    )
+    assert str(config.cloud_copy.secret_access_key_file).startswith("/run/secrets/prm_production_")
+    # Same backup rules as the office file (DL-071): hourly, the three classes, 92-day tests.
+    office = operations()["backup"]
+    cloud = cloud_operations()["backup"]
+    for key in ("interval_minutes", "retention", "never_delete_last_good_copy"):
+        assert cloud[key] == office[key]
+    assert config.restore_test_interval.days == 92
+    assert config.disk_paths == (Path("/var/lib/prm/backups"),)
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        ("alerts.telegram.recipients", ["owner", "manager"], "Owner only"),
+        ("remote_access", {"enabled": False}, "Cloudflare Tunnel"),
+        ("backup.offhost.cloud_storage", False, "cloud storage"),
+        ("egress_allowlist", ["api.telegram.org"], "last outbound allowed host"),
+        ("egress_allowlist", ["api.telegram.org", "example.com"], "last outbound allowed host"),
+        ("backup.cloud_copy.region", "us-east-1", "Spaces region"),
+        ("backup.cloud_copy.host", "s3.example.com", "region's Spaces host"),
+        ("backup.cloud_copy.prefix", "../backups", "plain folder name"),
+        ("backup.cloud_copy.bucket_file", "/etc/bucket", "/run/secrets/prm_production_"),
+        (
+            "backup.cloud_copy.secret_access_key_file",
+            "/run/secrets/prm_production_telegram_bot_token",
+            "its own file",
+        ),
+        ("alerts.readiness_url", "http://127.0.0.1:8000/api/v1/health/ready", "Docker network"),
+        # Every office rule still holds (checked by check_operations).
+        ("backup.interval_minutes", 120, "every 60 minutes"),
+        ("logs.operational_retention_days", 30, "90 days"),
+    ],
+)
+def test_a_cloud_file_that_leaves_the_agreed_differences_is_refused(
+    path: str, value: object, message: str
+) -> None:
+    module = validator()
+    document = copy.deepcopy(cloud_operations())
+    _set(document, path, value)
+    with pytest.raises(module.ValidationError, match=message):
+        module.check_cloud_operations(document, production())
+
+
+def test_the_cloud_copy_settings_are_checked_when_read(tmp_path: Path) -> None:
+    document = cloud_operations()
+    document["backup"]["cloud_copy"]["host"] = "nyc3.digitaloceanspaces.com"
+    target = tmp_path / "operations.json"
+    target.write_text(json.dumps(document))
+    with pytest.raises(OperationsConfigError, match="region's Spaces host"):
+        load_operations_config(target)
+    # The office file has no cloud copy.
+    assert load_operations_config(CONFIG_ROOT / "production-operations.json").cloud_copy is None

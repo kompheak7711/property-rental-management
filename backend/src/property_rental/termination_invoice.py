@@ -107,7 +107,7 @@ def _identity(value: object) -> UUID:
     return value
 
 
-def _uuid(value: object) -> UUID:
+def _response_uuid(value: object) -> UUID:
     if not isinstance(value, str):
         raise ValueError("Invalid response identity")
     identity = _identity(UUID(value))
@@ -166,7 +166,7 @@ def _components(
             "service_monthly_rate_usd_cents amount_usd_cents",
         )
         component = InvoiceCalculationComponent(
-            _uuid(row["id"]),
+            _response_uuid(row["id"]),
             _integer(row["sequence"], minimum=1, maximum=32767),
             _choice(
                 row["kind"],
@@ -268,9 +268,12 @@ def parse_termination_invoice_readiness(
             "contractual_monthly_usd_cents full_final_month_rent_usd_cents currency "
             "financial_completion_assessed financial_dependencies_fully_assessed items next_cursor",
         )
-        if _uuid(root["lease_id"]) != lease_id or _uuid(root["property_id"]) != property_id:
+        if (
+            _response_uuid(root["lease_id"]) != lease_id
+            or _response_uuid(root["property_id"]) != property_id
+        ):
             raise ValueError("Invalid response scope")
-        primary_tenant = _uuid(root["primary_tenant_id"])
+        primary_tenant = _response_uuid(root["primary_tenant_id"])
         status = _choice(root["lease_status"], {item.value for item in LeaseStatus})
         evidence = _choice(
             root["evidence_status"],
@@ -283,7 +286,9 @@ def parse_termination_invoice_readiness(
             else _date(root["actual_termination_date"])
         )
         event = (
-            None if root["termination_event_id"] is None else _uuid(root["termination_event_id"])
+            None
+            if root["termination_event_id"] is None
+            else _response_uuid(root["termination_event_id"])
         )
         monthly = _optional_money(root["contractual_monthly_usd_cents"])
         final_month = _optional_money(root["full_final_month_rent_usd_cents"])
@@ -340,8 +345,11 @@ def parse_termination_invoice_readiness(
                 "ents deposit_applied_usd_cents outstanding_usd_cents "
                 "active_adjustment_count components",
             )
-            line_id, invoice_id = _uuid(row["invoice_line_id"]), _uuid(row["invoice_id"])
-            customer = _uuid(row["customer_id"])
+            line_id, invoice_id = (
+                _response_uuid(row["invoice_line_id"]),
+                _response_uuid(row["invoice_id"]),
+            )
+            customer = _response_uuid(row["customer_id"])
             if previous is not None and line_id <= previous:
                 raise ValueError("Invalid page order")
             previous = line_id
@@ -356,7 +364,7 @@ def parse_termination_invoice_readiness(
             ):
                 raise ValueError("Invalid issuance state")
             category = _choice(row["category"], set(sources))
-            source_id = _uuid(row["source_id"])
+            source_id = _response_uuid(row["source_id"])
             if row["source_type"] != sources[category] or (
                 category == "RENT" and source_id != lease_id
             ):
@@ -426,7 +434,7 @@ def parse_termination_invoice_readiness(
                     _coverage(evidence, actual, category, invoice_status, begin, finish),
                 )
             )
-        cursor = None if root["next_cursor"] is None else _uuid(root["next_cursor"])
+        cursor = None if root["next_cursor"] is None else _response_uuid(root["next_cursor"])
         if cursor is not None and (
             len(items) != limit or not items or cursor != items[-1].invoice_line_id
         ):

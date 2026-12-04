@@ -5,8 +5,9 @@
 // visible text that is an internal ID or placeholder ("LEASE-" + hex, a UUID, "Primary Lease
 // Customer"...). Owner 12/11/2026 10:47: a five-in-a-row card grid (Home) holds five cards in
 // its first row from an iPad up, and on a wide screen the menu's colour fills its column to the
-// bottom of the page. The side menu is checked with the page. The problems are listed in the
-// failure message. A screenshot of each screen and size goes to e2e/results/shots.
+// bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
+// page. The problems are listed in the failure message. A screenshot of each screen and size
+// goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -253,6 +254,37 @@ function audit(width: number): string[] {
       }
     }
   }
+
+  // 8. Text sizes (U3, DL-313; the owner's answer Q2 in DL-304): all drawn text is one of the
+  //    seven sizes, 12, 14, 15, 16, 18, 22 and 28 px, with 13 px in place of 12 in Khmer. This
+  //    also catches text the browser sizes by itself. The printed sheets keep their pt sizes,
+  //    and a KPI number grows and shrinks between two of the sizes to fit its card.
+  const scale = new Set(
+    document.documentElement.lang === "km"
+      ? [13, 14, 15, 16, 18, 22, 28]
+      : [12, 14, 15, 16, 18, 22, 28],
+  );
+  const sized = new Set<string>();
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (
+      let node = walker.nextNode();
+      node !== null;
+      node = walker.nextNode()
+    ) {
+      const parent = node.parentElement;
+      if (parent === null || !visible(parent)) continue;
+      if ((node.textContent ?? "").trim() === "") continue;
+      if (parent.closest(".doc, .sc-card, .sc-scan, .ui-kpi-value") !== null)
+        continue;
+      const size = parseFloat(getComputedStyle(parent).fontSize);
+      if (scale.has(Math.round(size * 100) / 100)) continue;
+      const problem = `text size ${String(size)}px is not on the scale in ${describe(parent)}`;
+      if (sized.has(problem)) continue;
+      sized.add(problem);
+      problems.push(problem);
+    }
+  }
   return problems;
 }
 
@@ -260,6 +292,9 @@ async function contrast(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .include("#shell-view")
     .include("#shell-nav")
+    // U9 (DL-303): the Invoice page is the server's printed paper in a frame where no script
+    // runs, so axe cannot work inside it; its colours are the owner's approved template.
+    .exclude("iframe.ui-docframe")
     .withRules(["color-contrast"])
     .analyze();
   return results.violations.flatMap((violation) =>

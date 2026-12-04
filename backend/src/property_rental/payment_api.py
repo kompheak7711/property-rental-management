@@ -47,8 +47,8 @@ from property_rental.payment_confirmation import (
     PaymentConfirmationService,
     PaymentConfirmationUnavailableError,
     _instant,
+    _require_nonzero_uuid,
     _text,
-    _uuid,
 )
 from property_rental.payment_read import (
     SUMMARY_MAX_DAYS,
@@ -76,7 +76,7 @@ from property_rental.settings import Settings
 
 
 def _identity(value: UUID) -> UUID:
-    _uuid(value)
+    _require_nonzero_uuid(value)
     return value
 
 
@@ -373,7 +373,7 @@ class PostgresPaymentFlow:
         ]
 
     def get(self, payment_id: UUID, *, actor: AuthenticatedActor) -> dict[str, object]:
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         # Locate ONLY within the provider-established allowed Properties; callers
         # cannot supply scope. Then the accepted reader freshly checks the human
         # and exact Property, and retrieves the exact immutable Payment identity.
@@ -387,7 +387,7 @@ class PostgresPaymentFlow:
                 }
             )
             for property_id in properties:
-                _uuid(property_id)
+                _require_nonzero_uuid(property_id)
         except ValueError as exc:
             raise PaymentReadAuthorizationError("Payment read is not authorized") from exc
         if not properties:
@@ -542,7 +542,7 @@ def _actor(request: Request, resolver: ActorResolver) -> AuthenticatedActor:
     if actor is None:
         raise HTTPException(401)
     try:
-        _uuid(UUID(actor.actor_id))
+        _require_nonzero_uuid(UUID(actor.actor_id))
     except (ValueError, TypeError, AttributeError) as exc:
         raise HTTPException(403) from exc
     require_billing_actor(request, actor)

@@ -79,7 +79,7 @@ describe("Top-bar search (UI v81)", () => {
     const box = screen.getByRole("combobox", { name: "Search" });
     expect(box).toHaveAttribute(
       "placeholder",
-      "Search Invoice, Receipt, Customer or Unit",
+      "Search Customer name, phone or Unit",
     );
     fireEvent.change(box, { target: { value: "INV260006" } });
     await act(async () => {

@@ -67,7 +67,7 @@ def payment_return_draft_id(property_id: UUID, actor_id: UUID, idempotency_key: 
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise PaymentReturnInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -94,8 +94,8 @@ class RecordPaymentReturnCommand:
     evidence_reference: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.payment_id, "payment_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.payment_id, "payment_id")
         _text(self.reason, "reason", 1000)
         _text(self.evidence_reference, "evidence_reference", 500)
 
@@ -116,7 +116,7 @@ class PaymentReturnService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise PaymentReturnAuthorizationError("Payment return action is not authorized")
         return _actor_identity(actor)
@@ -209,7 +209,7 @@ class PaymentReturnService:
     ) -> dict[str, object]:
         """Return the Payment as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_payment_return(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

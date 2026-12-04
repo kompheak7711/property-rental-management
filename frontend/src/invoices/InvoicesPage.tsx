@@ -5,6 +5,7 @@
 // The billing runs and the Due Date settings stay in the earlier forms that App shows under this
 // page until Settings and Home take them over.
 
+import type { InvoiceDocumentApi } from "./invoiceDocumentClient";
 import "../shell/screens.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -55,6 +56,8 @@ export interface InvoicesPageProps {
   reports?: Pick<typeof reportsApi, "customerPaidOnTime">;
   /** The late-payment card on the Invoice page (R5d). */
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
+  /** U9 (DL-303): the Invoice page from the server; the real server when not given. */
+  invoiceDocumentApi?: InvoiceDocumentApi;
   capabilities: ReadonlySet<string> | null;
   /** Today in Phnom Penh; tests pass a fixed day. */
   today?: string;
@@ -68,6 +71,7 @@ export function InvoicesPage({
   leaseApi,
   customerApi,
   lateApi,
+  invoiceDocumentApi,
   capabilities,
   today: fixedToday,
   ledgerApi,
@@ -151,6 +155,7 @@ export function InvoicesPage({
         invoiceId={invoiceId}
         key={`${invoiceId}:${propertyId}`}
         lateApi={lateApi}
+        invoiceDocumentApi={invoiceDocumentApi}
         onChanged={load}
         payerCard={payerCard}
         propertyId={propertyId}

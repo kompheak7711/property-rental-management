@@ -1,4 +1,4 @@
-/* V1.1 part 6 (DL-123): the printed Quotation uses the Invoice sheet (invoiceDocument.css) with
+/* V1.1 part 6 (DL-123): the printed Quotation uses the Invoice sheet (shell/paperSheet.css) with
    Qty and Price columns and the two signature lines at the bottom. */
 .doc.qdoc td.q {
   text-align: right;

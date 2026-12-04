@@ -1,7 +1,7 @@
 // TEST-FE-580: synthetic real-browser ledger navigation, privacy, pagination and responsive evidence.
 /** Opt-in, synthetic-only real-browser harness. The application never imports it. */
 import { createRoot, type Root } from "react-dom/client";
-import { CustomerAccountLedger } from "../CustomerAccountLedger";
+import { CustomerAccountLedger } from "../customers/CustomerAccountLedger";
 import {
   createCustomerLedgerClient,
   type CustomerLedgerApi,
@@ -19,7 +19,7 @@ import {
   ledgerRequestUrl,
   syntheticLedgerResponse,
   type SyntheticLedger,
-} from "../customerLedgerFixtures";
+} from "../customers/customerLedgerFixtures";
 import "../styles.css";
 let root: Root | null = null,
   host: HTMLDivElement | null = null;

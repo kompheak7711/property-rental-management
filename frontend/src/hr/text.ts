@@ -19,6 +19,8 @@ const TEXT = {
   close: ["Close", "បិទ"],
   save: ["Save", "រក្សាទុក"],
   required: ["Required", "ចាំបាច់"],
+  // Browser test 25/11/2026: the boxes an empty form still needs.
+  fill_in: ["Fill in: {0}.", "សូមបំពេញ៖ {0}។"],
   optional: ["Optional", "ស្រេចចិត្ត"],
   yes: ["Yes", "បាទ/ចាស"],
   no: ["No", "ទេ"],
@@ -357,8 +359,9 @@ const TEXT = {
     "គ្មានឯកសារ។",
   ],
   e_added_thing: ["{0} added.", "{0} បានបន្ថែម។"],
-  e_change: ["Change job or salary", "ប្ដូរការងារ ឬប្រាក់ខែ"],
-  e_change_t: ["Change job or salary · {0}", "ប្ដូរការងារ ឬប្រាក់ខែ · {0}"],
+  // Browser test 25/11/2026: each button has the words of the dialog it opens.
+  e_change: ["Change job or shift", "ប្ដូរការងារ ឬវេន"],
+  e_change_t: ["Change salary · {0}", "ប្ដូរប្រាក់ខែ · {0}"],
   e_change_job_t: [
     "Change job or shift · {0}",
     // new
@@ -463,9 +466,24 @@ const TEXT = {
   ],
   c_old: ["Old cards", "កាតចាស់"],
   c_new_code: [
-    "The new card's code is {0}. Print it now: it is shown only once.",
+    "The new card's code is {0}. Print the card now: the code is shown only once. To print again later, use Replace card.",
+    // new (DL-284)
+    "កូដកាតថ្មីគឺ {0}។ សូមបោះពុម្ពកាតឥឡូវ៖ កូដបង្ហាញតែម្ដងប៉ុណ្ណោះ។ បើចង់បោះពុម្ពម្ដងទៀតពេលក្រោយ សូមប្រើ ប្ដូរកាត។",
+  ],
+  // DL-284: Print card
+  c_print: ["Print card", "បោះពុម្ពកាត"],
+  c_print_t: ["Print card {0}", "បោះពុម្ពកាត {0}"],
+  c_print_note: [
+    "Bank-card size, front on page 1 and back on page 2. On a normal printer, each side prints at true size: cut it out and glue the two sides together, or put them in a card sleeve.",
     // new
-    "កូដកាតថ្មីគឺ {0}។ សូមបោះពុម្ពឥឡូវ៖ វាបង្ហាញតែម្ដងប៉ុណ្ណោះ។",
+    "ទំហំកាតធនាគារ មុខកាតនៅទំព័រ ១ និងខ្នងកាតនៅទំព័រ ២។ លើម៉ាស៊ីនបោះពុម្ពធម្មតា ផ្នែកនីមួយៗបោះពុម្ពតាមទំហំពិត៖ កាត់ចេញ ហើយបិទផ្នែកទាំងពីរជាប់គ្នា ឬដាក់ក្នុងស្រោមកាត។",
+  ],
+  c_print_preview: ["Card front and back", "មុខ និងខ្នងកាត"],
+  c_photo: ["Photo (optional)", "រូបថត (មិនចាំបាច់)"],
+  c_photo_note: [
+    "Used only for this print. It is not saved in the app.",
+    // new
+    "ប្រើសម្រាប់ការបោះពុម្ពនេះតែប៉ុណ្ណោះ។ មិនរក្សាទុកក្នុងកម្មវិធីទេ។",
   ],
 
   // Salary loans

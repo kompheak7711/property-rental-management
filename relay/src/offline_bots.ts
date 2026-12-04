@@ -22,6 +22,9 @@ import {
   fill,
   message,
   object,
+  officeAsksNow,
+  officeAway,
+  DOWN_MESSAGES,
   saveChat,
   tappedButton,
   type Chat,
@@ -33,12 +36,22 @@ import type { Env } from "./types.ts";
 
 type Json = Record<string, unknown>;
 
+// DL-279 (owner 24 Nov 2026): the Customer bot speaks Khmer, English, Chinese and Korean.
+const LANGUAGE_OF: Record<string, string> = {
+  "button.khmer": "km",
+  "button.english": "en",
+  "button.chinese": "zh",
+  "button.korean": "ko",
+};
+
 export interface CustomerTexts {
   messages: Record<string, Record<string, Said>>;
   buttons: Record<string, string[]>;
   words: Record<string, Record<string, string>>;
   unit_types: { code: string; name_en: string; name_km: string }[];
   faq: FaqEntry[];
+  // DL-279: the Front desk AI is on, so a new customer's own words go to the office's AI.
+  ai?: boolean;
   weekdays: Record<string, string[]>;
   months: Record<string, string[]>;
   utc_offset_minutes: number;
@@ -74,6 +87,8 @@ export interface BotFacts {
   contact?: boolean;
   inquiry?: Json;
   alerted?: boolean;
+  // DL-279: a question for the Front desk AI; closed when the relay said the office is closed.
+  ask?: { closed: boolean };
 }
 
 export async function offlineBody<T>(env: Env, bot: string): Promise<T | null> {
@@ -127,6 +142,37 @@ async function savedChat(
   )
     .bind(bot, user)
     .first<Chat>();
+}
+
+// DL-278 (Front desk AI step 4): the request card the office's AI filled for a new customer
+// (Unit type, move-in or short-stay dates, a note). The chat goes on at "How should we contact
+// you?"; the person still shares the phone and taps Send (owner, 24 Nov 2026).
+export const MAX_CARD_CHARS = 2000;
+
+export async function saveCustomerCard(
+  env: Env,
+  user: number,
+  card: Json,
+  now: number,
+): Promise<void> {
+  const saved = await savedChat(env, "CUSTOMER", user);
+  await saveChat(
+    env,
+    user,
+    {
+      language: saved?.language ?? null,
+      step: "ask.how",
+      phone: saved?.phone ?? null,
+    },
+    now,
+    "CUSTOMER",
+  );
+  await env.DB.prepare(
+    "INSERT INTO chat_requests (bot, user_id, data, updated_at) VALUES ('CUSTOMER', ?, ?, ?) " +
+      "ON CONFLICT (bot, user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+  )
+    .bind(user, JSON.stringify(card), now)
+    .run();
 }
 
 // ---- The Property's calendar (telegram_customer_bot.py: _visit_days, _months).
@@ -298,7 +344,12 @@ export async function customerAnswer(
     if (!said) {
       return { facts: { answered: false }, out: [] };
     }
-    out.push({ bot: "CUSTOMER", chatId: user, said });
+    out.push({
+      bot: "CUSTOMER",
+      chatId: user,
+      said,
+      ...(DOWN_MESSAGES.has(name) ? { back: language ?? "km" } : {}),
+    });
     await saveChat(env, user, { language, step, phone }, now, "CUSTOMER");
     if (step.startsWith("ask.")) {
       await env.DB.prepare(
@@ -340,16 +391,15 @@ export async function customerAnswer(
       monthLabel(texts, value, language ?? "km"),
     );
 
+  const chosen = tapped === null ? undefined : LANGUAGE_OF[tapped];
   if (
     typed.startsWith("/start") ||
-    (language === null &&
-      tapped !== "button.khmer" &&
-      tapped !== "button.english")
+    (language === null && chosen === undefined)
   ) {
     return answer("welcome", "language");
   }
-  if (tapped === "button.khmer" || tapped === "button.english") {
-    language = tapped === "button.khmer" ? "km" : "en";
+  if (chosen !== undefined) {
+    language = chosen;
     return answer("menu", "menu", { language });
   }
   const step = fresh ? (saved?.step ?? "menu") : "menu";
@@ -374,6 +424,25 @@ export async function customerAnswer(
     return typed
       ? answer("contact_saved", "menu", { contact: true })
       : answer("contact_text_only", "contact");
+  }
+  // DL-279: with the Front desk AI on, a new customer's own words (not a button, a command, a
+  // FAQ number or a step of Send an inquiry) go to the office's AI. The relay says
+  // "Checking..." while the office collects questions, else that the office is closed; the
+  // office answers either way (a question under 12 hours old, when it opens).
+  if (
+    texts.ai === true &&
+    typed !== "" &&
+    tapped === null &&
+    !typed.startsWith("/") &&
+    !step.startsWith("ask.") &&
+    !(step === "faq" && FAQ_NUMBER.test(typed)) &&
+    texts.messages.ai_checking &&
+    texts.messages.ai_closed
+  ) {
+    const open = await officeAsksNow(env, now);
+    return answer(open ? "ai_checking" : "ai_closed", "menu", {
+      ask: { closed: !open },
+    });
   }
   if (tapped === "button.faq" || (step === "faq" && tapped === null && typed)) {
     if (texts.faq.length === 0) {
@@ -432,6 +501,15 @@ export async function customerAnswer(
       return answer("ask_name", "ask.name");
     }
     request.name = plain.slice(0, limits.max_name).trim();
+    // DL-278: a card the AI filled already has the Unit type and the move-in: check and send.
+    if (object(request.ai) && request.unit_type && request.move_in) {
+      return answer(
+        "check",
+        "ask.check",
+        {},
+        summary(texts, request, phone, language ?? "km"),
+      );
+    }
     return answer("ask_type", "ask.type", {}, {}, typeChoices());
   }
   if (step === "ask.type") {
@@ -506,7 +584,13 @@ export async function customerAnswer(
     }
     const sent = request;
     request = {};
-    return answer("received", "menu", { inquiry: sent });
+    // DL-294: while the office is away, the words say the system is down for a short time.
+    const down =
+      texts.messages.received_down !== undefined &&
+      (await officeAway(env, now));
+    return answer(down ? "received_down" : "received", "menu", {
+      inquiry: sent,
+    });
   }
   return answer(
     "check",
@@ -564,11 +648,33 @@ function summary(
 
 // ---- The Staff bot.
 
+// DL-289: the Staff bot's task buttons. "hk:" is a cleaning job (DL-226), "tk:" a staff task given
+// from an AI Manager suggestion card. DL-290: "aq:" answers an AI Manager question, "fd:" a
+// customer's message handed over to the Front desk. The office records the tap; the relay only
+// stops the button's "loading" sign at once.
+export const STAFF_TAPS = ["hk:", "tk:", "aq:", "fd:"] as const;
+// DL-290: these buttons and the answers typed in a reply box go in the 10-second lane, so the
+// next step ("Write your answer", Send) comes quickly.
+const STAFF_FAST_TAPS = ["aq:", "fd:"] as const;
+
 export async function staffAnswer(
   env: Env,
   texts: StaffTexts,
   update: Json,
+  now: number,
 ): Promise<{ facts: BotFacts; out: Outgoing[] }> {
+  const fast = async (): Promise<{ facts: BotFacts; out: Outgoing[] }> => ({
+    facts: {
+      answered: false,
+      ask: { closed: !(await officeAsksNow(env, now)) },
+    },
+    out: [],
+  });
+  const tap = object(update.callback_query);
+  const data = typeof tap?.data === "string" ? tap.data : "";
+  if (STAFF_FAST_TAPS.some((prefix) => data.startsWith(prefix))) {
+    return fast();
+  }
   const found = privateMessage(update);
   if (!found) {
     return { facts: { answered: false }, out: [] };
@@ -577,6 +683,12 @@ export async function staffAnswer(
   const typed = typeof incoming.text === "string" ? incoming.text.trim() : "";
   if (["ping", "/ping"].includes(typed.toLowerCase())) {
     return { facts: { answered: false }, out: [] };
+  }
+  // DL-289: a reply to a bot message is a "Cannot do" note for a staff task; DL-290: or the
+  // answer to an AI Manager question or to a hand-over. The office reads it and answers; the
+  // relay must not send the hello menu over it.
+  if (repliesToBot(incoming)) {
+    return fast();
   }
   const access = await env.DB.prepare(
     "SELECT data FROM access WHERE bot = 'STAFF' AND user_id = ?",
@@ -601,14 +713,23 @@ export async function staffAnswer(
     : { facts: { answered: false }, out: [] };
 }
 
+function repliesToBot(incoming: Json): boolean {
+  const replied = object(incoming.reply_to_message);
+  const from = object(replied?.from);
+  return from?.is_bot === true;
+}
+
 // A Staff form (DL-213, DL-219): "received" to the person and, for an urgent
-// Problem report, the alert to the caretaker on shift and the Authorizers.
+// Problem report, the alert to the caretaker on shift and the Authorizers. DL-294: while the
+// office is away (`away`), the words say the system is down for a short time, and the person
+// gets one "back" message later.
 export function staffFormAnswers(
   texts: StaffTexts,
   user: number,
   form: Json,
   choices: Json | null,
   now: number,
+  away = false,
 ): { person: Outgoing | null; alerts: Outgoing[] } {
   const type = texts.types[String(form.problem_type_id ?? "")];
   const urgent = form.type === "REPORT" && type?.always_urgent === true;
@@ -618,8 +739,17 @@ export function staffFormAnswers(
       : urgent
         ? "urgent"
         : "form";
-  const said = message(texts, name, "km");
-  const person = said ? { bot: "STAFF" as const, chatId: user, said } : null;
+  const said =
+    (away && name !== "urgent" ? message(texts, `${name}_down`, "km") : null) ??
+    message(texts, name, "km");
+  const person = said
+    ? {
+        bot: "STAFF" as const,
+        chatId: user,
+        said,
+        ...(away ? { back: "km" } : {}),
+      }
+    : null;
   if (!urgent || !texts.staff_urgent) {
     return { person, alerts: [] };
   }

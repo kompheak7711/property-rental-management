@@ -233,9 +233,12 @@ describe("UI v81 shared layouts", () => {
     expect(name).toContain("flex-basis: min-content;");
     expect(name).toContain("overflow-wrap: break-word;");
     expect(css).not.toContain("overflow-wrap: anywhere;\n}\n\n.ui-kpi-head");
-    // A very narrow card scales its number, so a long amount is not cut.
+    // A very narrow card scales its number, so a long amount is not cut; since U3 (DL-313) the
+    // number stays between two of the text sizes, 12 and 16 px.
     const narrow = block(css, "@container kpi (max-width: 130px) {");
-    expect(narrow).toContain("font-size: clamp(0.8rem, 13cqi, 1.05rem);");
+    expect(narrow).toContain(
+      "font-size: clamp(var(--fs-xs), 13cqi, var(--fs-body));",
+    );
 
     const shell = readFileSync("src/shell/shell.css", "utf8");
     const column = block(

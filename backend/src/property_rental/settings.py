@@ -40,6 +40,12 @@ class Settings(BaseSettings):
         default=None,
         validation_alias="APP_PASSWORD_BLOCKLIST_FILE",
     )
+    # DL-276 (owner, 24 Nov 2026): on the cloud server every account needs the 6-digit sign-in
+    # code. A new Staff account is made with the code required, and the code cannot be turned
+    # off. Off (the Mac mini) keeps the rules of docs/008: the code is optional for Staff.
+    every_account_needs_sign_in_code: bool = Field(
+        default=False, validation_alias="APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE"
+    )
     # Daily and weekly rent step 5a: our calendar for the booking sites is served without a
     # sign-in only when the owner opens it (decision pending; off keeps the app office-only).
     short_stay_public_calendar: bool = Field(

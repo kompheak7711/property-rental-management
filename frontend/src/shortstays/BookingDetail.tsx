@@ -21,7 +21,7 @@ import {
   moveText,
 } from "./ChangeUnit";
 import { PriceLines } from "./NewBooking";
-import { BookingChip, nightsText, unitTypeText } from "./ShortStaysPage";
+import { BookingChip, nightsText, unitTypeText } from "./parts";
 import {
   type Booking,
   type ShortStaysApi,

@@ -46,6 +46,28 @@ NON_CAPABILITY_LABELS = frozenset(
         "aba_payway.host",
         "aba_payway.merchant_id_file",
         "aba_payway.payment_method_code",
+        # The cloud server (DL-285): the Spaces copy settings, the copy and check log events, and
+        # the jobs process's log events.
+        "backup.cloud_check_succeeded",
+        "backup.cloud_copy",
+        "backup.cloud_copy.access_key_id_file",
+        "backup.cloud_copy.bucket_file",
+        "backup.cloud_copy.host",
+        "backup.cloud_copy.prefix",
+        "backup.cloud_copy.region",
+        "backup.cloud_copy.secret_access_key_file",
+        "backup.cloud_copy_succeeded",
+        "jobs.config_invalid",
+        "jobs.finished",
+        "jobs.not_ready",
+        "jobs.start_failed",
+        "jobs.started",
+        "jobs.stopped",
+        # The Telegram bots on the cloud server (DL-286): a log event and the outbound hosts the
+        # jobs' own operations file adds.
+        "api.anthropic.com",
+        "api.telegram.org",
+        "jobs.bots_config_invalid",
         "alerts.disk_paths",
         "alerts.telegram",
         "alerts.telegram.api_host",
@@ -126,6 +148,10 @@ NON_CAPABILITY_LABELS = frozenset(
         "telegram_bots.relay_host",
         # A SQL column name in ledger_books_api.source_sql, not a capability.
         "entry.id",
+        # The starts of the AI staff's text codes that the pull job sends at once
+        # (telegram_send_job.QUICK_TEXT_CODES), not capabilities.
+        "customer.ai_",
+        "tenant.helper_",
     }
 )
 
@@ -182,16 +208,19 @@ def test_the_capability_catalog_names_every_capability_the_code_checks() -> None
     # and `visit_requests.read` of the Visit requests list (step 3a, DL-171), and
     # `visit_requests.work` and `visit_requests.manage` of the request steps (step 3b, DL-172),
     # and the 12 HR rights the HR routes check (HRIS phase 6), and the 2 Joint Inspection
-    # rights (DL-243).
-    assert len(found - NON_CAPABILITY_LABELS) == 129
+    # rights (DL-243), and `accountant_ai.books_check` of the Books check page (DL-282), and
+    # `accountant_ai.manage` of the month note's Write again (DL-283).
+    assert len(found - NON_CAPABILITY_LABELS) == 131
     # Review round 1: a capability constant added to the catalog module itself is a catalog name.
     assert dotted_constants(SOURCE / "access_control.py") - set(CAPABILITY_CATALOG) == set()
 
 
 def test_the_catalog_holds_the_approved_new_names() -> None:
     # HRIS phase 1 (migration 20270430_300): 12 HR rights; daily and weekly rent: 5 rights;
-    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights; AI Manager (DL-263): 1.
-    assert len(CAPABILITY_CATALOG) == 141
+    # Telegram bots: 7 rights; Joint Inspection (DL-243): 2 rights; AI Manager (DL-263): 1;
+    # Tenant helper (DL-274): 2; Front desk AI (DL-280): 2; Accountant AI (DL-281): 2;
+    # AI Manager upgrade (DL-288): 2 (`ai_office.view`, `staff_tasks.give`).
+    assert len(CAPABILITY_CATALOG) == 149
     assert list(CAPABILITY_CATALOG) == sorted(CAPABILITY_CATALOG)
     assert all(DOTTED.fullmatch(name) and len(name) <= 128 for name in CAPABILITY_CATALOG)
     assert all(description.strip() for description in CAPABILITY_CATALOG.values())
@@ -227,7 +256,7 @@ def test_each_capability_has_one_grant_path() -> None:
     assert paths["rent_nonpayment.evaluate"] == "service_principal"
     assert paths["billing.generate"] == "bundle"
     assert BUNDLE_CAPABILITIES == {c for c, path in paths.items() if path == "bundle"}
-    assert len(BUNDLE_CAPABILITIES) == 138
+    assert len(BUNDLE_CAPABILITIES) == 146
     with pytest.raises(KeyError):
         capability_grant_path("reports.export")
 
@@ -354,6 +383,19 @@ STAFF_NEVER = frozenset(
     {
         # AI Manager (DL-263): the Owner's private bot.
         "ai_manager.manage",
+        # AI Manager upgrade (DL-288): the AI office page and giving tasks are for the Owner
+        # and the Manager only.
+        "ai_office.view",
+        "staff_tasks.give",
+        # Tenant helper (DL-274): the settings and the history are not for Staff.
+        "tenant_helper.history",
+        "tenant_helper.manage",
+        # Front desk AI (DL-280): the settings and the history are not for Staff.
+        "front_desk_ai.history",
+        "front_desk_ai.manage",
+        # Accountant AI (DL-281): the settings, the history and the Books check are not for Staff.
+        "accountant_ai.books_check",
+        "accountant_ai.manage",
         "financial.approve",
         "invoices.void",
         "audit.view",

@@ -23,6 +23,8 @@ from property_rental.telegram_seal import seal_for_tests
 PULL_KEY = bytes.fromhex("11" * 32)
 NOW = 1_793_000_000
 OWNER = 4242
+MANAGER = 5151
+MANAGER_ACTOR = "00000000-0000-4000-8000-000000000009"
 HOST = "relay.example.workers.dev"
 
 
@@ -39,17 +41,37 @@ class FakeRelay:
         self.access: list[tuple[str, Any]] = []
         self.fail_pull = False
 
-    def add(self, user: int, text: str | None, *, bot: str = "MANAGER", chat: int = 0) -> str:
+    def add(
+        self,
+        user: int,
+        text: str | None,
+        *,
+        bot: str = "MANAGER",
+        chat: int = 0,
+        tap: str | None = None,
+    ) -> str:
         item_id = str(uuid.uuid4())
         message: dict[str, Any] = {"from": {"id": user}, "chat": {"id": chat or user}}
         if text is not None:
             message["text"] = text
+        payload: dict[str, Any] = {"update_id": 1, "message": message}
+        if tap is not None:
+            # DL-288: a tap on a button under a bot message, not a message of the person.
+            payload = {
+                "update_id": 1,
+                "callback_query": {
+                    "id": "tap-1",
+                    "from": {"id": user},
+                    "message": {"message_id": 9, "chat": {"id": chat or user}},
+                    "data": tap,
+                },
+            }
         plain = {
             "v": 1,
             "telegram_user_id": user,
             "chat_id": chat or user,
             "language_code": "km",
-            "payload": {"update_id": 1, "message": message},
+            "payload": payload,
             "media": [],
         }
         self.items[item_id] = {
@@ -100,7 +122,14 @@ class FakeStore:
     def __init__(self, enabled: bool = True, owner: int | None = OWNER) -> None:
         self.values: dict[str, Any] = {"enabled": enabled, "owner_telegram_user_id": owner}
         self.saved: dict[str, dict[str, Any]] = {}
+        self.languages: list[tuple[int, str]] = []
         self.fail = False
+
+    def record_language(self, telegram_user_id: int, language: str) -> dict[str, Any]:
+        if telegram_user_id != self.values.get("manager_telegram_user_id"):
+            return {"saved": False}
+        self.languages.append((telegram_user_id, language))
+        return {"saved": True, "language": language}
 
     def settings(self) -> dict[str, Any]:
         return dict(self.values)
@@ -142,7 +171,9 @@ def test_the_owners_text_is_a_question_and_another_account_is_blocked_without_it
         "telegram_user_id": 5555,
         "body": "A message from Telegram account 5555 was not answered.",
     }
-    assert "012" not in json.dumps(store.saved)
+    # The stranger's words (a phone number) are never kept; the whole phrase, because a
+    # random message id can hold "012" by chance.
+    assert "012 345 678" not in json.dumps(store.saved)
     assert list(relay.items) == [other_bot]
 
 
@@ -227,3 +258,142 @@ def test_the_manager_bot_is_optional_in_the_operations_file_and_the_pull_names_i
     relay = RelayClient(HOST, PULL_KEY, transport=lambda *_: (200, b""), clock=lambda: NOW)
     with pytest.raises(RelayError):
         relay.pull(10, bot="TENANT")
+
+
+def test_the_managers_text_is_a_question_in_the_managers_chat_and_the_language_tap_is_saved(
+    office_key: rsa.RSAPrivateKey, tmp_path: Path
+) -> None:
+    """DL-288: the Manager asks in the Manager's own chat and picks Khmer or English."""
+    relay = FakeRelay(office_key)
+    store = FakeStore()
+    store.values |= {"manager_actor_id": MANAGER_ACTOR, "manager_telegram_user_id": MANAGER}
+    asked = relay.add(MANAGER, "Which rooms are free?")
+    tapped = relay.add(MANAGER, None, tap="am:lang:en")
+    other_tap = relay.add(777, None, tap="am:lang:km")
+    owner_asked = relay.add(OWNER, "Who has not paid?")
+    result = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None
+    )
+    assert result.languages == 1 and relay.items == {}
+    assert store.languages == [(MANAGER, "en")]
+    by_chat = {question.chat_role: question for question in result.questions}
+    assert by_chat["MANAGER"].chat_id == MANAGER and by_chat["OWNER"].chat_id == OWNER
+    assert store.saved[asked]["chat_role"] == "MANAGER"
+    assert store.saved[owner_asked]["chat_role"] == "OWNER"
+    notice = store.saved[str(uuid.uuid5(uuid.UUID(tapped), "ai-manager-language"))]
+    assert notice == {
+        "id": notice["id"],
+        "kind": "NOTICE",
+        "chat_role": "MANAGER",
+        "telegram_user_id": MANAGER,
+        "body": "OK. I will write to you in English.",
+    }
+    # Another account's tap saves no language and is not a question.
+    assert other_tap not in store.saved and result.skipped == 1
+
+    assert ai_manager_bot.push_owner(client=client(relay), store=store, status_directory=tmp_path)
+    assert relay.access[-1] == (
+        "/office/access/manager",
+        {"users": [{"id": OWNER, "role": "OWNER"}, {"id": MANAGER, "role": "MANAGER"}]},
+    )
+
+
+def test_the_owners_account_is_never_the_managers_and_a_manager_needs_the_bot_on() -> None:
+    settings: dict[str, Any] = {
+        "enabled": True,
+        "owner_telegram_user_id": OWNER,
+        "manager_telegram_user_id": OWNER,
+    }
+    assert ai_manager_bot.manager_account(settings) is None
+    assert ai_manager_bot.manager_account(settings | {"manager_telegram_user_id": True}) is None
+    assert (
+        ai_manager_bot.manager_account(settings | {"manager_telegram_user_id": MANAGER}) == MANAGER
+    )
+    off = settings | {"enabled": False, "manager_telegram_user_id": MANAGER}
+    assert ai_manager_bot.manager_account(off) is None
+    assert ai_manager_bot.access_list(off) == []
+
+
+def test_a_card_tap_goes_to_the_card_handler_and_a_failed_one_stays_in_the_relay(
+    office_key: rsa.RSAPrivateKey,
+) -> None:
+    """DL-289: a tap on a suggestion card is handled before the item is confirmed; a database
+    failure leaves it in the relay for the next run."""
+    relay = FakeRelay(office_key)
+    store = FakeStore()
+    store.values |= {"manager_actor_id": MANAGER_ACTOR, "manager_telegram_user_id": MANAGER}
+    seen: list[tuple[str, int | None, int | None]] = []
+    failing = {"am:give:13"}
+
+    def handler(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        data = plain["payload"].get("callback_query", {}).get("data")
+        if data in failing:
+            raise psycopg.OperationalError("down")
+        if not isinstance(data, str) or not data.startswith("am:give:"):
+            return False
+        seen.append((data, owner, manager))
+        return True
+
+    tapped = relay.add(OWNER, None, tap="am:give:12")
+    failed = relay.add(MANAGER, None, tap="am:give:13")
+    asked = relay.add(OWNER, "Who has not paid?")
+    result = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, tap=handler
+    )
+    assert seen == [("am:give:12", OWNER, MANAGER)]
+    assert result.taps == 1 and result.refused == 1
+    assert list(relay.items) == [failed]
+    assert tapped not in store.saved and store.saved[asked]["kind"] == "QUESTION"
+    failing.clear()
+    again = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, tap=handler
+    )
+    assert again.taps == 1 and relay.items == {}
+
+
+def test_a_reports_group_item_goes_to_the_group_handler_first_and_a_retry_stays_in_the_relay(
+    office_key: rsa.RSAPrivateKey,
+) -> None:
+    """DL-293: an update from the Reports group is handled before taps and questions; a
+    Telegram refusal to answer leaves it in the relay for the next run, and a private text
+    still goes on to be a question."""
+    relay = FakeRelay(office_key)
+    store = FakeStore()
+    store.values |= {"manager_actor_id": MANAGER_ACTOR, "manager_telegram_user_id": MANAGER}
+    order: list[str] = []
+    retry = {"/link later"}
+
+    def group(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        message = plain["payload"].get("message", {})
+        if message.get("chat", {}).get("id", 0) >= 0:
+            return False
+        if message.get("text") in retry:
+            raise ai_manager_bot.TryAgain()
+        order.append(f"group:{message.get('text')}:{owner}:{manager}")
+        return True
+
+    def tap(plain: dict[str, Any], owner: int | None, manager: int | None) -> bool:
+        order.append("tap")
+        return False
+
+    linked = relay.add(OWNER, "/link", chat=-1001234567890)
+    later = relay.add(OWNER, "/link later", chat=-1001234567890)
+    asked = relay.add(OWNER, "Who has not paid?")
+    result = ai_manager_bot.collect(
+        client=client(relay),
+        key=office_key,
+        store=store,
+        log=lambda _: None,
+        tap=tap,
+        group=group,
+    )
+    assert order == [f"group:/link:{OWNER}:{MANAGER}", "tap"]
+    assert result.groups == 1 and result.refused == 1
+    assert list(relay.items) == [later]
+    assert linked not in store.saved and later not in store.saved
+    assert store.saved[asked]["kind"] == "QUESTION"
+    retry.clear()
+    again = ai_manager_bot.collect(
+        client=client(relay), key=office_key, store=store, log=lambda _: None, group=group
+    )
+    assert again.groups == 1 and relay.items == {}

@@ -999,4 +999,69 @@ describe("Settings: Business", () => {
     expect(ruleCode("ពាក្យ", RULES)).toBe("RULE");
     expect(ruleCode("12 meters read on", RULES)).toBe("METERS_READ_ON");
   });
+
+  it("TEST-FE-2558 (DL-299) General has the Invoice QR card and, under it, the Tenant bot's QR card, read again when the Invoice QR changes", async () => {
+    const saved = {
+      source_type: "image/png" as const,
+      bytes: 42_000,
+      saved_at: "2026-12-02T09:40:00+00:00",
+      saved_by_name: "Kompheak",
+    };
+    const bot = { ...saved, id: "bot-1", same_code_as_invoice_qr: true };
+    const invoiceQr = {
+      load: vi.fn(() => Promise.resolve({ ...saved, id: "invoice-1" })),
+      upload: vi.fn(() => Promise.resolve({ ...saved, id: "invoice-2" })),
+      remove: vi.fn(() => Promise.resolve()),
+    };
+    const tenantBotQr = {
+      load: vi.fn(() => Promise.resolve(bot)),
+      upload: vi.fn(() => Promise.resolve(bot)),
+      remove: vi.fn(() => Promise.resolve()),
+    };
+    render(
+      <BusinessTab
+        active
+        api={{ ...apiOf(), invoiceQr, tenantBotQr }}
+        language="en"
+        propertyId="property-1"
+      />,
+    );
+    const invoiceCard = await screen.findByRole("region", {
+      name: "ABA QR code on Invoices",
+    });
+    const botCard = await screen.findByRole("region", {
+      name: "ABA QR code for the Tenant bot",
+    });
+    expect(
+      invoiceCard.compareDocumentPosition(botCard) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The caption shows once the Invoice QR has loaded, which can come after the cards appear.
+    expect(
+      await within(invoiceCard).findByText(
+        "Tenant bot shows, while it has no QR of its own",
+      ),
+    ).toBeTruthy();
+    await within(botCard).findByRole("img", {
+      name: "Your Tenant bot QR code",
+    });
+    expect(tenantBotQr.load).toHaveBeenCalledTimes(1);
+    // A new Invoice QR: the Tenant bot's card reads again and warns that the codes differ.
+    tenantBotQr.load.mockResolvedValueOnce({
+      ...bot,
+      same_code_as_invoice_qr: false,
+    });
+    const sticker = new File([new Uint8Array(8)], "new.png", {
+      type: "image/png",
+    });
+    fireEvent.change(screen.getByTestId("invoice-qr-file"), {
+      target: { files: [sticker] },
+    });
+    await waitFor(() => {
+      expect(tenantBotQr.load).toHaveBeenCalledTimes(2);
+    });
+    expect((await within(botCard).findByRole("alert")).textContent).toContain(
+      "This QR code is not the same as the one on Invoices.",
+    );
+  });
 });

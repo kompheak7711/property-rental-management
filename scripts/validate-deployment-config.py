@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -25,6 +26,12 @@ IDENTITY_KINDS: Final = {
 PLACEHOLDER_MARKERS: Final = (b"change-me", b"placeholder", b"replace-me", b"<secret>")
 # V1-059 (DL-071 answers 1 to 8 and 17): the production operations configuration.
 OPERATIONS_PATH: Final = CONFIG_ROOT / "production-operations.json"
+# DL-275 and DL-285: the cloud server's operations file. The same rules as the office file
+# except four agreed differences: remote access through Cloudflare Tunnel, the backup copies to
+# cloud storage (one more outbound host), alerts to the Owner only, the API on the Docker network.
+CLOUD_OPERATIONS_PATH: Final = REPOSITORY_ROOT / "deploy" / "cloud" / "operations.json"
+CLOUD_READINESS_URL: Final = "http://api:8000/api/v1/health/ready"
+CLOUD_COPY_REGIONS: Final = ("sgp1", "syd1", "blr1", "fra1", "ams3", "lon1", "nyc3", "sfo3", "tor1")
 TELEGRAM_TOKEN_EXAMPLE_PATH: Final = CONFIG_ROOT / "production-telegram-bot-token.example"
 TELEGRAM_CHAT_IDS_EXAMPLE_PATH: Final = CONFIG_ROOT / "production-telegram-chat-ids.example.json"
 TELEGRAM_HOST: Final = "api.telegram.org"
@@ -180,7 +187,9 @@ def check_examples() -> None:
         if all_paths.intersection(paths):
             raise ValidationError("secret source paths must not cross environment boundaries")
         all_paths.update(paths)
-    check_operations(_load_json(OPERATIONS_PATH), _load_json(CONFIG_ROOT / "production.json"))
+    production_profile = _load_json(CONFIG_ROOT / "production.json")
+    check_operations(_load_json(OPERATIONS_PATH), production_profile)
+    check_cloud_operations(_load_json(CLOUD_OPERATIONS_PATH), production_profile)
 
 
 def _object(value: object, name: str) -> dict[str, Any]:
@@ -338,6 +347,56 @@ def check_operations(operations: dict[str, Any], production_profile: dict[str, A
     ):
         raise ValidationError("the committed Telegram chat id example must be placeholders")
     check_no_telegram_token_in_repository_config()
+
+
+def check_cloud_operations(cloud: dict[str, Any], production_profile: dict[str, Any]) -> None:
+    """The cloud server's operations file (DL-275, DL-285): the office rules of DL-071 with
+    exactly the four agreed differences, checked first and then put back to the office values
+    so that every other rule is checked by `check_operations` itself."""
+    office = copy.deepcopy(cloud)
+    if cloud.get("remote_access") != {"enabled": True}:
+        raise ValidationError("the cloud server is reached through Cloudflare Tunnel (DL-275)")
+    office["remote_access"] = {"enabled": False}
+
+    backup = _object(office.get("backup"), "backup")
+    cloud_copy = _object(backup.pop("cloud_copy", None), "backup.cloud_copy")
+    region = cloud_copy.get("region")
+    if region not in CLOUD_COPY_REGIONS:
+        raise ValidationError("the cloud copy must go to a DigitalOcean Spaces region")
+    host = f"{region}.digitaloceanspaces.com"
+    if cloud_copy.get("host") != host:
+        raise ValidationError("the cloud copy host must be the region's Spaces host")
+    prefix = cloud_copy.get("prefix")
+    if not isinstance(prefix, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", prefix):
+        raise ValidationError("the cloud copy folder must be one plain folder name")
+    copy_files = [
+        _production_secret_path(cloud_copy.get(name), f"backup.cloud_copy.{name}")
+        for name in ("bucket_file", "access_key_id_file", "secret_access_key_file")
+    ]
+    telegram = _object(_object(office.get("alerts"), "alerts").get("telegram"), "alerts.telegram")
+    others = set(production_profile.get("sources", {}).values()) | {
+        telegram.get("bot_token_file"),
+        telegram.get("chat_ids_file"),
+    }
+    if len(set(copy_files)) != len(copy_files) or set(copy_files) & others:
+        raise ValidationError("each cloud copy secret must be its own file")
+    offhost = _object(backup.get("offhost"), "backup.offhost")
+    if offhost.get("cloud_storage") is not True:
+        raise ValidationError("the cloud server's off-host copies go to cloud storage (DL-285)")
+    offhost["cloud_storage"] = False
+
+    allowed = office.get("egress_allowlist")
+    if not isinstance(allowed, list) or not allowed or allowed[-1] != host:
+        raise ValidationError("the cloud copy host must be the last outbound allowed host")
+    office["egress_allowlist"] = allowed[:-1]
+
+    if telegram.get("recipients") != ["owner"]:
+        raise ValidationError("on the cloud server Telegram alerts go to the Owner only (DL-285)")
+    telegram["recipients"] = ["owner", "manager"]
+    alerts = _object(office.get("alerts"), "alerts")
+    if alerts.get("readiness_url") != CLOUD_READINESS_URL:
+        raise ValidationError("the cloud health check asks the API on the Docker network")
+    check_operations(office, production_profile)
 
 
 def check_resolved_operations(source_root: Path) -> str | None:

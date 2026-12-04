@@ -18,6 +18,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from database_test_support import database_clock
 from property_rental.billing_run import (
     BillingRunCommand,
     BillingRunDetail,
@@ -222,7 +223,7 @@ def baseline(
 
 
 def database_now() -> datetime:
-    return cast(datetime, one(financial_database_url(), "SELECT clock_timestamp()")[0])
+    return database_clock(financial_database_url())
 
 
 def finalize(s: Source, start_reading: UUID, end_reading: UUID) -> UUID:

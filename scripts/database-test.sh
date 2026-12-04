@@ -384,6 +384,20 @@ database_test_suites='
   tests/test_ai_manager_tools_migration.py
   tests/test_ai_manager_owner_right_migration.py
   tests/test_ai_manager_answers_migration.py
+  tests/test_invoice_qr_picture_migration.py
+  tests/test_tenant_bot_qr_picture_migration.py
+  tests/test_tenant_bot_pay_qr_migration.py
+  tests/test_invoice_document_migration.py
+  tests/test_tenant_helper_records_migration.py
+  tests/test_tenant_helper_read_migration.py
+  tests/test_tenant_helper_answer_migration.py
+  tests/test_tenant_helper_buttons_migration.py
+  tests/test_tenant_helper_screens_migration.py
+  tests/test_front_desk_ai_records_migration.py
+  tests/test_front_desk_ai_read_migration.py
+  tests/test_front_desk_ai_answer_migration.py
+  tests/test_front_desk_ai_photos_migration.py
+  tests/test_front_desk_ai_screens_migration.py
   tests/test_type_prices_and_spaces_migration.py
   tests/test_hr_employees_migration.py
   tests/test_hr_payroll_migration.py
@@ -416,6 +430,7 @@ database_test_suites='
   tests/test_telegram_staff_unit_checks_migration.py
   tests/test_telegram_faq_starter_migration.py
   tests/test_telegram_local_setup_migration.py
+  tests/test_cloud_jobs_migration.py
   tests/test_v12_payroll_one_run_check.py
   tests/test_v12_telegram_outbox_migration.py
   tests/test_v12_short_stay_early_check_out_migration.py
@@ -451,6 +466,14 @@ database_test_suites='
   tests/test_short_stay_guest_notices_migration.py
   tests/test_housekeeping_auto_assign_migration.py
   tests/test_short_stay_history_names_migration.py
+  tests/test_ai_manager_manager_migration.py
+  tests/test_ai_manager_reviews_migration.py
+  tests/test_ai_manager_tasks_migration.py
+  tests/test_ai_manager_questions_migration.py
+  tests/test_ai_manager_faq_migration.py
+  tests/test_ai_office_migration.py
+  tests/test_report_feed_migration.py
+  tests/test_reports_group_migration.py
 '
 # The General Ledger suites run first, in a pytest run of their own on the new database: the other
 # suites leave balances on the one Property (up to the largest bigint) that no books can hold.
@@ -473,6 +496,11 @@ ledger_database_test_suites='
   tests/test_v12_gl_method_account_right_migration.py
   tests/test_v12_missed_amount_ledger_migration.py
   tests/test_v12_late_payment_invoice_ledger_migration.py
+  tests/test_accountant_ai_bills_migration.py
+  tests/test_accountant_ai_readings_migration.py
+  tests/test_accountant_ai_books_check_migration.py
+  tests/test_accountant_ai_month_note_migration.py
+  tests/test_accountant_ai_history_migration.py
 '
 
 for database_test_file in $database_test_suites $ledger_database_test_suites; do

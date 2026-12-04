@@ -4,22 +4,30 @@ Contact office and FAQ (DL-170, step 2d part 2)."""
 
 from __future__ import annotations
 
+import hashlib
+import inspect
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from property_rental import aba_qr, telegram_send_job
 from property_rental.telegram_pull_job import push_form_data
 from property_rental.telegram_relay_client import RelayClient
-from property_rental.telegram_send_job import run_send
+from property_rental.telegram_send_job import PhotoIds, SendResult, run_send
 from property_rental.telegram_tenant_bot import (
     handle_tenant_form,
     handle_tenant_update,
     relay_person,
 )
 from property_rental.telegram_texts import TextError, keyboard_markup, render
-from test_telegram_jobs import NOW, PULL_KEY, FakeRelay, FakeStore, _client
+from test_telegram_jobs import NOW, PULL_KEY, TOKEN, FakeRelay, FakeStore, _client
 from test_telegram_jobs import office_key as office_key
 
 USER = 777
@@ -467,3 +475,243 @@ def test_each_answer_names_the_message_it_answers_so_the_outbox_keeps_it_once() 
         },
     )
     assert store.reply_to == ["in-1", "in-1"]
+
+
+def tap(store: FakeStore, data: str, chat: int = USER) -> list[dict[str, Any]]:
+    before = len(store.replies)
+    plain = {
+        "telegram_user_id": USER,
+        "chat_id": chat,
+        "payload": {
+            "callback_query": {
+                "id": "tap-1",
+                "from": {"id": USER},
+                "message": {"message_id": 3, "chat": {"id": chat, "type": "private"}},
+                "data": data,
+            }
+        },
+        "relay": {"answered": False, "ask": {"closed": False}},
+    }
+    handle_tenant_update("TENANT", plain, {"saved": True, "inbound_id": "in-7"}, store)
+    return store.replies[before:]
+
+
+def test_pay_with_aba_qr_sends_the_amount_and_number_or_says_to_pay_at_the_office() -> None:
+    """DL-272 (owner, Flow 2): no AI; the QR picture goes with the approved words."""
+    store = linked_store()
+    store.pay_answer = {
+        "result": "OK",
+        "invoice": "INV-20261101-0042",
+        "owed_usd_cents": 80050,
+        "qr": True,
+    }
+    [reply] = tap(store, "th:pay:INV-20261101-0042")
+    assert store.pays == [(USER, "INV-20261101-0042")]
+    assert reply["text_code"] == "tenant.helper_pay" and store.reply_to[-1] == "in-7"
+    assert render("tenant.helper_pay", "en", reply["details"]) == (
+        "Pay via QR Code on invoice. Enter $800.50 and write INV-20261101-0042 in the payment note."
+    )
+    store.pay_answer = store.pay_answer | {"qr": False}
+    assert codes(tap(store, "th:pay:INV-20261101-0042")) == [("tenant.helper_pay_office", None)]
+    store.pay_answer = {"result": "NOT_OWED", "invoice": "INV-1"}
+    assert codes(tap(store, "th:pay:INV-1")) == [("tenant.helper_paid", None)]
+    store.pay_answer = {"result": "NOT_LINKED"}
+    assert codes(tap(store, "th:pay:INV-1")) == [("tenant.link_first", "tenant.start")]
+    # Another button, or a tap in a group, is not the helper's.
+    assert tap(store, "other") == [] and tap(store, "th:pay:INV-1", chat=-100) == []
+    assert len(store.pays) == 4
+
+
+def test_the_pay_and_draft_buttons_are_built_from_the_message() -> None:
+    pay = keyboard_markup("tenant.helper_pay", "en", None, {"pay": ["INV-1", "INV-2", "x" * 70]})
+    assert pay == {
+        "inline_keyboard": [
+            [{"text": "Pay with ABA QR · INV-1", "callback_data": "th:pay:INV-1"}],
+            [{"text": "Pay with ABA QR · INV-2", "callback_data": "th:pay:INV-2"}],
+        ]
+    }
+    draft = {
+        "draft": "11111111-1111-4111-8111-111111111111",
+        "form": "unit",
+        "type_code": "AIR_CONDITIONER",
+        "urgent_on": False,
+        "text": "Air-con drips & leaks",
+    }
+    markup = keyboard_markup("tenant.helper_draft", "km", "relay.example.workers.dev", draft)
+    assert markup is not None
+    [[send, change]] = cast(list[list[dict[str, Any]]], markup["inline_keyboard"])
+    page = (
+        "https://relay.example.workers.dev/app/tenant?form=unit&lang=km"
+        "&draft=11111111-1111-4111-8111-111111111111&type=AIR_CONDITIONER&urgent=no"
+        "&text=Air-con+drips+%26+leaks"
+    )
+    assert send == {"text": "ផ្ញើ", "web_app": {"url": page + "&go=send"}}
+    assert change == {"text": "កែប្រែ", "web_app": {"url": page}}
+    with pytest.raises(TextError):
+        keyboard_markup("tenant.helper_draft", "en", None, draft)
+    with pytest.raises(TextError):
+        keyboard_markup("tenant.helper_pay", "en", None, {})
+
+
+def test_a_report_sent_from_the_helpers_filled_report_is_linked_to_it() -> None:
+    store = FakeStore()
+    added = {"result": "ADDED", "report_id": "r-1", "report_number": "UP260231", "kind": "UNIT"}
+    store.report_answers.append(added | {"urgent": False, "plan_workdays": 1})
+    draft = "11111111-1111-4111-8111-111111111111"
+    plain = {
+        "telegram_user_id": USER,
+        "chat_id": USER,
+        "payload": {"form": {"kind": "UNIT", "draft": draft}, "role": "TENANT"},
+    }
+    handle_tenant_form("TENANT", plain, {"saved": True, "inbound_id": "in-1"}, store)
+    # The report is made as from the menu; the filled report only gets its link.
+    assert store.reports[-1][1] == {"kind": "UNIT"}
+    assert store.drafts_sent == [(draft, USER, "r-1")]
+    store.report_answers.append(added | {"urgent": False, "plan_workdays": 1})
+    plain["payload"] = {"form": {"kind": "UNIT", "draft": "not-an-id"}, "role": "TENANT"}
+    handle_tenant_form("TENANT", plain, {"saved": True, "inbound_id": "in-2"}, store)
+    assert len(store.drafts_sent) == 1
+
+
+def test_pay_with_aba_qr_goes_as_the_qr_picture_with_the_words_as_its_caption() -> None:
+    store = FakeStore()
+    pay = {
+        "bot": "TENANT",
+        "chat_id": USER,
+        "text_code": "tenant.helper_pay",
+        "language": "en",
+        "details": {"amount": "$800.00", "invoice": "INV-1"},
+    }
+    store.due = [pay | {"id": "m1"}, pay | {"id": "m2"}]
+    pictures: list[bytes | None] = [b"\x89PNG-qr", None]
+    photos: list[tuple[str, dict[str, str], tuple[str, bytes]]] = []
+    texts: list[dict[str, Any]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        texts.append(body)
+        return 200, b'{"ok": true, "result": {"message_id": 6}}'
+
+    def post_photo(
+        address: str, fields: dict[str, str], document: tuple[str, bytes]
+    ) -> tuple[int, bytes]:
+        photos.append((address, fields, document))
+        return 200, b'{"ok": true, "result": {"message_id": 5}}'
+
+    result = run_send(
+        store=store,
+        api_host="api.telegram.org",
+        tokens={"TENANT": "1:x"},
+        post_json=post,
+        post_document=post_photo,
+        qr_picture=lambda: pictures.pop(0),
+        log=lambda line: None,
+    )
+    assert result.sent == 2
+    [(address, fields, document)] = photos
+    assert address.endswith("/sendPhoto") and document == ("aba-qr.png", b"\x89PNG-qr")
+    assert fields["caption"] == (
+        "Pay via QR Code on invoice. Enter $800.00 and write INV-1 in the payment note."
+    )
+    # The QR was removed from Settings meanwhile: the words still go, as text.
+    assert texts[0]["text"] == fields["caption"]
+
+
+def test_the_qr_picture_is_uploaded_once_then_sent_as_telegrams_copy(tmp_path: Path) -> None:
+    # Owner 28 Nov 2026: the QR came slowly. After the first upload the message names Telegram's
+    # copy; a copy Telegram no longer knows, or a new picture in Settings, is uploaded again.
+    store = FakeStore()
+    store.due = [
+        {
+            "id": "m1",
+            "bot": "TENANT",
+            "chat_id": USER,
+            "text_code": "tenant.helper_pay",
+            "language": "en",
+            "details": {"amount": "$800.00", "invoice": "INV-1"},
+        }
+    ]
+    uploads: list[bytes] = []
+    named: list[dict[str, Any]] = []
+    answers: list[tuple[int, bytes]] = []
+
+    def post(address: str, body: dict[str, Any]) -> tuple[int, bytes]:
+        named.append(body)
+        return answers.pop(0)
+
+    def post_photo(
+        address: str, fields: dict[str, str], document: tuple[str, bytes]
+    ) -> tuple[int, bytes]:
+        uploads.append(document[1])
+        sizes = [{"file_id": "small-copy"}, {"file_id": "big-copy"}]
+        return 200, json.dumps({"ok": True, "result": {"message_id": 5, "photo": sizes}}).encode()
+
+    ids = PhotoIds(tmp_path)
+
+    def send(picture: bytes) -> int:
+        return run_send(
+            store=store,
+            api_host="api.telegram.org",
+            tokens={"TENANT": "1:x"},
+            post_json=post,
+            post_document=post_photo,
+            qr_picture=lambda: picture,
+            photo_ids=ids,
+            log=lambda line: None,
+        ).sent
+
+    assert send(b"\x89PNG-qr") == 1 and uploads == [b"\x89PNG-qr"] and named == []
+    assert ids.get("TENANT", hashlib.sha256(b"\x89PNG-qr").hexdigest()) == "big-copy"
+    answers.append((200, b'{"ok": true, "result": {"message_id": 6}}'))
+    assert send(b"\x89PNG-qr") == 1 and len(uploads) == 1
+    assert named[-1]["photo"] == "big-copy" and named[-1]["chat_id"] == USER
+    assert named[-1]["caption"].startswith("Pay via QR Code on invoice.")
+    answers.append((400, b""))
+    assert send(b"\x89PNG-qr") == 1 and len(uploads) == 2
+    assert send(b"\x89PNG-new") == 1 and uploads[-1] == b"\x89PNG-new"
+    assert ids.get("TENANT", hashlib.sha256(b"\x89PNG-new").hexdigest()) == "big-copy"
+    assert ids.get("STAFF", hashlib.sha256(b"\x89PNG-new").hexdigest()) is None
+    assert [attempt[1] for attempt in store.attempts] == ["SENT"] * 4
+
+
+def test_both_senders_send_the_tenant_bots_own_qr_else_the_invoice_qr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # DL-299 (owner 29 Nov 2026, F1 step 2): Pay with ABA QR sends the picture the database
+    # gives for the Tenant bot (its own QR, else the Invoice QR), not the Invoice QR alone.
+    monkeypatch.setattr(aba_qr.PostgresAbaStore, "tenant_bot_pay_picture", lambda self: b"bot")
+    monkeypatch.setattr(aba_qr.PostgresAbaStore, "invoice_qr_picture", lambda self: b"invoice")
+    given: list[dict[str, Any]] = []
+
+    def run(**options: Any) -> SendResult:
+        given.append(options)
+        return SendResult()
+
+    monkeypatch.setattr(telegram_send_job, "run_send", run)
+    (tmp_path / "tenant").write_text(TOKEN)
+    bots = SimpleNamespace(
+        api_host="api.telegram.org",
+        relay_host="relay.example.workers.dev",
+        bot_token_files={"TENANT": tmp_path / "tenant"},
+    )
+
+    @contextmanager
+    def lock(database_url: str, property_id: UUID) -> Iterator[bool]:
+        yield True
+
+    # The pull job's quick send (where a tap on Pay with ABA QR is answered).
+    telegram_send_job.send_quick(
+        store=FakeStore(),
+        database_url="postgresql://unused",
+        property_id=UUID(int=1),
+        actor_id=UUID(int=2),
+        bots=bots,
+        status_directory=tmp_path,
+        lock=lock,
+        log=lambda line: None,
+    )
+    [options] = given
+    assert options["qr_picture"]() == b"bot"
+    # The send job's own run is wired the same way.
+    source = inspect.getsource(telegram_send_job.main)
+    assert "qr_picture=qr_store.tenant_bot_pay_picture" in source
+    assert "qr_picture=qr_store.invoice_qr_picture" not in source

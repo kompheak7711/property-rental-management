@@ -23,6 +23,11 @@ export interface UtilitiesData {
   customers: ReadonlyMap<string, string>;
   /** Units whose meters could not be read; the page names them. */
   failedUnits: string[];
+  /**
+   * Browser test 25/11/2026: true when the Lease list was refused, so the page says the
+   * names are missing instead of calling every Unit "No Lease now.".
+   */
+  leasesFailed: boolean;
 }
 
 // More pages than this means something is wrong.
@@ -71,7 +76,9 @@ export async function loadUtilitiesData(
     utilityApi: Pick<UtilityApi, "loadMeters" | "loadReadings">;
   },
   propertyId: string,
+  today: string,
 ): Promise<UtilitiesData> {
+  let leasesFailed = false;
   const [allUnits, leases] = await Promise.all([
     allPages(async (cursor) => {
       const page = await apis.unitApi.list(
@@ -83,7 +90,9 @@ export async function loadUtilitiesData(
     allPages(async (cursor) => {
       const page = await apis.leaseApi.list(propertyId, {
         status: "SIGNED",
+        // Browser test 25/11/2026: the server refuses a period without the day it is about.
         period: "current",
+        as_of: today,
         ...(cursor === undefined ? {} : { cursor }),
       });
       return { items: page.items, next: page.next_cursor };
@@ -91,6 +100,7 @@ export async function loadUtilitiesData(
       // A refused Lease list (a person who may not read Leases) shows the readings without
       // names; a lost connection is a failure of the whole page.
       if (error instanceof LeaseUnavailableError) throw error;
+      leasesFailed = true;
       return [];
     }),
   ]);
@@ -148,6 +158,7 @@ export async function loadUtilitiesData(
     failedUnits: units
       .map((unit) => unit.unit_number)
       .filter((number) => failed.has(number)),
+    leasesFailed,
   };
 }
 

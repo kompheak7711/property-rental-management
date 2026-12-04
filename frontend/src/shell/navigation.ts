@@ -26,7 +26,11 @@ export type PageId =
   | "moveout"
   | "reports"
   | "history"
+  | "aioffice"
   | "aihistory"
+  | "helperhistory"
+  | "deskhistory"
+  | "accountanthistory"
   | "settings"
   | "access"
   | "exreqs"
@@ -40,6 +44,7 @@ export type PageId =
   | "fassets"
   | "bankcash"
   | "lclose"
+  | "bookscheck"
   | "employees"
   | "loans"
   | "payroll"
@@ -72,7 +77,8 @@ export type IconName =
   | "staff"
   | "settings"
   | "send"
-  | "clip";
+  | "clip"
+  | "bot";
 
 export interface MenuItem {
   /** The page the menu link opens; with tabs, the first tab. */
@@ -164,71 +170,97 @@ export const MENU: readonly MenuGroup[] = [
     ],
   },
   {
-    label: ["Administration", "រដ្ឋបាល"],
-    // UI v81 round 2: the design's order, Reports and the Audit log before Staff.
+    // Owner 28/11/2026: the Ledger is its own section; its five tab groups (owner 16/11/2026)
+    // are now its menu items. "Reports" here is "Financial reports", so it is not mixed up
+    // with Administration › Reports. Every role sees Expense requests; the rest need ledger.read.
+    // The Khmer words are new and need the native check.
+    label: ["Ledger", "សៀវភៅបញ្ជី"],
     items: [
-      // General Ledger phase 6 step 6 (mock-up v76, Administration › Ledger): its tabs in the
-      // mock-up's order. Every role sees Expense requests; the other tabs need ledger.read.
       {
         page: "exreqs",
-        icon: "list",
-        label: ["Ledger", "សៀវភៅបញ្ជី"],
-        tabs: [
-          "exreqs",
-          "expenses",
-          "bills",
-          "journal",
-          "needscheck",
-          "chart",
-          "statements",
-          "budget",
-          "fassets",
-          "bankcash",
-          "lclose",
-        ],
-        // Owner 16/11/2026 (picked on the card): 11 tabs become 5 groups. Khmer group names are
-        // new and need the native check.
-        groups: [
-          {
-            id: "spending",
-            label: ["Spending", "ការចំណាយ"],
-            pages: ["exreqs", "expenses", "bills"],
-          },
-          {
-            id: "books",
-            label: ["Books", "សៀវភៅបញ្ជី"],
-            pages: ["journal", "needscheck", "chart"],
-          },
-          {
-            id: "reports",
-            label: ["Reports", "របាយការណ៍"],
-            pages: ["statements", "budget"],
-          },
-          {
-            id: "assets",
-            label: ["Assets and cash", "ទ្រព្យ និងសាច់ប្រាក់"],
-            pages: ["fassets", "bankcash"],
-          },
-          {
-            id: "close",
-            label: ["Month-end close", "ការបិទចុងខែ"],
-            pages: ["lclose"],
-          },
-        ],
+        icon: "invoice",
+        label: ["Spending", "ការចំណាយ"],
+        tabs: ["exreqs", "expenses", "bills"],
       },
+      {
+        page: "journal",
+        icon: "list",
+        label: ["Books", "សៀវភៅបញ្ជី"],
+        tabs: ["journal", "needscheck", "chart"],
+      },
+      {
+        page: "statements",
+        icon: "reports",
+        label: ["Financial reports", "របាយការណ៍ហិរញ្ញវត្ថុ"],
+        tabs: ["statements", "budget"],
+      },
+      {
+        page: "fassets",
+        icon: "box",
+        label: ["Assets and cash", "ទ្រព្យ និងសាច់ប្រាក់"],
+        tabs: ["fassets", "bankcash"],
+      },
+      {
+        page: "lclose",
+        icon: "check",
+        label: ["Month-end close", "ការបិទចុងខែ"],
+        // Accountant AI step 4 (DL-282): the Books check sits with the month close.
+        tabs: ["lclose", "bookscheck"],
+      },
+    ],
+  },
+  {
+    // Owner 28/11/2026: Human resources is its own section ("Staff" at first, renamed by the
+    // owner the same day); its four tabs (HRIS phase 6) are its items.
+    label: ["Human resources", "ធនធានមនុស្ស"],
+    items: [
+      { page: "employees", icon: "staff" },
+      { page: "loans", icon: "payments" },
+      { page: "payroll", icon: "list" },
+      { page: "attendance", icon: "calendar" },
+    ],
+  },
+  {
+    // Owner 28/11/2026: the four AI staff histories in one section, named "AI staff" (the
+    // owner's own name for them). Telegram stays in Administration: it is how the office talks
+    // to people, with or without AI. The Khmer words are new and need the native check.
+    // Owner 28/11/2026: AI staff get their own robot icon; the paper plane stays Telegram's.
+    label: ["AI staff", "បុគ្គលិក AI"],
+    items: [
+      // AI Manager upgrade step 6 (DL-291, mock-up phase 4): the AI office, the first item,
+      // for the Owner and the Manager.
+      { page: "aioffice", icon: "bot" },
+      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
+      {
+        page: "aihistory",
+        icon: "bot",
+        label: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
+      },
+      // Tenant helper step 6 (DL-274, mock-up phase 4): Owner and Manager, read only.
+      {
+        page: "helperhistory",
+        icon: "bot",
+        label: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
+      },
+      // Front desk AI step 6 (DL-280, mock-up phase 4): Owner and Manager, read only.
+      {
+        page: "deskhistory",
+        icon: "bot",
+        label: ["Front desk AI", "AI ផ្នែកទទួលភ្ញៀវ"],
+      },
+      // Accountant AI step 6 (DL-281, mock-up phase 4): Owner only, read only.
+      {
+        page: "accountanthistory",
+        icon: "bot",
+        label: ["Accountant AI", "AI គណនេយ្យករ"],
+      },
+    ],
+  },
+  {
+    label: ["Administration", "រដ្ឋបាល"],
+    items: [
       { page: "reports", icon: "reports" },
       { page: "history", icon: "history" },
-      // AI Manager step 3 (DL-263, mock-up phase 4): Owner only, read only.
-      { page: "aihistory", icon: "send" },
-      // HRIS phase 6 (mock-up v69, round 23): the Employees, Loans, Payroll and Attendance tabs.
-      // UI v81 round 2 (owner 07/11/2026): the menu item is "Staff"; the Khmer word is new and
-      // needs the native check.
-      {
-        page: "employees",
-        icon: "staff",
-        label: ["Staff", "បុគ្គលិក"],
-        tabs: ["employees", "loans", "payroll", "attendance"],
-      },
       // Telegram bots step 2c (DL-128, mock-up round 29): Office › Telegram, with Contact office
       // and FAQ from step 2d part 2 (DL-170), in the mock-up's tab order.
       {
@@ -283,8 +315,16 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   moveout: ["Move-outs", "ការចាកចេញ"],
   reports: ["Reports", "របាយការណ៍"],
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
+  // new (AI Manager upgrade step 6, DL-291); Khmer needs the native check.
+  aioffice: ["AI office", "ការិយាល័យ AI"],
   // new (AI Manager step 3, DL-263)
   aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
+  // new (Tenant helper step 6, DL-274)
+  helperhistory: ["Tenant helper history", "ប្រវត្តិជំនួយការ AI អ្នកជួល"],
+  // new (Front desk AI step 6, DL-280)
+  deskhistory: ["Front desk AI history", "ប្រវត្តិផ្នែកទទួលភ្ញៀវ AI"],
+  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
+  accountanthistory: ["Accountant AI history", "ប្រវត្តិ AI គណនេយ្យករ"],
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
@@ -295,10 +335,13 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   needscheck: ["Needs check", "ត្រូវពិនិត្យ"],
   chart: ["Chart of accounts", "តារាងគណនី"],
   statements: ["Financial statements", "របាយការណ៍ហិរញ្ញវត្ថុ"],
-  budget: ["Budget", "ថវិកា"],
+  // Owner 23/11/2026: Khmer "គម្រោងថវិកា" (budget plan).
+  budget: ["Budget", "គម្រោងថវិកា"],
   fassets: ["Fixed assets", "ទ្រព្យសកម្មរយៈពេលវែង"],
   bankcash: ["Bank and cash", "ធនាគារ និងសាច់ប្រាក់"],
   lclose: ["Month-end close", "ការបិទចុងខែ"],
+  // new (Accountant AI step 4, DL-282); Khmer needs the native check.
+  bookscheck: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
   employees: ["Employees", "បុគ្គលិក"],
   loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
   payroll: ["Payroll", "បញ្ជីប្រាក់ខែ"],
@@ -360,11 +403,27 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   // Unit occupancy also needs leases.read).
   reports: ["reports.read", "utility.read", "leases.read", "audit.view"],
   history: ["audit.view"],
+  // AI Manager upgrade step 6 (DL-291): the right "AI office", Owner and Manager.
+  aioffice: ["ai_office.view"],
   // AI Manager step 3 (DL-263): the Owner only.
   aihistory: ["ai_manager.manage"],
+  // Tenant helper step 6 (DL-274): the Owner and the Manager.
+  helperhistory: ["tenant_helper.history"],
+  // Front desk AI step 6 (DL-280): the Owner and the Manager.
+  deskhistory: ["front_desk_ai.history"],
+  // Accountant AI step 6 (DL-281): the Owner only.
+  accountanthistory: ["accountant_ai.manage"],
   // V1-058 R7b: System health is a Settings tab for operations.status.read too. AI Manager
-  // step 3: the AI Manager tab for the Owner.
-  settings: ["settings.manage", "operations.status.read", "ai_manager.manage"],
+  // step 3: the AI Manager tab for the Owner; Tenant helper, Front desk AI and Accountant AI step 6:
+  // their tabs for the Owner.
+  settings: [
+    "settings.manage",
+    "operations.status.read",
+    "ai_manager.manage",
+    "tenant_helper.manage",
+    "front_desk_ai.manage",
+    "accountant_ai.manage",
+  ],
   access: ["identity.manage_access"],
   // General Ledger (owner plan 03/11/2026, rights table L1): Owner and Manager read the ledger.
   exreqs: ["expenses.request"],
@@ -378,6 +437,9 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   fassets: ["ledger.read"],
   bankcash: ["ledger.read"],
   lclose: ["ledger.read"],
+  // Accountant AI (DL-282): the "Books check" right, in the Owner's bundle; the Owner gives it to
+  // the accountant.
+  bookscheck: ["accountant_ai.books_check"],
   // HRIS phase 6 (rights table, DB plan 03/11/2026): each tab needs its read right.
   employees: ["hr.employees.read"],
   loans: ["hr.salaries.read"],
@@ -588,6 +650,12 @@ const PAGE_SUB_TABS: Partial<Record<PageId, readonly PageSubTab[]>> = {
   ],
 };
 
+/**
+ * Browser test 25/11/2026, bug 3: Settings keeps its tab in the path ("#/settings/rates"), not
+ * after "?tab=", so its menu sub-items link there; "?tab=" is its tabs' own inner switch.
+ */
+const SUB_TABS_IN_PATH: ReadonlySet<PageId> = new Set<PageId>(["settings"]);
+
 /** One sub-item of a menu item: a page tab or an in-page sub-tab. */
 export interface SubItem {
   key: string;
@@ -601,7 +669,8 @@ export interface SubItem {
  * The sub-items of a menu item the person may see: its page tabs (Leases → Leases, Notices,
  * Move-outs) or its in-page sub-tabs (Users and access → Users, Roles, …).
  * Fewer than two means the item has no "⌄". `tab` is the sub-tab in the address, null for the
- * page's first one.
+ * page's first one. `detail` is the address's part after the page ("rates" in
+ * "#/settings/rates"), which is the tab of a page that keeps it in the path.
  */
 export function subItemsOf(
   item: MenuItem,
@@ -609,6 +678,7 @@ export function subItemsOf(
   tab: string | null,
   capabilities: ReadonlySet<string> | null,
   language: Language,
+  detail: string | null = null,
 ): SubItem[] {
   const groups = allowedGroupsOf(item, capabilities, language);
   const first = groups[0];
@@ -637,11 +707,15 @@ export function subItemsOf(
   );
   if (subTabs.length < 2) return [];
   const here = item.page === page;
+  const inPath = SUB_TABS_IN_PATH.has(item.page);
+  const open = inPath ? detail : tab;
   return subTabs.map((subTab, index) => ({
     key: subTab.id,
-    href: `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
+    href: inPath
+      ? hashForPage(item.page, subTab.id)
+      : `${hashForPage(item.page)}?tab=${encodeURIComponent(subTab.id)}`,
     label: subTab.label[language === "en" ? 0 : 1],
-    current: here && (tab === null ? index === 0 : tab === subTab.id),
+    current: here && (open === null ? index === 0 : open === subTab.id),
   }));
 }
 

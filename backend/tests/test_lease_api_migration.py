@@ -17,7 +17,12 @@ from payment_test_support import seed_deposit_payment
 from property_rental.app import create_app
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
 from property_rental.lease import LeaseSignCommand, PostgresLeaseService
-from property_rental.lease_api import LeaseResource, PostgresLeaseResourceFlow
+from property_rental.lease_resource import (
+    LeaseResource,
+)
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
 from test_lease_lifecycle_migration import database_now
 from test_lease_migration import setup_sources
 from test_move_in_migration import setup_move_in
@@ -318,7 +323,7 @@ def test_http_create_update_sign_and_replay_use_runtime_role(
             ("lease.sign",),
         ]
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == (
-            "20270826_452",
+            "20271004_484",
         )
         assert connection.execute(
             "SELECT has_function_privilege('prm_runtime',"

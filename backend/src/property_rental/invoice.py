@@ -533,7 +533,7 @@ def invoice_request_digest(
     return hashlib.sha256(serialized.encode()).hexdigest()
 
 
-def _encode_cursor(invoice_date: date, invoice_id: UUID) -> str:
+def _encode_invoice_cursor(invoice_date: date, invoice_id: UUID) -> str:
     raw = json.dumps([invoice_date.isoformat(), str(invoice_id)], separators=(",", ":"))
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
@@ -543,7 +543,7 @@ def validate_invoice_cursor(value: str | None) -> None:
         raise InvoiceInvalidError("Invoice cursor is invalid")
 
 
-def _decode_cursor(value: str | None) -> tuple[date, UUID] | None:
+def _decode_invoice_cursor(value: str | None) -> tuple[date, UUID] | None:
     if value is None:
         return None
     validate_invoice_cursor(value)
@@ -659,7 +659,7 @@ class PostgresInvoiceService:
         descending: bool,
     ) -> InvoicePage:
         self._authorize(actor, property_id, INVOICE_READ_CAPABILITY)
-        decoded = _decode_cursor(cursor)
+        decoded = _decode_invoice_cursor(cursor)
         clauses = ["property.id=%s", "app.invoice_property_id(invoice.id)=property.id"]
         parameters: list[object] = [property_id]
         if status_filter is not None:
@@ -701,7 +701,7 @@ class PostgresInvoiceService:
         next_cursor = None
         if len(rows) > limit and resources:
             last = resources[-1]
-            next_cursor = _encode_cursor(
+            next_cursor = _encode_invoice_cursor(
                 date.fromisoformat(str(last["invoice_date"])), UUID(str(last["id"]))
             )
         return InvoicePage(resources, next_cursor)

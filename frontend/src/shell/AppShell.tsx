@@ -30,6 +30,7 @@ import {
   MENU,
   allowedGroupsOf,
   allowedPagesOf,
+  detailFromHash,
   groupLabel,
   hashForPage,
   menuGroupKey,
@@ -43,6 +44,7 @@ import {
   type PageId,
   type SubItem,
 } from "./navigation";
+import { usePageTitle } from "./pageTitle";
 
 const TEXT = {
   menu: ["Menu", "ម៉ឺនុយ"],
@@ -86,6 +88,7 @@ const TABBED_HEAD: ReadonlySet<string> = new Set([
   "fassets",
   "bankcash",
   "lclose",
+  "bookscheck",
   "employees",
   "loans",
   "payroll",
@@ -498,6 +501,8 @@ export function AppShell({
   // bar is named after the menu item.
   const title = pageName(page, language);
   const tabsName = openItem === null ? title : menuItemName(openItem, language);
+  // U1 (DL-305): the browser tab names the open page and the app.
+  usePageTitle(title);
   const subTab = subTabFromHash(hash);
   const menu = MENU.map((group) => ({
     group,
@@ -511,7 +516,14 @@ export function AppShell({
             {
               item,
               first,
-              subs: subItemsOf(item, page, subTab, capabilities, language),
+              subs: subItemsOf(
+                item,
+                page,
+                subTab,
+                capabilities,
+                language,
+                detailFromHash(hash),
+              ),
             },
           ];
     }),

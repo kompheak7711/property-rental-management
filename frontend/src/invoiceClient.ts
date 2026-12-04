@@ -1,8 +1,11 @@
-import { parseFinancialJson, stringifyFinancialJson } from "./financialJson";
+import {
+  parseFinancialJson,
+  stringifyFinancialJson,
+} from "./financial/financialJson";
 import {
   MAX_SEALED_INTENT_BYTES,
   sealedIntentStore,
-} from "./sealedIntentStore";
+} from "./financial/sealedIntentStore";
 
 export type JsonValue =
   | null

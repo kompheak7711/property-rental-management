@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from property_rental.telegram_pull_job import run_pull
 from property_rental.telegram_staff_bot import (
+    close_handover_messages,
     handle_staff_form,
     handle_staff_update,
     remove_old_card_photos,
@@ -487,3 +488,123 @@ def test_a_cleaner_taps_a_housekeeping_task_and_the_database_answers() -> None:
     assert len(store.staff_taps) == 1
     store.staff_ready = False
     assert codes(tap(store, task)) == [("staff.not_ready", None)]
+
+
+def test_done_or_cannot_do_under_a_staff_task_goes_to_the_database() -> None:
+    """DL-289 (AI Manager upgrade phases 1 to 5 agreed 29 Nov 2026): a task given from the AI
+    Manager's card comes with Done and Cannot do ("tk:"); the database records the tap and
+    answers in the chat once, like a Housekeeping task tap."""
+    store = FakeStore()
+    task = "tk:cant:0b7d8a2e-1111-4222-8333-444455556666"
+    assert tap(store, task) == []
+    assert store.work_taps == [("in-9", USER, USER, task)] and store.staff_taps == []
+    assert tap(store, task, chat_type="group") == [] and len(store.work_taps) == 1
+    store.staff_ready = False
+    assert codes(tap(store, task)) == [("staff.not_ready", None)]
+
+
+def test_the_reply_to_why_is_the_cannot_do_note_and_other_replies_read_as_before() -> None:
+    """DL-289: Cannot do asks "Why?" with Telegram's reply box; the reply is the note, matched
+    by the database to the task by the message it answers. A reply to another bot message, or
+    to a person, is read as an ordinary message."""
+    store = FakeStore()
+    say(store, "/start")
+    bot_message = {"message_id": 41, "from": {"id": 654321, "is_bot": True}}
+    store.work_note_answer = {"result": "NOTED", "task_id": "t1"}
+    assert say(store, "គ្មានគ្រឿងបន្លាស់", reply_to_message=bot_message) == []
+    assert store.work_notes == [("in-1", USER, USER, 41, "គ្មានគ្រឿងបន្លាស់")]
+    # A photo or sticker in the reply box is an empty note: the database asks "Why?" again.
+    store.work_note_answer = {"result": "ASKED_AGAIN", "task_id": "t1"}
+    assert say(store, None, reply_to_message=bot_message, sticker={"file_id": "x"}) == []
+    assert store.work_notes[-1][4] == ""
+    # Not a "Why?" message: the menu answers as before.
+    store.work_note_answer = {"result": "NOT_A_NOTE"}
+    before = len(store.work_notes)
+    assert say(store, "/start", reply_to_message=bot_message)
+    assert len(store.work_notes) == before + 1
+    person = {"message_id": 42, "from": {"id": 777, "is_bot": False}}
+    assert say(store, "/start", reply_to_message=person)
+    assert len(store.work_notes) == before + 1
+    long = "ក" * 1500
+    store.work_note_answer = {"result": "NOTED", "task_id": "t1"}
+    say(store, long, reply_to_message=bot_message)
+    assert len(store.work_notes[-1][4]) == 1000
+
+
+def test_question_and_hand_over_buttons_go_to_the_database() -> None:
+    """DL-290 (AI Manager upgrade phases 1 to 5 agreed 29 Nov 2026): Yes, No and Write an answer
+    under an AI Manager question ("aq:"), and Reply, Send and Change under a hand-over ("fd:"),
+    are recorded by the database, which answers in the chat; the bot sends nothing more."""
+    store = FakeStore()
+    question = "aq:yes:0b7d8a2e-1111-4222-8333-444455556666"
+    handover = "fd:say:0b7d8a2e-1111-4222-8333-444455556666"
+    assert tap(store, question) == [] and tap(store, handover) == []
+    assert store.question_taps == [("in-9", USER, USER, question)]
+    assert store.handover_taps == [("in-9", USER, USER, handover)]
+    assert store.work_taps == [] and store.staff_taps == []
+    assert tap(store, question, chat_type="group") == [] and len(store.question_taps) == 1
+    store.staff_ready = False
+    assert codes(tap(store, handover)) == [("staff.not_ready", None)]
+
+
+def test_a_reply_box_answer_goes_to_the_question_or_the_hand_over_after_the_task_note() -> None:
+    """DL-290: an answer typed in the reply box is first offered to a staff task's "Why?"
+    (DL-289), then to a question's or a hand-over's "Write your answer"; only when it answers
+    none of them is it read as an ordinary message."""
+    store = FakeStore()
+    store.staff[USER] = {"name_km": NAME, "roles": ["CLEANER"]}
+    bot_message = {"message_id": 51, "from": {"id": 654321, "is_bot": True}}
+    store.staff_reply_answer = {"result": "DRAFT", "contact_message_id": "c1"}
+    assert say(store, "Yes, parking is free.", reply_to_message=bot_message) == []
+    assert store.work_notes == [("in-1", USER, USER, 51, "Yes, parking is free.")]
+    assert store.staff_replies == [("in-1", USER, USER, 51, "Yes, parking is free.")]
+    # A task note answered it: the question and the hand-over are not asked.
+    store.work_note_answer = {"result": "NOTED", "task_id": "t1"}
+    say(store, "No spare part", reply_to_message=bot_message)
+    assert len(store.staff_replies) == 1
+    # Nobody's: the menu answers as before.
+    store.work_note_answer = {"result": "NOT_A_NOTE"}
+    store.staff_reply_answer = {"result": "NOT_A_REPLY"}
+    assert codes(say(store, "/start", reply_to_message=bot_message)) == [
+        ("staff.hello", "staff.open")
+    ]
+    assert len(store.staff_replies) == 2
+
+
+def test_the_others_hand_over_messages_say_who_answered() -> None:
+    """DL-290: once a question is answered, each Front desk employee's message about it loses
+    Reply and ends with "Answered by Sophea". Telegram unreachable or busy: tried again on the
+    next run; a message Telegram can no longer edit is marked so it is not tried again."""
+    store = FakeStore()
+    details = {
+        "source": "Front desk AI",
+        "who": "Walk-in Guest · អតិថិជនថ្មី",
+        "summary": "Asks if parking is free",
+        "words": "停车免费吗?",
+    }
+    store.handover_closing = [
+        {
+            "send_id": f"s{number}",
+            "chat_id": 600 + number,
+            "telegram_message_id": 900 + number,
+            "text_code": "staff.handover",
+            "details": details,
+            "answered_by": "សុភា",
+        }
+        for number in range(5)
+    ] + [{"send_id": "bad", "chat_id": "x"}]
+    edits: list[tuple[int, int, str]] = []
+    answers = iter((200, 400, 0, 429, 500))
+
+    def edit(chat: int, message: int, text: str) -> int:
+        edits.append((chat, message, text))
+        return next(answers)
+
+    assert close_handover_messages(store, edit) == 2
+    assert store.handovers_closed == [("s0", "EDITED"), ("s1", "NOT_EDITED")]
+    chat, message, text = edits[0]
+    assert (chat, message) == (600, 900)
+    assert text.startswith("📩 សំណួរដែល AI មិនអាចឆ្លើយ (Front desk AI)")
+    assert "ចុច «ឆ្លើយ»" not in text  # the "Tap Reply" paragraph goes with the button
+    assert text.endswith("«停车免费吗?»\n\n✅ ឆ្លើយដោយ សុភា")
+    assert len(edits) == 5

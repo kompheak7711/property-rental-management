@@ -1,13 +1,13 @@
 import {
   isEnforcementCommand,
   type EnforcementCommandOperation,
-} from "../financialContracts";
+} from "../financial/financialContracts";
 import type {
   FinancialRequest,
   FinancialOperation,
   FinancialObject,
-} from "../financialContracts";
-import type { FinancialJson } from "../financialJson";
+} from "../financial/financialContracts";
+import type { FinancialJson } from "../financial/financialJson";
 export const ids = {
   actor: "11111111-1111-4111-8111-111111111111",
   property: "22222222-2222-4222-8222-222222222222",

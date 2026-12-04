@@ -7,7 +7,7 @@
 
 import type { Building } from "../buildingClient";
 import { BuildingLines } from "../shell/buildingChoice";
-import "../invoices/invoiceDocument.css";
+import "../shell/paperSheet.css";
 import "./receiptDocument.css";
 
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_FullColor.svg";

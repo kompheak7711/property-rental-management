@@ -4,6 +4,7 @@ office sends the relay, and how the app saves what the relay answered without an
 
 from __future__ import annotations
 
+import string
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from property_rental.telegram_offline import (
 )
 from property_rental.telegram_staff_bot import handle_staff_form, handle_staff_update
 from property_rental.telegram_tenant_bot import handle_tenant_form, handle_tenant_update
+from property_rental.telegram_texts import TEXTS, text_fields
 from test_telegram_jobs import FakeRelay, FakeStore, _client
 from test_telegram_jobs import office_key as office_key
 
@@ -135,6 +137,43 @@ def test_the_offline_body_is_sent_once_and_again_only_when_it_changes(
         read_link_key(tmp_path / "missing.key")
 
 
+def test_the_relay_knows_whether_the_tenant_helper_is_on(tmp_path: Path, office_key: Any) -> None:
+    # DL-273: "Checking..." and "the office is closed" in both languages, and the on or off flag.
+    texts = offline_texts(DATA, RELAY)
+    assert texts["helper"] is False
+    assert texts["messages"]["helper_checking"]["en"] == {"text": "Checking..."}
+    assert texts["messages"]["helper_closed"]["km"]["text"]
+    relay, store = FakeRelay(office_key), FakeStore()
+    store.offline_data = DATA
+    kwargs: dict[str, Any] = {
+        "client": _client(relay),
+        "store": store,
+        "relay_host": RELAY,
+        "link_key_file": None,
+        "status_directory": tmp_path,
+    }
+    assert push_offline(**kwargs) is True
+    assert relay.pushed[0][1]["texts"]["helper"] is False
+    # The Owner turns it on: the Tenant bot's body goes again, the others do not.
+    store.helper = True
+    assert push_offline(**kwargs) is True
+    assert [path for path, _ in relay.pushed[3:]] == ["/office/offline/tenant"]
+    assert relay.pushed[-1][1]["texts"]["helper"] is True
+
+
+def test_a_question_the_relay_passed_to_the_tenant_helper_waits_for_the_ai() -> None:
+    # DL-273: a linked person's question is saved for the Tenant helper, with no other answer.
+    store = FakeStore()
+    store.links[USER] = {"name": "Dara Kim", "unit_number": "305"}
+    relay_said(store, {"answered": True, "step": "menu", "ask": {"closed": False}}, "How much?")
+    assert store.asks == [("in-1", USER, "How much?")]
+    assert store.replies == [] and store.contacts == []
+    # A person no longer linked is told to link first.
+    del store.links[USER]
+    relay_said(store, {"answered": True, "step": "menu", "ask": {"closed": True}}, "Hello?")
+    assert [reply["text_code"] for reply in store.replies] == ["tenant.link_first"]
+
+
 def relay_said(
     store: FakeStore, relay: dict[str, Any], text: str | None = None, **extra: Any
 ) -> None:
@@ -243,7 +282,7 @@ def test_the_customer_body_has_every_step_the_unit_types_the_faq_and_the_clock()
     texts = customer_offline_texts(TYPES, faq, CLOCK, RELAY)
     assert set(texts["messages"]) == set(CUSTOMER_MESSAGES)
     for name, languages in texts["messages"].items():
-        assert set(languages) == {"km", "en"}, name
+        assert set(languages) == {"km", "en", "zh", "ko"}, name
     # The choice keyboards get their choice rows from the relay, in front of the fixed rows.
     assert texts["messages"]["ask_type"]["en"]["choices"] is True
     assert "choices" not in texts["messages"]["ask_name"]["en"]
@@ -347,6 +386,56 @@ def test_a_customer_contact_message_the_relay_took_is_saved_without_an_answer() 
     assert [reply["text_code"] for reply in sent] == ["customer.blocked"]
 
 
+def test_a_customer_question_the_relay_passed_to_the_front_desk_ai_waits_for_the_ai() -> None:
+    # DL-278: a new customer's question is saved for the Front desk AI, with no other answer; a
+    # linked tenant is told to use the Tenant bot.
+    store = FakeStore()
+    store.languages[CUSTOMER] = "zh"
+    relay = {"answered": True, "step": "menu", "ask": {"closed": False}}
+    assert customer_said(store, relay, "有一室的房间吗") == []
+    assert store.desk_asks == [("in-7", CUSTOMER, "有一室的房间吗")]
+    store.links[CUSTOMER] = {"name": "Sokha", "unit_number": "305"}
+    told = customer_said(store, relay, "My tap is broken")
+    assert [(reply["text_code"], reply["language"]) for reply in told] == [
+        ("customer.ai_tenant", "zh")
+    ]
+
+
+def test_an_inquiry_from_the_ais_card_is_marked_with_the_short_stay_shown() -> None:
+    # DL-278: the card the Front desk AI filled travels with the inquiry; the office keeps it.
+    store = FakeStore()
+    store.languages[CUSTOMER] = "en"
+    card = {
+        "kind": "SHORT_STAY",
+        "check_in": "2026-12-05",
+        "check_out": "2026-12-08",
+        "guests": 2,
+        "price_usd_cents": 9000,
+        "note_en": "Short stay, 2 guests.",
+        "note_km": "ស្នាក់នៅខ្លី",
+        "extra": "dropped",
+    }
+    request = {
+        "contact_by": "TELEGRAM",
+        "name": "Sokha",
+        "unit_type": "STUDIO",
+        "move_in": "LATER",
+        "note": "Short stay 05/12/2026 to 08/12/2026",
+        "ai": card,
+    }
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260013"})
+    sent = customer_said(store, {"answered": True, "step": "menu", "inquiry": request}, "Send")
+    assert [reply["text_code"] for reply in sent] == ["customer.request_received"]
+    kept = {key: value for key, value in card.items() if key != "extra"}
+    assert store.inquiries[-1][-1]["ai"] == kept
+    assert store.marked == [("in-7", kept)]
+    # A card that does not fit is dropped; the inquiry is still saved, without the mark.
+    store.inquiry_answers.append({"result": "ADDED", "number": "VR260014"})
+    wrong = request | {"ai": card | {"check_out": "2026-12-01"}}
+    customer_said(store, {"answered": True, "step": "menu", "inquiry": wrong}, "Send")
+    assert "ai" not in store.inquiries[-1][-1] and len(store.marked) == 1
+
+
 STAFF_USER = 6161
 
 
@@ -418,3 +507,87 @@ def test_a_staff_report_the_relay_alerted_is_saved_without_a_second_alert() -> N
     assert store.relay_alerted == [True, False, False]
     # The office still sends the report's number.
     assert [reply["text_code"] for reply in store.replies] == ["staff.report_urgent"] * 3
+
+
+def test_the_customer_body_speaks_four_languages_and_knows_whether_the_front_desk_ai_is_on(
+    tmp_path: Path, office_key: Any
+) -> None:
+    # DL-279: every Customer bot message the relay says has its own Chinese and Korean text,
+    # with the same fields and lines as the English; the language buttons are four.
+    texts = customer_offline_texts(TYPES, [], CLOCK, RELAY)
+    assert texts["ai"] is False
+    for name, (code, _) in CUSTOMER_MESSAGES.items():
+        english = TEXTS[code]["en"]
+        for language in ("zh", "ko"):
+            said = TEXTS[code][language]
+            assert said != english or code == "customer.welcome", (name, language)
+            assert text_fields(code) == {
+                field for _, field, _, _ in string.Formatter().parse(said) if field
+            }, (name, language)
+            assert said.count("\n") == english.count("\n") or code == "customer.welcome"
+            assert texts["messages"][name][language]["text"] == said
+    assert texts["messages"]["ai_checking"]["zh"] == {"text": "正在查询..."}
+    assert texts["messages"]["ai_closed"]["ko"]["text"].startswith("시스템이")
+    welcome = texts["messages"]["welcome"]["km"]["markup"]["keyboard"]
+    assert welcome == [
+        [{"text": "ភាសាខ្មែរ"}, {"text": "English"}],
+        [{"text": "中文"}, {"text": "한국어"}],
+    ]
+    assert texts["buttons"]["button.chinese"] == ["中文"]
+    assert texts["buttons"]["button.back_menu"] == sorted(
+        ["ត្រឡប់ទៅម៉ឺនុយ", "Back to menu", "返回菜单", "메뉴로 돌아가기"]
+    )
+    assert texts["words"]["customer.no_day"]["ko"] == "아직 선택하지 않음"
+    # The Owner turns the Front desk AI on: only the Customer bot's body goes again.
+    relay, store = FakeRelay(office_key), FakeStore()
+    store.offline_data = DATA
+    kwargs: dict[str, Any] = {
+        "client": _client(relay),
+        "store": store,
+        "relay_host": RELAY,
+        "link_key_file": None,
+        "status_directory": tmp_path,
+    }
+    assert push_offline(**kwargs) is True
+    store.front_desk = True
+    assert push_offline(**kwargs) is True
+    assert [path for path, _ in relay.pushed[3:]] == ["/office/offline/customer"]
+    assert relay.pushed[-1][1]["texts"]["ai"] is True
+
+
+def test_a_question_the_relay_passed_to_the_front_desk_ai_is_saved_without_another_answer() -> None:
+    store = FakeStore()
+    store.languages[CUSTOMER] = "zh"
+    relay = {"answered": True, "step": "menu", "ask": {"closed": False}}
+    assert customer_said(store, relay, "有一室的房间吗") == []
+    assert store.contacts == [] and store.languages[CUSTOMER] == "zh"
+    # Chinese and Korean taps the relay answered are kept as the person's language.
+    customer_said(store, {"answered": True, "step": "menu", "language": "ko"}, "한국어")
+    assert store.languages[CUSTOMER] == "ko"
+
+
+def test_the_relay_never_says_the_office_is_closed_and_has_the_down_and_back_words() -> None:
+    # DL-294 (owner 30 Nov 2026): the cloud server is always on, so no relay message says "Our
+    # office is closed now"; while the server is down the relay says the system is down for a
+    # short time, and later "back" to each person who heard that.
+    for table in (MESSAGES, CUSTOMER_MESSAGES, STAFF_MESSAGES):
+        for code, _keyboard in table.values():
+            for said in TEXTS[code].values():
+                assert "closed now" not in said and "office opens" not in said, code
+                assert "ការិយាល័យបិទ" not in said and "ការិយាល័យរបស់យើងបិទ" not in said, code
+    tenant = offline_texts(DATA, RELAY)["messages"]
+    customer = customer_offline_texts(TYPES, [], CLOCK, RELAY)["messages"]
+    staff = staff_offline_texts(DATA, RELAY)["messages"]
+    assert tenant["helper_closed"]["en"]["text"].startswith("Our system is down")
+    assert tenant["back"]["en"]["text"] == "We are back. We are answering your message now."
+    assert customer["received_down"]["en"]["text"].startswith(
+        "Thank you. We received your request. Our system is down for a short time."
+    )
+    assert customer["back"]["zh"]["text"] == "我们已恢复。现在正在回复您的消息。"
+    assert customer["ai_closed"]["km"] == tenant["helper_closed"]["km"]
+    for name in ("check_down", "form_down"):
+        assert "ប្រព័ន្ធកំពុងផ្អាកមួយរយៈខ្លី" in staff[name]["km"]["text"]
+    assert staff["back"]["km"]["text"].startswith("✅ ប្រព័ន្ធដំណើរការវិញហើយ")
+    # The normal words while the server collects.
+    assert "ប្រព័ន្ធ" not in staff["check"]["km"]["text"]
+    assert "Our system" not in customer["received"]["en"]["text"]

@@ -19,6 +19,21 @@ import type { BotCode, Env } from "./types.ts";
 export const CHAT_STEP_SECONDS = 30 * 60; // a link step left for 30 minutes starts again
 export const LINK_TRIES = 5; // owner rule (2 Nov 2026): 5 wrong tries = 24 hours blocked
 export const LINK_BLOCK_SECONDS = 24 * 60 * 60;
+// DL-273: the office collects the Tenant helper's questions every 10 seconds; not seen for 2
+// minutes means the app on the office computer is closed. DL-294: on the cloud server, that the
+// server is down for a short time.
+export const ASK_SEEN_SECONDS = 120;
+// DL-294: the messages that tell a person the system is down for a short time. Whoever hears one
+// gets one "back" message when the office collects again.
+export const DOWN_MESSAGES: ReadonlySet<string> = new Set([
+  "helper_closed",
+  "ai_closed",
+  "received_down",
+  "check_down",
+  "form_down",
+]);
+// DL-272: the start of the data of a Tenant helper button ("th:pay:INV-...").
+export const HELPER_TAP = "th:";
 // The Start of a QR scan (DL-214): 40 lower-case hex letters made by the office's database.
 const START_CODE = /^\/start\s+([0-9a-f]{40})$/;
 const CODE_CHARS = 32;
@@ -52,6 +67,8 @@ export interface OfflineTexts {
   staff_urgent: string;
   // DL-219: the FAQ the Owner approved for the Tenant bot.
   faq?: FaqEntry[];
+  // DL-273: the Tenant helper (AI) is on, so a linked person's own words go to the office's AI.
+  helper?: boolean;
 }
 
 export interface OfflineLinks {
@@ -77,12 +94,16 @@ export interface RelayFacts {
   code?: { outcome: "LINKED" | "BAD" };
   // DL-219: Fixed or Not fixed, and the report the relay named (null: nothing to check).
   check?: { fixed: boolean; number: string | null };
+  // DL-273: a question for the Tenant helper; closed when the relay said the office is closed.
+  ask?: { closed: boolean };
 }
 
 export interface Outgoing {
   bot: BotCode;
   chatId: number;
   said: Said;
+  // DL-294: the person heard that the system is down; the language of their "back" message.
+  back?: string;
 }
 
 // ---- The office's matching rules, as in migration 20270520_282 (app.phone_e164,
@@ -178,6 +199,42 @@ export async function noteOfficePull(env: Env, now: number): Promise<void> {
   )
     .bind(now)
     .run();
+}
+
+// The office collected the Tenant helper's questions (DL-273).
+export async function noteOfficeAsk(env: Env, now: number): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO office_seen (what, at) VALUES ('ask', ?) " +
+      "ON CONFLICT (what) DO UPDATE SET at = excluded.at",
+  )
+    .bind(now)
+    .run();
+}
+
+// DL-294: the AI Manager bot's lane counts too, for a server with only that bot on.
+export async function noteOfficeManager(env: Env, now: number): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO office_seen (what, at) VALUES ('manager', ?) " +
+      "ON CONFLICT (what) DO UPDATE SET at = excluded.at",
+  )
+    .bind(now)
+    .run();
+}
+
+// DL-294: the office collected nothing (any lane) for 2 minutes: the server is down for a short
+// time (or the Mac test app is closed).
+export async function officeAway(env: Env, now: number): Promise<boolean> {
+  const seen = await env.DB.prepare(
+    "SELECT max(at) AS at FROM office_seen",
+  ).first<{ at: number | null }>();
+  return seen === null || seen.at === null || now - seen.at > ASK_SEEN_SECONDS;
+}
+
+export async function officeAsksNow(env: Env, now: number): Promise<boolean> {
+  const seen = await env.DB.prepare(
+    "SELECT at FROM office_seen WHERE what = 'ask'",
+  ).first<{ at: number }>();
+  return seen !== null && now - seen.at <= ASK_SEEN_SECONDS;
 }
 
 export async function offlineTexts(
@@ -312,12 +369,17 @@ export async function noteLanguage(
     return;
   }
   const tapped = tappedButton(texts, typed);
+  // DL-279: the Customer bot also has Chinese and Korean (the Tenant bot shows no such buttons).
   const language =
     tapped === "button.khmer"
       ? "km"
       : tapped === "button.english"
         ? "en"
-        : null;
+        : tapped === "button.chinese" && bot === "CUSTOMER"
+          ? "zh"
+          : tapped === "button.korean" && bot === "CUSTOMER"
+            ? "ko"
+            : null;
   if (language) {
     await env.DB.prepare(
       "INSERT INTO chats (bot, user_id, language, updated_at) VALUES (?, ?, ?, ?) " +
@@ -346,6 +408,10 @@ export async function tenantAnswer(
   now: number,
 ): Promise<{ facts: RelayFacts; out: Outgoing[] }> {
   const message = object(update.message);
+  const tap = object(update.callback_query);
+  if (!message && tap) {
+    return helperTap(env, texts, tap, now);
+  }
   const sender = object(message?.from);
   const chat = object(message?.chat);
   const user = sender?.id;
@@ -388,7 +454,12 @@ export async function tenantAnswer(
     if (!said) {
       return { facts: { answered: false }, out: [] };
     }
-    out.push({ bot: "TENANT", chatId: user, said });
+    out.push({
+      bot: "TENANT",
+      chatId: user,
+      said,
+      ...(DOWN_MESSAGES.has(name) ? { back: language ?? "km" } : {}),
+    });
     await saveChat(env, user, { language, ...next }, now);
     return {
       facts: { answered: true, step: next.step, ...facts },
@@ -537,8 +608,62 @@ export async function tenantAnswer(
         )
       : answer("my_none", { step: "menu" });
   }
+  // DL-273: with the Tenant helper on, a linked person's own words go to the office's AI. The
+  // relay says "Checking..." while the office collects questions, else that the office is
+  // closed; the office answers either way (a question under 12 hours old, when it opens).
+  if (
+    texts.helper === true &&
+    typed !== "" &&
+    tapped === null &&
+    !typed.startsWith("/") &&
+    texts.messages.helper_checking &&
+    texts.messages.helper_closed
+  ) {
+    const open = await officeAsksNow(env, now);
+    return answer(
+      open ? "helper_checking" : "helper_closed",
+      { step: "menu" },
+      { ask: { closed: !open } },
+    );
+  }
   // Anything else a linked person types: the menu again, as the office answers.
   return answer("menu", { step: "menu" });
+}
+
+// DL-272: "Pay with ABA QR" under a Tenant helper answer. The office answers it in the fast
+// lane; while the office is closed the relay says so (the office answers when it opens).
+async function helperTap(
+  env: Env,
+  texts: OfflineTexts,
+  tap: Json,
+  now: number,
+): Promise<{ facts: RelayFacts; out: Outgoing[] }> {
+  const user = object(tap.from)?.id;
+  const chat = object(object(tap.message)?.chat);
+  if (
+    texts.helper !== true ||
+    typeof tap.data !== "string" ||
+    !tap.data.startsWith(HELPER_TAP) ||
+    typeof user !== "number" ||
+    chat?.type !== "private" ||
+    chat.id !== user
+  ) {
+    return { facts: { answered: false }, out: [] };
+  }
+  if (await officeAsksNow(env, now)) {
+    return { facts: { answered: false, ask: { closed: false } }, out: [] };
+  }
+  const saved = await env.DB.prepare(
+    "SELECT language FROM chats WHERE bot = 'TENANT' AND user_id = ?",
+  )
+    .bind(user)
+    .first<{ language: string | null }>();
+  const language = saved?.language ?? "km";
+  const said = say(texts, "helper_closed", language, {}, []);
+  return {
+    facts: { answered: false, ask: { closed: true } },
+    out: said ? [{ bot: "TENANT", chatId: user, said, back: language }] : [],
+  };
 }
 
 // What the office sent for one linked person (the access list): the Unit, the places, and since
@@ -672,6 +797,7 @@ async function codeTry(
 
 // A Problem report form (DL-210, DL-219): the answer to the tenant and, when it is
 // urgent, the alert to the caretaker on shift and the Authorizers.
+// DL-294: while the office is away (`away`), the tenant also gets one "back" message later.
 export function formAnswers(
   texts: OfflineTexts,
   user: number,
@@ -679,6 +805,7 @@ export function formAnswers(
   form: Json,
   mine: Json | null,
   now: number,
+  away = false,
 ): { tenant: Outgoing | null; alerts: Outgoing[] } {
   const type = texts.types[String(form.problem_type_id ?? "")];
   const urgent = form.urgent === true || type?.always_urgent === true;
@@ -687,7 +814,14 @@ export function formAnswers(
     urgent ? "report_sent_urgent" : "report_sent",
     language,
   );
-  const tenant = said ? { bot: "TENANT" as const, chatId: user, said } : null;
+  const tenant = said
+    ? {
+        bot: "TENANT" as const,
+        chatId: user,
+        said,
+        ...(away ? { back: language } : {}),
+      }
+    : null;
   if (!urgent || !texts.staff_urgent) {
     return { tenant, alerts: [] };
   }
@@ -729,6 +863,7 @@ export async function send(
     return false;
   }
   const api = env.TELEGRAM_API ?? "https://api.telegram.org";
+  let sent: boolean;
   try {
     const answer = await fetcher(`${api}/bot${token}/sendMessage`, {
       method: "POST",
@@ -739,8 +874,28 @@ export async function send(
         ...(message.said.markup ? { reply_markup: message.said.markup } : {}),
       }),
     });
-    return answer.ok;
+    sent = answer.ok;
   } catch {
     return false;
   }
+  if (sent && message.back) {
+    await noteWaiting(env, message.bot, message.chatId, message.back);
+  }
+  return sent;
+}
+
+// DL-294: one row a person and bot (the newest language), for one "back" message.
+export async function noteWaiting(
+  env: Env,
+  bot: BotCode,
+  chatId: number,
+  language: string,
+  now = Math.floor(Date.now() / 1000),
+): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO waiting (bot, chat_id, language, at) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT (bot, chat_id) DO UPDATE SET language = excluded.language, at = excluded.at",
+  )
+    .bind(bot, chatId, language, now)
+    .run();
 }

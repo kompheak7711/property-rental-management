@@ -17,12 +17,12 @@
   gap: 8px;
   padding: 12px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-l);
   background: var(--surface);
 }
 
 .vr-month b {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 @media (max-width: 760px) {

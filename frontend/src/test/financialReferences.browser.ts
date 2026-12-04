@@ -1,24 +1,24 @@
-import { FinancialActionContextSequence } from "../financialActionContextSequence";
+import { FinancialActionContextSequence } from "../financial/financialActionContextSequence";
 import { actionContextFixtures } from "./financialActionContextFixtures";
-import type { FinancialObject } from "../financialContracts";
+import type { FinancialObject } from "../financial/financialContracts";
 import {
   ids as contextIds,
   fixture as financialFixture,
 } from "./financialFixtures";
-import { PaymentReversalContextSequence } from "../paymentReversalContextSequence";
+import { PaymentReversalContextSequence } from "../financial/paymentReversalContextSequence";
 // Real-browser reference transport and preservation of a synthetic encrypted intent.
 import {
   createFinancialReferenceClient,
   FINANCIAL_CAPABILITIES,
   FinancialReferenceError,
-} from "../financialReferenceClient";
+} from "../financial/financialReferenceClient";
 import {
   captureFinancialRequest,
   financialObject,
-} from "../financialContracts";
+} from "../financial/financialContracts";
 import { createFinancialTransport } from "../financialClient";
-import { stringifyFinancialJson } from "../financialJson";
-import { sealedIntentStore } from "../sealedIntentStore";
+import { stringifyFinancialJson } from "../financial/financialJson";
+import { sealedIntentStore } from "../financial/sealedIntentStore";
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
 }

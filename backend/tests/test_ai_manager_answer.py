@@ -15,15 +15,19 @@ from uuid import UUID
 
 import anthropic
 import httpx
+import psycopg
 import pytest
 
 from property_rental import ai_manager_answer as answer
+from property_rental.ai_manager_bot import LANGUAGE_BUTTONS
 from property_rental.ai_manager_tools import AiManagerToolForbiddenError
 from property_rental.operations_config import load_operations_config
 from property_rental.telegram_local_setup_cli import write_config
 
 OWNER = 4242
+MANAGER = 5151
 ACTOR = UUID("00000000-0000-4000-8000-000000000001")
+MANAGER_ACTOR = UUID("00000000-0000-4000-8000-000000000009")
 PROPERTY = UUID("00000000-0000-4000-8000-000000000002")
 NOW = datetime(2026, 11, 22, 1, 0, tzinfo=UTC)
 TEMPLATE = Path(__file__).resolve().parents[2] / "config/deployment/production-operations.json"
@@ -94,6 +98,10 @@ class FakeStore:
         self.right = True
         self.history: list[dict[str, Any]] = []
         self.since: list[datetime] = []
+        self.manager_right = True
+        self.manager_rights: frozenset[str] = frozenset({"units.read"})
+        self.skipped: list[str] = []
+        self.skip_fails = False
 
     def settings(self) -> dict[str, Any]:
         return dict(self.values)
@@ -116,6 +124,13 @@ class FakeStore:
         self.deliveries.append((message_id, outcome, telegram_message_id, error_code))
         return outcome
 
+    def skip_in_group(self, message_id: str) -> bool:
+        """DL-293: the report is recorded as read in the Reports group (or the save fails)."""
+        if self.skip_fails:
+            raise psycopg.OperationalError("the database is away")
+        self.skipped.append(message_id)
+        return True
+
     def month_cost(self) -> int:
         return self.cost
 
@@ -124,6 +139,15 @@ class FakeStore:
 
     def recent(self, limit: int) -> list[dict[str, Any]]:
         return self.history
+
+    def record_language(self, telegram_user_id: int, language: str) -> dict[str, Any]:
+        return {"saved": False}
+
+    def may_be_manager(self, actor_id: UUID) -> bool:
+        return self.manager_right and actor_id == MANAGER_ACTOR
+
+    def rights(self, actor_id: UUID) -> frozenset[str]:
+        return self.manager_rights
 
 
 def _ask(store: FakeStore, text: str = "Who has not paid?") -> str:
@@ -311,7 +335,7 @@ def test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off() 
         ]
     )
 
-    def send(chat: int, text: str) -> tuple[int, bytes]:
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
         sent.append((chat, text))
         return next(answers)
 
@@ -327,7 +351,7 @@ def test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off() 
         ("m4", "FAILED", None, "telegram_bad_answer"),
     ]
 
-    def broken(chat: int, text: str) -> tuple[int, bytes]:
+    def broken(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
         raise OSError("offline")
 
     store.waiting, store.deliveries = [{"id": "m5", "body": "x"}], []
@@ -336,6 +360,33 @@ def test_messages_are_sent_once_failures_are_saved_and_nothing_goes_while_off() 
     store.values["enabled"], store.deliveries = False, []
     answer.deliver(store=store, send=broken, now=NOW, log=lines.append)
     assert store.deliveries == []
+
+
+def test_a_report_read_in_the_reports_group_is_recorded_not_sent_privately() -> None:
+    """DL-293: the morning report to the Owner, who is in the Reports group, is recorded as read
+    there; an answer still goes to the private chat; when the record cannot be saved, the report
+    is sent as before."""
+    store = FakeStore()
+    store.waiting = [
+        {"id": "report", "kind": "MORNING_REPORT", "body": "Good morning", "in_group": True},
+        {"id": "answer", "kind": "ANSWER", "body": "3 empty Units", "in_group": False},
+    ]
+    sent: list[str] = []
+
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        sent.append(text)
+        return 200, b'{"ok": true, "result": {"message_id": 90}}'
+
+    lines: list[str] = []
+    result = answer.deliver(store=store, send=send, now=NOW, log=lines.append)
+    assert (result.in_group, result.sent) == (1, 1)
+    assert store.skipped == ["report"] and sent == ["3 empty Units"]
+    assert store.deliveries == [("answer", "SENT", 90, None)]
+    store.waiting, store.deliveries, sent[:] = store.waiting[:1], [], []
+    store.skip_fails = True
+    result = answer.deliver(store=store, send=send, now=NOW, log=lines.append)
+    assert (result.in_group, result.sent, sent) == (0, 1, ["Good morning"])
+    assert "ai_manager_send:in_group_not_saved" in lines
 
 
 def test_the_api_key_file_must_hold_a_claude_key(tmp_path: Path) -> None:
@@ -365,3 +416,175 @@ def test_the_mac_setup_names_the_api_key_only_once_it_is_saved(tmp_path: Path) -
     (tmp_path / "anthropic_api_key").write_text("sk-ant-x\n", encoding="utf-8")
     bots = load_operations_config(write_config(TEMPLATE, tmp_path, relay)).telegram_bots
     assert bots is not None and bots.ai_manager_api_key_file == tmp_path / "anthropic_api_key"
+
+
+def _with_manager(store: FakeStore, language: str | None = "km") -> None:
+    store.values |= {
+        "manager_actor_id": str(MANAGER_ACTOR),
+        "manager_telegram_user_id": MANAGER,
+        "manager_language": language,
+    }
+
+
+def _manager_asks(store: FakeStore, text: str, account: int = MANAGER) -> str:
+    question_id = str(uuid.uuid4())
+    store.questions.append(
+        {
+            "id": question_id,
+            "occurred_at": "2026-11-22T00:56:00+00:00",
+            "telegram_user_id": account,
+            "body": text,
+            "chat_role": "MANAGER",
+        }
+    )
+    return question_id
+
+
+def test_the_manager_is_answered_as_the_managers_app_user_in_the_managers_language() -> None:
+    """DL-288: the Manager's own rights decide; the answer stays in the Manager's chat."""
+    store = FakeStore()
+    _with_manager(store)
+    asked = _manager_asks(store, "Which rooms are free?")
+    tools = FakeTools()
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("free_units", {})]),
+            _response("end_turn", [_text("បន្ទប់ទំនេរ 1៖ U101។")]),
+        ]
+    )
+    result = _run(store, client, tools)
+    assert result.answered == 1
+    assert tools.calls == [(MANAGER_ACTOR, PROPERTY, "free_units", {})]
+    [saved] = store.saved
+    assert saved["reply_to"] == asked and saved["chat_role"] == "MANAGER"
+    assert saved["kind"] == "ANSWER" and saved["body"] == "បន្ទប់ទំនេរ 1៖ U101។"
+    system = client.requests[0]["system"][0]["text"]
+    assert "You answer the Manager's questions" in system
+    assert "- Answer in Khmer." in system and "Owner writes" not in system
+
+
+def test_a_question_needing_a_right_the_manager_lacks_gets_only_for_the_owner() -> None:
+    store = FakeStore()
+    _with_manager(store, language="en")
+    _manager_asks(store, "How much money came in?")
+    tools = FakeTools()
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("money_received", {"period": "month"})]),
+            _response("end_turn", [_text("I cannot see the money.")]),
+        ]
+    )
+    _run(store, client, tools)
+    assert tools.calls == []  # never run: the Manager does not hold payments.read
+    [saved] = store.saved
+    assert saved["body"] == "This is for the Owner only." and saved["chat_role"] == "MANAGER"
+    results = client.requests[1]["messages"][-1]["content"]
+    assert results[0]["is_error"] is True
+    assert results[0]["content"].startswith("This is for the Owner only.")
+
+    # A refusal by the app itself counts the same, in the Khmer the Manager picked.
+    class RefusingTools(FakeTools):
+        def run(
+            self, actor_id: UUID, property_id: UUID, name: str, arguments: Mapping[str, object]
+        ) -> dict[str, object]:
+            raise AiManagerToolForbiddenError("The AI Manager may not read this")
+
+    store = FakeStore()
+    _with_manager(store)
+    store.manager_rights = frozenset({"hr.employees.read"})
+    _manager_asks(store, "Who checked in today?")
+    client = FakeClient(
+        [
+            _response("tool_use", [_call("staff_reports", {})]),
+            _response("end_turn", [_text("No.")]),
+        ]
+    )
+    _run(store, client, RefusingTools())
+    assert store.saved[0]["body"] == answer.OWNER_ONLY["km"]
+
+
+def test_a_manager_without_the_right_gets_a_notice_and_other_accounts_get_nothing() -> None:
+    store = FakeStore()
+    _with_manager(store, language=None)
+    store.manager_right = False
+    _manager_asks(store, "Free rooms?")
+    assert _run(store, FakeClient([])).notices == 1
+    assert store.saved[0]["body"] == answer.NOTICES["manager"][0]
+    assert store.saved[0]["chat_role"] == "MANAGER"
+
+    store = FakeStore()
+    _with_manager(store)
+    _manager_asks(store, "Free rooms?", account=9999)  # the Manager's account changed since
+    store.values["manager_actor_id"] = None
+    _manager_asks(store, "Free rooms?")
+    assert _run(store, FakeClient([])).answered == 0 and store.saved == []
+
+
+def test_the_managers_follow_up_sees_only_the_managers_chat() -> None:
+    store = FakeStore()
+    _with_manager(store, language="en")
+    store.history = [
+        {"id": "a2", "kind": "ANSWER", "reply_to": "q2", "body": "$900.00 came in."},
+        {
+            "id": "q2",
+            "kind": "QUESTION",
+            "occurred_at": "2026-11-22T00:40:00+00:00",
+            "body": "Money this month?",
+            "chat_role": "OWNER",
+        },
+        {"id": "a1", "kind": "ANSWER", "reply_to": "q1", "body": "U101 and U102."},
+        {
+            "id": "q1",
+            "kind": "QUESTION",
+            "occurred_at": "2026-11-22T00:30:00+00:00",
+            "body": "Free rooms?",
+            "chat_role": "MANAGER",
+        },
+    ]
+    _manager_asks(store, "And tomorrow?")
+    client = FakeClient([_response("end_turn", [_text("U101.")])])
+    _run(store, client)
+    words = [message["content"] for message in client.requests[0]["messages"][:-1]]
+    assert words == ["Free rooms?", "U101 and U102."]
+
+
+def test_each_message_goes_to_its_own_chat_and_the_hello_carries_the_language_buttons() -> None:
+    store = FakeStore()
+    _with_manager(store)
+    store.waiting = [
+        {"id": "m1", "kind": "ANSWER", "body": "Owner answer", "chat_role": "OWNER"},
+        {
+            "id": "m2",
+            "kind": "HELLO",
+            "body": "Hello",
+            "chat_role": "MANAGER",
+            "telegram_user_id": MANAGER,
+        },
+        {
+            "id": "m3",
+            "kind": "HELLO",
+            "body": "Old hello",
+            "chat_role": "MANAGER",
+            "telegram_user_id": 1234,
+        },
+        {"id": "m4", "kind": "ANSWER", "body": "Manager answer", "chat_role": "MANAGER"},
+    ]
+    sent: list[tuple[int, str, tuple[object, ...]]] = []
+
+    def send(chat: int, text: str, /, *buttons: object) -> tuple[int, bytes]:
+        sent.append((chat, text, buttons))
+        return 200, json.dumps({"ok": True, "result": {"message_id": len(sent)}}).encode()
+
+    result = answer.deliver(store=store, send=send, now=NOW, log=lambda _: None)
+    assert result.sent == 3
+    assert sent == [
+        (OWNER, "Owner answer", ()),
+        (MANAGER, "Hello", (LANGUAGE_BUTTONS,)),
+        (MANAGER, "Manager answer", ()),
+    ]
+    assert [delivery[0] for delivery in store.deliveries] == ["m1", "m2", "m4"]
+    # No Manager now: the Manager's messages wait; the Owner's still go.
+    store.values["manager_telegram_user_id"] = None
+    store.waiting, store.deliveries, sent[:] = [store.waiting[3], store.waiting[0]], [], []
+    answer.deliver(store=store, send=send, now=NOW, log=lambda _: None)
+    assert [chat for chat, _, _ in sent] == [OWNER]

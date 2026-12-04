@@ -57,7 +57,8 @@ class InMemoryMoney:
             raise LedgerMoneyNotFound
         if self.refuse is not None:
             raise self.refuse
-        assert set(values) == set(ACTIONS[action].fields)
+        # The bill of a form (DL-281) is joined by the flow, not passed to the function.
+        assert set(values) - {"bill"} == set(ACTIONS[action].fields)
         self.writes.append((action, actor_id, values, target_id))
         if action == "submit_request":
             self.requests.append({"id": str(uuid4()), "requested_by": actor_id})
@@ -188,6 +189,61 @@ def test_bodies_are_strict_and_database_refusals_keep_their_meaning() -> None:
         if code != 404:
             assert answer.json()["error"]["message"] == str(error)
             assert answer.json()["error"]["code"].startswith("LEDGER_MONEY_")
+    flow.refuse = None
+
+
+def test_a_form_with_money_spent_carries_its_bill() -> None:
+    """Accountant AI (DL-281): an Expense report, a bill brought back and an expense recorded
+    straight carry their bill (photos, or No bill with the reason); a request before spending
+    has none yet."""
+    flow = InMemoryMoney()
+    base = f"/api/v1/properties/{flow.property_id}"
+    person = client(flow, "expenses.request", "expenses.record")
+    photo = str(uuid4())
+    report = {**REQUEST, "kind": "URGENT_REPORT", "paid_how": "OWN_MONEY"}
+    brought = {"spent_cents": 4_800, "spent_on": "2027-01-05"}
+    expense = {
+        "expense_date": "2027-01-05",
+        "account_code": "6050",
+        "description": "Paint",
+        "amount_cents": 900,
+        "paid_from_code": "1010",
+    }
+    target = uuid4()
+    for path, body in (
+        ("/expense-requests", report),
+        (f"/expense-requests/{target}/bill", brought),
+        ("/ledger/expenses", expense),
+    ):
+        assert person.post(base + path, json=body, headers=HEADERS).status_code == 422, path
+        for bill in (
+            {"photo_ids": [photo] * 6},
+            {"photo_ids": ["not-a-uuid"]},
+            {"photo_ids": [photo], "extra": 1},
+            {"no_bill_reason": "x" * 501},
+        ):
+            sent = person.post(base + path, json=body | {"bill": bill}, headers=HEADERS)
+            assert sent.status_code == 422, (path, bill)
+        sent = person.post(
+            base + path, json=body | {"bill": {"photo_ids": [photo]}}, headers=HEADERS
+        )
+        assert sent.status_code == 201, path
+        assert flow.writes[-1][2]["bill"]["photo_ids"] == [UUID(photo)]
+    # A request before spending has no bill yet.
+    with_bill = {**REQUEST, "bill": {"no_bill_reason": "Not yet"}}
+    assert (
+        person.post(base + "/expense-requests", json=with_bill, headers=HEADERS).status_code == 422
+    )
+    assert flow.writes[0][2]["bill"]["no_bill_reason"] is None
+    # The database's bill refusals keep their code for the form.
+    for code in ("BILL_NEEDED", "BILL_PHOTO_NOT_FOUND", "BILL_REPEATED"):
+        flow.refuse = LedgerMoneyInvalid("Refused bill", code)
+        answer = person.post(
+            base + "/ledger/expenses",
+            json=expense | {"bill": {"photo_ids": [photo]}},
+            headers=HEADERS,
+        )
+        assert answer.status_code == 422 and answer.json()["error"]["code"] == code
     flow.refuse = None
 
 

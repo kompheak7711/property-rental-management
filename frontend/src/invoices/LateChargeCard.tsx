@@ -513,22 +513,28 @@ export function LateChargeSection({
             {ivt(language, "lt_pay")}
           </a>
         )}
+        {/* UI v81 (owner 07/11): the role is a hint beside the button, never inside it.
+            Owner 23/11/2026 (phone button fixes): the hint and its button wrap together. */}
         {card.chargeId !== null && card.now > card.paid && !byDeposit && (
-          <button
-            aria-disabled={!mayFix}
-            className={mayFix ? "ui-btn" : "ui-btn ui-locked"}
-            onClick={() => {
-              if (mayFix) setFixing(true);
-              else setLockedNote(true);
-            }}
-            type="button"
-          >
-            {!mayFix && <Icon name="lock" small />}
-            {ivt(language, "lt_fix")}
-          </button>
+          <span className="ui-withnote">
+            <button
+              aria-disabled={!mayFix}
+              className={mayFix ? "ui-btn" : "ui-btn ui-locked"}
+              onClick={() => {
+                if (mayFix) setFixing(true);
+                else setLockedNote(true);
+              }}
+              type="button"
+            >
+              {!mayFix && <Icon name="lock" small />}
+              {ivt(language, "lt_fix")}
+            </button>
+            <span className="ui-small ui-muted ui-role-hint">
+              {ivt(language, "mgr_badge")}
+            </span>
+          </span>
         )}
-        {/* UI v81 (owner 07/11): the role is a hint beside the button, never inside it. */}
-        {card.now > card.paid && !byDeposit && (
+        {card.chargeId === null && card.now > card.paid && !byDeposit && (
           <span className="ui-small ui-muted ui-role-hint">
             {ivt(language, "mgr_badge")}
           </span>

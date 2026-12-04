@@ -42,7 +42,7 @@ class PaymentConfirmationUnavailableError(RuntimeError):
     """Outcome may be unknown; retain the exact intent/key and never create a new one."""
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise PaymentConfirmationInvalidError("A non-nil UUID is required")
 
@@ -84,14 +84,14 @@ class ConfirmUsdPaymentCommand:
 
     def __post_init__(self) -> None:
         for identity in (self.idempotency_key, self.payer_customer_id, self.payment_method_id):
-            _uuid(identity)
+            _require_nonzero_uuid(identity)
         for optional in (
             self.lease_id,
             self.identified_invoice_id,
             self.identified_late_payment_charge_id,
         ):
             if optional is not None:
-                _uuid(optional)
+                _require_nonzero_uuid(optional)
         if (
             type(self.received_amount_minor) is not int
             or not 1 <= self.received_amount_minor <= 9_000_000_000_000_000
@@ -155,12 +155,12 @@ class PaymentConfirmationService:
     def confirm_usd(
         self, property_id: UUID, command: ConfirmUsdPaymentCommand, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement("payments.record", str(property_id))):
             raise PaymentConfirmationAuthorizationError("Payment confirmation is not authorized")
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise PaymentConfirmationAuthorizationError(
                 "Payment actor identity is invalid"

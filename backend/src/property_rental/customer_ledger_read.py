@@ -54,7 +54,7 @@ def _mapping(value: object, keys: set[str] | None = None) -> dict[str, object]:
     return cast(dict[str, object], value)
 
 
-def _uuid(value: object) -> UUID:
+def _response_uuid(value: object) -> UUID:
     if not isinstance(value, str):
         raise LedgerInvalidError("Invalid ledger response identity")
     result = identity(UUID(value))
@@ -155,7 +155,7 @@ _COMPOSITION = {
 
 
 def _scope(row: dict[str, object], prop: UUID, customer: UUID) -> None:
-    if _uuid(row["property_id"]) != prop or _uuid(row["customer_id"]) != customer:
+    if _response_uuid(row["property_id"]) != prop or _response_uuid(row["customer_id"]) != customer:
         raise LedgerInvalidError("Ledger response scope mismatch")
 
 
@@ -174,7 +174,7 @@ def _row(
     _scope(row, prop, customer)
     for key in _LINKS | {"invoice_line_id", "balance_source_id"}:
         if row.get(key) is not None:
-            _uuid(row[key])
+            _response_uuid(row[key])
     for key in ("source_reference", "category", "description"):
         if row.get(key) is not None:
             _text(row[key])
@@ -187,7 +187,7 @@ def _row(
     else:
         kind = _text(row["event_kind"], 80)
         instant = datetime.fromisoformat(_text(row["occurred_at"], 64))
-        event = LedgerEventKey(instant, kind, _uuid(row["event_id"]))
+        event = LedgerEventKey(instant, kind, _response_uuid(row["event_id"]))
         if type(row["event_order"]) is not int or row["event_order"] != EVENT_ORDER[kind]:
             raise LedgerInvalidError("Invalid ledger event order")
         day = _text(row["business_date"], 10)
@@ -231,10 +231,10 @@ def _row(
 
 def _actor_scope(actor: AuthenticatedActor) -> tuple[UUID, list[UUID]]:
     try:
-        actor_id = _uuid(actor.actor_id)
+        actor_id = _response_uuid(actor.actor_id)
         properties = sorted(
             {
-                _uuid(p)
+                _response_uuid(p)
                 for g in actor.capability_grants
                 if g.capability == LEDGER_CAPABILITY
                 for p in g.property_ids
@@ -440,7 +440,7 @@ class CustomerLedgerReadService:
             )
         try:
             _mapping(result, {"property_id", "items", "more"})
-            prop = _uuid(result["property_id"])
+            prop = _response_uuid(result["property_id"])
             if prop not in properties:
                 raise LedgerInvalidError("Ledger Customer scope mismatch")
             if expected_property is not None and prop != expected_property:
@@ -453,7 +453,7 @@ class CustomerLedgerReadService:
             previous = after
             for row in rows:
                 item = _mapping(row, {"id", "legal_name"})
-                key = _uuid(item["id"])
+                key = _response_uuid(item["id"])
                 if previous is not None and key <= previous:
                     raise LedgerInvalidError("Ledger Customer page is not ordered")
                 _text(item["legal_name"])

@@ -20,7 +20,7 @@ from property_rental.ledger_money_api import PostgresLedgerMoneyFlow
 from refund_test_support import create_usd_refund
 from test_credit_migration import actor
 from test_credit_migration import source as payment_source
-from test_gl_auto_posting_migration import SET_ACCOUNT, open_2026, post, problem
+from test_gl_auto_posting_migration import SET_ACCOUNT, open_books, post, problem
 from test_gl_money_records_migration import Books, Borrowed
 from test_gl_riel_bank_migration import riel_lines
 from test_refund_service_migration import create, refund_id
@@ -51,7 +51,7 @@ def test_a_refund_from_the_riel_bank_waits_for_its_riel_then_posts_with_it(
     key = f"refund:{refund}"
     with psycopg.connect(migrated_database_url) as connection:
         books = Books(connection, prop, start=False)
-        open_2026(connection, prop, human)
+        open_books(connection, prop, human)
         method = connection.execute(
             "SELECT refund_method_id FROM app.refund_draft_details WHERE refund_id = %s",
             (refund,),

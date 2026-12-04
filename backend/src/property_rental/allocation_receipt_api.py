@@ -40,7 +40,7 @@ from property_rental.payment_allocation import (
     ReverseAllocationCommand,
     ReversePaymentCommand,
     _reason,
-    _uuid,
+    _require_nonzero_uuid,
 )
 from property_rental.payment_api import (
     Identity,
@@ -209,10 +209,10 @@ class PostgresAllocationReceiptFlow:
         *,
         actor: AuthenticatedActor,
     ) -> UUID:
-        _uuid(identity)
+        _require_nonzero_uuid(identity)
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
             properties = sorted(
                 {
                     UUID(value)
@@ -222,7 +222,7 @@ class PostgresAllocationReceiptFlow:
                 }
             )
             for prop in properties:
-                _uuid(prop)
+                _require_nonzero_uuid(prop)
         except (ValueError, TypeError, AttributeError) as exc:
             raise AllocationAuthorizationError("Financial action is not authorized") from exc
         if not properties:

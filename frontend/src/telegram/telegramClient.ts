@@ -211,6 +211,28 @@ export interface ContactMessage {
   message: string;
   received_at: string;
   answer: ContactAnswer | null;
+  /** Tenant helper step 6 (DL-274): the "From Tenant helper" mark of a message the AI passed on. */
+  helper: ContactHelperMark | null;
+  /** Front desk AI step 6 (DL-280): the "From Front desk AI" mark of a message the AI passed on. */
+  front_desk: ContactDeskMark | null;
+}
+
+export interface ContactHelperMark {
+  reason: string;
+  summary: string;
+}
+
+export interface ContactDeskMark {
+  reason: string;
+  summary: string;
+  /** The person's words in English and in Khmer, written by the AI (either can be missing). */
+  message_en: string | null;
+  message_km: string | null;
+  /** The AI's draft reply in the person's language; null when none or discarded. */
+  draft: string | null;
+  draft_discarded: boolean;
+  /** Not answered within 2 working hours. */
+  late: boolean;
 }
 
 export interface ContactPage {
@@ -318,6 +340,19 @@ export interface VisitRequest extends VisitInquiry {
   removed: boolean;
   /** Later inquiries of the same person or phone, which keep this request's place. */
   joined: VisitInquiry[];
+  /** Front desk AI step 6 (DL-280): what the AI filled in, or null. */
+  front_desk: VisitDeskMark | null;
+}
+
+export interface VisitDeskMark {
+  /** VISIT or SHORT_STAY. */
+  kind: string;
+  check_in_on: string | null;
+  check_out_on: string | null;
+  guest_count: number | null;
+  price_shown_usd_cents: number | null;
+  call_note_en: string | null;
+  call_note_km: string | null;
 }
 
 export interface VisitWorker {
@@ -764,6 +799,8 @@ function contactMessageOf(value: unknown): ContactMessage {
   const row = record(value);
   const answer =
     row.answer === null || row.answer === undefined ? null : record(row.answer);
+  const helper =
+    row.helper === null || row.helper === undefined ? null : record(row.helper);
   return {
     id: text(row.id),
     bot: text(row.bot),
@@ -781,6 +818,25 @@ function contactMessageOf(value: unknown): ContactMessage {
             at: text(answer.at),
             by: maybeText(answer.by),
           },
+    helper:
+      helper === null
+        ? null
+        : { reason: text(helper.reason), summary: text(helper.summary) },
+    front_desk: deskMarkOf(row.front_desk),
+  };
+}
+
+function deskMarkOf(value: unknown): ContactDeskMark | null {
+  if (value === null || value === undefined) return null;
+  const mark = record(value);
+  return {
+    reason: text(mark.reason),
+    summary: text(mark.summary),
+    message_en: maybeText(mark.message_en),
+    message_km: maybeText(mark.message_km),
+    draft: maybeText(mark.draft),
+    draft_discarded: mark.draft_discarded === true,
+    late: mark.late === true,
   };
 }
 
@@ -897,6 +953,23 @@ function visitRequestOf(value: unknown): VisitRequest {
     blocked: row.blocked === true,
     removed: row.removed === true,
     joined: list(row.joined).map(inquiryOf),
+    front_desk: visitDeskMarkOf(row.front_desk),
+  };
+}
+
+function visitDeskMarkOf(value: unknown): VisitDeskMark | null {
+  if (value === null || value === undefined) return null;
+  const mark = record(value);
+  const count = (item: unknown) =>
+    typeof item === "number" && Number.isInteger(item) ? item : null;
+  return {
+    kind: text(mark.kind),
+    check_in_on: maybeText(mark.check_in_on),
+    check_out_on: maybeText(mark.check_out_on),
+    guest_count: count(mark.guest_count),
+    price_shown_usd_cents: count(mark.price_shown_usd_cents),
+    call_note_en: maybeText(mark.call_note_en),
+    call_note_km: maybeText(mark.call_note_km),
   };
 }
 

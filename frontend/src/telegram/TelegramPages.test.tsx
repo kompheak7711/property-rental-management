@@ -181,6 +181,8 @@ const CONTACT: ContactPage = {
       message: "The light in my bathroom is weak.",
       received_at: "2026-11-05T01:00:00Z",
       answer: null,
+      helper: null,
+      front_desk: null,
     },
   ],
   answered: [
@@ -198,6 +200,8 @@ const CONTACT: ContactPage = {
         at: "2026-11-04T02:00:00Z",
         by: "Mony",
       },
+      helper: null,
+      front_desk: null,
     },
   ],
 };
@@ -268,6 +272,7 @@ const WORK = {
   reservation_id: null,
   blocked: false,
   removed: false,
+  front_desk: null,
 };
 
 const PAGE_FACTS = {
@@ -1297,6 +1302,178 @@ describe("Office › Telegram", () => {
     expect(
       screen.queryByRole("button", { name: "Add the 15 starter questions" }),
     ).toBeNull();
+  });
+
+  it("TEST-FE-2421 Contact office marks a message the Tenant helper passed on, with its reason and the AI summary", async () => {
+    const first = CONTACT.waiting[0];
+    if (first === undefined) throw new Error("fixture missing");
+    const marked: ContactPage = {
+      waiting: [
+        {
+          ...first,
+          id: "c-2",
+          message: "Can I pay next week?",
+          helper: {
+            reason: "MONEY_DISPUTE",
+            summary: "Asks to pay INV-2611-0205 next week.",
+          },
+        },
+      ],
+      answered: [],
+    };
+    render(
+      <ContactOfficePage
+        active
+        api={fakeApi({ contact: vi.fn(() => Promise.resolve(marked)) })}
+        capabilities={new Set(["telegram.contact"])}
+        language="en"
+        propertyId="prop-1"
+      />,
+    );
+    expect(await screen.findByText("Can I pay next week?")).toBeTruthy();
+    expect(screen.getByText("From Tenant helper")).toBeTruthy();
+    expect(screen.getByText("Money dispute")).toBeTruthy();
+    expect(
+      screen.getByText("AI summary: Asks to pay INV-2611-0205 next week."),
+    ).toBeTruthy();
+  });
+
+  it("TEST-FE-2449 Contact office marks a message the Front desk AI passed on; Use draft fills the reply and Discard draft asks why", async () => {
+    const first = CONTACT.waiting[0];
+    if (first === undefined) throw new Error("fixture missing");
+    const mark = {
+      reason: "DISCOUNT",
+      summary: "Wants a lower price.",
+      message_en: "Can it be cheaper?",
+      message_km: "អាចថោកជាងនេះបានទេ?",
+      draft: "谢谢。我们的前台会尽快回复您。",
+      draft_discarded: false,
+      late: true,
+    };
+    const marked: ContactPage = {
+      waiting: [
+        {
+          ...first,
+          id: "c-3",
+          bot: "CUSTOMER",
+          unit_number: null,
+          message: "能便宜一点吗",
+          front_desk: mark,
+        },
+      ],
+      answered: [],
+    };
+    const discardDraft = vi.fn(() => Promise.resolve());
+    const contact = vi
+      .fn()
+      .mockResolvedValueOnce(marked)
+      .mockResolvedValue({
+        ...marked,
+        waiting: marked.waiting.map((item) => ({
+          ...item,
+          front_desk: { ...mark, draft: null, draft_discarded: true },
+        })),
+      });
+    const api = fakeApi({ contact });
+    render(
+      <ContactOfficePage
+        active
+        api={api}
+        capabilities={new Set(["telegram.contact"])}
+        deskApi={{
+          read: vi.fn(),
+          save: vi.fn(),
+          officeDays: vi.fn(),
+          saveOfficeDays: vi.fn(),
+          photos: vi.fn(),
+          addPhoto: vi.fn(),
+          removePhoto: vi.fn(),
+          history: vi.fn(),
+          discardDraft,
+        }}
+        language="en"
+        propertyId="prop-1"
+      />,
+    );
+    expect(await screen.findByText("能便宜一点吗")).toBeTruthy();
+    expect(screen.getByText("From Front desk AI")).toBeTruthy();
+    expect(screen.getByText("Asked for a lower price")).toBeTruthy();
+    expect(screen.getByText("Late")).toBeTruthy();
+    expect(screen.getByText("In English: Can it be cheaper?")).toBeTruthy();
+    expect(screen.getByText("In Khmer: អាចថោកជាងនេះបានទេ?")).toBeTruthy();
+    expect(screen.getByText("AI summary: Wants a lower price.")).toBeTruthy();
+    // Use draft puts the AI's words in the reply, for the front desk to edit and send.
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use draft" }));
+    expect(
+      within(dialog).getByLabelText<HTMLTextAreaElement>(/Your reply/).value,
+    ).toBe("谢谢。我们的前台会尽快回复您。");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    // Discard draft needs a reason.
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Discard draft" }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Discard draft" }),
+    );
+    expect(
+      within(dialog).getByText("Write why you make this change."),
+    ).toBeTruthy();
+    expect(discardDraft).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(dialog).getByLabelText(/Why is the draft not used/),
+      { target: { value: "Wrong tone" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Discard draft" }),
+    );
+    expect(await screen.findByText("Draft discarded.")).toBeTruthy();
+    expect(discardDraft).toHaveBeenCalledWith("prop-1", "c-3", "Wrong tone");
+    expect(await screen.findByText("AI draft discarded")).toBeTruthy();
+  });
+
+  it("TEST-FE-2450 Visit requests marks a request the Front desk AI filled, with the short-stay dates, guests, price shown and call note", async () => {
+    const filled: VisitRequest = {
+      ...FIRST,
+      front_desk: {
+        kind: "SHORT_STAY",
+        check_in_on: "2026-12-04",
+        check_out_on: "2026-12-07",
+        guest_count: 2,
+        price_shown_usd_cents: 9000,
+        call_note_en: "Short stay, 2 guests.",
+        call_note_km: "ស្នាក់នៅខ្លី ភ្ញៀវ 2 នាក់។",
+      },
+    };
+    const api = fakeApi({
+      visitRequests: vi.fn(() =>
+        Promise.resolve({ ...VISITS, requests: [filled] }),
+      ),
+      visitRequest: vi.fn(() => Promise.resolve({ ...filled, history: [] })),
+    });
+    render(
+      <VisitRequestsPageView
+        active
+        api={api}
+        capabilities={new Set(["visit_requests.read"])}
+        language="en"
+        propertyId="prop-1"
+      />,
+    );
+    expect(await screen.findByText("Filled by Front desk AI")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open VR260001" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Short stay")).toBeTruthy();
+    expect(
+      within(dialog).getByText("04/12/2026 to 07/12/2026, 2 guests"),
+    ).toBeTruthy();
+    expect(within(dialog).getByText("Price shown: $90.00")).toBeTruthy();
+    expect(
+      within(dialog).getByText("Call note: Short stay, 2 guests."),
+    ).toBeTruthy();
   });
 
   it("TEST-FE-1508 the Owner approves the version waiting and saves at once; Staff with only telegram.contact read the FAQ and change nothing", async () => {

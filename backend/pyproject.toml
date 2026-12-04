@@ -20,6 +20,9 @@ dependencies = [
   "reportlab>=4.2,<5",
   "weasyprint>=66,<71",
   "anthropic>=0.125,<1",
+  "pypdfium2>=4.30,<6",
+  "pillow>=12,<14",
+  "zxing-cpp>=2.3,<4",
 ]
 
 [project.scripts]
@@ -30,6 +33,8 @@ property-rental-ops-check = "property_rental.operations_check:main"
 property-rental-log-retention = "property_rental.log_retention:main"
 property-rental-telegram-pull = "property_rental.telegram_pull_job:main"
 property-rental-telegram-send = "property_rental.telegram_send_job:main"
+property-rental-server-jobs = "property_rental.server_jobs:main"
+property-rental-cloud-backup-pull = "property_rental.backup_cloud_pull:main"
 
 [project.optional-dependencies]
 dev = [

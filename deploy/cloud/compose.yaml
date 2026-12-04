@@ -1,0 +1,239 @@
+# The live CHETANA app on the cloud server (DigitalOcean Singapore, Ubuntu 24.04; DL-275).
+# deploy/cloud/server-setup.sh and update.sh run this file; nobody types it.
+#
+# Updates (DL-287): the app's own images carry the version in their tag (PRM_IMAGE_TAG in
+# /etc/prm/cloud.env, the first 12 letters of the commit; "cloud" before the first update), so
+# update.sh builds a new version next to the running one and can start the old one again.
+#
+# Nothing is published to the internet. Visitors reach the screens only through Cloudflare
+# Tunnel: the cloudflared container calls out to Cloudflare and keeps that line open, and
+# Cloudflare gives the HTTPS certificate for the address in /etc/prm/cloud.env (PRM_DOMAIN).
+# The database is published on 127.0.0.1 only, for maintenance from the server itself. The timed
+# jobs (backups, the copies to cloud storage, the restore test, health checks and alerts, billing;
+# DL-285) run in the "jobs" container on the internal network. Every password and key is a file
+# in /etc/prm, made on the server by container/make-secrets.py or jobs-setup.sh; none is in this
+# folder, in Git or in a chat.
+name: chetana
+
+x-app: &app
+  image: chetana-api:${PRM_IMAGE_TAG:-cloud}
+  build:
+    context: ../..
+    dockerfile: deploy/cloud/api.Dockerfile
+    target: runtime
+    args:
+      APP_BUILD_VERSION: ${PRM_BUILD_VERSION:-cloud}
+
+services:
+  postgres:
+    image: chetana-postgres:cloud
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/db.Dockerfile
+    environment:
+      POSTGRES_DB: prm
+      POSTGRES_USER: prm_admin
+      POSTGRES_PASSWORD_FILE: /run/prm-db-passwords/postgres_admin_password
+      POSTGRES_MIGRATION_PASSWORD_FILE: /run/prm-db-passwords/postgres_migration_password
+      POSTGRES_RUNTIME_PASSWORD_FILE: /run/prm-db-passwords/postgres_runtime_password
+      POSTGRES_FINANCIAL_PASSWORD_FILE: /run/prm-db-passwords/postgres_financial_password
+      POSTGRES_BACKUP_PASSWORD_FILE: /run/prm-db-passwords/postgres_backup_password
+      POSTGRES_RESTORE_PASSWORD_FILE: /run/prm-db-passwords/postgres_restore_password
+      POSTGRES_HUMAN_ADMIN_PASSWORD_FILE: /run/prm-db-passwords/postgres_human_admin_password
+      POSTGRES_BOOTSTRAP_PASSWORD_FILE: /run/prm-db-passwords/postgres_bootstrap_password
+    ports:
+      # The server's own jobs only; the firewall and this address keep it off the internet.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - /etc/prm/db-passwords:/run/prm-db-passwords:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prm_admin -d prm"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal, dbhost]
+    restart: unless-stopped
+
+  # One-shot on every start and every update: applies any new reviewed migration (never resets).
+  migrate:
+    <<: *app
+    user: "10001:10001"
+    command: ["/bin/sh", "/opt/prm/migrate.sh"]
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    restart: "no"
+
+  api:
+    <<: *app
+    # Starts as root only to open the root-only key file, then runs the API as user 10001
+    # (scripts/local/with-protected-key.py, the same helper as the Mac test app).
+    user: "0:0"
+    command: ["/bin/sh", "/opt/prm/start-api.sh"]
+    environment:
+      PRM_DOMAIN: ${PRM_DOMAIN:?set PRM_DOMAIN in /etc/prm/cloud.env}
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+      - /etc/prm/key:/run/prm-key:ro
+      - /var/lib/prm/hr-files:/var/lib/prm/hr-files
+      - /var/lib/prm/inspection-files:/var/lib/prm/inspection-files
+      - /var/lib/prm/status:/var/lib/prm/status:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 10
+    # "egress": the API calls ABA PayWay for the riel rate.
+    networks: [internal, egress]
+    restart: unless-stopped
+
+  web:
+    image: chetana-web:${PRM_IMAGE_TAG:-cloud}
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    # No published port: only cloudflared reaches it.
+    networks: [internal]
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.8.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    # TUNNEL_TOKEN=... (root-only file, made by server-setup.sh from the token you paste).
+    env_file: /etc/prm/cloudflared.env
+    depends_on:
+      web:
+        condition: service_started
+    # "sshhost" (DL-287): the tunnel's ssh address reaches the server's own SSH at 172.31.255.1,
+    # behind Cloudflare Access. The firewall lets only this small network reach SSH.
+    networks: [internal, egress, sshhost]
+    restart: unless-stopped
+
+  # The timed jobs (DL-285, property_rental.server_jobs): the hourly backup, the daily and
+  # weekly copies to DigitalOcean Spaces, the monthly restore test into restore-test-db, the
+  # health check every 5 minutes with Telegram alerts to the Owner only, and the billing worker
+  # every minute. It reads the backup login, the backup key, the Spaces key and the alert bot
+  # from /etc/prm/jobs-secrets (user 10001 only); the API never sees them. Once
+  # telegram-setup.sh has moved the bots here (DL-286), it also runs the Telegram bot jobs every
+  # 10 seconds with the AI staff, from the bot tokens, relay keys and Claude key saved there.
+  jobs:
+    image: chetana-jobs:${PRM_IMAGE_TAG:-cloud}
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/api.Dockerfile
+      target: jobs
+      args:
+        APP_BUILD_VERSION: ${PRM_BUILD_VERSION:-cloud}
+    user: "10001:10001"
+    command:
+      - property-rental-server-jobs
+      - --config=/opt/prm/operations.json
+      - --pg-bin=/usr/lib/postgresql/17/bin
+      - --app-secrets=/run/prm-secrets
+      - --restore-target-file=/run/secrets/prm_production_restore_test_database_url
+      - --jobs-secrets=/run/secrets
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+      - /etc/prm/jobs-secrets:/run/secrets:ro
+      - /var/lib/prm/backups:/var/lib/prm/backups
+      - /var/lib/prm/status:/var/lib/prm/status
+      # The Telegram bots (DL-286): the photos and voice notes from the relay, the Staff bot's
+      # card scan photos (HR files), and the Joint Inspection signatures it sends a copy of.
+      - /var/lib/prm/media:/var/lib/prm/media
+      - /var/lib/prm/hr-files:/var/lib/prm/hr-files
+      - /var/lib/prm/inspection-files:/var/lib/prm/inspection-files:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # A running backup or copy is asked to stop and given time to clean up.
+    stop_grace_period: 60s
+    # "egress": DigitalOcean Spaces (the copies), Telegram (the Owner's alerts and the bots),
+    # the relay and the Claude API (the AI staff).
+    networks: [internal, egress]
+    restart: unless-stopped
+
+  # The throwaway database server of the monthly restore test (DEPLOY-045, DL-285): the same
+  # PostgreSQL and roles as the live one, with its own passwords, on the internal network only.
+  # The restore test makes its database prm_restore_test here, empty, and removes it afterwards;
+  # it never touches the live database.
+  restore-test-db:
+    image: chetana-postgres:cloud
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=20"]
+    environment:
+      POSTGRES_DB: prm
+      POSTGRES_USER: prm_admin
+      POSTGRES_PASSWORD_FILE: /run/prm-db-passwords/postgres_admin_password
+      POSTGRES_MIGRATION_PASSWORD_FILE: /run/prm-db-passwords/postgres_migration_password
+      POSTGRES_RUNTIME_PASSWORD_FILE: /run/prm-db-passwords/postgres_runtime_password
+      POSTGRES_FINANCIAL_PASSWORD_FILE: /run/prm-db-passwords/postgres_financial_password
+      POSTGRES_BACKUP_PASSWORD_FILE: /run/prm-db-passwords/postgres_backup_password
+      POSTGRES_RESTORE_PASSWORD_FILE: /run/prm-db-passwords/postgres_restore_password
+      POSTGRES_HUMAN_ADMIN_PASSWORD_FILE: /run/prm-db-passwords/postgres_human_admin_password
+      POSTGRES_BOOTSTRAP_PASSWORD_FILE: /run/prm-db-passwords/postgres_bootstrap_password
+    volumes:
+      - restore_test_data:/var/lib/postgresql/data
+      - /etc/prm/restore-test-db-passwords:/run/prm-db-passwords:ro
+    depends_on:
+      postgres:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prm_admin -d prm"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    restart: unless-stopped
+
+  # Tools the set-up scripts run with "docker compose run --rm"; they never start by themselves.
+  owner-setup:
+    <<: *app
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/prm/bootstrap-owner.sh"]
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+      - /etc/prm/key:/run/prm-key:ro
+    networks: [internal]
+    profiles: [tools]
+
+  # owner-setup.sh, after the first Owner account: the one Property and its billing helper.
+  property-setup:
+    <<: *app
+    user: "10001:10001"
+    entrypoint: ["/bin/sh", "/opt/prm/setup-property.sh"]
+    volumes:
+      - /etc/prm/app-secrets:/run/prm-secrets:ro
+    networks: [internal]
+    profiles: [tools]
+
+networks:
+  # No internet: the database, the screens and the API talk here.
+  internal:
+    internal: true
+  # Internet out (Cloudflare for the tunnel, ABA PayWay for the API, Spaces and Telegram for the
+  # timed jobs).
+  egress: {}
+  # Lets the database be published on 127.0.0.1 for the server's timed jobs.
+  dbhost: {}
+  # Only cloudflared (DL-287): SSH through Cloudflare reaches the server at the gateway address,
+  # and update-setup.sh lets only this network through the firewall to SSH.
+  sshhost:
+    ipam:
+      config:
+        - subnet: 172.31.255.0/28
+          gateway: 172.31.255.1
+
+volumes:
+  postgres_data:
+  # Only the restore test's throwaway copy, removed after each test.
+  restore_test_data:

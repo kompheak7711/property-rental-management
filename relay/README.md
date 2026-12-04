@@ -85,6 +85,17 @@ After it, `Start test app.command` also runs the pull and send jobs every 10 sec
 (`scripts/local/telegram-jobs.sh`, log `.local/telegram.log`). Send `ping` to a bot to check
 the connection. Running the setup again keeps what is there and redoes the rest.
 
+## On the cloud server (DL-286)
+
+The relay serves one office at a time: it seals messages for one office key and accepts one pull
+key. `deploy/cloud/telegram-setup.sh` on the cloud server makes the server's own keys and puts
+them in this relay through Cloudflare's API (a token with Workers Scripts, Edit, never saved),
+so the bots answer from the server. The relay's bot tokens, webhook words and the webhooks stay
+as the Mac setup made them. The Mac's bot loop then stops by itself: the relay refuses its key
+and `property-rental-telegram-pull` ends with exit code 3. Running `Set up Telegram
+test.command` on the Mac gives the relay the Mac's keys again. Messages waiting in the relay at
+the moment of a move were sealed for the other office and are removed after 7 days.
+
 ## The relay answers every message (DL-210, DL-219)
 
 Owner, 11/11/2026: "all telegram bot has to reply immediately even app open or close". The relay
@@ -141,3 +152,24 @@ only the sha256 of each unused code, with its Unit and expiry (`start_codes` in 
 body), so a scan while the app is closed links at once too. `start_codes_used` keeps which
 account used a code, so a second account is refused. When the app opens it links the person in
 the database and answers again only when the database disagrees with the relay.
+
+## When the server stops (DL-294)
+
+The relay keeps running when the office (the cloud server, or the Mac test app) stops, so it is
+the one that knows (`relay/src/away.ts`):
+
+- **True words.** While the office collected nothing (on any lane) for 2 minutes, the relay says
+  the system is down for a short time and the message is saved (`helper_closed`, `ai_closed`,
+  `received_down`, `check_down`, `form_down`, and the AI Manager bot's own words). Otherwise the
+  normal words. No message says "the office is closed".
+- **We are back.** Each person who heard those words is kept in `waiting` (one row a person and
+  bot, with the language). At the office's next collection each gets the bot's `back` message
+  once, at most 20 a collection (the free plan's 50 outside calls); rows older than 7 days go.
+- **The Owner's alert.** The timer runs every 5 minutes (the clean-up still once an hour). After
+  10 minutes with no collection the Owner gets a message from the alert bot, again every 12
+  hours, and "FIXED" at the next collection, with how long the server was away. The secret
+  `ALERT_BOT` (JSON: the alert bot's `token`, the Owner's `chat_id`, `office`, the SHA-256 of
+  `OFFICE_PUBLIC_KEY` without its line ends, and `since`, when it was given: no alert until the
+  server has collected once after that) is put by the cloud server's `telegram-setup.sh`.
+  The relay alerts only while `office` matches the key it seals for, so after a move back to the
+  Mac it sends no alert.

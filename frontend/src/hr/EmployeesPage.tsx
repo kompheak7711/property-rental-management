@@ -35,12 +35,14 @@ import {
   type HrApi,
   hrApi as defaultHrApi,
   type HrChoices,
+  type NewCardCode,
   type PayMethod,
   type ReportRole,
   type CaretakerShift,
   type ShiftCode,
   type StaffRequest,
 } from "./hrClient";
+import { PrintCardDialog } from "./StaffCardPrint";
 import { codeText, ht } from "./text";
 import { PageHeader } from "../shell/layouts";
 import { PageHead } from "../shell/pageHead";
@@ -423,22 +425,27 @@ function AddEmployeeDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (nameEn.trim() === "" || nameKm.trim() === "" || job === "") {
-      setError(ht(language, "required"));
-      return;
-    }
-    if (start === "") {
-      setError(ht(language, "day_bad"));
-      return;
-    }
-    if (
-      idNumber.trim() === "" ||
-      birth === "" ||
-      birthPlace.trim() === "" ||
-      address.trim() === "" ||
-      photo === null
-    ) {
-      setError(ht(language, "e_id_need"));
+    // Browser test 25/11/2026: an empty Add employee names every box still to fill in, not
+    // only "Required".
+    const missing = (
+      [
+        [nameEn.trim() === "", "e_name_en"],
+        [nameKm.trim() === "", "e_name_km"],
+        [job === "", "e_job"],
+        [start === "", "e_start"],
+        [idNumber.trim() === "", "e_id_number"],
+        [birth === "", "e_birth"],
+        [birthPlace.trim() === "", "e_birth_place"],
+        [address.trim() === "", "e_address"],
+        [photo === null, "e_id_photo"],
+      ] as const
+    )
+      .filter(([empty]) => empty)
+      .map(([, label]) => ht(language, label));
+    if (missing.length > 0 || photo === null) {
+      setError(
+        ht(language, "fill_in", missing.join(language === "km" ? " " : ", ")),
+      );
       return;
     }
     if (photo.size > ID_PHOTO_MAX_BYTES) {
@@ -1227,7 +1234,9 @@ function EmployeeView({
   const card = useRead<EmployeeCard>(true, readCard);
   const [opened, setOpened] = useState<Opened>(null);
   const [done, setDone] = useState<string | null>(null);
-  const [newCode, setNewCode] = useState<string | null>(null);
+  // DL-284: the new card code and its QR, kept only in this page's memory while it is open.
+  const [newCode, setNewCode] = useState<NewCardCode | null>(null);
+  const [printing, setPrinting] = useState(false);
   const may = (right: string) =>
     capabilities === null || capabilities.has(right);
   const canManage = choices?.can_manage ?? may("hr.employees.manage");
@@ -1317,8 +1326,27 @@ function EmployeeView({
       {newCode !== null && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
-          <p>{ht(language, "c_new_code", newCode)}</p>
+          <p>{ht(language, "c_new_code", newCode.code)}</p>
+          <button
+            className="ui-btn primary"
+            onClick={() => {
+              setPrinting(true);
+            }}
+            type="button"
+          >
+            {ht(language, "c_print")}
+          </button>
         </div>
+      )}
+      {newCode !== null && printing && (
+        <PrintCardDialog
+          card={newCode}
+          language={language}
+          onClose={() => {
+            setPrinting(false);
+          }}
+          person={person}
+        />
       )}
       <div className="ui-split">
         <div className="ui-stack">
@@ -1497,8 +1525,8 @@ function EmployeeView({
           onSave={(reason) =>
             api
               .newCard(propertyId, person.employee_id, reason ?? "")
-              .then((code) => {
-                setNewCode(code);
+              .then((made) => {
+                setNewCode(made);
                 return ht(language, "e_saved", ht(language, "c_title"));
               })
           }
@@ -1506,6 +1534,8 @@ function EmployeeView({
             setOpened(null);
             setDone(text);
             card.reload();
+            // DL-284: the print window opens at once, while the one-time code is on screen.
+            setPrinting(true);
           }}
           submitLabel={ht(language, "c_replace")}
           title={ht(language, "c_replace_t", name)}

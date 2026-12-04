@@ -44,7 +44,7 @@ class CreditUnavailableError(RuntimeError):
     """An outcome may be unknown: preserve and replay the original command."""
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise CreditInvalidError("A non-nil UUID is required")
 
@@ -62,7 +62,7 @@ class RecognizeCreditCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         if (
             type(self.amount_usd_cents) is not int
             or not 1 <= self.amount_usd_cents <= 9_000_000_000_000_000
@@ -78,7 +78,7 @@ class ReverseCreditCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _text(self.reason, 1000)
 
 
@@ -91,7 +91,7 @@ def _target_uuid(value: object) -> None:
     try:
         if not isinstance(value, str):
             raise ValueError("UUID text required")
-        _uuid(UUID(value))
+        _require_nonzero_uuid(UUID(value))
     except (ValueError, TypeError, AttributeError) as exc:
         raise CreditInvalidError("Credit target UUID is invalid") from exc
 
@@ -178,7 +178,7 @@ class ApplyCreditCommand:
     _intent_json: str
 
     def __init__(self, idempotency_key: UUID, intent: dict[str, object]) -> None:
-        _uuid(idempotency_key)
+        _require_nonzero_uuid(idempotency_key)
         object.__setattr__(self, "idempotency_key", idempotency_key)
         object.__setattr__(self, "_intent_json", _credit_intent_json(intent))
 
@@ -194,7 +194,7 @@ class ReverseCreditApplicationCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _text(self.reason, 1000)
 
 
@@ -219,7 +219,7 @@ class CreditPage:
         if (self.after_at is None) != (self.after_id is None):
             raise CreditInvalidError("Both Credit cursor fields are required")
         if self.after_at is not None and self.after_id is not None:
-            _uuid(self.after_id)
+            _require_nonzero_uuid(self.after_id)
             try:
                 if not isinstance(self.after_at, datetime) or self.after_at.utcoffset() is None:
                     raise ValueError("An aware timestamp is required")
@@ -276,12 +276,12 @@ class CustomerCreditService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise CreditAuthorizationError("Credit action is not authorized")
         try:
             identity = UUID(actor.actor_id)
-            _uuid(identity)
+            _require_nonzero_uuid(identity)
         except (ValueError, TypeError, AttributeError) as exc:
             raise CreditAuthorizationError("Credit actor identity is invalid") from exc
         return identity
@@ -354,7 +354,7 @@ class CustomerCreditService:
         self, property_id: UUID, credit_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.read")
-        _uuid(credit_id)
+        _require_nonzero_uuid(credit_id)
         return self._query(
             "SELECT app.credit_resource(%s,%s,%s)", (property_id, credit_id, actor_id)
         )
@@ -368,7 +368,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.read")
-        _uuid(customer_id)
+        _require_nonzero_uuid(customer_id)
         return self._query(
             "SELECT app.list_customer_credits(%s,%s,%s,%s,%s,%s)",
             (property_id, customer_id, actor_id, *(page or CreditPage()).parameters()),
@@ -383,7 +383,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.read")
-        _uuid(credit_id)
+        _require_nonzero_uuid(credit_id)
         return self._query(
             "SELECT app.customer_credit_ledger(%s,%s,%s,%s,%s,%s,%s)",
             (property_id, credit_id, actor_id, *(page or CreditLedgerPage()).parameters()),
@@ -398,7 +398,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.recognize")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         # Revalidate the immutable scalar envelope at transmission.
         request = RecognizeCreditCommand(
             command.idempotency_key,
@@ -429,7 +429,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.reverse")
-        _uuid(credit_id)
+        _require_nonzero_uuid(credit_id)
         request = ReverseCreditCommand(command.idempotency_key, command.reason)
         return self._query(
             "SELECT app.reverse_customer_credit(%s,%s,%s,%s,%s)",
@@ -447,8 +447,8 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.apply")
-        _uuid(credit_id)
-        _uuid(invoice_id)
+        _require_nonzero_uuid(credit_id)
+        _require_nonzero_uuid(invoice_id)
         _amount(amount_usd_cents)
         return self._query(
             "SELECT app.credit_application_proposal_for_actor(%s,%s,%s,%s,%s)",
@@ -464,7 +464,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.apply")
-        _uuid(credit_id)
+        _require_nonzero_uuid(credit_id)
         request = ApplyCreditCommand(command.idempotency_key, command.intent)
         return self._query(
             "SELECT app.post_credit_application(%s,%s,%s,%s,%s)",
@@ -480,7 +480,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.read")
-        _uuid(application_id)
+        _require_nonzero_uuid(application_id)
         return self._query(
             "SELECT app.credit_application_resource(%s,%s,%s)",
             (property_id, application_id, actor_id),
@@ -495,7 +495,7 @@ class CustomerCreditService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "credits.applications.reverse")
-        _uuid(application_id)
+        _require_nonzero_uuid(application_id)
         request = ReverseCreditApplicationCommand(command.idempotency_key, command.reason)
         return self._query(
             "SELECT app.reverse_credit_application(%s,%s,%s,%s,%s)",

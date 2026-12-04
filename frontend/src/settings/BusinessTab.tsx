@@ -26,6 +26,7 @@ import {
   type DueDaysSetting,
   InvoiceClientError,
 } from "../invoiceClient";
+import type { InvoiceQrApi, TenantBotQrApi } from "../invoiceQrClient";
 import {
   type PaymentMethodConfiguration,
   type PropertyBusinessConfiguration,
@@ -59,6 +60,9 @@ import {
   ruleValueInput,
   ruleValueText,
 } from "./businessSettingsClient";
+import { InvoiceQrCard } from "./InvoiceQrCard";
+import { TenantBotQrCard } from "./TenantBotQrCard";
+import { Card } from "./parts";
 import { type SettingsTextKey, hasSettingsText, sst } from "./text";
 
 export interface BusinessApi {
@@ -75,6 +79,10 @@ export interface BusinessApi {
   settings: BusinessSettingsApi;
   /** The days after issue for other Invoices stay the V1 Property setting (DL-118). */
   dueDays: DueDaysApi;
+  /** DL-270: the business's own ABA QR code on every Invoice. */
+  invoiceQr?: InvoiceQrApi;
+  /** DL-299: the QR the Tenant bot's Pay with ABA QR sends, when it has its own. */
+  tenantBotQr?: TenantBotQrApi;
 }
 
 interface Loaded {
@@ -108,28 +116,6 @@ function Rows({ rows }: { rows: [string, ReactNode][] }) {
         </Fragment>
       ))}
     </dl>
-  );
-}
-
-export function Card({
-  id,
-  title,
-  action,
-  children,
-}: {
-  id: string;
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="ui-card">
-      <header className="ui-chead">
-        <h2 id={id}>{title}</h2>
-        {action}
-      </header>
-      {children}
-    </section>
   );
 }
 
@@ -237,6 +223,8 @@ export function BusinessTab({
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // DL-299: counts the Invoice QR changes, so the Tenant bot's QR card reads its warning again.
+  const [invoiceQrChanges, setInvoiceQrChanges] = useState(0);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -804,6 +792,32 @@ export function BusinessTab({
             </ul>
             <p className="ui-small ui-muted">{sst(language, "pm_note")}</p>
           </Card>
+        )}
+        {/* DL-270 (owner 23/11/2026): the business's own ABA QR code on every Invoice, the
+            whole width under Payment Methods. */}
+        {tab === "general" && api.invoiceQr !== undefined && (
+          <InvoiceQrCard
+            api={api.invoiceQr}
+            language={language}
+            onDone={(ok, text) => {
+              setToast({ ok, text });
+              if (ok) setInvoiceQrChanges((count) => count + 1);
+            }}
+            propertyId={propertyId}
+          />
+        )}
+        {/* DL-299 (owner 29/11/2026): the Tenant bot's own QR, the whole width under the
+            Invoice QR card. */}
+        {tab === "general" && api.tenantBotQr !== undefined && (
+          <TenantBotQrCard
+            api={api.tenantBotQr}
+            language={language}
+            onDone={(ok, text) => {
+              setToast({ ok, text });
+            }}
+            propertyId={propertyId}
+            refresh={invoiceQrChanges}
+          />
         )}
       </SubTabPanel>
 

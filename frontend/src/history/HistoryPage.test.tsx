@@ -183,6 +183,29 @@ describe("History", () => {
     expect(screen.getByText(/^4 events · Each search/)).toBeTruthy();
   });
 
+  it("TEST-FE-2497 (browser test 25/11/2026) a step of a scheduled job such as the billing run is named as the app's own job, not as an unknown user", async () => {
+    setup(
+      vi.fn(() =>
+        Promise.resolve({
+          events: [
+            event({
+              event_id: "e9",
+              actor_id: GONE,
+              action: "billing.run_completed",
+              resource_type: "billing_run",
+              source: "SCHEDULED",
+            }),
+          ],
+          nextCursor: null,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("The app (automatic job)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^A user \(/)).toBeNull();
+  });
+
   it("TEST-FE-958 opens on the last 7 days with one search; shows when, who, the kind, what happened with the reason, and links the record; Show more reads the next page", async () => {
     const { api } = setup();
     await screen.findByRole("table");

@@ -16,6 +16,7 @@ from alembic.script import ScriptDirectory
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.types.json import Jsonb
 
+from database_test_support import deposit_held_value
 from deposit_disposition_test_support import terminate_for_disposition
 from payment_test_support import seed_deposit_payment, seed_payment
 from property_rental.billing import PostgresRentBillingService, month_end
@@ -261,7 +262,7 @@ def forfeitures() -> LeaseDepositForfeitureService:
 
 
 def held(url: str, deposit: UUID) -> int:
-    return int(row(url, "SELECT app.deposit_held_value_at(%s,statement_timestamp())", deposit)[0])
+    return deposit_held_value(url, deposit, as_of_now=True)
 
 
 def forfeited(url: str, deposit: UUID) -> list[tuple[Any, ...]]:

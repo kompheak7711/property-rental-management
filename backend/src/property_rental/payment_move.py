@@ -78,7 +78,7 @@ def settlement_payment_move_draft_id(
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise PaymentMoveInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -110,9 +110,9 @@ class RecordPaymentMoveCommand:
     target_acknowledgement: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.allocation_id, "allocation_id")
-        _uuid(self.target_invoice_id, "target_invoice_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.allocation_id, "allocation_id")
+        _nonzero_uuid(self.target_invoice_id, "target_invoice_id")
         _text(self.reason, "reason", 1000)
         _text(self.source_acknowledgement, "source_acknowledgement", 2000)
         _text(self.target_acknowledgement, "target_acknowledgement", 2000)
@@ -132,10 +132,10 @@ class RecordSettlementPaymentMoveCommand:
     target_acknowledgement: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.allocation_id, "allocation_id")
-        _uuid(self.target_invoice_id, "target_invoice_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.allocation_id, "allocation_id")
+        _nonzero_uuid(self.target_invoice_id, "target_invoice_id")
         _text(self.reason, "reason", 1000)
         _text(self.source_acknowledgement, "source_acknowledgement", 2000)
         _text(self.target_acknowledgement, "target_acknowledgement", 2000)
@@ -157,7 +157,7 @@ class PaymentMoveService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise PaymentMoveAuthorizationError("Payment move action is not authorized")
         return _actor_identity(actor)
@@ -255,7 +255,7 @@ class PaymentMoveService:
     ) -> dict[str, object]:
         """Move the Payment as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_payment_move_draft(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -304,7 +304,7 @@ class PaymentMoveService:
     ) -> dict[str, object]:
         """Move the Payment as drafted, linked to the correction; only financial.approve."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_settlement_payment_move(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

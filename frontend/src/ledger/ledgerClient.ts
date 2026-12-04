@@ -206,10 +206,12 @@ export interface LedgerApi {
 }
 
 export class LedgerError extends Error {
-  /** The HTTP status when the server answered: 403 no right, 404 not there, 422 refused. */
+  /** The HTTP status when the server answered: 403 no right, 404 not there, 422 refused.
+   * `code` is the server's error code, such as BILL_REPEATED (Accountant AI, DL-281). */
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    readonly code: string | null = null,
   ) {
     super("The ledger command was not completed.");
     this.name = "LedgerError";
@@ -255,7 +257,13 @@ async function refused(response: Response): Promise<LedgerError> {
           typeof payload.error.message === "string"
         ? payload.error.message
         : null;
-  return new LedgerError(response.status, detail);
+  const code =
+    isObject(payload) &&
+    isObject(payload.error) &&
+    typeof payload.error.code === "string"
+      ? payload.error.code
+      : null;
+  return new LedgerError(response.status, detail, code);
 }
 
 export async function request(

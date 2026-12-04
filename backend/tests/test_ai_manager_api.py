@@ -1,4 +1,5 @@
-"""HTTP tests for the AI Manager settings card and history (DL-263), with an in-memory flow."""
+"""HTTP tests for the AI Manager settings card and history (DL-263), the Manager's Telegram
+line (DL-288) and the "Day review and needs attention" lines (DL-291), with an in-memory flow."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from fastapi.testclient import TestClient
 
 from property_rental.ai_manager_api import (
     AiManagerInvalid,
+    AiManagerManagerChange,
+    AiManagerReviewChange,
     AiManagerSettingsChange,
     AiManagerVersionConflict,
     UnavailableAiManagerFlow,
@@ -38,6 +41,9 @@ CARD: dict[str, Any] = {
     "monthly_limit_usd_cents": 2000,
     "reason": "Owner set up the AI Manager",
 }
+
+
+MANAGER_ACTOR = UUID("6d0f0c3e-8a51-4c1b-9d5e-2f1a0b7c9e11")
 
 
 class InMemoryAiManagerFlow:
@@ -82,6 +88,55 @@ class InMemoryAiManagerFlow:
     def month_cost(self, property_id: UUID) -> int:
         del property_id
         return self.cost
+
+    def manager_choices(self, property_id: UUID) -> list[dict[str, Any]]:
+        del property_id
+        return [{"actor_id": MANAGER_ACTOR, "name": "Dara (Manager)"}]
+
+    def save_manager(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerManagerChange,
+    ) -> dict[str, Any]:
+        del property_id
+        if expected_version != self.saved["version"]:
+            raise AiManagerVersionConflict(-1)
+        manager = values.manager_actor_id
+        if manager is not None and manager != MANAGER_ACTOR:
+            raise AiManagerInvalid("NOT_A_MANAGER")
+        account = values.manager_telegram_user_id
+        if account is not None and account == self.saved.get("owner_telegram_user_id"):
+            raise AiManagerInvalid("OWNER_ACCOUNT")
+        self.saves.append((actor_id, values.reason))
+        self.saved = {
+            **self.saved,
+            "manager_actor_id": None if manager is None else str(manager),
+            "manager_name": None if manager is None else "Dara (Manager)",
+            "manager_telegram_user_id": values.manager_telegram_user_id,
+            "manager_language": None,
+            "version": expected_version + 1,
+        }
+        return dict(self.saved)
+
+    def save_review(
+        self,
+        property_id: UUID,
+        actor_id: str,
+        expected_version: int,
+        values: AiManagerReviewChange,
+    ) -> dict[str, Any]:
+        del property_id
+        if expected_version != self.saved["version"]:
+            raise AiManagerVersionConflict(-1)
+        self.saves.append((actor_id, values.reason))
+        self.saved = {
+            **self.saved,
+            **values.model_dump(exclude={"reason"}),
+            "version": expected_version + 1,
+        }
+        return dict(self.saved)
 
     def history(
         self, property_id: UUID, limit: int, before: datetime | None
@@ -205,3 +260,107 @@ def test_no_database_answers_503_and_micro_dollars_round_up() -> None:
     assert usd_from_micro(34000) == "$0.04"
     assert usd_from_micro(20_000_000) == "$20.00"
     assert usd_from_micro(1_234_560_000) == "$1,234.56"
+
+
+def test_the_owner_sets_and_clears_the_manager_with_the_version_and_a_reason() -> None:
+    """DL-288: only the Owner sets the Manager; app user and Telegram account go together."""
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    manager = client(property_id, flow, "ai_office.view", "staff_tasks.give", "settings.manage")
+    url = f"/properties/{property_id}/ai-manager/manager"
+    body = {
+        "manager_actor_id": str(MANAGER_ACTOR),
+        "manager_telegram_user_id": 5151,
+        "reason": "Dara asks the bot",
+    }
+
+    card = owner.get(f"/properties/{property_id}/ai-manager").json()["data"]
+    assert card["manager_actor_id"] is None and card["manager_telegram_user_id"] is None
+    assert card["manager_choices"] == [{"actor_id": str(MANAGER_ACTOR), "name": "Dara (Manager)"}]
+    assert manager.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=body).status_code == 403
+    assert owner.put(url, headers={"If-Match": '"0"'}, json=body).status_code == 403  # no browser
+    assert owner.put(url, headers=BROWSER, json=body).status_code == 412
+    for change in (
+        {"manager_telegram_user_id": None},
+        {"manager_actor_id": None},
+        {"manager_telegram_user_id": 0},
+        {"reason": " "},
+        {"language": "km"},
+    ):
+        answer = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=body | change)
+        assert answer.status_code == 422, change
+    stranger = body | {"manager_actor_id": str(uuid4())}
+    assert owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=stranger).status_code == 422
+
+    saved = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=body)
+    assert saved.status_code == 200 and saved.headers["ETag"] == '"1"'
+    data = saved.json()["data"]
+    assert data["manager_name"] == "Dara (Manager)" and data["manager_telegram_user_id"] == 5151
+    assert data["manager_language"] is None
+    assert flow.saves[-1][1] == "Dara asks the bot"
+    assert owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=body).status_code == 412
+
+    cleared = owner.put(
+        url,
+        headers={**BROWSER, "If-Match": '"1"'},
+        json={"manager_actor_id": None, "manager_telegram_user_id": None, "reason": "Dara left"},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["data"]["manager_actor_id"] is None
+
+
+REVIEW: dict[str, Any] = {
+    "day_review_time": "18:30",
+    "urgent_repair_minutes": 90,
+    "repair_urgent_days": 2,
+    "repair_normal_days": 5,
+    "repeat_problem_count": 4,
+    "repeat_problem_days": 45,
+    "meter_late_days": 2,
+    "late_count_per_week": 3,
+    "expense_wait_days": 4,
+    "reason": "Evening review a little later",
+}
+
+
+def test_the_owner_sets_the_day_review_lines_with_the_version_and_a_reason() -> None:
+    """DL-291: the card shows the 473 defaults; only the Owner saves the review lines."""
+    property_id = uuid4()
+    flow = InMemoryAiManagerFlow()
+    owner = client(property_id, flow, "ai_manager.manage")
+    manager = client(property_id, flow, "ai_office.view", "staff_tasks.give", "settings.manage")
+    url = f"/properties/{property_id}/ai-manager/review"
+
+    card = owner.get(f"/properties/{property_id}/ai-manager").json()["data"]
+    assert card["day_review_time"] == "18:00" and card["urgent_repair_minutes"] == 60
+    assert card["repair_normal_days"] == 3 and card["expense_wait_days"] == 2
+    assert manager.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW).status_code == 403
+    assert owner.put(url, headers={"If-Match": '"0"'}, json=REVIEW).status_code == 403  # no browser
+    assert owner.put(url, headers=BROWSER, json=REVIEW).status_code == 412
+    for change in (
+        {"day_review_time": "18.30"},
+        {"day_review_time": "24:00"},
+        {"urgent_repair_minutes": 14},
+        {"urgent_repair_minutes": 1441},
+        {"repair_urgent_days": 0},
+        {"repair_normal_days": 61},
+        {"repeat_problem_count": 1},
+        {"repeat_problem_days": 6},
+        {"meter_late_days": 16},
+        {"late_count_per_week": 8},
+        {"expense_wait_days": 31},
+        {"reason": "  "},
+        {"checklist_time": "09:00"},
+    ):
+        answer = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW | change)
+        assert answer.status_code == 422, change
+    assert flow.saves == []
+
+    saved = owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW)
+    assert saved.status_code == 200 and saved.headers["ETag"] == '"1"'
+    data = saved.json()["data"]
+    assert data["day_review_time"] == "18:30" and data["repeat_problem_days"] == 45
+    assert data["enabled"] is False  # the other card lines stay as they were
+    assert flow.saves[-1][1] == "Evening review a little later"
+    assert owner.put(url, headers={**BROWSER, "If-Match": '"0"'}, json=REVIEW).status_code == 412

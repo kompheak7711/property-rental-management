@@ -10,6 +10,7 @@ import "../shell/screens.css";
 import { FormEvent, useCallback, useState } from "react";
 
 import { centsFromText } from "../products/productsClient";
+import { useCardLabels } from "../shell/cardLabels";
 import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
@@ -26,13 +27,7 @@ import {
   type MoneyAccount,
 } from "./cashClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import {
-  AmountField,
-  Done,
-  Failure,
-  FieldError,
-  useBusy,
-} from "./SpendingPage";
+import { AmountField, Done, Failure, FieldError, useBusy } from "./parts";
 import { lt, monthLabel } from "./text";
 import { PageHead } from "../shell/pageHead";
 
@@ -55,6 +50,20 @@ function riel(amount: number): string {
 function rielFromText(value: string): number | null {
   const plain = value.replace(/[,\s]/g, "");
   return /^\d{1,15}$/.test(plain) ? Number(plain) : null;
+}
+
+/**
+ * A statement balance can be below zero when the account is overdrawn
+ * (owner 28/11/2026): a leading minus sign is allowed here only.
+ */
+function signedFromText(
+  value: string,
+  read: (text: string) => number | null,
+): number | null {
+  const plain = value.trim();
+  if (!plain.startsWith("-")) return read(plain);
+  const amount = read(plain.slice(1));
+  return amount === null || amount === 0 ? null : -amount;
 }
 
 /** What riel is worth in cents at a rate of riel for one dollar. */
@@ -181,7 +190,7 @@ export function BankCashPage({
           {(data.petty !== null ||
             data.riel !== null ||
             data.riel_bank !== null) && (
-            <div className="ui-split">
+            <div className="ui-split bc-cards">
               {data.petty !== null && (
                 <PettyCard language={language} petty={data.petty} />
               )}
@@ -193,7 +202,10 @@ export function BankCashPage({
               )}
             </div>
           )}
-          <section aria-label={lt(language, "bc_t")} className="ui-card">
+          <section
+            aria-label={lt(language, "bc_t")}
+            className="ui-card bc-work"
+          >
             <div
               aria-label={lt(language, "bc_t")}
               className="ui-seg"
@@ -216,7 +228,7 @@ export function BankCashPage({
               <p className="ui-empty">{lt(language, "bc_no_month")}</p>
             ) : (
               <>
-                <div className="ui-field">
+                <div className="ui-field bc-narrow">
                   <label htmlFor="bc-month">{lt(language, "month")}</label>
                   <select
                     id="bc-month"
@@ -451,6 +463,7 @@ function BankPart({
     inRiel ? String(book) : (book / 100).toFixed(2),
   );
   const [notYet, setNotYet] = useState<ReadonlySet<string>>(new Set());
+  const linesTable = useCardLabels();
   const heading = showCode ? (
     <h3>
       {bank.code} · {accountName(language, bank)}
@@ -500,7 +513,10 @@ function BankPart({
       </div>
     );
   }
-  const typed = inRiel ? rielFromText(statement) : centsFromText(statement);
+  const typed = signedFromText(
+    statement,
+    inRiel ? rielFromText : centsFromText,
+  );
   const less = bank.lines
     .filter((line) => notYet.has(line.line_id))
     .reduce((sum, line) => sum + amountOf(line), 0);
@@ -531,12 +547,13 @@ function BankPart({
   return (
     <div>
       {heading}
-      <div className="ui-field">
+      <div className="ui-field bc-narrow">
         <label htmlFor={fieldId}>{lt(language, "bk_stmt", end)}</label>
         <div className="ui-money">
           <span aria-hidden="true">{inRiel ? "៛" : "$"}</span>
           <input
             aria-describedby={`${fieldId}-h`}
+            aria-invalid={typed === null}
             autoComplete="off"
             disabled={!canMatch}
             id={fieldId}
@@ -566,10 +583,12 @@ function BankPart({
         <>
           <p className="ui-muted">{lt(language, "bk_tick")}</p>
           <div className="ui-tablewrap">
-            <table className="ui-table">
+            <table className="ui-table ui-rowcards ui-rc-one" ref={linesTable}>
               <thead>
                 <tr>
-                  <th scope="col">{lt(language, "bk_not_yet")}</th>
+                  <th className="bc-tick" scope="col">
+                    {lt(language, "bk_not_yet")}
+                  </th>
                   <th scope="col">{lt(language, "what")}</th>
                   <th className="r" scope="col">
                     {lt(language, "amount")}
@@ -593,7 +612,7 @@ function BankPart({
                         type="checkbox"
                       />
                     </td>
-                    <td>
+                    <td className="ui-rc-title">
                       <b>{line.memo ?? line.description}</b>
                       <span className="ui-sub2">
                         <span className="ui-num">
@@ -618,7 +637,7 @@ function BankPart({
       </p>
       <h3>{lt(language, "bk_sum")}</h3>
       <div className="ui-tablewrap">
-        <table className="ui-table">
+        <table className="ui-table fit bc-sum">
           <thead>
             <tr>
               <th scope="col">{lt(language, "what")}</th>
@@ -716,6 +735,7 @@ function CashPart({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const countTable = useCardLabels();
   const open = cash.filter((account) => account.count === null);
 
   /** What the typed count is worth in cents, or null when it is not a number yet. */
@@ -828,7 +848,7 @@ function CashPart({
         {lt(language, "cc_sub", monthLabel(language, month.starts_on))}
       </p>
       <div className="ui-tablewrap">
-        <table className="ui-table">
+        <table className="ui-table ui-rowcards ui-rc-one" ref={countTable}>
           <thead>
             <tr>
               <th scope="col">{lt(language, "cc_box")}</th>
@@ -928,7 +948,7 @@ function CashPart({
           onChange={(event) => {
             setReason(event.target.value);
           }}
-          rows={2}
+          rows={3}
           value={reason}
         />
         <FieldError id="cc-e2" text={reasonError} />

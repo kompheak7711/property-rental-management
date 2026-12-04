@@ -22,7 +22,7 @@ import {
   budgetApi as defaultBudgetApi,
 } from "./budgetClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import { Done, Failure, FieldError, useBusy } from "./SpendingPage";
+import { Done, Failure, FieldError, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthName, monthShort } from "./text";
 import { PageHead } from "../shell/pageHead";
 

@@ -20,7 +20,9 @@ from property_rental.customer import (
     CustomerService,
     PostgresCustomerRepository,
 )
-from property_rental.customer_api import PostgresCustomerResourceFlow
+from property_rental.customer_resource_store import (
+    PostgresCustomerResourceFlow,
+)
 from test_customer_migration import actor_and_property, insert_customer, migrated_database_url
 
 __all__ = ["migrated_database_url"]

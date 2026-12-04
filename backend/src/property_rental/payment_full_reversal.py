@@ -32,7 +32,7 @@ from property_rental.payment_allocation import (
     AllocationUnavailableError,
     ReversePaymentCommand,
     _exact_json,
-    _uuid,
+    _require_nonzero_uuid,
 )
 from property_rental.payment_read import (
     PaymentReadAuthorizationError,
@@ -95,13 +95,13 @@ class PaymentFullReversalService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         for capability in CAPABILITIES:
             if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
                 raise AllocationAuthorizationError("Payment capability is not authorized")
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise AllocationAuthorizationError("Payment actor identity is invalid") from exc
         return actor_id
@@ -157,7 +157,7 @@ class PaymentFullReversalService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id)
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         command = ReversePaymentCommand(
             command.idempotency_key, command.reason, command.expected_status
         )

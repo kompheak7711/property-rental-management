@@ -1,0 +1,459 @@
+import { useCallback, useState } from "react";
+import { dayText } from "../shell/format";
+import { Icon } from "../shell/icons";
+import { hashForPage } from "../shell/navigation";
+import { PageHead } from "../shell/pageHead";
+import { CountCard } from "../shell/ui";
+import { useHashDetail } from "../shell/useHashPage";
+import { type Language } from "../signInText";
+import { ActionDialog } from "./ActionDialog";
+import { accountName, money, useRead, Waiting } from "./LedgerPage";
+import { Done } from "./parts";
+import { RequestDetailView } from "./RequestDetailView";
+import { RequestDialog } from "./RequestDialog";
+import {
+  type ExpenseRequest,
+  type SpendingApi,
+  type SpendingForm,
+} from "./spendingClient";
+import {
+  ACTION_ICON,
+  ACTION_TEXT,
+  canApprove,
+  isLate,
+  isOwed,
+  MoreChips,
+  nextAction,
+  overLimit,
+  paidFromText,
+  type RequestAction,
+  requestDay,
+  type Rights,
+  StatusChip,
+} from "./spendingParts";
+import { type LedgerTextKey, lt } from "./text";
+
+/* ---------- Expense requests ---------- */
+
+type RequestFilter = "open" | "all" | "wait" | "adv" | "late" | "owed";
+
+function waitingText(
+  language: Language,
+  request: ExpenseRequest,
+  rights: Rights,
+  actorId: string | null,
+  limit: number | null,
+): string {
+  if (request.status === "WAITING") {
+    if (request.requested_by === actorId) return lt(language, "er_n_self");
+    if (overLimit(request, limit) && !rights.overLimit)
+      return lt(language, "er_n_owner");
+    return lt(language, "er_n_wait");
+  }
+  if (
+    request.status === "APPROVED" ||
+    request.status === "PAID_OUT" ||
+    isOwed(request)
+  )
+    return lt(language, "er_n_acct");
+  return "—";
+}
+
+export function RequestsTab({
+  language,
+  propertyId,
+  active,
+  rights,
+  actorId,
+  api,
+}: {
+  language: Language;
+  propertyId: string;
+  active: boolean;
+  rights: Rights;
+  actorId: string | null;
+  api: SpendingApi;
+}) {
+  const detail = useHashDetail("exreqs");
+  const readList = useCallback(
+    () => api.requests(propertyId),
+    [api, propertyId],
+  );
+  const readForm = useCallback(() => api.form(propertyId), [api, propertyId]);
+  const list = useRead<ExpenseRequest[]>(active && detail === null, readList);
+  const form = useRead<SpendingForm>(active, readForm);
+  const [filter, setFilter] = useState<RequestFilter>("open");
+  const [dialog, setDialog] = useState<
+    | { kind: "new"; urgent: boolean }
+    | { kind: RequestAction; request: ExpenseRequest }
+    | null
+  >(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const finished = (text: string, number?: string) => {
+    setDialog(null);
+    setDone(text);
+    if (number !== undefined)
+      window.location.hash = hashForPage("exreqs", number);
+    list.reload();
+    form.reload();
+  };
+
+  const formData = form.data;
+  const dialogs =
+    dialog === null || formData === null ? null : dialog.kind === "new" ? (
+      <RequestDialog
+        api={api}
+        form={formData}
+        language={language}
+        onClose={() => {
+          setDialog(null);
+        }}
+        onSent={(number) => {
+          finished(lt(language, "er_sent", number), number);
+        }}
+        propertyId={propertyId}
+        urgent={dialog.urgent}
+      />
+    ) : (
+      <ActionDialog
+        action={dialog.kind}
+        api={api}
+        form={formData}
+        language={language}
+        onClose={() => {
+          setDialog(null);
+        }}
+        onDone={(text) => {
+          finished(text);
+        }}
+        propertyId={propertyId}
+        request={dialog.request}
+      />
+    );
+
+  if (detail !== null) {
+    return (
+      <>
+        <Done text={done} />
+        <RequestDetailView
+          actorId={actorId}
+          active={active}
+          api={api}
+          form={formData}
+          key={`${detail}-${done ?? ""}`}
+          language={language}
+          number={detail}
+          onAction={(kind, request) => {
+            setDone(null);
+            setDialog({ kind, request });
+          }}
+          propertyId={propertyId}
+          rights={rights}
+        />
+        {dialogs}
+      </>
+    );
+  }
+
+  const limit = formData?.expense_limit_cents ?? null;
+  const days = formData?.report_days ?? 3;
+  const rows = list.data;
+  const header = (
+    <PageHead>
+      <div>
+        <h2>{lt(language, "er_t")}</h2>
+        <p>{lt(language, "er_sub")}</p>
+      </div>
+      {rights.send && (
+        <span className="ui-actions">
+          <button
+            className="ui-btn"
+            disabled={formData === null}
+            onClick={() => {
+              setDone(null);
+              setDialog({ kind: "new", urgent: true });
+            }}
+            aria-label={lt(language, "er_new_rep")}
+            title={lt(language, "er_new_rep")}
+            type="button"
+          >
+            <Icon name="plus" small />
+            {lt(language, "b_report")}
+          </button>
+          <button
+            className="ui-btn primary"
+            disabled={formData === null}
+            onClick={() => {
+              setDone(null);
+              setDialog({ kind: "new", urgent: false });
+            }}
+            aria-label={lt(language, "er_new")}
+            title={lt(language, "er_new")}
+            type="button"
+          >
+            <Icon name="plus" small />
+            {lt(language, "b_request")}
+          </button>
+        </span>
+      )}
+    </PageHead>
+  );
+  const abilities: string[] = [];
+  if (rights.overLimit) abilities.push(lt(language, "er_can_all"));
+  else if (rights.approve)
+    abilities.push(lt(language, "er_can_lim", money(limit)));
+  if (rights.pay) abilities.push(lt(language, "er_can_pay"));
+  if (abilities.length === 0) abilities.push(lt(language, "er_can_send"));
+  const seesAll = rights.approve || rights.overLimit || rights.pay;
+
+  if (rows === null) {
+    return (
+      <section aria-labelledby="er-title" className="ui-card">
+        {header}
+        <Waiting
+          failed={list.failed}
+          language={language}
+          onRetry={list.reload}
+        />
+      </section>
+    );
+  }
+  const sets: Record<RequestFilter, ExpenseRequest[]> = {
+    wait: rows.filter((row) => row.status === "WAITING"),
+    adv: rows.filter((row) => row.status === "PAID_OUT"),
+    late: rows.filter(isLate),
+    owed: rows.filter(isOwed),
+    open: rows.filter(
+      (row) =>
+        row.status === "WAITING" ||
+        row.status === "APPROVED" ||
+        row.status === "PAID_OUT" ||
+        isOwed(row),
+    ),
+    all: rows,
+  };
+  const sum = (
+    items: ExpenseRequest[],
+    value: (row: ExpenseRequest) => number,
+  ) => items.reduce((total, row) => total + value(row), 0);
+  const forYou = sets.wait.filter((row) =>
+    canApprove(row, rights, actorId, limit),
+  ).length;
+  const shown = sets[filter];
+  const listTitle: Record<RequestFilter, LedgerTextKey> = {
+    all: "er_c_all",
+    open: "er_list_open",
+    wait: "er_c_wait",
+    adv: "er_c_adv",
+    late: "er_c_late",
+    owed: "er_c_owed",
+  };
+  const choose = (next: RequestFilter) => {
+    setFilter(filter === next ? "open" : next);
+  };
+  return (
+    <>
+      <Done text={done} />
+      <section aria-labelledby="er-title" className="ui-card">
+        {header}
+        <div className="ui-notice info" role="status">
+          <Icon name="customers" />
+          <p>
+            {abilities.join(" ")}
+            {!seesAll && (
+              <>
+                <br />
+                {lt(language, "er_own_only")}
+              </>
+            )}
+          </p>
+        </div>
+      </section>
+      <section aria-labelledby="er-open" className="ui-card">
+        <div className="ui-chead">
+          <h2 id="er-open">{lt(language, "er_open_t")}</h2>
+          {filter !== "open" && (
+            <button
+              className="ui-btn link"
+              onClick={() => {
+                setFilter("open");
+              }}
+              type="button"
+            >
+              {lt(language, "er_c_open")}
+            </button>
+          )}
+        </div>
+        <div className="ui-kpis">
+          <CountCard
+            icon="clock"
+            label={lt(language, "er_c_wait")}
+            note={
+              money(sum(sets.wait, (row) => row.amount_cents)) +
+              (forYou > 0
+                ? ` · ${lt(language, "er_for_you", String(forYou))}`
+                : "")
+            }
+            onPress={() => {
+              choose("wait");
+            }}
+            pressed={filter === "wait"}
+            tone="warn"
+            value={sets.wait.length}
+          />
+          <CountCard
+            icon="payments"
+            label={lt(language, "er_c_adv")}
+            note={lt(language, "er_c_n", String(sets.adv.length))}
+            onPress={() => {
+              choose("adv");
+            }}
+            pressed={filter === "adv"}
+            tone="info"
+            value={sets.adv.length}
+            valueText={money(sum(sets.adv, (row) => row.amount_cents))}
+          />
+          <CountCard
+            icon="alert"
+            label={lt(language, "er_c_late")}
+            note={lt(language, "er_c_late_s", String(days))}
+            onPress={() => {
+              choose("late");
+            }}
+            pressed={filter === "late"}
+            tone="err"
+            value={sets.late.length}
+          />
+          <CountCard
+            icon="customers"
+            label={lt(language, "er_c_owed")}
+            onPress={() => {
+              choose("owed");
+            }}
+            pressed={filter === "owed"}
+            tone="brand"
+            value={sets.owed.length}
+            valueText={money(sum(sets.owed, (row) => row.owed_to_staff_cents))}
+          />
+        </div>
+      </section>
+      <section aria-labelledby="er-list" className="ui-card pad0">
+        <div className="ui-chead pad">
+          <h2 id="er-list">
+            {lt(language, listTitle[filter])}{" "}
+            <span className="ui-count ui-num">{shown.length}</span>
+          </h2>
+          {filter !== "all" && (
+            <button
+              className="ui-btn link"
+              onClick={() => {
+                setFilter("all");
+              }}
+              type="button"
+            >
+              {lt(language, "er_c_all")}
+            </button>
+          )}
+        </div>
+        {shown.length === 0 ? (
+          <p className="ui-empty pad">{lt(language, "er_none")}</p>
+        ) : (
+          <div className="ui-tablewrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th scope="col">{lt(language, "er_no")}</th>
+                  <th scope="col">{lt(language, "er_for")}</th>
+                  <th className="r" scope="col">
+                    {lt(language, "er_amt")}
+                  </th>
+                  <th scope="col">{lt(language, "er_from")}</th>
+                  <th scope="col">{lt(language, "col_status")}</th>
+                  <th scope="col">{lt(language, "er_next")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => {
+                  const action = nextAction(row, rights, actorId, limit);
+                  return (
+                    <tr key={row.id}>
+                      <td>
+                        <a
+                          className="ui-num"
+                          href={hashForPage("exreqs", row.request_number)}
+                        >
+                          {row.request_number}
+                        </a>
+                        <span className="ui-sub2 ui-num">
+                          {dayText(requestDay(row))}
+                        </span>
+                        <span className="ui-sub2">
+                          {row.requested_by_name ?? lt(language, "by_unknown")}
+                        </span>
+                      </td>
+                      <td>
+                        {accountName(language, {
+                          name_en: row.account_name,
+                          name_km: row.account_name_km,
+                        })}
+                        {row.unit_number !== null && (
+                          <span className="ui-sub2">
+                            <b>{lt(language, "er_unit")}</b> {row.unit_number}
+                          </span>
+                        )}
+                        <span className="ui-sub2">{row.description}</span>
+                      </td>
+                      <td className="r ui-num">
+                        {money(row.amount_cents)}
+                        {row.original_currency === "KHR" &&
+                          row.original_amount_minor !== null && (
+                            <span className="ui-sub2">
+                              {row.original_amount_minor.toLocaleString(
+                                "en-US",
+                              )}{" "}
+                              ៛
+                            </span>
+                          )}
+                      </td>
+                      <td>{paidFromText(language, row)}</td>
+                      <td>
+                        <StatusChip language={language} request={row} />
+                        <MoreChips language={language} request={row} />
+                      </td>
+                      <td>
+                        {action === null ? (
+                          <span className="ui-muted">
+                            {waitingText(language, row, rights, actorId, limit)}
+                          </span>
+                        ) : (
+                          <button
+                            className="ui-btn primary"
+                            disabled={formData === null}
+                            onClick={() => {
+                              setDone(null);
+                              setDialog({ kind: action, request: row });
+                            }}
+                            type="button"
+                          >
+                            <Icon name={ACTION_ICON[action]} small />
+                            {lt(language, ACTION_TEXT[action])}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="ui-muted pad">
+          <Icon name="info" small /> {lt(language, "gl_x_limit", money(limit))}{" "}
+          {lt(language, "er_due_n", String(days))}
+        </p>
+      </section>
+      {dialogs}
+    </>
+  );
+}

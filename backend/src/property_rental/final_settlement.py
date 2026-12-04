@@ -81,7 +81,7 @@ def final_settlement_draft_id(property_id: UUID, actor_id: UUID, idempotency_key
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise FinalSettlementInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -140,10 +140,10 @@ class SettlementCreditStep:
     customer_designation: str | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.customer_credit_id, "customer_credit_id")
+        _nonzero_uuid(self.customer_credit_id, "customer_credit_id")
         if not isinstance(self.target_kind, SettlementTargetKind):
             raise FinalSettlementInvalidError("target_kind is invalid")
-        _uuid(self.target_id, "target_id")
+        _nonzero_uuid(self.target_id, "target_id")
         _cents(self.amount_usd_cents)
         if self.customer_designation is not None:
             _text(self.customer_designation, "customer_designation", 500)
@@ -172,10 +172,10 @@ class SettlementDepositStep:
     def __post_init__(self) -> None:
         if not isinstance(self.kind, SettlementDepositStepKind):
             raise FinalSettlementInvalidError("Deposit step kind is invalid")
-        _uuid(self.deposit_id, "deposit_id")
+        _nonzero_uuid(self.deposit_id, "deposit_id")
         if not isinstance(self.target_kind, SettlementTargetKind):
             raise FinalSettlementInvalidError("target_kind is invalid")
-        _uuid(self.target_id, "target_id")
+        _nonzero_uuid(self.target_id, "target_id")
         _cents(self.amount_usd_cents)
 
     def payload(self) -> dict[str, object]:
@@ -204,11 +204,11 @@ class SettlementDepositRefund:
     signer_agreement: str | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.deposit_id, "deposit_id")
+        _nonzero_uuid(self.deposit_id, "deposit_id")
         _cents(self.amount_usd_cents)
-        _uuid(self.refund_method_id, "refund_method_id")
+        _nonzero_uuid(self.refund_method_id, "refund_method_id")
         _text(self.reference_note, "reference_note", 500)
-        _uuid(self.recipient_customer_id, "recipient_customer_id")
+        _nonzero_uuid(self.recipient_customer_id, "recipient_customer_id")
         if self.signer_agreement is not None:
             _text(self.signer_agreement, "signer_agreement", 2000)
 
@@ -268,8 +268,8 @@ class RecordFinalSettlementDraftCommand:
     pet_remainder: PetRemainderDecision | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
         if not isinstance(self.steps, tuple) or len(self.steps) > MAX_SETTLEMENT_STEPS:
             raise FinalSettlementInvalidError(
                 f"steps must be a tuple of at most {MAX_SETTLEMENT_STEPS} steps"
@@ -308,7 +308,7 @@ class FinalSettlementService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise FinalSettlementAuthorizationError("Final Settlement action is not authorized")
         return _actor_identity(actor)
@@ -374,7 +374,7 @@ class FinalSettlementService:
     ) -> dict[str, object]:
         """Open the Lease's one Final Settlement, or return the one already open or closed."""
         actor_id = self._authorize(actor, property_id, FINAL_SETTLEMENTS_PREPARE_CAPABILITY)
-        _uuid(lease_id, "lease_id")
+        _nonzero_uuid(lease_id, "lease_id")
         return self._call(
             "SELECT app.start_final_settlement(%s,%s,%s)", (property_id, actor_id, lease_id)
         )
@@ -419,7 +419,7 @@ class FinalSettlementService:
         is stale and stays pending; an exact repeat by the same approver replays the stored result.
         """
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_final_settlement_draft(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -437,14 +437,14 @@ class FinalSettlementReadService:
         self, property_id: UUID, settlement_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         """The Settlement's obligations, Credit, Deposits, DL-032 steps and blocking issues."""
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not any(
             is_authorized(actor, AuthorizationRequirement(capability, str(property_id)))
             for capability in (FINAL_SETTLEMENTS_PREPARE_CAPABILITY, FINANCIAL_APPROVE_CAPABILITY)
         ):
             raise FinalSettlementAuthorizationError("Final Settlement preview is not authorized")
         actor_id = _actor_identity(actor)
-        _uuid(settlement_id, "settlement_id")
+        _nonzero_uuid(settlement_id, "settlement_id")
         # The reader's draft capabilities on the Property: a pending draft's identity is shown
         # only to a financial.approve holder or a holder of its prepare capability.
         capabilities = [
@@ -464,7 +464,7 @@ class FinalSettlementReadService:
     ) -> dict[str, object]:
         """The Property's Final Settlements (or the Lease's), each with whether a draft waits.
         It starts nothing: the Move-out screens look before anyone opens a Settlement."""
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not any(
             is_authorized(actor, AuthorizationRequirement(capability, str(property_id)))
             for capability in (FINAL_SETTLEMENTS_PREPARE_CAPABILITY, FINANCIAL_APPROVE_CAPABILITY)
@@ -472,7 +472,7 @@ class FinalSettlementReadService:
             raise FinalSettlementAuthorizationError("Final Settlement read is not authorized")
         actor_id = _actor_identity(actor)
         if lease_id is not None:
-            _uuid(lease_id, "lease_id")
+            _nonzero_uuid(lease_id, "lease_id")
         return FinalSettlementService(self.database_url)._call(
             "SELECT app.final_settlements_read(%s,%s,%s)",
             (property_id, actor_id, lease_id),

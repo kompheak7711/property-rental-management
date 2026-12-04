@@ -2,7 +2,8 @@
 # V1-059 backup and restore check (DL-071 answers 1 to 5): on a fresh throwaway PostgreSQL 17.6
 # container with every reviewed migration, make two encrypted backups with the read-only backup
 # identity, verify one, copy the newest to a pretend external drive, restore it into an empty
-# throwaway database and compare every table, then show that a changed backup file is refused.
+# throwaway database and compare every table (once more the cloud server's way, with the database
+# made again and removed, DL-285), then show that a changed backup file is refused.
 # The PostgreSQL client tools come from the same postgres:17.6 image (no host install needed).
 # Nothing here touches a real database or real data. The output never shows a password, a key
 # or a database URL.
@@ -106,6 +107,14 @@ first_backup="$(ls "$root/backups/hourly" | grep 'pgdump.enc$' | head -n 1)"
 backup verify "$root/backups/hourly/$first_backup"
 backup offhost-copy --kind daily --destination "$root/drive"
 backup restore-test --target-database-url-file "$secrets/restore_url"
+# DL-285, the cloud server's way: the throwaway database is made again empty (it holds the first
+# test's copy now), restored, compared and removed afterwards.
+backup restore-test --target-database-url-file "$secrets/restore_url" --recreate-target
+if compose exec -T postgres psql -q -U prm_admin -d prm -Atc \
+  "SELECT 1 FROM pg_database WHERE datname = 'prm_restore_test'" | grep -q 1; then
+  printf '%s\n' 'Backup check FAILED: the throwaway restore database was left behind' >&2
+  exit 1
+fi
 
 printf 'X' | dd of="$root/backups/hourly/$first_backup" bs=1 seek=200 conv=notrunc 2>/dev/null
 if backup verify "$root/backups/hourly/$first_backup"; then

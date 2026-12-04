@@ -15,17 +15,19 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from property_rental.unit import UnitStatus
-from property_rental.unit_api import (
-    PostgresUnitResourceFlow,
+from property_rental.unit_inventory_api import (
+    PostgresUnitInventoryFlow,
+    UnitInventoryItemName,
+    UnitInventoryLine,
+)
+from property_rental.unit_resource import (
     UnitDetails,
     UnitResourceInvalid,
     UnitResourceNotFound,
     UnitVersionConflict,
 )
-from property_rental.unit_inventory_api import (
-    PostgresUnitInventoryFlow,
-    UnitInventoryItemName,
-    UnitInventoryLine,
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
 )
 from test_unit_setup_lists_migration import create_unit, setup, sqlstate_of
 

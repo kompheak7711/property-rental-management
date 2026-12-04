@@ -14,7 +14,7 @@ import {
 } from "react";
 import { BackLink } from "../shell/backNav";
 
-import { SheetFrame } from "../invoices/InvoiceDocument";
+import { SheetFrame } from "../shell/SheetFrame";
 import {
   type Locations,
   type Place,
@@ -39,11 +39,11 @@ import {
   type QuotationsApi,
   type Take,
 } from "./quotationsClient";
-import { QuotationChip } from "./QuotationsPage";
+import { QuotationChip } from "./parts";
 import { qt } from "./text";
 import { PageHeader } from "../shell/layouts";
 
-/** Prints only the Quotation sheet (invoiceDocument.css), then the page is as before. */
+/** Prints only the Quotation sheet (shell/paperSheet.css), then the page is as before. */
 function printSheet() {
   document.body.classList.add("ui-printing");
   const done = () => {

@@ -25,7 +25,7 @@ import {
   type LeaseParkingTerm,
   type ToldBy,
   leaseParkingApi as defaultLeaseParkingApi,
-} from "../leaseParkingClient";
+} from "./leaseParkingClient";
 import { pt } from "../parking/text";
 import { DateInput, isDay } from "../shell/DateInput";
 import { dayText, todayInPhnomPenh, usdFromCents } from "../shell/format";
@@ -821,7 +821,7 @@ function AgreementCard({
           )}
           {mayEnd && (
             <button
-              className="ui-btn"
+              className="ui-btn danger"
               onClick={() => {
                 setNotice(null);
                 setEnding(true);

@@ -122,11 +122,13 @@ export const SCREENS: readonly Screen[] = [
     ready: "New Quotation",
   },
   // Module batch 4, Utilities. The readings list (before the reading day) with Import in the head.
+  // The reading day is the 24th, so the clock stays before it; from the 24th the list opens.
   {
     name: "utilities",
     hash: "#/utilities",
     fixture: "utilities",
     ready: "Until then, this list shows the last readings",
+    clock: "2026-11-13T03:00:00Z",
   },
   // The Meters tab: Add meter in the head with "Manager only" beside it.
   {
@@ -271,6 +273,28 @@ export const SCREENS: readonly Screen[] = [
     hash: "#/settings/business",
     fixture: "administration",
     ready: "Payment Methods",
+  },
+  // AI Manager upgrade step 6 (DL-291, mock-up phase 4): the AI office page with today's
+  // suggestions, and New task open on the Tasks list. Made-up staff and Units
+  // (e2e/fixtures/aioffice.har.json). No clock: the page's day comes from the recorded answer.
+  {
+    name: "ai-office",
+    hash: "#/aioffice",
+    fixture: "aioffice",
+    ready: "U112: no water, urgent, nobody on it",
+  },
+  {
+    name: "ai-office-new-task",
+    hash: "#/aioffice?new=task",
+    fixture: "aioffice",
+    ready: "Oil the gate lock",
+  },
+  // All reports in one place (DL-292): the Reports list of the same day, from made-up reports.
+  {
+    name: "ai-office-reports",
+    hash: "#/aioffice?list=reports",
+    fixture: "aioffice",
+    ready: "Day review, Sunday 29 Nov",
   },
 ];
 

@@ -7,7 +7,9 @@ from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 
 from property_rental.app import create_app
-from property_rental.unit_api import UnitVersionConflict
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 from property_rental.vehicles_api import (
     VehicleConflict,
     VehicleFields,

@@ -6,7 +6,6 @@
 // a Draft made with Create Invoice again (DL-103). D6 (DL-239): Delete Draft takes a Draft made by
 // a person out of the list; one that another record uses is made Void instead.
 
-import { useBuildingChoice } from "../shell/buildingChoice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackLink } from "../shell/backNav";
 
@@ -19,12 +18,17 @@ import {
 import type { LateChargeCard, PaymentsApi } from "../payments/paymentsClient";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { RowMenu } from "../shell/ui";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
-import { InvoiceDocument, SheetFrame } from "./InvoiceDocument";
+import { SheetFrame } from "../shell/SheetFrame";
+import {
+  type InvoiceDocumentApi,
+  invoiceDocumentApi as defaultInvoiceDocumentApi,
+} from "./invoiceDocumentClient";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
 import { LateChargeSection, lateHistory } from "./LateChargeCard";
@@ -38,21 +42,49 @@ import {
   unitOf,
 } from "./invoicesData";
 import { invoiceType, ivt } from "./text";
-import { DetailLayout, PageHeader, RightNote } from "../shell/layouts";
+import { DetailLayout, PageHeader, WithNote } from "../shell/layouts";
 import { PayerCard, type PayerCardReads } from "../payments/PayerCard";
 
 function textOf(value: JsonValue | undefined): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** Prints only the Invoice sheet (invoiceDocument.css), then the page is as before. */
-function printSheet() {
-  document.body.classList.add("ui-printing");
-  const done = () => {
-    document.body.classList.remove("ui-printing");
-  };
-  window.addEventListener("afterprint", done, { once: true });
-  window.print();
+type InvoicePageView =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; html: string };
+
+/**
+ * U9 (DL-303): the Invoice page from the server, the same page the Tenant bot sends. It is read
+ * again when the Invoice changes (a new version) and on Reload.
+ */
+function useInvoicePage(
+  api: InvoiceDocumentApi,
+  invoiceId: string,
+  version: number | null,
+): { page: InvoicePageView; reload: () => void } {
+  const [page, setPage] = useState<InvoicePageView>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (version === null) return undefined;
+    let current = true;
+    setPage({ kind: "loading" });
+    api.page(invoiceId).then(
+      (html) => {
+        if (current) setPage({ kind: "ready", html });
+      },
+      () => {
+        if (current) setPage({ kind: "failed" });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, invoiceId, version, attempt]);
+  const reload = useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+  return { page, reload };
 }
 
 /** The bar from the issue date to the later of the Due Date and today, with a dot for each. */
@@ -238,6 +270,7 @@ export function InvoiceDetail({
   onChanged,
   lateApi,
   payerCard,
+  invoiceDocumentApi = defaultInvoiceDocumentApi,
 }: {
   language: Language;
   api: Pick<
@@ -248,6 +281,8 @@ export function InvoiceDetail({
   lateApi?: Pick<PaymentsApi, "lateCharge" | "reduceLateCharge">;
   /** The reads of the shared Customer card (design v81); none shows the short card. */
   payerCard?: PayerCardReads;
+  /** U9 (DL-303): the Invoice page from the server; the real server when not given. */
+  invoiceDocumentApi?: InvoiceDocumentApi;
   /** Something was saved; the list reads again. */
   onChanged: () => void;
   invoiceId: string;
@@ -258,8 +293,12 @@ export function InvoiceDetail({
   today: string;
   capabilities: ReadonlySet<string> | null;
 }) {
-  const { buildingOfUnitNumber } = useBuildingChoice();
   const [invoice, setInvoice] = useState<InvoiceResource | null>(null);
+  const { page, reload: reloadPage } = useInvoicePage(
+    invoiceDocumentApi,
+    invoiceId,
+    invoice?.version ?? null,
+  );
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
     "issue" | "adjust" | "void" | "delete" | null
@@ -350,6 +389,23 @@ export function InvoiceDetail({
   }
 
   const state = stateOf(invoice, today);
+  const changeable = state !== "draft" && state !== "void";
+  const mayAdjust = changeable && may("invoices.adjust");
+  const mayVoid = changeable && may("invoices.void");
+  // Owner 23/11/2026: the phone's "More" menu only when Print, Adjust and Void are all there.
+  const moreMenu = mayAdjust && mayVoid;
+  // U9 (DL-303): Print Invoice opens the PDF of the server's page, the one the Tenant bot sends.
+  const printPdf = () => {
+    window.open(invoiceDocumentApi.pdfUrl(invoice.id), "_blank", "noopener");
+  };
+  const openAdjust = () => {
+    setNotice(null);
+    setDialog("adjust");
+  };
+  const openVoid = () => {
+    setNotice(null);
+    setDialog("void");
+  };
   const name = data?.names.get(invoice.customer_id) ?? null;
   const unit = data === null ? "" : unitOf(data, invoice);
   const leaseNumber =
@@ -469,7 +525,7 @@ export function InvoiceDetail({
               )}
             {state === "draft" && may("invoices.create") && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   setNotice(null);
                   setDialog("delete");
@@ -494,41 +550,71 @@ export function InvoiceDetail({
                   {ivt(language, "act_receive")}
                 </a>
               )}
-            <button className="ui-btn" onClick={printSheet} type="button">
+            {/* Owner 23/11/2026 (phone button fixes, items 1, 2 and 5): each button keeps its
+                "Manager only" note with it, Void is red, and on a phone Print, Adjust and Void
+                sit in one "More" menu when all three are there. From 640 px all show. */}
+            <button
+              className={moreMenu ? "ui-btn ui-nophone" : "ui-btn"}
+              onClick={printPdf}
+              type="button"
+            >
               <Icon name="print" />
               {ivt(language, "act_print")}
             </button>
-            {state !== "draft" &&
-              state !== "void" &&
-              may("invoices.adjust") && (
-                <>
-                  <button
-                    className="ui-btn"
-                    onClick={() => {
-                      setNotice(null);
-                      setDialog("adjust");
-                    }}
-                    type="button"
-                  >
-                    {ivt(language, "act_adjust")}
-                  </button>
-                  <RightNote>{ivt(language, "mgr_badge")}</RightNote>
-                </>
-              )}
-            {state !== "draft" && state !== "void" && may("invoices.void") && (
-              <>
+            {mayAdjust && (
+              <WithNote
+                className={moreMenu ? "ui-nophone" : undefined}
+                note={ivt(language, "mgr_badge")}
+              >
+                <button className="ui-btn" onClick={openAdjust} type="button">
+                  {ivt(language, "act_adjust")}
+                </button>
+              </WithNote>
+            )}
+            {mayVoid && (
+              <WithNote
+                className={moreMenu ? "ui-nophone" : undefined}
+                note={ivt(language, "mgr_badge")}
+              >
                 <button
-                  className="ui-btn"
-                  onClick={() => {
-                    setNotice(null);
-                    setDialog("void");
-                  }}
+                  className="ui-btn danger"
+                  onClick={openVoid}
                   type="button"
                 >
                   {ivt(language, "act_void")}
                 </button>
-                <RightNote>{ivt(language, "mgr_badge")}</RightNote>
-              </>
+              </WithNote>
+            )}
+            {moreMenu && (
+              <span className="ui-phoneonly">
+                <RowMenu
+                  label={ivt(language, "act_more")}
+                  name={ivt(language, "act_more")}
+                >
+                  <button className="ui-btn" onClick={printPdf} type="button">
+                    <Icon name="print" />
+                    {ivt(language, "act_print")}
+                  </button>
+                  <WithNote note={ivt(language, "mgr_badge")}>
+                    <button
+                      className="ui-btn"
+                      onClick={openAdjust}
+                      type="button"
+                    >
+                      {ivt(language, "act_adjust")}
+                    </button>
+                  </WithNote>
+                  <WithNote note={ivt(language, "mgr_badge")}>
+                    <button
+                      className="ui-btn danger"
+                      onClick={openVoid}
+                      type="button"
+                    >
+                      {ivt(language, "act_void")}
+                    </button>
+                  </WithNote>
+                </RowMenu>
+              </span>
             )}
           </>
         }
@@ -722,17 +808,39 @@ export function InvoiceDetail({
           <p>{ivt(language, "draft_banner")}</p>
         </div>
       )}
+      {page.kind === "loading" && (
+        <div className="ui-notice" role="status">
+          <Icon name="info" />
+          <p>{ivt(language, "doc_loading")}</p>
+        </div>
+      )}
+      {page.kind === "failed" && (
+        <div className="ui-notice err" role="alert">
+          <Icon name="alert" />
+          <p>{ivt(language, "doc_failed")}</p>
+          <button className="ui-btn" onClick={reloadPage} type="button">
+            {ivt(language, "doc_reload")}
+          </button>
+        </div>
+      )}
       <DetailLayout
         main={
-          <SheetFrame>
-            <InvoiceDocument
-              invoice={invoice}
-              name={name}
-              phone={data?.phones.get(invoice.customer_id) ?? null}
-              building={buildingOfUnitNumber(unit)}
-              unit={unit}
-            />
-          </SheetFrame>
+          page.kind === "ready" ? (
+            <SheetFrame>
+              {/* The server's page, the one the Tenant bot sends. Without allow-scripts no
+                  script runs in the frame; allow-same-origin lets it load its fonts and logo. */}
+              <iframe
+                className="ui-docframe"
+                sandbox="allow-same-origin"
+                srcDoc={page.html}
+                title={
+                  invoice.status === "DRAFT"
+                    ? ivt(language, "doc_title")
+                    : `${ivt(language, "doc_title")} ${invoice.invoice_number}`
+                }
+              />
+            </SheetFrame>
+          ) : null
         }
         side={
           <>

@@ -20,6 +20,12 @@ Changes (browser mutation checks): Expense requests and reports, decisions, adva
 back staff, voids, expenses recorded straight, supplier bill payments and their reversal, money
 moves, owner money, petty cash top-ups, cash counts and the riel paid for a Refund from a riel
 account (`POST .../ledger/refund-riel`, `ledger.money_move`, DL-161).
+
+Accountant AI (DL-281): an Expense report, a bill brought back and an expense recorded straight
+(so also a supplier bill) carry `bill`: the photos uploaded first, or "No bill" with the reason,
+and the reason to send a bill like one already recorded. `app.gl_attach_bill` joins it to the
+record in the same transaction; a refused bill answers `BILL_NEEDED`, `BILL_PHOTO_NOT_FOUND` or
+`BILL_REPEATED`, and nothing is written.
 """
 
 from __future__ import annotations
@@ -32,7 +38,7 @@ from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from property_rental.api_refusals import Refusal, RefusedRequest
 from property_rental.browser_security import require_browser_mutation
@@ -59,7 +65,11 @@ class LedgerMoneyRefused(PermissionError):
 
 
 class LedgerMoneyInvalid(ValueError):
-    """The values are refused."""
+    """The values are refused; `code` names a bill refusal the form answers (DL-281)."""
+
+    def __init__(self, message: str = "", code: str = "LEDGER_MONEY_INVALID") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class LedgerMoneyConflict(RuntimeError):
@@ -74,12 +84,12 @@ def _iso_date(raw: object) -> object:
     return date.fromisoformat(raw) if isinstance(raw, str) else raw
 
 
-def _uuid(raw: object) -> object:
+def _uuid_from_text(raw: object) -> object:
     return UUID(raw) if isinstance(raw, str) else raw
 
 
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
-Id = Annotated[UUID, BeforeValidator(_uuid)]
+Id = Annotated[UUID, BeforeValidator(_uuid_from_text)]
 Cents = Annotated[int, Field(ge=1, le=10**13)]
 Code = Annotated[str, Field(pattern=r"^[0-9]{4}$")]
 Words = Annotated[str, Field(min_length=1, max_length=500)]
@@ -96,6 +106,18 @@ class SupplierBody(Body):
     note: Note | None = None
 
 
+class BillAttach(Body):
+    """The bill of an Expense report, a bill brought back or an expense (Accountant AI, DL-281):
+    the photos uploaded first, or "No bill" with the reason. A bill like one already recorded
+    needs a reason. The bill number here is for an Expense report only; a bill brought back or
+    an expense keeps its own."""
+
+    photo_ids: Annotated[list[Id], Field(max_length=5)] = []
+    no_bill_reason: Note | None = None
+    repeat_reason: Note | None = None
+    bill_number: Annotated[str, Field(max_length=80)] | None = None
+
+
 class ExpenseRequestBody(Body):
     kind: Literal["REQUEST", "URGENT_REPORT"]
     account_code: Code
@@ -110,6 +132,15 @@ class ExpenseRequestBody(Body):
     spent_on: IsoDate | None = None
     paid_how: Literal["ADVANCE", "CASH", "PAY_LATER", "OWN_MONEY"]
     paid_from_code: Code | None = None
+    # An Expense report (money already spent) comes with its bill; a request before spending
+    # has none yet: the bill comes when it is brought back (owner 24/11/2026, DL-281).
+    bill: BillAttach | None = None
+
+    @model_validator(mode="after")
+    def _bill_with_a_report(self) -> ExpenseRequestBody:
+        if (self.kind == "URGENT_REPORT") != (self.bill is not None):
+            raise ValueError("An Expense report has a bill; a request before spending has none")
+        return self
 
 
 class DecisionBody(Body):
@@ -128,6 +159,7 @@ class BillBody(Body):
     bill_number: Annotated[str, Field(max_length=80)] | None = None
     supplier_id: Id | None = None
     due_date: IsoDate | None = None
+    bill: BillAttach
 
 
 class ReasonBody(Body):
@@ -147,6 +179,7 @@ class ExpenseBody(Body):
     bill_number: Annotated[str, Field(max_length=80)] | None = None
     due_date: IsoDate | None = None
     unit_id: Id | None = None
+    bill: BillAttach
 
 
 class BillPaymentBody(Body):
@@ -449,6 +482,36 @@ VIEWS = {
 }
 
 
+# The forms that hold a bill and the record their function makes (DL-281).
+BILL_RECORDS = {"submit_request": "request", "record_bill": "expense", "record_expense": "expense"}
+
+
+def _attach_bill(
+    connection: psycopg.Connection[Any],
+    property_id: UUID,
+    actor_id: str,
+    action: str,
+    made: UUID,
+    bill: dict[str, Any],
+) -> None:
+    """Joins the bill to the record made in the same transaction (`app.gl_attach_bill`)."""
+    record = BILL_RECORDS[action]
+    connection.execute(
+        "SELECT app.gl_attach_bill(%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            property_id,
+            UUID(actor_id),
+            made if record == "request" else None,
+            made if record == "expense" else None,
+            [UUID(str(photo)) for photo in bill.get("photo_ids") or []],
+            bill.get("no_bill_reason"),
+            bill.get("bill_number") if record == "request" else None,
+            bill.get("repeat_reason"),
+            uuid4(),
+        ),
+    )
+
+
 def _json(value: Any) -> Any:
     if isinstance(value, datetime | date):
         return value.isoformat()
@@ -501,9 +564,12 @@ class PostgresLedgerMoneyFlow:
                 row = connection.execute(
                     f"SELECT app.{step.function}({marks})", parameters
                 ).fetchone()
+                result = None if row is None else row[0]
+                bill = values.get("bill")
+                if isinstance(bill, dict) and isinstance(result, UUID):
+                    _attach_bill(connection, property_id, actor_id, action, result, bill)
         except psycopg.Error as exc:
             raise _refusal(exc) from exc
-        result = None if row is None else row[0]
         return result if isinstance(result, UUID) else None
 
     def _select(self, query: str, parameters: dict[str, Any]) -> tuple[dict[str, Any], ...]:
@@ -536,9 +602,21 @@ class PostgresLedgerMoneyFlow:
 OWN_SENTENCES = frozenset({"42501", "22023", "55000"})
 
 
+# The bill refusals the forms answer: a photo or "No bill" is needed, a photo is not the
+# sender's, or the bill looks like one already recorded (the form shows the repeats again).
+BILL_HINTS = {
+    "BILL_NEEDED": "BILL_NEEDED",
+    "PHOTO_NOT_FOUND": "BILL_PHOTO_NOT_FOUND",
+    "REPEATED_BILL": "BILL_REPEATED",
+}
+
+
 def _refusal(exc: psycopg.Error) -> Exception:
     state = exc.sqlstate or ""
     message = (exc.diag.message_primary or "Refused") if state in OWN_SENTENCES else ""
+    hint = exc.diag.message_hint or ""
+    if state == "22023" and hint in BILL_HINTS:
+        return LedgerMoneyInvalid(message, BILL_HINTS[hint])
     if state == "42501":
         return LedgerMoneyRefused(message)
     if state in ("55000", "23505"):
@@ -577,6 +655,8 @@ def _http(exc: Exception) -> Exception:
         (LedgerMoneyConflict, status.HTTP_409_CONFLICT, "LEDGER_MONEY_CONFLICT"),
     ):
         if isinstance(exc, kind):
+            if isinstance(exc, LedgerMoneyInvalid):
+                code = exc.code
             return RefusedRequest(Refusal(status_code, code, str(exc) or "Refused"))
     return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 

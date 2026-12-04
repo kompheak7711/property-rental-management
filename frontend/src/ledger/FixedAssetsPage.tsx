@@ -20,6 +20,16 @@ import {
   type AssetsApi,
   assetsApi as defaultAssetsApi,
 } from "./assetsClient";
+import {
+  amountText,
+  type BillDraft,
+  BillField,
+  billProblem,
+  billSent,
+  EMPTY_BILL,
+  rielToCents,
+  sendWithBill,
+} from "./BillField";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
   type SpendingApi,
@@ -36,7 +46,7 @@ import {
   SupplierField,
   supplierId,
   useBusy,
-} from "./SpendingPage";
+} from "./parts";
 import { lt, monthLabel } from "./text";
 import { PageHead } from "../shell/pageHead";
 
@@ -357,6 +367,8 @@ function AddAssetDialog({
   const [from, setFrom] = useState(pick(payFrom, "1020"));
   const [supplier, setSupplier] = useState("");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
+  // Accountant AI (DL-281): a bought asset keeps its bill too; the AI may read it.
+  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const cents = centsFromText(cost);
   const wholeYears = /^\d+$/.test(years.trim()) ? Number(years.trim()) : null;
   const later = from === LATER;
@@ -382,45 +394,82 @@ function AddAssetDialog({
       found.years = lt(language, "fa_e_life");
     if (later && supplier.trim() === "")
       found.supplier = lt(language, "x_e_sup");
+    const problem = billProblem(language, bill);
+    if (problem !== null) found.bill = problem;
     setErrors(found);
     if (Object.keys(found).length > 0 || cents === null || wholeYears === null)
       return;
     const name = item.trim();
-    work.run(async () => {
-      const supplierRef = later
-        ? await supplierId(spendingApi, propertyId, form, supplier)
-        : null;
-      const made = await spendingApi.recordExpense(propertyId, {
-        expense_date: day,
-        account_code: account,
-        description: name,
-        amount_cents: cents,
-        paid_from_code: later ? null : from,
-        supplier_id: supplierRef,
-        bill_number: null,
-        due_date: later ? addDays(day, form.bill_days) : null,
-        unit_id: unit === "" ? null : unit,
-      });
-      const register = await api.read(propertyId);
-      const added = register.assets.find((row) => row.expense_id === made);
-      if (added !== undefined && added.useful_life_years !== wholeYears) {
-        await api.changeLife(
+    const warned = bill.repeats.length > 0;
+    work.run(
+      async () => {
+        const supplierRef = later
+          ? await supplierId(spendingApi, propertyId, form, supplier)
+          : null;
+        const sent = await sendWithBill(
+          spendingApi.bill,
           propertyId,
-          added.id,
-          wholeYears,
-          lt(language, "fa_life_why"),
+          bill,
+          {
+            currency: "USD",
+            spent_on: day,
+            supplier_id: supplierRef,
+            amount_cents: cents,
+            riel_amount: null,
+            bill_number: null,
+            skip_request: null,
+            skip_expense: null,
+          },
+          () =>
+            spendingApi.recordExpense(propertyId, {
+              expense_date: day,
+              account_code: account,
+              description: name,
+              amount_cents: cents,
+              paid_from_code: later ? null : from,
+              supplier_id: supplierRef,
+              bill_number: null,
+              due_date: later ? addDays(day, form.bill_days) : null,
+              unit_id: unit === "" ? null : unit,
+              bill: billSent(bill),
+            }),
         );
-      }
-      const row = (await spendingApi.expenses(propertyId)).find(
-        (expense) => expense.id === made,
-      );
-      return lt(
-        language,
-        "fa_saved",
-        added?.asset_number ?? "",
-        row?.entry_number ?? "",
-      );
-    }, onSaved);
+        if ("repeats" in sent) return sent;
+        const made = sent.sent;
+        const register = await api.read(propertyId);
+        const added = register.assets.find((row) => row.expense_id === made);
+        if (added !== undefined && added.useful_life_years !== wholeYears) {
+          await api.changeLife(
+            propertyId,
+            added.id,
+            wholeYears,
+            lt(language, "fa_life_why"),
+          );
+        }
+        const row = (await spendingApi.expenses(propertyId)).find(
+          (expense) => expense.id === made,
+        );
+        return {
+          saved: lt(
+            language,
+            "fa_saved",
+            added?.asset_number ?? "",
+            row?.entry_number ?? "",
+          ),
+        };
+      },
+      (result) => {
+        if ("repeats" in result) {
+          setBill((now) => ({ ...now, repeats: result.repeats }));
+          setErrors((now) => ({
+            ...now,
+            repeat: warned ? lt(language, "bl_e_repeat_why") : null,
+          }));
+          return;
+        }
+        onSaved(result.saved);
+      },
+    );
   }
 
   return (
@@ -563,6 +612,37 @@ function AddAssetDialog({
           value={supplier}
         />
       )}
+      <BillField
+        api={spendingApi.bill}
+        error={errors.bill ?? null}
+        form={later ? "SUPPLIER_BILL" : "RECORD_EXPENSE"}
+        language={language}
+        onChange={setBill}
+        onRead={(read) => {
+          if (read.bill_date !== null && read.bill_date <= form.today) {
+            setDay(read.bill_date);
+          }
+          if (read.total_minor !== null && read.currency === "USD") {
+            setCost(amountText(read.total_minor, "USD"));
+          } else if (
+            read.total_minor !== null &&
+            read.currency === "KHR" &&
+            form.rate !== null
+          ) {
+            setCost(
+              amountText(
+                rielToCents(read.total_minor, form.rate.khr_per_usd),
+                "USD",
+              ),
+            );
+          }
+          const named = read.supplier_name ?? read.supplier_read;
+          if (named !== null) setSupplier(named);
+        }}
+        propertyId={propertyId}
+        repeatError={errors.repeat ?? null}
+        value={bill}
+      />
       <p aria-live="polite" className="ui-muted">
         {hint}
       </p>

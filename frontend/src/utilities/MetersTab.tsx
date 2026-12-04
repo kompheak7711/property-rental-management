@@ -10,7 +10,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   MEASUREMENT_UNIT_CODES,
   measurementUnitLabel,
-} from "../measurementUnits";
+} from "./measurementUnits";
 import { DateInput, isDay } from "../shell/DateInput";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";

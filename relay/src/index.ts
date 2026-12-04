@@ -24,9 +24,13 @@ import {
 import {
   CHAT_STEP_SECONDS,
   formAnswers,
+  HELPER_TAP,
   LINK_BLOCK_SECONDS,
   noteLanguage,
+  noteOfficeAsk,
+  noteOfficeManager,
   noteOfficePull,
+  officeAway,
   offlineTexts,
   send,
   tenantAnswer,
@@ -34,14 +38,23 @@ import {
 } from "./offline.ts";
 import {
   customerAnswer,
+  MAX_CARD_CHARS,
   offlineBody,
+  saveCustomerCard,
+  STAFF_TAPS,
   staffAnswer,
   staffFormAnswers,
   type BotFacts,
   type CustomerTexts,
   type StaffTexts,
 } from "./offline_bots.ts";
-import { managerAnswer, MANAGER_ROLE, type ManagerFacts } from "./manager.ts";
+import {
+  managerAnswer,
+  MANAGER_ROLES,
+  MANAGER_TAP,
+  type ManagerFacts,
+} from "./manager.ts";
+import { officeBack, watchOffice } from "./away.ts";
 import { tenantAppPage } from "./tenant_app.ts";
 import { staffAppPage } from "./staff_app.ts";
 import { BOTS, type BotCode, type Bytes, type Env } from "./types.ts";
@@ -76,7 +89,7 @@ async function chatAnswer(
 ): Promise<Answered | null> {
   if (bot === "MANAGER") {
     // The Owner's AI Manager bot (DL-264): the relay never answers a question itself.
-    const answered = await managerAnswer(env, update);
+    const answered = await managerAnswer(env, update, now);
     return { relay: answered.facts, out: answered.out };
   }
   if (bot === "TENANT") {
@@ -93,7 +106,7 @@ async function chatAnswer(
   }
   const texts = await offlineBody<StaffTexts>(env, "STAFF");
   if (!texts) return null;
-  const answered = await staffAnswer(env, texts, update);
+  const answered = await staffAnswer(env, texts, update, now);
   return { relay: answered.facts, out: answered.out };
 }
 
@@ -342,10 +355,59 @@ async function webhook(
     { ...plain, ...(relay ? { relay } : {}) },
     now,
   );
+  if (relay && "ask" in relay && relay.ask) {
+    // DL-273: the office collects the Tenant helper's questions every 10 seconds.
+    await env.DB.prepare("INSERT INTO asks (item_id) VALUES (?)")
+      .bind(itemId)
+      .run();
+  }
   for (const message of outgoing) {
     await send(env, message, fetcher);
   }
+  await answerTap(env, bot, token, update, fetcher);
   return new Response("ok");
+}
+
+// DL-272: a tapped Tenant helper button stops its "loading" sign at once; the answer comes as a
+// message. DL-288: so does a tap on the Manager's language buttons in the AI Manager bot.
+// DL-289: so do the AI Manager's suggestion card buttons and the Staff bot's task buttons.
+async function answerTap(
+  env: Env,
+  bot: BotCode,
+  token: string,
+  update: Record<string, unknown>,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const tap = update.callback_query as Record<string, unknown> | undefined;
+  const prefixes: readonly string[] =
+    bot === "TENANT"
+      ? [HELPER_TAP]
+      : bot === "MANAGER"
+        ? [MANAGER_TAP]
+        : bot === "STAFF"
+          ? STAFF_TAPS
+          : [];
+  if (
+    typeof tap !== "object" ||
+    tap === null ||
+    typeof tap.id !== "string" ||
+    typeof tap.data !== "string" ||
+    !prefixes.some((prefix) => (tap.data as string).startsWith(prefix))
+  ) {
+    return;
+  }
+  try {
+    await fetcher(
+      `${env.TELEGRAM_API ?? DEFAULT_API}/bot${token}/answerCallbackQuery`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ callback_query_id: tap.id }),
+      },
+    );
+  } catch {
+    // Telegram stops the sign by itself after a while.
+  }
 }
 
 function corsHeaders(request: Request): Record<string, string> {
@@ -562,6 +624,8 @@ async function formAnswer(
   now: number,
   fetcher: typeof fetch,
 ): Promise<Answered | null> {
+  // DL-294: while the office is away the person hears that the system is down for a short time.
+  const away = await officeAway(env, now);
   if (bot === "STAFF") {
     const texts = await offlineBody<StaffTexts>(env, "STAFF");
     if (!texts) return null;
@@ -574,6 +638,7 @@ async function formAnswer(
       fields,
       choices ? (JSON.parse(choices.body) as Record<string, unknown>) : null,
       now,
+      away,
     );
     let alerted = false;
     for (const alert of answers.alerts) {
@@ -599,6 +664,7 @@ async function formAnswer(
       fields,
       caller.data ? (JSON.parse(caller.data) as Record<string, unknown>) : null,
       now,
+      away,
     );
     let alerted = false;
     for (const alert of answers.alerts) {
@@ -612,20 +678,35 @@ async function formAnswer(
   return null;
 }
 
-async function office(request: Request, env: Env, now: number, path: string[]) {
+async function office(
+  request: Request,
+  env: Env,
+  now: number,
+  path: string[],
+  fetcher: typeof fetch,
+) {
   const body = new Uint8Array(await request.arrayBuffer());
   if (!(await officeSigned(request, body, env, now))) {
     return json({ error: "signature" }, 401);
   }
   const [what, which] = path;
   if (what === "items" && request.method === "GET") {
-    // The AI Manager bot's items alone (?bot=manager), collected every 10 seconds; the other
-    // bots' items without them, every 150 seconds (DL-219, DL-264).
-    const onlyManager =
-      new URL(request.url).searchParams.get("bot") === "manager";
-    if (!onlyManager) {
+    // The AI Manager bot's items alone (?bot=manager) and the Tenant helper's questions alone
+    // (?bot=ask), each collected every 10 seconds; every bot's items but the AI Manager's,
+    // every 150 seconds (DL-219, DL-264, DL-273).
+    const lane = new URL(request.url).searchParams.get("bot");
+    const onlyManager = lane === "manager";
+    const onlyAsks = lane === "ask";
+    if (onlyAsks) {
+      await noteOfficeAsk(env, now);
+    } else if (onlyManager) {
+      await noteOfficeManager(env, now);
+    } else {
       await noteOfficePull(env, now);
     }
+    // DL-294: the first collection after a stop says "back" to the Owner and to each person who
+    // heard the "system down" words.
+    await officeBack(env, now, fetcher);
     const limit = Math.max(
       1,
       Math.min(
@@ -634,8 +715,11 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
       ),
     );
     const rows = await env.DB.prepare(
-      "SELECT id, bot, kind, received_at, sealed FROM items " +
-        `WHERE bot ${onlyManager ? "=" : "<>"} 'MANAGER' ORDER BY received_at, id LIMIT ?`,
+      "SELECT id, bot, kind, received_at, sealed FROM items WHERE " +
+        (onlyAsks
+          ? "id IN (SELECT item_id FROM asks)"
+          : `bot ${onlyManager ? "=" : "<>"} 'MANAGER'`) +
+        " ORDER BY received_at, id LIMIT ?",
     )
       .bind(limit)
       .all<{
@@ -769,13 +853,12 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
               (personData(user as { data?: unknown }) ?? "").length <=
                 MAX_PERSON_DATA_CHARS)),
       );
-    // The AI Manager bot has one person at most: the Owner (DL-264).
+    // The AI Manager bot has the Owner (DL-264) and the Manager (DL-288), each at most once.
+    const managerRoles = (users as { role: string }[]).map((user) => user.role);
     const managerValid =
       bot !== "MANAGER" ||
-      ((users as { role: string }[]).length <= 1 &&
-        (users as { role: string }[]).every(
-          (user) => user.role === MANAGER_ROLE,
-        ));
+      (managerRoles.every((role) => MANAGER_ROLES.includes(role)) &&
+        new Set(managerRoles).size === managerRoles.length);
     if (!valid || !managerValid) {
       return json({ error: "access_list" }, 400);
     }
@@ -796,6 +879,30 @@ async function office(request: Request, env: Env, now: number, path: string[]) {
     }
     await env.DB.batch(statements);
     return json({ count: (users as unknown[]).length });
+  }
+  if (what === "card" && which === "customer" && request.method === "PUT") {
+    // DL-278: the Front desk AI filled a request card for this person.
+    let sent: { user_id?: unknown; card?: unknown };
+    try {
+      sent = JSON.parse(new TextDecoder().decode(body)) as typeof sent;
+    } catch {
+      return json({ error: "not_json" }, 400);
+    }
+    const user = sent?.user_id;
+    const card = sent?.card;
+    if (
+      typeof user !== "number" ||
+      !Number.isSafeInteger(user) ||
+      user <= 0 ||
+      typeof card !== "object" ||
+      card === null ||
+      Array.isArray(card) ||
+      JSON.stringify(card).length > MAX_CARD_CHARS
+    ) {
+      return json({ error: "card" }, 400);
+    }
+    await saveCustomerCard(env, user, card as Record<string, unknown>, now);
+    return json({ saved: true });
   }
   if (what === "choices" && request.method === "PUT") {
     const bot = botFromPath(which);
@@ -855,6 +962,9 @@ async function removeItems(env: Env, ids: string[]): Promise<number> {
     env.DB.prepare(
       "DELETE FROM items WHERE id IN (SELECT value FROM json_each(?))",
     ).bind(list),
+    env.DB.prepare(
+      "DELETE FROM asks WHERE item_id IN (SELECT value FROM json_each(?))",
+    ).bind(list),
   ]);
   return before?.n ?? 0;
 }
@@ -899,6 +1009,10 @@ export async function cleanUp(env: Env, now: number): Promise<number> {
     ),
     env.DB.prepare("DELETE FROM start_codes_used WHERE used_at < ?").bind(
       now - LINK_BLOCK_SECONDS,
+    ),
+    // DL-294: a "back" message not sent in 7 days (the office never came back) is dropped.
+    env.DB.prepare("DELETE FROM waiting WHERE at < ?").bind(
+      now - KEEP_DAYS * 86400,
     ),
   ]);
   return old.results.length;
@@ -1027,7 +1141,7 @@ export async function handle(
     });
   }
   if (path[0] === "office") {
-    return office(request, env, now, path.slice(1));
+    return office(request, env, now, path.slice(1), fetcher);
   }
   if (
     path[0] === "aba" &&
@@ -1040,11 +1154,28 @@ export async function handle(
   return new Response("not found", { status: 404 });
 }
 
+// The relay's timer runs every 5 minutes (wrangler.toml): the Owner's alert when the office
+// stopped collecting (DL-294), and once an hour the clean-up.
+export async function onTimer(
+  env: Env,
+  scheduledTime: number,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const now = Math.floor(scheduledTime / 1000);
+  await watchOffice(env, now, fetcher);
+  if (new Date(scheduledTime).getUTCMinutes() < 5) {
+    await cleanUp(env, now);
+  }
+}
+
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handle(request, env);
   },
-  async scheduled(_event: unknown, env: Env): Promise<void> {
-    await cleanUp(env, Math.floor(Date.now() / 1000));
+  async scheduled(
+    event: { scheduledTime?: number } | undefined,
+    env: Env,
+  ): Promise<void> {
+    await onTimer(env, event?.scheduledTime ?? Date.now(), fetch);
   },
 };

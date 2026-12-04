@@ -18,7 +18,9 @@ import pytest
 from alembic.script import ScriptDirectory
 from psycopg import Connection, Error
 
-from property_rental.unit_api import PostgresUnitResourceFlow
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
+)
 from test_customer_migration import insert_customer
 from test_lease_migration import create_draft
 from test_parking_spaces_migration import _config, add_vehicle, migrated_database_url, setup
@@ -112,7 +114,7 @@ def space(
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(_config())
-    assert scripts.get_heads() == ["20270826_452"]  # parking step 3b 440 follows 439
+    assert scripts.get_heads() == ["20271004_484"]  # parking step 3b 440 follows 439
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270812_437"
     with pytest.raises(RuntimeError, match="forward-only"):

@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS items (
 );
 CREATE INDEX IF NOT EXISTS items_received ON items (received_at);
 
+-- The items that are questions for the Tenant helper (DL-273): the office collects them every
+-- 10 seconds. Removed with their item.
+CREATE TABLE IF NOT EXISTS asks (
+  item_id TEXT PRIMARY KEY
+);
+
 -- Photos, videos and voice notes of an item; the sealed bytes are in R2 under "m/<id>".
 CREATE TABLE IF NOT EXISTS media (
   id TEXT PRIMARY KEY,
@@ -56,6 +62,24 @@ CREATE TABLE IF NOT EXISTS rate (
 CREATE TABLE IF NOT EXISTS office_seen (
   what TEXT PRIMARY KEY,
   at INTEGER NOT NULL
+);
+
+-- DL-294: who heard that the system is down for a short time (one row a person and bot, with
+-- their language), for one "We are back" message when the office collects again.
+CREATE TABLE IF NOT EXISTS waiting (
+  bot TEXT NOT NULL,
+  chat_id INTEGER NOT NULL,
+  language TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (bot, chat_id)
+);
+
+-- DL-294: the Owner's alert that the office stopped collecting: since when, and when it was
+-- last sent. The row goes when the office collects again.
+CREATE TABLE IF NOT EXISTS office_alert (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  away_since INTEGER NOT NULL,
+  alerted_at INTEGER NOT NULL
 );
 
 -- What the relay needs to answer while the office is away (DL-210), sent by the office app as

@@ -120,7 +120,8 @@ def test_the_catalog_table_holds_exactly_the_application_catalog(
         # with migration `20270414_264`, and the product and stock rights with `20270424_274`,
         # and the Quotation rights with `20270425_275`, and the Problem report rights with
         # `20270426_276`, and the Telegram bot rights with `20270430_281`, and the daily and
-        # weekly rent rights with `20270531_310`, and the HR rights with `20270430_300`.
+        # weekly rent rights with `20270531_310`, and the HR rights with `20270430_300`, and
+        # "AI office" and "Give tasks" with `20270916_473` (DL-288).
         expected = (
             "v1-057-reports"
             if capability in {"audit.export", "data.export", "reports.read"}
@@ -146,6 +147,14 @@ def test_the_catalog_table_holds_exactly_the_application_catalog(
             if capability.startswith("joint_inspections.")
             else "ai-manager-step-3"
             if capability.startswith("ai_manager.")
+            else "tenant-helper-step-6"
+            if capability.startswith("tenant_helper.")
+            else "front-desk-ai-step-6"
+            if capability.startswith("front_desk_ai.")
+            else "accountant-ai-step-1"
+            if capability.startswith("accountant_ai.")
+            else "ai-manager-upgrade-step-1"
+            if capability in {"ai_office.view", "staff_tasks.give"}
             else "login-slice-capability-catalog"
         )
         assert provenance == expected and finite is True

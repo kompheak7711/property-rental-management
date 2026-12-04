@@ -1,4 +1,5 @@
-// AI Manager step 3 (DL-263): the Owner's settings card and the AI Manager history page.
+// AI Manager step 3 (DL-263): the Owner's settings card and the AI Manager history page; the
+// AI Manager upgrade's Manager line (DL-288) and "Day review and needs attention" lines (DL-291).
 
 import {
   cleanup,
@@ -16,10 +17,14 @@ import {
   type AiManagerApi,
   type AiManagerCard,
   AiManagerChangedError,
+  type AiManagerManagerChange,
+  type AiManagerReview,
+  type AiManagerReviewChange,
   AiManagerForbiddenError,
   type AiMessage,
   aiManagerApi,
   centsFromText,
+  REVIEW_DEFAULTS,
   usdText,
 } from "./aiManagerClient";
 
@@ -40,6 +45,12 @@ const CARD: AiManagerCard = {
   version: 0,
   month_cost: "$6.20",
   month_used_percent: 31,
+  manager_actor_id: null,
+  manager_name: null,
+  manager_telegram_user_id: null,
+  manager_language: null,
+  manager_choices: [{ actor_id: "m-1", name: "Dara (Manager)" }],
+  review: REVIEW_DEFAULTS,
 };
 
 function message(
@@ -48,6 +59,7 @@ function message(
   body: string,
   reply_to: string | null = null,
   cost = "$0.00",
+  chat_role: AiMessage["chat_role"] = "OWNER",
 ): AiMessage {
   return {
     id,
@@ -56,6 +68,7 @@ function message(
     reply_to,
     body,
     cost,
+    chat_role,
   };
 }
 
@@ -70,6 +83,31 @@ function fakeApi(overrides: Partial<AiManagerApi> = {}): AiManagerApi {
           ...change,
           version: version + 1,
         }),
+      ),
+    saveManager: vi
+      .fn()
+      .mockImplementation(
+        (_property: string, version: number, change: AiManagerManagerChange) =>
+          Promise.resolve({
+            ...CARD,
+            manager_actor_id: change.manager_actor_id,
+            manager_name:
+              change.manager_actor_id === null ? null : "Dara (Manager)",
+            manager_telegram_user_id: change.manager_telegram_user_id,
+            version: version + 1,
+          }),
+      ),
+    saveReview: vi
+      .fn()
+      .mockImplementation(
+        (_property: string, version: number, change: AiManagerReviewChange) =>
+          Promise.resolve({
+            ...CARD,
+            review: Object.fromEntries(
+              Object.entries(change).filter(([key]) => key !== "reason"),
+            ) as unknown as AiManagerReview,
+            version: version + 1,
+          }),
       ),
     history: vi.fn().mockResolvedValue({ items: [], next_before: null }),
     ...overrides,
@@ -105,9 +143,17 @@ describe("AI Manager settings card", () => {
     await screen.findByText("AI Manager settings");
     fireEvent.click(screen.getByLabelText("AI Manager on"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("alert").textContent).toContain(
-      "Telegram account number",
-    );
+    // Every wrong field is marked at once, next to it.
+    const first = screen.getAllByRole("alert").map((n) => n.textContent);
+    expect(first).toEqual([
+      expect.stringContaining("Telegram account number"),
+      "Write a reason.",
+    ]);
+    expect(
+      screen
+        .getByLabelText("Owner's Telegram account number")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
     fireEvent.change(screen.getByLabelText("Owner's Telegram account number"), {
       target: { value: "123456789" },
     });
@@ -116,11 +162,15 @@ describe("AI Manager settings card", () => {
     fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
       target: { value: "25" },
     });
-    fireEvent.change(screen.getByLabelText("Reason for the change"), {
+    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Turn it on" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Saved. The AI Manager is on: send it a question in Telegram.",
+      ),
+    ).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
       enabled: true,
       owner_telegram_user_id: 123456789,
@@ -141,7 +191,7 @@ describe("AI Manager settings card", () => {
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
     await screen.findByText("AI Manager settings");
-    fireEvent.change(screen.getByLabelText("Reason for the change"), {
+    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Change" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -149,6 +199,30 @@ describe("AI Manager settings card", () => {
       "Someone saved these settings first",
     );
     expect(api.read).toHaveBeenCalledTimes(2);
+  });
+
+  it("TEST-FE-2391 says what Off means and shows dollars beside the amounts", async () => {
+    render(
+      <AiManagerSettingsCard
+        active
+        api={fakeApi({
+          read: vi.fn().mockResolvedValue({ ...CARD, enabled: false }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    await screen.findByText("AI Manager settings");
+    expect(
+      screen.getByText(
+        /Off: the bot answers "This bot is private." to everyone/,
+      ),
+    ).toBeTruthy();
+    const big = screen.getByLabelText("Big payment warning from");
+    expect(big.closest(".ui-money")?.textContent).toContain("$");
+    expect(
+      screen.getByLabelText("Monthly AI cost limit").closest(".ui-money"),
+    ).not.toBeNull();
   });
 
   it("TEST-FE-2384 says only the Owner may see it", async () => {
@@ -165,6 +239,349 @@ describe("AI Manager settings card", () => {
     expect(
       await screen.findByText("Only the Owner may see the AI Manager."),
     ).toBeTruthy();
+  });
+});
+
+describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
+  it("TEST-FE-2502 saves the Manager's app account and Telegram number with the version", async () => {
+    const api = fakeApi();
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    expect(await screen.findByText("Manager's Telegram")).toBeTruthy();
+    expect(screen.getByText("Now: no Manager uses the bot.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Manager's app account"), {
+      target: { value: "m-1" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("Manager's Telegram account number"),
+      { target: { value: "5151" } },
+    );
+    fireEvent.change(screen.getByLabelText(/Reason for the Manager change/), {
+      target: { value: "Dara asks the bot" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Manager" }));
+    expect(
+      await screen.findByText(
+        "Saved. The bot says hello to the Manager within a minute.",
+      ),
+    ).toBeTruthy();
+    expect(api.saveManager).toHaveBeenCalledWith("p1", 0, {
+      manager_actor_id: "m-1",
+      manager_telegram_user_id: 5151,
+      reason: "Dara asks the bot",
+    });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ai-manager-now").textContent).toContain(
+      "Now: Dara (Manager), Telegram 5151.",
+    );
+  });
+
+  it("TEST-FE-2503 needs both or neither, digits only, not the Owner's number, and a reason", async () => {
+    const api = fakeApi({
+      read: vi
+        .fn()
+        .mockResolvedValue({ ...CARD, owner_telegram_user_id: 4242 }),
+    });
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    await screen.findByText("Manager's Telegram");
+    const account = screen.getByLabelText("Manager's Telegram account number");
+    const save = screen.getByRole("button", { name: "Save Manager" });
+    fireEvent.change(account, { target: { value: "12ab" } });
+    fireEvent.click(save);
+    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
+      "Type the number the bot showed: digits only.",
+      "Write a reason.",
+    ]);
+    fireEvent.change(account, { target: { value: "4242" } });
+    fireEvent.click(save);
+    expect(screen.getAllByRole("alert")[0]?.textContent).toBe(
+      "This is the Owner's Telegram number. Type the Manager's own number.",
+    );
+    fireEvent.change(account, { target: { value: "5151" } });
+    fireEvent.click(save);
+    expect(
+      screen
+        .getByLabelText("Manager's app account")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(screen.getAllByRole("alert")[0]?.textContent).toBe(
+      "Pick the Manager's app account and type the Telegram number, or clear both.",
+    );
+    expect(api.saveManager).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2504 shows the Manager's picked language and clears the Manager", async () => {
+    const api = fakeApi({
+      read: vi.fn().mockResolvedValue({
+        ...CARD,
+        enabled: true,
+        version: 3,
+        manager_actor_id: "m-1",
+        manager_name: "Dara (Manager)",
+        manager_telegram_user_id: 5151,
+        manager_language: "km",
+      }),
+    });
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    expect((await screen.findByTestId("ai-manager-now")).textContent).toContain(
+      "Language picked: Khmer.",
+    );
+    fireEvent.change(screen.getByLabelText("Manager's app account"), {
+      target: { value: "" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("Manager's Telegram account number"),
+      { target: { value: "" } },
+    );
+    fireEvent.change(screen.getByLabelText(/Reason for the Manager change/), {
+      target: { value: "Dara left" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Manager" }));
+    expect(
+      await screen.findByText("Saved. No Manager uses the bot now."),
+    ).toBeTruthy();
+    expect(api.saveManager).toHaveBeenCalledWith("p1", 3, {
+      manager_actor_id: null,
+      manager_telegram_user_id: null,
+      reason: "Dara left",
+    });
+  });
+
+  it("TEST-FE-2505 marks the Manager's chat in the history and the hello as sent by the app", async () => {
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({
+          history: vi.fn().mockResolvedValue({
+            items: [
+              message(
+                "h1",
+                "HELLO",
+                "Hello Dara. I am the AI Manager.",
+                null,
+                "$0.00",
+                "MANAGER",
+              ),
+            ],
+            next_before: null,
+          }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("Hello to the Manager")).toBeTruthy();
+    expect(screen.getByText(/Manager's chat/)).toBeTruthy();
+    expect(screen.getByText("Sent by the app")).toBeTruthy();
+  });
+
+  it("TEST-FE-2506 sends the Manager change to its own address with the version and token", async () => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue(
+      "__Host-prm_csrf=token-2",
+    );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            ...CARD,
+            version: 5,
+            manager_actor_id: "m-1",
+            manager_name: "Dara (Manager)",
+            manager_telegram_user_id: 5151,
+            manager_language: "en",
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const saved = await aiManagerApi.saveManager("p1", 4, {
+      manager_actor_id: "m-1",
+      manager_telegram_user_id: 5151,
+      reason: "Test",
+    });
+    expect(saved.manager_language).toBe("en");
+    expect(saved.manager_choices).toEqual(CARD.manager_choices);
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/properties/p1/ai-manager/manager");
+    expect(init.headers).toMatchObject({
+      "If-Match": '"4"',
+      "X-CSRF-Token": "token-2",
+    });
+  });
+});
+
+describe("AI Manager day review", () => {
+  it("TEST-FE-2507 reads the 18:00 day review from the app and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "d1",
+                occurred_at: "2026-11-22T11:00:00+00:00",
+                kind: "DAY_REVIEW",
+                reply_to: null,
+                body: "Today's team work: 3 repairs done.",
+                cost: "$0.12",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["DAY_REVIEW"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="km"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("ការពិនិត្យការងារប្រចាំថ្ងៃ")).toBeTruthy();
+    expect(screen.getByText("ផ្ញើដោយកម្មវិធី")).toBeTruthy();
+  });
+});
+
+describe("AI Manager suggestion cards and staff tasks", () => {
+  it("TEST-FE-2508 reads the suggestion cards and the Cannot do notes and shows them as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "c1",
+                occurred_at: "2026-11-22T00:31:00+00:00",
+                kind: "SUGGESTION",
+                reply_to: null,
+                body: "The U204 air-con is open for 5 days.",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+              {
+                id: "n1",
+                occurred_at: "2026-11-22T03:10:00+00:00",
+                kind: "TASK_NOTE",
+                reply_to: null,
+                body: "T-0007 Dara cannot do: Fix the U204 air-con. Note: No spare part",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual([
+      "SUGGESTION",
+      "TASK_NOTE",
+    ]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("Suggestion card")).toBeTruthy();
+    expect(screen.getByText("Task note: cannot do")).toBeTruthy();
+    expect(screen.getAllByText("Sent by the app")).toHaveLength(2);
+  });
+});
+
+describe("AI Manager hand-over to the Manager", () => {
+  it("TEST-FE-2509 reads a hand-over sent to the Manager's chat and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "h1",
+                occurred_at: "2026-11-22T06:10:00+00:00",
+                kind: "HANDOVER",
+                reply_to: null,
+                body: "Front desk AI hand-over: Dara asks about parking.",
+                cost: "$0.00",
+                chat_role: "MANAGER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["HANDOVER"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="km"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("ការបញ្ជូនទៅអ្នកគ្រប់គ្រង")).toBeTruthy();
+    expect(screen.getByText("ផ្ញើដោយកម្មវិធី")).toBeTruthy();
+  });
+});
+
+describe("AI Manager FAQ suggestion", () => {
+  it("TEST-FE-2510 reads an FAQ suggestion card and shows it as sent by the app", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: [
+              {
+                id: "f1",
+                occurred_at: "2026-11-22T11:00:00+00:00",
+                kind: "FAQ_SUGGESTION",
+                reply_to: null,
+                body: "FAQ suggestion (from an office reply):\nQ: Can I pay by Wing?",
+                cost: "$0.00",
+                chat_role: "OWNER",
+              },
+            ],
+            next_before: null,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const page = await aiManagerApi.history("p1", null);
+    expect(page.items.map((item) => item.kind)).toEqual(["FAQ_SUGGESTION"]);
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({ history: vi.fn().mockResolvedValue(page) })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("FAQ suggestion")).toBeTruthy();
+    expect(screen.getByText("Sent by the app")).toBeTruthy();
   });
 });
 
@@ -203,6 +620,30 @@ describe("AI Manager history", () => {
     ).toBeTruthy();
     expect(history).toHaveBeenLastCalledWith("p1", "2026-11-22T00:30:00+00:00");
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
+  });
+
+  it("TEST-FE-2392 shows a dash, not a blank, when a blocked message has no answer", async () => {
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({
+          history: vi.fn().mockResolvedValue({
+            items: [
+              message(
+                "b1",
+                "BLOCKED",
+                "A message from Telegram account 1 was not answered.",
+              ),
+            ],
+            next_before: null,
+          }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    expect(await screen.findByText("Blocked")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
   });
 
   it("TEST-FE-2386 keeps an answer whose question is on an older page", () => {
@@ -267,5 +708,182 @@ describe("AI Manager client and rights", () => {
       AiManagerForbiddenError,
     );
     await waitFor(() => undefined);
+  });
+});
+
+describe("AI Manager upgrade: the day review and needs attention lines (DL-291)", () => {
+  it("TEST-FE-2524 shows the saved lines and saves the changed ones with the version and a reason", async () => {
+    const api = fakeApi();
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    expect(
+      await screen.findByText("Day review and needs attention"),
+    ).toBeTruthy();
+    const time = screen.getByLabelText<HTMLInputElement>(
+      "Day review time (every day)",
+    );
+    expect(time.value).toBe("18:00");
+    expect(
+      screen.getByLabelText<HTMLInputElement>(
+        "Urgent repair with nobody on it (minutes)",
+      ).value,
+    ).toBe("60");
+    expect(
+      screen.getByText(/staff checklist done by 18:00, up to 5 suggestions/),
+    ).toBeTruthy();
+    fireEvent.change(time, { target: { value: "18:30" } });
+    fireEvent.change(screen.getByLabelText("Normal repair open (days)"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+      target: { value: "Evening review later" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(
+      await screen.findByText("Saved. The next review uses the new values."),
+    ).toBeTruthy();
+    expect(api.saveReview).toHaveBeenCalledWith("p1", 0, {
+      ...REVIEW_DEFAULTS,
+      day_review_time: "18:30",
+      repair_normal_days: 5,
+      reason: "Evening review later",
+    });
+    expect(api.save).not.toHaveBeenCalled();
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Normal repair open (days)")
+        .value,
+    ).toBe("5");
+  });
+
+  it("TEST-FE-2525 marks every number outside its range and needs a reason; a stale version shows the newest", async () => {
+    const newer = {
+      ...CARD,
+      version: 3,
+      review: { ...REVIEW_DEFAULTS, meter_late_days: 4 },
+    };
+    const api = fakeApi({
+      saveReview: vi.fn().mockRejectedValue(new AiManagerChangedError()),
+      read: vi.fn().mockResolvedValueOnce(CARD).mockResolvedValue(newer),
+    });
+    render(
+      <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
+    );
+    await screen.findByText("Day review and needs attention");
+    fireEvent.change(
+      screen.getByLabelText("Urgent repair with nobody on it (minutes)"),
+      { target: { value: "10" } },
+    );
+    fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
+      target: { value: "2.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
+      "Type a whole number from 15 to 1440.",
+      "Type a whole number from 1 to 7.",
+      "Write a reason.",
+    ]);
+    expect(
+      screen
+        .getByLabelText("Late arrivals in one week")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(api.saveReview).not.toHaveBeenCalled();
+
+    fireEvent.change(
+      screen.getByLabelText("Urgent repair with nobody on it (minutes)"),
+      { target: { value: "90" } },
+    );
+    fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+      target: { value: "More time" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    expect(
+      await screen.findByText(
+        "Someone saved these settings first. The newest ones are shown; save again.",
+      ),
+    ).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLInputElement>("Meter reading late (days)")
+          .value,
+      ).toBe("4");
+    });
+  });
+
+  it("TEST-FE-2551 keeps a number typed as soon as the review lines show (the flaky TEST-FE-2525)", async () => {
+    // Resolves in the microtask right after React shows the lines, before React's own after-paint
+    // work runs; the draft used to be reset there, undoing what was typed.
+    const shown = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (
+          document.body.textContent.includes("Day review and needs attention")
+        ) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    render(
+      <AiManagerSettingsCard
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    await shown;
+    const urgent = screen.getByLabelText<HTMLInputElement>(
+      "Urgent repair with nobody on it (minutes)",
+    );
+    fireEvent.change(urgent, { target: { value: "10" } });
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLInputElement>(
+          "Urgent repair with nobody on it (minutes)",
+        ).value,
+      ).toBe("10");
+    });
+  });
+
+  it("TEST-FE-2526 sends the review lines to their own address with the version and token; a card without them shows the agreed numbers", async () => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue(
+      "__Host-prm_csrf=token-1",
+    );
+    const { review: _unused, ...plain } = CARD;
+    expect(_unused).toEqual(REVIEW_DEFAULTS);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: { ...plain, version: 2, day_review_time: "19:00" },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const saved = await aiManagerApi.saveReview("p 1", 1, {
+      ...REVIEW_DEFAULTS,
+      day_review_time: "19:00",
+      reason: "Later",
+    });
+    expect(saved.review).toEqual({
+      ...REVIEW_DEFAULTS,
+      day_review_time: "19:00",
+    });
+    const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(path).toBe("/properties/p%201/ai-manager/review");
+    expect(init.method).toBe("PUT");
+    expect(init.headers).toMatchObject({
+      "If-Match": '"1"',
+      "X-CSRF-Token": "token-1",
+    });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      day_review_time: "19:00",
+      reason: "Later",
+    });
   });
 });

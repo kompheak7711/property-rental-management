@@ -1,11 +1,14 @@
 // Synthetic real-browser checks, run through the documented Playwright harness.
 import { billingJournal } from "../invoiceClient";
-import { parseFinancialJson, stringifyFinancialJson } from "../financialJson";
+import {
+  parseFinancialJson,
+  stringifyFinancialJson,
+} from "../financial/financialJson";
 import {
   INTENT_DATABASE,
   MAX_SEALED_INTENT_BYTES,
   sealedIntentStore,
-} from "../sealedIntentStore";
+} from "../financial/sealedIntentStore";
 
 function check(value: unknown, label: string): asserts value {
   if (!value) throw new Error(label);

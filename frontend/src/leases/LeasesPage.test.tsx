@@ -5,6 +5,7 @@ import {
   BuildingSwitch,
 } from "../shell/buildingChoice";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -498,6 +499,23 @@ describe("Leases list", () => {
     fireEvent.click(ending);
     expect(window.location.hash).toBe("#/leases");
     expect(screen.getByText("7 Leases")).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2495 (browser test 25/11/2026) the side menu's plain Leases address after Home's Ending soon shows the whole list again", async () => {
+    window.location.hash = "#/leases?show=ending";
+    show(api());
+    await screen.findByRole("button", {
+      name: /^Ending soon: 1\./,
+      pressed: true,
+    });
+    act(() => {
+      window.location.hash = "#/leases";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByText("7 Leases")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Ending soon: 1\./ }),
+    ).toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -3526,7 +3544,7 @@ describe("New Lease and Renew", () => {
     show(api({ terminate }));
     // UI v81 pilot: "Manager only" is text beside the button, never inside it.
     const button = await screen.findByRole("button", {
-      name: "Terminate Lease",
+      name: "Terminate",
     });
     expect(button).not.toHaveTextContent("Manager");
     expect(screen.getByText("Manager only")).toBeInTheDocument();

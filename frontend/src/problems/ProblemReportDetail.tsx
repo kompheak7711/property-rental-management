@@ -33,7 +33,7 @@ import {
   typeIcon,
   typeName,
   whereText,
-} from "./ProblemReportsPage";
+} from "./parts";
 import {
   type ProblemReport,
   type ProblemStep,

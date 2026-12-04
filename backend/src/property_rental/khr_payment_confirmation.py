@@ -31,8 +31,8 @@ from property_rental.payment_confirmation import (
     PaymentConfirmationUnavailableError,
     _exact_json,
     _instant,
+    _require_nonzero_uuid,
     _text,
-    _uuid,
 )
 
 
@@ -156,14 +156,14 @@ class ConfirmKhrPaymentCommand:
 
     def __post_init__(self) -> None:
         for identity in (self.idempotency_key, self.payer_customer_id, self.payment_method_id):
-            _uuid(identity)
+            _require_nonzero_uuid(identity)
         for optional_identity in (
             self.lease_id,
             self.identified_invoice_id,
             self.identified_late_payment_charge_id,
         ):
             if optional_identity is not None:
-                _uuid(optional_identity)
+                _require_nonzero_uuid(optional_identity)
         _money(self.received_amount_minor)
         _money(self.usd_amount_cents)
         object.__setattr__(self, "received_at", _instant(self.received_at))
@@ -295,7 +295,7 @@ class KhrPaymentConfirmationService:
     def confirm_khr(
         self, property_id: UUID, command: ConfirmKhrPaymentCommand, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement("payments.record", str(property_id))):
             raise PaymentConfirmationAuthorizationError("Payment confirmation is not authorized")
         if not isinstance(command, ConfirmKhrPaymentCommand):
@@ -309,7 +309,7 @@ class KhrPaymentConfirmationService:
             )
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise PaymentConfirmationAuthorizationError(
                 "Payment actor identity is invalid"

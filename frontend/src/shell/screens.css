@@ -11,13 +11,13 @@
 }
 
 .ui-small {
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 .ui-sub2 {
   display: block;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
@@ -30,10 +30,10 @@
 .ui-badge {
   margin-left: 4px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--sunken);
   color: var(--text-2);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -56,7 +56,7 @@
 .ui-head h2 {
   margin: 0;
   color: var(--heading);
-  font-size: 1.6rem;
+  font-size: var(--fs-xxl);
 }
 
 .ui-hrow {
@@ -105,12 +105,12 @@
   min-height: 44px;
   padding: 9px 16px;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
   color: var(--btn-text);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--fs-m);
   font-weight: 600;
   letter-spacing: 0.02em;
   text-decoration: none;
@@ -174,7 +174,7 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 
@@ -182,7 +182,7 @@
   margin: 0;
   color: var(--heading);
   /* Design v81 h2: 1.125rem, weight 600 (owner 08/11/2026: the design's weights). */
-  font-size: 1.125rem;
+  font-size: var(--fs-l);
   font-weight: 600;
   line-height: 1.45;
 }
@@ -216,8 +216,8 @@
   align-items: center;
   gap: 5px;
   padding: 2px 10px 2px 8px;
-  border-radius: 999px;
-  font-size: 0.8rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.6;
   white-space: nowrap;
@@ -258,7 +258,7 @@
   gap: 10px;
   align-items: flex-start;
   padding: 12px 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--info-bg);
   color: var(--info);
 }
@@ -291,7 +291,7 @@
   flex-wrap: wrap;
   overflow: hidden;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
 }
@@ -332,7 +332,7 @@
   min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -344,7 +344,7 @@
   /* Room on the right for the drawn arrow, which only the colour below leaves in place. */
   padding: 0 36px 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background-color: var(--surface);
   color: var(--text);
   font: inherit;
@@ -498,7 +498,7 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    font-size: clamp(1rem, 5vw, 1.5rem);
+    font-size: clamp(var(--fs-body), 5vw, var(--fs-xl));
     white-space: normal;
   }
 
@@ -510,11 +510,11 @@
   }
 
   .ui-kpis .ui-kpi .ui-kpi-label {
-    font-size: 0.82rem;
+    font-size: var(--fs-s);
   }
 
   .ui-kpis .ui-kpi .ui-kpi-note {
-    font-size: 0.76rem;
+    font-size: var(--fs-xs);
     -webkit-line-clamp: 4;
   }
 
@@ -549,7 +549,7 @@
   .ui-seg button {
     min-height: 44px;
     border: 1px solid var(--btn-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--btn-bg);
   }
 
@@ -577,7 +577,7 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -600,7 +600,7 @@
   align-items: center;
   gap: 8px;
   color: var(--text-2);
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
   font-weight: 600;
 }
 
@@ -628,7 +628,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--sunken);
   color: var(--text-2);
 }
@@ -660,7 +660,7 @@
 
 .ui-kpi-value {
   overflow: hidden;
-  font-size: 1.75rem;
+  font-size: var(--fs-xxl);
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -681,7 +681,7 @@
 .ui-kpi-note {
   white-space: pre-line;
   color: var(--text-2);
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
 }
 
 /* Owner 12/11/2026 (Home): the number sits at the top right, beside the card's name, so a card
@@ -722,8 +722,8 @@
   flex: none;
   max-width: 100%;
   margin-left: auto;
-  font-size: 1.2rem;
-  font-size: clamp(1.05rem, 7.8cqi, 1.5rem);
+  font-size: var(--fs-l);
+  font-size: clamp(var(--fs-body), 7.8cqi, var(--fs-xl));
   /* As tall as the icon circle, so the number sits level with the first line of the name. */
   line-height: 28px;
 }
@@ -759,7 +759,7 @@
   }
 
   .ui-kpi.ui-kpi-amount .ui-kpi-value {
-    font-size: 1rem;
+    font-size: var(--fs-body);
   }
 }
 
@@ -775,7 +775,7 @@
 
   .ui-kpi-head > .ui-kpi-label {
     min-width: 60cqi;
-    font-size: 0.84rem;
+    font-size: var(--fs-s);
   }
 
   .ui-kpi-head > .ui-kpi-label > :not(.ui-kpi-icon) {
@@ -783,11 +783,11 @@
   }
 
   .ui-kpi.ui-kpi-top .ui-kpi-value {
-    font-size: clamp(0.8rem, 13cqi, 1.05rem);
+    font-size: clamp(var(--fs-xs), 13cqi, var(--fs-body));
   }
 
   .ui-kpi.ui-kpi-top .ui-kpi-note {
-    font-size: 0.78rem;
+    font-size: var(--fs-xs);
     -webkit-line-clamp: 5;
   }
 }
@@ -800,7 +800,7 @@
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
   color: var(--text-2);
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
 }
 
 .ui-tablewrap {
@@ -890,7 +890,7 @@ body.ui-fit.ui-mid .ui-kpis:not(.ui-tasks) .ui-kpi {
 }
 
 body.ui-fit.ui-mid .ui-kpis:not(.ui-tasks) .ui-kpi .ui-kpi-value {
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
 }
 
 body.ui-fit.ui-mid .ui-kpis:not(.ui-tasks) .ui-kpi .ui-kpi-note {
@@ -932,7 +932,7 @@ body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi .ui-home-meter {
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi .ui-kpi-value {
-  font-size: 1.1rem;
+  font-size: var(--fs-l);
 }
 
 body.ui-fit.ui-short .ui-kpis {
@@ -940,7 +940,7 @@ body.ui-fit.ui-short .ui-kpis {
 }
 
 body.ui-fit.ui-short .shell-head h1 {
-  font-size: 1.3rem;
+  font-size: var(--fs-xl);
 }
 
 body.ui-fit.ui-short .ui-tablewrap.ui-tscroll table.ui-table th,
@@ -977,7 +977,7 @@ body.ui-fit.ui-short .shell-head-text {
 }
 
 body.ui-fit.ui-short .shell-head h1 {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi {
@@ -1071,7 +1071,7 @@ table.ui-table a.ui-no {
 .ui-tfoot {
   padding: 12px 14px;
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 .ui-empty {
@@ -1151,7 +1151,7 @@ table.ui-table a.ui-no {
   grid-column: 2;
   margin-top: -4px;
   color: var(--text-2);
-  font-size: 0.84rem;
+  font-size: var(--fs-s);
   font-weight: 400;
 }
 
@@ -1174,7 +1174,7 @@ table.ui-table a.ui-no {
   height: 10px;
   margin-top: 6px;
   border: 2px solid var(--primary);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--surface);
   content: "";
 }
@@ -1201,7 +1201,7 @@ table.ui-table a.ui-no {
   max-height: calc(100dvh - 32px);
   padding: 22px;
   overflow: auto;
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--surface);
   box-shadow: var(--shadow);
   color: var(--text);
@@ -1210,12 +1210,12 @@ table.ui-table a.ui-no {
 .ui-dlg h2 {
   margin: 0;
   color: var(--heading);
-  font-size: 1.375rem;
+  font-size: var(--fs-xl);
 }
 
 .ui-dlg h4 {
   margin: 10px 0 4px;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
 }
 
 .ui-dlg-buttons {
@@ -1246,14 +1246,14 @@ table.ui-table a.ui-no {
 .ui-radios legend .req {
   margin-left: 6px;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
 .ui-field .help {
   margin: 0;
   color: var(--text-2);
-  font-size: 0.84rem;
+  font-size: var(--fs-s);
 }
 
 .ui-error {
@@ -1262,7 +1262,7 @@ table.ui-table a.ui-no {
   align-items: flex-start;
   margin: 0;
   color: var(--err);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 .ui-row2 {
@@ -1319,7 +1319,7 @@ table.ui-table a.ui-no {
   aspect-ratio: 16 / 7;
   padding: 16px;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--sunken);
   color: var(--text-2);
   text-align: center;
@@ -1339,19 +1339,19 @@ table.ui-table a.ui-no {
 .ui-fact {
   min-width: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
 .ui-fact small {
   display: block;
   color: var(--text-2);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 
 .ui-fact b {
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
   /* Design v81 .facts b: the figures in a facts row are 600, not bold. */
   font-weight: 600;
 }
@@ -1359,7 +1359,7 @@ table.ui-table a.ui-no {
 .ui-grp h4 {
   margin: 8px 0 6px;
   color: var(--text-2);
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
 }
 
 .ui-ulist {
@@ -1387,9 +1387,9 @@ table.ui-table a.ui-no {
   margin-left: auto;
   padding: 1px 6px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--surface);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
@@ -1430,6 +1430,269 @@ table.ui-table a.ui-no {
   white-space: nowrap;
 }
 
+/* DL-270: the business's own ABA QR code in Settings, beside who uploaded it and when. */
+.ui-invoice-qr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.ui-invoice-qr img {
+  object-fit: contain;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: #fff;
+}
+
+.ui-invoice-qr .ui-sub2 {
+  display: block;
+}
+
+.ui-invoice-qr figure {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ui-invoice-qr figure img {
+  width: auto;
+}
+
+/* Front desk AI step 6 (DL-280): the photos of one Unit type, each with Remove under it. */
+.ui-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-photos li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.ui-photos img {
+  width: 160px;
+  max-width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2, #f4f4f5);
+}
+
+/* Accountant AI (DL-281): the bill on the Expense forms and the approver's view of it. */
+.bill-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+}
+
+.bill-field legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.bill-field legend .req {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.bill-field p,
+.bill-view p {
+  margin: 0;
+}
+
+.bill-actions {
+  flex-wrap: wrap;
+}
+
+.bill-ai {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  vertical-align: middle;
+}
+
+.bill-repeat ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.bill-view {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.bill-view h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.bill-ai-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Accountant AI (DL-282): the Books check page, its 3 groups and the "Checked, it is fine" note. */
+.bkc-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.bkc-lines,
+.bkc-done {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bkc-line {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: var(--radius-l);
+}
+
+.bkc-line.err {
+  border-left-color: var(--err);
+}
+
+.bkc-line.warn {
+  border-left-color: var(--warn);
+}
+
+.bkc-line.info {
+  border-left-color: var(--info);
+}
+
+.bkc-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  overflow-wrap: anywhere;
+}
+
+.bkc-ai {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  vertical-align: middle;
+}
+
+.bkc-why {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.bkc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bkc-check {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+}
+
+.bkc-check label {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+/* The note box the same size as every other text box (owner 28/11/2026). */
+.bkc-check input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+
+.bkc-check input[aria-invalid="true"] {
+  border-color: var(--err);
+}
+
+.bkc-check > .bkc-acts {
+  margin-top: 4px;
+}
+
+.bkc-done li {
+  overflow-wrap: anywhere;
+}
+
+/* Accountant AI step 5 (DL-283): the Month note under a month's Profit and loss. */
+.mn-card {
+  display: grid;
+  gap: 10px;
+}
+
+.mn-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.mn-state {
+  margin: 0;
+}
+
+.mn-words {
+  display: grid;
+  gap: 10px;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.mn-words p,
+.mn-words ul {
+  margin: 0;
+}
+
+.mn-words ul {
+  padding-left: 20px;
+}
+
+.mn-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
 .ui-apps {
   display: grid;
   gap: 10px;
@@ -1456,7 +1719,7 @@ table.ui-table a.ui-no {
 .ui-apps small {
   display: block;
   color: var(--text-2);
-  font-size: 0.84rem;
+  font-size: var(--fs-s);
 }
 
 /* UI v81 round 9 (owner 12/11/2026): the parts of one Invoice on the Receipt page (Rent,
@@ -1469,7 +1732,7 @@ table.ui-table a.ui-no {
   padding: 0 0 0 12px;
   border-left: 2px solid var(--border);
   color: var(--text-2);
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
   list-style: none;
 }
 
@@ -1484,7 +1747,7 @@ table.ui-table a.ui-no {
   min-height: 46px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -1500,7 +1763,7 @@ table.ui-table a.ui-no {
   min-height: 76px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -1528,7 +1791,7 @@ table.ui-table a.ui-no {
 
 .ui-records-title {
   color: var(--heading);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 
@@ -1549,7 +1812,7 @@ table.ui-table a.ui-no {
   min-height: 46px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -1592,14 +1855,14 @@ table.ui-table a.ui-no {
 
 .ui-card h3 {
   margin: 14px 0 6px;
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   font-weight: 600;
   color: var(--text);
 }
 
 .ui-dlg h3 {
   margin: 12px 0 4px;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 .ui-dlg ul {
@@ -1623,7 +1886,7 @@ table.ui-table a.ui-no {
   gap: 2px;
   padding: 2px 4px 2px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
 }
 
@@ -1636,7 +1899,7 @@ table.ui-table a.ui-no {
   min-height: 46px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -1709,7 +1972,7 @@ table.ui-table td.ui-letters {
 
 .ui-letter-day {
   color: var(--text-2);
-  font-size: 0.84rem;
+  font-size: var(--fs-s);
 }
 
 /* A choice with its own Add button (V1-058 R3 move-in). */
@@ -1751,13 +2014,13 @@ table.ui-table td.ui-letters {
   flex: 1 1 160px;
   height: 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--selected);
 }
 .ui-progress span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--primary);
 }
 
@@ -1766,7 +2029,7 @@ table.ui-table td.ui-letters {
   min-height: 46px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -1785,7 +2048,7 @@ table.ui-table td.ui-letters {
 .ui-rdmsg {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 .ui-rdmsg.err {
   color: var(--err);
@@ -1824,7 +2087,7 @@ table.ui-table.ui-grid th[scope="row"] {
 }
 /* On a phone the reading list keeps Unit, New reading and Result; Last reading folds under
    the Unit and Used is left out, so the box to type in stays on the screen. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-entry {
     min-width: 0;
   }
@@ -1844,7 +2107,7 @@ table.ui-table.ui-grid th[scope="row"] {
   }
 }
 /* On a phone each reading line puts its Result and Save under the Unit and the box. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-entry tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1869,7 +2132,7 @@ table.ui-table.ui-grid th[scope="row"] {
   }
 }
 /* On a phone the Meters list keeps Meter, Last reading and Status; the serial says the type. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   table.ui-table.ui-meters {
     min-width: 0;
   }
@@ -1900,7 +2163,7 @@ table.ui-table.ui-grid th[scope="row"] {
   max-height: 50dvh;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
 }
 table.ui-table tr.ui-imbad td {
   background: var(--err-bg);
@@ -1913,6 +2176,48 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--text);
+}
+
+/* U8 (DL-317): the error summary at the top of a refused long form. Each line is a button that
+   looks like a link and moves the cursor to its box; like every target it is 44 px tall. */
+/* Above every column of a form laid out in columns (New Lease). */
+.ui-errsum-place {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.ui-errsum {
+  border: 1px solid var(--err);
+}
+
+.ui-errsum > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-errsum-head {
+  font-weight: 700;
+}
+
+.ui-errsum ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-errsum-line {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .ui-imnotes {
   display: grid;
@@ -1930,13 +2235,13 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   align-items: flex-start;
   margin: 0;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 .ui-aging {
   display: grid;
   gap: 10px;
   padding: 14px 14px 10px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 .ui-aging .ui-big {
@@ -1953,7 +2258,7 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   white-space: nowrap;
 }
 .ui-aging .ui-big .val b {
-  font-size: 1.75rem;
+  font-size: var(--fs-xxl);
   line-height: 1;
   font-weight: 700;
 }
@@ -1964,14 +2269,14 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   position: relative;
   height: 8px;
   margin: 4px 0 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--border);
 }
 .ui-agebar i {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--primary);
 }
 .ui-agebar i.late {
@@ -1984,14 +2289,14 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   width: 12px;
   height: 12px;
   border: 2px solid var(--text-2);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--surface);
   transform: translate(-50%, -50%);
 }
 .ui-agelbl {
   position: relative;
   height: 2.4em;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 .ui-agelbl span {
   position: absolute;
@@ -2014,6 +2319,10 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
   color: var(--text);
   font-weight: 600;
 }
+/* U3 (DL-313): the label under the date is as small as the date, not larger. */
+.ui-agelbl small {
+  font-size: var(--fs-xs);
+}
 .ui-kv.ui-is {
   grid-template-columns: auto 1fr;
   column-gap: 0;
@@ -2028,7 +2337,7 @@ table.ui-table tr td .ui-chip + .ui-rdmsg {
 .ui-kv.ui-is .tot {
   padding-top: 8px;
   border-top: 1px solid var(--border);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 .ui-kv.ui-is dd.tot {
   font-weight: 700;
@@ -2113,7 +2422,7 @@ table.ui-table.ui-invlist .ui-phone {
 .ui-live {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
   font-weight: 600;
 }
@@ -2121,7 +2430,7 @@ table.ui-table.ui-invlist .ui-phone {
 /* V1-058 R5c-2: "What this money pays for" on Receive payment (mock-up .payfor). */
 .ui-payfor {
   border: 1px solid var(--border);
-  border-radius: var(--r, 12px);
+  border-radius: var(--radius-l);
   padding: 12px 14px 14px;
   margin: 0;
   display: grid;
@@ -2140,7 +2449,7 @@ table.ui-table.ui-invlist .ui-phone {
   display: grid;
   margin: 2px 0 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--surface);
   min-width: 0;
 }
@@ -2163,7 +2472,7 @@ table.ui-table.ui-invlist .ui-phone {
 .ui-pf-name small {
   display: block;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
 }
 .ui-pf-row.late .ui-pf-name b {
   font-weight: 600;
@@ -2218,7 +2527,7 @@ table.ui-table.ui-invlist .ui-phone {
   min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -2233,7 +2542,7 @@ table.ui-table.ui-invlist .ui-phone {
   align-items: center;
   margin: 0;
   color: var(--err);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 .ui-showing {
   margin-left: auto;
@@ -2311,13 +2620,13 @@ a.ui-kpi.ui-home-kpi {
   display: block;
   height: 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--sunken);
 }
 .ui-home-meter span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--primary);
 }
 .ui-card.ui-todo-card {
@@ -2338,7 +2647,7 @@ a.ui-kpi.ui-home-kpi {
   gap: 8px;
   margin: 14px 0 6px;
   color: var(--text);
-  font-size: 1rem;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 .ui-tasks-hint {
@@ -2363,7 +2672,7 @@ a.ui-kpi.ui-home-kpi {
   min-height: 32px;
   margin: 0;
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
 }
 .ui-tgroup {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2379,13 +2688,13 @@ a.ui-kpi.ui-home-kpi {
   grid-column: 2;
   min-height: 32px;
   padding-block: 2px;
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
 }
 .ui-dot {
   flex: none;
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--muted);
 }
 .ui-dot.err {
@@ -2399,10 +2708,10 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-count {
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--sunken);
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1.6;
 }
@@ -2413,7 +2722,7 @@ a.ui-kpi.ui-home-kpi {
   margin: 0;
   padding: 2px 0 4px;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 .ui-tnone.ok {
   color: var(--ok);
@@ -2433,7 +2742,7 @@ a.ui-kpi.ui-home-kpi {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-left: 4px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--bg);
 }
 .ui-todo.err {
@@ -2450,7 +2759,7 @@ a.ui-kpi.ui-home-kpi {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--sunken);
   color: var(--text-2);
 }
@@ -2476,11 +2785,11 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-todo-body span {
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 .ui-when {
   display: grid;
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
   font-weight: 600;
   line-height: 1.3;
   text-align: right;
@@ -2488,7 +2797,7 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-when small {
   color: var(--text-2);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 500;
 }
 .ui-iconbtn {
@@ -2497,7 +2806,7 @@ a.ui-kpi.ui-home-kpi {
   width: 44px;
   height: 44px;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
   color: var(--btn-text);
@@ -2593,11 +2902,11 @@ a.ui-kpi.ui-home-kpi {
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 .ui-otp code {
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   letter-spacing: 0.04em;
   word-break: break-all;
@@ -2645,7 +2954,7 @@ a.ui-kpi.ui-home-kpi {
 .ui-mstep .ui-mark {
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   display: grid;
   place-items: center;
   border: 2px solid var(--border-strong);
@@ -2689,7 +2998,7 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-mhead h3 {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: var(--fs-body);
   color: var(--heading);
 }
 .ui-field p.ui-flabel {
@@ -2699,7 +3008,7 @@ a.ui-kpi.ui-home-kpi {
    inspection form. */
 .ui-mbody h4 {
   margin: 4px 0 0;
-  font-size: 0.92rem;
+  font-size: var(--fs-m);
   color: var(--heading);
 }
 .ui-finding {
@@ -2772,14 +3081,14 @@ a.ui-kpi.ui-home-kpi {
 .ui-date .ui-date-wrong {
   flex: 1 0 100%;
   color: var(--err);
-  font-size: 0.9em;
+  font-size: var(--fs-s);
 }
 
 .ui-date .ui-date-button {
   flex: 0 0 46px;
   min-height: 46px;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
   color: var(--btn-text);
@@ -2821,7 +3130,7 @@ a.ui-kpi.ui-home-kpi {
   width: min(360px, calc(100vw - 16px));
   padding: 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
 }
@@ -2852,11 +3161,11 @@ a.ui-kpi.ui-home-kpi {
   flex: 0 0 46px;
   min-height: 46px;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
   color: var(--btn-text);
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -2875,7 +3184,7 @@ a.ui-kpi.ui-home-kpi {
   padding: 4px 0;
   /* V1-060 B7: small words need 4.5:1 (WCAG 1.4.3); Muted is 4.23:1 on Paper. */
   color: var(--text-2);
-  font-size: 0.85rem;
+  font-size: var(--fs-s);
   font-weight: 600;
   text-align: center;
 }
@@ -2883,10 +3192,10 @@ a.ui-kpi.ui-home-kpi {
 .ui-cal-day {
   min-height: 46px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: transparent;
   color: var(--text);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -2931,10 +3240,10 @@ a.ui-kpi.ui-home-kpi {
   color: #000;
   padding: 16px;
   border: 1px solid var(--line, #ddd);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
 }
 .lease-print-note {
-  font-size: 0.9em;
+  font-size: var(--fs-s);
 }
 .lease-print-sign {
   margin-top: 32px;
@@ -2978,7 +3287,7 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-items-head {
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   font-weight: 600;
 }
 .ui-items-head .r,
@@ -3020,7 +3329,7 @@ a.ui-kpi.ui-home-kpi {
   display: inline-flex;
   gap: 16px;
   align-items: baseline;
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 /* An iPad on its side still shows the menu, so the items take the whole width there too. */
 @media (max-width: 1280px) {
@@ -3028,7 +3337,7 @@ a.ui-kpi.ui-home-kpi {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-items-head {
     display: none;
   }
@@ -3051,7 +3360,7 @@ a.ui-kpi.ui-home-kpi {
     height: auto;
     overflow: visible;
     clip-path: none;
-    font-size: 0.86rem;
+    font-size: var(--fs-s);
     font-weight: 600;
   }
 }
@@ -3071,7 +3380,7 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-features h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 .ui-feature-chips {
   display: flex;
@@ -3084,7 +3393,7 @@ a.ui-kpi.ui-home-kpi {
 .ui-feature-chips li {
   padding: 4px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
 }
 .ui-feature-edit {
   display: grid;
@@ -3133,7 +3442,7 @@ a.ui-kpi.ui-home-kpi {
 }
 .ui-invtable th {
   padding: 4px 6px;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   text-align: left;
   text-transform: uppercase;
 }
@@ -3170,11 +3479,11 @@ a.ui-kpi.ui-home-kpi {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   color: var(--text-2);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-s);
 }
 .ui-qpath li.done {
   color: var(--ok);
@@ -3205,7 +3514,7 @@ a.ui-kpi.ui-home-kpi {
   height: 100dvh;
   max-height: 100dvh;
   padding: 24px;
-  border-radius: 12px 0 0 12px;
+  border-radius: var(--radius-l) 0 0 var(--radius-l);
 }
 
 .ui-dlg.ui-drawer.wide {
@@ -3221,7 +3530,7 @@ a.ui-kpi.ui-home-kpi {
   background: var(--surface);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-dlg.ui-drawer,
   .ui-dlg.ui-drawer.wide {
     width: 100%;
@@ -3243,7 +3552,7 @@ a.ui-kpi.ui-home-kpi {
   align-items: center;
   padding: 10px 12px;
   border: 1px solid var(--warn);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--warn-bg);
 }
 
@@ -3269,7 +3578,7 @@ a.ui-kpi.ui-home-kpi {
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
 }
@@ -3340,7 +3649,7 @@ a.ui-kpi.ui-home-kpi {
   color: inherit;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-subtabs {
     flex-wrap: nowrap;
     margin-right: -16px;
@@ -3367,7 +3676,7 @@ a.ui-kpi.ui-home-kpi {
 
   .ui-subtabs [role="tab"] {
     border: 1px solid var(--btn-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--btn-bg);
     box-shadow: none;
   }
@@ -3392,7 +3701,7 @@ a.ui-kpi.ui-home-kpi {
 .ui-panel-head h2 {
   margin: 0;
   color: var(--heading);
-  font-size: 1.25rem;
+  font-size: var(--fs-xl);
 }
 
 .ui-panel-sub {
@@ -3444,7 +3753,7 @@ a.ui-kpi.ui-home-kpi {
   margin-top: 8px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -3458,7 +3767,7 @@ a.ui-kpi.ui-home-kpi {
 
 .ui-skeleton-line {
   height: 14px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: linear-gradient(
     90deg,
     var(--sunken),
@@ -3541,7 +3850,7 @@ a.ui-kpi.ui-home-kpi {
   color: var(--heading);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-tabline {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -3556,7 +3865,7 @@ a.ui-kpi.ui-home-kpi {
 
 /* UI v81 (B4): Document numbering fits its card: names wrap, numbers stay on one line. */
 table.ui-numbering {
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
 }
 
 table.ui-numbering th,
@@ -3578,7 +3887,7 @@ table.ui-numbering td.ui-num {
 /* Owner 12/11/2026: the Business rules tables, one per group, share their column widths, so
    Value, Effective from and Edit line up down the card. A long rule name or value wraps. On a
    phone each table keeps its own widths, so it still fits the screen. */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   table.ui-rules {
     table-layout: fixed;
   }
@@ -3631,7 +3940,7 @@ table.ui-numbering td.ui-num {
 .ui-pagehead-title {
   margin: 0;
   color: var(--heading);
-  font-size: 1.75rem;
+  font-size: var(--fs-xxl);
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -3654,12 +3963,24 @@ html[lang="km"] .ui-pagehead-title {
 .ui-only {
   align-self: center;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
+}
+
+/* Owner 23/11/2026 (phone button fixes, item 1): a button and its "Manager only" note are one
+   unit in a wrapping row, so the note always stays with its own button (the same 10 px gap as
+   the row). Where the row has room it looks as before; when the line is too short for both, the
+   note goes under its own button. */
+.ui-withnote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  max-width: 100%;
 }
 
 @media (max-width: 639px) {
   .ui-pagehead-title {
-    font-size: 1.45rem;
+    font-size: var(--fs-xl);
   }
 }
 
@@ -3734,7 +4055,7 @@ html[lang="km"] .ui-pagehead-title {
   min-width: 52px;
   border: 1px solid var(--border-strong);
   border-right: 0;
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
   background: var(--sunken);
   color: var(--heading);
   font-weight: 700;
@@ -3743,9 +4064,9 @@ html[lang="km"] .ui-pagehead-title {
 .shell-view .ui-cash input,
 .ui-cash input {
   min-width: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
   font-family: var(--font-num);
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -3768,14 +4089,14 @@ html[lang="km"] .ui-pagehead-title {
 
 .ui-factlist dt {
   color: var(--text-2);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 html[lang="km"] .ui-factlist dt {
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -3790,7 +4111,7 @@ html[lang="km"] .ui-factlist dt {
 
 .ui-factlist dd.ui-factlist-note {
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   font-weight: 400;
 }
 
@@ -3808,15 +4129,15 @@ html[lang="km"] .ui-factlist dt {
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: var(--sunken);
   color: var(--heading);
-  font: 700 1.05rem/1 var(--font-num);
+  font: 700 var(--fs-body) / 1 var(--font-num);
 }
 
 .ui-who-name {
   color: var(--heading);
-  font-size: 1.15rem;
+  font-size: var(--fs-l);
 }
 
 .ui-who p {
@@ -3849,7 +4170,7 @@ html[lang="km"] .ui-factlist dt {
   grid-column: 1 / -1;
   margin-top: -6px;
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 400;
   text-align: left;
 }
@@ -3858,7 +4179,7 @@ html[lang="km"] .ui-factlist dt {
   display: grid;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
@@ -3920,7 +4241,7 @@ html[lang="km"] .ui-factlist dt {
   max-width: 100%;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: #fff;
 }
 
@@ -3960,7 +4281,7 @@ html[lang="km"] .ui-factlist dt {
 .ui-fxpay li small {
   flex: 0 0 100%;
   color: var(--text-2);
-  font-size: 0.8125rem;
+  font-size: var(--fs-s);
 }
 
 .ui-fxnote {
@@ -4111,7 +4432,7 @@ table.ui-table.ui-meters-unit td {
   min-width: 180px;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -4171,7 +4492,7 @@ table.ui-table.ui-meters-unit td {
   }
   table.ui-table.ui-pcards td.pc-small {
     color: var(--muted);
-    font-size: 0.875rem;
+    font-size: var(--fs-s);
   }
 }
 
@@ -4220,7 +4541,7 @@ ul.ui-holds {
 .ui-subline {
   display: block;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--fs-s);
   line-height: 1.35;
 }
 table.ui-table td.pc-name.ui-wrapcell {
@@ -4252,7 +4573,7 @@ table.ui-table.ui-problist {
 }
 .ui-headfield label {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-s);
 }
 /* Property fix 3: on an iPad the Problem reports list leaves out Person in charge and Age. */
 @media (max-width: 1080px) {
@@ -4269,7 +4590,7 @@ table.ui-table.ui-problist {
   min-height: 92px;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--input);
   color: var(--text);
   font: inherit;
@@ -4299,7 +4620,7 @@ table.ui-table.ui-problist {
   align-content: flex-start;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 .ui-chk.ui-tile:has(input:checked) {
@@ -4359,7 +4680,7 @@ table.ui-table.ui-problist {
   gap: 6px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--surface);
 }
 .ui-radios.ui-radios-row > .ui-chk:has(input:checked) {
@@ -4446,12 +4767,14 @@ ul.ui-unitinv li b {
     display: none;
   }
   .ui-kpis.ui-kpis-row .ui-kpi .ui-kpi-value {
-    font-size: 1.1rem;
+    font-size: var(--fs-l);
   }
 }
 
-/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width;
-   on a phone each one fills the width, one under the other. */
+/* Home screen review (owner 14/11/2026). The two buttons beside the title have the same width.
+   Owner 23/11/2026 (phone button fixes, item 4): on a phone they share one row, half the width
+   each (this replaces "one under the other", for Home only); a caption that does not fit wraps to
+   two lines, and both buttons keep the same height. */
 .ui-pagehead-actions:has(> .ui-homeact) {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -4465,7 +4788,22 @@ ul.ui-unitinv li b {
 @media (max-width: 639px) {
   .ui-pagehead-row:has(.ui-homeact) > .ui-pagehead-actions {
     width: 100%;
-    grid-auto-flow: row;
+    align-items: stretch;
+  }
+  /* Owner 23/11/2026 (on the after pictures): icon and caption sit at the top of the button,
+     not in the middle, so a one-line caption lines up with the first line of a two-line one. */
+  .ui-pagehead-actions > .ui-homeact {
+    align-items: flex-start;
+    padding: 10px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* The icon is centred on the caption's first line (owner 23/11/2026: aligned with the text,
+     not above it). 1lh is one line of the caption in either language. */
+  .ui-pagehead-actions > .ui-homeact > .shell-icon {
+    margin-top: 2px;
+    margin-top: calc((1lh - 20px) / 2);
   }
 }
 
@@ -4477,7 +4815,7 @@ ul.ui-unitinv li b {
   align-items: flex-start;
   margin: 0;
   padding: 8px 12px;
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 
 /* Administration review fix 3 (owner 13/11/2026): a card that holds only hidden parts (for
@@ -4489,7 +4827,7 @@ ul.ui-unitinv li b {
 /* Administration review fix 9 (owner 13/11/2026): on a phone the tabs of Settings and Users and
    access are equal buttons, two in a row (an odd last one takes the whole row), as on the
    Payments switch, so no tab hides past the right edge. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-page:is([data-page="settings"], [data-page="access"]) .ui-subtabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4510,14 +4848,32 @@ ul.ui-unitinv li b {
   .shell-page:is([data-page="settings"], [data-page="access"])
     .ui-subtabs
     > :is(a, [role="tab"]) {
+    /* Rule 17 (owner 23/11/2026): a caption starts at the top of its tab, not in the middle,
+       so a one-line caption lines up with the first line of a two-line one. */
+    align-items: flex-start;
     justify-content: center;
     min-width: 0;
-    padding: 6px 10px;
+    padding: 10px;
     border: 1px solid var(--btn-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--btn-bg);
     text-align: center;
     white-space: normal;
+  }
+
+  /* The icon is centred on the caption's first line (rule 17). 1lh is one line of the caption. */
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon {
+    margin-top: calc((1lh - 20px) / 2);
+  }
+
+  .shell-page:is([data-page="settings"], [data-page="access"])
+    .ui-subtabs
+    > :is(a, [role="tab"])
+    > .shell-icon.small {
+    margin-top: calc((1lh - 16px) / 2);
   }
 
   .shell-page:is([data-page="settings"], [data-page="access"])
@@ -4863,7 +5219,7 @@ table.ui-table.ui-prodlist td.ui-lowstock {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-stockacts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4880,7 +5236,7 @@ table.ui-table.ui-prodlist td.ui-lowstock {
 }
 
 /* Products review: the tab row keeps one height on every tab, with or without buttons. */
-@media (min-width: 641px) {
+@media (min-width: 640px) {
   .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
     > .shell-head-actions,
   .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
@@ -4901,4 +5257,103 @@ table.ui-table.ui-prodlist td.ui-lowstock {
     padding-right: 8px;
     padding-left: 8px;
   }
+}
+
+/* Owner 23/11/2026 (phone button fixes): what shows only on a phone (under 640 px), and what
+   shows only above it. The Invoice "More" menu and the Ledger "Report" list use them. */
+@media (min-width: 640px) {
+  .ui-phoneonly {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .ui-nophone {
+    display: none;
+  }
+}
+
+/* Owner 23/11/2026 (phone button fixes, item 5): in a row menu, a button and its "Manager only"
+   note share one line; a red (danger) button keeps its red edge. */
+.ui-rowmenu-list {
+  max-width: calc(100vw - 16px);
+}
+.ui-rowmenu-list > .ui-withnote {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+.ui-rowmenu-list > .ui-withnote > .ui-only {
+  padding-inline-end: 10px;
+  white-space: nowrap;
+}
+.ui-rowmenu-list .ui-btn.danger {
+  border-color: var(--err);
+}
+
+/* Bank and cash (owner 28/11/2026): the three money cards sit in one row and
+   line up; every box on the page has the normal size; Month and the statement
+   balance are short boxes, not the whole page wide. */
+.ui-split.bc-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: stretch;
+}
+.bc-cards .ui-card p {
+  margin: 0;
+}
+.bc-work input:not([type="checkbox"], [type="radio"]),
+.bc-work select,
+.bc-work textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background-color: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+.bc-work textarea {
+  padding: 10px 12px;
+  resize: vertical;
+}
+.bc-work .ui-money input {
+  padding-left: 28px;
+}
+.bc-work [aria-invalid="true"] {
+  border-color: var(--err);
+}
+.bc-narrow > select,
+.bc-narrow > .ui-money {
+  max-width: 320px;
+}
+.bc-work th.bc-tick {
+  width: 1%;
+  white-space: nowrap;
+}
+.bc-work input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.bc-work > div,
+.bc-work > form {
+  min-width: 0;
+}
+.bc-work .ui-field p {
+  margin: 0;
+}
+.bc-work form > .ui-btn {
+  justify-self: start;
+  margin-top: 8px;
+}
+.bc-work table.bc-sum th,
+.bc-work table.bc-sum td {
+  white-space: normal;
+}
+.bc-work table.bc-sum td.r {
+  white-space: nowrap;
 }

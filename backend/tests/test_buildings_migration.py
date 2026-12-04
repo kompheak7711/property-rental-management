@@ -20,7 +20,12 @@ from psycopg import Connection, Error
 
 from property_rental.reports import REPORT_UNITS_SELECT
 from property_rental.unit import unit_from_row
-from property_rental.unit_api import UNIT_SELECT, _body
+from property_rental.unit_api import (
+    _body,
+)
+from property_rental.unit_resource_store import (
+    UNIT_SELECT,
+)
 from test_migrations import _temporary_migration_database
 from test_unit_migration import insert_actor, insert_property, insert_unit
 
@@ -113,7 +118,7 @@ def audit_actions(connection: Connection[tuple[object, ...]], entity_id: UUID) -
 def test_migration_is_the_single_head() -> None:
     scripts = ScriptDirectory.from_config(_config())
     # The building short-stay guard 434 follows 433; parking step 2 438 follows 437.
-    assert scripts.get_heads() == ["20270826_452"]
+    assert scripts.get_heads() == ["20271004_484"]
     assert scripts.get_revision("20270811_434").down_revision == REVISION
 
 

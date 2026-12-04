@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProblemsApi } from "../problems/problemsClient";
 import type { LeaseApi } from "../leaseClient";
-import { measurementUnitLabel } from "../measurementUnits";
+import { measurementUnitLabel } from "./measurementUnits";
 import { dayText, todayInPhnomPenh } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage, pageName } from "../shell/navigation";
@@ -111,7 +111,7 @@ export function UtilitiesPage({
     const operation = ++sequence.current;
     setFailed(false);
     setLoading(true);
-    void loadUtilitiesData({ unitApi, leaseApi, utilityApi }, propertyId)
+    void loadUtilitiesData({ unitApi, leaseApi, utilityApi }, propertyId, today)
       .then((loaded) => {
         if (operation === sequence.current) setData(loaded);
       })
@@ -121,7 +121,7 @@ export function UtilitiesPage({
       .finally(() => {
         if (operation === sequence.current) setLoading(false);
       });
-  }, [leaseApi, propertyId, unitApi, utilityApi]);
+  }, [leaseApi, propertyId, today, unitApi, utilityApi]);
 
   // Another Property never shows the meters of the one before.
   useEffect(() => {
@@ -176,6 +176,15 @@ export function UtilitiesPage({
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{utt(language, "failed_units", data.failedUnits.join(", "))}</p>
+          <button className="ui-btn" onClick={load} type="button">
+            {utt(language, "retry")}
+          </button>
+        </div>
+      )}
+      {data !== null && data.leasesFailed && may("leases.read") && (
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{utt(language, "leases_failed")}</p>
           <button className="ui-btn" onClick={load} type="button">
             {utt(language, "retry")}
           </button>

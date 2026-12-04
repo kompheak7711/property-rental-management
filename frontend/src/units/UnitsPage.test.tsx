@@ -544,12 +544,13 @@ describe("Units list", () => {
   it("TEST-FE-1024 Until shows the End Date of a signed Lease that starts later, and of the running Lease when a renewal is signed", async () => {
     const list = vi.fn().mockResolvedValue({
       items: [
-        // U101: the running Lease and its signed renewal.
-        lease({ start_date: "2025-01-01", end_date: "2026-12-31" }),
+        // U101: the running Lease and its signed renewal. The renewal starts long after today:
+        // from its start it is the running Lease, and Until shows its own End Date.
+        lease({ start_date: "2025-01-01", end_date: "2098-12-31" }),
         lease({
           lease_id: "lease-renewal",
-          start_date: "2027-01-01",
-          end_date: "2027-12-31",
+          start_date: "2099-01-01",
+          end_date: "2099-12-31",
         }),
         // U201: signed, the Unit is Occupied, the Lease starts later.
         lease({
@@ -566,7 +567,7 @@ describe("Units list", () => {
     show(unitApi(), { leases: { list } as unknown as LeaseApi });
     await screen.findByText("4 Units at CHETANA Residence");
 
-    expect(rowOf("U101")).toHaveTextContent("31/12/2026");
+    expect(rowOf("U101")).toHaveTextContent("31/12/2098");
     expect(rowOf("U201")).toHaveTextContent("31/10/2100");
     // Every signed Lease is read, not only the ones running today.
     expect(list).toHaveBeenCalledWith("property-1", { status: "SIGNED" });

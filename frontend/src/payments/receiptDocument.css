@@ -1,6 +1,6 @@
 /* V1-058 R5c-3: the printed Receipt, from the approved template
    brand-kit/05_Templates/receipt-template.html (A5, mm sizes). The shared document rules are in
-   invoices/invoiceDocument.css; these are the Receipt's own. */
+   shell/paperSheet.css; these are the Receipt's own. */
 
 .doc.a5 {
   width: 148mm;

@@ -17,7 +17,9 @@ from property_rental.buildings_api import (
     UnavailableBuildingFlow,
     UnitPlace,
 )
-from property_rental.unit_api import UnitVersionConflict
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 from test_unit_api import BROWSER, actor_with
 
 
