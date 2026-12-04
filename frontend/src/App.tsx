@@ -187,6 +187,8 @@ import { FixedAssetsPage } from "./ledger/FixedAssetsPage";
 import { BooksCheckPage } from "./ledger/BooksCheckPage";
 import type { BooksCheckApi } from "./ledger/booksCheckClient";
 import { MonthEndPage } from "./ledger/MonthEndPage";
+import { LedgerOverviewPage } from "./ledger/OverviewPage";
+import type { LedgerOverviewApi } from "./ledger/overviewClient";
 import type { MonthEndApi } from "./ledger/monthEndClient";
 import { SpendingPage } from "./ledger/SpendingPage";
 import type { SpendingApi } from "./ledger/spendingClient";
@@ -241,6 +243,8 @@ export interface AppProps {
   assetsApi?: AssetsApi;
   budgetApi?: BudgetApi;
   openingApi?: OpeningApi;
+  /** Ledger design 5 (DL-345): the Ledger Overview's own read; the real server when not given. */
+  ledgerOverviewApi?: LedgerOverviewApi;
   /** V1.1 part 6: Office › Invoices › Quotations; the real server when not given. */
   quotationsApi?: QuotationsApi;
   /** V1.1 part 7: Building › Problem reports; the real server when not given. */
@@ -328,6 +332,7 @@ export function App({
   assetsApi,
   budgetApi,
   openingApi,
+  ledgerOverviewApi,
   quotationsApi,
   problemsApi,
   staffReadingsApi = defaultStaffReadingsApi,
@@ -1437,6 +1442,27 @@ export function App({
               propertyId || (propertyConfiguration?.property_id ?? "")
             }
             tab="exreqs"
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="loverview"
+          hidden={!shown("loverview")}
+        >
+          <LedgerOverviewPage
+            active={shown("loverview")}
+            api={ledgerOverviewApi}
+            booksCheckApi={booksCheckApi}
+            capabilities={capabilities}
+            cashApi={cashApi}
+            language={language}
+            ledgerApi={generalLedgerApi}
+            monthEndApi={monthEndApi}
+            openingApi={openingApi}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+            spendingApi={spendingApi}
           />
         </div>
         <div
