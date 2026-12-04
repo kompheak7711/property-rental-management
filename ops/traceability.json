@@ -81504,6 +81504,131 @@
       "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
       "status": "implemented",
       "notes": "The Owner confirms their own draft with a note: the note is needed, is sent first, then the confirm."
+    },
+    {
+      "test_id": "test_migration_496_follows_495_and_is_the_head",
+      "upstream_ids": [
+        "DL-373",
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Migration 496 follows 495 and is the only head."
+    },
+    {
+      "test_id": "test_up_to_the_limit_posts_and_above_it_waits_for_the_owner",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Finance fix 1: $100.00 posts at once, $100.01 typed by a Manager waits and is not in the books; a form that cannot post never waits; the Manager cannot decide it."
+    },
+    {
+      "test_id": "test_the_owner_posts_their_own_big_expense_with_a_note",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "The Owner's own expense above the limit needs a note and then posts at once; the note is kept."
+    },
+    {
+      "test_id": "test_the_owner_approves_on_the_expense_date_or_refuses",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Approve posts on the expense's date as the person who typed it, approved by the Owner; never decided twice; Refuse needs a reason and posts nothing."
+    },
+    {
+      "test_id": "test_a_waiting_bill_to_pay_later_has_no_supplier_bill_yet",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "A waiting pay-later expense has no Supplier bill to pay until the Owner approves it."
+    },
+    {
+      "test_id": "test_cash_count_at_the_limit_posts_and_above_it_waits",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Finance fix 3: a $5.00 difference posts, $14.00 short waits with the book amount; no second count while it waits; Approve posts the difference to 6180."
+    },
+    {
+      "test_id": "test_a_refused_cash_count_is_counted_again",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Refuse needs a reason, posts nothing, and the cash is counted again."
+    },
+    {
+      "test_id": "test_the_owner_counts_cash_and_it_posts_at_once",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "The Owner's own count with a big difference posts at once with the reason."
+    },
+    {
+      "test_id": "test_the_month_end_check_counts_what_waits",
+      "upstream_ids": [
+        "DL-373",
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "The month-end check Nothing waiting counts waiting expenses and cash counts until they are decided."
+    },
+    {
+      "test_id": "test_waiting_records_are_append_only_and_the_rule_is_set",
+      "upstream_ids": [
+        "DL-373",
+        "DL-374"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_money_holds_migration.py",
+      "status": "implemented",
+      "notes": "Waiting records are never changed or deleted; CASH_COUNT_LIMIT is $5.00."
+    },
+    {
+      "test_id": "test_a_big_expense_or_cash_count_answers_that_it_waits_for_the_owner",
+      "upstream_ids": [
+        "DL-373",
+        "DL-374"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "The expense and cash count forms answer waiting true when the record waits; the note is passed and checked; EXPENSE_OWNER_NOTE_NEEDED keeps its code."
+    },
+    {
+      "test_id": "test_only_the_owner_decides_a_waiting_expense_or_cash_count",
+      "upstream_ids": [
+        "DL-373",
+        "DL-374"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "Deciding a waiting expense needs expenses.approve_over_limit and a waiting cash count ledger.close; ledger.read lists both."
     }
   ]
 }
