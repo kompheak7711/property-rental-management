@@ -251,6 +251,38 @@ export const SCREENS: readonly Screen[] = [
     ready,
     clock: "2027-09-24T02:15:00Z",
   })),
+  // HR design (DL-359, owner 04/12/2026): the Human resources pages on made-up staff for Friday
+  // 4 December 2026, 09:15 (e2e/fixtures/hr.har.json, made by e2e/make_hr_fixture.ts):
+  // Employees, one employee's page, Salary loans, Payroll and one month of it, and Attendance's
+  // daily sheet, weekly plan, month, overtime and QR places.
+  ...(
+    [
+      ["hr-employees", "#/employees", "Sreymom"],
+      [
+        "hr-employee",
+        "#/employees/00000000-0000-4000-8000-650000000002",
+        "Asked for day work",
+      ],
+      ["hr-loans", "#/loans", "Motorbike repair"],
+      ["hr-payroll", "#/payroll", "PAY260011"],
+      [
+        "hr-payroll-month",
+        "#/payroll/00000000-0000-4000-8000-6d0000000011",
+        "Mao Sokha",
+      ],
+      ["hr-attendance", "#/attendance", "Keo Sophea"],
+      ["hr-attendance-week", "#/attendance?show=week", "Lim Sreypov"],
+      ["hr-attendance-month", "#/attendance?show=month", "Nget Sreyleak"],
+      ["hr-attendance-overtime", "#/attendance?show=ot", "OT260035"],
+      ["hr-attendance-places", "#/attendance?show=places", "Gate"],
+    ] as const
+  ).map(([name, hash, ready]) => ({
+    name,
+    hash,
+    fixture: "hr",
+    ready,
+    clock: "2026-12-04T02:15:00Z",
+  })),
   // Administration review (owner 13/11/2026 "All"): the tab row is the head, tables are cards
   // on a phone, the Telegram paper-copy lists show 5 rows, Users and access › History lists the
   // access changes. Made-up data from the cloud review app (e2e/fixtures/administration.har.json).

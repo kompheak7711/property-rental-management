@@ -43,7 +43,7 @@ import {
   type StaffRequest,
 } from "./hrClient";
 import { PrintCardDialog } from "./StaffCardPrint";
-import { codeText, ht } from "./text";
+import { codeText, ht, type HrTextKey } from "./text";
 import { PageHeader } from "../shell/layouts";
 import { PageHead } from "../shell/pageHead";
 
@@ -212,13 +212,11 @@ function EmployeeList({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="hr-e-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="hr-e-title">{ht(language, "e_title")}</h2>
-            <p>{ht(language, "e_sub")}</p>
-          </div>
-          {canManage && (
+      {/* HR design fix 1 (DL-359): the shell shows the page title once; the page sends only its
+          short line and its button. */}
+      <PageHead
+        actions={
+          canManage && (
             <button
               className="ui-btn primary"
               onClick={() => {
@@ -230,9 +228,10 @@ function EmployeeList({
               <Icon name="userplus" small />
               {ht(language, "e_add")}
             </button>
-          )}
-        </PageHead>
-      </section>
+          )
+        }
+        sub={<p>{ht(language, "e_sub")}</p>}
+      />
       {canManage &&
         requests.data !== null &&
         requests.data.length > 0 &&
@@ -332,7 +331,11 @@ function EmployeeList({
                         ? ""
                         : nameOf(language, person.job_title)}
                     </td>
-                    <td>{shiftText(language, person.shift_code)}</td>
+                    {/* HR design (DL-359): "Office hours (7:00–11:00, 13:00–17:00)"
+                        wraps, so the Salary column stays in view on a laptop. */}
+                    <td className="wrap">
+                      {shiftText(language, person.shift_code)}
+                    </td>
                     <td>
                       <span className="ui-num">{dayText(person.hired_on)}</span>
                       <span className="ui-sub2">
@@ -384,6 +387,9 @@ function EmployeeList({
 
 /* ---------- Add employee ---------- */
 
+/** The Add employee boxes that can be marked wrong (HR design fix 4, DL-359). */
+type AddBox = "en" | "km" | "start" | "idn" | "dob" | "pob" | "addr" | "photo";
+
 function AddEmployeeDialog({
   language,
   propertyId,
@@ -421,41 +427,39 @@ function AddEmployeeDialog({
   const [abaName, setAbaName] = useState("");
   const [abaNumber, setAbaNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // HR design fix 4 (DL-359, the owner's rule DL-317): each empty or wrong box is marked red
+  // with its own message; the shared error summary (ErrorSummaries) lists them at the top.
+  const [wrong, setWrong] = useState<Partial<Record<AddBox, HrTextKey>>>({});
   const { busy, failure, run } = useHrBusy(language);
+  const boxError = (box: AddBox) => {
+    const key = wrong[box];
+    return key === undefined ? null : ht(language, key);
+  };
+  const marked = (box: AddBox, id: string) =>
+    wrong[box] === undefined
+      ? {}
+      : { "aria-invalid": true, "aria-describedby": `${id}-e` };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    // Browser test 25/11/2026: an empty Add employee names every box still to fill in, not
-    // only "Required".
-    const missing = (
-      [
-        [nameEn.trim() === "", "e_name_en"],
-        [nameKm.trim() === "", "e_name_km"],
-        [job === "", "e_job"],
-        [start === "", "e_start"],
-        [idNumber.trim() === "", "e_id_number"],
-        [birth === "", "e_birth"],
-        [birthPlace.trim() === "", "e_birth_place"],
-        [address.trim() === "", "e_address"],
-        [photo === null, "e_id_photo"],
-      ] as const
-    )
-      .filter(([empty]) => empty)
-      .map(([, label]) => ht(language, label));
-    if (missing.length > 0 || photo === null) {
-      setError(
-        ht(language, "fill_in", missing.join(language === "km" ? " " : ", ")),
-      );
+    const found: Partial<Record<AddBox, HrTextKey>> = {};
+    if (nameEn.trim() === "") found.en = "ae_miss_name_en";
+    if (nameKm.trim() === "") found.km = "ae_miss_name_km";
+    if (start === "") found.start = "ae_miss_start";
+    if (idNumber.trim() === "") found.idn = "ae_miss_id_number";
+    if (birth === "") found.dob = "ae_miss_birth";
+    if (birthPlace.trim() === "") found.pob = "ae_miss_birth_place";
+    if (address.trim() === "") found.addr = "ae_miss_address";
+    if (photo === null) found.photo = "ae_miss_photo";
+    else if (photo.size > ID_PHOTO_MAX_BYTES) found.photo = "e_id_photo_big";
+    else if (!ID_PHOTO_TYPES.includes(photo.type))
+      found.photo = "e_id_photo_note";
+    setWrong(found);
+    if (job === "") {
+      setError(ht(language, "e_no_jobs"));
       return;
     }
-    if (photo.size > ID_PHOTO_MAX_BYTES) {
-      setError(ht(language, "e_id_photo_big"));
-      return;
-    }
-    if (!ID_PHOTO_TYPES.includes(photo.type)) {
-      setError(ht(language, "e_id_photo_note"));
-      return;
-    }
+    if (Object.keys(found).length > 0 || photo === null) return;
     const idPhoto = photo;
     const body: Body = {
       name_en: nameEn.trim(),
@@ -513,11 +517,13 @@ function AddEmployeeDialog({
         <p className="ui-notice warn">{ht(language, "e_no_jobs")}</p>
       )}
       <Field
+        error={boxError("en")}
         id="hr-ae-en"
         label={ht(language, "e_name_en")}
         note={ht(language, "required")}
       >
         <input
+          {...marked("en", "hr-ae-en")}
           id="hr-ae-en"
           maxLength={120}
           onChange={(event) => {
@@ -527,11 +533,13 @@ function AddEmployeeDialog({
         />
       </Field>
       <Field
+        error={boxError("km")}
         id="hr-ae-km"
         label={ht(language, "e_name_km")}
         note={ht(language, "required")}
       >
         <input
+          {...marked("km", "hr-ae-km")}
           id="hr-ae-km"
           lang="km"
           maxLength={120}
@@ -568,12 +576,15 @@ function AddEmployeeDialog({
         shift={shift}
       />
       <Field
+        error={boxError("start")}
         id="hr-ae-start"
         label={ht(language, "e_start")}
         note={ht(language, "required")}
       >
         <DateInput
+          describedBy={wrong.start === undefined ? undefined : "hr-ae-start-e"}
           id="hr-ae-start"
+          invalid={wrong.start !== undefined}
           language={language}
           onChange={setStart}
           value={start}
@@ -600,11 +611,13 @@ function AddEmployeeDialog({
         </select>
       </Field>
       <Field
+        error={boxError("idn")}
         id="hr-ae-idn"
         label={ht(language, "e_id_number")}
         note={ht(language, "required")}
       >
         <input
+          {...marked("idn", "hr-ae-idn")}
           id="hr-ae-idn"
           maxLength={40}
           onChange={(event) => {
@@ -615,23 +628,28 @@ function AddEmployeeDialog({
         />
       </Field>
       <Field
+        error={boxError("dob")}
         id="hr-ae-dob"
         label={ht(language, "e_birth")}
         note={ht(language, "required")}
       >
         <DateInput
+          describedBy={wrong.dob === undefined ? undefined : "hr-ae-dob-e"}
           id="hr-ae-dob"
+          invalid={wrong.dob !== undefined}
           language={language}
           onChange={setBirth}
           value={birth}
         />
       </Field>
       <Field
+        error={boxError("pob")}
         id="hr-ae-pob"
         label={ht(language, "e_birth_place")}
         note={ht(language, "required")}
       >
         <input
+          {...marked("pob", "hr-ae-pob")}
           id="hr-ae-pob"
           maxLength={200}
           onChange={(event) => {
@@ -655,11 +673,13 @@ function AddEmployeeDialog({
         />
       </Field>
       <Field
+        error={boxError("addr")}
         id="hr-ae-addr"
         label={ht(language, "e_address")}
         note={ht(language, "required")}
       >
         <textarea
+          {...marked("addr", "hr-ae-addr")}
           id="hr-ae-addr"
           maxLength={300}
           onChange={(event) => {
@@ -670,12 +690,14 @@ function AddEmployeeDialog({
         />
       </Field>
       <Field
+        error={boxError("photo")}
         id="hr-ae-photo"
         label={ht(language, "e_id_photo")}
         note={ht(language, "required")}
         help={ht(language, "e_id_photo_note")}
       >
         <input
+          {...marked("photo", "hr-ae-photo")}
           accept="image/jpeg,image/png,application/pdf"
           id="hr-ae-photo"
           onChange={(event) => {
@@ -1279,6 +1301,7 @@ function EmployeeView({
     answer.reload();
   };
   const step = (body: Body) => api.employeeStep(propertyId, person, body);
+  const first = card.data?.cards.length === 0;
   const job =
     person.job_title === null ? "" : nameOf(language, person.job_title);
   return (
@@ -1299,8 +1322,9 @@ function EmployeeView({
                 {ht(language, "e_change")}
               </button>
               {person.left_on === null && (
+                // HR design (DL-359, mock-up OK 04/12/2026): ending a job is red (UI-007).
                 <button
-                  className="ui-btn"
+                  className="ui-btn danger"
                   onClick={() => {
                     setOpened("leave");
                   }}
@@ -1516,9 +1540,11 @@ function EmployeeView({
         />
       )}
       {opened === "card" && (
+        // HR design fix 3 (DL-359): the window has the button's name, Create card for the first
+        // card (no reason needed) and Replace card after it.
         <ReasonDialog
           language={language}
-          note={ht(language, "c_replace_note")}
+          note={ht(language, first ? "c_make_note" : "c_replace_note")}
           onClose={() => {
             setOpened(null);
           }}
@@ -1537,8 +1563,9 @@ function EmployeeView({
             // DL-284: the print window opens at once, while the one-time code is on screen.
             setPrinting(true);
           }}
-          submitLabel={ht(language, "c_replace")}
-          title={ht(language, "c_replace_t", name)}
+          optional={first}
+          submitLabel={ht(language, first ? "c_make" : "c_replace")}
+          title={ht(language, first ? "c_make_t" : "c_replace_t", name)}
         />
       )}
       {opened !== null && typeof opened === "object" && "unlink" in opened && (
@@ -1725,7 +1752,9 @@ function TelegramCard({
       {person.telegram.length === 0 ? (
         <p className="ui-muted">{ht(language, "e_tg_none")}</p>
       ) : (
-        <ul className="ui-ulist">
+        // HR design fix 5 (DL-359): one link a line, so the name and date have room, and
+        // Remove Telegram link is a red button (the owner's rule DL-306).
+        <ul className="ui-ulist hr-links">
           {person.telegram.map((link) => (
             <li key={link.link_id}>
               <span>
@@ -1737,7 +1766,7 @@ function TelegramCard({
               </span>
               {canManage && (
                 <button
-                  className="ui-btn link"
+                  className="ui-btn danger"
                   onClick={() => {
                     onUnlink(link.link_id);
                   }}

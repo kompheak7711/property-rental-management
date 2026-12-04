@@ -102,12 +102,8 @@ export function AttendancePage({
     <>
       {/* Staff review fix 6: the view switch fits its five choices and has no card of its
           own; two choices a row on a phone. */}
-      <PageHead>
-        <div>
-          <h2 id="hr-a-title">{ht(language, "a_title")}</h2>
-          <p>{ht(language, "a_sub")}</p>
-        </div>
-      </PageHead>
+      {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
+      <PageHead sub={<p>{ht(language, "a_sub")}</p>} />
       <div
         aria-label={ht(language, "a_title")}
         className="ui-seg hr-views"
@@ -812,7 +808,9 @@ function WeekPlan({ language, propertyId, api, active }: PartProps) {
                           </td>
                         );
                       })}
-                      <td>
+                      {/* HR design fix 2 (DL-359): the days-off warnings wrap inside
+                          their cell, so "Too few days off" is never cut off. */}
+                      <td className="wrap hr-offs">
                         {person.days_off_per_month === undefined ||
                         person.days_off_per_month === null ? (
                           <>
