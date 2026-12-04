@@ -813,6 +813,7 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/reject": {"post"},
         "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/withdraw": {"post"},
         "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/confirm": {"post"},
+        "/api/v1/properties/{property_id}/financial-drafts/{draft_id}/own-note": {"post"},
         "/api/v1/properties/{property_id}/leases/{lease_id}/utility-baseline": {"get", "post"},
         "/api/v1/properties/{property_id}/leases/{lease_id}/move-out-final-utility-inputs": {
             "get",
