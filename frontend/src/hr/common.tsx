@@ -4,7 +4,7 @@
 import "../shell/screens.css";
 import "./hr.css";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
@@ -304,3 +304,43 @@ export function Initials({
 }
 
 export { useCardLabels } from "../shell/cardLabels";
+
+/** HR design 5 (DL-361): a page's business rule as one short line; More shows the full words,
+ * which do not change. */
+export function RuleLine({
+  language,
+  short,
+  full,
+}: {
+  language: Language;
+  short: string;
+  full: readonly string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="ui-card hr-rules">
+      <p className="ui-muted ui-small">
+        {short}{" "}
+        <button
+          aria-controls={id}
+          aria-expanded={open}
+          className="ui-btn link hr-more"
+          onClick={() => {
+            setOpen(!open);
+          }}
+          type="button"
+        >
+          {ht(language, open ? "rule_less" : "rule_more")}
+        </button>
+      </p>
+      <div hidden={!open} id={id}>
+        {full.map((words) => (
+          <p className="ui-muted ui-small" key={words}>
+            {words}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
