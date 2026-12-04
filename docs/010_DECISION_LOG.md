@@ -4657,3 +4657,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `test_gl_spending_migration.py` (5010 offered with its form name; an expense on 5010 posts 5010 / 2010; 1300 still refused), TEST-FE-2690 (the New purchase line).
 - **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
+
+## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.
+- **Rule (mock-up LD-1).** The Ledger opens on a new first menu item, "Overview" (page "Ledger overview", `#/loverview`, `ledger.read`: the Owner and the Manager; Staff do not see it). It answers "where is the money, and what needs me today", as Xero, QuickBooks and Zoho Books open, in 7 cards:
+  - **Bank and cash:** each money account with its balance, the riel it holds (riel accounts), and "Matched to" the last month whose bank lines are all ticked (banks) or "Counted" with the last count day (cash); the total and the app's riel rate.
+  - **To do:** one row for each kind of waiting work, with its count, opening its page: records to check (Needs check), Expense requests waiting, late Expense reports, overdue Supplier bills, and the suppliers added this month with who added each one, the day and what was spent with them (finance review fix 4). A kind the server sends that the screen does not know is left out, so the thread "Tighten ledger money controls" can add kinds.
+  - **Money customers owe:** not yet due and overdue (from Accounts receivable aging), with each overdue age that is not zero.
+  - **Bills to pay:** not yet due, overdue and the next bill due (from Supplier bills).
+  - **This month:** the profit so far and last month's whole-month profit (from Profit and loss), and income and spending as two bars (spending is income less profit).
+  - **Cash in and out, last 6 months:** money in and money out side by side for each month, with the change in cash under it, a legend, a tooltip and a table for screen readers. The note says it is on a cash basis, so it differs from profit.
+  - **Month end:** the last closed month, the open month, and last night's Books check (only for a person with the Books check right).
+  - Each card reads on its own and shows its own "Try again", so one slow or refused read never hides the others. A minus amount is red with its minus (PRD answer 1). Cards are in 3 columns from a laptop, 2 on an iPad and 1 on a phone, by the width the page has, so on a laptop no card stands alone beside an empty space.
+- **Getting started (mock-up LD-7).** Before the Ledger's first day, or while its Opening balances are not posted, a "Getting started" card lists Opening balances, Bank and cash accounts, Payment method accounts, and the Expense limit and petty cash amount. Each line is Done or has a "Set up" button to its page; a page the person may not open says "The Owner sets this up". Before the first day only Getting started and "What Overview will show" are on the page.
+- **Screen check:** the Overview joins the check (fixture `/ledger/overview` and `/ledger/opening-sheet`, built with the server's own Overview builder) and passes at all 8 sizes.
+- **Tests:** TEST-FE-2621 to TEST-FE-2627. TEST-FE-801 and TEST-FE-2233 have the new first Ledger item.
+- **Khmer:** every new Overview and Getting started line and the menu name need the native check.
+- **Links:** DL-344 (the Overview read, API-GL-017), DL-341 to DL-343 (pull requests 1 to 3), finance review fix 4.
+- **Decision date:** 2026-12-04.

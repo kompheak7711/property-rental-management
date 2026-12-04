@@ -23,6 +23,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from property_rental import ledger_overview
 from property_rental import ledger_reports as reports
 
 HERE = Path(__file__).resolve().parent
@@ -1184,6 +1185,72 @@ def month_end() -> dict[str, Any]:
     }
 
 
+# Ledger design 5 (DL-345): cash in and out of April to August 2027 (made up, as in the mock-up);
+# September is the Cash flow report's own amounts, so the chart and the report agree.
+EARLIER_CASH = (
+    (date(2027, 4, 1), 2_410_000, 1_790_000),
+    (date(2027, 5, 1), 2_365_000, 1_942_000),
+    (date(2027, 6, 1), 2_530_000, 1_805_000),
+    (date(2027, 7, 1), 2_488_000, 2_261_000),
+    (date(2027, 8, 1), 2_602_000, 1_833_000),
+)
+# Suppliers added to the list in September 2027: name, day added, who added it.
+NEW_SUPPLIERS = (
+    ("Mekong Water Pumps", date(2027, 9, 10), OWNER),
+    ("Phnom Penh Water Supply", date(2027, 9, 15), MANAGER),
+)
+
+
+def overview() -> dict[str, Any]:
+    """The Ledger Overview's own read, built by the server's own builder (ledger_overview)."""
+    flows: dict[str, int] = {}
+    for _, code, cents in CASH_FLOWS:
+        flows[code] = flows.get(code, 0) + cents
+    months: list[tuple[date, list[int]]] = [
+        (start, [cash_in, -cash_out]) for start, cash_in, cash_out in EARLIER_CASH
+    ]
+    months.append((date(2027, 9, 1), list(flows.values())))
+    spent = {
+        name: sum(
+            row["amount_cents"]
+            for row in expense_rows()
+            if row["supplier_name"] == name
+            and row["status"] == "POSTED"
+            and row["void_reason"] is None
+            and row["expense_date"] >= "2027-09-01"
+        )
+        for name, _, _ in NEW_SUPPLIERS
+    }
+    suppliers = [
+        ledger_overview.NewSupplier(
+            uuid.UUID(made_id(f"supplier/{name}")), name, added, by, spent[name]
+        )
+        for name, added, by in NEW_SUPPLIERS
+    ]
+    return ledger_overview.overview(TODAY, months, suppliers).as_json()
+
+
+def opening_sheet() -> dict[str, Any]:
+    """Opening balances posted on 1 January 2027: the Overview shows no Getting started."""
+    return {
+        "today": TODAY.isoformat(),
+        "first_year": 2027,
+        "opening": {
+            "id": made_id("opening"),
+            "start_date": "2027-01-01",
+            "status": "POSTED",
+            "entry_number": "JE270001",
+            "posted_by_name": OWNER,
+            "posted_at": "2027-01-02T03:00:00Z",
+        },
+        "accounts": [],
+        "typed": [],
+        "worked_out": [],
+        "posted": [],
+        "needs_check": 3,
+    }
+
+
 def main() -> None:
     entries = boot_entries()
     entries.append(
@@ -1257,6 +1324,8 @@ def main() -> None:
         ("/ledger/asset-register", asset_register(), {}),
         ("/ledger/bank-cash", bank_cash(), {}),
         ("/ledger/month-end", month_end(), {}),
+        ("/ledger/overview", overview(), {}),
+        ("/ledger/opening-sheet", opening_sheet(), {}),
     ]
     for path, data, meta in answers:
         entries.append(entry(f"{API}{path}", envelope(data, **meta)))
