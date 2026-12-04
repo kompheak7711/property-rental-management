@@ -20,6 +20,7 @@ from alembic.script import ScriptDirectory
 from psycopg.types.json import Jsonb
 
 from property_rental.ledger_money_api import LedgerMoneyNotFound, LedgerMoneyRefused
+from property_rental.ledger_overview import NEW_SUPPLIERS, LedgerOverview, PostgresLedgerOverview
 from property_rental.ledger_reports import (
     REPORT_NAMES,
     RIEL_HELD_ON,
@@ -208,6 +209,110 @@ def test_the_runtime_login_reads_customer_balances_only_through_the_checked_func
                 runtime.execute("SELECT * FROM app.customer_ledger_balance_sources LIMIT 1")
         # The Balance sheet reads the riel each riel account held (owner 05/11/2026).
         runtime.execute(RIEL_HELD_ON, {"prop": uuid4(), "day": date(2027, 1, 31)})
+        runtime.rollback()
+
+
+@pytest.fixture
+def overview_flow(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[PostgresLedgerOverview]:
+    monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(books.connection))
+    yield PostgresLedgerOverview("postgresql://unused")
+
+
+def this_month(made: LedgerOverview) -> tuple[int, int]:
+    last = made.months[-1]
+    return last.cash_in_cents, last.cash_out_cents
+
+
+def post(books: Books, lines: list[dict[str, Any]]) -> None:
+    books.connection.execute(
+        POST, (books.property_id, books.today, f"test:{uuid4()}", books.owner, Jsonb(lines))
+    )
+
+
+def test_the_overview_counts_cash_in_and_out_like_the_cash_flow_report(
+    books: Books, flow: PostgresLedgerReports, overview_flow: PostgresLedgerOverview
+) -> None:
+    """Ledger design DL-344: a move between own accounts is neither; a riel account counts in
+    US cents; a month's cash in less cash out is the Cash flow report's change in cash."""
+    before = overview_flow.overview(books.property_id)
+    assert before.today == books.today
+    assert [item.month for item in before.months][-1] == month_start(books.today)
+    assert len(before.months) == 6
+    made_books(books)
+    # Cash on hand to the bank: a move between own accounts.
+    post(
+        books,
+        [{"account": "1020", "debit_cents": 5_000}, {"account": "1010", "credit_cents": 5_000}],
+    )
+    # A sale paid into the riel bank account: 82,000 riel kept as $20.00.
+    post(
+        books,
+        [
+            {
+                "account": "1021",
+                "debit_cents": 2_000,
+                "original_currency": "KHR",
+                "original_amount_minor": 82_000,
+            },
+            {"account": "4020", "credit_cents": 2_000},
+        ],
+    )
+    after = overview_flow.overview(books.property_id)
+    cash_in, cash_out = this_month(after)
+    old_in, old_out = this_month(before)
+    # Owner money $1,000 and sales $800 + $20 in; $10 of the supplier bill paid out.
+    assert (cash_in - old_in, cash_out - old_out) == (182_000, 1_000)
+    report = flow.report(
+        "cash-flow",
+        books.property_id,
+        str(books.owner),
+        ReportParams(start=month_start(books.today), end=books.today),
+    )
+    change = named(report)["Change in cash"]["amount"]
+    assert cash_in - cash_out == change
+    # The months before this one did not change.
+    assert after.months[:-1] == before.months[:-1]
+
+
+def test_the_overview_lists_the_suppliers_added_this_month_with_what_was_spent(
+    books: Books, overview_flow: PostgresLedgerOverview
+) -> None:
+    """Finance review fix 4: who added each new supplier, the day, and the spending with it."""
+    before = overview_flow.overview(books.property_id)
+    made_books(books)
+    quiet = books.call(
+        "gl_add_supplier", books.property_id, books.manager, "Mekong Water Pumps", None, None
+    )
+    after = overview_flow.overview(books.property_id)
+    added = {item.name: item for item in after.new_suppliers}
+    assert len(after.new_suppliers) == len(before.new_suppliers) + 2
+    plumber = added["Dara Plumbing"]
+    assert plumber.added_on == books.today
+    # The $30.00 bill is spending with the supplier, paid in part or not.
+    assert plumber.spent_cents == 3_000
+    assert added["Mekong Water Pumps"].id == quiet
+    assert added["Mekong Water Pumps"].spent_cents == 0
+    todo = after.as_json()["todo"]
+    assert todo[0]["key"] == "new_suppliers"
+    assert todo[0]["count"] == after.new_supplier_count
+    assert todo[0]["link"] == "expenses"
+    with pytest.raises(LedgerMoneyNotFound):
+        overview_flow.overview(uuid4())
+
+
+def test_the_runtime_login_reads_the_overview(migrated_database_url: str) -> None:
+    assert migrated_database_url
+    with psycopg.connect(runtime_database_url()) as runtime:
+        runtime.execute(
+            NEW_SUPPLIERS,
+            {"prop": uuid4(), "start": date(2027, 9, 1), "today": date(2027, 9, 24)},
+        )
+        runtime.execute(
+            "SELECT amount_cents FROM app.gl_cash_flow(%s, %s, %s)",
+            (uuid4(), date(2027, 9, 1), date(2027, 9, 24)),
+        )
         runtime.rollback()
 
 

@@ -45,6 +45,8 @@ export type PageId =
   | "bankcash"
   | "lclose"
   | "bookscheck"
+  // Ledger design 3 (DL-343): the Books reconciliation, moved from the Financial reports.
+  | "booksrec"
   | "employees"
   | "loans"
   | "payroll"
@@ -205,7 +207,8 @@ export const MENU: readonly MenuGroup[] = [
         icon: "check",
         label: ["Month-end close", "ការបិទចុងខែ"],
         // Accountant AI step 4 (DL-282): the Books check sits with the month close.
-        tabs: ["lclose", "bookscheck"],
+        // Ledger design 3 (DL-343): the Books reconciliation sits with the month close too.
+        tabs: ["lclose", "bookscheck", "booksrec"],
       },
     ],
   },
@@ -342,6 +345,7 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   lclose: ["Month-end close", "ការបិទចុងខែ"],
   // new (Accountant AI step 4, DL-282); Khmer needs the native check.
   bookscheck: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
+  booksrec: ["Books reconciliation", "ការត្រួតពិនិត្យសៀវភៅ"],
   employees: ["Employees", "បុគ្គលិក"],
   loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
   payroll: ["Payroll", "បញ្ជីប្រាក់ខែ"],
@@ -440,6 +444,7 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   // Accountant AI (DL-282): the "Books check" right, in the Owner's bundle; the Owner gives it to
   // the accountant.
   bookscheck: ["accountant_ai.books_check"],
+  booksrec: ["ledger.read"],
   // HRIS phase 6 (rights table, DB plan 03/11/2026): each tab needs its read right.
   employees: ["hr.employees.read"],
   loans: ["hr.salaries.read"],

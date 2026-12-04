@@ -277,6 +277,17 @@ function show(
   );
 }
 
+// Ledger design 3 (DL-343): the plain "#/statements" is the list of reports; a report has its
+// own address.
+function openReport(report: string) {
+  window.location.hash = `#/statements?show=${report}`;
+}
+
+function go(hash: string) {
+  window.location.hash = hash;
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
 describe("Journal entries", () => {
   it("TEST-FE-1190 lists entries newest first with the record they came from", async () => {
     const api = fakeApi();
@@ -686,6 +697,7 @@ describe("Needs check", () => {
 describe("Financial statements", () => {
   it("TEST-FE-1162 shows a statement with its state and check line", async () => {
     const api = fakeApi();
+    openReport("profit-and-loss");
     show("statements", api);
     expect(
       await screen.findByRole("heading", { name: "Profit and loss" }),
@@ -705,9 +717,10 @@ describe("Financial statements", () => {
 
   it("TEST-FE-1163 asks each statement for its own values", async () => {
     const api = fakeApi();
+    openReport("profit-and-loss");
     show("statements", api);
     await screen.findByRole("heading", { name: "Profit and loss" });
-    fireEvent.click(screen.getByRole("button", { name: "Balance sheet" }));
+    go("#/statements?show=balance-sheet");
     await waitFor(() => {
       expect(api.report).toHaveBeenLastCalledWith(
         "prop-1",
@@ -715,9 +728,7 @@ describe("Financial statements", () => {
         expect.objectContaining({ as_of: expect.any(String) as unknown }),
       );
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Accounts receivable aging" }),
-    );
+    go("#/statements?show=customer-aging");
     await waitFor(() => {
       expect(api.report).toHaveBeenLastCalledWith(
         "prop-1",
@@ -732,6 +743,7 @@ describe("Financial statements", () => {
     const created = vi.fn(() => "blob:x");
     const revoked = vi.fn();
     Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked });
+    openReport("profit-and-loss");
     show("statements", api);
     await screen.findByRole("heading", { name: "Profit and loss" });
     fireEvent.click(screen.getByRole("button", { name: "Export Excel" }));
@@ -757,11 +769,8 @@ describe("Financial statements", () => {
 
   it("TEST-FE-1165 shows the Books check lines", async () => {
     const api = fakeApi();
-    show("statements", api);
-    await screen.findByRole("heading", { name: "Profit and loss" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Books reconciliation" }),
-    );
+    // Ledger design 3 (DL-343): the Books reconciliation has its own page beside Month-end close.
+    show("booksrec", api);
     expect(
       await screen.findByText("Every app money record has its entry"),
     ).toBeInTheDocument();
@@ -796,6 +805,7 @@ describe("Financial statements", () => {
           tab="statements"
         />,
       );
+    openReport("profit-and-loss");
     view(["ledger.read"]);
     await screen.findByRole("heading", { name: "Profit and loss" });
     expect(screen.queryByRole("heading", { name: "Month note" })).toBeNull();
@@ -821,12 +831,13 @@ describe("Financial statements", () => {
         expect.any(String),
       );
     });
-    fireEvent.click(screen.getByRole("button", { name: "Balance sheet" }));
+    go("#/statements?show=balance-sheet");
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Month note" })).toBeNull();
     });
     cleanup();
 
+    openReport("profit-and-loss");
     view(["ledger.read", "accountant_ai.books_check"]);
     expect(
       await screen.findByText(/^No note for .* yet\.$/),
@@ -834,62 +845,36 @@ describe("Financial statements", () => {
     expect(screen.queryByRole("button", { name: "Write again" })).toBeNull();
   });
 
-  it('TEST-FE-2122 (owner 12/11/2026: "check all card is link to correct place") "#/statements?show=…" opens that statement and reads only it; a statement chosen by hand is kept in the address (Profit and loss has the plain address); opening a card\'s address again reads its statement for this month', async () => {
+  it('TEST-FE-2122 (owner 12/11/2026: "check all card is link to correct place") "#/statements?show=…" opens that statement and reads only it; "All reports" goes back to the list; opening a card\'s address again reads its statement for this month', async () => {
     const api = fakeApi();
-    window.location.hash = "#/statements?show=customer-aging";
+    openReport("customer-aging");
     show("statements", api);
-    expect(
-      await screen.findByRole("button", {
-        name: "Accounts receivable aging",
-        pressed: true,
-      }),
-    ).toBeInTheDocument();
     await waitFor(() => {
       expect(api.report).toHaveBeenCalledWith("prop-1", "customer-aging", {});
     });
-    // Profit and loss, the statement the page opens on by itself, was never read.
-    expect(api.report).not.toHaveBeenCalledWith(
-      "prop-1",
-      "profit-and-loss",
-      expect.anything(),
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Balance sheet" }));
-    expect(window.location.hash).toBe("#/statements?show=balance-sheet");
-    fireEvent.click(screen.getByRole("button", { name: "Profit and loss" }));
-    expect(window.location.hash).toBe("#/statements");
+    // Only the statement the address names was read.
+    expect(api.report).toHaveBeenCalledTimes(1);
 
     // Home's "Spent this month" card.
-    window.location.hash = "#/statements?show=budget";
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    go("#/statements?show=budget");
     await waitFor(() => {
       expect(api.report).toHaveBeenLastCalledWith("prop-1", "budget", {
         month: expect.stringMatching(/^\d{4}-\d{2}-01$/) as unknown,
       });
     });
-    expect(
-      screen
-        .getByRole("button", { name: "Budget vs actual" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
 
-    // Owner 23/11/2026 (phone button fixes, item 3): on a phone the same choice is one list,
-    // "Report", which follows the address and keeps it in the same way.
-    const list = screen.getByRole("combobox", { name: "Report" });
-    expect(list).toHaveValue("budget");
-    expect(list.closest(".ui-phoneonly")).not.toBeNull();
+    // Ledger design 3 (DL-343): "All reports" is a link back to the plain address, the list.
+    expect(screen.getByRole("link", { name: "All reports" })).toHaveAttribute(
+      "href",
+      "#/statements",
+    );
+    const reads = vi.mocked(api.report).mock.calls.length;
+    go("#/statements");
     expect(
-      screen.getByRole("group", { name: "Financial statements" }),
-    ).toHaveClass("ui-nophone");
-    fireEvent.change(list, { target: { value: "cash-flow" } });
-    expect(window.location.hash).toBe("#/statements?show=cash-flow");
-    expect(
-      screen
-        .getByRole("button", { name: "Cash flow" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
-    fireEvent.change(list, { target: { value: "profit-and-loss" } });
-    expect(window.location.hash).toBe("#/statements");
+      await screen.findByRole("heading", { name: "How we are doing" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(api.report).toHaveBeenCalledTimes(reads);
   });
 });
 
@@ -935,6 +920,7 @@ describe("Ledger design 2 (DL-342)", () => {
         },
       ],
     };
+    openReport("profit-and-loss");
     show(
       "statements",
       fakeApi({ report: vi.fn(() => Promise.resolve(report)) }),
@@ -981,5 +967,75 @@ describe("Ledger design 2 (DL-342)", () => {
     expect(
       screen.getByRole("list", { name: "Refund method" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Ledger design 3 (DL-343)", () => {
+  it("TEST-FE-2617 the plain Financial statements address lists the reports in 4 groups, each a link to its own address, and reads no report", async () => {
+    const api = fakeApi();
+    show("statements", api);
+    const groups = [
+      ["How we are doing", ["Profit and loss", "Budget vs actual"]],
+      [
+        "What we own and owe",
+        [
+          "Balance sheet",
+          "Accounts receivable aging",
+          "Accounts payable aging",
+        ],
+      ],
+      ["Money in and out", ["Cash flow"]],
+      ["For the accountant", ["Trial balance"]],
+    ] as const;
+    for (const [group, reports] of groups) {
+      const box = await screen.findByRole("region", { name: group });
+      const links = within(box).getAllByRole("link");
+      expect(links).toHaveLength(reports.length);
+      reports.forEach((name, index) => {
+        expect(at(links, index)).toHaveTextContent(name);
+      });
+    }
+    expect(
+      screen.getByRole("link", { name: /^Balance sheet/ }),
+    ).toHaveAttribute("href", "#/statements?show=balance-sheet");
+    expect(
+      screen.getByText("Everything owned and owed on one day"),
+    ).toBeInTheDocument();
+    // The Books reconciliation moved beside Month-end close; the list says where it went.
+    expect(
+      screen.getByText(
+        /The Books reconciliation is now beside Month-end close\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open it" })).toHaveAttribute(
+      "href",
+      "#/booksrec",
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(api.report).not.toHaveBeenCalled();
+    expect(api.accounts).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2618 an old Books check address on Financial statements opens the Books reconciliation page", async () => {
+    const api = fakeApi();
+    openReport("books-check");
+    show("statements", api);
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#/booksrec");
+    });
+    expect(api.report).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2619 the Books reconciliation page has one short line and no second title", async () => {
+    show("booksrec", fakeApi());
+    expect(
+      await screen.findByText(
+        "Each control account in the books against the app record it comes from.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Books reconciliation" }),
+    ).toBeNull();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 });
