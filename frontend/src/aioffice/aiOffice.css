@@ -163,3 +163,298 @@
     grid-column: 1 / -1;
   }
 }
+
+/* AI staff design PR 2 (DL-366, mock-up 04/12/2026): the AI team page. Needs you, Your AI team,
+   and Today beside All work today. */
+.ait-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ait-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.ait-head h2,
+.ait-today h2,
+.ait-all h2 {
+  margin: 0;
+  font-size: var(--fs-l);
+}
+
+.ait-none {
+  margin: 0;
+}
+
+/* Needs you: one card a row on a phone, two on a tablet; on a desktop three a row, the cards
+   left over sharing the last rows (AiTeam.needSpan), so no card is alone in a row. */
+.ait-needs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ait-needs > * {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ait-needs > * {
+    grid-column: span 3;
+  }
+
+  .ait-needs > :nth-child(odd):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ait-needs > [data-span="2"] {
+    grid-column: span 2;
+  }
+
+  .ait-needs > [data-span="3"] {
+    grid-column: span 3;
+  }
+
+  .ait-needs > [data-span="6"] {
+    grid-column: 1 / -1;
+  }
+}
+
+.ait-need {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ait-need-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.ait-need-top > .ui-chip {
+  margin-left: auto;
+}
+
+.ait-need h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.ait-need p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ait-why {
+  color: var(--text-2);
+}
+
+.ait-why b {
+  color: var(--text);
+}
+
+.ait-need .ao-actions {
+  margin-top: auto;
+}
+
+.ait-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin: 7px;
+  border-radius: var(--radius-circle);
+  background: var(--muted);
+}
+
+/* Your AI team: the whole card opens the AI's page (its name is the link). */
+.ao-staff {
+  position: relative;
+}
+
+.ao-staff:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ait-member {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ait-member > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.ait-member h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.ait-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ait-open:focus-visible {
+  outline: none;
+}
+
+.ait-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-l);
+  content: "";
+}
+
+.ao-staff:hover {
+  background: var(--hover);
+}
+
+.ait-big {
+  color: var(--text-2);
+}
+
+.ait-big b {
+  color: var(--text);
+  font-size: var(--fs-xl);
+}
+
+/* Today and All work today: side by side on a desktop. */
+.ait-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ait-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.ait-today,
+.ait-all {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ait-today p {
+  margin: 0;
+}
+
+.ait-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ait-lines li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ait-lines li:first-child {
+  border-top: 0;
+}
+
+.ait-time {
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.ait-line {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ait-line b {
+  font-size: var(--fs-s);
+}
+
+@media (max-width: 639px) {
+  .ait-lines li {
+    grid-template-columns: 24px minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .ait-lines li > .ais-face,
+  .ait-lines li > .ait-dot {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .ait-lines li > .ait-time {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .ait-lines li > .ait-line,
+  .ait-lines li > .ui-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+.ait-all [role="group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ait-list {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ait-list:hover {
+  background: var(--hover);
+}
+
+.ait-list[aria-pressed="true"] {
+  background: var(--selected);
+}

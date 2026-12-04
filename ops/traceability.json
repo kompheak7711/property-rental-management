@@ -81188,6 +81188,72 @@
       "test_path": "frontend/src/products/ProductsPage.test.tsx",
       "status": "implemented",
       "notes": "New purchase says the stock Purchase adds to stock only and the money is recorded in Spending on 5010 Products bought."
+    },
+    {
+      "test_id": "TEST-FE-2678",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "Needs you lists, only for today, the hand-overs with no answer, open suggestions, late tasks, open FAQ suggestions, the Books check and an AI at 80% or more, in that order."
+    },
+    {
+      "test_id": "TEST-FE-2679",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "Needs you shows at most 5 cards with a why line, then See all; no card is alone in a row on a desktop."
+    },
+    {
+      "test_id": "TEST-FE-2680",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "The Needs you buttons make the same saves as the lists, only for a reader who may; Open Tasks shows the Tasks list."
+    },
+    {
+      "test_id": "TEST-FE-2681",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "Your AI team shows only the AI staff the reader may open, with face, status, the day's main number and cost, and the cost of all of them."
+    },
+    {
+      "test_id": "TEST-FE-2682",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "Today lists what happened, newest first, at most 10 lines; each line opens its list or the chats."
+    },
+    {
+      "test_id": "TEST-FE-2683",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
+      "status": "implemented",
+      "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team."
     }
   ]
 }
