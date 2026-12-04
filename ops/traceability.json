@@ -81265,6 +81265,148 @@
       "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
     },
     {
+      "test_id": "TEST-FE-2652",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Needs you lists the waiting work with its count, words and Open link; scans and check-outs share one line."
+    },
+    {
+      "test_id": "TEST-FE-2653",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Today counts planned, checked in, late, not in yet, on leave and day off, and names who is not in yet."
+    },
+    {
+      "test_id": "TEST-FE-2654",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Pay shows the next pay day, the net pay, the four payroll steps and the open salary loans."
+    },
+    {
+      "test_id": "TEST-FE-2655",
+      "upstream_ids": [
+        "DL-355",
+        "DL-358"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Coming up lists the next 30 days; a birthday has no year; an ID card that expires has its chip."
+    },
+    {
+      "test_id": "TEST-FE-2656",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: only the cards in the answer show; a card alone is full width; nothing waiting says so."
+    },
+    {
+      "test_id": "TEST-FE-2657",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Add employee opens the same form, then the new employee's page."
+    },
+    {
+      "test_id": "TEST-FE-2658",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview reads in Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2659",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview is the first Human resources item and opens with any one of the three HR read rights."
+    },
+    {
+      "test_id": "test_the_migration_follows_492_and_is_forward_only",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "HR design PR 3: migration 493 follows 492 and is forward-only."
+    },
+    {
+      "test_id": "test_each_person_gets_only_the_cards_of_their_rights",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "The HR overview sends only the cards of the person's read rights and refuses someone with none."
+    },
+    {
+      "test_id": "test_coming_up_lists_the_next_30_days",
+      "upstream_ids": [
+        "DL-355",
+        "DL-358"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Coming up lists the next 30 days; birthdays without the year; ID cards only with the salaries right."
+    },
+    {
+      "test_id": "test_today_shows_who_is_at_work_and_the_open_check_outs",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Today's states from the daily sheet; scans to check and missing check-outs of the last 7 days."
+    },
+    {
+      "test_id": "test_needs_you_goes_to_whoever_takes_the_next_step",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Needs you goes to whoever takes the next step: staff requests, loans, overtime and each payroll step."
+    },
+    {
+      "test_id": "test_the_hr_overview_opens_with_any_hr_read_right",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_hr_api.py",
+      "status": "implemented",
+      "notes": "GET hr/overview opens with any one of the three HR read rights."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",

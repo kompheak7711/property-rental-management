@@ -298,10 +298,11 @@ export const SCREENS: readonly Screen[] = [
   })),
   // HR design (DL-359, owner 04/12/2026): the Human resources pages on made-up staff for Friday
   // 4 December 2026, 09:15 (e2e/fixtures/hr.har.json, made by e2e/make_hr_fixture.ts):
-  // Employees, one employee's page, Salary loans, Payroll and one month of it, and Attendance's
-  // daily sheet, weekly plan, month, overtime and QR places.
+  // the HR overview (DL-355), Employees, one employee's page, Salary loans, Payroll and one
+  // month of it, and Attendance's daily sheet, weekly plan, month, overtime and QR places.
   ...(
     [
+      ["hr-overview", "#/hroverview", "Open today's sheet"],
       ["hr-employees", "#/employees", "Sreymom"],
       [
         "hr-employee",

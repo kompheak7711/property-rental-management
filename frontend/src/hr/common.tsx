@@ -271,4 +271,26 @@ export function previousMonth(day: string): string {
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
 }
 
+/** HR design (DL-355): two letters from the English name ("Keo Sophea" gives "KS"). */
+export function initialsOf(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  const first = words[0]?.[0] ?? "";
+  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "";
+  return (first + last).toUpperCase();
+}
+
+/** HR design (DL-355): the person's initials in a circle; the same person keeps one colour. */
+export function Initials({ person }: { person: Named }) {
+  let sum = 0;
+  for (const letter of person.name_en) sum += letter.charCodeAt(0);
+  return (
+    <span aria-hidden="true" className={`hr-av t${String(sum % 5)}`}>
+      {initialsOf(person.name_en)}
+    </span>
+  );
+}
+
 export { useCardLabels } from "../shell/cardLabels";

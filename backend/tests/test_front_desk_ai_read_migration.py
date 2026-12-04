@@ -146,7 +146,7 @@ def test_front_desk_ai_read_migration_follows_461_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20270905_461"
-    assert scripts.get_heads() == ["20271005_492"]
+    assert scripts.get_heads() == ["20271006_493"]
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
 

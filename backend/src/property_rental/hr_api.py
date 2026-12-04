@@ -122,6 +122,7 @@ FUNCTIONS = {
     "hr_add_employee_document": 5,
     "hr_employee_document_file": 4,
     "hr_staff_requests_read": 2,
+    "hr_overview": 2,
     "hr_decide_staff_request": 5,
     "hr_loans_read": 2,
     "hr_add_loan": 4,
@@ -525,6 +526,14 @@ def create_hr_router(resolver: ActorResolver, flow: HrFlow, settings: Settings) 
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    # HR overview (DL-355, owner 04/12/2026): one read-only answer; the database leaves out
+    # each card and line the person may not see.
+    @router.get("/overview")
+    def hr_overview(property_id: UUID, request: Request, response: Response) -> Json:
+        actor = _require_any(request, property_id, EMPLOYEES_READ, ATTENDANCE_READ, SALARIES_READ)
+        response.headers["Cache-Control"] = "private, no-store"
+        return envelope(request, ask("hr_overview", property_id, actor))
 
     # Employees (PR-HR-010..019)
     @router.get("/employees")

@@ -83,6 +83,8 @@ describe("V1-058 R1 app shell", () => {
       "Financial reports",
       "Month end",
       "Accounting",
+      // HR design 3 (DL-355): the HR overview, first under Human resources.
+      "HR overview",
       "Employees",
       "Salary loans",
       "Payroll",
@@ -117,7 +119,7 @@ describe("V1-058 R1 app shell", () => {
       expect(target).not.toMatch(/\s/);
       expect(document.getElementById(target)).not.toBeNull();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(34);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(35);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
