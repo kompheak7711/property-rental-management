@@ -5,7 +5,14 @@
 
 import "../shell/screens.css";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { DateInput } from "../shell/DateInput";
 import {
@@ -790,83 +797,69 @@ function NeedsCheckTab({
           <p className="ui-muted pad">
             {lt(language, kind === "PAYMENT" ? "nc_macc_s" : "nc_racc_h")}
           </p>
-          <div className="ui-tablewrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th scope="col">
-                    {lt(
-                      language,
-                      kind === "PAYMENT" ? "nc_method" : "nc_rmethod",
-                    )}
-                  </th>
-                  <th scope="col">{lt(language, "account")}</th>
-                  <th scope="col">
-                    <span className="ui-sr">{lt(language, "nc_change")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.methods
-                  .filter((method) => method.kind === kind)
-                  .map((method) => (
-                    <tr key={method.method_id}>
-                      <td>{method.name}</td>
-                      <td>
-                        {method.account_code === null ? (
-                          <Chip tone="warn">{lt(language, "nc_notset")}</Chip>
-                        ) : (
-                          <>
-                            <span className="ui-num">
-                              {method.account_code}
-                            </span>{" "}
-                            · {chartName(language, data.chart, method)}
-                            {method.riel_account_code !== null && (
-                              <span className="ui-sub2">
-                                {lt(
-                                  language,
-                                  "nc_riel_line",
-                                  `${method.riel_account_code} · ${rielName(language, data.chart, method)}`,
-                                )}
-                              </span>
-                            )}
-                            {method.effective_from !== null && (
-                              <span className="ui-muted ui-sub2">
-                                {lt(
-                                  language,
-                                  "nc_since",
-                                  dayText(method.effective_from),
-                                )}
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </td>
-                      <td>
-                        {canSet && (
-                          <button
-                            className="ui-btn"
-                            onClick={() => {
-                              setNotice(null);
-                              setFailure(null);
-                              setOpen(method);
-                            }}
-                            type="button"
-                          >
+          {/* Ledger design 2 (DL-342): each method and its account is a row of a list, not a
+              second table under the records to fix. */}
+          <ul
+            aria-label={lt(
+              language,
+              kind === "PAYMENT" ? "nc_method" : "nc_rmethod",
+            )}
+            className="ui-rowlist"
+          >
+            {data.methods
+              .filter((method) => method.kind === kind)
+              .map((method) => (
+                <li key={method.method_id}>
+                  <b>{method.name}</b>
+                  <span>
+                    {method.account_code === null ? (
+                      <Chip tone="warn">{lt(language, "nc_notset")}</Chip>
+                    ) : (
+                      <>
+                        <span className="ui-num">{method.account_code}</span> ·{" "}
+                        {chartName(language, data.chart, method)}
+                        {method.riel_account_code !== null && (
+                          <span className="ui-sub2">
                             {lt(
                               language,
-                              method.account_code === null
-                                ? "nc_set"
-                                : "nc_change",
+                              "nc_riel_line",
+                              `${method.riel_account_code} · ${rielName(language, data.chart, method)}`,
                             )}
-                          </button>
+                          </span>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+                        {method.effective_from !== null && (
+                          <span className="ui-muted ui-sub2">
+                            {lt(
+                              language,
+                              "nc_since",
+                              dayText(method.effective_from),
+                            )}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </span>
+                  <span>
+                    {canSet && (
+                      <button
+                        className="ui-btn"
+                        onClick={() => {
+                          setNotice(null);
+                          setFailure(null);
+                          setOpen(method);
+                        }}
+                        type="button"
+                      >
+                        {lt(
+                          language,
+                          method.account_code === null ? "nc_set" : "nc_change",
+                        )}
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+          </ul>
           {!canSet && (
             <p className="ui-muted pad">{lt(language, "nc_owner_only")}</p>
           )}
@@ -1270,32 +1263,32 @@ function ChartTab({
   return (
     <>
       {head}
-      {ACCOUNT_TYPES.map((type) => {
-        const accounts = data.accounts.filter(
-          (account) => account.account_type === type,
-        );
-        if (accounts.length === 0) return null;
-        return (
-          <section
-            aria-labelledby={`chart-${type}`}
-            className="ui-card pad0"
-            key={type}
-          >
-            <header className="ui-chead pad">
-              <h2 id={`chart-${type}`}>{typeName(language, type)}</h2>
-            </header>
-            <div className="ui-tablewrap">
-              <table className="ui-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{lt(language, "code")}</th>
-                    <th scope="col">{lt(language, "account")}</th>
-                    <th className="r" scope="col">
-                      {lt(language, "balance")}
+      {/* Ledger design 2 (DL-342): one table for the whole chart; each account type is a
+          section row, so the page never shows two tables one under the other. */}
+      <section aria-label={lt(language, "hd_chart_t")} className="ui-card pad0">
+        <div className="ui-tablewrap">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th scope="col">{lt(language, "code")}</th>
+                <th scope="col">{lt(language, "account")}</th>
+                <th className="r" scope="col">
+                  {lt(language, "balance")}
+                </th>
+              </tr>
+            </thead>
+            {ACCOUNT_TYPES.map((type) => {
+              const accounts = data.accounts.filter(
+                (account) => account.account_type === type,
+              );
+              if (accounts.length === 0) return null;
+              return (
+                <tbody key={type}>
+                  <tr className="ui-tsec">
+                    <th colSpan={3} id={`chart-${type}`} scope="colgroup">
+                      {typeName(language, type)}
                     </th>
                   </tr>
-                </thead>
-                <tbody>
                   {accounts.map((account) => (
                     <tr key={account.code}>
                       <td>
@@ -1316,11 +1309,11 @@ function ChartTab({
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          </section>
-        );
-      })}
+              );
+            })}
+          </table>
+        </div>
+      </section>
       <p className="ui-muted">
         <Icon name="lock" small /> {lt(language, "ctl")}:{" "}
         {lt(language, "ctl_s")}
@@ -1583,6 +1576,55 @@ function rowName(
   }
   const value = row[key];
   return value === null || value === undefined ? "" : String(value);
+}
+
+/** LD-3 (DL-342): an amount in a report as an accountant reads it: no dollar sign (the line over
+ *  the table says "In US dollars"), a minus in brackets and red, a zero as a dash. */
+const reportFigures = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export function ReportAmount({ cents }: { cents: number }) {
+  if (cents === 0)
+    return (
+      <>
+        <span aria-hidden="true" className="ui-dash">
+          –
+        </span>
+        <span className="ui-sr">0.00</span>
+      </>
+    );
+  const figures = reportFigures.format(Math.abs(cents) / 100);
+  return cents < 0 ? (
+    <span className="ui-neg">({figures})</span>
+  ) : (
+    <>{figures}</>
+  );
+}
+
+// LD-3: the last total of a report has a double line under it. The server writes these names in
+// English (backend ledger_reports.py), the same way Home reads "Profit (or loss)".
+const GRAND_TOTALS: ReadonlySet<string> = new Set([
+  "Profit (or loss)",
+  "Total assets",
+  "Owed plus Owner's equity",
+  "Cash at end",
+  "Total",
+  "Total supplier bills",
+]);
+
+type RowKind = "sec" | "acc" | "sub" | "tot";
+
+/** How a report line is drawn: a section name, an account (indented), a subtotal (a line above)
+ *  or the last total (a double line under). The P&L margins are one-line sums, drawn as lines. */
+function rowKind(row: ReportRow, section: string | null): RowKind {
+  if (row.line === "heading") return "sec";
+  if (row.line !== "total" || section === "Margins") return "acc";
+  const label = [row.name, row.customer_name, row.supplier].find(
+    (value): value is string => typeof value === "string",
+  );
+  return label !== undefined && GRAND_TOTALS.has(label) ? "tot" : "sub";
 }
 
 function StatementsTab({
@@ -1881,7 +1923,20 @@ function Statement({
   report: Report;
   chart: Chart | null;
 }) {
-  const nameKey = report.columns.find((column) => column.kind !== "money")?.key;
+  // LD-3: the account's number and name share one "Account" cell (the number small and grey).
+  const joined =
+    report.columns.some((column) => column.key === "code") &&
+    report.columns.some((column) => column.key === "name");
+  const columns = joined
+    ? report.columns.filter((column) => column.key !== "name")
+    : report.columns;
+  const nameKey = columns.find((column) => column.kind !== "money")?.key;
+  let section: string | null = null;
+  const rows = report.rows.map((row) => {
+    if (row.line === "heading")
+      section = typeof row.name === "string" ? row.name : null;
+    return { row, kind: rowKind(row, section) };
+  });
   return (
     <section aria-labelledby="statement-title" className="ui-card pad0">
       <header className="ui-chead pad">
@@ -1895,7 +1950,10 @@ function Statement({
           </Chip>
         </span>
       </header>
-      <p className="ui-muted pad">{report.period}</p>
+      <p className="ui-muted pad">
+        {report.period}
+        <span className="ui-stmt-unit ui-sub2">{lt(language, "r_unit")}</span>
+      </p>
       {report.rows.length === 0 ? (
         <p className="ui-muted pad">{lt(language, "r_none")}</p>
       ) : (
@@ -1905,7 +1963,7 @@ function Statement({
           <table className="ui-table ui-stmt">
             <thead>
               <tr>
-                {report.columns.map((column) => (
+                {columns.map((column) => (
                   <th
                     className={column.kind === "money" ? "r" : undefined}
                     key={column.key}
@@ -1917,17 +1975,38 @@ function Statement({
               </tr>
             </thead>
             <tbody>
-              {report.rows.map((row, index) => {
-                const line = row.line;
-                const strong = line === "total" || line === "heading";
+              {rows.map(({ row, kind }, index) => {
+                if (kind === "sec")
+                  return (
+                    <tr className="sec" key={String(index)}>
+                      <td colSpan={columns.length}>
+                        <span className="ui-secname">
+                          {rowName(language, row, chart, "name")}
+                        </span>
+                      </td>
+                    </tr>
+                  );
                 return (
-                  <tr key={String(index)}>
-                    {report.columns.map((column) => {
+                  <tr className={kind} key={String(index)}>
+                    {columns.map((column) => {
                       const value = row[column.key];
-                      let shown: string;
+                      let shown: ReactNode;
                       if (column.kind === "money") {
                         shown =
-                          typeof value === "number" ? usdFromCents(value) : "";
+                          typeof value === "number" ? (
+                            <ReportAmount cents={value} />
+                          ) : (
+                            ""
+                          );
+                      } else if (joined && column.key === "code") {
+                        shown = (
+                          <>
+                            {typeof value === "string" && (
+                              <span className="ui-code ui-num">{value}</span>
+                            )}
+                            {rowName(language, row, chart, "name")}
+                          </>
+                        );
                       } else if (
                         column.key === nameKey &&
                         column.key !== "code"
@@ -1950,7 +2029,7 @@ function Statement({
                           }
                           key={column.key}
                         >
-                          {strong ? <b>{shown}</b> : shown}
+                          {shown}
                         </td>
                       );
                     })}
@@ -1989,8 +2068,9 @@ function BooksCheck({
       <header className="ui-chead pad">
         <h2 id="bc-title">{lt(language, "r_books_check")}</h2>
       </header>
+      <p className="ui-stmt-unit pad">{lt(language, "r_unit")}</p>
       <div className="ui-tablewrap">
-        <table className="ui-table">
+        <table className="ui-table ui-stmt">
           <thead>
             <tr>
               <th scope="col">{lt(language, "r_check")}</th>
@@ -2017,14 +2097,18 @@ function BooksCheck({
                     {hasLedgerText(key) ? lt(language, key) : row.check_code}
                   </td>
                   <td className="r ui-num">
-                    {counts ? "" : usdFromCents(row.in_books)}
+                    {counts ? "" : <ReportAmount cents={row.in_books} />}
                   </td>
                   <td className="r ui-num">
-                    {counts
-                      ? row.in_list === 0
-                        ? ""
-                        : lt(language, "bc_waiting", String(row.in_list))
-                      : usdFromCents(row.in_list)}
+                    {counts ? (
+                      row.in_list === 0 ? (
+                        ""
+                      ) : (
+                        lt(language, "bc_waiting", String(row.in_list))
+                      )
+                    ) : (
+                      <ReportAmount cents={row.in_list} />
+                    )}
                   </td>
                   <td>
                     <Chip

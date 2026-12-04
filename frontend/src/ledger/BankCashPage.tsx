@@ -95,6 +95,9 @@ export function BankCashPage({
     capabilities === null || capabilities.has(capability);
   const [month, setMonth] = useState<string | null>(null);
   const [view, setView] = useState<"bank" | "cash">("bank");
+  // Ledger design 2 (DL-342): one bank account is matched at a time, so the page shows one list
+  // of bank lines, never two tables one under the other.
+  const [bankCode, setBankCode] = useState<string | null>(null);
   const [opened, setOpened] = useState<Opened>(null);
   const [done, setDone] = useState<string | null>(null);
   const read = useCallback(
@@ -112,6 +115,8 @@ export function BankCashPage({
   }
   const data = answer.data;
   const chosen = data?.month ?? null;
+  const shownBank =
+    data?.banks.find((bank) => bank.code === bankCode) ?? data?.banks[0];
   const saved = (text: string) => {
     setOpened(null);
     setDone(text);
@@ -241,23 +246,40 @@ export function BankCashPage({
                     ))}
                   </select>
                 </div>
+                {view === "bank" && data.banks.length > 1 && (
+                  <div className="ui-field bc-narrow">
+                    <label htmlFor="bc-bank">{lt(language, "bk_acct")}</label>
+                    <select
+                      id="bc-bank"
+                      onChange={(event) => {
+                        setDone(null);
+                        setBankCode(event.target.value);
+                      }}
+                      value={shownBank?.code ?? ""}
+                    >
+                      {data.banks.map((bank) => (
+                        <option key={bank.code} value={bank.code}>
+                          {bank.code} · {accountName(language, bank)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 {view === "bank" ? (
-                  data.banks.length === 0 ? (
+                  shownBank === undefined ? (
                     <p className="ui-empty">{lt(language, "bc_no_bank")}</p>
                   ) : (
-                    data.banks.map((bank) => (
-                      <BankPart
-                        api={api}
-                        bank={bank}
-                        canMatch={may("ledger.reconcile")}
-                        key={`${chosen.id}:${bank.code}`}
-                        language={language}
-                        month={chosen}
-                        onDone={saved}
-                        propertyId={propertyId}
-                        showCode={data.banks.length > 1}
-                      />
-                    ))
+                    <BankPart
+                      api={api}
+                      bank={shownBank}
+                      canMatch={may("ledger.reconcile")}
+                      key={`${chosen.id}:${shownBank.code}`}
+                      language={language}
+                      month={chosen}
+                      onDone={saved}
+                      propertyId={propertyId}
+                      showCode={data.banks.length > 1}
+                    />
                   )
                 ) : (
                   <CashPart
@@ -595,18 +617,20 @@ function BankPart({
                 {bank.lines.map((line) => (
                   <tr key={line.line_id}>
                     <td>
-                      <input
-                        aria-label={`${lt(language, "bk_not_yet")}: ${line.entry_number}`}
-                        checked={notYet.has(line.line_id)}
-                        disabled={!canMatch}
-                        onChange={(event) => {
-                          const next = new Set(notYet);
-                          if (event.target.checked) next.add(line.line_id);
-                          else next.delete(line.line_id);
-                          setNotYet(next);
-                        }}
-                        type="checkbox"
-                      />
+                      <label className="bc-tickbox">
+                        <input
+                          aria-label={`${lt(language, "bk_not_yet")}: ${line.entry_number}`}
+                          checked={notYet.has(line.line_id)}
+                          disabled={!canMatch}
+                          onChange={(event) => {
+                            const next = new Set(notYet);
+                            if (event.target.checked) next.add(line.line_id);
+                            else next.delete(line.line_id);
+                            setNotYet(next);
+                          }}
+                          type="checkbox"
+                        />
+                      </label>
                     </td>
                     <td className="ui-rc-title">
                       <b>{line.memo ?? line.description}</b>
@@ -627,53 +651,26 @@ function BankPart({
         </>
       )}
       <h3>{lt(language, "bk_in_stmt")}</h3>
-      <p className="ui-muted">
-        {lt(language, "bk_fee_how", bank.code)}{" "}
-        <a href={hashForPage("expenses")}>{lt(language, "bk_go_x")}</a>
-      </p>
+      <p className="ui-muted">{lt(language, "bk_fee_how", bank.code)}</p>
+      <a className="ui-btn" href={hashForPage("expenses")}>
+        {lt(language, "bk_go_x")}
+      </a>
       <h3>{lt(language, "bk_sum")}</h3>
-      <div className="ui-tablewrap">
-        <table className="ui-table fit bc-sum">
-          <thead>
-            <tr>
-              <th scope="col">{lt(language, "what")}</th>
-              <th className="r" scope="col">
-                {lt(language, "amount")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{lt(language, "bk_book", end, bank.code)}</td>
-              <td className="r ui-num">{show(book)}</td>
-            </tr>
-            <tr>
-              <td>{lt(language, "bk_less_tr")}</td>
-              <td className="r ui-num">{show(-less)}</td>
-            </tr>
-            <tr>
-              <td>
-                <b>{lt(language, "bk_adj")}</b>
-              </td>
-              <td className="r ui-num">
-                <b>{show(after)}</b>
-              </td>
-            </tr>
-            <tr>
-              <td>{lt(language, "bk_stmt", end)}</td>
-              <td className="r ui-num">{typed === null ? "—" : show(typed)}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">{lt(language, "bk_diff")}</th>
-              <td className="r ui-num">
-                {difference === null ? "—" : show(difference)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      {/* Ledger design 2 (DL-342): the sum is a short list of values, not a second table. */}
+      <dl className="ui-kv bc-sum">
+        <dt>{lt(language, "bk_book", end, bank.code)}</dt>
+        <dd className="ui-num">{show(book)}</dd>
+        <dt>{lt(language, "bk_less_tr")}</dt>
+        <dd className="ui-num">{show(-less)}</dd>
+        <dt className="strong">{lt(language, "bk_adj")}</dt>
+        <dd className="strong ui-num">{show(after)}</dd>
+        <dt>{lt(language, "bk_stmt", end)}</dt>
+        <dd className="ui-num">{typed === null ? "—" : show(typed)}</dd>
+        <dt className="strong">{lt(language, "bk_diff")}</dt>
+        <dd className="strong ui-num">
+          {difference === null ? "—" : show(difference)}
+        </dd>
+      </dl>
       <p aria-live="polite">
         {matches ? (
           <Chip icon="check" tone="ok">
