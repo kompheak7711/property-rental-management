@@ -267,7 +267,8 @@ describe("Tenant helper history", () => {
     }
     const handed = within(handedRow);
     expect(handed.getByText("A205")).toBeTruthy();
-    expect(handed.getByText("Chan Sreyneang")).toBeTruthy();
+    // DL-365: the tenant is in its own column and, for an iPad, under the Unit.
+    expect(handed.getAllByText("Chan Sreyneang")).toHaveLength(2);
     expect(handed.getByText("Passed to office: Money dispute")).toBeTruthy();
     expect(handed.getByText("AI summary: Asks to pay next week.")).toBeTruthy();
     expect(handed.getByText("$0.01")).toBeTruthy();
@@ -275,6 +276,65 @@ describe("Tenant helper history", () => {
     expect(answered.getByText("You have 2 unpaid Invoices.")).toBeTruthy();
     expect(answered.getByText("–")).toBeTruthy();
     expect(answered.getByText("$0.02")).toBeTruthy();
+  });
+
+  it("TEST-FE-2671 (DL-365) wraps the question, the answer with its AI summary and the marks, and puts the tenant under the Unit for an iPad, so the cost stays in view", async () => {
+    render(
+      <TenantHelperHistoryPage
+        active
+        api={fakeApi({
+          history: vi.fn().mockResolvedValue({
+            items: [
+              message(
+                "h1",
+                "HANDOFF",
+                "I have passed your message to our office. They will answer you soon.",
+                {
+                  reply_to: "q1",
+                  reason: "MONEY_DISPUTE",
+                  summary:
+                    "Asks to pay next week because the salary comes late.",
+                  cost: "$0.01",
+                },
+              ),
+              message(
+                "q1",
+                "QUESTION",
+                "My salary comes late this month. Can I pay the rent next week?",
+              ),
+            ],
+            units: UNITS,
+            next_before: null,
+          }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    const question = await screen.findByText(
+      "My salary comes late this month. Can I pay the rent next week?",
+    );
+    const answer = screen.getByText(/^I have passed your message/);
+    const summary = screen.getByText(/^AI summary: Asks to pay next week/);
+    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(summary.closest("td")).toBe(answer.closest("td"));
+    expect(
+      screen
+        .getByText("Passed to office: Money dispute")
+        .closest("td")
+        ?.classList.contains("ui-marks"),
+    ).toBe(true);
+    const tenantUnderUnit = screen
+      .getAllByText("Chan Sreyneang")
+      .find((name) => name.classList.contains("ui-phone"));
+    expect(tenantUnderUnit?.closest("td")?.textContent).toContain("A205");
+    expect(screen.getByRole("table").classList.contains("ui-helperlist")).toBe(
+      true,
+    );
+    expect(
+      screen.getByText("$0.01").closest("td")?.classList.contains("wrap"),
+    ).toBe(false);
   });
 
   it("TEST-FE-2412 marks a filled Problem report as sent, not sent or waiting, and urgent", () => {

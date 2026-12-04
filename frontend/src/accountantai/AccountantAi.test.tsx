@@ -264,6 +264,21 @@ describe("Accountant AI history", () => {
     expect(api.history).toHaveBeenCalledWith("p1", null, null);
   });
 
+  it("TEST-FE-2673 (DL-365) wraps what the AI did and the result, so the cost stays in view", async () => {
+    showHistory(fakeApi());
+    const did = await screen.findByText(
+      "Night check: 2 to fix, 3 to check, 1 for your information",
+    );
+    const result = screen.getByText(
+      "The AI wrote 1 of 1 reasons for unusual amounts",
+    );
+    expect(did.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(result.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(
+      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
+    ).toBe(false);
+  });
+
   it("TEST-FE-2483 (DL-281) says in plain words what became of each try: not read, off, the limit, failed, stopped and waiting", () => {
     const words = (found: AccountantAiHistoryItem) => [
       didText("en", found),

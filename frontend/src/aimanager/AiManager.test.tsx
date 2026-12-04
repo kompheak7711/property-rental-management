@@ -646,6 +646,44 @@ describe("AI Manager history", () => {
     expect(screen.getByText("–")).toBeTruthy();
   });
 
+  it("TEST-FE-2670 (DL-365) wraps the message and the answer, so the answer and the cost stay in view", async () => {
+    render(
+      <AiManagerHistoryPage
+        active
+        api={fakeApi({
+          history: vi.fn().mockResolvedValue({
+            items: [
+              message(
+                "a1",
+                "ANSWER",
+                "5 Units have not paid: A101 $350.00, A205 $350.00, B102 $420.00, B305 $380.00 and U208 $300.00.",
+                "q1",
+                "$0.02",
+              ),
+              message(
+                "q1",
+                "QUESTION",
+                "Who has not paid this month, and how much does each of them owe?",
+              ),
+            ],
+            next_before: null,
+          }),
+        })}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    const question = await screen.findByText(
+      "Who has not paid this month, and how much does each of them owe?",
+    );
+    const answer = screen.getByText(/^5 Units have not paid/);
+    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
+    expect(
+      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
+    ).toBe(false);
+  });
+
   it("TEST-FE-2386 keeps an answer whose question is on an older page", () => {
     const rows = historyRows([message("a9", "ANSWER", "Late", "q-old")]);
     expect(rows).toEqual([
