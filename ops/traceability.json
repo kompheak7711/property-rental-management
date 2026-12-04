@@ -81428,6 +81428,86 @@
       "notes": "GET hr/overview opens with any one of the three HR read rights."
     },
     {
+      "test_id": "TEST-FE-2660",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employees list: initials, phone and start or last day under the name; search by name, phone or Employee ID; job filter; the count."
+    },
+    {
+      "test_id": "TEST-FE-2661",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employee page head: initials, both names, state, key facts and the 6 tabs; the open tab is kept in the address."
+    },
+    {
+      "test_id": "TEST-FE-2662",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employee page tabs follow the rights: Attendance and This month need Attendance; Loans and payslips needs See salaries."
+    },
+    {
+      "test_id": "TEST-FE-2663",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Documents tab says 1 expires soon (within 30 days) or 1 expired."
+    },
+    {
+      "test_id": "TEST-FE-2664",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Overview This month shows days worked, times late and absent; the Attendance tab shows this month and last month."
+    },
+    {
+      "test_id": "TEST-FE-2665",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Loans and payslips lists only this person's loans and their last 3 approved payrolls, each line opening that payroll."
+    },
+    {
+      "test_id": "TEST-FE-2666",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Job and pay lists every contract newest first with its start, reason and who added it."
+    },
+    {
+      "test_id": "TEST-FE-2667",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Employees list and the employee page read in Khmer too."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",

@@ -1,7 +1,7 @@
 // Makes e2e/fixtures/hr.har.json: made-up server answers for the Human resources pages.
 //
 // The screen check (e2e/screens.spec.ts) replays this file, so the HR overview, Employees, an
-// employee's page, Salary loans, Payroll (the list and one month) and Attendance show a busy
+// employee's page and its tabs (DL-360), Salary loans, Payroll (the list and one month) and Attendance show a busy
 // property without a database (HR design, phase 6, DL-359, DL-355). The day is Friday 4 December 2026, 09:15 in Phnom
 // Penh. Every name, phone and number here is made up. The answers are typed with the app's own
 // HR client types, so their shape is the one the pages read.
@@ -995,6 +995,26 @@ const MONTH: AttendanceMonth = {
   })),
 };
 
+// HR design 4 (DL-360): last month on an employee's Attendance tab, closed and full.
+const LAST_MONTH: AttendanceMonth = {
+  month: "2026-11-01",
+  locked: true,
+  people: WORKING.map((n) => ({
+    ...named(n),
+    days_worked: n === 6 ? 22 : 24,
+    times_late: n === 2 ? 2 : n === 4 ? 1 : 0,
+    days_absent: n === 5 ? 1 : 0,
+    leave_annual: n === 3 ? 2 : 0,
+    leave_sick: 0,
+    leave_unpaid: 0,
+    days_off: 4,
+    no_entry: 0,
+    no_check_out: n === 2 ? 1 : 0,
+    overtime_hours: n === 2 ? 6 : 0,
+    overtime_night_hours: 0,
+  })),
+};
+
 const OVERTIME: OvertimeList = {
   month: "2026-12-01",
   can_request: true,
@@ -1214,6 +1234,9 @@ const ANSWERS: [string, unknown][] = [
   [`${HR}/attendance/day`, DAY],
   [`${HR}/attendance/week`, WEEK],
   [`${HR}/attendance/month`, MONTH],
+  // Asked for by its month, so it comes after this month's answer (the first answer of a
+  // plain address wins).
+  [`${HR}/attendance/month?month=2026-11-01`, LAST_MONTH],
   [`${HR}/overtime`, OVERTIME],
   [`${HR}/attendance/places`, PLACES],
 ];

@@ -27,6 +27,7 @@ import { EmployeesPage, monthsAfter } from "./EmployeesPage";
 import { HrOverviewPage } from "./HrOverviewPage";
 import {
   type AttendanceDay,
+  type AttendanceMonth,
   type AttendanceWeek,
   type Employee,
   type EmployeeDetail,
@@ -707,7 +708,7 @@ describe("HRIS phase 6 screens", () => {
     ).toBeInTheDocument();
   });
 
-  it("TEST-FE-2371 (V1.3 bug fix, owner 21/11/2026) the Employee ID has its own column before the name, not a line under the name", async () => {
+  it("TEST-FE-2371 (V1.3 bug fix, owner 21/11/2026; order from the HR design picture, owner 04/12/2026) the Employee ID has its own column next to the name, not a line under the name", async () => {
     render(
       <EmployeesPage
         active
@@ -721,13 +722,13 @@ describe("HRIS phase 6 screens", () => {
     const heads = within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent);
-    expect(heads.slice(0, 2)).toEqual(["Employee ID", "Name"]);
+    expect(heads.slice(0, 2)).toEqual(["Employee", "Employee ID"]);
     const name = within(table).getByRole("button", { name: "Chan Dara" });
     const nameCell = name.closest("td");
     if (nameCell === null) throw new Error("The name is in a cell");
-    expect(nameCell.textContent).toBe("Chan Dara");
+    expect(nameCell.textContent).not.toContain("E-001");
     expect(nameCell.className).toContain("ui-rc-title");
-    const codeCell = nameCell.previousElementSibling;
+    const codeCell = nameCell.nextElementSibling;
     expect(codeCell?.textContent).toBe("E-001");
     // On a phone card the ID is a labelled line; the name is the title with no label.
     expect(codeCell?.getAttribute("data-label")).toBe("Employee ID");
@@ -775,7 +776,7 @@ describe("HRIS phase 6 screens", () => {
   });
 
   it("TEST-FE-1301 an employee page hides pay without See salaries, and Set end date needs why they left (DL-356)", async () => {
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
     const api = fakeApi({
       employee: vi.fn(() =>
         Promise.resolve({ ...DETAIL, can_see_salaries: false, pay: undefined }),
@@ -832,6 +833,8 @@ describe("HRIS phase 6 screens", () => {
       screen.getByRole("dialog", { name: "Change job or shift · Chan Dara" }),
     ).toBeVisible();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    // HR design 4 (DL-360): the salary is on the Job and pay tab.
+    fireEvent.click(screen.getByRole("tab", { name: "Job and pay" }));
     fireEvent.click(screen.getByRole("button", { name: "Change salary" }));
     expect(
       screen.getByRole("dialog", { name: "Change salary · Chan Dara" }),
@@ -861,10 +864,13 @@ describe("HRIS phase 6 screens", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Chan Dara" }),
     ).toBeVisible();
+    // HR design 4 (DL-360): the history and the ID details are on their own tabs.
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
     const history = screen.getByRole("region", { name: "Employment history" });
     const entry = within(history).getAllByRole("listitem")[0];
     expect(entry?.children).toHaveLength(1);
     expect(entry?.textContent).toContain("New employee");
+    fireEvent.click(screen.getByRole("tab", { name: "Job and pay" }));
     const idCard = screen.getByRole("region", { name: "ID details" });
     expect(within(idCard).getByText("NSSF number")).toBeVisible();
     expect(
@@ -1312,7 +1318,7 @@ describe("HRIS phase 6 screens", () => {
     );
     cleanup();
 
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
     const page = fakeApi({
       employee: vi.fn(() =>
         Promise.resolve({
@@ -1995,7 +2001,8 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
       within(details).getByRole("button", { name: "New contract" }),
     ).toBeVisible();
     expect(within(details).queryByText("Missing")).toBeNull();
-    // Employment history: the contract is a line of its own.
+    // Employment history (its own tab, DL-360): the contract is a line of its own.
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
     const history = screen.getByRole("region", { name: "Employment history" });
     expect(within(history).getByText(/· Contract$/)).toBeVisible();
     expect(
@@ -2004,6 +2011,7 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
     cleanup();
 
     // Someone added before 04/12/2026: the four items say Missing, and Add contract.
+    window.history.replaceState(null, "", "#/employees/emp-1");
     render(
       <EmployeesPage
         active
@@ -2147,7 +2155,7 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
   });
 
   it("TEST-FE-2650 History says why someone left, and a note is shown only when it adds something", async () => {
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=hist");
     const left = (id: string, day: string, reason: string): HistoryLine => ({
       event_id: id,
       event_type: "LEFT",
@@ -2448,5 +2456,452 @@ describe("HR design PR 3: the HR overview (DL-355, DL-358, owner 04/12/2026)", (
       expect(pageAllowed("hroverview", new Set([right]))).toBe(true);
     }
     expect(pageAllowed("hroverview", new Set(["ledger.read"]))).toBe(false);
+  });
+});
+
+describe("HR design PR 4: the Employees list and the employee page (DL-360, owner 04/12/2026)", () => {
+  const KEO: Employee = {
+    ...DARA,
+    employee_id: "emp-3",
+    employee_code: "E-003",
+    name_en: "Keo Sophea",
+    name_km: "កែវ សុភា",
+    phone: "015 222 310",
+    state: "STARTS_LATER",
+    hired_on: "2026-12-15",
+    job_title: CARETAKER,
+    telegram: [],
+  };
+  const LIM: Employee = {
+    ...DARA,
+    employee_id: "emp-4",
+    employee_code: "E-004",
+    name_en: "Lim Sreypov",
+    name_km: "លីម ស្រីពៅ",
+    phone: "010 456 882",
+    state: "LEAVING",
+    left_on: "2026-12-31",
+  };
+  const line = (employeeId: string, worked: number) => ({
+    employee_id: employeeId,
+    employee_code: "E-001",
+    name_en: "Chan Dara",
+    name_km: "ចាន់ ដារ៉ា",
+    days_worked: worked,
+    times_late: 1,
+    days_absent: 0,
+    leave_annual: 1,
+    leave_sick: 1,
+    leave_unpaid: 0,
+    days_off: 4,
+    no_entry: 0,
+    no_check_out: 2,
+    overtime_hours: 3,
+    overtime_night_hours: 0,
+  });
+  const MONTHS: Record<string, AttendanceMonth> = {
+    now: {
+      month: "2026-11-01",
+      locked: false,
+      people: [line("emp-1", 3), line("emp-9", 20)],
+    },
+    "2026-10-01": {
+      month: "2026-10-01",
+      locked: true,
+      people: [line("emp-1", 24)],
+    },
+  };
+  function renderPage(api: HrApi, capabilities: ReadonlySet<string> | null) {
+    return render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={capabilities}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+  }
+
+  it("TEST-FE-2660 each row has the initials, the phone and the start or last day; search finds a name, phone or Employee ID and the job filter narrows the list with its count", async () => {
+    renderPage(
+      fakeApi({
+        employees: vi.fn(() => Promise.resolve([DARA, KEO, LIM, SOK])),
+      }),
+      null,
+    );
+    const table = await screen.findByRole("table");
+    expect(screen.getByText("3 active staff")).toBeVisible();
+    const dara = within(table)
+      .getByRole("button", { name: "Chan Dara" })
+      .closest("tr");
+    if (dara === null) throw new Error("Chan Dara has a row");
+    expect(within(dara).getByText("CD")).toHaveAttribute("aria-hidden", "true");
+    expect(within(dara).getByText("012 345 678")).toBeVisible();
+    expect(within(table).getByText("Starts 15/12")).toBeVisible();
+    expect(within(table).getByText("Last day 31/12")).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Search employees" });
+    const names = () =>
+      within(screen.getByRole("table"))
+        .getAllByRole("button")
+        .map((button) => button.textContent);
+    fireEvent.change(search, { target: { value: "015222" } });
+    expect(names()).toEqual(["Keo Sophea"]);
+    fireEvent.change(search, { target: { value: "e-004" } });
+    expect(names()).toEqual(["Lim Sreypov"]);
+    fireEvent.change(search, { target: { value: "ដារ៉ា" } });
+    expect(names()).toEqual(["Chan Dara"]);
+    fireEvent.change(search, { target: { value: "nobody" } });
+    expect(
+      screen.getByText("No employee matches. Try other words or All jobs."),
+    ).toBeVisible();
+    expect(screen.getByText("0 active staff")).toBeVisible();
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Job"), {
+      target: { value: "job-2" },
+    });
+    expect(names()).toEqual(["Keo Sophea"]);
+    expect(screen.getByText("1 active staff")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Job"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Past employees" }));
+    expect(names()).toEqual(["Sok Vanna"]);
+    expect(screen.getByText("1 past employee")).toBeVisible();
+    expect(screen.getByText("Left 31/10/2026")).toBeVisible();
+  });
+
+  it("TEST-FE-2661 the employee page's head has the initials, both names, the state, the key facts and the 6 tabs; the tab is kept in the address", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    renderPage(fakeApi(), null);
+    const head = await screen.findByRole("region", { name: "Chan Dara" });
+    expect(
+      within(head).getByRole("heading", { level: 1, name: "Chan Dara" }),
+    ).toBeVisible();
+    expect(within(head).getByText("CD")).toHaveAttribute("aria-hidden", "true");
+    expect(within(head).getByText("ចាន់ ដារ៉ា")).toHaveAttribute("lang", "km");
+    expect(within(head).getByText("Active")).toBeVisible();
+    expect(within(head).getByText("E-001")).toBeVisible();
+    expect(within(head).getByText("Started 22/08/2026")).toBeVisible();
+    expect(within(head).getByText("012 345 678")).toBeVisible();
+    expect(within(head).getByText("Telegram linked")).toBeVisible();
+    expect(
+      within(head)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      "Overview",
+      "Job and pay",
+      "Attendance",
+      "Loans and payslips",
+      "Documents",
+      "History",
+    ]);
+    expect(within(head).getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(within(head).getByRole("tab", { name: "Documents" }));
+    expect(window.location.hash).toBe("#/employees/emp-1?tab=docs");
+    expect(screen.getByRole("region", { name: "Documents" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+    cleanup();
+
+    // Opened from an address with a tab, the page opens on that tab.
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=hist");
+    renderPage(fakeApi(), null);
+    expect(
+      await screen.findByRole("region", { name: "Employment history" }),
+    ).toBeVisible();
+  });
+
+  it("TEST-FE-2662 the tabs follow the rights: no Attendance tab or This month without the Attendance right, no Loans and payslips without See salaries", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=loans");
+    const api = fakeApi({
+      employee: vi.fn(() =>
+        Promise.resolve({ ...DETAIL, can_see_salaries: false, pay: undefined }),
+      ),
+    });
+    renderPage(api, new Set(["hr.employees.read"]));
+    const head = await screen.findByRole("region", { name: "Chan Dara" });
+    expect(
+      within(head)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Overview", "Job and pay", "Documents", "History"]);
+    // A tab the person may not see opens Overview, with no This month card.
+    expect(screen.getByRole("region", { name: "Details" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "This month" })).toBeNull();
+    expect(api.month).not.toHaveBeenCalled();
+    expect(api.loans).not.toHaveBeenCalled();
+    expect(api.payrolls).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2663 the Documents tab says when a document expires within 30 days or has expired", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const doc = (id: string, expires: string | null) => ({
+      document_id: id,
+      kind: "ID_CARD" as const,
+      title: `ID card ${id}`,
+      original_name: "id.jpg",
+      media_type: "image/jpeg",
+      byte_size: 1000,
+      expires_on: expires,
+      at: "2026-11-04T10:00:00+07:00",
+    });
+    const withDocs = (documents: EmployeeDetail["documents"]) =>
+      fakeApi({
+        employee: vi.fn(() => Promise.resolve({ ...DETAIL, documents })),
+      });
+    // Today is 05/11/2026 (CHOICES).
+    renderPage(
+      withDocs([doc("d1", "2026-12-01"), doc("d2", "2027-06-01")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 1 expires soon" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(
+      withDocs([doc("d1", "2026-11-20"), doc("d2", "2026-11-30")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 2 expire soon" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(
+      withDocs([doc("d1", "2026-11-01"), doc("d2", "2026-11-30")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 1 expired" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(withDocs([doc("d1", null)]), null);
+    expect(await screen.findByRole("tab", { name: "Documents" })).toBeVisible();
+  });
+
+  it("TEST-FE-2664 Overview shows this month's days worked, times late and absent; the Attendance tab shows this month and last month", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi({
+      month: vi.fn((_property: string, month: string | null) => {
+        const answer = MONTHS[month ?? "now"];
+        return answer === undefined
+          ? Promise.reject(new Error("no month"))
+          : Promise.resolve(answer);
+      }),
+    });
+    renderPage(api, null);
+    const card = await screen.findByRole("region", { name: "This month" });
+    await within(card).findByText("Days worked");
+    const tile = (box: HTMLElement, name: string) =>
+      within(box).getByText(name, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    expect(tile(card, "Days worked")).toBe("3");
+    expect(tile(card, "Times late")).toBe("1");
+    expect(tile(card, "Absent")).toBe("0");
+    expect(within(card).queryByText("Overtime hours")).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Attendance tab" }),
+    );
+    expect(window.location.hash).toBe("#/employees/emp-1?tab=att");
+    const tab = screen.getByRole("region", { name: "Attendance" });
+    const block = async (name: string) => {
+      const box = (await within(tab).findByRole("heading", { name }))
+        .parentElement;
+      if (box === null) throw new Error(`${name} has its block`);
+      return box;
+    };
+    const october = await block("October 2026");
+    const now = await block("November 2026");
+    expect(tile(now, "Days on leave")).toBe("2");
+    expect(tile(now, "No check-out")).toBe("2");
+    expect(tile(now, "Overtime hours")).toBe("3");
+    expect(tile(october, "Days worked")).toBe("24");
+    expect(api.month).toHaveBeenCalledWith(PROPERTY, "2026-10-01");
+    expect(
+      within(tab).getByRole("link", { name: "Open Attendance" }),
+    ).toHaveAttribute("href", "#/attendance?show=month");
+  });
+
+  it("TEST-FE-2665 Loans and payslips lists only this person's loans and their last 3 approved payrolls, each line opening that payroll", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=loans");
+    const [first] = LOANS.loans;
+    if (first === undefined) throw new Error("The sample has a loan");
+    const run = (id: string, month: string, paid: string | null) => ({
+      ...RUN,
+      run_id: id,
+      run_number: `PAY-${id}`,
+      salary_month: month,
+      state: "APPROVED" as const,
+      people: RUN.people.map((person) => ({
+        ...person,
+        payslip: {
+          payslip_id: `slip-${id}`,
+          entry_id: null,
+          earnings_usd_cents: 30_000,
+          deductions_usd_cents: 968,
+          net_pay_usd_cents: 29_032,
+          payment:
+            paid === null
+              ? null
+              : {
+                  payment_id: `pay-${id}`,
+                  paid_on: paid,
+                  method: "ABA_JOINT" as const,
+                  amount_usd_cents: 29_032,
+                  bank_reference: null,
+                  own_request_note: null,
+                },
+        },
+      })),
+    });
+    const runs = [
+      run("r7", "2026-07-01", "2026-08-05"),
+      run("r8", "2026-08-01", "2026-09-05"),
+      run("r9", "2026-09-01", "2026-10-05"),
+      run("r10", "2026-10-01", null),
+    ];
+    const api = fakeApi({
+      loans: vi.fn(() =>
+        Promise.resolve({
+          ...LOANS,
+          loans: [
+            {
+              ...first,
+              loan_id: "loan-2",
+              loan_number: "SL260002",
+              state: "PAID_OUT" as const,
+              owed_usd_cents: 4_000,
+            },
+            {
+              ...first,
+              loan_id: "loan-3",
+              loan_number: "SL260003",
+              employee_id: "emp-2",
+            },
+          ],
+        }),
+      ),
+      payrolls: vi.fn(() =>
+        Promise.resolve({
+          ...PAYROLLS,
+          runs: [
+            ...runs,
+            { ...RUN, run_id: "r11", salary_month: "2026-11-01" },
+          ],
+        }),
+      ),
+      payroll: vi.fn((_property: string, runId: string) => {
+        const found = runs.find((one) => one.run_id === runId);
+        return found === undefined
+          ? Promise.reject(new Error("not asked"))
+          : Promise.resolve(found);
+      }),
+    });
+    renderPage(api, null);
+    const loans = await screen.findByRole("region", { name: "Salary loans" });
+    expect(await within(loans).findByText(/SL260002/)).toBeVisible();
+    expect(within(loans).getByText(/\$40\.00 still owed/)).toBeVisible();
+    expect(within(loans).getByText("Paid out")).toBeVisible();
+    expect(within(loans).queryByText(/SL260003/)).toBeNull();
+    const slips = screen.getByRole("region", { name: "Payslips" });
+    const lines = await within(slips).findAllByRole("link");
+    expect(lines.map((link) => link.getAttribute("href"))).toEqual([
+      "#/payroll/r10",
+      "#/payroll/r9",
+      "#/payroll/r8",
+    ]);
+    expect(lines[0]).toHaveTextContent("October 2026");
+    expect(lines[0]).toHaveTextContent("Not paid yet");
+    expect(lines[0]).toHaveTextContent("$290.32");
+    expect(lines[1]).toHaveTextContent("Paid 05/10/2026");
+    // Only the three newest approved payrolls are read; the list being made is not.
+    expect(api.payroll).toHaveBeenCalledTimes(3);
+  });
+
+  it("TEST-FE-2666 Job and pay lists every contract, newest first, with its start, reason and who added it", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
+    const contract = (
+      id: string,
+      type: "UDC" | "FDC",
+      starts: string,
+      ends: string | null,
+      reason: string,
+    ) => ({
+      contract_id: id,
+      contract_type: type,
+      starts_on: starts,
+      ends_on: ends,
+      probation_ends_on: null,
+      at: "2026-11-04T10:00:00+07:00",
+      reason,
+      by: "Owner",
+    });
+    const newest = contract("c2", "UDC", "2027-08-22", null, "Kept on");
+    renderPage(
+      fakeApi({
+        employee: vi.fn(() =>
+          Promise.resolve({
+            ...DETAIL,
+            contract: newest,
+            contracts: [
+              contract(
+                "c1",
+                "FDC",
+                "2026-08-22",
+                "2027-08-21",
+                "First contract",
+              ),
+              newest,
+            ],
+          }),
+        ),
+      }),
+      null,
+    );
+    const card = await screen.findByRole("region", { name: "Contracts" });
+    const items = within(card).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("No end date (UDC)");
+    expect(items[0]).toHaveTextContent("From 22/08/2027 · Kept on");
+    expect(items[1]).toHaveTextContent(
+      "Fixed end date (FDC) · ends 21/08/2027",
+    );
+    expect(items[1]).toHaveTextContent("Owner");
+    expect(
+      within(card).getByRole("button", { name: "New contract" }),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Pay details" })).toBeVisible();
+  });
+
+  it("TEST-FE-2667 the list and the employee page read in Khmer too", async () => {
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    expect(await screen.findByText("បុគ្គលិកសកម្ម 1 នាក់")).toBeVisible();
+    expect(
+      screen.getByRole("searchbox", { name: "ស្វែងរកបុគ្គលិក" }),
+    ).toBeVisible();
+    cleanup();
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    const head = await screen.findByRole("region", { name: "ចាន់ ដារ៉ា" });
+    expect(within(head).getByText("Chan Dara")).toHaveAttribute("lang", "en");
+    expect(
+      within(head).getByRole("tab", { name: "ទិដ្ឋភាពទូទៅ" }),
+    ).toBeVisible();
   });
 });

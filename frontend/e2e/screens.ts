@@ -298,8 +298,9 @@ export const SCREENS: readonly Screen[] = [
   })),
   // HR design (DL-359, owner 04/12/2026): the Human resources pages on made-up staff for Friday
   // 4 December 2026, 09:15 (e2e/fixtures/hr.har.json, made by e2e/make_hr_fixture.ts):
-  // the HR overview (DL-355), Employees, one employee's page, Salary loans, Payroll and one
-  // month of it, and Attendance's daily sheet, weekly plan, month, overtime and QR places.
+  // the HR overview (DL-355), Employees, one employee's page and three of its tabs (DL-360),
+  // Salary loans, Payroll and one month of it, and Attendance's daily sheet, weekly plan, month,
+  // overtime and QR places.
   ...(
     [
       ["hr-overview", "#/hroverview", "Open today's sheet"],
@@ -307,7 +308,24 @@ export const SCREENS: readonly Screen[] = [
       [
         "hr-employee",
         "#/employees/00000000-0000-4000-8000-650000000002",
-        "Asked for day work",
+        "Sok Chenda",
+      ],
+      // HR design 4 (DL-360): the employee page's Job and pay, Attendance and Loans and
+      // payslips tabs.
+      [
+        "hr-employee-job",
+        "#/employees/00000000-0000-4000-8000-650000000002?tab=job",
+        "Second contract, 2 years",
+      ],
+      [
+        "hr-employee-attendance",
+        "#/employees/00000000-0000-4000-8000-650000000002?tab=att",
+        "November 2026",
+      ],
+      [
+        "hr-employee-loans",
+        "#/employees/00000000-0000-4000-8000-650000000002?tab=loans",
+        "PAY260010",
       ],
       ["hr-loans", "#/loans", "Motorbike repair"],
       ["hr-payroll", "#/payroll", "PAY260011"],
