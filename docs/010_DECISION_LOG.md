@@ -4756,6 +4756,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
 - **Decision date:** 2026-12-04.
 
+## DL-347 — Ledger design, pull request 7: the Month end card names the next month to close
+
+- **Type:** `UI DESIGN DECISION` (Claude, under the owner's 2026-10-23 rule for non-money questions; found in the owner's phase 7 test on 5 Dec 2026). Screens only: no route, database, money rule or permission change.
+- **Problem.** The Overview's Month end card showed "January 2026 · Open" on 5 December 2026. The month-end read's month is the earliest open month that has already ended, so it is the next month to close, not the open month of today. "Open" made a month that is 11 months late look normal.
+- **Rule.** When that month has ended, the card says "Next to close: January 2026". The chip beside it says "Not closed" when it is the only ended month not closed, and "11 months not closed" (a warning) when more ended months are waiting. A month that has not ended still shows its name with "Open". The last closed month line is unchanged.
+- **Tests:** TEST-FE-2628 (many ended months, one ended month); TEST-FE-2621 still shows "Open" for a month that has not ended.
+- **Khmer:** "ខែត្រូវបិទបន្ទាប់៖ {0}" (Next to close), "មិនទាន់បិទ" (Not closed) and "{0} ខែមិនទាន់បិទ" (months not closed) need the native check.
+- **Links:** DL-345 (the Overview), DL-346 (pull request 6).
+- **Decision date:** 2026-12-05.
+
 ## DL-367 — AI staff design, pull request 3: one page per AI, with its head, tabs and the Owner's On and Off switch; the AI settings move into each page
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": PRD OK 16:52, mock-up OK 17:08 (boards "AI Manager: Today", "Turn off an AI", "Tenant helper: Settings"), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.

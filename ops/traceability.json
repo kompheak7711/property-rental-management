@@ -81186,6 +81186,16 @@
       "notes": "Paired columns chart: money in and money out side by side on one axis from zero with a legend, a tooltip and a line under each month, a hidden table for screen readers, and an axis top close above the highest bar."
     },
     {
+      "test_id": "TEST-FE-2628",
+      "upstream_ids": [
+        "DL-347"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Month end card: an ended month not closed reads 'Next to close' with 'Not closed', or a warning with the count when more ended months wait; today's month that has not ended stays 'Open'."
+    },
+    {
       "test_id": "test_products_bought_post_to_5010_and_stock_is_still_refused",
       "upstream_ids": [
         "DL-371"
