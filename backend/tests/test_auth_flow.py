@@ -3,6 +3,7 @@ methods that stay unavailable until L3c and L3d (DL-081, API-096, DB-AUTH-004)."
 
 import hashlib
 import hmac
+from collections.abc import Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import uuid4
 
@@ -23,6 +24,7 @@ from property_rental.auth_flow import (
     sign_in_source_digest,
     sign_in_username_digest,
 )
+from property_rental.recovery_code_sets import PostgresRecoveryCodeSets
 from property_rental.settings import Settings
 from property_rental.totp_security import TotpSecret
 
@@ -69,6 +71,60 @@ def test_the_mfa_reauthentication_and_recovery_code_methods_stay_unavailable() -
     for call in calls:
         with pytest.raises(AuthenticationUnavailable):
             call()
+
+
+def test_the_flow_passes_its_recovery_code_calls_to_its_recovery_code_sets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R10 (DL-324): the live set read, the first codes and a regeneration run in
+    `PostgresRecoveryCodeSets`, in the flow's own transactions; the flow passes each call on with
+    its arguments and gives back its answer unchanged."""
+    flow = PostgresAuthenticationFlow("postgresql://unused.invalid/unused")
+    sets = flow._recovery_code_sets
+    assert isinstance(sets, PostgresRecoveryCodeSets)
+    assert sets._transaction == flow._transaction
+    calls: list[tuple[str, dict[str, object]]] = []
+    answer = object()
+
+    def recorder(name: str) -> Callable[..., object]:
+        def record(**arguments: object) -> object:
+            calls.append((name, arguments))
+            return answer
+
+        return record
+
+    for name in ("live_recovery_code_set", "issue_recovery_codes", "regenerate_recovery_codes"):
+        monkeypatch.setattr(sets, name, recorder(name))
+    prior = uuid4()
+    given: list[object] = [
+        flow.live_recovery_code_set(session_token="s", request_id="r1"),
+        flow.issue_recovery_codes(session_token="s", request_id="r2"),
+        flow.issue_recovery_codes(session_token="s", request_id="r3", reauthentication_token="c"),
+        flow.regenerate_recovery_codes(
+            session_token="s", prior_set_id=prior, request_id="r4", reauthentication_token="c"
+        ),
+    ]
+    assert all(each is answer for each in given)
+    assert calls == [
+        ("live_recovery_code_set", {"session_token": "s", "request_id": "r1"}),
+        (
+            "issue_recovery_codes",
+            {"session_token": "s", "request_id": "r2", "reauthentication_token": None},
+        ),
+        (
+            "issue_recovery_codes",
+            {"session_token": "s", "request_id": "r3", "reauthentication_token": "c"},
+        ),
+        (
+            "regenerate_recovery_codes",
+            {
+                "session_token": "s",
+                "prior_set_id": prior,
+                "request_id": "r4",
+                "reauthentication_token": "c",
+            },
+        ),
+    ]
 
 
 def test_a_database_that_cannot_be_reached_answers_unavailable() -> None:

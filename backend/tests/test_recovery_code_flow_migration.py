@@ -104,7 +104,7 @@ def signed_in(
 
 def count_hashing(flow: PostgresAuthenticationFlow) -> list[int]:
     """Count the flow's slow hashing steps (review round 2); the list holds one counter."""
-    real = flow._new_recovery_codes
+    real = flow._recovery_code_sets._new_recovery_codes
     counted = [0]
     guard = threading.Lock()
 
@@ -113,7 +113,7 @@ def count_hashing(flow: PostgresAuthenticationFlow) -> list[int]:
             counted[0] += 1
         return real()
 
-    flow._new_recovery_codes = counting  # type: ignore[method-assign]
+    flow._recovery_code_sets._new_recovery_codes = counting  # type: ignore[method-assign]
     return counted
 
 
@@ -532,7 +532,7 @@ def test_a_request_refused_by_its_set_costs_no_hashing(
     def no_hashing() -> None:
         raise AssertionError("recovery codes were hashed for a refused request")
 
-    monkeypatch.setattr(flow, "_new_recovery_codes", no_hashing)
+    monkeypatch.setattr(flow._recovery_code_sets, "_new_recovery_codes", no_hashing)
     with pytest.raises(AuthenticationRejected):
         flow.regenerate_recovery_codes(
             session_token=session,
@@ -564,14 +564,14 @@ def test_a_sign_out_while_the_codes_are_made_writes_nothing(
         prior = flow.issue_recovery_codes(
             session_token=session, reauthentication_token=cookie_of(session), request_id="s"
         ).set_id
-    real = flow._new_recovery_codes
+    real = flow._recovery_code_sets._new_recovery_codes
 
     def hashed_then_signed_out() -> tuple[tuple[str, ...], list[tuple[uuid.UUID, str, str, str]]]:
         made = real()
         flow.logout(session_token=session, request_id="s")
         return made
 
-    monkeypatch.setattr(flow, "_new_recovery_codes", hashed_then_signed_out)
+    monkeypatch.setattr(flow._recovery_code_sets, "_new_recovery_codes", hashed_then_signed_out)
     before = read(code_database, SETS_OF, account.actor_id)
     with pytest.raises(AuthenticationRejected):
         if prior is None:
