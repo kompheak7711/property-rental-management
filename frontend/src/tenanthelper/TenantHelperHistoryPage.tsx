@@ -1,13 +1,26 @@
 // Tenant helper step 6 (DL-274, mock-up phase 4 "Administration · Tenant helper history"): every
-// AI chat, newest first, read only, for the Owner and the Manager (tenant_helper.history). A
-// question shows the AI's reply beside it with the marks: the Problem report it filled (and
-// whether the tenant tapped Send) and "Passed to office" with the reason. A filter by Unit.
+// AI chat, newest first, read only, for the Owner and the Manager (tenant_helper.history), with
+// the marks: the Problem report it filled (and whether the tenant tapped Send), "Passed to the
+// office" with the reason, the limit. A filter by Unit. AI staff design PR 5 (DL-369): the
+// Chats tab of the Tenant helper's page shows one card for each tenant's chat of a day, the
+// tenant on the left and the AI on the right, and a hand-over as a dashed box; no table.
 
 import { useCallback, useEffect, useState } from "react";
 
+import {
+  bubble,
+  type Bubble,
+  type Chat,
+  ChatList,
+  dayOf,
+  groupBy,
+  type Mark,
+  questionChat,
+  timeOf,
+} from "../aistaff/ChatCards";
+import { ast } from "../aistaff/text";
 import { Icon } from "../shell/icons";
 import { PageHead } from "../shell/pageHead";
-import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   type HelperMessage,
@@ -16,25 +29,6 @@ import {
   TenantHelperForbiddenError,
 } from "./tenantHelperClient";
 import { type HelperTextKey, tht } from "./text";
-
-const SHORT = 160;
-
-function short(text: string): string {
-  return text.length > SHORT ? `${text.slice(0, SHORT - 1)}…` : text;
-}
-
-function whenText(iso: string): string {
-  const moment = new Date(iso);
-  if (Number.isNaN(moment.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Phnom_Penh",
-  }).format(moment);
-}
 
 export interface HelperRow {
   message: HelperMessage;
@@ -55,12 +49,9 @@ export function helperRows(items: readonly HelperMessage[]): HelperRow[] {
     .map((item) => ({ message: item, reply: replies.get(item.id) ?? null }));
 }
 
-/** The marks of one row, as [tone, words]. */
-export function helperMarks(
-  language: Language,
-  row: HelperRow,
-): [Tone, string][] {
-  const marks: [Tone, string][] = [];
+/** The marks of one row, as [tone, words]. A hand-over has its own box (handText). */
+export function helperMarks(language: Language, row: HelperRow): Mark[] {
+  const marks: Mark[] = [];
   const report = row.message.report;
   if (report !== null) {
     marks.push(["ok", tht(language, "m_filled")]);
@@ -73,23 +64,69 @@ export function helperMarks(
     }
     if (report.urgent) marks.push(["err", tht(language, "m_urgent")]);
   }
-  const handoff = [row.message, row.reply].find(
-    (item) => item !== null && item.kind === "HANDOFF",
-  );
-  if (handoff?.reason) {
-    marks.push([
-      "info",
-      tht(
-        language,
-        "m_passed",
-        tht(language, `r_${handoff.reason}` as HelperTextKey),
-      ),
-    ]);
-  }
   if (row.reply?.kind === "LIMIT" || row.message.kind === "LIMIT") {
     marks.push(["warn", tht(language, "m_limit")]);
   }
   return marks;
+}
+
+/** The dashed box of a hand-over: when, why and the AI's summary for staff. */
+function handText(language: Language, item: HelperMessage): string | null {
+  if (item.kind !== "HANDOFF") return null;
+  const parts = [ast(language, "hand_office", timeOf(item.occurred_at))];
+  if (item.reason !== null) {
+    parts.push(
+      ast(
+        language,
+        "hand_why",
+        tht(language, `r_${item.reason}` as HelperTextKey),
+      ),
+    );
+  }
+  if (item.summary) parts.push(ast(language, "hand_summary", item.summary));
+  return parts.join(" ");
+}
+
+function aiBubble(
+  language: Language,
+  item: HelperMessage,
+  marks: readonly Mark[],
+): Bubble {
+  const hand = handText(language, item);
+  return bubble({
+    id: item.id,
+    side: "ai",
+    text: item.body,
+    time: timeOf(item.occurred_at),
+    cost: item.cost,
+    note:
+      hand === null && item.summary
+        ? tht(language, "ai_summary", item.summary)
+        : null,
+    marks,
+    hand,
+  });
+}
+
+/** One card for the chat of a tenant in a Unit on a day, newest chat first. */
+export function helperChats(
+  language: Language,
+  items: readonly HelperMessage[],
+): Chat[] {
+  return groupBy(
+    helperRows(items),
+    (row) =>
+      `${dayOf(row.message.occurred_at)}|${row.message.unit_number}|${row.message.tenant_name}`,
+  ).map((group) =>
+    questionChat(language, group.key, group.items, {
+      title: (first) => `${first.tenant_name} · ${first.unit_number}`,
+      who: ast(language, "who_tenant"),
+      passed: ast(language, "chat_passed_office"),
+      limit: tht(language, "m_limit"),
+      marks: (row) => helperMarks(language, row),
+      aiBubble: (item, marks) => aiBubble(language, item, marks),
+    }),
+  );
 }
 
 export function TenantHelperHistoryPage({
@@ -135,7 +172,7 @@ export function TenantHelperHistoryPage({
     if (active && propertyId !== "") void load(null);
   }, [active, propertyId, load]);
 
-  const rows = helperRows(items);
+  const chats = helperChats(language, items);
   return (
     <>
       <PageHead active={active} sub={tht(language, "hh_sub")} />
@@ -185,81 +222,13 @@ export function TenantHelperHistoryPage({
           {tht(language, "th_loading")}
         </p>
       )}
-      {state === "ready" && rows.length === 0 && (
+      {state === "ready" && chats.length === 0 && (
         <p className="ui-muted">
           {tht(language, unit === "" ? "hh_none" : "hh_none_unit")}
         </p>
       )}
-      {state === "ready" && rows.length > 0 && (
-        <div className="ui-card pad0">
-          <div className="ui-tablewrap">
-            <table className="ui-table ui-helperlist">
-              <thead>
-                <tr>
-                  <th scope="col">{tht(language, "hh_when")}</th>
-                  <th scope="col">{tht(language, "hh_unit")}</th>
-                  <th className="ui-wide" scope="col">
-                    {tht(language, "hh_tenant")}
-                  </th>
-                  <th scope="col">{tht(language, "hh_question")}</th>
-                  <th scope="col">{tht(language, "hh_answer")}</th>
-                  <th scope="col">{tht(language, "hh_marks")}</th>
-                  <th className="ui-num" scope="col">
-                    {tht(language, "hh_cost")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const marks = helperMarks(language, row);
-                  return (
-                    <tr key={row.message.id}>
-                      <td className="num">
-                        {whenText(row.message.occurred_at)}
-                      </td>
-                      <td className="ui-num">
-                        {row.message.unit_number}
-                        <span className="ui-sub2 ui-phone">
-                          {row.message.tenant_name}
-                        </span>
-                      </td>
-                      <td className="ui-wide">{row.message.tenant_name}</td>
-                      <td className="wrap">{short(row.message.body)}</td>
-                      <td className="wrap">
-                        {row.reply !== null
-                          ? short(row.reply.body)
-                          : row.message.kind === "QUESTION"
-                            ? tht(language, "hh_no_answer")
-                            : "–"}
-                        {(row.reply?.summary ?? row.message.summary) && (
-                          <span className="ui-sub2">
-                            {tht(
-                              language,
-                              "ai_summary",
-                              row.reply?.summary ?? row.message.summary ?? "",
-                            )}
-                          </span>
-                        )}
-                      </td>
-                      <td className="ui-marks">
-                        {marks.length === 0
-                          ? "–"
-                          : marks.map(([tone, words]) => (
-                              <Chip key={words} tone={tone}>
-                                {words}
-                              </Chip>
-                            ))}
-                      </td>
-                      <td className="ui-num num">
-                        {row.reply !== null ? row.reply.cost : row.message.cost}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      {state === "ready" && chats.length > 0 && (
+        <ChatList chats={chats} id="helper-chats" language={language} />
       )}
       {state === "ready" && next !== null && (
         <button

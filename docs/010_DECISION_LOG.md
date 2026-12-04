@@ -4797,3 +4797,27 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** the number words, the section headings and the hand-over and setting lines are new and need the native check (PR 6 lists them).
 - **Links:** DL-366, DL-367, DL-291 (AI office), DL-292 (Reports list), DL-281 (Accountant AI history), UI-007.
 - **Decision date:** 2026-12-04.
+
+## DL-369 — AI staff design, pull request 5: the chats like Telegram, and the Work log as cards
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": mock-up OK 17:08 (boards "Front desk AI: Chats" on a phone and "Accountant AI: Work log" on an iPad), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.
+- **Before.** The Chats tab of the AI Manager, the Tenant helper and the Front desk AI, and the Accountant AI's Work log tab, were tables (DL-263, DL-274, DL-280, DL-281; DL-365 made their columns wrap). Messages were cut at 160 letters.
+- **Rule (tech plan "PR 5").**
+  - No table at any screen width. Under a heading for each day ("Today, Friday 04/12/2026" or "Saturday 28/11/2026"), one card for each chat: a tenant in a Unit (Tenant helper), a person in a language (Front desk AI), or the Owner's or the Manager's Telegram chat (AI Manager), on that day. Cards come newest first, as the history does; inside a card the messages are in the order they were sent.
+  - The person's messages are on the left, the AI's on the right, each with a small line: who (Tenant, Customer, Owner, Manager), the time, and for the AI its mark and the cost. The cost shows to the same people as before (those who may open the chats).
+  - The chip at the top of a card says how the chat ended: "Passed to the office" or "Passed to the front desk", "Limit reached", or "Answered by the AI" when every question has its reply; a question with no reply says "No answer yet" under it.
+  - A hand-over is a dashed box under the AI's reply: "Passed to the office at 14:21. Why: AI did not know. Summary for staff: …" (the Front desk AI has no summary). The history reads do not say who answered a hand-over, so the box names the office; the names stay on AI team and the Today tab (DL-368).
+  - The Problem report, visit request and photo marks are chips on the AI's reply (on the question before a reply).
+  - The AI Manager's own messages (morning report, day review, suggestion cards, task notes, hand-overs, FAQ suggestions, warnings, hello) are on the right with what they are and "Sent by the app"; a blocked message is the app's note, with no AI mark and no cost.
+  - A message over 280 letters or 6 lines shows 6 lines and "Show all"; "Show less" folds it again.
+  - The Work log is one card for each reading, night check and note under its day: the job, the time and for whom ("for Dara" or "App"), the cost, what the AI did, and the result as a coloured chip (done, still running, not on a record yet, needs a look, failed); a night check also has "Open Books check".
+  - The filters (Unit, language, job) and "Show older" stay as they were.
+- **Built.**
+  - `frontend/src/aistaff/ChatCards.tsx`: the bubbles, the chat card, the day headings, Show all, and the card of a chat of questions and replies shared by the Tenant helper and the Front desk AI.
+  - `tenanthelper/TenantHelperHistoryPage.tsx`, `frontdeskai/FrontDeskAiHistoryPage.tsx`, `aimanager/AiManagerHistoryPage.tsx` and `accountantai/AccountantAiHistoryPage.tsx` build their cards from the same history reads; the hand-over moved from the marks to its box. The DL-365 table styles of these pages, and the table's column words in each AI's text file, are removed.
+  - `e2e/make_ai_fixture.mjs` puts the filled Problem report on the question, where the server puts it, and adds a chat of the day before with a long answer, so the screen check sees Show all. The screen check takes a message folded at 6 lines with its Show all button as folded on purpose, not cut off.
+- **Screen check.** The four Chats (Work log) tabs pass at the 8 sizes.
+- **Tests:** TEST-FE-2726 (6 lines and Show all), TEST-FE-2727 (one card for a chat of a day, in order, under its day), TEST-FE-2728 (how a chat ended, No answer yet, the marks), TEST-FE-2729 (the AI Manager's chats and the app's messages), TEST-FE-2730 (Front desk AI chats and the hand-over box), TEST-FE-2731 (the Work log cards), TEST-FE-2732 (Khmer). Changed on purpose: TEST-FE-2385, TEST-FE-2392, TEST-FE-2670 (AI Manager), TEST-FE-2411, TEST-FE-2671 (Tenant helper), TEST-FE-2443, TEST-FE-2672 (Front desk AI), TEST-FE-2482, TEST-FE-2484, TEST-FE-2485, TEST-FE-2673 (Accountant AI). Trace entries in `ops/traceability.json`.
+- **Khmer:** the person words, the chat names, the chips, the hand-over box, Show all and Show less, and "for" are new and need the native check (PR 6 lists them).
+- **Links:** DL-366 to DL-368, DL-263, DL-274, DL-280, DL-281, DL-365, UI-007.
+- **Decision date:** 2026-12-04.

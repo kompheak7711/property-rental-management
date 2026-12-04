@@ -67,11 +67,6 @@ const TEXT = {
   ],
   ah_job: ["Job", "ការងារ"],
   ah_all: ["All jobs", "ការងារទាំងអស់"],
-  ah_when: ["Date and time", "កាលបរិច្ឆេទ និងម៉ោង"],
-  ah_who: ["Who", "អ្នកណា"],
-  ah_did: ["What the AI did", "អ្វីដែល AI បានធ្វើ"],
-  ah_result: ["Result", "លទ្ធផល"],
-  ah_cost: ["Cost", "ថ្លៃ"],
   ah_app: ["App", "កម្មវិធី"],
   ah_none: [
     "No Accountant AI work in the last 12 months.",

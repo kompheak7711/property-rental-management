@@ -1,14 +1,21 @@
 // Accountant AI step 6 (DL-281, mock-up phase 4 "Administration · Accountant AI history"): every
 // bill reading, night check and month note of the last 12 months, newest first, read only, for
-// the Owner (accountant_ai.manage). Columns: Date and time, Job, Who, What the AI did, Result,
-// Cost. A filter by job. The month note's words stay on the Financial statements.
+// the Owner (accountant_ai.manage). A filter by job. The month note's words stay on the
+// Financial statements. AI staff design PR 5 (DL-369, mock-up "Accountant AI: Work log"): the
+// Work log tab shows one card for each job under a heading for its day: the job, the time and
+// for whom, the cost, what the AI did and the result; no table.
 
 import { useCallback, useEffect, useState } from "react";
 
+import { aot } from "../aioffice/text";
+import { dayOf, DayGroups, timeOf } from "../aistaff/ChatCards";
+import { ast } from "../aistaff/text";
 import { monthLabel } from "../ledger/text";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { hashForPage } from "../shell/navigation";
 import { PageHead } from "../shell/pageHead";
+import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   type AccountantAiApi,
@@ -18,19 +25,6 @@ import {
   JOBS,
 } from "./accountantAiClient";
 import { aat, hasAccountantText } from "./text";
-
-function whenText(iso: string): string {
-  const moment = new Date(iso);
-  if (Number.isNaN(moment.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Phnom_Penh",
-  }).format(moment);
-}
 
 function count(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -139,6 +133,69 @@ export function resultText(
   return aat(language, "mn_writing");
 }
 
+const NEEDS_A_LOOK: ReadonlySet<string> = new Set([
+  "UNREADABLE",
+  "LIMIT",
+  "OFF",
+  "NO_AI",
+  "STOPPED",
+]);
+
+/** The colour of the result: done, still running, needs a look, or failed. */
+export function resultTone(item: AccountantAiHistoryItem): Tone {
+  if (item.status === "FAILED") return "err";
+  if (NEEDS_A_LOOK.has(item.status)) return "warn";
+  if (item.job === "READ_BILL") {
+    if (item.status !== "DONE") return "info";
+    return words(item.details.record_number) === null ? "neutral" : "ok";
+  }
+  if (item.job === "BOOKS_CHECK")
+    return item.status === "ASKING" ? "info" : "ok";
+  return item.status === "SHOWN" ? "ok" : "info";
+}
+
+/** One reading, night check or month note of the Work log. */
+export function JobCard({
+  language,
+  item,
+}: {
+  language: Language;
+  item: AccountantAiHistoryItem;
+}) {
+  const job = aat(language, `job_${item.job}`);
+  const time = timeOf(item.occurred_at);
+  const who =
+    item.who_name === null
+      ? aat(language, "ah_app")
+      : ast(language, "for_who", item.who_name);
+  const result = resultText(language, item);
+  const books = item.job === "BOOKS_CHECK";
+  return (
+    <article
+      aria-label={`${job}, ${time}`}
+      className="ui-card ais-job"
+      data-job={item.job}
+    >
+      <div className="ais-job-top">
+        <Chip tone="neutral">{job}</Chip>
+        <span className="ui-small ui-muted">{`${time} · ${who}`}</span>
+        <span className="ui-num ais-cost">{item.cost}</span>
+      </div>
+      <p>{didText(language, item)}</p>
+      {(result !== "–" || books) && (
+        <div className="ais-job-foot">
+          {result !== "–" && <Chip tone={resultTone(item)}>{result}</Chip>}
+          {books && (
+            <a className="ui-btn" href={hashForPage("bookscheck")}>
+              {aot(language, "nd_open_books")}
+            </a>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
 export function AccountantAiHistoryPage({
   api,
   language,
@@ -236,36 +293,14 @@ export function AccountantAiHistoryPage({
         </p>
       )}
       {state === "ready" && items.length > 0 && (
-        <div className="ui-card pad0">
-          <div className="ui-tablewrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th scope="col">{aat(language, "ah_when")}</th>
-                  <th scope="col">{aat(language, "ah_job")}</th>
-                  <th scope="col">{aat(language, "ah_who")}</th>
-                  <th scope="col">{aat(language, "ah_did")}</th>
-                  <th scope="col">{aat(language, "ah_result")}</th>
-                  <th className="ui-num" scope="col">
-                    {aat(language, "ah_cost")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="num">{whenText(item.occurred_at)}</td>
-                    <td>{aat(language, `job_${item.job}`)}</td>
-                    <td>{item.who_name ?? aat(language, "ah_app")}</td>
-                    <td className="wrap">{didText(language, item)}</td>
-                    <td className="wrap">{resultText(language, item)}</td>
-                    <td className="ui-num num">{item.cost}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DayGroups
+          dayOfItem={(item) => dayOf(item.occurred_at)}
+          id="accountant-log"
+          items={items}
+          keyOf={(item) => item.id}
+          language={language}
+          render={(item) => <JobCard item={item} language={language} />}
+        />
       )}
       {state === "ready" && next !== null && (
         <button
