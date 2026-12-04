@@ -47,6 +47,7 @@ def lease_row(db: ProblemDatabase) -> dict[str, Any]:
     page = call(db, PAGE, db.property_id, db.staff)
     assert isinstance(page, dict)
     [row] = [row for row in page["leases"] if row["lease_id"] == str(db.lease)]
+    assert isinstance(row, dict)
     return row
 
 
