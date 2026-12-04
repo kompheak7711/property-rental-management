@@ -46955,6 +46955,18 @@
       "notes": "Until sub-slices L3c and L3d, the MFA challenge, enrollment, reauthentication and recovery-code methods of PostgresAuthenticationFlow answer unavailable (login slice sub-slice L3a-1, DL-081)."
     },
     {
+      "test_id": "test_the_flow_passes_its_recovery_code_calls_to_its_recovery_code_sets",
+      "upstream_ids": [
+        "API-098",
+        "DL-058",
+        "DL-324"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_auth_flow.py",
+      "status": "implemented",
+      "notes": "PostgresAuthenticationFlow passes the live recovery-code set read, the first codes and a regeneration, with their arguments, to PostgresRecoveryCodeSets, which uses the flow's own transactions, and gives back its answer unchanged (R10, DL-324)."
+    },
+    {
       "test_id": "test_a_database_that_cannot_be_reached_answers_unavailable",
       "upstream_ids": [
         "API-096",
