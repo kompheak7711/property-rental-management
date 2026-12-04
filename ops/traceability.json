@@ -61318,6 +61318,94 @@
       "notes": "General Ledger phase 6 step 5 (DESIGN.md round 22 Financial statements, G1 files): Migration 20270420_270 follows 20270419_269."
     },
     {
+      "test_id": "test_the_overview_shows_this_month_so_far_and_the_5_months_before_it_oldest_first",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "The Ledger Overview reads this month so far and the 5 months before it, oldest first, across a year end."
+    },
+    {
+      "test_id": "test_cash_in_and_out_come_from_the_cash_flow_amounts_and_a_month_with_no_money_is_zero",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "A month's cash in and out come from the Cash flow report's amounts (plus is in, minus is out); a month with no money is 0 and 0."
+    },
+    {
+      "test_id": "test_the_new_suppliers_make_one_to_do_item_with_what_was_spent_with_them",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "The suppliers added this month make one To-do item (new_suppliers, count, what was spent with them, link expenses), with who added each and the day; nothing waiting makes no item."
+    },
+    {
+      "test_id": "test_a_long_list_of_new_suppliers_is_cut_but_the_count_is_whole",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "At most 50 new suppliers are listed, and the To-do count still counts them all."
+    },
+    {
+      "test_id": "test_the_overview_needs_the_ledger_right_takes_no_values_and_is_not_cached",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "GET .../ledger/overview needs ledger.read (Staff are refused and nothing is read), takes no query values, is not cached, and answers 404 for no such Property."
+    },
+    {
+      "test_id": "test_the_overview_counts_cash_in_and_out_like_the_cash_flow_report",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "On PostgreSQL the Overview counts cash in and out like the Cash flow report: a move between own accounts is neither, a riel account counts in US cents, and this month's cash in less cash out is the report's change in cash."
+    },
+    {
+      "test_id": "test_the_overview_lists_the_suppliers_added_this_month_with_what_was_spent",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "On PostgreSQL the Overview lists the suppliers added this month with the day and the Expenses recorded with each (a Supplier bill counts, paid or not)."
+    },
+    {
+      "test_id": "test_the_runtime_login_reads_the_overview",
+      "upstream_ids": [
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "The runtime login can make both Overview reads (the new suppliers and the Cash flow amounts)."
+    },
+    {
       "test_id": "TEST-FE-1135",
       "upstream_ids": [
         "DL-118",
@@ -62663,12 +62751,13 @@
       "test_id": "TEST-FE-1165",
       "upstream_ids": [
         "DL-117",
-        "API-GL-007"
+        "API-GL-007",
+        "DL-343"
       ],
       "test_level": "unit",
       "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
       "status": "implemented",
-      "notes": "General Ledger phase 6 step 6 part 1 (Ledger screens, mock-up v76): Shows the Books check lines."
+      "notes": "General Ledger phase 6 step 6 part 1 (Ledger screens, mock-up v76): Shows the Books check lines; since DL-343 on the Books reconciliation page beside Month-end close."
     },
     {
       "test_id": "test_the_books_need_the_ledger_right_and_are_not_cached",
@@ -69251,12 +69340,13 @@
     {
       "test_id": "TEST-FE-2122",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-343"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 round 11 Financial statements: \"#/statements?show=...\" opens that statement and reads only it; a statement chosen by hand is kept in the address; a card's address reads its statement for this month."
+      "notes": "UI v81 round 11 Financial statements: \"#/statements?show=...\" opens that statement and reads only it; a card's address reads its statement for this month; since DL-343 \"All reports\" goes back to the list of reports."
     },
     {
       "test_id": "TEST-FE-2123",
@@ -80723,6 +80813,46 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "Bank and cash shows the bank's sum as a list of values, the tick box inside its pressable label, and Open Expenses as a button."
+    },
+    {
+      "test_id": "TEST-FE-2617",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "The plain Financial statements address lists the reports in 4 groups, each a link to its own address with a short line, says where the Books reconciliation went, and reads no report."
+    },
+    {
+      "test_id": "TEST-FE-2618",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "An old #/statements?show=books-check address opens the Books reconciliation page (#/booksrec)."
+    },
+    {
+      "test_id": "TEST-FE-2619",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Books reconciliation page has one short line, no second title and one table."
+    },
+    {
+      "test_id": "TEST-FE-2620",
+      "upstream_ids": [
+        "DL-343"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthEndPage.test.tsx",
+      "status": "implemented",
+      "notes": "A Books check that is not done on Month-end close opens the Books reconciliation page (#/booksrec)."
     },
     {
       "test_id": "test_products_bought_post_to_5010_and_stock_is_still_refused",

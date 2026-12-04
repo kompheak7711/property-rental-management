@@ -30,6 +30,8 @@ describe("Ledger tab groups (owner 16/11/2026)", () => {
       "bankcash",
       "lclose",
       "bookscheck",
+      // Ledger design 3 (DL-343): the Books reconciliation moved beside Month-end close.
+      "booksrec",
     ]);
     const spending = section.items[0];
     expect(spending).toBeDefined();
