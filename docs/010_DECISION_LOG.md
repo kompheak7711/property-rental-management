@@ -4603,3 +4603,14 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2610 (a Ledger page shows its title with the tab row under it; Invoices keeps the tab row as its head), TEST-FE-2611 (Month-end close: one short line, no second title), TEST-FE-2612 (Bank and cash: Transfer is the one filled button).
 - **Links:** DL-309 (one filled button), DL-313 (text sizes), the Administration review of 13 Nov 2026 (the tab row as the head).
 - **Decision date:** 2026-12-04.
+
+## DL-344 — Ledger design, pull request 4: one read for the Ledger Overview (cash in and out for 6 months, the suppliers added this month)
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": PRD answer 3 "6-month chart" and answer 4 "the Manager sees the Overview" OK 14:16, finance review fix 4 "new suppliers on the Overview" OK 14:43, tech plan OK 14:51; the details below are Claude's under the owner's 2026-10-23 rule for non-money questions). A read only: no table, column, migration, money rule or permission change.
+- **Rule.** `GET .../ledger/overview` (API-GL-017, `ledger.read`: the Owner and the Manager; Staff are refused) answers what the Overview page needs and no other read gives.
+  - Cash in and cash out for this month so far and the 5 months before it. They follow the Cash flow report: only entries that touch a cash or bank account count, and a move between two of the Property's own cash or bank accounts (bank to petty cash) is not money in or out. So a month's cash in less its cash out is that month's "Change in cash" in the Cash flow report. A riel account counts in US dollars, as in every report.
+  - The suppliers added this month, with who added each one, the day, and what was spent with them this month. "Spent" is every Expense recorded with the supplier this month and not voided, whether paid at once, from a staff advance or as a Supplier bill to pay. The tech plan said "paid"; spent is used because money paid from a staff advance or owed on a bill is also money going to that supplier, which is what fix 4 is for.
+  - To-do items, one for each kind with something waiting, as key, count, total and the page that shows it. The first kind is the new suppliers (it opens Expenses). The Overview ignores a kind it does not know, so the thread "Tighten ledger money controls" can add its kinds later.
+- **Tests:** `test_ledger_overview.py` (the 6 months across a year end, a month with no money, the To-do item, the 50-supplier cut, the right) and `test_gl_reports_migration.py` (on PostgreSQL: a move between own accounts, a riel account, equal to the Cash flow report; the new suppliers with the day and spending; the runtime login can read both).
+- **Links:** DL-341 to DL-343 (pull requests 1 to 3), DL-117 (Financial statements), finance review fix 4.
+- **Decision date:** 2026-12-04.
