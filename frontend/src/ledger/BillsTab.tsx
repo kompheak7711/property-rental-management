@@ -155,10 +155,7 @@ export function BillsTab({
     today === "" ? 0 : daysBetween(bill.due_date, today);
   const header = (
     <PageHead>
-      <div>
-        <h2 id="sb-title">{lt(language, "sb_t")}</h2>
-        <p>{lt(language, "sb_sub")}</p>
-      </div>
+      <p>{lt(language, "hd_bills")}</p>
       {rights.pay && (
         <span className="ui-actions">
           <button
@@ -232,7 +229,7 @@ export function BillsTab({
   );
   if (rows === null) {
     return (
-      <section aria-labelledby="sb-title" className="ui-card">
+      <section aria-label={lt(language, "sb_t")} className="ui-card">
         {header}
         <Waiting
           failed={list.failed}
@@ -267,7 +264,7 @@ export function BillsTab({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="sb-title" className="ui-card">
+      <section aria-label={lt(language, "sb_t")} className="ui-card">
         {header}
         <div className="ui-kpis">
           <CountCard

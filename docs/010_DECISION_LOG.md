@@ -4606,3 +4606,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** backend `test_inspections_due_migration.py`; frontend TEST-FE-2600 to TEST-FE-2609.
 - **Links:** DL-201, DL-243, DL-244, DL-277, DL-309, DL-312, DL-313.
 - **Decision date:** 2026-12-04.
+
+## DL-341 — Ledger design, pull request 1: every Ledger page has the same page head, and the screen check has Ledger data
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas OK 14:10, PRD and its 4 answers OK 14:16, users and flows OK 14:31, mock-up OK 14:40, tech plan OK 14:51). Screens only: no route, answer, database, money rule or permission change.
+- **Before.** Since the Administration review (owner 13 Nov 2026) the tab row was the head of every Ledger page: the title was for screen readers only and the page's own words were hidden. Most Ledger pages still put a second title and a long text in the head, so a page drawn without the tab row (Month-end close) showed its title twice. Bank and cash had three outline buttons and no filled one. Only two Ledger pages were in the screen check, on data with almost no Ledger records.
+- **Rule (mock-up LD-6).** A Ledger page shows its title, one short sentence that says what the page is for, and its buttons, with the tab row under them. One button in the head is filled (DL-309); on Bank and cash it is Transfer. The longer texts that the head used to hold are gone; the cards keep their own help.
+- **Built.**
+  - `shell/AppShell.tsx`: the 12 Ledger pages leave `TABBED_HEAD`, so the shell draws their title and sub-line like the other pages; Invoices, Staff, Telegram and the others keep the tab row as the head.
+  - Each Ledger page sends one line (`hd_*` in `ledger/text.ts`, English and Khmer; the Khmer is new and needs the native check) and no second title. Journal, Needs check and Chart of accounts show the line while they load.
+  - `shell/screens.css`: a record number link in a table (JE…, EX…, ER…, an account code) can be pressed on 44 × 44 px, as the links in running text already could.
+  - `e2e/make_ledger_fixture.py` writes `e2e/fixtures/ledger.har.json`: made-up answers for all 12 Ledger pages, an open September 2027 with January to August closed, with the mock-up's numbers. The reports come from the server's own report builders. `e2e/replay.ts` moves the session's times to the screen's clock, so a fixture may be dated after today.
+- **Screen check.** Expense requests, Journal entries, Financial statements, Budget and Books check pass at all 8 sizes and are in the list. Expenses, Supplier bills, Chart of accounts, Needs check, Fixed assets, Bank and cash and Month-end close still stack two or more tables, or have a record link in a line under a row that is under 44 px; they join the list in the next Ledger pull request (report and list tables, mock-up LD-3 and LD-5).
+- **Tests:** TEST-FE-2610 (a Ledger page shows its title with the tab row under it; Invoices keeps the tab row as its head), TEST-FE-2611 (Month-end close: one short line, no second title), TEST-FE-2612 (Bank and cash: Transfer is the one filled button).
+- **Links:** DL-309 (one filled button), DL-313 (text sizes), the Administration review of 13 Nov 2026 (the tab row as the head).
+- **Decision date:** 2026-12-04.

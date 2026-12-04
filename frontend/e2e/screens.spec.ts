@@ -315,7 +315,7 @@ for (const screen of SCREENS) {
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await replay(page, screen.fixture);
+      await replay(page, screen.fixture, screen.clock);
       // A screen whose made-up data is for one day opens on that day.
       if (screen.clock !== undefined)
         await page.clock.setFixedTime(new Date(screen.clock));

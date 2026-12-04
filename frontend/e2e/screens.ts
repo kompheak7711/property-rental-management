@@ -226,22 +226,30 @@ export const SCREENS: readonly Screen[] = [
     ready: "Late check-out notice",
     clock: "2026-11-13T03:00:00Z",
   },
-  // Administration review (owner 13/11/2026 "All"): the tab row is the head, the 11 Ledger tabs
-  // slide in one row, tables are cards on a phone, the Telegram paper-copy lists show 5 rows,
-  // Users and access › History lists the access changes. Made-up data from the cloud review app
-  // (e2e/fixtures/administration.har.json).
-  {
-    name: "ledger-expense-requests",
-    hash: "#/exreqs",
-    fixture: "administration",
-    ready: "Open requests and advances",
-  },
-  {
-    name: "ledger-statements",
-    hash: "#/statements",
-    fixture: "administration",
-    ready: "Margin: water (4040 less 6020)",
-  },
+  // Ledger design (DL-341, owner 04/12/2026): the Ledger pages on made-up data for a busy, open
+  // September 2027 (e2e/fixtures/ledger.har.json, made by e2e/make_ledger_fixture.py; the data
+  // has every Ledger page). A page joins this list when it passes; the next Ledger pull request
+  // (report and list tables) brings Expenses, Supplier bills, Chart of accounts, Needs check,
+  // Fixed assets, Bank and cash and Month-end close, which still stack tables or have record
+  // links under 44 px.
+  ...(
+    [
+      ["ledger-expense-requests", "#/exreqs", "Open requests and advances"],
+      ["ledger-journal", "#/journal", "JE270921"],
+      ["ledger-statements", "#/statements", "Margin: water (4040 less 6020)"],
+      ["ledger-budget", "#/budget", "Prepared by Chan Dara"],
+      ["ledger-books-check", "#/bookscheck", "Night check"],
+    ] as const
+  ).map(([name, hash, ready]) => ({
+    name,
+    hash,
+    fixture: "ledger",
+    ready,
+    clock: "2027-09-24T02:15:00Z",
+  })),
+  // Administration review (owner 13/11/2026 "All"): the tab row is the head, tables are cards
+  // on a phone, the Telegram paper-copy lists show 5 rows, Users and access › History lists the
+  // access changes. Made-up data from the cloud review app (e2e/fixtures/administration.har.json).
   {
     name: "audit-log",
     hash: "#/history",

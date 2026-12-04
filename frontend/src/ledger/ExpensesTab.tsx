@@ -48,10 +48,7 @@ export function ExpensesTab({
       <Done text={done} />
       {/* Owner 16/11/2026: the button sits under the tab row like the other Ledger tabs. */}
       <PageHead active={active}>
-        <div>
-          <h2 id="ex-title">{lt(language, "x_title")}</h2>
-          <p>{lt(language, "x_sub")}</p>
-        </div>
+        <p>{lt(language, "hd_expenses")}</p>
         {rights.pay && (
           <span className="ui-actions">
             <button
@@ -71,7 +68,7 @@ export function ExpensesTab({
           </span>
         )}
       </PageHead>
-      <section aria-labelledby="ex-title" className="ui-card pad0">
+      <section aria-label={lt(language, "x_title")} className="ui-card pad0">
         {rows === null ? (
           <div className="pad">
             <Waiting

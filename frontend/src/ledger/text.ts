@@ -20,6 +20,56 @@ const TEXT = {
   b_opening: ["Opening", "សមតុល្យដើម"],
   b_excel: ["Excel", "Excel"],
   b_pdf: ["PDF", "PDF"],
+  // Ledger design (DL-341, mock-up of 04/12/2026): each page's sub-line under its title in the
+  // page head, one short sentence. The Khmer is new and needs the native check.
+  hd_exreqs: [
+    "Ask before you spend. Report after urgent spending, with the bill.",
+    "ស្នើមុនពេលចំណាយ។ ចំណាយបន្ទាន់ ផ្ញើរបាយការណ៍ចំណាយក្រោយ ជាមួយវិក្កយបត្រ។",
+  ],
+  hd_expenses: [
+    "Every cost paid, with its bill.",
+    "ថ្លៃចំណាយដែលបានបង់ទាំងអស់ ជាមួយវិក្កយបត្ររបស់វា។",
+  ],
+  hd_bills: [
+    "Bills to pay later, and the payments made on them.",
+    "វិក្កយបត្រដែលត្រូវបង់ពេលក្រោយ និងការបង់លើវិក្កយបត្រទាំងនោះ។",
+  ],
+  hd_journal: [
+    "Every balanced entry, newest first. Entries are never edited; a mistake gets a reversing entry.",
+    "ធាតុដែលមានតុល្យភាពទាំងអស់ ថ្មីបំផុតនៅខាងលើ។ ធាតុមិនត្រូវកែទេ។ កំហុសត្រូវមានធាតុបញ្ច្រាស។",
+  ],
+  hd_needscheck: [
+    "Records the app could not post on its own. Fix each one so the books are complete.",
+    "កំណត់ត្រាដែលកម្មវិធីមិនអាចចូលសៀវភៅបញ្ជីដោយខ្លួនឯងបាន។ កែនីមួយៗ ដើម្បីឱ្យសៀវភៅបញ្ជីពេញលេញ។",
+  ],
+  hd_chart: [
+    "The accounts the books use, with their numbers.",
+    "គណនីដែលសៀវភៅបញ្ជីប្រើ ជាមួយលេខរបស់វា។",
+  ],
+  hd_statements: [
+    "Pick a report. Each one opens on this month and can be saved as Excel or PDF.",
+    "ជ្រើសរបាយការណ៍។ របាយការណ៍នីមួយៗបើកលើខែនេះ ហើយអាចរក្សាទុកជា Excel ឬ PDF។",
+  ],
+  hd_budget: [
+    "The plan for each month, next to what really happened.",
+    "ផែនការសម្រាប់ខែនីមួយៗ ធៀបនឹងអ្វីដែលបានកើតឡើងពិតប្រាកដ។",
+  ],
+  hd_fassets: [
+    "Things the business owns for years, and their value after depreciation.",
+    "របស់ដែលអាជីវកម្មប្រើបានច្រើនឆ្នាំ និងតម្លៃរបស់វាក្រោយរំលោះ។",
+  ],
+  hd_bankcash: [
+    "The balance of each account, and how far it is matched with the bank statement or counted.",
+    "សមតុល្យគណនីនីមួយៗ និងថាវាបានផ្ទៀងជាមួយរបាយការណ៍ធនាគារ ឬរាប់រួចដល់ថ្ងៃណា។",
+  ],
+  hd_lclose: [
+    "Close a month when every check is done. Nothing can be dated in a closed month.",
+    "បិទខែ នៅពេលការពិនិត្យទាំងអស់រួចរាល់។ មិនអាចកត់ត្រាអ្វីក្នុងខែដែលបានបិទទេ។",
+  ],
+  hd_bookscheck: [
+    "The app and the Accountant AI check the books each night and each time you open this page.",
+    "កម្មវិធី និង AI គណនេយ្យករ ពិនិត្យសៀវភៅបញ្ជីរៀងរាល់យប់ និងរាល់ពេលអ្នកបើកទំព័រនេះ។",
+  ],
   loading: ["Loading…", "កំពុងផ្ទុក…"],
   failed: [
     "This list could not be loaded. Try again.",
@@ -48,10 +98,6 @@ const TEXT = {
   ],
   // Journal entries
   j_title: ["Journal entries", "ធាតុទិនានុប្បវត្តិ"],
-  j_sub: [
-    "Each financial record in the app posts its own balanced entry automatically. Entries are never edited; a mistake is corrected with a reversing entry.",
-    "កំណត់ត្រាប្រាក់នីមួយៗបង្កើតធាតុដែលមានតុល្យភាពដោយខ្លួនឯង។ ធាតុមិនត្រូវកែទេ។ កំហុសត្រូវមានធាតុបញ្ច្រាស។",
-  ],
   month: ["Month", "ខែ"],
   all_months: ["All months", "គ្រប់ខែ"],
   no: ["No.", "លេខ"],
@@ -142,10 +188,6 @@ const TEXT = {
   s_CASH_COUNT: ["Cash count difference", "ភាពខុសគ្នានៃការរាប់សាច់ប្រាក់"],
   // Chart of accounts
   a_title: ["Chart of accounts", "តារាងគណនី"],
-  a_sub: [
-    "Only the Owner can add accounts. An account that has entries can be deactivated but never deleted.",
-    "តារាងគណនី។ មានតែម្ចាស់ទេដែលបន្ថែមគណនីបាន។ គណនីដែលមានធាតុត្រូវបិទ មិនលុបចោលទេ។",
-  ],
   code: ["Code", "លេខកូដ"],
   t_ASSET: ["Assets", "ទ្រព្យសកម្ម"],
   t_LIABILITY: ["Liabilities", "បំណុល"],
@@ -180,10 +222,6 @@ const TEXT = {
   ad_open: ["Opening balance", "សមតុល្យដើម"],
   // Needs check
   nc_title: ["Unposted records", "ត្រូវពិនិត្យ"],
-  nc_sub: [
-    "Financial records that could not be posted to the ledger yet.",
-    "កំណត់ត្រាប្រាក់ក្នុងកម្មវិធីដែលមិនទាន់ចូលសៀវភៅបញ្ជីបាន",
-  ],
   nc_open: ["To fix", "ត្រូវកែ"],
   nc_record: ["Record", "កំណត់ត្រា"],
   nc_reason: ["Reason", "មូលហេតុ"],
@@ -290,10 +328,6 @@ const TEXT = {
   ],
   // Financial statements
   r_title: ["Financial statements", "របាយការណ៍ហិរញ្ញវត្ថុ"],
-  r_sub: [
-    "Prepared from the journal entries. Choose a statement and a month.",
-    "បង្កើតពីធាតុទិនានុប្បវត្តិ។ ជ្រើសរបាយការណ៍ និងខែ។",
-  ],
   r_profit_and_loss: ["Profit and loss", "ចំណេញ និងខាត"],
   r_balance_sheet: ["Balance sheet", "តារាងតុល្យការ"],
   r_cash_flow: ["Cash flow", "លំហូរសាច់ប្រាក់"],
@@ -364,10 +398,6 @@ const TEXT = {
   bc_waiting: ["{0} waiting", "{0} កំពុងរង់ចាំ"],
   // Part 2: Expense requests, Expenses, Supplier bills (i18n24.js, i18n26.js)
   er_t: ["Expense requests", "សំណើចំណាយ"],
-  er_sub: [
-    "Staff ask before they spend. For urgent spending, staff pay first and send an Expense report with the bill.",
-    "បុគ្គលិកស្នើមុនពេលចំណាយ។ ចំណាយបន្ទាន់ បុគ្គលិកបង់មុន ហើយផ្ញើរបាយការណ៍ចំណាយជាមួយវិក្កយបត្រ។",
-  ],
   er_new: ["New Expense request", "សំណើចំណាយថ្មី"],
   er_new_rep: ["New Expense report", "របាយការណ៍ចំណាយថ្មី"],
   er_req: ["Expense request", "សំណើចំណាយ"],
@@ -582,10 +612,6 @@ const TEXT = {
   ],
   x_st_POSTED: ["Posted", "បានកត់"],
   sb_t: ["Supplier bills to pay", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ត្រូវបង់"],
-  sb_sub: [
-    "Bills from suppliers that we pay later. Each bill and each payment makes its own entry.",
-    "វិក្កយបត្រពីអ្នកផ្គត់ផ្គង់ដែលយើងបង់ពេលក្រោយ។ វិក្កយបត្រ និងការបង់នីមួយៗបង្កើតធាតុរបស់ខ្លួន។",
-  ],
   sb_new: ["Add supplier bill", "បន្ថែមវិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
   sb_c_open: ["Still to pay", "នៅត្រូវបង់"],
   sb_c_n: ["{0} bills", "វិក្កយបត្រ {0}"],
@@ -654,10 +680,6 @@ const TEXT = {
   by_unknown: ["Someone", "នរណាម្នាក់"],
   // Bank and cash (step 6 part 3; mock-up app26 and app29)
   bc_t: ["Bank and cash", "ធនាគារ និងសាច់ប្រាក់"],
-  bc_sub: [
-    "At each month end, reconcile the bank account to the ABA statement and count the cash. Month-end close checks both.",
-    "នៅចុងខែនីមួយៗ៖ ផ្ទៀងសៀវភៅធនាគារជាមួយរបាយការណ៍ ABA ហើយរាប់សាច់ប្រាក់។ ការបិទចុងខែពិនិត្យទាំងពីរ។",
-  ],
   bc_bank: ["Bank reconciliation", "ការផ្ទៀងផ្ទាត់ធនាគារ"],
   bc_cash: ["Cash count", "ការរាប់សាច់ប្រាក់"],
   bk_done: ["Reconciled", "ត្រូវគ្នា"],
@@ -879,7 +901,6 @@ const TEXT = {
   // new
   bc_closed: ["This month is closed.", "ខែនេះបានបិទ។"],
   // Month-end close (step 6 part 4; mock-up app22 and app26)
-  gl_c_t: ["Month-end close", "ការបិទចុងខែ"],
   gl_c_closed: ["Closed", "បានបិទ"],
   gl_c_open: ["Open", "បើក"],
   gl_c_by: ["Closed by {0}, {1}", "បិទដោយ {0}, {1}"],
@@ -891,10 +912,6 @@ const TEXT = {
   gl_c_done: ["{0} closed.", "បានបិទ {0}។"],
   br_by: ["Closed by", "កត់ត្រាដោយ"],
   gl_src: ["Entry", "ពី"],
-  cl_head: [
-    "The app checks each line itself. A month can be closed only when every line is green.",
-    "កម្មវិធីពិនិត្យបន្ទាត់នីមួយៗដោយខ្លួនឯង។ អាចបិទខែបានតែពេលគ្រប់បន្ទាត់ពណ៌បៃតង។",
-  ],
   cl_next: ["Close {0}", "បិទ {0}"],
   cl_sub: [
     "Checked now, each time you open this page.",
@@ -1009,11 +1026,6 @@ const TEXT = {
     "ចំណេញនៃឆ្នាំផ្ទេរទៅ 3900។ គណនីចំណូល និងចំណាយចាប់ផ្ដើមឆ្នាំថ្មីពីសូន្យ។",
   ],
   // Fixed assets (step 6 part 4; mock-up v76 vFassets).
-  fa_t: ["Fixed assets", "ទ្រព្យសកម្មរយៈពេលវែង"],
-  fa_sub: [
-    "Equipment and building items of the asset limit or more. The app makes the depreciation entry at the end of each month.",
-    "ឧបករណ៍ និងរបស់ក្នុងអគារដែលមានតម្លៃចាប់ពីកម្រិតទ្រព្យសកម្មឡើងទៅ។ កម្មវិធីបង្កើតធាតុរំលោះនៅចុងខែនីមួយៗ។",
-  ],
   fa_new: ["Add fixed asset", "បន្ថែមទ្រព្យសកម្មរយៈពេលវែង"],
   fa_list: ["Register", "បញ្ជី"],
   fa_item: ["Item", "របស់"],
@@ -1067,11 +1079,6 @@ const TEXT = {
   // new
   fa_land: ["Not depreciated", "មិនរំលោះ"],
   // Budget (step 6 part 4; mock-up v76 vBudget).
-  bu_t: ["Budget", "ថវិកា"],
-  bu_sub: [
-    "The Accountant prepares the budget by month for the year. The Owner approves it. Budget vs actual is under Financial statements.",
-    "គណនេយ្យកររៀបចំថវិកាតាមខែសម្រាប់មួយឆ្នាំ។ ម្ចាស់អនុម័ត។ ថវិកាធៀបនឹងជាក់ស្ដែង នៅក្នុងរបាយការណ៍ហិរញ្ញវត្ថុ។",
-  ],
   bu_year: ["Year", "ឆ្នាំ"],
   bu_for: ["Budget {0}", "ថវិកា {0}"],
   bu_st_OK: ["Approved", "បានអនុម័ត"],
@@ -1360,10 +1367,6 @@ const TEXT = {
   bl_f_number: ["Bill number", "លេខវិក្កយបត្រ"],
   // Accountant AI step 4 (DL-282): the Books check page. Khmer is new and needs the native check.
   bkc_t: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
-  bkc_head: [
-    "The app checks the books each time you open this page, and every night at 02:00 for the morning report. A fixed line goes away the next time you open this page.",
-    "កម្មវិធីពិនិត្យសៀវភៅបញ្ជីរាល់ពេលអ្នកបើកទំព័រនេះ និងរៀងរាល់យប់ម៉ោង ០២:០០ សម្រាប់របាយការណ៍ពេលព្រឹក។ បន្ទាត់ដែលបានកែរួច នឹងបាត់នៅពេលអ្នកបើកទំព័រនេះលើកក្រោយ។",
-  ],
   bkc_night: ["Night check: {0}.", "ការពិនិត្យពេលយប់៖ {0}។"],
   bkc_night_none: [
     "The night check has not run yet.",

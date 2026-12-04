@@ -104,30 +104,25 @@ export function FixedAssetsPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="fa-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="fa-title">{lt(language, "fa_t")}</h2>
-            <p>{lt(language, "fa_sub")}</p>
-          </div>
-          {canAdd && (
-            <button
-              className="ui-btn primary"
-              disabled={form.data === null || data === null}
-              onClick={() => {
-                setDone(null);
-                setOpen(true);
-              }}
-              aria-label={lt(language, "fa_new")}
-              title={lt(language, "fa_new")}
-              type="button"
-            >
-              <Icon name="plus" small />
-              {lt(language, "b_asset")}
-            </button>
-          )}
-        </PageHead>
-      </section>
+      <PageHead>
+        <p>{lt(language, "hd_fassets")}</p>
+        {canAdd && (
+          <button
+            className="ui-btn primary"
+            disabled={form.data === null || data === null}
+            onClick={() => {
+              setDone(null);
+              setOpen(true);
+            }}
+            aria-label={lt(language, "fa_new")}
+            title={lt(language, "fa_new")}
+            type="button"
+          >
+            <Icon name="plus" small />
+            {lt(language, "b_asset")}
+          </button>
+        )}
+      </PageHead>
       {data === null ? (
         <Waiting
           failed={answer.failed}

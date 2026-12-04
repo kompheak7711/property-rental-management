@@ -161,10 +161,7 @@ export function RequestsTab({
   const rows = list.data;
   const header = (
     <PageHead>
-      <div>
-        <h2>{lt(language, "er_t")}</h2>
-        <p>{lt(language, "er_sub")}</p>
-      </div>
+      <p>{lt(language, "hd_exreqs")}</p>
       {rights.send && (
         <span className="ui-actions">
           <button
@@ -209,7 +206,7 @@ export function RequestsTab({
 
   if (rows === null) {
     return (
-      <section aria-labelledby="er-title" className="ui-card">
+      <section aria-label={lt(language, "er_t")} className="ui-card">
         {header}
         <Waiting
           failed={list.failed}
@@ -255,7 +252,7 @@ export function RequestsTab({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="er-title" className="ui-card">
+      <section aria-label={lt(language, "er_t")} className="ui-card">
         {header}
         <div className="ui-notice info" role="status">
           <Icon name="customers" />

@@ -54,9 +54,9 @@ export function loadFixture(name: string): Map<string, HarEntry> {
   return answers;
 }
 
-/** The recorded session answer with its activity and expiry times moved to now. */
-export function freshSession(body: string): string {
-  const now = Date.now();
+/** The recorded session answer with its activity and expiry times moved to now: the screen's
+ *  clock when it has one (a fixture made for a day after today, DL-341), else the real time. */
+export function freshSession(body: string, now: number = Date.now()): string {
   const at = (offsetMs: number) =>
     JSON.stringify(new Date(now + offsetMs).toISOString());
   return body
@@ -71,7 +71,11 @@ export function freshSession(body: string): string {
     );
 }
 
-export async function replay(page: Page, fixture: string): Promise<void> {
+export async function replay(
+  page: Page,
+  fixture: string,
+  clock?: string,
+): Promise<void> {
   const answers = loadFixture(fixture);
   await page.route(
     (url) => API_PATH.test(url.pathname),
@@ -109,7 +113,10 @@ export async function replay(page: Page, fixture: string): Promise<void> {
       // The recorded session would have run out by now (it ends 30 minutes after the last
       // activity): the replay moves its times to the present, as a live server would.
       if (typeof body === "string" && url.pathname.endsWith("/auth/session"))
-        body = freshSession(body);
+        body = freshSession(
+          body,
+          clock === undefined ? Date.now() : Date.parse(clock),
+        );
       const headers: Record<string, string> = {
         "cache-control": "private, no-store",
         vary: "Cookie",
