@@ -144,76 +144,89 @@ function renderCard(api: FrontDeskAiApi, language: "en" | "km" = "en") {
 }
 
 describe("Front desk AI settings", () => {
-  it("TEST-FE-2436 shows the saved values, the month's cost and what Off means", async () => {
+  it("TEST-FE-2436 shows the saved values in short sections with their units and the month's cost", async () => {
+    // Changed on purpose (DL-370): three sections (Answers, Memory and keeping, Money limit),
+    // each value with its unit; no reason box and no Save until something changes; on and off
+    // is the page's switch.
     renderCard(fakeApi());
+    const answers = await screen.findByRole("region", { name: "Answers" });
+    const memory = screen.getByRole("region", { name: "Memory and keeping" });
+    const money = screen.getByRole("region", { name: "Money limit" });
     expect(
-      await screen.findByText(
-        "Only the Owner sees this tab. Changes take effect at once.",
-      ),
-    ).toBeTruthy();
+      within(answers).getByLabelText<HTMLInputElement>(
+        "AI answers per person per day",
+      ).value,
+    ).toBe("20");
+    expect(within(answers).getByText("answers per person a day")).toBeTruthy();
     expect(
-      screen.getByLabelText<HTMLInputElement>("Monthly AI cost limit").value,
+      within(memory).getByLabelText<HTMLInputElement>(
+        "Days the AI remembers a chat",
+      ).value,
+    ).toBe("7");
+    expect(within(memory).getByText("days")).toBeTruthy();
+    expect(
+      within(memory).getByLabelText<HTMLInputElement>("Months chats are kept")
+        .value,
+    ).toBe("12");
+    expect(within(memory).getByText("months")).toBeTruthy();
+    expect(
+      within(money).getByLabelText<HTMLInputElement>("Monthly AI cost limit")
+        .value,
     ).toBe("30.00");
     expect(
-      screen.getByLabelText<HTMLInputElement>("AI answers per person per day")
-        .value,
-    ).toBe("20");
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Days the AI remembers a chat")
-        .value,
-    ).toBe("7");
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Months chats are kept").value,
-    ).toBe("12");
-    expect(
-      screen.getByText(
+      within(money).getByText(
         "Used this month: $4.10 (13%). The AI Manager bot warns you at 80%.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/Off: the Customer bot works exactly as today/),
-    ).toBeTruthy();
+    expect(screen.queryByLabelText("Front desk AI on")).toBeNull();
+    expect(screen.queryByLabelText(/Reason for the change/)).toBeNull();
   });
 
-  it("TEST-FE-2437 marks every wrong field at once, then saves with the version", async () => {
+  it("TEST-FE-2437 marks every wrong value of a section at once, then saves it with the version and the other values as read", async () => {
+    // Changed on purpose (DL-370): each section is checked and saved on its own.
     const api = fakeApi();
     renderCard(api);
-    await screen.findByLabelText("Front desk AI on");
-    fireEvent.click(screen.getByLabelText("Front desk AI on"));
-    expect(screen.getByText(/On: people who write/)).toBeTruthy();
+    const memory = await screen.findByRole("region", {
+      name: "Memory and keeping",
+    });
+    const money = screen.getByRole("region", { name: "Money limit" });
     const set = (label: string, value: string) => {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     };
     set("Monthly AI cost limit", "thirty");
-    set("AI answers per person per day", "0");
     set("Days the AI remembers a chat", "31");
     set("Months chats are kept", "61");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByText("Type an amount like 30.00.")).toBeTruthy();
-    expect(screen.getByText("Type a whole number from 1 to 200.")).toBeTruthy();
-    expect(screen.getByText("Type a whole number from 1 to 30.")).toBeTruthy();
-    expect(screen.getByText("Type a whole number from 1 to 60.")).toBeTruthy();
-    expect(screen.getByText("Write why you make this change.")).toBeTruthy();
+    expect(within(memory).getByText("2 changes not saved")).toBeTruthy();
+    fireEvent.click(within(memory).getByRole("button", { name: "Save" }));
+    expect(
+      within(memory)
+        .getAllByRole("alert")
+        .map((n) => n.textContent),
+    ).toEqual([
+      "Type a whole number from 1 to 30.",
+      "Type a whole number from 1 to 60.",
+      "Write the reason.",
+    ]);
+    expect(within(money).queryByRole("alert")).toBeNull();
     expect(api.save).not.toHaveBeenCalled();
-    set("Monthly AI cost limit", "45.50");
-    set("AI answers per person per day", "15");
     set("Days the AI remembers a chat", "3");
     set("Months chats are kept", "24");
-    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
-      target: { value: "Busy season" },
+    fireEvent.change(within(memory).getByLabelText(/Reason for the change/), {
+      target: { value: "Keep less for privacy" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(within(memory).getByRole("button", { name: "Save" }));
     expect(
-      await screen.findByText("Saved. The Front desk AI is on."),
+      await within(memory).findByText("Saved. It works at once."),
     ).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
-      enabled: true,
-      monthly_limit_usd_cents: 4550,
-      daily_answers_per_person: 15,
+      enabled: false,
+      monthly_limit_usd_cents: 3000,
+      daily_answers_per_person: 20,
       memory_days: 3,
       keep_months: 24,
-      reason: "Busy season",
+      reason: "Keep less for privacy",
     });
+    expect(within(money).getByText("1 change not saved")).toBeTruthy();
   });
 
   it("TEST-FE-2438 reads the newest settings when someone saved first, and refuses a person without the right", async () => {
@@ -226,7 +239,10 @@ describe("Front desk AI settings", () => {
       save: vi.fn().mockRejectedValue(new FrontDeskChangedError()),
     });
     renderCard(api);
-    await screen.findByLabelText(/Reason for the change/);
+    fireEvent.change(
+      await screen.findByLabelText("AI answers per person per day"),
+      { target: { value: "25" } },
+    );
     fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "x" },
     });
@@ -243,6 +259,10 @@ describe("Front desk AI settings", () => {
     expect(
       screen.getByLabelText<HTMLInputElement>(/Reason for the change/).value,
     ).toBe("x");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("AI answers per person per day")
+        .value,
+    ).toBe("25");
     cleanup();
     renderCard(
       fakeApi({
@@ -255,27 +275,33 @@ describe("Front desk AI settings", () => {
   });
 
   it("TEST-FE-2439 office days: picks the days and hours, refuses no day, times out of order or no reason, saves with the version", async () => {
+    // Changed on purpose (DL-370): the office days are a section with its own Save bar; the
+    // reason box shows after a change.
     const api = fakeApi();
     render(<OfficeDaysCard active api={api} language="en" propertyId="p1" />);
-    expect(await screen.findByText("Office days")).toBeTruthy();
+    expect(
+      await screen.findByRole("region", { name: "Office days" }),
+    ).toBeTruthy();
     const sunday = screen.getByLabelText<HTMLInputElement>("Sun");
     expect(sunday.checked).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>("Mon").checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>("Morning opens").value).toBe(
       "07:00",
     );
+    expect(screen.queryByLabelText(/Reason for the change/)).toBeNull();
     for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) {
       fireEvent.click(screen.getByLabelText(day));
     }
     fireEvent.change(screen.getByLabelText("Afternoon opens"), {
       target: { value: "10:00" },
     });
+    expect(screen.getByText("2 changes not saved")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText("Pick at least one day.")).toBeTruthy();
     expect(
       screen.getByText(/must end before the afternoon starts/),
     ).toBeTruthy();
-    expect(screen.getByText("Write why you make this change.")).toBeTruthy();
+    expect(screen.getByText("Write the reason.")).toBeTruthy();
     expect(api.saveOfficeDays).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText("Mon"));
     fireEvent.click(screen.getByLabelText("Sun"));
@@ -297,6 +323,7 @@ describe("Front desk AI settings", () => {
       afternoon_closes: "17:00",
       reason: "Sunday office",
     });
+    expect(screen.queryByLabelText(/Reason for the change/)).toBeNull();
     expect(officeTimesInOrder(DAYS)).toBe(true);
     expect(officeTimesInOrder({ ...DAYS, morning_closes: "13:30" })).toBe(
       false,
@@ -410,7 +437,10 @@ describe("Front desk AI settings", () => {
 
   it("TEST-FE-2442 shows Khmer words when the person picked Khmer", async () => {
     renderCard(fakeApi(), "km");
-    expect(await screen.findByText("បើកផ្នែកទទួលភ្ញៀវ AI")).toBeTruthy();
+    expect(
+      await screen.findByRole("region", { name: "ការចងចាំ និងការរក្សាទុក" }),
+    ).toBeTruthy();
+    expect(screen.getByText("ចម្លើយ ក្នុងមួយនាក់ ក្នុងមួយថ្ងៃ")).toBeTruthy();
     cleanup();
     render(
       <UnitPhotosCard active api={fakeApi()} language="km" propertyId="p1" />,

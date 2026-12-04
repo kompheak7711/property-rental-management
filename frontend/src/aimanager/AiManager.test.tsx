@@ -116,7 +116,9 @@ function fakeApi(overrides: Partial<AiManagerApi> = {}): AiManagerApi {
 }
 
 describe("AI Manager settings card", () => {
-  it("TEST-FE-2381 shows the saved values and the month's cost", async () => {
+  it("TEST-FE-2381 shows the saved values in short sections and the month's cost", async () => {
+    // Changed on purpose (DL-370): four short sections, each value with its unit; no reason box
+    // and no Save until something changes.
     render(
       <AiManagerSettingsCard
         active
@@ -125,52 +127,76 @@ describe("AI Manager settings card", () => {
         propertyId="p1"
       />,
     );
-    expect(await screen.findByText("AI Manager settings")).toBeTruthy();
+    const reports = await screen.findByRole("region", {
+      name: "Reports and warnings",
+    });
+    for (const name of [
+      "Your Telegram",
+      "Quiet hours",
+      "Money limit",
+      "Manager's Telegram",
+      "Day review and needs attention",
+    ]) {
+      expect(screen.getByRole("region", { name })).toBeTruthy();
+    }
     expect(
-      screen.getByLabelText<HTMLInputElement>("Morning report time (every day)")
-        .value,
+      within(reports).getByLabelText<HTMLInputElement>(
+        "Morning report time (every day)",
+      ).value,
     ).toBe("07:30");
     expect(
-      screen.getByLabelText<HTMLInputElement>("Big payment warning from").value,
+      within(reports).getByLabelText<HTMLInputElement>(
+        "Big payment warning from",
+      ).value,
     ).toBe("500.00");
+    expect(within(reports).getByText("or more")).toBeTruthy();
     expect(screen.getByText("Used $6.20 this month (31%)")).toBeTruthy();
+    expect(screen.queryByLabelText(/Reason for the change/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("TEST-FE-2382 needs the account to turn on and a reason, then saves with the version", async () => {
-    const api = fakeApi();
+  it("TEST-FE-2382 needs the Owner's account while the AI Manager is on and a reason, then saves the section with the version", async () => {
+    // Changed on purpose (DL-370): on and off is the page's switch; the Your Telegram section
+    // saves the account and sends every other value as read.
+    const api = fakeApi({
+      read: vi.fn().mockResolvedValue({
+        ...CARD,
+        enabled: true,
+        owner_telegram_user_id: 111,
+      }),
+    });
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    await screen.findByText("AI Manager settings");
-    fireEvent.click(screen.getByLabelText("AI Manager on"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    // Every wrong field is marked at once, next to it.
-    const first = screen.getAllByRole("alert").map((n) => n.textContent);
-    expect(first).toEqual([
-      expect.stringContaining("Telegram account number"),
-      "Write a reason.",
-    ]);
-    expect(
-      screen
-        .getByLabelText("Owner's Telegram account number")
-        .getAttribute("aria-invalid"),
-    ).toBe("true");
-    fireEvent.change(screen.getByLabelText("Owner's Telegram account number"), {
-      target: { value: "123456789" },
+    const telegram = await screen.findByRole("region", {
+      name: "Your Telegram",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("alert").textContent).toBe("Write a reason.");
+    const account = within(telegram).getByLabelText(
+      "Owner's Telegram account number",
+    );
+    fireEvent.change(account, { target: { value: "" } });
+    expect(within(telegram).getByText("Was 111")).toBeTruthy();
+    fireEvent.click(within(telegram).getByRole("button", { name: "Save" }));
+    // Every wrong field is marked at once, next to it.
+    expect(
+      within(telegram)
+        .getAllByRole("alert")
+        .map((n) => n.textContent),
+    ).toEqual([
+      expect.stringContaining("Telegram account number"),
+      "Write the reason.",
+    ]);
+    expect(account.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(account, { target: { value: "123456789" } });
     fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
       target: { value: "25" },
     });
-    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
-      target: { value: "Turn it on" },
+    fireEvent.change(within(telegram).getByLabelText(/Reason for the change/), {
+      target: { value: "New phone" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(within(telegram).getByRole("button", { name: "Save" }));
     expect(
-      await screen.findByText(
-        "Saved. The AI Manager is on: send it a question in Telegram.",
-      ),
+      await within(telegram).findByText("Saved. It works at once."),
     ).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
       enabled: true,
@@ -179,8 +205,8 @@ describe("AI Manager settings card", () => {
       big_payment_usd_cents: 50000,
       quiet_from: "22:00",
       quiet_until: "06:00",
-      monthly_limit_usd_cents: 2500,
-      reason: "Turn it on",
+      monthly_limit_usd_cents: 2000,
+      reason: "New phone",
     });
   });
 
@@ -191,7 +217,9 @@ describe("AI Manager settings card", () => {
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    await screen.findByText("AI Manager settings");
+    fireEvent.change(await screen.findByLabelText("Big payment warning from"), {
+      target: { value: "600" },
+    });
     fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Change" },
     });
@@ -200,9 +228,13 @@ describe("AI Manager settings card", () => {
       "Someone saved these settings first",
     );
     expect(api.read).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Big payment warning from").value,
+    ).toBe("600");
   });
 
-  it("TEST-FE-2391 says what Off means and shows dollars beside the amounts", async () => {
+  it("TEST-FE-2391 says urgent problems still come in quiet hours and shows dollars beside the amounts", async () => {
+    // Changed on purpose (DL-370): what Off means is on the page's switch, not here.
     render(
       <AiManagerSettingsCard
         active
@@ -213,12 +245,11 @@ describe("AI Manager settings card", () => {
         propertyId="p1"
       />,
     );
-    await screen.findByText("AI Manager settings");
+    const quiet = await screen.findByRole("region", { name: "Quiet hours" });
     expect(
-      screen.getByText(
-        /Off: the bot answers "This bot is private." to everyone/,
-      ),
+      within(quiet).getByText("Urgent problems are still sent in these hours."),
     ).toBeTruthy();
+    expect(screen.queryByLabelText("AI Manager on")).toBeNull();
     const big = screen.getByLabelText("Big payment warning from");
     expect(big.closest(".ui-money")?.textContent).toContain("$");
     expect(
@@ -249,7 +280,9 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    expect(await screen.findByText("Manager's Telegram")).toBeTruthy();
+    const manager = await screen.findByRole("region", {
+      name: "Manager's Telegram",
+    });
     expect(screen.getByText("Now: no Manager uses the bot.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Manager's app account"), {
       target: { value: "m-1" },
@@ -258,10 +291,11 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
       screen.getByLabelText("Manager's Telegram account number"),
       { target: { value: "5151" } },
     );
-    fireEvent.change(screen.getByLabelText(/Reason for the Manager change/), {
+    expect(within(manager).getByText("2 changes not saved")).toBeTruthy();
+    fireEvent.change(within(manager).getByLabelText(/Reason for the change/), {
       target: { value: "Dara asks the bot" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save Manager" }));
+    fireEvent.click(within(manager).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText(
         "Saved. The bot says hello to the Manager within a minute.",
@@ -327,18 +361,24 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    await screen.findByText("Manager's Telegram");
+    const manager = await screen.findByRole("region", {
+      name: "Manager's Telegram",
+    });
     const account = screen.getByLabelText("Manager's Telegram account number");
-    const save = screen.getByRole("button", { name: "Save Manager" });
     fireEvent.change(account, { target: { value: "12ab" } });
+    const save = within(manager).getByRole("button", { name: "Save" });
     fireEvent.click(save);
-    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
+    expect(
+      within(manager)
+        .getAllByRole("alert")
+        .map((n) => n.textContent),
+    ).toEqual([
       "Type the number the bot showed: digits only.",
-      "Write a reason.",
+      "Write the reason.",
     ]);
     fireEvent.change(account, { target: { value: "4242" } });
     fireEvent.click(save);
-    expect(screen.getAllByRole("alert")[0]?.textContent).toBe(
+    expect(within(manager).getAllByRole("alert")[0]?.textContent).toBe(
       "This is the Owner's Telegram number. Type the Manager's own number.",
     );
     fireEvent.change(account, { target: { value: "5151" } });
@@ -348,7 +388,7 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
         .getByLabelText("Manager's app account")
         .getAttribute("aria-invalid"),
     ).toBe("true");
-    expect(screen.getAllByRole("alert")[0]?.textContent).toBe(
+    expect(within(manager).getAllByRole("alert")[0]?.textContent).toBe(
       "Pick the Manager's app account and type the Telegram number, or clear both.",
     );
     expect(api.saveManager).not.toHaveBeenCalled();
@@ -379,10 +419,10 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
       screen.getByLabelText("Manager's Telegram account number"),
       { target: { value: "" } },
     );
-    fireEvent.change(screen.getByLabelText(/Reason for the Manager change/), {
+    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Dara left" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save Manager" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText("Saved. No Manager uses the bot now."),
     ).toBeTruthy();
@@ -824,9 +864,9 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    expect(
-      await screen.findByText("Day review and needs attention"),
-    ).toBeTruthy();
+    const review = await screen.findByRole("region", {
+      name: "Day review and needs attention",
+    });
     const time = screen.getByLabelText<HTMLInputElement>(
       "Day review time (every day)",
     );
@@ -843,10 +883,11 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     fireEvent.change(screen.getByLabelText("Normal repair open (days)"), {
       target: { value: "5" },
     });
-    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+    expect(within(review).getByText("2 changes not saved")).toBeTruthy();
+    fireEvent.change(within(review).getByLabelText(/Reason for the change/), {
       target: { value: "Evening review later" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    fireEvent.click(within(review).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText("Saved. The next review uses the new values."),
     ).toBeTruthy();
@@ -876,7 +917,9 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     render(
       <AiManagerSettingsCard active api={api} language="en" propertyId="p1" />,
     );
-    await screen.findByText("Day review and needs attention");
+    const review = await screen.findByRole("region", {
+      name: "Day review and needs attention",
+    });
     fireEvent.change(
       screen.getByLabelText("Urgent repair with nobody on it (minutes)"),
       { target: { value: "10" } },
@@ -884,11 +927,15 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
       target: { value: "2.5" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
-    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
+    fireEvent.click(within(review).getByRole("button", { name: "Save" }));
+    expect(
+      within(review)
+        .getAllByRole("alert")
+        .map((n) => n.textContent),
+    ).toEqual([
       "Type a whole number from 15 to 1440.",
       "Type a whole number from 1 to 7.",
-      "Write a reason.",
+      "Write the reason.",
     ]);
     expect(
       screen
@@ -904,10 +951,10 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
     fireEvent.change(screen.getByLabelText("Late arrivals in one week"), {
       target: { value: "3" },
     });
-    fireEvent.change(screen.getByLabelText(/Reason for the review lines/), {
+    fireEvent.change(within(review).getByLabelText(/Reason for the change/), {
       target: { value: "More time" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save review lines" }));
+    fireEvent.click(within(review).getByRole("button", { name: "Save" }));
     expect(
       await screen.findByText(
         "Someone saved these settings first. The newest ones are shown; save again.",
@@ -919,6 +966,10 @@ describe("AI Manager upgrade: the day review and needs attention lines (DL-291)"
           .value,
       ).toBe("4");
     });
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Late arrivals in one week")
+        .value,
+    ).toBe("3");
   });
 
   it("TEST-FE-2551 keeps a number typed as soon as the review lines show (the flaky TEST-FE-2525)", async () => {
