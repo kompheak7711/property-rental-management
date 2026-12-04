@@ -643,6 +643,50 @@
       "text": "{\"data\":{\"today\":\"2027-09-24\",\"months\":[{\"id\":\"04430977-acbe-5184-adf8-b08ecea4a3ba\",\"starts_on\":\"2027-01-01\",\"ends_on\":\"2027-01-31\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-02-03T03:00:00Z\"},{\"id\":\"ac3ae3cd-e560-5917-9c4d-a83e0f5b7fd2\",\"starts_on\":\"2027-02-01\",\"ends_on\":\"2027-02-28\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-03-03T03:00:00Z\"},{\"id\":\"8dc51439-0642-5be2-9a11-3b8bcf4ac931\",\"starts_on\":\"2027-03-01\",\"ends_on\":\"2027-03-31\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-04-03T03:00:00Z\"},{\"id\":\"cfda6fd7-3bce-50ba-ac7f-6733669e2608\",\"starts_on\":\"2027-04-01\",\"ends_on\":\"2027-04-30\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-05-03T03:00:00Z\"},{\"id\":\"e19adcb8-c7a6-5130-b92a-8f49980d2eef\",\"starts_on\":\"2027-05-01\",\"ends_on\":\"2027-05-31\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-06-03T03:00:00Z\"},{\"id\":\"c4644332-2e64-59ce-9dc8-bbe1b5ae843c\",\"starts_on\":\"2027-06-01\",\"ends_on\":\"2027-06-30\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-07-03T03:00:00Z\"},{\"id\":\"23a8f0de-f65a-54fe-9b38-7f781c4a38d1\",\"starts_on\":\"2027-07-01\",\"ends_on\":\"2027-07-31\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-08-03T03:00:00Z\"},{\"id\":\"80d5048e-81a0-5489-9671-044062272f06\",\"starts_on\":\"2027-08-01\",\"ends_on\":\"2027-08-31\",\"status\":\"CLOSED\",\"fiscal_year\":2027,\"closed_by_name\":\"Owner\",\"closed_at\":\"2027-09-03T03:00:00Z\"},{\"id\":\"604a705e-2758-5fd1-a678-98ce50cd77ed\",\"starts_on\":\"2027-09-01\",\"ends_on\":\"2027-09-30\",\"status\":\"OPEN\",\"fiscal_year\":2027,\"closed_by_name\":null,\"closed_at\":null},{\"id\":\"54db55a1-9a8e-5a44-b312-0da2ed35c0b2\",\"starts_on\":\"2027-10-01\",\"ends_on\":\"2027-10-31\",\"status\":\"OPEN\",\"fiscal_year\":2027,\"closed_by_name\":null,\"closed_at\":null},{\"id\":\"ca778ce4-9970-5428-8f8b-6f03a52f18aa\",\"starts_on\":\"2027-11-01\",\"ends_on\":\"2027-11-30\",\"status\":\"OPEN\",\"fiscal_year\":2027,\"closed_by_name\":null,\"closed_at\":null},{\"id\":\"43bcd629-f9e4-533f-9922-455cf15de5fa\",\"starts_on\":\"2027-12-01\",\"ends_on\":\"2027-12-31\",\"status\":\"OPEN\",\"fiscal_year\":2027,\"closed_by_name\":null,\"closed_at\":null}],\"years\":[{\"id\":\"f0b5f27f-7863-518b-9107-b33321e9fefc\",\"fiscal_year\":2027,\"status\":\"OPEN\",\"entry_number\":null,\"profit_cents\":0,\"december_closed\":false}],\"month\":{\"id\":\"604a705e-2758-5fd1-a678-98ce50cd77ed\",\"starts_on\":\"2027-09-01\",\"ends_on\":\"2027-09-30\",\"status\":\"OPEN\",\"fiscal_year\":2027,\"closed_by_name\":null,\"closed_at\":null},\"checks\":[{\"code\":\"BOOKS_CHECK\",\"ok\":false,\"open_items\":1},{\"code\":\"NOTHING_WAITING\",\"ok\":false,\"open_items\":3},{\"code\":\"NO_LATE_ADVANCE\",\"ok\":false,\"open_items\":1},{\"code\":\"BANK_MATCHED\",\"ok\":false,\"open_items\":2},{\"code\":\"CASH_COUNTED\",\"ok\":true,\"open_items\":0},{\"code\":\"DEPRECIATION_DONE\",\"ok\":false,\"open_items\":1},{\"code\":\"RIEL_VALUED\",\"ok\":false,\"open_items\":2},{\"code\":\"PAYROLL_APPROVED\",\"ok\":true,\"open_items\":0}],\"depreciation_entry\":null,\"riel\":null,\"riel_accounts\":[{\"code\":\"1011\",\"name_en\":\"Cash on hand (KHR)\",\"name_km\":\"សាច់ប្រាក់ក្នុងដៃ (KHR)\",\"cash_kind\":\"CASH_KHR\",\"riel_held\":2450000,\"khr_per_usd\":4050,\"before_cents\":60494,\"after_cents\":60494,\"gain_cents\":0,\"entry_number\":null},{\"code\":\"1021\",\"name_en\":\"ABA Bank · KHR account\",\"name_km\":\"ធនាគារ ABA · រៀល\",\"cash_kind\":\"BANK_KHR\",\"riel_held\":8120000,\"khr_per_usd\":4050,\"before_cents\":200494,\"after_cents\":200494,\"gain_cents\":0,\"entry_number\":null}]},\"meta\":{\"request_id\":\"d0b948d3-15ec-5218-886c-df212f4f00a2\"}}"
      }
     }
+   },
+   {
+    "startedDateTime": "2027-09-24T02:10:00.000Z",
+    "request": {
+     "method": "GET",
+     "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/ledger/overview"
+    },
+    "response": {
+     "status": 200,
+     "headers": [
+      {
+       "name": "content-type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 923,
+      "mimeType": "application/json",
+      "compression": 0,
+      "text": "{\"data\":{\"today\":\"2027-09-24\",\"months\":[{\"month\":\"2027-04-01\",\"cash_in_cents\":2410000,\"cash_out_cents\":1790000},{\"month\":\"2027-05-01\",\"cash_in_cents\":2365000,\"cash_out_cents\":1942000},{\"month\":\"2027-06-01\",\"cash_in_cents\":2530000,\"cash_out_cents\":1805000},{\"month\":\"2027-07-01\",\"cash_in_cents\":2488000,\"cash_out_cents\":2261000},{\"month\":\"2027-08-01\",\"cash_in_cents\":2602000,\"cash_out_cents\":1833000},{\"month\":\"2027-09-01\",\"cash_in_cents\":2108000,\"cash_out_cents\":1350500}],\"new_suppliers\":[{\"id\":\"68799023-99c0-595e-853a-bdeade4ec4b0\",\"name\":\"Mekong Water Pumps\",\"added_on\":\"2027-09-10\",\"added_by_name\":\"Owner\",\"spent_cents\":0},{\"id\":\"5cd6dfee-2aa4-5460-a647-4185dcd01d36\",\"name\":\"Phnom Penh Water Supply\",\"added_on\":\"2027-09-15\",\"added_by_name\":\"Chan Dara\",\"spent_cents\":52000}],\"todo\":[{\"key\":\"new_suppliers\",\"count\":2,\"total_cents\":52000,\"link\":\"expenses\"}]},\"meta\":{\"request_id\":\"d0b948d3-15ec-5218-886c-df212f4f00a2\"}}"
+     }
+    }
+   },
+   {
+    "startedDateTime": "2027-09-24T02:10:00.000Z",
+    "request": {
+     "method": "GET",
+     "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/ledger/opening-sheet"
+    },
+    "response": {
+     "status": 200,
+     "headers": [
+      {
+       "name": "content-type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 365,
+      "mimeType": "application/json",
+      "compression": 0,
+      "text": "{\"data\":{\"today\":\"2027-09-24\",\"first_year\":2027,\"opening\":{\"id\":\"87337745-92eb-5c8b-84e1-1b15988246f6\",\"start_date\":\"2027-01-01\",\"status\":\"POSTED\",\"entry_number\":\"JE270001\",\"posted_by_name\":\"Owner\",\"posted_at\":\"2027-01-02T03:00:00Z\"},\"accounts\":[],\"typed\":[],\"worked_out\":[],\"posted\":[],\"needs_check\":3},\"meta\":{\"request_id\":\"d0b948d3-15ec-5218-886c-df212f4f00a2\"}}"
+     }
+    }
    }
   ]
  }
