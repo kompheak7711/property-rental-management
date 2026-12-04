@@ -308,6 +308,46 @@ export const SCREENS: readonly Screen[] = [
     fixture: "aioffice",
     ready: "Day review, Sunday 29 Nov",
   },
+  // AI staff design (DL-366, owner 04/12/2026): the four AI history pages, the AI settings and
+  // the AI office in Khmer, from made-up answers of the same day (e2e/make_ai_fixture.mjs writes
+  // e2e/fixtures/aistaff.har.json from the AI office answers).
+  {
+    name: "ai-manager-history",
+    hash: "#/aihistory",
+    fixture: "aistaff",
+    ready: "Who has not paid?",
+  },
+  {
+    name: "tenant-helper-history",
+    hash: "#/helperhistory",
+    fixture: "aistaff",
+    ready: "How much do I owe?",
+  },
+  {
+    name: "front-desk-history",
+    hash: "#/deskhistory",
+    fixture: "aistaff",
+    ready: "Ana Lopez",
+  },
+  {
+    name: "accountant-history",
+    hash: "#/accountanthistory",
+    fixture: "aistaff",
+    ready: "Sok Heng Hardware",
+  },
+  {
+    name: "settings-ai-staff",
+    hash: "#/settings/tenanthelper",
+    fixture: "aistaff",
+    ready: "AI answers per tenant per day",
+  },
+  {
+    name: "ai-office-khmer",
+    hash: "#/aioffice",
+    fixture: "aistaff",
+    ready: "U112៖",
+    storage: { "chetana.language": "km" },
+  },
 ];
 
 /**

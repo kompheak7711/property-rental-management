@@ -28,7 +28,6 @@ const TEXT = {
   st_TENANT_HELPER: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
   st_FRONT_DESK_AI: ["Front desk AI", "AI ផ្នែកទទួលភ្ញៀវ"],
   st_ACCOUNTANT_AI: ["Accountant AI", "AI គណនេយ្យករ"],
-  st_off: ["Off", "បិទ"],
   st_nothing: ["Nothing this day", "គ្មានអ្វីនៅថ្ងៃនេះ"],
   st_cost: ["{0} of {1} this month", "{0} ក្នុងចំណោម {1} ខែនេះ"],
   st_used: ["{0}% of this month's limit used", "បានប្រើ {0}% នៃកម្រិតខែនេះ"],

@@ -80723,6 +80723,50 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "Bank and cash shows the bank's sum as a list of values, the tick box inside its pressable label, and Open Expenses as a button."
+    },
+    {
+      "test_id": "TEST-FE-2674",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiFace.test.tsx",
+      "status": "implemented",
+      "notes": "An AI is Off when turned off, else Limit reached from 100% of this month's limit, Near limit from 80% and Working below; the status chip is a dot and one word in English or Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2675",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiFace.test.tsx",
+      "status": "implemented",
+      "notes": "Each AI has its own face colour (lighter in dark mode), and the face is hidden from screen readers."
+    },
+    {
+      "test_id": "TEST-FE-2676",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiFace.test.tsx",
+      "status": "implemented",
+      "notes": "The AI office cards show each AI's face and status word instead of one robot icon and an Off chip."
+    },
+    {
+      "test_id": "TEST-FE-2677",
+      "upstream_ids": [
+        "DL-366",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiFace.test.tsx",
+      "status": "implemented",
+      "notes": "The screen check opens the four AI history pages, the AI settings and the AI office in Khmer from made-up answers that hold every address those pages read."
     }
   ]
 }

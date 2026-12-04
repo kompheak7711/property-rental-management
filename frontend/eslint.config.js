@@ -9,6 +9,7 @@ export default tseslint.config(
       "coverage",
       "eslint.config.js",
       "e2e/record.mjs",
+      "e2e/make_ai_fixture.mjs",
       "e2e/results",
     ],
   },
