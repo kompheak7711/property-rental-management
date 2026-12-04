@@ -25,9 +25,11 @@ from property_rental.customer import (
     CustomerService,
     PostgresCustomerRepository,
 )
-from property_rental.customer_api import (
+from property_rental.customer_resource import (
     CustomerIdempotencyKeyReused,
     CustomerResourceUnavailable,
+)
+from property_rental.customer_resource_store import (
     PostgresCustomerResourceFlow,
     PostgresCustomerSearchRateGuard,
 )

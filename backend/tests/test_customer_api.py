@@ -20,23 +20,27 @@ from property_rental.customer import (
     id_document_match_key,
 )
 from property_rental.customer_api import (
+    CustomerCreate,
+    CustomerPatch,
+    SlidingWindowCustomerSearchRateGuard,
+    _canonical_create_payload,
+    _canonical_update_payload,
+)
+from property_rental.customer_resource import (
     CustomerCommandIdentityConflict,
     CustomerCommandStatus,
-    CustomerCreate,
     CustomerHistoryEvent,
     CustomerHistoryPage,
     CustomerIdempotencyKeyReused,
     CustomerLifecycleConflict,
     CustomerPage,
-    CustomerPatch,
     CustomerRecord,
     CustomerResourceInvalid,
     CustomerResourceNotFound,
     CustomerResourceUnavailable,
+)
+from property_rental.customer_resource_store import (
     PostgresCustomerResourceFlow,
-    SlidingWindowCustomerSearchRateGuard,
-    _canonical_create_payload,
-    _canonical_update_payload,
     _decode_history_cursor,
     _encode_history_cursor,
     _record,

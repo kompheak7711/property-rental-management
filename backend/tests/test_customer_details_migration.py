@@ -17,7 +17,9 @@ from alembic.script import ScriptDirectory
 from psycopg import Error
 
 from property_rental.customer import CustomerService, PostgresCustomerRepository
-from property_rental.customer_api import PostgresCustomerResourceFlow
+from property_rental.customer_resource_store import (
+    PostgresCustomerResourceFlow,
+)
 from test_customer_id_document_number_migration import committed_actor, runtime_url, unique_number
 from test_customer_migration import migrated_database_url
 
