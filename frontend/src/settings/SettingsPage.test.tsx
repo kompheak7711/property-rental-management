@@ -556,7 +556,7 @@ describe("Settings", () => {
     });
     expect(screen.queryByRole("link", { name: "Booking sites" })).toBeNull();
   });
-  it("TEST-FE-2501 the four AI tabs show as one AI staff tab that opens the first AI the person may set up (owner 28/11/2026)", () => {
+  it("TEST-FE-2501 the four AI tabs show as one AI staff tab with one line and a link to the Settings tab of each AI page the person may set up; an old AI tab address opens that page (owner 28/11/2026, DL-367)", () => {
     window.location.hash = "#/settings/business";
     show(() => new Promise<HealthStatus>(() => undefined), {
       capabilities: new Set([
@@ -578,65 +578,35 @@ describe("Settings", () => {
     ]);
     expect(
       within(tabs).getByRole("link", { name: "AI staff" }).getAttribute("href"),
-    ).toContain("tenanthelper");
-    expect(screen.queryByRole("link", { name: "Tenant helper" })).toBeNull();
-  });
-  it("TEST-FE-2546 the AI Manager tab shows the Reports group card under the AI Manager card (DL-293)", async () => {
-    window.location.hash = "#/settings/aimanager";
-    const groupApi = {
-      read: vi.fn(() =>
-        Promise.resolve({
-          state: "NOT_LINKED" as const,
-          enabled: false,
-          title: null,
-          language: "en" as const,
-          linked_at: null,
-          linked_by_owner: false,
-          broken_reason: null,
-          broken_at: null,
-          ai_manager_on: true,
-          manager_set: false,
-          manager_name: null,
-          check: null,
-          joined: [],
-          last_post: null,
-          topics: [],
-          version: 0,
-        }),
-      ),
-      save: vi.fn(),
-      forget: vi.fn(),
-    };
-    const aiApi = {
-      read: vi.fn(() => new Promise<never>(() => undefined)),
-      save: vi.fn(),
-      saveManager: vi.fn(),
-      saveReview: vi.fn(),
-      history: vi.fn(),
-    };
-    render(
-      <SettingsPage
-        active
-        aiApi={aiApi}
-        businessApi={businessApi}
-        capabilities={new Set(["ai_manager.manage"])}
-        earlier={{}}
-        groupApi={groupApi}
-        healthApi={{ status: vi.fn(() => new Promise<never>(() => undefined)) }}
-        language="en"
-        myUserId="owner-1"
-        propertyId="property-1"
-        ratesApi={ratesApi}
-        reauthenticate={vi.fn()}
-        rolesApi={rolesApiOf()}
-        unitApi={setupApi}
-        usersApi={usersApi}
-      />,
-    );
+    ).toBe("#/settings/aistaff");
+    cleanup();
+
+    window.location.hash = "#/settings/aistaff";
+    show(() => new Promise<HealthStatus>(() => undefined), {
+      capabilities: new Set(["tenant_helper.manage", "front_desk_ai.manage"]),
+      propertyId: "",
+    });
+    const card = screen.getByRole("region", { name: "AI staff" });
     expect(
-      await screen.findByRole("heading", { name: "Reports group" }),
+      within(card).getByText(
+        "The settings of each AI are now on its own page, in its Settings tab:",
+      ),
     ).toBeTruthy();
-    expect(groupApi.read).toHaveBeenCalledWith("property-1");
-    expect(aiApi.read).toHaveBeenCalledWith("property-1");
+    expect(
+      within(card)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Tenant helper", "#/helperhistory?tab=settings"],
+      ["Front desk AI", "#/deskhistory?tab=settings"],
+    ]);
+    expect(screen.queryByText(/No Property is open/)).toBeNull();
+    cleanup();
+
+    window.location.hash = "#/settings/accountantai";
+    show(() => new Promise<HealthStatus>(() => undefined), {
+      capabilities: new Set(["accountant_ai.manage"]),
+    });
+    expect(window.location.hash).toBe("#/accountanthistory?tab=settings");
   });
 });
