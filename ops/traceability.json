@@ -80683,6 +80683,26 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "On Bank and cash, Transfer is the head's one filled button; Top up and Capital are outline; the head says what the page is for."
+    },
+    {
+      "test_id": "test_products_bought_post_to_5010_and_stock_is_still_refused",
+      "upstream_ids": [
+        "DL-371"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_spending_migration.py",
+      "status": "implemented",
+      "notes": "Finance fix 7: an expense on 5010 Products bought posts 5010 and 2010; 1300 Stock of products still takes no expense."
+    },
+    {
+      "test_id": "TEST-FE-2690",
+      "upstream_ids": [
+        "DL-371"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/ProductsPage.test.tsx",
+      "status": "implemented",
+      "notes": "New purchase says the stock Purchase adds to stock only and the money is recorded in Spending on 5010 Products bought."
     }
   ]
 }
