@@ -34,7 +34,7 @@ import {
   type CashApi,
   cashApi as defaultCashApi,
 } from "./cashClient";
-import { accountName, money, OPENING, useRead, Waiting } from "./LedgerPage";
+import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
   type LedgerApi,
   ledgerApi as defaultLedgerApi,
@@ -783,7 +783,7 @@ export function setupItems(
           : lt(language, "gs_opening_d", dayText(start)),
       done: opening.opening?.status === "POSTED",
       page: "chart",
-      href: hashForPage("chart", OPENING),
+      href: hashForPage("lopening"),
     },
     {
       key: "bank",

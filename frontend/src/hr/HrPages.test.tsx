@@ -18,6 +18,7 @@ import {
   vi,
 } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
 import { AttendancePage } from "./AttendancePage";
 import { failureText } from "./common";
 import { EmployeesPage } from "./EmployeesPage";
@@ -938,11 +939,22 @@ describe("HRIS phase 6 screens", () => {
     );
     const box = dialog();
     fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    // HR design fix 4 (DL-359): each empty box is marked with its own message.
     expect(
-      await within(box).findByText(
-        /^Fill in: Name in English, Name in Khmer, .*Photo of the ID card or passport\.$/,
-      ),
+      await within(box).findByText("Enter the name in English."),
     ).toBeVisible();
+    for (const [label, message] of [
+      [/^Name in English/, "Enter the name in English."],
+      [/^Name in Khmer/, "Enter the name in Khmer."],
+      [/^ID card or passport number/, "Enter the ID card or passport number."],
+      [/^Place of birth/, "Enter the place of birth."],
+      [/^Home address/, "Enter the home address."],
+      [/^Photo of the ID/, "Add a photo of the ID card or passport."],
+    ] as const) {
+      const input = within(box).getByLabelText(label);
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(input).toHaveAccessibleDescription(message);
+    }
     expect(api.addEmployee).not.toHaveBeenCalled();
   });
 
@@ -971,12 +983,16 @@ describe("HRIS phase 6 screens", () => {
     expect(within(box).getByText(/Office hours: 7:00 to 11:00/)).toBeVisible();
     expect(within(box).queryByLabelText(/Regular shift/)).toBeNull();
     fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
-    // Browser test 25/11/2026: the message names the boxes still empty.
-    expect(
-      await within(box).findByText(
-        "Fill in: ID card or passport number, Date of birth, Place of birth, Home address, Photo of the ID card or passport.",
-      ),
-    ).toBeVisible();
+    // Browser test 25/11/2026, HR design fix 4 (DL-359): each box still empty says so.
+    for (const message of [
+      "Enter the ID card or passport number.",
+      "Choose the date of birth.",
+      "Enter the place of birth.",
+      "Enter the home address.",
+      "Add a photo of the ID card or passport.",
+    ])
+      expect(await within(box).findByText(message)).toBeVisible();
+    expect(within(box).queryByText("Enter the name in English.")).toBeNull();
     expect(api.addEmployee).not.toHaveBeenCalled();
     // The Property caretaker picks a shift and has no usual day off.
     fireEvent.change(within(box).getByLabelText(/^Job/), {
@@ -1233,7 +1249,7 @@ describe("HRIS phase 6 screens", () => {
     fireEvent.change(within(ask).getByRole("textbox"), {
       target: { value: "First card" },
     });
-    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Create card" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Print card E-001",
     });
@@ -1285,7 +1301,7 @@ describe("HRIS phase 6 screens", () => {
     fireEvent.change(within(ask).getByRole("textbox"), {
       target: { value: "First card" },
     });
-    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Create card" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Print card E-001",
     });
@@ -1332,7 +1348,7 @@ describe("HRIS phase 6 screens", () => {
     fireEvent.change(within(ask).getByRole("textbox"), {
       target: { value: "First card" },
     });
-    fireEvent.click(within(ask).getByRole("button", { name: "Replace card" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Create card" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Print card E-001",
     });
@@ -1398,5 +1414,228 @@ describe("HRIS phase 6 screens", () => {
     expect(stripeColour("CARETAKER")).toBe("#4D6153");
     expect(stripeColour("FRONT_DESK")).toBe("#4D6153");
     expect(stripeColour(undefined)).toBe("#4D6153");
+  });
+});
+
+describe("HR design (DL-359, owner 04/12/2026)", () => {
+  it("TEST-FE-2640 each HR page shows its short line and no second title (fix 1)", async () => {
+    const api = fakeApi();
+    const pages = [
+      [
+        "Employees",
+        "Staff details, job titles, Telegram link and employment history.",
+        <EmployeesPage
+          active
+          api={api}
+          capabilities={null}
+          key="e"
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      ],
+      [
+        "Salary loans",
+        "Money lent to staff, repaid from salary.",
+        <LoansPage
+          active
+          api={api}
+          key="l"
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      ],
+      [
+        "Payroll",
+        "Each month's salaries, checked, approved and paid on pay day.",
+        <PayrollPage
+          active
+          api={api}
+          key="p"
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      ],
+      [
+        "Attendance",
+        "Shifts worked, lateness, absences, leave and pre-approved overtime.",
+        <AttendancePage
+          active
+          api={api}
+          key="a"
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      ],
+    ] as const;
+    for (const [title, line, page] of pages) {
+      render(page);
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      // The shell draws the title; a heading of the same name is for screen readers only.
+      for (const heading of screen.queryAllByRole("heading", { name: title }))
+        expect(heading).toHaveClass("ui-sr");
+      cleanup();
+    }
+  });
+
+  it("TEST-FE-2641 the weekly plan's days-off warning wraps inside its cell (fix 2)", async () => {
+    const api = fakeApi();
+    window.history.replaceState(null, "", "#/attendance?show=week");
+    render(
+      <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const warning = await screen.findByText("Too few days off (minimum 1)");
+    expect(warning).toHaveClass("ui-chip");
+    expect(warning.closest("td")).toHaveClass("wrap", "hr-offs");
+  });
+
+  it("TEST-FE-2642 Create card and Replace card open windows with the same name; only Replace card asks why (fix 3)", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Create card" }));
+    const make = await screen.findByRole("dialog", {
+      name: "Create card · Chan Dara",
+    });
+    expect(
+      within(make).getByText(
+        "Print the new card at once and give it to the employee: its code is shown only once.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(make).getByRole("button", { name: "Create card" }));
+    await waitFor(() => {
+      expect(api.newCard).toHaveBeenCalledWith(PROPERTY, "emp-1", "");
+    });
+    cleanup();
+    const again = fakeApi({
+      card: vi.fn(() =>
+        Promise.resolve({
+          works: true,
+          left_on: null,
+          can_replace: true,
+          cards: [{ number: 1, since: "2026-11-10", reason: "", by: "Owner" }],
+        }),
+      ),
+    });
+    render(
+      <EmployeesPage
+        active
+        api={again}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Replace card" }),
+    );
+    const replace = await screen.findByRole("dialog", {
+      name: "Replace card · Chan Dara",
+    });
+    fireEvent.click(
+      within(replace).getByRole("button", { name: "Replace card" }),
+    );
+    expect(within(replace).getByText("Enter a reason.")).toBeInTheDocument();
+    expect(again.newCard).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2643 a refused Add employee marks each empty box red and lists them at the top of the form (fix 4, DL-317)", async () => {
+    const api = fakeApi();
+    render(
+      <>
+        <EmployeesPage
+          active
+          api={api}
+          capabilities={null}
+          language="en"
+          propertyId={PROPERTY}
+        />
+        <ErrorSummaries language="en" />
+      </>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add employee" }),
+    );
+    const box = dialog();
+    fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    const summary = await within(box).findByText("Check these 7 boxes");
+    expect(
+      within(box).getByRole("button", {
+        name: "Name in English: Enter the name in English.",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(box).getByRole("button", {
+        name: "Photo of the ID card or passport: Add a photo of the ID card or passport.",
+      }),
+    ).toBeInTheDocument();
+    // The summary is the first thing in the form, above the first box.
+    const first = within(box).getByLabelText(/^Name in English/);
+    expect(
+      summary.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The start date is filled in (today), so it is not marked.
+    expect(within(box).getByLabelText(/^Start date/)).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  it("TEST-FE-2644 the Telegram card has a red Remove Telegram link button, and Set end date is red (fix 5, DL-306)", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi();
+    render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const remove = await screen.findByRole("button", {
+      name: "Remove Telegram link",
+    });
+    expect(remove).toHaveClass("ui-btn", "danger");
+    expect(remove).not.toHaveClass("link");
+    expect(remove.closest("ul")).toHaveClass("ui-ulist", "hr-links");
+    expect(screen.getByRole("button", { name: "Set end date" })).toHaveClass(
+      "ui-btn",
+      "danger",
+    );
+  });
+
+  it("TEST-FE-2645 a payroll month's total sits under Net pay, and long loan words wrap so the loan buttons stay in view", async () => {
+    window.history.replaceState(null, "", "#/payroll/run-1");
+    const api = fakeApi();
+    render(
+      <PayrollPage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const total = await screen.findByRole("rowheader", { name: "Net pay" });
+    const table = total.closest("table");
+    if (table === null) throw new Error("no table");
+    const heads = [...table.querySelectorAll("thead th")];
+    const column = heads.findIndex((th) => th.textContent === "Net pay");
+    const cells = [...(total.closest("tr")?.children ?? [])];
+    let at = 0;
+    for (const cell of cells) {
+      if (cell.textContent === "$290.32") break;
+      at += (cell as HTMLTableCellElement).colSpan;
+    }
+    expect(at).toBe(column);
+    cleanup();
+    render(<LoansPage active api={api} language="en" propertyId={PROPERTY} />);
+    const state = await screen.findByText("Pending approval");
+    expect(state.closest("td")).toHaveClass("wrap");
+    expect(
+      screen.getByText("Requested via Telegram").closest("td"),
+    ).toHaveClass("wrap");
   });
 });

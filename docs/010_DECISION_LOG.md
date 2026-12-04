@@ -4664,6 +4664,24 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-291 (AI office), DL-365 (AI history tables), DL-309 (one filled button), UI-007.
 - **Decision date:** 2026-12-04.
 
+## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": Idea OK, PRD and users OK with "the 7 layout fixes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"; the two extra fixes the screen check found are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
+- **Before.** The four HR pages (Employees, Salary loans, Payroll, Attendance) became menu items without tabs on 28 Nov 2026, but they still sent their own second title into the shell's head, so each title showed twice. In the weekly plan a "Too few days off" warning ran out of its cell. Create card opened a window called "Replace the card of …?" that asked why the card was replaced. A refused Add employee said "Fill in: …" once at the bottom of a long form. The Telegram card squeezed the link into half the card with a plain text "Remove Telegram link". On a laptop the Salary loans table pushed Approve, Refuse and Pay out off the right edge, the Employees table pushed Salary off it, and a payroll month's net pay total sat under the wrong column. No HR page was in the screen check.
+- **Rule (PRD fixes 1 to 5; fixes 6 and 7 come with pull request 5).**
+  1. Each HR page shows its title once, with its short line under it and its button at the right, like the other pages.
+  2. In the weekly plan a days-off warning wraps inside its cell.
+  3. Each button opens a window with the same name: Create card opens "Create card · name" (no reason needed; the server writes "New card printed"), Replace card opens "Replace card · name" (a reason is still needed). Change salary already opened "Change salary · name".
+  4. A refused Add employee marks each empty or wrong box red with its own message (for example "Enter the home address."), and the shared error summary of DL-317 lists them at the top of the form.
+  5. The Telegram card shows one link a line with room for its name and date, and "Remove Telegram link" is a red button (DL-306). Set end date on the employee page is red too, as in the approved picture (UI-007: a button that ends a record is red).
+  - Found by the screen check: in Salary loans the name, repayment and status cells wrap, so Approve, Refuse and Pay out stay in view; in Employees the shift cell wraps, so Salary stays in view; a payroll month's net pay total sits under the Net pay column.
+- **Built.** `hr/EmployeesPage.tsx`, `hr/LoansPage.tsx`, `hr/PayrollPage.tsx`, `hr/AttendancePage.tsx` send only their short line and button to the shell (`PageHead sub` and `actions`); `shell/AppShell.tsx` takes the four HR pages out of `TABBED_HEAD`; `hr/hr.css` (weekly plan warning, Telegram list); new English and Khmer texts in `hr/text.ts` (the eight Add employee messages, "Create card · …", "Replace card · …" and the Create card note); the old "Fill in: …" text is gone.
+- **Screen check.** `e2e/make_hr_fixture.ts` writes `e2e/fixtures/hr.har.json`: made-up staff of a busy property on Friday 4 December 2026, 09:15, typed with the app's own HR client types (so `tsconfig.e2e.json` now includes `src/hr/hrClient.ts`); the sign-in answers come from the administration data. Ten HR screens join the check and pass at all 8 sizes: Employees, one employee's page, Salary loans, Payroll, one payroll month, and Attendance's daily sheet, weekly plan, month, overtime and QR places.
+- **Tests:** TEST-FE-2640 (each HR page: the short line, no second title), TEST-FE-2641 (the weekly plan warning wraps), TEST-FE-2642 (Create card and Replace card windows have the button's name; only Replace card asks why), TEST-FE-2643 (Add employee: each empty box red with its message, the summary at the top), TEST-FE-2644 (red Remove Telegram link and Set end date), TEST-FE-2645 (the payroll total under Net pay; the loan cells wrap). TEST-FE-1400, TEST-FE-2494 and TEST-FE-2476 to TEST-FE-2478 now read the new messages and the Create card button.
+- **Khmer:** eleven new lines (the eight Add employee messages, "Create card · …", "Replace card · …" and the Create card note); they need the native check.
+- **Links:** DL-306 (red buttons), DL-309 (one filled button), DL-313 (text sizes), DL-317 (error summary), DL-341 (the same page head on the Ledger pages).
+- **Decision date:** 2026-12-04.
+
 ## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.
@@ -4681,4 +4699,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2621 to TEST-FE-2627. TEST-FE-801 and TEST-FE-2233 have the new first Ledger item.
 - **Khmer:** every new Overview and Getting started line and the menu name need the native check.
 - **Links:** DL-344 (the Overview read, API-GL-017), DL-341 to DL-343 (pull requests 1 to 3), finance review fix 4.
+- **Decision date:** 2026-12-04.
+
+## DL-346 — Ledger design, pull request 6: the Ledger menu by job
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 idea LD-2 "menu by job" OK 14:10, mock-up OK 14:40, tech plan OK 14:51; the details below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change.
+- **Rule (mock-up LD-2).** The Ledger menu follows the jobs of the day, as in Xero, QuickBooks and Zoho Books, in 5 items:
+  - **Overview** (DL-345).
+  - **Money in and out:** Bank and cash, Expense requests, Expenses, Supplier bills.
+  - **Financial reports:** Financial statements, Budget. The mock-up called this item "Reports"; it keeps the name "Financial reports" so it is not mixed up with Administration › Reports (owner, 28 Nov 2026).
+  - **Month end:** Month-end close, Needs check, Books check, Books reconciliation. Needs check moves here from Books, because its records are fixed before a month is closed.
+  - **Accounting:** Journal entries, Chart of accounts, Fixed assets, Opening balances.
+- **Opening balances** is its own tab under Accounting (`#/lopening`, `ledger.read`; only `ledger.opening_balances`, the Owner, types and posts, as before). The Chart of accounts loses its "Opening balances" button. The old address `#/chart/opening` still opens the tab, and the Overview's Getting started line links to the tab.
+- **Staff:** a person who may open only Expense requests sees one Ledger item, "Money in and out", which opens Expense requests and has no tabs. Every page keeps the right it needs.
+- **Screen check:** Opening balances joins the check (the fixture has the posted lines of 1 January 2027) and passes at all 8 sizes; the posted entry number is a link the size of a button.
+- **Tests:** TEST-FE-801, TEST-FE-2233, TEST-FE-2610 and TEST-FE-1219 have the new menu, tab row name and address.
+- **Khmer:** the menu names "ប្រាក់ចូល និងប្រាក់ចេញ" (Money in and out), "ចុងខែ" (Month end) and "គណនេយ្យ" (Accounting) need the native check.
+- **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
 - **Decision date:** 2026-12-04.

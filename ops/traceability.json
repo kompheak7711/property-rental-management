@@ -63609,12 +63609,13 @@
       "test_id": "TEST-FE-1219",
       "upstream_ids": [
         "DL-117",
-        "API-GL-014"
+        "API-GL-014",
+        "DL-346"
       ],
       "test_level": "unit",
       "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
       "status": "implemented",
-      "notes": "General Ledger phase 6 step 6 (Opening balances, mock-up lopen): Opens from the Chart of accounts button and its address."
+      "notes": "General Ledger phase 6 step 6 (Opening balances, mock-up lopen): Ledger design 6 (DL-346): Opening balances opens on its own tab (#/lopening); the Chart has no Opening balances button, and the old address #/chart/opening goes on to the tab; without ledger.opening_balances the lines are shown but cannot be typed."
     },
     {
       "test_id": "test_the_opening_sheet_follows_the_books_from_start_to_posted",
@@ -71768,12 +71769,13 @@
     {
       "test_id": "TEST-FE-2233",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-346"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/shell/ledgerGroups.test.tsx",
       "status": "implemented",
-      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs. Ledger design 5 (DL-345): the Overview is the first Ledger menu item."
+      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs. Ledger design 5 (DL-345): the Overview is the first Ledger menu item. Ledger design 6 (DL-346): the menu follows the jobs of the day (Overview, Money in and out, Financial reports, Month end, Accounting), Opening balances is its own tab under Accounting, and a person who may open only Expense requests sees Money in and out alone, opening Expense requests."
     },
     {
       "test_id": "TEST-FE-2234",
@@ -80897,6 +80899,69 @@
       "test_path": "frontend/src/aistaff/AiFace.test.tsx",
       "status": "implemented",
       "notes": "The screen check opens the four AI history pages, the AI settings and the AI office in Khmer from made-up answers that hold every address those pages read."
+    },
+    {
+      "test_id": "TEST-FE-2640",
+      "upstream_ids": [
+        "DL-359"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Each HR page (Employees, Salary loans, Payroll, Attendance) shows its short line and no second title; a heading with the page's name is for screen readers only."
+    },
+    {
+      "test_id": "TEST-FE-2641",
+      "upstream_ids": [
+        "DL-359"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "In the weekly plan the 'Too few days off' warning is in a cell that wraps."
+    },
+    {
+      "test_id": "TEST-FE-2642",
+      "upstream_ids": [
+        "DL-359"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Create card opens 'Create card \u00b7 name' with no reason needed; Replace card opens 'Replace card \u00b7 name' and needs a reason."
+    },
+    {
+      "test_id": "TEST-FE-2643",
+      "upstream_ids": [
+        "DL-359",
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A refused Add employee marks each empty box with aria-invalid and its own message, and the shared error summary lists the 7 boxes at the top of the form."
+    },
+    {
+      "test_id": "TEST-FE-2644",
+      "upstream_ids": [
+        "DL-359",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Remove Telegram link and Set end date are red buttons; the Telegram card lists one link a line."
+    },
+    {
+      "test_id": "TEST-FE-2645",
+      "upstream_ids": [
+        "DL-359"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A payroll month's net pay total sits under the Net pay column; the Salary loans name and status cells wrap."
     },
     {
       "test_id": "TEST-FE-2621",

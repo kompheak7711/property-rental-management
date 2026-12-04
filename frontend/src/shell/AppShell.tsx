@@ -72,17 +72,14 @@ type TextKey = keyof typeof TEXT;
 // Property fix 2 (owner 14/11/2026): Products, Stock movements and Storage locations too.
 // Administration review fix 1 (owner 13/11/2026): the Staff and Telegram tabs too. Ledger
 // design (DL-341, mock-up OK 04/12/2026): the Ledger pages are not here any more; each shows
-// its title, one sub-line and its buttons, with the tab row under them.
+// its title, one sub-line and its buttons, with the tab row under them. HR design (DL-359):
+// the Human resources pages left too; they are menu items without tabs since 28/11/2026.
 const TABBED_HEAD: ReadonlySet<string> = new Set([
   "invoices",
   "quotations",
   "products",
   "stock",
   "locations",
-  "employees",
-  "loans",
-  "payroll",
-  "attendance",
   "tglinks",
   "tgsent",
   "tgcontact",
