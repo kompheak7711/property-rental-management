@@ -543,10 +543,10 @@ describe("Front desk AI history", () => {
 });
 
 describe("Front desk AI client and rights", () => {
-  it("TEST-FE-2446 the history is for the Owner and the Manager right; the Settings tab for the Owner right", () => {
+  it("TEST-FE-2446 the history is for the Owner and the Manager right; the Settings tab for the Owner right, which also opens the Front desk AI page (DL-367)", () => {
     expect(pageAllowed("deskhistory", new Set(["audit.view"]))).toBe(false);
     expect(pageAllowed("deskhistory", new Set(["front_desk_ai.manage"]))).toBe(
-      false,
+      true,
     );
     expect(pageAllowed("deskhistory", new Set(["front_desk_ai.history"]))).toBe(
       true,

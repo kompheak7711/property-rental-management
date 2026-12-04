@@ -68,16 +68,13 @@ const TEXT = {
   ah_settings_removed: ["Settings access removed", "បានដកសិទ្ធិការកំណត់"],
   se_tab_sites: ["Booking sites", "គេហទំព័រកក់"],
   se_tab_health: ["System health", "សុខភាពប្រព័ន្ធ"],
-  // new (AI Manager step 3, DL-263)
-  se_tab_ai: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
-  // new (Tenant helper step 6, DL-274)
-  se_tab_helper: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
-  // new (Front desk AI step 6, DL-280)
-  se_tab_desk: ["Front desk AI", "ផ្នែកទទួលភ្ញៀវ AI"],
-  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
-  se_tab_accountant: ["Accountant AI", "AI គណនេយ្យករ"],
   // new (owner 28/11/2026): the four AI tabs are one "AI staff" tab; Khmer needs the native check.
   se_tab_aistaff: ["AI staff", "បុគ្គលិក AI"],
+  // new (DL-367): the AI settings moved to each AI's page; Khmer needs the native check.
+  ai_moved: [
+    "The settings of each AI are now on its own page, in its Settings tab:",
+    "ការកំណត់របស់ AI នីមួយៗ ឥឡូវនៅលើទំព័ររបស់វាផ្ទាល់ ក្នុងផ្ទាំងការកំណត់៖",
+  ],
   // new: tabs not rebuilt yet keep the earlier forms.
   earlier: ["Earlier forms (English)", "ទម្រង់មុន (អង់គ្លេស)"],
   // V1-061 Fix 4 (owner bug list 29/10/2026): the tabs waited forever with no Property open.
