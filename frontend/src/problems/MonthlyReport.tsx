@@ -17,7 +17,7 @@ import { Icon, type ShellIcon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
 import { monthText } from "../utilities/text";
-import { typeIcon } from "./ProblemReportsPage";
+import { typeIcon } from "./parts";
 import {
   type CostRow,
   type ProblemMonth,

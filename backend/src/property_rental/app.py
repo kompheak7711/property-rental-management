@@ -128,13 +128,8 @@ from property_rental.credit_refund_api import (
 )
 from property_rental.customer import CustomerVersionConflict
 from property_rental.customer_api import (
-    CustomerIdempotencyKeyReused,
     CustomerIdNumberConflict,
-    CustomerLifecycleConflict,
-    CustomerResourceFlow,
     CustomerReuseConflict,
-    PostgresCustomerResourceFlow,
-    UnavailableCustomerResourceFlow,
     create_customer_router,
     customer_id_number_conflict_response,
     customer_idempotency_key_reused_response,
@@ -142,6 +137,15 @@ from property_rental.customer_api import (
 )
 from property_rental.customer_ledger_api import CustomerLedgerFlow, create_customer_ledger_router
 from property_rental.customer_ledger_read import CustomerLedgerReadService
+from property_rental.customer_resource import (
+    CustomerIdempotencyKeyReused,
+    CustomerLifecycleConflict,
+    CustomerResourceFlow,
+    UnavailableCustomerResourceFlow,
+)
+from property_rental.customer_resource_store import (
+    PostgresCustomerResourceFlow,
+)
 from property_rental.deposit import (
     DepositIdempotencyKeyReused,
     DepositReceiptReversalDraftRequired,
@@ -211,11 +215,21 @@ from property_rental.invoice_api import (
     invoice_idempotency_key_reused_response,
     invoice_line_fully_paid_response,
 )
+from property_rental.invoice_document_api import (
+    InvoiceDocumentFlow,
+    PagePdf,
+    PostgresInvoiceDocumentFlow,
+    UnavailableInvoiceDocumentFlow,
+    create_invoice_document_router,
+)
+from property_rental.invoice_pdf import page_pdf
 from property_rental.invoice_qr_api import (
     InvoiceQrFlow,
     PostgresInvoiceQrFlow,
+    PostgresTenantBotQrFlow,
     UnavailableInvoiceQrFlow,
     create_invoice_qr_router,
+    create_tenant_bot_qr_router,
 )
 from property_rental.joint_inspections_api import (
     JointInspectionFlow,
@@ -236,9 +250,6 @@ from property_rental.late_payment_api import (
     late_payment_idempotency_key_reused_response,
 )
 from property_rental.lease_api import (
-    LeaseResourceFlow,
-    PostgresLeaseResourceFlow,
-    UnavailableLeaseResourceFlow,
     create_lease_router,
 )
 from property_rental.lease_enforcement import PostgresLeaseEnforcementService
@@ -259,6 +270,13 @@ from property_rental.lease_parking_api import (
     PostgresLeaseParkingFlow,
     UnavailableLeaseParkingFlow,
     create_lease_parking_router,
+)
+from property_rental.lease_resource import (
+    LeaseResourceFlow,
+    UnavailableLeaseResourceFlow,
+)
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
 )
 from property_rental.lease_signing_api import (
     LeaseSigningFlow,
@@ -464,10 +482,6 @@ from property_rental.tenant_helper_api import (
     create_tenant_helper_router,
 )
 from property_rental.unit_api import (
-    PostgresUnitResourceFlow,
-    UnavailableUnitResourceFlow,
-    UnitResourceFlow,
-    UnitVersionConflict,
     create_unit_router,
 )
 from property_rental.unit_inventory_api import (
@@ -475,6 +489,14 @@ from property_rental.unit_inventory_api import (
     UnavailableUnitInventoryFlow,
     UnitInventoryFlow,
     create_unit_inventory_router,
+)
+from property_rental.unit_resource import (
+    UnavailableUnitResourceFlow,
+    UnitResourceFlow,
+    UnitVersionConflict,
+)
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
 )
 from property_rental.utility_api import (
     MeterSerialNumberInUse,
@@ -708,145 +730,9 @@ def validation_status_code(exc: RequestValidationError) -> int:
     return status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def create_app(
-    settings: Settings | None = None,
-    readiness_check: Callable[[str], None] = check_database_readiness,
-    lifecycle_resources: Iterable[AbstractAsyncContextManager[object]] = (),
-    application_logger: Logger | None = None,
-    actor_resolver: ActorResolver | None = None,
-    authentication_flow: AuthenticationFlow | None = None,
-    access_administration_flow: AccessAdministrationFlow | None = None,
-    audit_query_flow: AuditEventQueryFlow | None = None,
-    property_resource_flow: PropertyResourceFlow | None = None,
-    invoice_qr_flow: InvoiceQrFlow | None = None,
-    unit_resource_flow: UnitResourceFlow | None = None,
-    unit_inventory_flow: UnitInventoryFlow | None = None,
-    building_flow: BuildingFlow | None = None,
-    ai_manager_flow: AiManagerFlow | None = None,
-    ai_office_flow: AiOfficeFlow | None = None,
-    reports_group_flow: ReportsGroupFlow | None = None,
-    tenant_helper_flow: TenantHelperFlow | None = None,
-    front_desk_flow: FrontDeskFlow | None = None,
-    bill_flow: BillFlow | None = None,
-    books_check_flow: BooksCheckFlow | None = None,
-    month_note_flow: MonthNoteFlow | None = None,
-    accountant_ai_flow: AccountantAiFlow | None = None,
-    parking_flow: ParkingFlow | None = None,
-    vehicle_flow: VehicleFlow | None = None,
-    lease_parking_flow: LeaseParkingFlow | None = None,
-    customer_resource_flow: CustomerResourceFlow | None = None,
-    configuration_flow: ConfigurationFlow | None = None,
-    business_rule_flow: BusinessRuleFlow | None = None,
-    business_settings_flow: BusinessSettingsFlow | None = None,
-    product_flow: ProductFlow | None = None,
-    quotation_flow: QuotationFlow | None = None,
-    problem_report_flow: ProblemReportFlow | None = None,
-    joint_inspection_flow: JointInspectionFlow | None = None,
-    staff_meter_reading_flow: StaffMeterReadingFlow | None = None,
-    hr_flow: HrFlow | None = None,
-    telegram_page_flow: TelegramPageFlow | None = None,
-    short_stay_flow: ShortStayFlow | None = None,
-    ledger_posting_flow: LedgerPostingFlow | None = None,
-    ledger_money_flow: LedgerMoneyFlow | None = None,
-    ledger_close_flow: LedgerCloseFlow | None = None,
-    ledger_report_flow: LedgerReportFlow | None = None,
-    ledger_books_flow: LedgerBooksFlow | None = None,
-    ledger_spending_flow: LedgerSpendingFlow | None = None,
-    ledger_cash_flow: LedgerCashFlow | None = None,
-    ledger_month_end_flow: LedgerMonthEndFlow | None = None,
-    ledger_assets_flow: LedgerAssetsFlow | None = None,
-    ledger_budget_flow: LedgerBudgetFlow | None = None,
-    ledger_opening_flow: LedgerOpeningFlow | None = None,
-    exchange_rate_provider: ExchangeRateProvider | None = None,
-    reservation_resource_flow: ReservationResourceFlow | None = None,
-    lease_resource_flow: LeaseResourceFlow | None = None,
-    lease_signing_flow: LeaseSigningFlow | None = None,
-    deposit_resource_flow: DepositResourceFlow | None = None,
-    utility_resource_flow: UtilityResourceFlow | None = None,
-    billing_run_flow: BillingRunFlow | None = None,
-    invoice_flow: InvoiceFlow | None = None,
-    move_out_billing_flow: MoveOutBillingFlow | None = None,
-    late_payment_flow: LatePaymentFlow | None = None,
-    lease_notice_flow: LeaseNoticeFlow | None = None,
-    move_out_flow: MoveOutFlow | None = None,
-    move_out_inspection_flow: MoveOutInspectionFlow | None = None,
-    utility_lease_flow: UtilityLeaseFlow | None = None,
-    enforcement_flow: EnforcementFlow | None = None,
-    enforcement_context_flow: EnforcementContextFlow | None = None,
-    payment_flow: PaymentFlow | None = None,
-    financial_reference_flow: FinancialReferenceFlow | None = None,
-    payment_reversal_context_flow: PaymentReversalContextFlow | None = None,
-    financial_action_context_flow: FinancialActionContextFlow | None = None,
-    allocation_receipt_flow: AllocationReceiptFlow | None = None,
-    credit_refund_flow: CreditRefundFlow | None = None,
-    financial_draft_flow: FinancialDraftFlow | None = None,
-    draft_record_flow: DraftRecordFlow | None = None,
-    final_settlement_flow: FinalSettlementFlow | None = None,
-    settlement_correction_flow: CorrectionFlow | None = None,
-    customer_ledger_flow: CustomerLedgerFlow | None = None,
-    report_store: ReportStore | None = None,
-    export_store: ExportStore | None = None,
-    service_settings_flow: ServiceSettingsFlow | None = None,
-) -> FastAPI:
-    """Build an application instance from validated settings."""
-    resolved_settings = settings or Settings()
-    totp_protection_key = _totp_protection_key(resolved_settings)
-    password_blocklist = _password_blocklist(resolved_settings)
-    if exchange_rate_provider is None:
-        # DL-181: ABA's riel rate from ABA PayWay when its key files are set up.
-        exchange_rate_provider = provider_from_files(
-            host=resolved_settings.aba_payway_host,
-            merchant_id_file=resolved_settings.aba_payway_merchant_id_file,
-            api_key_file=resolved_settings.aba_payway_api_key_file,
-        )
-    sign_in_try_key = (
-        derive_sign_in_try_key(totp_protection_key) if totp_protection_key is not None else None
-    )
-    if actor_resolver is None:
-        # Login sub-slice L3a-2: the session cookie gives the actor when a database is set;
-        # otherwise everyone is denied. Tests keep injecting their own resolver.
-        actor_resolver = (
-            PostgresSessionActorResolver(resolved_settings.database_url.get_secret_value())
-            if resolved_settings.database_url is not None
-            else deny_unauthenticated_actor
-        )
-    # Login sub-slice L5: the route guard and the route itself read the same actor, once.
-    actor_resolver = remembered_actor(actor_resolver)
-    logger = application_logger or create_application_logger(
-        service=resolved_settings.service_name,
-        environment=resolved_settings.environment,
-        level=resolved_settings.log_level,
-    )
-
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        async with AsyncExitStack() as stack:
-            for resource in lifecycle_resources:
-                await stack.enter_async_context(resource)
-            logger.info("application started", extra={"event": "application.started"})
-            if totp_protection_key is None and resolved_settings.database_url is not None:
-                # Owner item 4 of 2026-10-23: a database without the key file is never used
-                # quietly; the warning shows no key, path or file content.
-                logger.warning(
-                    "APP_TOTP_KEY_FILE is not set: sign-in codes cannot be checked and the "
-                    "wrong-try digests are not keyed; allowed only in development and test",
-                    extra={"event": "security.protected_key_file_missing"},
-                )
-            try:
-                yield
-            finally:
-                logger.info("application stopping", extra={"event": "application.stopping"})
-
-    # Login sub-slice L5 (Q-2026-10-24-186): no generated documentation pages, so every route
-    # that answers without a session is in the inventory test's list.
-    app = FastAPI(
-        title=resolved_settings.service_name,
-        version=resolved_settings.build_version,
-        lifespan=lifespan,
-        docs_url=None,
-        redoc_url=None,
-        openapi_url=None,
-    )
+def _add_error_handlers(app: FastAPI) -> None:
+    """Add the API's error handlers: each exception the API answers with its own status and
+    body (plan item R3, DL-310: moved out of ``create_app`` word for word, in the same order)."""
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_error(
@@ -1247,6 +1133,12 @@ def create_app(
             current_version=exc.current_version,
         )
 
+
+def _add_request_middleware(app: FastAPI, logger: Logger) -> None:
+    """Add the request middleware: the request id, a 500 answer and its log line for an
+    unhandled exception, the no-store caching rule on per-person answers, and the completion
+    log line (plan item R3, DL-310: moved out of ``create_app`` word for word)."""
+
     @app.middleware("http")
     async def add_request_id(
         request: Request,
@@ -1309,6 +1201,153 @@ def create_app(
             },
         )
         return response
+
+
+def create_app(
+    settings: Settings | None = None,
+    readiness_check: Callable[[str], None] = check_database_readiness,
+    lifecycle_resources: Iterable[AbstractAsyncContextManager[object]] = (),
+    application_logger: Logger | None = None,
+    actor_resolver: ActorResolver | None = None,
+    authentication_flow: AuthenticationFlow | None = None,
+    access_administration_flow: AccessAdministrationFlow | None = None,
+    audit_query_flow: AuditEventQueryFlow | None = None,
+    property_resource_flow: PropertyResourceFlow | None = None,
+    invoice_qr_flow: InvoiceQrFlow | None = None,
+    tenant_bot_qr_flow: InvoiceQrFlow | None = None,
+    invoice_document_flow: InvoiceDocumentFlow | None = None,
+    invoice_document_pdf: PagePdf | None = None,
+    unit_resource_flow: UnitResourceFlow | None = None,
+    unit_inventory_flow: UnitInventoryFlow | None = None,
+    building_flow: BuildingFlow | None = None,
+    ai_manager_flow: AiManagerFlow | None = None,
+    ai_office_flow: AiOfficeFlow | None = None,
+    reports_group_flow: ReportsGroupFlow | None = None,
+    tenant_helper_flow: TenantHelperFlow | None = None,
+    front_desk_flow: FrontDeskFlow | None = None,
+    bill_flow: BillFlow | None = None,
+    books_check_flow: BooksCheckFlow | None = None,
+    month_note_flow: MonthNoteFlow | None = None,
+    accountant_ai_flow: AccountantAiFlow | None = None,
+    parking_flow: ParkingFlow | None = None,
+    vehicle_flow: VehicleFlow | None = None,
+    lease_parking_flow: LeaseParkingFlow | None = None,
+    customer_resource_flow: CustomerResourceFlow | None = None,
+    configuration_flow: ConfigurationFlow | None = None,
+    business_rule_flow: BusinessRuleFlow | None = None,
+    business_settings_flow: BusinessSettingsFlow | None = None,
+    product_flow: ProductFlow | None = None,
+    quotation_flow: QuotationFlow | None = None,
+    problem_report_flow: ProblemReportFlow | None = None,
+    joint_inspection_flow: JointInspectionFlow | None = None,
+    staff_meter_reading_flow: StaffMeterReadingFlow | None = None,
+    hr_flow: HrFlow | None = None,
+    telegram_page_flow: TelegramPageFlow | None = None,
+    short_stay_flow: ShortStayFlow | None = None,
+    ledger_posting_flow: LedgerPostingFlow | None = None,
+    ledger_money_flow: LedgerMoneyFlow | None = None,
+    ledger_close_flow: LedgerCloseFlow | None = None,
+    ledger_report_flow: LedgerReportFlow | None = None,
+    ledger_books_flow: LedgerBooksFlow | None = None,
+    ledger_spending_flow: LedgerSpendingFlow | None = None,
+    ledger_cash_flow: LedgerCashFlow | None = None,
+    ledger_month_end_flow: LedgerMonthEndFlow | None = None,
+    ledger_assets_flow: LedgerAssetsFlow | None = None,
+    ledger_budget_flow: LedgerBudgetFlow | None = None,
+    ledger_opening_flow: LedgerOpeningFlow | None = None,
+    exchange_rate_provider: ExchangeRateProvider | None = None,
+    reservation_resource_flow: ReservationResourceFlow | None = None,
+    lease_resource_flow: LeaseResourceFlow | None = None,
+    lease_signing_flow: LeaseSigningFlow | None = None,
+    deposit_resource_flow: DepositResourceFlow | None = None,
+    utility_resource_flow: UtilityResourceFlow | None = None,
+    billing_run_flow: BillingRunFlow | None = None,
+    invoice_flow: InvoiceFlow | None = None,
+    move_out_billing_flow: MoveOutBillingFlow | None = None,
+    late_payment_flow: LatePaymentFlow | None = None,
+    lease_notice_flow: LeaseNoticeFlow | None = None,
+    move_out_flow: MoveOutFlow | None = None,
+    move_out_inspection_flow: MoveOutInspectionFlow | None = None,
+    utility_lease_flow: UtilityLeaseFlow | None = None,
+    enforcement_flow: EnforcementFlow | None = None,
+    enforcement_context_flow: EnforcementContextFlow | None = None,
+    payment_flow: PaymentFlow | None = None,
+    financial_reference_flow: FinancialReferenceFlow | None = None,
+    payment_reversal_context_flow: PaymentReversalContextFlow | None = None,
+    financial_action_context_flow: FinancialActionContextFlow | None = None,
+    allocation_receipt_flow: AllocationReceiptFlow | None = None,
+    credit_refund_flow: CreditRefundFlow | None = None,
+    financial_draft_flow: FinancialDraftFlow | None = None,
+    draft_record_flow: DraftRecordFlow | None = None,
+    final_settlement_flow: FinalSettlementFlow | None = None,
+    settlement_correction_flow: CorrectionFlow | None = None,
+    customer_ledger_flow: CustomerLedgerFlow | None = None,
+    report_store: ReportStore | None = None,
+    export_store: ExportStore | None = None,
+    service_settings_flow: ServiceSettingsFlow | None = None,
+) -> FastAPI:
+    """Build an application instance from validated settings."""
+    resolved_settings = settings or Settings()
+    totp_protection_key = _totp_protection_key(resolved_settings)
+    password_blocklist = _password_blocklist(resolved_settings)
+    if exchange_rate_provider is None:
+        # DL-181: ABA's riel rate from ABA PayWay when its key files are set up.
+        exchange_rate_provider = provider_from_files(
+            host=resolved_settings.aba_payway_host,
+            merchant_id_file=resolved_settings.aba_payway_merchant_id_file,
+            api_key_file=resolved_settings.aba_payway_api_key_file,
+        )
+    sign_in_try_key = (
+        derive_sign_in_try_key(totp_protection_key) if totp_protection_key is not None else None
+    )
+    if actor_resolver is None:
+        # Login sub-slice L3a-2: the session cookie gives the actor when a database is set;
+        # otherwise everyone is denied. Tests keep injecting their own resolver.
+        actor_resolver = (
+            PostgresSessionActorResolver(resolved_settings.database_url.get_secret_value())
+            if resolved_settings.database_url is not None
+            else deny_unauthenticated_actor
+        )
+    # Login sub-slice L5: the route guard and the route itself read the same actor, once.
+    actor_resolver = remembered_actor(actor_resolver)
+    logger = application_logger or create_application_logger(
+        service=resolved_settings.service_name,
+        environment=resolved_settings.environment,
+        level=resolved_settings.log_level,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with AsyncExitStack() as stack:
+            for resource in lifecycle_resources:
+                await stack.enter_async_context(resource)
+            logger.info("application started", extra={"event": "application.started"})
+            if totp_protection_key is None and resolved_settings.database_url is not None:
+                # Owner item 4 of 2026-10-23: a database without the key file is never used
+                # quietly; the warning shows no key, path or file content.
+                logger.warning(
+                    "APP_TOTP_KEY_FILE is not set: sign-in codes cannot be checked and the "
+                    "wrong-try digests are not keyed; allowed only in development and test",
+                    extra={"event": "security.protected_key_file_missing"},
+                )
+            try:
+                yield
+            finally:
+                logger.info("application stopping", extra={"event": "application.stopping"})
+
+    # Login sub-slice L5 (Q-2026-10-24-186): no generated documentation pages, so every route
+    # that answers without a session is in the inventory test's list.
+    app = FastAPI(
+        title=resolved_settings.service_name,
+        version=resolved_settings.build_version,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+
+    _add_error_handlers(app)
+    _add_request_middleware(app, logger)
 
     signed_in = Depends(signed_in_browser_request(actor_resolver, resolved_settings))
 
@@ -1383,16 +1422,38 @@ def create_app(
             resolved_settings,
         )
     )
+    resolved_invoice_qr_flow = invoice_qr_flow or (
+        PostgresInvoiceQrFlow(resolved_settings.database_url.get_secret_value())
+        if resolved_settings.database_url is not None
+        else UnavailableInvoiceQrFlow()
+    )
     include_signed_in(
-        create_invoice_qr_router(
+        create_invoice_qr_router(actor_resolver, resolved_invoice_qr_flow, resolved_settings)
+    )
+    include_signed_in(
+        create_tenant_bot_qr_router(
             actor_resolver,
-            invoice_qr_flow
+            tenant_bot_qr_flow
             or (
-                PostgresInvoiceQrFlow(resolved_settings.database_url.get_secret_value())
+                PostgresTenantBotQrFlow(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableInvoiceQrFlow()
             ),
+            resolved_invoice_qr_flow,
             resolved_settings,
+        )
+    )
+    # U9 (DL-302): the Invoice page for the Invoices screen, the same page the Tenant bot sends.
+    include_signed_in(
+        create_invoice_document_router(
+            actor_resolver,
+            invoice_document_flow
+            or (
+                PostgresInvoiceDocumentFlow(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableInvoiceDocumentFlow()
+            ),
+            invoice_document_pdf or page_pdf,
         )
     )
     include_signed_in(

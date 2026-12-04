@@ -23,7 +23,7 @@ import {
   booksCheckApi as defaultBooksCheckApi,
 } from "./booksCheckClient";
 import { money, useRead, Waiting } from "./LedgerPage";
-import { Done, FieldError, Failure, useBusy } from "./SpendingPage";
+import { Done, FieldError, Failure, useBusy } from "./parts";
 import { hasLedgerText, type LedgerTextKey, lt, monthLabel } from "./text";
 
 export interface BooksCheckPageProps {

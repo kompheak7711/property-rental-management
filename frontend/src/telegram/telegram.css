@@ -5,7 +5,7 @@
   margin: 0;
   padding: 14px 16px 6px;
   border-top: 1px solid var(--border);
-  font-size: 0.95rem;
+  font-size: var(--fs-m);
   font-weight: 600;
 }
 
@@ -14,7 +14,7 @@
 }
 
 .tg-part-h .ui-muted {
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
   font-weight: 400;
 }
 
@@ -22,7 +22,7 @@
   margin: 0;
   padding: 0 16px 14px;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 
 .ui-tfoot > p {
@@ -35,7 +35,7 @@
 
 /* Fix 4: on a phone the 5 Telegram tabs are equal buttons, two in a row (the last one takes the
    whole row), like Users and access, so no tab hides past the right edge. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .shell-tabs:has(> a[href="#/tghealth"]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -58,7 +58,7 @@
     min-height: 44px;
     padding: 6px 10px;
     border: 1px solid var(--btn-edge);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--btn-bg);
     text-align: center;
     white-space: normal;
@@ -74,7 +74,7 @@
 /* Fix 6: on Telegram health a value in words ("Not yet") is normal size, and who sees the page
    is a small line at its foot. */
 .ui-kpi-value.tg-kpi-small {
-  font-size: 1.15rem;
+  font-size: var(--fs-l);
   line-height: 1.6;
 }
 
@@ -83,13 +83,13 @@
   gap: 6px;
   align-items: center;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 /* Fix 7: the small line under the FAQ starter button. */
 .shell-view .ui-empty p.tg-small {
   margin-top: 8px;
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 /* Fix 8: what a notice is for and how to write it read as one block. */
@@ -107,7 +107,7 @@
   justify-self: start;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .ui-seg.tg-sent-switch {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

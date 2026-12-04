@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from property_rental.invoice import IssueInvoiceCommand
-from test_gl_auto_posting_migration import lines, open_2026, post
+from test_gl_auto_posting_migration import lines, open_books, post
 from test_invoice_items_migration import KEYS_LOCK_CLEANING, _create, _items
 from test_invoice_migration import invoice_api_actor
 from test_one_time_charges_migration import invoices
@@ -41,7 +41,7 @@ def test_the_ledger_counts_a_missed_rent_amount_as_rent_income(
         )
         issued.append(UUID(str(draft["id"])))
     with psycopg.connect(url) as connection:
-        open_2026(connection, prop, human)
+        open_books(connection, prop, human)
         post(connection, prop, human)
         assert lines(connection, f"invoice:{issued[0]}:issue") == [
             ("1100", MISSED, 0),

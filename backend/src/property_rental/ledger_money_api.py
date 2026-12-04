@@ -84,12 +84,12 @@ def _iso_date(raw: object) -> object:
     return date.fromisoformat(raw) if isinstance(raw, str) else raw
 
 
-def _uuid(raw: object) -> object:
+def _uuid_from_text(raw: object) -> object:
     return UUID(raw) if isinstance(raw, str) else raw
 
 
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
-Id = Annotated[UUID, BeforeValidator(_uuid)]
+Id = Annotated[UUID, BeforeValidator(_uuid_from_text)]
 Cents = Annotated[int, Field(ge=1, le=10**13)]
 Code = Annotated[str, Field(pattern=r"^[0-9]{4}$")]
 Words = Annotated[str, Field(min_length=1, max_length=500)]

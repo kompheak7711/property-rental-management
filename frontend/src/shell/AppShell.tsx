@@ -44,6 +44,7 @@ import {
   type PageId,
   type SubItem,
 } from "./navigation";
+import { usePageTitle } from "./pageTitle";
 
 const TEXT = {
   menu: ["Menu", "ម៉ឺនុយ"],
@@ -112,6 +113,12 @@ const GROUPS_KEY = "chetana-navgrp";
 const SUBS_KEY = "chetana-navopen";
 /** Wide screens show the menu beside the page; the collapsed rail exists only there. */
 const WIDE = "(min-width: 1081px)";
+
+/** The id of a menu group's list. A group key can hold spaces ("human resources"), and an id
+ *  with a space breaks aria-controls, so spaces become dashes (accessibility check 04/12/2026). */
+function groupDomId(key: string): string {
+  return `shell-grp-${key.trim().replace(/\s+/g, "-")}`;
+}
 
 function readFlag(key: string): boolean {
   try {
@@ -500,6 +507,8 @@ export function AppShell({
   // bar is named after the menu item.
   const title = pageName(page, language);
   const tabsName = openItem === null ? title : menuItemName(openItem, language);
+  // U1 (DL-305): the browser tab names the open page and the app.
+  usePageTitle(title);
   const subTab = subTabFromHash(hash);
   const menu = MENU.map((group) => ({
     group,
@@ -602,7 +611,7 @@ export function AppShell({
               >
                 {group.label !== null && (
                   <button
-                    aria-controls={`shell-grp-${key}`}
+                    aria-controls={groupDomId(key)}
                     aria-expanded={groupOpen}
                     className="shell-grph"
                     onClick={() => {
@@ -618,7 +627,7 @@ export function AppShell({
                 <div
                   className={groupOpen ? "shell-col" : "shell-col shut"}
                   hidden={!groupOpen}
-                  id={`shell-grp-${key}`}
+                  id={groupDomId(key)}
                 >
                   <ul>
                     {items.map(({ item, first, subs }) => {

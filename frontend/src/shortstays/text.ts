@@ -893,8 +893,8 @@ const TEXT = {
   lg_closed: ["Closed", "បិទ"],
   lg_unpaid: ["Not paid", "មិនទាន់បង់"],
   lg_label: ["What the colours mean", "អត្ថន័យពណ៌"],
-  bar_unpaid: ["{0}, not paid", "{0} មិនទាន់បង់"],
-  bar_out: ["{0}, checked out", "{0} បានចេញ"],
+  // U10 (DL-316): under a booking bar, when a booking site also holds its nights.
+  bar_clash: ["Also on {0}", "ក៏មាននៅ {0}"],
   grp_free: ["{0} free", "ទំនេរ {0}"],
   grp_full: ["Full", "ពេញ"],
   rm_VACANT: ["Ready", "រួចរាល់"],

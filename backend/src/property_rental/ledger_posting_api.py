@@ -269,7 +269,7 @@ class MethodAccountChange(BaseModel):
 
     @field_validator("method_id", mode="before")
     @classmethod
-    def _uuid(cls, raw: object) -> object:
+    def _uuid_from_text(cls, raw: object) -> object:
         return UUID(raw) if isinstance(raw, str) else raw
 
     @field_validator("effective_from", mode="before")

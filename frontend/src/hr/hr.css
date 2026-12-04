@@ -54,7 +54,7 @@ input[type="file"].hr-file::file-selector-button {
   margin-right: 12px;
   padding: 0 16px;
   border: 1px solid var(--btn-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--btn-bg);
   box-shadow: var(--btn-shadow);
   color: var(--btn-text);

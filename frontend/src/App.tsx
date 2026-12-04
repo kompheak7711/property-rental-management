@@ -27,7 +27,7 @@ import {
   authenticationApi,
   signIn,
 } from "./authClient";
-import { SignInEntry, SignInScreens } from "./SignInScreens";
+import { SignInEntry, SignInScreens } from "./signin/SignInScreens";
 import {
   AccessAdministrationApi,
   accessAdministrationApi,
@@ -44,7 +44,9 @@ import {
 } from "./propertyClient";
 import {
   type InvoiceQrApi,
+  type TenantBotQrApi,
   invoiceQrApi as defaultInvoiceQrApi,
+  tenantBotQrApi as defaultTenantBotQrApi,
 } from "./invoiceQrClient";
 import {
   type BusinessSettingsApi,
@@ -56,16 +58,23 @@ import {
   buildingApi as defaultBuildingApi,
 } from "./buildingClient";
 import { BuildingChoiceProvider } from "./shell/buildingChoice";
+import {
+  clearCustomerReconciliation,
+  CUSTOMER_RECONCILIATION_STORAGE_KEY,
+  readStoredCustomerReconciliation,
+  reserveCustomerReconciliation,
+  sameCustomerReconciliation,
+} from "./customers/reconciliationStore";
 import { type SearchSources, TopSearch } from "./shell/TopSearch";
 import {
   CustomerManagement,
   CustomerReconciliationRequirement,
-} from "./CustomerManagement";
+} from "./customers/CustomerManagement";
 import {
   CustomerApi,
   customerApi as defaultCustomerApi,
 } from "./customerClient";
-import { ConfigurationManagement } from "./ConfigurationManagement";
+import { ConfigurationManagement } from "./settings/ConfigurationManagement";
 import {
   EffectiveConfigurationApi,
   effectiveConfigurationApi,
@@ -88,10 +97,10 @@ import {
 } from "./moveout/moveoutClient";
 import { mt } from "./moveout/text";
 import { LeaseApi, leaseApi as leaseClient } from "./leaseClient";
-import { DepositManagement } from "./DepositManagement";
+import { DepositManagement } from "./leases/DepositManagement";
 import { DepositApi, depositApi as depositClient } from "./depositClient";
-import { UtilityManagement } from "./UtilityManagement";
-import { UtilityLeaseWorkflows } from "./UtilityLeaseWorkflows";
+import { UtilityManagement } from "./utilities/UtilityManagement";
+import { UtilityLeaseWorkflows } from "./utilities/UtilityLeaseWorkflows";
 import {
   type UtilityLeaseApi,
   utilityLeaseApi as utilityLeaseClient,
@@ -99,7 +108,7 @@ import {
 import { UtilityApi, utilityApi as utilityClient } from "./utilityClient";
 import { UtilitiesPage } from "./utilities/UtilitiesPage";
 import { utt } from "./utilities/text";
-import { InvoiceManagement } from "./InvoiceManagement";
+import { InvoiceManagement } from "./invoices/InvoiceManagement";
 import { InvoicesPage } from "./invoices/InvoicesPage";
 import { PaymentsPage } from "./payments/PaymentsPage";
 import { type HomeApi, HomeScreen } from "./home/HomeScreen";
@@ -138,14 +147,14 @@ import {
   InvoiceApi,
   invoiceApi as invoiceClient,
 } from "./invoiceClient";
-import { LeaseEnforcementManagement } from "./LeaseEnforcementManagement";
-import type { EnforcementServices } from "./leaseEnforcementUi";
-import { FinancialManagement } from "./FinancialManagement";
-import type { FinancialUiServices } from "./financialUi";
+import { LeaseEnforcementManagement } from "./leases/LeaseEnforcementManagement";
+import type { EnforcementServices } from "./leases/leaseEnforcementUi";
+import { FinancialManagement } from "./financial/FinancialManagement";
+import type { FinancialUiServices } from "./financial/financialUi";
 import {
   CustomerAccountLedger,
   type LedgerSelection,
-} from "./CustomerAccountLedger";
+} from "./customers/CustomerAccountLedger";
 import {
   type CustomerLedgerApi,
   customerLedgerClient,
@@ -153,6 +162,7 @@ import {
 import { type Language, storeLanguage, storedLanguage } from "./signInText";
 import { AppShell } from "./shell/AppShell";
 import { act } from "./account/text";
+import { ErrorSummaries } from "./shell/errorSummary";
 import { useFocusAfterRefusedForm } from "./shell/focusRefused";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
@@ -246,6 +256,8 @@ export interface AppProps {
   propertyApi?: PropertyConfigurationApi;
   /** DL-270: the business's own ABA QR code on every Invoice; the real server when not given. */
   invoiceQrApi?: InvoiceQrApi;
+  /** DL-299: the Tenant bot's own QR; the real server when not given. */
+  tenantBotQrApi?: TenantBotQrApi;
   unitApi?: UnitApi;
   /** DL-253: the parking spaces; the real server when not given. */
   parkingApi?: ParkingApi;
@@ -300,423 +312,6 @@ function accountMoment(value: string): string {
   return Number.isNaN(new Date(value).getTime()) ? "—" : momentText(value);
 }
 
-const CUSTOMER_RECONCILIATION_STORAGE_KEY =
-  "property-rental.customer-reconciliation.v2";
-const CUSTOMER_RECONCILIATION_DATABASE =
-  "property-rental.customer-reconciliation.v1";
-const CUSTOMER_RECONCILIATION_KEY_STORE = "non-extractable-keys";
-const CUSTOMER_RECONCILIATION_KEY_ID = "customer-command-gate-v1";
-const CUSTOMER_RECONCILIATION_SEALED_PREFIX = `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.sealed.`;
-
-interface SealedCustomerReconciliation {
-  ciphertext: string;
-  iv: string;
-  version: 1;
-}
-
-let customerReconciliationDatabase: Promise<IDBDatabase> | null = null;
-
-function openCustomerReconciliationDatabase(): Promise<IDBDatabase> {
-  if (customerReconciliationDatabase !== null) {
-    return customerReconciliationDatabase;
-  }
-  customerReconciliationDatabase = new Promise((resolve, reject) => {
-    const request = window.indexedDB.open(CUSTOMER_RECONCILIATION_DATABASE, 1);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (
-        !database.objectStoreNames.contains(CUSTOMER_RECONCILIATION_KEY_STORE)
-      ) {
-        database.createObjectStore(CUSTOMER_RECONCILIATION_KEY_STORE);
-      }
-    };
-    request.onerror = () => {
-      customerReconciliationDatabase = null;
-      reject(
-        request.error ??
-          new Error("Customer coordination database unavailable"),
-      );
-    };
-    request.onsuccess = () => {
-      request.result.onversionchange = () => {
-        request.result.close();
-        customerReconciliationDatabase = null;
-      };
-      resolve(request.result);
-    };
-  });
-  return customerReconciliationDatabase;
-}
-
-function databaseRequest<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onerror = () => {
-      reject(request.error ?? new Error("Browser storage failed"));
-    };
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-  });
-}
-
-function databaseTransactionCommitted(
-  transaction: IDBTransaction,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    transaction.onabort = () => {
-      reject(
-        transaction.error ?? new Error("Browser storage transaction aborted"),
-      );
-    };
-    transaction.onerror = () => {
-      reject(
-        transaction.error ?? new Error("Browser storage transaction failed"),
-      );
-    };
-    transaction.oncomplete = () => {
-      resolve();
-    };
-  });
-}
-
-async function customerReconciliationKey(): Promise<CryptoKey> {
-  const database = await openCustomerReconciliationDatabase();
-  const read = database.transaction(
-    CUSTOMER_RECONCILIATION_KEY_STORE,
-    "readonly",
-  );
-  const existing = await databaseRequest<unknown>(
-    read
-      .objectStore(CUSTOMER_RECONCILIATION_KEY_STORE)
-      .get(CUSTOMER_RECONCILIATION_KEY_ID),
-  );
-  if (existing !== undefined) return existing as CryptoKey;
-  const created = await crypto.subtle.generateKey(
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
-  const write = database.transaction(
-    CUSTOMER_RECONCILIATION_KEY_STORE,
-    "readwrite",
-  );
-  const committed = databaseTransactionCommitted(write);
-  await databaseRequest(
-    write
-      .objectStore(CUSTOMER_RECONCILIATION_KEY_STORE)
-      .put(created, CUSTOMER_RECONCILIATION_KEY_ID),
-  );
-  await committed;
-  return created;
-}
-
-function encodeBytes(value: ArrayBuffer | Uint8Array): string {
-  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return window.btoa(binary);
-}
-
-function decodeBytes(value: string): Uint8Array<ArrayBuffer> {
-  const binary = window.atob(value);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-async function sealCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<string> {
-  const key = await customerReconciliationKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
-    key,
-    new TextEncoder().encode(JSON.stringify(requirement)),
-  );
-  return JSON.stringify({
-    ciphertext: encodeBytes(ciphertext),
-    iv: encodeBytes(iv),
-    version: 1,
-  } satisfies SealedCustomerReconciliation);
-}
-
-async function unsealCustomerReconciliation(value: string): Promise<unknown> {
-  const sealed: unknown = JSON.parse(value);
-  if (
-    typeof sealed !== "object" ||
-    sealed === null ||
-    !("version" in sealed) ||
-    sealed.version !== 1 ||
-    !("iv" in sealed) ||
-    typeof sealed.iv !== "string" ||
-    !("ciphertext" in sealed) ||
-    typeof sealed.ciphertext !== "string"
-  ) {
-    throw new Error("Invalid Customer coordination envelope");
-  }
-  const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decodeBytes(sealed.iv) },
-    await customerReconciliationKey(),
-    decodeBytes(sealed.ciphertext),
-  );
-  return JSON.parse(new TextDecoder().decode(plaintext)) as unknown;
-}
-
-function isStoredCustomerSource(
-  value: unknown,
-  requireLegalName = true,
-): boolean {
-  if (typeof value !== "object" || value === null) return false;
-  const source = value as Record<string, unknown>;
-  if (
-    (requireLegalName && typeof source.legal_name !== "string") ||
-    (!requireLegalName &&
-      "legal_name" in source &&
-      typeof source.legal_name !== "string")
-  )
-    return false;
-  for (const field of [
-    "phone_number",
-    "email_address",
-    "contact_address",
-    "memo",
-  ]) {
-    if (
-      field in source &&
-      source[field] !== null &&
-      typeof source[field] !== "string"
-    ) {
-      return false;
-    }
-  }
-  return (
-    !("confirmed_distinct" in source) ||
-    typeof source.confirmed_distinct === "boolean"
-  );
-}
-
-type StoredCustomerReconciliation =
-  | { status: "empty"; requirement: null }
-  | { status: "valid"; requirement: CustomerReconciliationRequirement }
-  | { status: "invalid" | "unavailable"; requirement: null };
-
-async function readStoredCustomerReconciliation(
-  actorId: string,
-): Promise<StoredCustomerReconciliation> {
-  let value: string | null;
-  try {
-    const opaqueHandle = window.localStorage.getItem(
-      CUSTOMER_RECONCILIATION_STORAGE_KEY,
-    );
-    if (opaqueHandle === null) return { status: "empty", requirement: null };
-    if (!/^[0-9a-f-]{36}$/i.test(opaqueHandle)) {
-      return { status: "invalid", requirement: null };
-    }
-    value = window.localStorage.getItem(
-      `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${opaqueHandle}`,
-    );
-  } catch {
-    return { status: "unavailable", requirement: null };
-  }
-  if (value === null) return { status: "unavailable", requirement: null };
-  try {
-    const parsed = await unsealCustomerReconciliation(value);
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      !("actorId" in parsed) ||
-      !("commandNonce" in parsed) ||
-      !("kind" in parsed) ||
-      !("customerId" in parsed) ||
-      !("propertyId" in parsed) ||
-      !("resultFingerprint" in parsed) ||
-      !("requestFingerprint" in parsed) ||
-      !["create", "update", "deactivate"].includes(String(parsed.kind)) ||
-      parsed.actorId !== actorId ||
-      typeof parsed.commandNonce !== "string" ||
-      parsed.commandNonce.length === 0 ||
-      typeof parsed.customerId !== "string" ||
-      parsed.customerId.length === 0 ||
-      typeof parsed.propertyId !== "string" ||
-      parsed.propertyId.length === 0 ||
-      typeof parsed.requestFingerprint !== "string" ||
-      !/^[0-9a-f]{64}$/.test(parsed.requestFingerprint) ||
-      typeof parsed.resultFingerprint !== "string" ||
-      !/^[0-9a-f]{64}$/.test(parsed.resultFingerprint) ||
-      ("expectedVersion" in parsed &&
-        (typeof parsed.expectedVersion !== "number" ||
-          !Number.isInteger(parsed.expectedVersion) ||
-          parsed.expectedVersion < 1)) ||
-      ("createSource" in parsed &&
-        !isStoredCustomerSource(parsed.createSource)) ||
-      ("updateSource" in parsed &&
-        !isStoredCustomerSource(parsed.updateSource, false)) ||
-      ("deactivationReason" in parsed &&
-        typeof parsed.deactivationReason !== "string")
-    ) {
-      return { status: "invalid", requirement: null };
-    }
-    return {
-      status: "valid",
-      requirement: parsed as CustomerReconciliationRequirement,
-    };
-  } catch {
-    return { status: "invalid", requirement: null };
-  }
-}
-
-async function persistCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement | null,
-): Promise<boolean> {
-  try {
-    if (requirement === null) {
-      const opaqueHandle = window.localStorage.getItem(
-        CUSTOMER_RECONCILIATION_STORAGE_KEY,
-      );
-      window.localStorage.removeItem(CUSTOMER_RECONCILIATION_STORAGE_KEY);
-      if (opaqueHandle !== null) {
-        try {
-          window.localStorage.removeItem(
-            `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${opaqueHandle}`,
-          );
-        } catch {
-          // The active gate is already cleared. An unreachable sealed orphan is
-          // preferable to restoring a dangling handle that blocks all commands.
-        }
-      }
-    } else {
-      const sealed = await sealCustomerReconciliation(requirement);
-      window.localStorage.setItem(
-        `${CUSTOMER_RECONCILIATION_SEALED_PREFIX}${requirement.commandNonce}`,
-        sealed,
-      );
-      window.localStorage.setItem(
-        CUSTOMER_RECONCILIATION_STORAGE_KEY,
-        requirement.commandNonce,
-      );
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-interface CustomerReconciliationReservation {
-  existing: CustomerReconciliationRequirement | null;
-  reserved: boolean;
-  storageAvailable: boolean;
-}
-
-function sameCustomerReconciliation(
-  left: CustomerReconciliationRequirement | null,
-  right: CustomerReconciliationRequirement | null,
-): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left.actorId === right.actorId &&
-    left.commandNonce === right.commandNonce &&
-    left.kind === right.kind &&
-    left.customerId === right.customerId &&
-    left.propertyId === right.propertyId &&
-    left.resultFingerprint === right.resultFingerprint &&
-    left.requestFingerprint === right.requestFingerprint &&
-    left.expectedVersion === right.expectedVersion
-  );
-}
-
-export async function reserveCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<CustomerReconciliationReservation> {
-  const lockManager = Reflect.get(navigator, "locks") as
-    | LockManager
-    | undefined;
-  if (lockManager === undefined) {
-    return { existing: null, reserved: false, storageAvailable: false };
-  }
-  try {
-    return await lockManager.request(
-      `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.lock`,
-      { mode: "exclusive" },
-      async () => {
-        const stored = await readStoredCustomerReconciliation(
-          requirement.actorId,
-        );
-        if (stored.status === "unavailable" || stored.status === "invalid") {
-          return {
-            existing: null,
-            reserved: false,
-            storageAvailable: false,
-          };
-        }
-        if (stored.requirement !== null) {
-          if (sameCustomerReconciliation(stored.requirement, requirement)) {
-            return {
-              existing: null,
-              reserved: true,
-              storageAvailable: true,
-            };
-          }
-          return {
-            existing: stored.requirement,
-            reserved: false,
-            storageAvailable: true,
-          };
-        }
-        const reserved = await persistCustomerReconciliation(requirement);
-        return {
-          existing: null,
-          reserved,
-          storageAvailable: reserved,
-        };
-      },
-    );
-  } catch {
-    return { existing: null, reserved: false, storageAvailable: false };
-  }
-}
-
-type CustomerReconciliationClearance =
-  | { status: "cleared" }
-  | {
-      status: "superseded";
-      requirement: CustomerReconciliationRequirement | null;
-    }
-  | { status: "unavailable" };
-
-export async function clearCustomerReconciliation(
-  requirement: CustomerReconciliationRequirement,
-): Promise<CustomerReconciliationClearance> {
-  const lockManager = Reflect.get(navigator, "locks") as
-    | LockManager
-    | undefined;
-  if (lockManager === undefined) return { status: "unavailable" };
-  try {
-    return await lockManager.request(
-      `${CUSTOMER_RECONCILIATION_STORAGE_KEY}.lock`,
-      { mode: "exclusive" },
-      async () => {
-        const stored = await readStoredCustomerReconciliation(
-          requirement.actorId,
-        );
-        if (stored.status === "unavailable" || stored.status === "invalid") {
-          return { status: "unavailable" } as const;
-        }
-        if (!sameCustomerReconciliation(stored.requirement, requirement)) {
-          return {
-            status: "superseded",
-            requirement: stored.requirement,
-          } as const;
-        }
-        return (await persistCustomerReconciliation(null))
-          ? ({ status: "cleared" } as const)
-          : ({ status: "unavailable" } as const);
-      },
-    );
-  } catch {
-    return { status: "unavailable" };
-  }
-}
-
 export function App({
   environment,
   buildId,
@@ -741,6 +336,7 @@ export function App({
   shortStaysApi,
   propertyApi = propertyConfigurationApi,
   invoiceQrApi = defaultInvoiceQrApi,
+  tenantBotQrApi = defaultTenantBotQrApi,
   unitApi,
   parkingApi,
   buildingApi = defaultBuildingApi,
@@ -788,6 +384,7 @@ export function App({
       // Owner 12/11/2026: the Exchange card shows the riel rate now.
       payments: paymentsApi,
       invoiceQr: invoiceQrApi,
+      tenantBotQr: tenantBotQrApi,
     }),
     [
       propertyApi,
@@ -797,6 +394,7 @@ export function App({
       effectiveConfigApi,
       paymentsApi,
       invoiceQrApi,
+      tenantBotQrApi,
     ],
   );
   const client = useMemo<AuthenticationApi>(
@@ -1514,6 +1112,8 @@ export function App({
       refreshKey={page}
       unitApi={unitApi ?? defaultUnitApi}
     >
+      {/* U8 (DL-317): a refused long form also shows an error summary at its top. */}
+      <ErrorSummaries language={language} />
       <AppShell
         accountClass={session.account_class ?? null}
         buildId={buildId}
@@ -1615,7 +1215,6 @@ export function App({
             capabilities={capabilities}
             customerApi={customerApi ?? defaultCustomerApi}
             invoiceApi={invoiceApi}
-            invoiceQrApi={invoiceQrApi}
             language={language}
             lateApi={paymentsApi}
             leaseApi={leaseApi}

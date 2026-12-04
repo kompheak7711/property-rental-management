@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { Icon, type ShellIcon } from "./icons";
+import { PHONE } from "./screenWidths";
 
 export type Tone = "ok" | "warn" | "err" | "info" | "neutral";
 
@@ -327,7 +328,7 @@ function useDrawerHistory(active: boolean, requestClose: () => void): void {
   request.current = requestClose;
   useEffect(() => {
     if (!active || typeof window.matchMedia !== "function") return;
-    if (!window.matchMedia("(max-width: 640px)").matches) return;
+    if (!window.matchMedia(PHONE).matches) return;
     const mark = `drawer-${Math.random().toString(36).slice(2)}`;
     const base: unknown = window.history.state;
     const baseObject = typeof base === "object" && base !== null ? base : {};

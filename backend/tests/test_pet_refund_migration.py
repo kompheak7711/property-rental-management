@@ -13,6 +13,7 @@ import pytest
 from psycopg import Connection
 from psycopg.conninfo import make_conninfo
 
+from database_test_support import deposit_held_value
 from deposit_receipt_reversal_test_support import approver as receipt_approver
 from deposit_receipt_reversal_test_support import reverse_receipt_as_owner
 from property_rental.deposit import (
@@ -639,7 +640,7 @@ def test_a_pet_refund_confirmation_waits_for_a_pending_receipt_reversal_draft(
         return row[0]
 
     def held() -> int:
-        return int(str(value("SELECT app.deposit_held_value_at(%s,'infinity')", deposit)))
+        return deposit_held_value(url, deposit)
 
     def decided(draft: UUID) -> int:
         return int(

@@ -1,0 +1,416 @@
+import { FormEvent, useState } from "react";
+import { centsFromText } from "../products/productsClient";
+import { DateInput } from "../shell/DateInput";
+import { Icon } from "../shell/icons";
+import { Dialog } from "../shell/ui";
+import { type Language } from "../signInText";
+import { type BillRead, type ReadingForm } from "./billClient";
+import {
+  AiMark,
+  amountText,
+  type BillDraft,
+  BillField,
+  billProblem,
+  billSent,
+  EMPTY_BILL,
+  rielToCents,
+  sendWithBill,
+  useAiMarks,
+} from "./BillField";
+import { accountName, money } from "./LedgerPage";
+import {
+  addDays,
+  AmountField,
+  Failure,
+  FieldError,
+  pick,
+  SupplierField,
+  supplierId,
+  useBusy,
+} from "./parts";
+import { type SpendingApi, type SpendingForm } from "./spendingClient";
+import { lt } from "./text";
+
+/** Record a bill (Expenses) or Add supplier bill (Supplier bills, paid later). */
+export function ExpenseDialog({
+  language,
+  propertyId,
+  form,
+  pay,
+  api,
+  onClose,
+  onSaved,
+}: {
+  language: Language;
+  propertyId: string;
+  form: SpendingForm;
+  pay: "now" | "later";
+  api: SpendingApi;
+  onClose: () => void;
+  onSaved: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [day, setDay] = useState(form.today);
+  const [due, setDue] = useState(addDays(form.today, form.bill_days));
+  const [amount, setAmount] = useState("");
+  const [supplier, setSupplier] = useState("");
+  const accounts = form.accounts.filter((item) =>
+    pay === "now"
+      ? item.account_type !== "ASSET"
+      : item.account_type !== "ASSET" ||
+        item.code === "1200" ||
+        item.code === "1300",
+  );
+  const [account, setAccount] = useState(pick(accounts, "6010"));
+  const [from, setFrom] = useState(pick(form.money_accounts, "1020"));
+  const [reference, setReference] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const cents = centsFromText(amount);
+  // Accountant AI (DL-281): the expense keeps its bill; the AI may read it.
+  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const marks = useAiMarks();
+  const readingForm: ReadingForm =
+    pay === "later" || from === "LATER" ? "SUPPLIER_BILL" : "RECORD_EXPENSE";
+
+  function filled(read: BillRead) {
+    const fields: string[] = [];
+    if (read.bill_date !== null && read.bill_date <= form.today) {
+      setDay(read.bill_date);
+      setDue(addDays(read.bill_date, form.bill_days));
+      fields.push("day");
+    }
+    if (read.total_minor !== null && read.currency === "USD") {
+      setAmount(amountText(read.total_minor, "USD"));
+      fields.push("amount");
+    } else if (
+      read.total_minor !== null &&
+      read.currency === "KHR" &&
+      form.rate !== null
+    ) {
+      setAmount(
+        amountText(rielToCents(read.total_minor, form.rate.khr_per_usd), "USD"),
+      );
+      fields.push("amount");
+    }
+    const name = read.supplier_name ?? read.supplier_read;
+    if (name !== null) {
+      setSupplier(name);
+      fields.push("supplier");
+    }
+    if (
+      read.account_code !== null &&
+      accounts.some((item) => item.code === read.account_code)
+    ) {
+      setAccount(read.account_code);
+      fields.push("account");
+    }
+    if (read.bill_number !== null) {
+      setReference(read.bill_number);
+      fields.push("reference");
+    }
+    marks.set(fields);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found: Record<string, string | null> = {};
+    if (day === "") found.day = lt(language, "er_e_date");
+    if (cents === null) found.amount = lt(language, "x_e_amt");
+    if (supplier.trim() === "") found.supplier = lt(language, "x_e_sup");
+    const later = pay === "later" || from === "LATER";
+    if (later && (due === "" || due < day))
+      found.due = lt(language, "sb_e_due");
+    const problem = billProblem(language, bill);
+    if (problem !== null) found.bill = problem;
+    setErrors(found);
+    if (Object.keys(found).length > 0 || cents === null) return;
+    const warned = bill.repeats.length > 0;
+    const chosen = accounts.find((item) => item.code === account);
+    const description =
+      reference.trim() !== ""
+        ? reference.trim()
+        : `${supplier.trim()} · ${chosen === undefined ? account : chosen.name_en}`;
+    work.run(
+      async () => {
+        const supplierRef = await supplierId(api, propertyId, form, supplier);
+        const send = async () => {
+          const made = await api.recordExpense(propertyId, {
+            expense_date: day,
+            account_code: account,
+            description,
+            amount_cents: cents,
+            paid_from_code: later ? null : from,
+            supplier_id: supplierRef,
+            bill_number: reference.trim() === "" ? null : reference.trim(),
+            due_date: later && pay === "later" ? due : null,
+            unit_id: null,
+            bill: billSent(bill),
+          });
+          const row = (await api.expenses(propertyId)).find(
+            (item) => item.id === made,
+          );
+          return pay === "later"
+            ? lt(
+                language,
+                "sb_saved",
+                row?.supplier_bill_number ?? "",
+                row?.entry_number ?? "",
+              )
+            : lt(
+                language,
+                "x_saved",
+                row?.expense_number ?? "",
+                row?.entry_number ?? "",
+              );
+        };
+        return sendWithBill(
+          api.bill,
+          propertyId,
+          bill,
+          {
+            currency: "USD",
+            spent_on: day,
+            supplier_id: supplierRef,
+            amount_cents: cents,
+            riel_amount: null,
+            bill_number: reference.trim() === "" ? null : reference.trim(),
+            skip_request: null,
+            skip_expense: null,
+          },
+          send,
+        );
+      },
+      (result) => {
+        if ("repeats" in result) {
+          setBill((now) => ({ ...now, repeats: result.repeats }));
+          setErrors((now) => ({
+            ...now,
+            repeat: warned ? lt(language, "bl_e_repeat_why") : null,
+          }));
+          return;
+        }
+        onSaved(result.sent);
+      },
+    );
+  }
+
+  return (
+    <Dialog
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, "save")}
+      title={lt(language, pay === "now" ? "x_new" : "sb_new")}
+    >
+      <BillField
+        api={api.bill}
+        error={errors.bill ?? null}
+        form={readingForm}
+        language={language}
+        onChange={setBill}
+        onRead={filled}
+        propertyId={propertyId}
+        repeatError={errors.repeat ?? null}
+        value={bill}
+      />
+      {pay === "later" && (
+        <SupplierField
+          error={errors.supplier ?? null}
+          form={form}
+          id="xp-sup"
+          label={lt(language, "x_sup")}
+          language={language}
+          mark={<AiMark language={language} show={marks.has("supplier")} />}
+          onChange={(value) => {
+            setSupplier(value);
+            marks.clear("supplier");
+          }}
+          required
+          value={supplier}
+        />
+      )}
+      <div className="ui-row2">
+        <div className="ui-field">
+          <label htmlFor="xp-day">
+            {lt(language, pay === "now" ? "date" : "sb_date")}
+            <AiMark language={language} show={marks.has("day")} />
+            <span className="req">{lt(language, "required")}</span>
+          </label>
+          <DateInput
+            calendarLabel={lt(language, "date")}
+            id="xp-day"
+            language={language}
+            onChange={(value) => {
+              setDay(value);
+              marks.clear("day");
+              if (value !== "") setDue(addDays(value, form.bill_days));
+            }}
+            required
+            value={day}
+          />
+          <FieldError id="xp-day-e" text={errors.day ?? null} />
+        </div>
+        {pay === "now" ? (
+          <AmountField
+            error={errors.amount ?? null}
+            id="xp-amount"
+            label={lt(language, "amount")}
+            language={language}
+            mark={<AiMark language={language} show={marks.has("amount")} />}
+            onChange={(value) => {
+              setAmount(value);
+              marks.clear("amount");
+            }}
+            value={amount}
+          />
+        ) : (
+          <div className="ui-field">
+            <label htmlFor="xp-due">
+              {lt(language, "sb_due")}
+              <span className="req">{lt(language, "required")}</span>
+            </label>
+            <DateInput
+              calendarLabel={lt(language, "sb_due")}
+              id="xp-due"
+              language={language}
+              onChange={setDue}
+              required
+              value={due}
+            />
+            <FieldError id="xp-due-e" text={errors.due ?? null} />
+          </div>
+        )}
+      </div>
+      {pay === "now" && (
+        <SupplierField
+          error={errors.supplier ?? null}
+          form={form}
+          id="xp-sup"
+          label={lt(language, "x_sup")}
+          language={language}
+          mark={<AiMark language={language} show={marks.has("supplier")} />}
+          onChange={(value) => {
+            setSupplier(value);
+            marks.clear("supplier");
+          }}
+          required
+          value={supplier}
+        />
+      )}
+      <div className="ui-field">
+        <label htmlFor="xp-for">
+          {lt(language, "x_for")}
+          <AiMark language={language} show={marks.has("account")} />
+        </label>
+        <select
+          id="xp-for"
+          onChange={(event) => {
+            setAccount(event.target.value);
+            marks.clear("account");
+          }}
+          value={account}
+        >
+          <optgroup label={lt(language, "t_expenses")}>
+            {accounts
+              .filter((item) => item.account_type !== "ASSET")
+              .map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code} · {accountName(language, item)}
+                </option>
+              ))}
+          </optgroup>
+          {pay === "later" && (
+            <optgroup label={lt(language, "t_assets")}>
+              {accounts
+                .filter((item) => item.account_type === "ASSET")
+                .map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code} · {accountName(language, item)}
+                  </option>
+                ))}
+            </optgroup>
+          )}
+        </select>
+        {marks.has("account") && bill.accountReason !== null && (
+          <p className="ui-muted">
+            {lt(language, "bl_because", bill.accountReason)}
+          </p>
+        )}
+      </div>
+      {pay === "now" ? (
+        <>
+          <div className="ui-field">
+            <label htmlFor="xp-from">{lt(language, "x_from")}</label>
+            <select
+              id="xp-from"
+              onChange={(event) => {
+                setFrom(event.target.value);
+              }}
+              value={from}
+            >
+              {form.money_accounts.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code} · {accountName(language, item)}
+                </option>
+              ))}
+              <option value="LATER">{lt(language, "x_later")}</option>
+            </select>
+          </div>
+          <div className="ui-field">
+            <label htmlFor="xp-ref">
+              {lt(language, "x_ref")}
+              <AiMark language={language} show={marks.has("reference")} />
+            </label>
+            <input
+              autoComplete="off"
+              id="xp-ref"
+              onChange={(event) => {
+                setReference(event.target.value);
+                marks.clear("reference");
+              }}
+              value={reference}
+            />
+          </div>
+        </>
+      ) : (
+        <div className="ui-row2">
+          <AmountField
+            error={errors.amount ?? null}
+            id="xp-amount"
+            label={lt(language, "amount")}
+            language={language}
+            mark={<AiMark language={language} show={marks.has("amount")} />}
+            onChange={(value) => {
+              setAmount(value);
+              marks.clear("amount");
+            }}
+            value={amount}
+          />
+          <div className="ui-field">
+            <label htmlFor="xp-ref">
+              {lt(language, "sb_ref")}
+              <AiMark language={language} show={marks.has("reference")} />
+            </label>
+            <input
+              autoComplete="off"
+              id="xp-ref"
+              onChange={(event) => {
+                setReference(event.target.value);
+                marks.clear("reference");
+              }}
+              value={reference}
+            />
+          </div>
+        </div>
+      )}
+      <p className="ui-muted">
+        <Icon name="info" small />{" "}
+        {pay === "now"
+          ? lt(language, "x_sub").split(". ").slice(1, 3).join(". ") + "."
+          : lt(language, "sb_new_n", money(form.asset_limit_cents))}
+      </p>
+      <Failure text={work.failure} />
+    </Dialog>
+  );
+}

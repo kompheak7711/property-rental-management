@@ -59,8 +59,9 @@ describe("Sub-tabs (UI v81)", () => {
     ]);
 
     // The look comes from the stylesheet: a tab has square corners inside one joined box with
-    // 8px corners (the Payments filter row), the chosen tab is tinted and underlined, never a
-    // filled pill, and on a page the page's own space follows the tabs and spaces the panel.
+    // 8px corners (--radius-m; the Payments filter row), the chosen tab is tinted and
+    // underlined, never a filled pill (--radius-pill), and on a page the page's own space
+    // follows the tabs and spaces the panel.
     const css = readFileSync("src/shell/screens.css", "utf8");
     const rule = (selector: string) => {
       const start = css.indexOf(`\n${selector} {`);
@@ -68,7 +69,7 @@ describe("Sub-tabs (UI v81)", () => {
       return css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
     };
     const box = rule('.ui-subtabs[role="tablist"]');
-    expect(box).toContain("border-radius: 8px;");
+    expect(box).toContain("border-radius: var(--radius-m);");
     expect(box).toContain("border: 1px solid var(--btn-edge);");
     const one = rule('.ui-subtabs [role="tab"]');
     expect(one).toContain("border-radius: 0;");
@@ -78,7 +79,7 @@ describe("Sub-tabs (UI v81)", () => {
     expect(chosen).toContain("inset 0 -3px 0 var(--primary)");
     expect(chosen).not.toContain("var(--on-primary)");
     expect(rule(".ui-subtab-count")).not.toContain("border-radius");
-    expect(css).not.toMatch(/\.ui-subtab[^{]*\{[^}]*999px/);
+    expect(css).not.toMatch(/\.ui-subtab[^{]*\{[^}]*(999px|--radius-pill)/);
     expect(rule('.shell-page > .ui-subtabs[role="tablist"]')).toContain(
       "margin-bottom: 0;",
     );

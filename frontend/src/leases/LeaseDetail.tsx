@@ -6,7 +6,7 @@
 // Lease) and DetailLayout (about 60 / 40); the Lease facts in columns; the Customer card under
 // Deposits (design v81).
 
-import type { LeaseParkingApi } from "../leaseParkingClient";
+import type { LeaseParkingApi } from "./leaseParkingClient";
 import { LeaseParkingCard } from "./LeaseParkingCard";
 import { endDayText } from "./monthToMonth";
 import { LeaseJointCard } from "../joint/LeaseJointCard";
@@ -700,7 +700,7 @@ export function LeaseDetail({
             )}
             {lease.status === "DRAFTED" && lease.can_edit && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   open("cancel");
                 }}

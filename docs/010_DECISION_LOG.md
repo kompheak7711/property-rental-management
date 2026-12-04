@@ -4094,3 +4094,483 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `relay/test/away.test.ts`, the change in `relay/test/manager.test.ts`, the new checks in `backend/tests/test_telegram_offline.py`, `backend/tests/test_telegram_jobs.py` and `backend/tests/test_cloud_deployment_files.py`.
 - **Links:** DL-210, DL-213, DL-219 (the relay answers every message at once), DL-264 (AI Manager bot), DL-273 and DL-279 (the fast lane), DL-285 (alerts to the Owner), DL-286 (the bots on the cloud server).
 - **Decision date:** 2026-11-30.
+
+## DL-295 — U0: the printed Invoice and the Tenant bot's Invoice PDF use only the Invoice QR from Settings
+
+- **Type:** `OWNER DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item U0 and question Q1): "Use QR code in the setting QR for both Invoices page (staff) and Telegram PDF (tenant). do not use bundled or PayWay QR. Invoice for printing in the app and invoice for sending to tenant via telegram must have the same layout and wording around the QR code." The owner agreed the recommended answers: with no QR saved the Tenant bot still sends the PDF, with no QR and the words to pay at the office; Print Invoice waits until the QR has loaded.
+- **Before.** DL-270 and DL-271: the app's printed Invoice showed the QR from Settings, but the picture that came with the app (the old "CHETANA APARTMENT" QR) while the Settings QR loaded, when it could not be read (silently) and when none was saved. The Tenant bot's PDF printed the Settings QR, else a PayWay QR made for that Invoice (DL-180), else no PDF (the Invoice went as text). So a printed Invoice could show another QR than the PDF the tenant got.
+- **Rule.** One QR source for every Invoice: the Invoice QR saved in Settings (the QR code cut out of the upload, DL-271). The printed Invoice and the PDF have the same pay box and words:
+  - QR saved: the QR with "Pay via QR Code on invoice. Enter $X and write INV… in the payment note." (Khmer above English, as before).
+  - No QR saved: no picture, and "Please pay at the office." / "សូមបង់ប្រាក់នៅការិយាល័យ។" (the Tenant bot's words for the same case). The Tenant bot still sends the Invoice as the PDF.
+  - On the Invoice page, while the QR loads the sheet shows an empty QR place, the note "Loading the QR code…" and Print Invoice waits; when it cannot be read the sheet shows no picture, an alert "QR code could not load. Reload before printing." with a Reload button, and Print Invoice waits. A paid, Draft or void Invoice has no pay box, so it prints at once.
+  - No new PayWay QR is made for an Invoice. The PayWay QRs already sent are still checked every 10 minutes until they end (ABA's limit is 30 days); the PayWay settings stay for the riel rate (DL-181, DL-228). The code that makes PayWay Invoice QRs is removed later (plan item C1).
+  - The picture that came with the app (`frontend/assets/brand/ABA_KHQR_CHETANA_APARTMENT.png`) is no longer used and is removed.
+- **When the QR is put on.** The QR is not kept with the Invoice: issuing never depends on it. The printed Invoice reads the Settings QR when the page opens; the Tenant bot's send job reads it when it makes each PDF (the Invoice message and the reminder 3 days before the Due Date), so a new upload counts at once.
+- **Built.**
+  - Frontend: `invoices/InvoiceDocument.tsx` (`useInvoiceQr` with the states loading, failed, none and ready; the office pay box), `invoices/InvoiceDetail.tsx` (Print Invoice waits; the loading note and the Reload alert), `invoices/invoiceDocument.css`, `invoices/text.ts` (three new texts; the Khmer is Claude's and needs the owner's native check).
+  - Backend: `invoice_pdf.py` (`qr` may be None: the office pay box), `invoice_pdf_assets/invoice.css`, `aba_qr.general_invoice_document` (no QR saved makes the PDF with no QR), `telegram_send_job.invoice_documents` and `main` (no PayWay Invoice QR; the PayWay check stays).
+  - No migration and no API change.
+- **Tests:** `backend/tests/test_invoice_qr_general.py` (the same pay words as the printed Invoice, with and without a QR; the no-QR PDF), TEST-FE-2547 to TEST-FE-2550 in `frontend/src/invoices/InvoicesPage.test.tsx`. Both test files hold the same words, so a change to one side fails until the other side matches. Plan item U9 later makes one Invoice template for both, which removes the two copies.
+- **Links:** DL-180, DL-181, DL-211, DL-228, DL-270, DL-271, UI-048.
+- **Decision date:** 2026-11-30.
+
+## DL-296 — R0: the API contract and the app wiring are pinned to snapshots before any refactor
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item R0: "start U0 and R0"). The plan's refactors (R1 to R10) must not change anything a user or a client sees; this is the check that proves it.
+- **Rule.** Two snapshot files in `backend/tests/snapshots/` hold the API as it is:
+  - `openapi.json`: the whole OpenAPI document (paths, parameters, bodies, answers and every schema), with sorted keys.
+  - `app_wiring.txt`: what OpenAPI does not show: the middleware in order, the error handlers, and every route in the order the app matches it, with its endpoint and the names of the dependencies that run before it (the sign-in and capability checks).
+  - The app is built with fixed settings (build version "snapshot", public booking-site calendar off), so the files do not depend on the machine.
+  - A refactor leaves both files unchanged. An intended API change rewrites them with `UPDATE_API_SNAPSHOTS=1 make backend-test`, and the diff is reviewed with the change.
+- **Built.** `backend/tests/test_api_contract_snapshot.py`, `backend/tests/snapshots/openapi.json` (484 paths, 558 operations, 369 schemas) and `backend/tests/snapshots/app_wiring.txt`. No change to the application.
+- **Tests:** `test_the_openapi_document_matches_its_snapshot`, `test_the_app_wiring_matches_its_snapshot`, `test_the_snapshots_do_not_depend_on_the_environment`.
+- **Links:** DL-081 (the route authorization inventory, `test_route_authorization_inventory.py`).
+- **Decision date:** 2026-11-30.
+
+## DL-297 — R1: no import loops in the Short stays, Problem reports, Quotations and Settings screens
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 30 Nov 2026, UI and refactoring plan, item R1: "ok start next steps"). A refactor: nothing a user sees changes.
+- **Before.** Four groups of screen files imported each other in a loop: a page file showed its child screens, and the child screens imported small shared parts back from the page file. The loops were Short stays (9 files, around `ShortStaysPage.tsx`), Problem reports (5 files, around `ProblemReportsPage.tsx`), Quotations (`QuotationsPage.tsx` and `QuotationDetail.tsx`) and Settings (`BusinessTab.tsx` and `InvoiceQrCard.tsx`, for `Card`). A loop makes the load order fragile and stops a screen being split or loaded on its own.
+- **Rule.** A part that a page and its child screens share lives in the folder's `parts.tsx` (as `moveout/parts.tsx` and `reports/parts.tsx` already do). A child screen never imports its page file.
+- **Built.** The shared parts moved word for word:
+  - `shortstays/parts.tsx`: `BookingChip`, `unitTypeText`, `nightsText`.
+  - `problems/parts.tsx`: `StatusChip`, `typeIcon`, `typeName`, `whereText`, `ageText`, `isOpen` and the closed states.
+  - `quotations/parts.tsx`: `QuotationChip`.
+  - `settings/parts.tsx`: `Card`.
+  - The page files and child screens import them from there. No other change; no backend, API or test change (the same 2,576 frontend tests).
+- **Check.** A search of the relative imports under `frontend/src` finds no loop (4 before).
+- **Links:** DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-11-30.
+
+## DL-298 — F1, step 1: a second QR picture, for the Tenant bot, saved apart from the Invoice QR
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item F1, with the recommended answers to the open items: "all 8 open items recommended"; this first PR: "start this first PR on a new branch", 2 Dec 2026). Technical shape by Claude.
+- **Before.** DL-270 and DL-271: Settings had one QR upload. Every Invoice printed the QR code cut out of it, and the Tenant bot's "Pay with ABA QR" sent the same picture whole.
+- **Rule.**
+  - Settings has two QR uploads: the Invoice QR (as before) and the Tenant bot's QR, which "Pay with ABA QR" sends whole.
+  - Both are JPG, PNG or PDF files of up to 10 MB, made into one PNG by the server. A file with no QR code the app can read is refused, the same as the Invoice QR.
+  - Each keeps every upload and removal, and each change writes an audit event. A change to one never changes the other.
+  - When the two QR codes say different things (pay into different accounts), Settings warns but saves the upload. The details of the bot's QR say whether its code is the same as the Invoice QR's.
+  - With no bot QR saved, the bot sends the Invoice QR picture whole, as before; with neither, it says "Please pay at the office". This step does not change the bot yet (step 2).
+- **Built (step 1: database and API; nothing a user sees changes).**
+  - Migration `20271002_482` (DB-BS-016): `app.invoice_qr_pictures` gets `purpose` (`invoice` or `tenant_bot`; rows saved before are `invoice`). The Invoice QR functions read only `invoice` rows (same names, inputs and answers). New functions `app.tenant_bot_qr_picture_details`, `app.tenant_bot_qr_picture` and `app.save_tenant_bot_qr_picture` (audit events `tenant_bot_qr.uploaded` and `tenant_bot_qr.removed`).
+  - API (API-008): `GET /properties/{property_id}/tenant-bot-qr` and `GET`, `PUT` and `DELETE /properties/{property_id}/tenant-bot-qr/picture`, with `same_code_as_invoice_qr` in the details and the refusal codes `TENANT_BOT_QR_*`. The `/invoice-qr` routes do not change. `invoice_qr_api.py`, `invoice_qr_picture.qr_text`, `app.py`; the API snapshots gain only the new routes (DL-296).
+- **Step 2 (next PR).** The second Settings card with the warning; the bot sends its own QR, else the Invoice QR picture, else "Please pay at the office"; the "Pay with ABA QR" button counts either picture as a QR.
+- **Tests:** `backend/tests/test_tenant_bot_qr_picture_migration.py`, `backend/tests/test_tenant_bot_qr_api.py`; the existing Invoice QR tests pass unchanged.
+- **Links:** DL-270, DL-271, DL-272, DL-295, DL-296.
+- **Decision date:** 2026-12-02.
+
+## DL-299 — F1, step 2: the Tenant bot sends its own QR, and Settings has its card with a warning
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item F1, with the recommended answers; this step's plan and words: "you should start", 2 Dec 2026). Technical shape by Claude.
+- **Before.** DL-298 (step 1) saved the Tenant bot's QR apart from the Invoice QR, but nothing used it: the bot's "Pay with ABA QR" still sent the Invoice QR picture, and Settings had one QR card.
+- **Rule.**
+  - "Pay with ABA QR" sends the Tenant bot's own QR whole; with none saved, the Invoice QR picture whole, as before; with neither, "Please pay at the office". The Invoice PDF and the printed Invoice still use the Invoice QR.
+  - Settings, Business, General: the card "ABA QR code on Invoices" (its sticker captioned "Tenant bot shows, while it has no QR of its own"), and under it the card "ABA QR code for the Tenant bot".
+  - When the two QR codes say different things, the Tenant bot card warns: "This QR code is not the same as the one on Invoices. Tenants who use the Tenant bot will pay into a different account. Check that both are right." The upload is still saved. The warning is read again after the Invoice QR changes.
+- **Built.**
+  - Migration `20271003_483` (DB-BS-016, DB-AI-008; no table or data change): `app.tenant_helper_pay` says `qr` true when either QR is saved; new `app.tenant_bot_pay_qr_picture` (the Tenant bot's QR, else the Invoice QR), run by `prm_runtime` only.
+  - Backend: `aba_qr.PostgresAbaStore.tenant_bot_pay_picture`; the send job and the pull job's quick send use it for Pay with ABA QR (`telegram_send_job.py`). No API change: the routes are DL-298's.
+  - Frontend: `invoiceQrClient.ts` (`tenantBotQrApi`, `TenantBotQr`, `tenantBotQrPictureUrl`; one client for both routes), `settings/QrPictureCard.tsx` (the card both use; refusal codes read without their `INVOICE_QR_` or `TENANT_BOT_QR_` start), `settings/InvoiceQrCard.tsx`, `settings/TenantBotQrCard.tsx`, `settings/BusinessTab.tsx`, `settings/text.ts`, `App.tsx`.
+  - Words also changed so they stay true with two QRs: the Invoice QR card's empty text ("so every Invoice shows it"), its saved message ("QR code saved. Every Invoice uses it now.") and its note (the Tenant bot shows the sticker "while no Tenant bot QR is saved below"). The Khmer words are Claude's and need the owner's native check.
+- **Tests:** `backend/tests/test_tenant_bot_pay_qr_migration.py`, `backend/tests/test_telegram_tenant_bot.py` (both senders), `frontend/src/settings/TenantBotQrCard.test.tsx` (TEST-FE-2552 to TEST-FE-2557), `frontend/src/settings/BusinessTab.test.tsx` (TEST-FE-2558); TEST-FE-2396 checks the new caption and saved message; the other Invoice QR and Pay with ABA QR tests pass unchanged.
+- **Links:** DL-270, DL-271, DL-272, DL-298.
+- **Decision date:** 2026-12-02.
+
+## DL-300 — D3: the owner's Invoice template is in the repository; DESIGN.md stays private
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item D3; the U9 plan, "Approved. All recommended.", 2 Dec 2026; DESIGN.md: "Keep it out", 2 Dec 2026). The placement and the note are Claude's.
+- **Before.** The approved Invoice template (Brand kit `05_Templates/invoice-template.html`, owner 12 and 17 Oct 2026) was outside the repository; the server's Invoice PDF (`invoice_pdf.py`, `invoice_pdf_assets/invoice.css`) and the app's printed Invoice (`InvoiceDocument.tsx`) were each made from it by hand. DL-074 said the owner's design file DESIGN.md would come into the repository with the screen rebuild; it never did, and code comments cite it by version only.
+- **Rule.**
+  - `docs/brand/invoice-template.html` is the owner's file, kept byte for byte as received on 2 Dec 2026. Nobody edits it in the repository: a newer version from the owner replaces the file and gets a decision log entry. `docs/brand/README.md` says what it is and what in it is sample data or no longer used (the bundled QR picture, DL-270 and DL-295).
+  - DESIGN.md (version 0.62, 4 Nov 2026) is not added. The repository is public, and a full read found private details in it: the owner's first name, map coordinates of the QR check-in places, the business registration and tax status, prices and spending limits, door-code and check-in handling, and links to the owner's private pages. It stays in the owner's "Property Rental Management" project. A change that needs one of its rules quotes the rule in the decision log. This replaces DL-074's "comes into the repository".
+- **Checked before adding:** the template holds only sample data (the tenant "Sok Dara", the phone number "010 000 000" and the amounts), no links and no secrets.
+- **No code, test or screen change.**
+- **Links:** DL-074, DL-180, DL-270, DL-295.
+
+## DL-301 — R11: the printed sheet's frame and styles move to the shell, shared by the Invoice, Receipt and Quotation
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 2 Dec 2026, the U9 plan, "Approved. All recommended."). A refactor before U9: nothing a user sees changes.
+- **Before.** The Invoice, Receipt and Quotation pages show their printed sheet with `SheetFrame` from `invoices/InvoiceDocument.tsx` and the sheet styles of `invoices/invoiceDocument.css`. U9 removes the app's own Invoice page, so these shared parts could not stay inside it.
+- **Rule.** The sheet frame and styles shared by the printed documents live in the shell: `shell/SheetFrame.tsx` and `shell/paperSheet.css`.
+- **Built.** `SheetFrame` moved word for word to `shell/SheetFrame.tsx`; `invoices/invoiceDocument.css` moved unchanged to `shell/paperSheet.css` (`git mv`; only its first comment says where it came from). `InvoiceDocument.tsx`, `InvoiceDetail.tsx`, `ReceiptDocument.tsx`, `ReceiptPage.tsx`, `QuotationDocument.tsx` and `QuotationDetail.tsx` import them from there; comments that named the old file name the new one. No backend, API or test change.
+- **Check.** The built stylesheet is byte for byte the same as before (the same file name and hash); the same 2,584 frontend tests; the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-297 (R1), DL-300 (D3).
+
+## DL-302 — U9, step 1: one Invoice page from the server, for the Invoices screen and the Tenant bot
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U9 with the recommended answers; the U9 plan of four PRs, "Approved. All recommended.", 2 Dec 2026: Print Invoice opens the PDF in a new tab; Products Invoices say ផលិតផល on both). Technical shape by Claude.
+- **Before.** Two copies of the owner's approved Invoice template: the server's (`invoice_pdf.py`, `invoice_pdf_assets/invoice.css`), which made the PDF the Tenant bot sends, and the app's (`InvoiceDocument.tsx`), which the Invoices screen showed and printed. They had drifted: a Products Invoice said ផលិតផល in the app but ថ្លៃផ្សេងៗ in the PDF, and an Invoice with no Lease showed the Customer's Unit in the app but none in the PDF. The server's copy took only Invoices to pay.
+- **Rule.**
+  - There is one Invoice page, `invoice_html`. The Tenant bot sends it as a PDF (only an issued Invoice with something to pay, as before). The Invoices screen shows the same page: a Draft has the stamp "DRAFT · សេចក្តីព្រាង" and no number or Invoice date yet; a Void Invoice has "VOID · មោឃៈ" and nothing to pay; a Draft, Void or paid Invoice has no pay box. For an Invoice to pay, the two are the same page.
+  - The page's Customer, Unit and building come from one database function for both. An Invoice with no Lease shows the Unit of the Customer's newest Lease that is not Drafted or Cancelled (as the app did). A Products Invoice names its lines ផលិតផល in both.
+  - The screen's page shows the Customer's name and the Unit only to people with Lease or Customer read rights, and the phone only with Customer read rights, as the app did.
+  - Each Invoice PDF the send job makes records the Invoice QR upload it printed, or none (owner, 29 Nov 2026).
+- **Built (step 1: the server; the screen is unchanged until step 2).**
+  - Migration `20271004_484` (DB-INV-001, DB-BS-016): `app.invoice_document_source`, `app.invoice_pdf_qrs`, `app.invoice_qr_for_pdf`.
+  - `invoice_pdf.py`: `invoice_html(..., for_sending=False, asset_base=...)` for the screen, the stamps, the Products word, and `page_pdf`. `invoice_pdf_assets/invoice.css`: the template's stamp style.
+  - `aba_qr.py` and `telegram_send_job.py`: the Tenant bot's Invoice PDF reads `app.invoice_document_source` and `app.invoice_qr_for_pdf`.
+  - API (API-050): `GET /api/v1/invoices/{invoice_id}/document` (the page, with a policy that runs no script), `.../document.pdf` (the same page as a PDF) and `GET /api/v1/invoice-document/assets/{name}` (its fonts and logo). `invoice_document_api.py`, `app.py`; the API snapshots gain only these routes (DL-296).
+- **Step 2 (next PR).** The Invoices screen shows this page in a frame where no script runs, and Print Invoice opens the PDF in a new tab; the app's own Invoice page (`InvoiceDocument.tsx`) is removed, with a check that no second Invoice template is left.
+- **Tests:** `backend/tests/test_invoice_document.py`, `backend/tests/test_invoice_document_api.py`, `backend/tests/test_invoice_document_migration.py`, and `test_the_pdf_takes_the_screens_source_and_records_its_qr` in `backend/tests/test_invoice_qr_general.py`.
+- **Links:** DL-180, DL-221, DL-270, DL-271, DL-295, DL-296, DL-300, DL-301.
+- **Decision date:** 2026-12-02.
+
+## DL-303 — U9, step 2: the Invoices screen shows the server's Invoice page and prints its PDF
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, plan item U9; the U9 plan of four PRs, "Approved. All recommended.", 2 Dec 2026: Print Invoice opens the PDF in a new tab). Technical shape by Claude.
+- **Before.** The Invoices screen drew its own copy of the Invoice (`InvoiceDocument.tsx`), loaded the Invoice QR itself, and printed with the browser; Print Invoice waited while the QR loaded. DL-302 made the server's page the one for both, but the screen still showed its own copy.
+- **Rule.**
+  - The Invoice page on the screen is the server's page (`GET /api/v1/invoices/{id}/document`), in a frame where no script runs (`sandbox="allow-same-origin"`, without `allow-scripts`), scaled to its column. It is read again when the Invoice changes and on Reload.
+  - Print Invoice opens the server's PDF of the same page (`.../document.pdf`) in a new tab. It does not wait for the QR code: the server puts it on the page.
+  - While the page loads, "Loading the Invoice…"; when it cannot load, "The Invoice could not load." with Reload. The Khmer is Claude's and needs the owner's native check.
+  - The app has no Invoice page of its own: a test fails if an app source file holds the Invoice pay words again.
+  - The building lines on the server's page now include the building's Khmer name, as the app's own sheet did (the Tenant bot's PDF left it out).
+- **Built.** `invoices/invoiceDocumentClient.ts`; `invoices/InvoiceDetail.tsx` (the frame, the states, Print Invoice); `InvoicesPage.tsx` and `App.tsx` (the client instead of the Invoice QR read); `invoices/text.ts` (`doc_title`, `doc_loading`, `doc_failed`, `doc_reload` instead of the three QR texts); `shell/paperSheet.css` (the frame at A4 size). Removed: `invoices/InvoiceDocument.tsx` (the app's Invoice and `useInvoiceQr`). Backend: `invoice_pdf.building_lines` adds the Khmer name. Screen checks: the recorded answers gain the server's page for the one Invoice the check opens, made by `invoice_html` from that Invoice's recorded data, and the replay serves the page's fonts and logo from `invoice_pdf_assets`.
+- **Tests.** Rewritten: TEST-FE-898, TEST-FE-899, TEST-FE-903, TEST-FE-1066, TEST-FE-2257. New: TEST-FE-2559, TEST-FE-2560, and in `backend/tests/test_invoice_document.py` the building's Khmer name, the late-payment note only on a monthly Rent Invoice, a typed item's quantity and price, and the guard. Removed with the app's sheet, now checked by the server's tests: TEST-FE-1023 (Initial Rent note), TEST-FE-2321 (building lines), TEST-FE-2400 (the cut-out QR), TEST-FE-2547 to TEST-FE-2550 (the QR on the app's sheet and Print waiting for it).
+- **Links:** DL-180, DL-250, DL-270, DL-271, DL-295, DL-300, DL-301, DL-302.
+- **Decision date:** 2026-12-02.
+
+## DL-304 — D1: the owner's screen-style answers Q2 to Q7, and where the Invoice QR answers are recorded
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, questions Q2 to Q7: "Q2 - Q7 All recommended"; this entry: "start d1", 3 Dec 2026). The wording of each rule is the recommendation the owner accepted.
+- **Before.** The UI review of 29 Nov 2026 found text under 12 px, corners of many sizes, phone rules at `max-width: 640px` and at 639 px, a light-only sign-in screen and forms that only moved the focus. The answers were only in the conversation.
+- **Rules (each is built by its own later PR, which links this entry):**
+  - **Q2, text sizes (plan item U3):** text is at least 12 px in English and 13 px in Khmer, in a scale of about 7 named sizes. Sizes under these go.
+  - **Q3, corners (U5):** corner sizes are 4, 8, 12 and 999 px (pills), plus circles, as named tokens.
+  - **Q4, screen widths (U4):** phone is under 640 px, tablet 640 to 1023 px, desktop 1024 px and up, as three named widths; the 16 `max-width: 640px` rules become 639 px. The menu still turns into a drawer at 1080 px.
+  - **Q5, booking colours (U10):** the booking colours stay. Every booking bar also has words, so no state is shown by colour alone.
+  - **Q6, sign-in screen (U7):** the sign-in screen follows the device's dark setting, with the reversed logo on dark.
+  - **Q7, form errors (U8):** on a short form, the first wrong field gets the focus, as now. A long form (more than about 8 fields, or with sections) also shows an error summary at its top.
+- **The Invoice QR answers (Q1 and the eight open items of 29 Nov 2026) are recorded where they were built:** DL-295 (U0: only the Settings QR, or "Please pay at the office"; no PayWay QR for Invoices and no picture that came with the app, replacing those parts of DL-180 and DL-270), DL-298 and DL-299 (F1: a second QR for the Tenant bot, replacing DL-271's single upload; a warning when the two differ; the Invoice QR when the bot has none), DL-300 (D3: the owner's Invoice template), DL-302 and DL-303 (U9: one Invoice page from the server, the QR recorded on each sent PDF, the screen showing it in a script-free frame and Print opening its PDF). C1 (removing the code that made PayWay Invoice QRs) starts 30 days after U0 went live on the Mac mini on 2 Dec 2026, so from 2 Jan 2027.
+- **No code, test or screen change.**
+- **Links:** DL-180, DL-270, DL-271, DL-295, DL-298, DL-299, DL-300, DL-302, DL-303.
+- **Decision date:** 2026-12-03.
+
+## DL-305 — U1: each page names itself in the browser tab
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U1; "merge #133 and start U1", 3 Dec 2026). The title's form is Claude's, following DL-074's app name.
+- **Before.** Every page had the same browser tab title, "Property Rental Management", the name the app had before DL-074. A person with many tabs open, or a screen reader user, could not tell the pages apart from the tab (WCAG 2.4.2 Page Titled, level A).
+- **Rule.** The tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management", "វិក្កយបត្រ · CHETANA Residence Management". The page name is the one the menu and the page heading use. The sign-in screens show "CHETANA Residence Management", which is also the page's own title and description in `index.html`.
+- **Built.** `frontend/src/shell/pageTitle.ts` (`APP_TITLE`, `usePageTitle`), used by `AppShell.tsx`; `frontend/index.html`. `docs/006` UI-007.
+- **Tests:** TEST-FE-2561 in `frontend/src/shell/pageTitle.test.tsx`.
+- **Links:** DL-074, DL-304.
+- **Decision date:** 2026-12-03.
+
+## DL-306 — U2: the destructive buttons DL-277 left plain are red
+
+- **Type:** `OWNER DECISION` (owner, 23 Nov 2026 in DL-277: destructive buttons are red at every width; 29 Nov 2026, UI and refactoring plan, item U2; "merge #134 and start U2", 3 Dec 2026).
+- **Before.** DL-277 made Terminate, Invoice Void, Reverse payment and the Void buttons on expenses red, and listed the rest as still plain, for a later PR.
+- **Rule.** These are red now (the existing `.ui-btn.danger`), at every width: Invoice Delete Draft, Lease Cancel draft, Cancel Reservation, Customer Deactivate, Parking End agreement, Users Disable and End all sessions, Telegram Remove link, Short stay Cancel the booking, and Letters End the Lease. Users Disable was a text link; it is a red button like the others. Captions, icons, confirm dialogs and rights are unchanged.
+- **Built.** One class each in `InvoiceDetail.tsx`, `LeaseDetail.tsx`, `ReservationDetail.tsx`, `CustomerDetail.tsx`, `LeaseParkingCard.tsx`, `UsersTab.tsx` (two), `TelegramPages.tsx`, `StaySteps.tsx` and `LettersPage.tsx`.
+- **Tests:** TEST-FE-2562 in `frontend/src/shell/destructiveButtons.test.tsx` reads each of these ten buttons and fails if one is not red.
+- **Links:** DL-277, DL-304, DL-305.
+- **Decision date:** 2026-12-03.
+
+## DL-307 — R2: the recovery charge's placeholder line id says it must match migration 123
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R2; "Start with R2", 3 Dec 2026). A comment only: nothing a user sees or the database holds changes.
+- **Before.** Two places compute the placeholder line id of a recovery charge in a Deposit receipt correction (V1-056 sub-slice 10e-2b-2, DL-069): the service helper `deposit_receipt_recovery_line_id` and the database function `app.settlement_deposit_receipt_recovery_lines` of migration `20261127_123`. Both use `md5('deposit-receipt-recovery:' || draft || ':' || refund_id)::uuid`. A client names the line in its DL-032 plan steps with the helper's id; the draft holds the database's. Nothing in the helper said that the two must stay the same.
+- **Rule.** The helper's docstring says that its formula must match migration 123's, that a difference makes a plan step name a line id the draft does not have, and that the database side changes only with a new migration, together with the helper.
+- **Built.** The docstring of `deposit_receipt_recovery_line_id` in `backend/src/property_rental/settlement_correction.py`. No code, schema, API or test change.
+- **Tests:** unchanged. `test_a_recovery_charge_placeholder_line_id_is_fixed_by_the_draft_and_the_refund` in `backend/tests/test_settlement_correction.py` pins the helper's value for one draft and Refund; the PostgreSQL tests in `backend/tests/test_settlement_deposit_receipt_recovery_line_migration.py` use the helper's id against drafts the database records.
+- **Links:** DL-069 (V1-056 sub-slice 10e-2b-2), DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-12-03.
+
+## DL-308 — D2: docs/006 says what the app does for UI-007, UI-008, UI-011 and UI-094
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item D2; "ok D2", 3 Dec 2026). Docs only: the rules are the owner's earlier answers and the app as built; nothing a user sees changes.
+- **Before.** Four rules in `docs/006` did not say what the app does or will do. UI-007 named only WCAG 2.2 AA and the button look. UI-008 listed 12 menu items from before DL-074. UI-011 asked for breadcrumbs, which the app does not have. UI-094 asked for error summaries, which no form has. The DL-304 answers were only in the decision log.
+- **Rule.** Each of the four rules gets an "Amended by DL-308" note under its old text:
+  - **UI-007:** text is at least 12 px in English and 13 px in Khmer (DL-304 Q2, plan item U3); no state is shown by colour alone, and every booking bar has words (DL-304 Q5, U10); buttons that delete, end or undo a record are red at every width (DL-277, DL-306, built).
+  - **UI-008:** the menu as built: Home and seven sections (Operations, Leasing, Property, Ledger, Human resources, AI staff, Administration) with their items and tabs. A tab or item a person has no capability for is hidden, never shown as unavailable; the server still checks every route. At 1080 px and narrower the menu is a drawer (DL-304 Q4). `MENU` in `frontend/src/shell/navigation.ts` is the one place it is set.
+  - **UI-011:** no breadcrumbs. Pages and record pages have stable addresses; a long list on a record has a `?view=` page; "Back to X" returns to the page the person came from with its tab, filters, sort, page and scroll place, or to the parent list when the record was opened directly; tabs replace the address; the Unit page's record buttons open the record (DL-107).
+  - **UI-094:** every form puts the cursor on its first wrong field after a refused Save (built 29 Nov 2026); a long form (more than about 8 fields, or with sections) also shows an error summary at its top that links to each wrong field (DL-304 Q7, U8); a short form has no summary.
+- **Not in D2.** DL-304 Q3 (corners) and the widths of Q4 are design tokens, not `docs/006` rules. Q6 (the sign-in screen on dark) belongs with the sign-in rules UI-109 to UI-113. Plan items U4, U5 and U7 update their own docs.
+- **Built.** `docs/006_UI_SPECIFICATION.md` (UI-007, UI-008, UI-011, UI-094). No code, schema, API or test change.
+- **Links:** DL-074, DL-107, DL-277, DL-304, DL-305, DL-306.
+- **Decision date:** 2026-12-03.
+
+## DL-309 — D2b: plain buttons are outline buttons, and only the main action of an area is filled
+
+- **Type:** `OWNER DECISION` (owner, 7 Nov 2026 17:30, UI v81 round 3: "one filled button per area", plain buttons as outline buttons as in design v81; recorded by plan item D2b, "ok, start D2b", 3 Dec 2026). The rule was built in round 3; this entry and the `docs/006` note record it. The round 3 report left the decision log entry for another thread, and none was written.
+- **Before.** DL-107 part (2) (28 Oct 2026) gave every button a light green fill, green words and a green edge with a small shadow, and made the chosen part of a switch green with Paper words. UI-007 in `docs/006` still described that look.
+- **Rule.** It replaces DL-107 part (2)'s look; DL-107's rule that a button never looks like a text box stays.
+  - A plain button is an outline button: a Paper fill (in dark, the dark card colour), a dark edge, bold centred words in the text colour, no shadow; under the pointer the fill changes shade.
+  - Its bold centred words and its hover shade tell it from a text box, whose words are normal and start at the left.
+  - Only the one main action of an area is a filled green button, with Paper words.
+  - The chosen part of a switch has the selected-card look (a tint, a green line under it, bold words), so an area never shows two filled buttons.
+  - Words reach 4.5:1 on the fill and under the pointer; the edge 3:1 on cards and on the page; in light and dark.
+- **Built** (UI v81 round 3, 7 Nov 2026): the button colours `--btn-bg`, `--btn-hover`, `--btn-text`, `--btn-edge` and `--btn-shadow` in `frontend/src/shell/shell.css`; `.ui-btn`, `.ui-seg` and the switch's chosen part in `frontend/src/shell/screens.css`. This entry changes only `docs/006` UI-007; no code, schema, API or test change.
+- **Found while recording it.** The comments in `shell.css` and `buttons.test.ts` say that a text box keeps a light grey edge. The text boxes of the signed-in app use `--border-strong` (`#79776f`), the same colour as a button's edge, so the edge does not tell them apart; the bold centred words and the hover shade do. The comments are left for a later code PR.
+- **Tests:** unchanged. TEST-FE-1076 in `frontend/src/shell/buttons.test.ts` checks the button colours and their contrast in light and dark, the outline rule of buttons, switches, the date and calendar buttons and the icon buttons, the bold centred words, and the switch's selected-card look.
+- **Links:** DL-107, DL-306, DL-308.
+- **Decision date:** 2026-12-03.
+
+## DL-310 — R3: the error handlers and the request middleware move out of `create_app()`
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R3; "ok R3", 3 Dec 2026). A refactor: nothing a user or a client sees changes.
+- **Before.** `create_app()` in `backend/src/property_rental/app.py` was about 1,600 lines: the settings and the `FastAPI` object, 35 error handlers, the request middleware and about 90 router includes, all in one function.
+- **Rule.**
+  - The 35 error handlers live in `_add_error_handlers(app)`, and the request middleware (`add_request_id`: the request id, the 500 answer for an unhandled exception, the no-store caching rule and the log lines) in `_add_request_middleware(app, logger)`. Both are moved word for word, in the same order.
+  - `create_app()` calls them where the code was: after the `FastAPI` object is made and before the routers. Its parameters do not change (109 test files call it by keyword).
+  - The routers stay in `create_app()`. One function for all of them would need about 90 parameters; splitting them by area is a possible later step (R3b), only if the owner asks for it.
+- **Built.** `backend/src/property_rental/app.py`: two new module functions; `create_app()` is 1,156 lines (was 1,615). No API, schema, migration or test change.
+- **Check.** The moved lines are identical to the old ones (compared line by line). `backend/tests/snapshots/openapi.json` and `app_wiring.txt` are unchanged (DL-296), and the same 9,360 tests are collected.
+- **Links:** DL-296 (R0, the safety net for refactors).
+- **Decision date:** 2026-12-03.
+
+## DL-311 — U4: one phone limit; a 640 px window is a tablet
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q4 in DL-304 and item U4; "ok U4", 3 Dec 2026, keeping the parts' own widths).
+- **Before.** DL-304 Q4 set a phone under 640 px, a tablet 640 to 1023 px and a desktop 1024 px and up. 16 media rules used `max-width: 640px` and 3 used `min-width: 641px`, so a window exactly 640 px wide got phone layouts in those places and tablet layouts elsewhere. The phone's Back closed a drawer up to 640 px (`ui.tsx`).
+- **Rule.**
+  - A phone is under 640 px (`max-width: 639px`), a tablet 640 to 1023 px (`min-width: 640px`, `max-width: 1023px`) and a desktop 1024 px and up (`min-width: 1024px`). The menu is a drawer at 1080 px and narrower, as before.
+  - The three are named in `frontend/src/shell/screenWidths.ts` (`PHONE`, `TABLET_UP`, `DESKTOP`) and in a note at the top of the narrow-screen part of `shell.css`. CSS cannot use the names in a media rule, so it writes the numbers.
+  - The parts that fold at their own width keep it (owner, "ok U4"): 480, 520, 600, 620, 760, 900, 1280 and 1399 px (`max-width`), and 700 and 1200 px (`min-width`). Any other width needs a decision first.
+- **Built.** The 16 rules are now `max-width: 639px` and the 3 rules `min-width: 640px`, in `shell/screens.css`, `shell/shell.css`, `telegram/telegram.css` and `shortstays/shortStays.css`; `ui.tsx` uses `PHONE`; three comments that said "above 640 px" say "from 640 px". Only a window exactly 640 px wide looks different; no screen check size is 640 px, so their pictures do not change.
+- **Tests:** TEST-FE-2563 in `frontend/src/shell/screenWidths.test.tsx` reads every CSS file and fails on `max-width: 640px`, `min-width: 641px`, `max-width: 1024px` or `min-width: 1023px`, and on any media width not on its list; it also checks the three names and that the drawer's Back uses `PHONE`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308 (UI-008: the menu drawer at 1080 px).
+- **Decision date:** 2026-12-03.
+
+## DL-312 — U5: five corner tokens; every corner on a screen uses one
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q3 in DL-304 and item U5; "ok U5", 3 Dec 2026).
+- **Before.** The screens used 20 corner sizes: 2, 3, 4, 6, 7, 8, 10, 12 and 999 px, 0.375, 0.4, 0.5 and 0.75 rem, 50%, a `--radius` token of 8 px and a `--r` that nothing set (always 12 px).
+- **Rule.**
+  - Five tokens in `shell.css` `:root`, which every screen loads, the sign-in screen too: `--radius-s` 4 px, `--radius-m` 8 px, `--radius-l` 12 px, `--radius-pill` 999 px and `--radius-circle` 50%.
+  - Every corner on a screen is one of them or 0. A size off the scale moved to the nearest token, a tie upwards: 2 and 3 px to 4; 6 and 7 px, 0.375 and 0.4 rem to 8; 10 px to 12. The old `--radius` is gone (its 20 uses are `--radius-m`).
+  - The printed sheets keep their corners in mm (`shell/paperSheet.css`, `payments/receiptDocument.css`, `hr/staffCard.css`): they are paper sizes.
+- **Built.** 155 corner rules in 11 CSS files. What looks different: 35 corners grow by 1 to 2 px (the menu items, the booking bars, the older forms, the menu's fly-out, the bill field, the booking lines, Telegram visits and two legend swatches). No screen's size or layout changes: of the 288 screen check pictures none changes height, and 123 change by a few corner pixels only (at most 1,313 pixels, the Short stays calendar's bars).
+- **Tests:** TEST-FE-2564 in `frontend/src/shell/corners.test.tsx` checks the five tokens and that every corner is 0 or a token, with mm only on the printed sheets. TEST-FE-1933 (`subTabs.test.tsx`) reads the sub-tab box's corner as `var(--radius-m)` instead of `8px`, and its no-pill check also refuses `--radius-pill`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-311.
+- **Decision date:** 2026-12-03.
+
+## DL-313 — U3: seven text sizes; every text size on a screen uses one
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q2 in DL-304 and item U3; the scale 12, 14, 15, 16, 18, 22 and 28 px, "scale ok", and "ok U3" with the nearest-size rule, 3 Dec 2026).
+- **Before.** The screen CSS set text in 196 places with 38 sizes from 10.9 to 32 px. Measured on the 36 screens, 34 sizes were drawn outside the printed sheets, 29 of them off the scale: 0.8rem (12.8 px, on 2,897 pieces of text), 0.82rem, 0.86rem and others; the browser's own sizes on the older Invoices, Utilities and Meters parts (plain buttons and `small` 13.3 px, headings 18.7 and 24 px, `code` 13 px); and KPI numbers that fit their card at any size from 16.8 to 21.4 px.
+- **Rule.**
+  - Seven tokens in `shell.css` `:root`, in rem: `--fs-xs` 12 px, `--fs-s` 14, `--fs-m` 15, `--fs-body` 16, `--fs-l` 18, `--fs-xl` 22 and `--fs-xxl` 28 px. (`--text` is a colour name, so the tokens are `--fs-`.)
+  - Khmer text is at least 13 px: `html[lang="km"]` sets `--fs-xs` to 13 px.
+  - Every text size on a screen is a token, `inherit` or 0. A size moved to the nearest token, a tie upwards, and under 12 px to 12: 12.5 and 12.8 px to 12; 13 to 14.4 px to 14; 14.7 to 15.2 px to 15; 16 to 16.8 px to 16; 17.6 to 19.2 px to 18; 20 to 24 px to 22; 25.6 to 32 px to 28. The two `em` sizes are 14 px.
+  - Text the browser would size itself has a size, by `:where()` rules that any class rule overrides: h2 22 px, h3 18, h4 16, h5, plain buttons, `small`, `code` and `pre` 14, h6 12, and form fields 16 px (a phone does not zoom in on a field of 16 px). The printed sheets keep the browser's own sizes.
+  - A KPI number still grows and shrinks to fit its card, between two tokens: 12 to 16 px in a very narrow card, else 16 to 22 px.
+  - The printed sheets (`shell/paperSheet.css`, `payments/receiptDocument.css`, `hr/staffCard.css`, `quotations/quotationDocument.css`) and `@media print` rules keep their pt sizes.
+- **Built.** 174 text sizes in 10 CSS files; the age bar's day label on the Invoice (`.ui-agelbl small`) is 12 px like its date. Measured again on the 36 screens in English and Khmer at 1440 and 390 px: all drawn text is on the scale (12 px in English, 13 px in Khmer) apart from the KPI numbers, the printed sheets are unchanged, and every form field is 16 px. What looks different: small text moves by up to 1.3 px; the older parts' headings drop from 24 to 22 px and from 18.7 to 18 px and their buttons grow from 13.3 to 14 px; page titles of 23.2 px are 22 px. Many pages grow or shrink a little in height (145 of the 288 screen check pictures); no screen overflows, cuts text or has a small target.
+- **Tests:** TEST-FE-2565 in `frontend/src/shell/textSizes.test.tsx` checks the tokens, the Khmer rule and the `:where()` sizes, and that every text size in the CSS is a token, apart from print and the KPI range. The screen checks (`frontend/e2e/screens.spec.ts`) have a check 8: every drawn text on every screen and size is on the scale. TEST-FE-1940 (`layouts.test.tsx`) reads the narrow KPI number's range as `clamp(var(--fs-xs), 13cqi, var(--fs-body))`. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308, DL-312.
+- **Decision date:** 2026-12-03.
+
+## DL-314 — U6: every text colour reaches 4.5:1 on every background, light and dark
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item U6; "ok U6" with the warning and accent colours as well, 3 Dec 2026).
+- **Before.** Five text colours fell under 4.5:1 (WCAG 2.2 AA, normal text) on some backgrounds of the app: light `--muted` `#6b6962` on `--sunken` (4.10:1) and `--selected` (4.13:1); dark `--muted` and `--nav-muted` `#999388` on `--selected` and the chosen menu item (3.76:1), `--hover` and the menu item under the pointer (4.17:1) and the green, amber and blue notice fills (4.41 to 4.49:1); light `--warn` `#8f5b0f` on `--sunken` (4.27:1) and `--selected` (4.30:1); light `--accent-text` `#836547` on `--sunken` (4.00:1), `--selected` (4.03:1) and the red notice fill (4.44:1). No screen check drew these pairs in light, and the screen checks do not look at dark.
+- **Rule.** Every text colour reaches 4.5:1 on every background colour of the app, in light and in dark, and the menu's words on the menu.
+- **Built.** In `frontend/src/shell/shell.css`: light `--muted` `#62605a` (lowest 4.69:1); dark `--muted` and `--nav-muted` `#aba599` (lowest 4.69:1); light `--warn` `#88560e` (lowest 4.63:1); light `--accent-text` `#785c41` (lowest 4.60:1). `--focus` keeps `#836547`: a focus ring needs 3:1. Grey text is a little darker in light and a little lighter in dark; warnings and the accent's words are a little darker in light. Nothing moves: no screen check picture changes size. The sign-in screen has its own copy of the colours (`--si-warning` `#8f5b0f` on its own amber fill, 4.5:1 or more); it is left for U7, the sign-in item.
+- **Tests:** TEST-FE-2566 in `frontend/src/shell/textContrast.test.tsx` reads the light and dark tokens and checks every text colour on every background, the menu's words on the menu and the chosen menu item. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-107, DL-313.
+- **Decision date:** 2026-12-03.
+
+## DL-315 — U7: the sign-in screen follows the device's dark setting
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q6 in DL-304 and item U7; "ok U7", 3 Dec 2026).
+- **Before.** The sign-in screen took all its colours from its own `--si-*` tokens in `frontend/src/signIn.css`, copies of the app's light colours, and had no dark rules: a phone or computer in dark mode signed in on a bright screen, and only the build line under the card followed the dark setting. The brand panel shared `--si-primary` with the main button.
+- **Rule.** The sign-in screen follows the device's dark setting, as the signed-in app does (`:root:not([data-theme="light"])` under `prefers-color-scheme: dark`), with the app's dark colours and the reversed logo on a dark panel. Its words reach 4.5:1 and its edges and focus ring 3:1, in light and dark.
+- **Built.**
+  - Every `--si-*` token has a dark value, the app's own (`shell.css`): page `#161b18`, card `#252a28`, text `#f2eee5`, grey text `#b9b0a3`, headings, links and the main button `#99bba3` with dark words, and the app's dark green, amber and red notices. The brand panel's grey words are `#aba599` (DL-314).
+  - The brand panel has its own token, `--si-brand-bg`: green `#4d6153` in light, as before, and `#1b201e` in dark, like the app's dark menu. The reversed logo (`CHETANA_Logo_Horizontal_Reverse.svg`, the light one) is unchanged on it.
+  - Text boxes have their own token, `--si-input`: `#faf8f3` in light, `#1b201e` in dark, as in the app; their edge is 3.68:1 on it.
+  - The light warning colour is the app's `#88560e` (DL-314).
+  - The QR box of the two-step setup stays white, so a phone can read the code.
+  - In light the sign-in screen is unchanged to the pixel (sign-in and "Forgot your password?", desktop and phone).
+- **Tests:** TEST-FE-2567 in `frontend/src/signInColours.test.tsx`: every `--si-*` token has a dark value; the words, edges and focus ring reach their contrast in light and dark; the panel and the text boxes use their tokens; the panel keeps the reversed logo. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-314.
+- **Decision date:** 2026-12-03.
+
+## DL-316 — U10: every booking bar says its state in words
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q5 in DL-304 and item U10; "ok U10", 3 Dec 2026).
+- **Before.** On the Short stays Calendar a booking bar showed only the guest's name. Booked, Checked in, Checked out and From a booking site differed only by the bar's colour; not paid only by an orange dot; a booking site holding the same nights only by a red outline, with its words in a hover tip that a phone cannot show. A screen reader heard "not paid" and "checked out", but never "Checked in" or "Booking site".
+- **Rule.** The booking colours, the orange dot and the red outline stay, and every booking bar also says its state in words, so no state is shown by colour alone (WCAG 1.4.1; UI-007 as amended by DL-308).
+- **Built.**
+  - Under the guest's name, a line of small words (12 px, 13 px in Khmer): Booked, Checked in, Checked out or Booking site, the words of the colour legend; then "· Not paid" when the booking is not paid; then "· Also on <site>" when a booking site also holds its nights. In Khmer: បានកក់, បានចូល, បានចេញ, គេហទំព័រកក់, មិនទាន់បង់, and the one new text ក៏មាននៅ <site>.
+  - The bar's name for a screen reader and its hover text say the same words, for example "Lim Dara · Booked · Not paid · ST260001". They replace the texts "{0}, not paid" and "{0}, checked out".
+  - Both lines fit the 44 px bar. Like the guest's name, the words widen the night columns where they need to, so they are never cut off: in the screen checks the phone calendar is 36 px wider (its first two nights 54.5 px to 72.5 px).
+  - The other bars (Lease, Reserved, Not for rent, Closed and a booking site's own hold) already showed a word and are unchanged, as are the colours and the legend.
+- **Tests:** TEST-FE-2568 in `frontend/src/shortstays/barWords.test.tsx`: a bar of each kind (booked, not paid, checked in, checked out, booking site, also on a booking site) shows its words under the guest's name and has them in its name, in English and Khmer. TEST-FE-1600 expects the new name and words. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308.
+- **Decision date:** 2026-12-03.
+
+## DL-317 — U8: a refused long form shows an error summary at its top
+
+- **Type:** `OWNER DECISION` (owner, 29 Nov 2026, UI and refactoring plan, Q7 in DL-304 and item U8; "ok U8", 3 Dec 2026).
+- **Before.** After a refused Save every form put the cursor on its first wrong box (`useFocusAfterRefusedForm`, 29 Nov 2026), and each wrong box showed its red message. A long form gave no overview of what to fix, except Receive payment and Create Invoice, which draw their own summary.
+- **Rule.** On a short form the first wrong field gets the cursor, as before. A long form (more than about 8 fields, or with sections) also shows an error summary at its top that links to each wrong field (UI-094 as amended by DL-308).
+- **Built.**
+  - One rule for every form, like the cursor rule: `ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`, drawn once by `App.tsx`, reads a refused form after its Save. Forms already mark a wrong box with `aria-invalid="true"` and show its red message (`ui-error`), so no form has its own code for it.
+  - A form is long when it has more than 8 fields or 2 or more section headings (h2 to h4). A group of option buttons or check boxes in a fieldset with a legend counts as one field, and so do option buttons with one name; hidden boxes and buttons are not fields.
+  - The summary is a red notice at the top of the form, across all its columns: "Check these 4 boxes" ("Check this box" for one; Khmer "ពិនិត្យប្រអប់ 4 នេះ", "ពិនិត្យប្រអប់នេះ"), then one line per wrong box in the form's order: its label without "Required" and its red message (the one the box points at, else the one in its own field), for example "Monthly Rent: Enter the monthly Rent." Khmer uses "៖" after the label.
+  - Each line moves the cursor to its box and scrolls it into view. The lines are buttons that look like links, 44 px tall: the app's addresses are `#/` pages, and a dialog keeps Tab among its buttons and boxes.
+  - The cursor still goes to the first wrong box, so the summary is not read aloud as well; it is the first thing in the form.
+  - It is made again at each Save, not while typing, and goes away when a Save finds no wrong box or no box is marked wrong any more.
+  - A form that already shows its own summary (a red notice with a list: Receive payment, Create Invoice) keeps it and gets no second one.
+  - Of the forms on the 36 screens of the screen checks, New Lease is long (sections) and gets the summary; Receive payment is long but keeps its own. Forms in dialogs follow the same rule when they are refused.
+- **Tests:** TEST-FE-2569 in `frontend/src/shell/errorSummary.test.tsx`: a refused 9-field form shows the summary at its top with one line per wrong box (label without "Required", the red message, not the hint, also when the message is only in the field); a line moves the cursor; the cursor still goes to the first wrong box; the summary is made again at the next Save and goes away when nothing is wrong or the form clears its wrong boxes; an 8-field form has none; a short form with sections has one; a form with its own summary gets none; the summary spans all columns; the Khmer words. Trace entry in `ops/traceability.json`.
+- **Links:** DL-304, DL-308.
+- **Decision date:** 2026-12-03.
+
+## DL-318 — R4: the shared test reads and colour checks are written once
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R4; "ok R4", 3 Dec 2026). A refactor of test code only: nothing a user sees, a client receives or the database holds changes.
+- **Before.**
+  - Backend: three database reads were copied in several PostgreSQL suites: a deposit's held value (`app.deposit_held_value_at`) in 4 suites and inside one test, an Invoice line's outstanding amount (`app.invoice_line_outstanding`) in 2, and the database's own clock (`clock_timestamp()`, TEST-019) in 3. About 90 other suites import these names (`held`, `outstanding`, `database_now`) from those suites.
+  - Frontend: the three colour tests (buttons, TEST-FE-1076; text colours, TEST-FE-2566; sign-in colours, TEST-FE-2567) each had their own copy of the same helpers: find a CSS rule, read its colour tokens, and measure contrast.
+- **Rule.**
+  - A read or check that several tests share is written once, in a support file next to them: `backend/tests/database_test_support.py` (named like the other `*_test_support.py` files) and `frontend/src/shell/colourChecks.ts`, which only tests import.
+  - The suites keep the names other suites import. `held`, `outstanding` and `database_now` stay where they were, with the same arguments, and call the shared reads; the strict type check does not let a suite pass on a name it only imported.
+- **Built.**
+  - `database_test_support.py`: `database_clock(url)`, `deposit_held_value(url, deposit, *, as_of_now=False)` and `invoice_line_outstanding(url, line)`. Each suite keeps its own choice: three read the held value for all time (`'infinity'`), two as of the statement's time (`as_of_now=True`). Nine suites changed; the importing suites did not.
+  - `colourChecks.ts`: `rule`, `colourMap`, `colours` and `contrast`. `rule` finds the "{" right after the selector, as the sign-in test did, which gives the same block as before for every selector used. The three tests import it; their test numbers and checks are unchanged.
+  - Left out (a possible R4b, only if the owner asks): each suite's own small query helper (`one`, `row`, `rows`, `scalar`, about 17 copies of different shapes), and the look-alikes that read something else (the reservation's `held`, the staff `held` capabilities, the reports `held`).
+- **Check.** Backend formatting, lint and the strict type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged); the same 9,360 tests are collected. The nine PostgreSQL suites run in CI on a new database (they are on its list, and `scripts/ci-what-changed.py` asks for the database checks for this change). Frontend formatting, lint, type check, build and the 288 screen checks pass; the three colour tests still fail when a text, button or sign-in colour is made too light or a dark sign-in colour is missing.
+- **Links:** DL-296 (R0), DL-314 (U6), DL-315 (U7).
+- **Decision date:** 2026-12-03.
+
+## DL-319 — R5: the private helpers called `_uuid` and `_decode_cursor` are named for what each does
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R5; "ok R5", 3 Dec 2026). A rename of private functions only: no API answer, cursor format, error or stored value changes.
+- **Before.**
+  - 23 private functions in `backend/src/property_rental/` were called `_uuid` (22 module functions and one request validator), and they did six different jobs. Nine more modules imported three of them. A reader, a search or the code graph could not tell them apart.
+  - 10 modules each had their own `_decode_cursor` (and 6 an `_encode_cursor`), each for a different page-cursor format.
+- **Rule.** A private helper is named for what it does, not only for the type it handles, so two helpers that do different things do not share a name. Helpers are merged only when they are identical copies, and not merely because they share a name.
+- **Built.**
+  - `_nonzero_uuid(value, name)`: checks that a command's id is a nonzero UUID and returns it; the module's own error names the field. 8 modules (Adjustment reversal, Deposit receipt reversal, Final Settlement, Lease deposit forfeiture, Payment move, Payment return, Reservation deposit draft, Settlement correction).
+  - `_require_nonzero_uuid(value)`: the same check with no return value ("A non-nil UUID is required"). 7 modules (Credit, Credit and Refund reads, Payment allocation, Payment confirmation, Payment reads, Receipt, Refund), and the 9 modules that import it from Payment allocation, Payment confirmation or Payment reads.
+  - `_response_uuid(value)`: reads an id from a database answer, which must be canonical UUID text. Customer ledger read, Termination deposit, Termination invoice.
+  - `_uuid_or_none(value)`: an optional id from AI Manager input, where empty or unreadable text gives none. AI Manager answer and report.
+  - `_optional_uuid(value)`: none stays none, other values must be a UUID. Report totals, now with the name Units and Utilities already used for the same job.
+  - `_uuid_from_text`: the request validators that turn text into a UUID (Ledger money API, Ledger posting API).
+  - Each cursor pair is named for the list it pages: `_invoice_cursor`, `_customer_cursor`, `_reservation_cursor`, `_lease_created_cursor` (the Lease list and timeline), `_unit_sort_cursor` (the Unit list and timeline), `_utility_date_cursor` (meters and readings), `_rate_cursor` (the three rate lists), `_deposit_ledger_cursor`, `_credit_refund_cursor` and `_draft_cursor`, each with `_encode_` or `_decode_` in front.
+  - Not merged: the identical copies (Final Settlement and Settlement correction; the two AI Manager modules; Utilities and the Utility API) are one to five lines each, and merging them would make one module import another module's private function. The look-alikes `_target_uuid`, `_actor_uuid`, `_cursor` and `_timestamp` keep their names.
+  - Two tests import a renamed cursor helper (`test_invoice.py`, `test_credit_refund_api.py`); only their imports and calls changed.
+- **Check.** A token comparison of all 44 changed files shows that only the names, line wrapping and import order changed. The R0 API snapshots (DL-296) are unchanged. The same 9,360 tests are collected. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED` in `backup_job.py`, is Linux-only and unchanged). The PostgreSQL suites run in CI.
+- **Links:** DL-296 (R0), DL-318 (R4).
+- **Decision date:** 2026-12-03.
+
+## DL-320 — R6: the screens at the frontend/src/ root move into their feature folders
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R6; "ok R6", 4 Dec 2026). A move of files only: nothing a user sees changes.
+- **Before.** 117 files sat at the `frontend/src/` root: the older workspace screens (for example `CustomerManagement.tsx`, `InvoiceManagement.tsx`, the Financial workspace), their helpers and tests, the API clients, and the app's entry files. The feature folders already held their own screens and clients.
+- **Rule.**
+  - A screen lives in its feature folder, with its tests.
+  - A helper or client moves into a feature folder when only that feature uses it.
+  - A client that several features or `App.tsx` use stays at the root for now, beside `App.tsx`, `main.tsx`, `styles.css`, `vite-env.d.ts` and `signInText.ts` (the language helper 206 files use).
+- **Built.** 73 files moved with `git mv`, so their history follows them; 44 stay at the root (19 shared clients and their tests, and the entry files):
+  - `financial/` (31): `financialActionContext.ts`, `financialActionContextSequence.ts`, `FinancialAllocationReceiptWorkspace.tsx`, `FinancialConfirmation.test.tsx`, `FinancialConfirmation.tsx`, `financialContracts.test.ts`, `financialContracts.ts`, `FinancialCreditWorkspace.tsx`, `FinancialEvidence.tsx`, `FinancialEvidencePaging.test.tsx`, `financialJson.test.ts`, `financialJson.ts`, `FinancialManagement.test.tsx`, `FinancialManagement.tsx`, `FinancialPaymentWorkspace.tsx`, `financialRecovery.test.ts`, `financialRecovery.ts`, `FinancialRecoveryNotice.tsx`, `financialReferenceClient.test.ts`, `financialReferenceClient.ts`, `FinancialRefundWorkspace.tsx`, `financialResponse.ts`, `financialUi.test.ts`, `financialUi.ts`, `financialUiContext.test.ts`, `financialUiContext.ts`, `FinancialWorkspaces.test.tsx`, `paymentReversalContext.ts`, `paymentReversalContextSequence.ts`, `sealedIntentStore.test.ts`, `sealedIntentStore.ts`.
+  - `leases/` (16): `DepositManagement.test.tsx`, `DepositManagement.tsx`, `leaseEnforcementClient.test.ts`, `leaseEnforcementClient.ts`, `leaseEnforcementContract.ts`, `LeaseEnforcementEvidence.tsx`, `LeaseEnforcementManagement.test.tsx`, `LeaseEnforcementManagement.tsx`, `leaseEnforcementRecovery.test.ts`, `leaseEnforcementUi.ts`, `LeaseManagement.test.tsx`, `LeaseManagement.tsx`, `leaseParkingClient.test.ts`, `leaseParkingClient.ts`, `LeaseWarningWorkspace.tsx`, `RentNonpaymentWorkspace.tsx`.
+  - `customers/` (6): `CustomerAccountLedger.test.tsx`, `CustomerAccountLedger.tsx`, `CustomerLedgerEvidence.tsx`, `customerLedgerFixtures.ts`, `CustomerManagement.test.tsx`, `CustomerManagement.tsx`.
+  - `utilities/` (5): `measurementUnits.ts`, `UtilityLeaseWorkflows.test.tsx`, `UtilityLeaseWorkflows.tsx`, `UtilityManagement.test.tsx`, `UtilityManagement.tsx`.
+  - `invoices/` (4): `billingJournal.test.ts`, `BillingRunDiagnostics.tsx`, `InvoiceManagement.test.tsx`, `InvoiceManagement.tsx`.
+  - `signin/` (4): `signIn.css`, `signInColours.test.tsx`, `SignInScreens.test.tsx`, `SignInScreens.tsx`.
+  - `settings/` (2): `ConfigurationManagement.test.tsx`, `ConfigurationManagement.tsx`.
+  - `reservations/` (2): `ReservationManagement.test.tsx`, `ReservationManagement.tsx`.
+  - `units/` (2): `UnitInventoryPanel.test.tsx`, `UnitInventoryPanel.tsx`.
+  - `moveout/` (1): `settlementForms.ts`.
+  - `financial/` and `signin/` are new folders. 186 relative imports in 100 files were rewritten; `signInColours.test.tsx` reads its two files at their new paths, and `backend/tests/test_settlement_forms_ts.py` checks `moveout/settlementForms.ts`.
+  - `LeaseManagement.tsx`, `ReservationManagement.tsx` and `UnitInventoryPanel.tsx` are used only by their own tests, not by the app. They moved like the rest; removing them is a separate owner decision.
+- **Trace.**
+  - 508 entries in `ops/traceability.json` name one of the 28 moved test files; only their `test_path` changed. Test numbers, names and notes are unchanged.
+  - `backend/tests/test_traceability.py` lists the 28 moved files (`MOVED_TEST_FILES`), so its history checks read those entries at their first-recorded paths, as V1-058 R2 did for the Unit tests. `as_first_recorded` now applies a recorded entry change and a path move together, which TEST-FE-189 needs. The 16 hard-coded test file names carry their folder.
+  - The decision log, `ops/STATE.json` and the earlier `ops/` slice plans keep the paths they recorded at the time. `docs/005` and `docs/007` name the new paths.
+- **Check.** A comparison of all 100 changed frontend files with the base shows only import paths and Prettier's wrapping changed. The frontend run has the same 2,588 tests with the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). Formatting, lint, type check, build and the 288 screen checks pass. The trace check passes, and still fails when a moved entry's notes or path is changed. Backend formatting, lint and the type check pass (the one type error on this Mac, `os.POSIX_FADV_DONTNEED`, is Linux-only and unchanged).
+- **Links:** DL-296 (R0), DL-297 (R1), DL-319 (R5).
+- **Decision date:** 2026-12-04.
+
+## DL-321 — R7a: the saved customer reconciliation moves out of App.tsx
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R7; the owner's overnight instruction of 4 Dec 2026 to build and merge the remaining waves). A move of code only: nothing a user sees or the browser stores changes.
+- **Before.** `App.tsx` (2,939 lines) held, above the `App` component, the about 415 lines that keep a Customer command whose result is not yet known: the IndexedDB key store, the AES sealing of the saved record in local storage, reading and writing it, and the browser lock that makes a reload or a second tab check it first.
+- **Rule.** The saved customer reconciliation lives in `frontend/src/customers/reconciliationStore.ts`. `App.tsx` imports the five names it uses: `CUSTOMER_RECONCILIATION_STORAGE_KEY`, `sameCustomerReconciliation`, `readStoredCustomerReconciliation`, `reserveCustomerReconciliation` and `clearCustomerReconciliation`.
+- **Built.**
+  - The new file is the old lines unchanged, with `export` on three of them and an import of the `CustomerReconciliationRequirement` type. `App.tsx` is the old file without those lines and with one import; it is now 2,529 lines.
+  - The storage key, database name, key id, sealed format and lock name are unchanged, so a record saved before this change is still read. The open database is still kept once per page.
+  - `App.test.tsx` imports the reserve and clear functions from the new file; its tests stay where they are, so no trace entry changes.
+  - Left for later parts of R7: App's customer-gate state and handlers, then the property configuration and the recovery codes, each into a hook. The 51 page blocks use about 60 of App's values and 46 of its props, so moving them as one block would not help. The only provider, `BuildingChoiceProvider`, is already its own component.
+- **Check.** A comparison shows the two files are exactly the old lines, as described. The same 2,588 frontend tests give the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). Formatting, lint, type check, build and the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-320 (R6).
+- **Decision date:** 2026-12-04.
+
+## DL-322 — R8: the Telegram pages and the Spending page split into one file per page or tab
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R8; the owner's overnight instruction of 4 Dec 2026 to build and merge the remaining waves). A move of code only: nothing a user sees changes.
+- **Before.** Two files held many screens each. `frontend/src/telegram/TelegramPages.tsx` (3,959 lines) held the eight Telegram and Visit request pages with their dialogs. `frontend/src/ledger/SpendingPage.tsx` (3,455 lines) held the three Spending tabs with their dialogs, and also the form parts that six other Ledger pages import from it.
+- **Rule.** One file per page or tab, with its own dialogs. A part that more than one of these files uses lives in the folder's `parts.tsx` (the rule of DL-297), or in a named parts file when only one group of screens shares it. No file imports a file that imports it back.
+- **Built.** Each top-level part moved word for word; the only additions are `export` on parts another file now uses, the imports each file needs, and a one-line header on the new parts files.
+  - `telegram/`: `parts.tsx` (the page props, `usePage`, the waiting, no-Property and done states, and the small text helpers), `NoticesPageView.tsx`, `LinkedTenantsPage.tsx` (with the Remove link dialog), `SentOnTelegramPage.tsx` (with the Invoices, Receipts and Warnings lists), `TelegramHealthPage.tsx`, `ContactOfficePage.tsx` (with the desk draft and Answer dialog), `FaqPageView.tsx` (with the FAQ dialog), `visitParts.tsx` (the Visit request words both Visit files use), `VisitRequestsPageView.tsx` and `VisitRequestDialog.tsx` (with `VisitDeskLines`). `TelegramPages.tsx` keeps its header and style imports and re-exports the same names as before, so `App.tsx` and the tests import from it unchanged.
+  - `ledger/`: `parts.tsx` (`useBusy`, `Done`, `Failure`, `FieldError`, `AmountField`, `SupplierField`, `pick`, `supplierId`, `addDays`), `spendingParts.tsx` (the rights, the request status chips and actions, and the parts the three tabs share), `RequestsTab.tsx`, `RequestDetailView.tsx`, `RequestDialog.tsx`, `ActionDialog.tsx`, `ExpensesTab.tsx` (with the Void dialog), `ExpenseDialog.tsx` and `BillsTab.tsx` (with the Pay and Reverse payment dialogs). `SpendingPage.tsx` keeps the page itself, its props and its tab type. Bank and cash, Fixed assets, Opening, Month end, Budget and Books check import their form parts from `ledger/parts.tsx` instead of from `SpendingPage.tsx`.
+  - `shell/destructiveButtons.test.tsx` reads the red Remove link button from `telegram/LinkedTenantsPage.tsx`, where it now is. No test moves, so no trace entry changes.
+- **Check.** A parser comparison shows each of the 68 Telegram and 48 Spending top-level parts is the same code as before, apart from the added `export`. The same 2,588 frontend tests give the same results test by test (2,558 pass; the 30 that fail on this Mac's Node 26 fail the same way on the base). The built style sheet is byte for byte the same as the base's. A search of the relative imports under `frontend/src` finds no loop. Formatting, lint, type check, build and the 288 screen checks pass.
+- **Links:** DL-296 (R0), DL-297 (R1, `parts.tsx`), DL-321 (R7a).
+- **Decision date:** 2026-12-04.
+
+## DL-323 — R9, part a: the Lease SQL moves out of the Lease routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's overnight instruction of 4 Dec 2026 to build and merge the remaining waves). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/lease_api.py` (2,053 lines) held three things: the Lease resource records, errors and flow protocol; `PostgresLeaseResourceFlow`, the class with every Lease SQL query and command; and the request models, permission checks and routes.
+- **Rule.** A routes module holds the routes, request models and permission checks. The SQL behind them lives in a `*_resource_store.py` module, and the records, errors and flow protocol both use live in a `*_resource.py` module. The store and the routes import the contract; neither imports the other, so there is no import loop.
+- **Built.**
+  - `lease_resource.py` (new): the paging limits, `LeasePeriodFilter`, the three `LeaseResource*` errors, the resource records (`LeaseResource`, signers, Occupancies, planned occupants, service terms, timeline events and visibility, the pages), `NO_RESTRICTED_EVENTS`, `LeaseResourceFlow` and `UnavailableLeaseResourceFlow`.
+  - `lease_resource_store.py` (new): `PostgresLeaseResourceFlow` and its cursor helpers.
+  - `lease_api.py` keeps the capabilities, the move-out refusals, `timeline_visibility`, the request models, the permission checks, the error translation and `create_lease_router`; it is 1,090 lines.
+  - `app.py` and seven test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Check.** A parser comparison shows that all 53 top-level statements and all 15 comments of the old file are in the three new files unchanged. The API and wiring snapshots of R0 are unchanged: the routes stay in `lease_api.py`. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Not done, for the owner to decide.** `customer_api.py` and `unit_api.py` cannot be split the same way without changing an R0 snapshot. The wiring snapshot records the module of each error class that has its own handler (`customer_api.CustomerIdempotencyKeyReused`, `customer_api.CustomerLifecycleConflict`, `unit_api.UnitVersionConflict`), and their SQL classes raise these errors. Moving the errors changes that snapshot; leaving them means the store imports the routes module. For Customers, the routes module also checks whether its flow is the Postgres class, so that import would make a loop.
+- **Links:** DL-296 (R0).
+- **Decision date:** 2026-12-04.
+
+## DL-324 — R10: the recovery-code sets move out of PostgresAuthenticationFlow
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R10; the owner's "ok R10 as a PR for review" of 4 Dec 2026). A move of code only: no route, answer, query, lock, log line or database change. It needs the owner's security review before it is merged.
+- **Before.** `backend/src/property_rental/auth_flow.py` (2,010 lines) held all of `PostgresAuthenticationFlow`: sign-in, the sign-in code, reauthentication, sign-out, and the recovery-code sets (the live set read, the first 10 codes and a regeneration).
+- **Rule.** New recovery-code sets are made in `recovery_code_sets.py`, class `PostgresRecoveryCodeSets`. The sign-in with a recovery code stays in `auth_flow.py`, next to `RECOVERY_TRY_LOCK`, whose advisory-lock key it shares with `GENERATION_LOCK`; that lock, the session queries and the provenances stay in `auth_flow.py` too.
+- **Built.**
+  - `recovery_code_sets.py` (new): `live_recovery_code_set`, `issue_recovery_codes`, `regenerate_recovery_codes` and their six helpers, unchanged, and the eight SQL statements only they use (the live set, its summary, the recent sets and their limit of 5, the prior-set lock, the invalidation, and the two inserts). It runs in the flow's own transactions, which it is given: the same connection and statement timeouts, READ COMMITTED, and a database error raised as `AuthenticationUnavailable`. Its decisions go to the sign-in log of `auth_flow.py` itself (`property_rental.auth_flow`, imported, not named by its text, which the capability catalog test would read as a capability), so the log reads as before.
+  - `PostgresAuthenticationFlow` makes one `PostgresRecoveryCodeSets` in its `__init__` and passes its three recovery-code calls to it. `AuthenticationFlow`, `auth_api.py` and the routes are unchanged. The import is inside `__init__` because the new module reads `auth_flow.py`'s session queries.
+  - Tests that record the behaviour were already there: 16 in `test_recovery_code_flow_migration.py` (the codes once, the sign-in-code session and its reauthentication cookie, no live set, the 15-minute and 5-set limits, parallel requests, no hashing for a refused request, a sign-out during the hashing, codes never in the log, the live set read), 15 in `test_recovery_code_sign_in_migration.py` and 11 in `test_reauthentication_migration.py`. Three of them replace the hashing step to count it or to fail on it; they now replace it on the flow's `PostgresRecoveryCodeSets`, where it runs. Their checks are unchanged.
+  - New unit test `test_the_flow_passes_its_recovery_code_calls_to_its_recovery_code_sets`: the flow's recovery-code sets use the flow's own transactions, and each of the three calls reaches them with its arguments and comes back unchanged.
+- **Check.** A parser comparison shows the nine methods and eight statements are the same code as before, every other part of `auth_flow.py` is unchanged, `__init__` only gains the two added lines, and all 172 comments are kept. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI. An independent security review of the change (`ops/reviews/R10-recovery-code-sets.md`) found that it keeps behaviour and security as they were, with no blocker; its two small points are done: the comment at `GENERATION_LOCK` names `recovery_code_sets.py` and the key it shares with `RECOVERY_TRY_LOCK`, and this entry.
+- **Links:** DL-058 (recovery codes), DL-081 (sign-in), DL-296 (R0).
+- **Decision date:** 2026-12-04.
+
+## DL-325 — R9, part b: the Customer SQL moves out of the Customer routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's "All recommended" of 4 Dec 2026, which chose to let the wiring snapshot name the new module of the two Customer errors). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/customer_api.py` (2,378 lines) held the Customer resource records, errors and flow protocol; the Customer-search budget; `PostgresCustomerResourceFlow`, the class with every Customer SQL query and command; and the request models, permission checks and routes. DL-323 left it for the owner, because its two errors with their own handlers are named in the R0 wiring snapshot.
+- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `customer_resource_store.py`; the records, errors and flow protocol both use live in `customer_resource.py`. The store and the routes import the contract. The store never imports the routes module; the routes module imports the store's `PostgresCustomerResourceFlow` and `PostgresCustomerSearchRateGuard`, to give a Postgres flow its Customer-search budget, so there is no import loop (corrected in DL-326).
+- **Built.**
+  - `customer_resource.py` (new): the Customer-search window and limits, the six `Customer*` errors (with `CustomerIdempotencyKeyReused` and `CustomerLifecycleConflict`), the records and pages (`CustomerRecord`, `CustomerPage`, the history event and page, `CustomerCommandStatus`), `CustomerResourceFlow` and `UnavailableCustomerResourceFlow`.
+  - `customer_resource_store.py` (new): the query timeout, `PostgresCustomerSearchRateGuard`, the cursor and record helpers, and `PostgresCustomerResourceFlow`.
+  - `customer_api.py` keeps the request models, the permission checks, the error translation and `create_customer_router`; it is 1,162 lines.
+  - `app.py` and five test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Snapshot.** `tests/snapshots/app_wiring.txt` changes in two lines only: the handlers of `CustomerIdempotencyKeyReused` and `CustomerLifecycleConflict` are now listed under `property_rental.customer_resource`. The handlers, their status codes and their answers are the same; `tests/snapshots/openapi.json` is unchanged.
+- **Check.** A parser comparison shows that all 71 top-level statements and all 12 comments of the old file are in the three new files unchanged. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Next.** `unit_api.py` follows in its own change, the same way (part c).
+- **Links:** DL-296 (R0), DL-323 (R9, part a).
+- **Decision date:** 2026-12-04.
+
+## DL-326 — R9, part c: the Unit SQL moves out of the Unit routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's "All recommended" and "ok R9c" of 4 Dec 2026, which chose to let the wiring snapshot name the new module of `UnitVersionConflict`). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/unit_api.py` (1,903 lines) held the Unit resource records, errors and flow protocol; `PostgresUnitResourceFlow`, the class with every Unit SQL query and command; and the request models, permission checks and routes. DL-323 left it for the owner, because `UnitVersionConflict`, which has its own handler, is named in the R0 wiring snapshot.
+- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `unit_resource_store.py`; the records, errors and flow protocol both use live in `unit_resource.py`. The store and the routes import the contract, and neither imports the other.
+- **Built.**
+  - `unit_resource.py` (new): the six `Unit*` errors (with `UnitVersionConflict`), the records and pages (`UnitTimelineEvent`, `UnitDetails`, `UnitSetupItem`, `UnitSetupLists`, `UnitPage`, `UnitTimelinePage`), `UnitResourceFlow`, `UnavailableUnitResourceFlow`, and the two helpers that put a Unit's size and features in JSON, which both the store and the routes use.
+  - `unit_resource_store.py` (new): the cursor and row helpers, `UNIT_COLUMNS`, `UNIT_SELECT` and `PostgresUnitResourceFlow`.
+  - `unit_api.py` keeps the capabilities, the setup-list kinds, the page and feature limits, the request models, the permission checks, the error translation and `create_unit_router`; it is 857 lines.
+  - `app.py`, nine other modules and fifteen test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Snapshot.** `tests/snapshots/app_wiring.txt` changes in one line only: the handler of `UnitVersionConflict` is now listed under `property_rental.unit_resource`. The handler, its status code and its answer are the same; `tests/snapshots/openapi.json` is unchanged.
+- **Check.** A parser comparison shows that all 57 top-level statements and all 26 comments of the old file are in the three new files unchanged. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Correction to DL-325.** DL-325 said the Customer store and routes do not import each other. The store never imports the routes module, but the routes module does import the store, for the Customer-search budget of a Postgres flow. There is still no import loop; DL-325 now says so.
+- **Links:** DL-296 (R0), DL-323 (R9, part a), DL-325 (R9, part b).
+- **Decision date:** 2026-12-04.

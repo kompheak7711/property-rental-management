@@ -28,7 +28,7 @@
   justify-content: space-between;
   margin: 0;
   color: var(--heading);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 .ao-staff h3 > span {

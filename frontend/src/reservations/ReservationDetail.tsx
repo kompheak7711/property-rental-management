@@ -283,7 +283,7 @@ export function ReservationDetail({
             )}
             {active && reservation.can_cancel && (
               <button
-                className="ui-btn"
+                className="ui-btn danger"
                 onClick={() => {
                   setNotice(null);
                   setWarning(null);

@@ -12,6 +12,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from database_test_support import invoice_line_outstanding
 from payment_test_support import seed_payment
 from property_rental.billing import PostgresRentBillingService
 from property_rental.invoice import (
@@ -57,10 +58,7 @@ def first_line(url: str, invoice: UUID) -> UUID:
 
 
 def outstanding(url: str, line: UUID) -> int:
-    with psycopg.connect(url) as connection:
-        row = connection.execute("SELECT app.invoice_line_outstanding(%s)", (line,)).fetchone()
-    assert row is not None
-    return int(str(row[0]))
+    return invoice_line_outstanding(url, line)
 
 
 def debit(

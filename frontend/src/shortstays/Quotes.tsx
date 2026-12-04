@@ -5,7 +5,7 @@
 
 import { dayText, usdFromCents } from "../shell/format";
 import type { Language } from "../signInText";
-import { nightsText, unitTypeText } from "./ShortStaysPage";
+import { nightsText, unitTypeText } from "./parts";
 import type { StayQuote } from "./shortStaysClient";
 import { timeText } from "./StaySteps";
 import { st } from "./text";

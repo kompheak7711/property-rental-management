@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from property_rental.app import create_app
 from property_rental.identity import ActorResolver, AuthenticatedActor, CapabilityGrant
 from property_rental.unit import Unit, UnitStatus, UnitType
-from property_rental.unit_api import (
+from property_rental.unit_resource import (
     UnitDetails,
     UnitInUseForRenting,
     UnitPage,

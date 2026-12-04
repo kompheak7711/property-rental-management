@@ -21,6 +21,41 @@ MOVED_TEST_PATHS: Final = {
     "TEST-FE-014": "frontend/src/App.test.tsx",
     "TEST-FE-684": "frontend/src/App.test.tsx",
 }
+# R6 (DL-320) moved these test files from the frontend/src/ root into their feature folders. Only
+# the test_path of their entries changed; the history checks below read them at the old path.
+MOVED_TEST_FILES: Final = {
+    f"frontend/src/{moved}": f"frontend/src/{moved.rsplit('/', 1)[1]}"
+    for moved in (
+        "customers/CustomerAccountLedger.test.tsx",
+        "customers/CustomerManagement.test.tsx",
+        "financial/FinancialConfirmation.test.tsx",
+        "financial/FinancialEvidencePaging.test.tsx",
+        "financial/FinancialManagement.test.tsx",
+        "financial/FinancialWorkspaces.test.tsx",
+        "financial/financialContracts.test.ts",
+        "financial/financialJson.test.ts",
+        "financial/financialRecovery.test.ts",
+        "financial/financialReferenceClient.test.ts",
+        "financial/financialUi.test.ts",
+        "financial/financialUiContext.test.ts",
+        "financial/sealedIntentStore.test.ts",
+        "invoices/InvoiceManagement.test.tsx",
+        "invoices/billingJournal.test.ts",
+        "leases/DepositManagement.test.tsx",
+        "leases/LeaseEnforcementManagement.test.tsx",
+        "leases/LeaseManagement.test.tsx",
+        "leases/leaseEnforcementClient.test.ts",
+        "leases/leaseEnforcementRecovery.test.ts",
+        "leases/leaseParkingClient.test.ts",
+        "reservations/ReservationManagement.test.tsx",
+        "settings/ConfigurationManagement.test.tsx",
+        "signin/SignInScreens.test.tsx",
+        "signin/signInColours.test.tsx",
+        "units/UnitInventoryPanel.test.tsx",
+        "utilities/UtilityLeaseWorkflows.test.tsx",
+        "utilities/UtilityManagement.test.tsx",
+    )
+}
 # V1-058 R7b-6e bills every Service, so this test's name and notes changed; the history checks
 # below read the entry as first recorded.
 CHANGED_ENTRIES: Final[dict[str, dict[str, object]]] = {
@@ -87,14 +122,16 @@ CHANGED_ENTRIES: Final[dict[str, dict[str, object]]] = {
 
 def as_first_recorded(entries: list[dict[str, object]]) -> list[dict[str, object]]:
     """Return the entries with each moved test path and changed entry put back as first recorded."""
-    return [
-        {**entry, "test_path": MOVED_TEST_PATHS[str(entry["test_id"])]}
-        if entry["test_id"] in MOVED_TEST_PATHS
-        else {**entry, **CHANGED_ENTRIES[str(entry["test_id"])]}
-        if entry["test_id"] in CHANGED_ENTRIES
-        else entry
-        for entry in entries
-    ]
+    recorded = []
+    for entry in entries:
+        identity, path = str(entry["test_id"]), str(entry["test_path"])
+        first = {**entry, **CHANGED_ENTRIES.get(identity, {})}
+        if identity in MOVED_TEST_PATHS:
+            first["test_path"] = MOVED_TEST_PATHS[identity]
+        elif path in MOVED_TEST_FILES:
+            first["test_path"] = MOVED_TEST_FILES[path]
+        recorded.append(first)
+    return recorded
 
 
 PYTHON_TEST_DIRECTORY: Final = REPOSITORY_ROOT / "backend" / "tests"
@@ -291,24 +328,24 @@ def test_traceability_manifest_covers_executable_tests() -> None:
     # Preserve the existing Python/component inventory and register the bounded
     # financial unit/browser suites; do not waive or remove any prior mapping.
     for name in (
-        "financialJson.test.ts",
-        "billingJournal.test.ts",
-        "sealedIntentStore.test.ts",
-        "financialContracts.test.ts",
+        "financial/financialJson.test.ts",
+        "invoices/billingJournal.test.ts",
+        "financial/sealedIntentStore.test.ts",
+        "financial/financialContracts.test.ts",
         "financialClient.test.ts",
-        "financialRecovery.test.ts",
-        "financialReferenceClient.test.ts",
-        "financialUi.test.ts",
-        "financialUiContext.test.ts",
-        "FinancialWorkspaces.test.tsx",
-        "FinancialManagement.test.tsx",
+        "financial/financialRecovery.test.ts",
+        "financial/financialReferenceClient.test.ts",
+        "financial/financialUi.test.ts",
+        "financial/financialUiContext.test.ts",
+        "financial/FinancialWorkspaces.test.tsx",
+        "financial/FinancialManagement.test.tsx",
         "App.test.tsx",
-        "FinancialConfirmation.test.tsx",
+        "financial/FinancialConfirmation.test.tsx",
         "customerLedgerClient.test.ts",
-        "leaseEnforcementClient.test.ts",
-        "leaseEnforcementRecovery.test.ts",
-        "LeaseEnforcementManagement.test.tsx",
-        "CustomerAccountLedger.test.tsx",
+        "leases/leaseEnforcementClient.test.ts",
+        "leases/leaseEnforcementRecovery.test.ts",
+        "leases/LeaseEnforcementManagement.test.tsx",
+        "customers/CustomerAccountLedger.test.tsx",
     ):
         executable_ids.update(collect_financial_unit_test_ids(FRONTEND_TEST_DIRECTORY / name))
     # V1-058 screen rebuild: client tests that carry numbered TEST-FE ids beside older names.
@@ -319,7 +356,7 @@ def test_traceability_manifest_covers_executable_tests() -> None:
         # DL-253 (parking step 3a).
         "vehiclesClient.test.ts",
         # DL-253 (parking step 3b).
-        "leaseParkingClient.test.ts",
+        "leases/leaseParkingClient.test.ts",
         "adminClient.test.ts",
         "invoiceClient.test.ts",
         "history/historyClient.test.ts",

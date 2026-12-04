@@ -37,7 +37,7 @@ class FinancialReadUnavailableError(RuntimeError):
     pass
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise FinancialReadInvalidError("A non-nil UUID is required")
 
@@ -45,7 +45,7 @@ def _uuid(value: UUID) -> None:
 def _actor_id(actor: AuthenticatedActor) -> UUID:
     try:
         identity = UUID(actor.actor_id)
-        _uuid(identity)
+        _require_nonzero_uuid(identity)
         return identity
     except (ValueError, TypeError, AttributeError) as exc:
         raise FinancialReadAuthorizationError("Financial actor is not authorized") from exc
@@ -91,7 +91,7 @@ class CreditRefundReadService:
     ) -> UUID:
         if resource not in RESOURCE_KINDS:
             raise FinancialReadInvalidError("Financial resource kind is invalid")
-        _uuid(identity)
+        _require_nonzero_uuid(identity)
         actor_id = _actor_id(actor)
         try:
             properties = sorted(
@@ -103,7 +103,7 @@ class CreditRefundReadService:
                 }
             )
             for prop in properties:
-                _uuid(prop)
+                _require_nonzero_uuid(prop)
         except (ValueError, TypeError, AttributeError) as exc:
             raise FinancialReadAuthorizationError("Financial scope is not authorized") from exc
         if not properties:
@@ -124,8 +124,8 @@ class CreditRefundReadService:
         *,
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
-        _uuid(property_id)
-        _uuid(source_id)
+        _require_nonzero_uuid(property_id)
+        _require_nonzero_uuid(source_id)
         if source_kind not in {"PAYMENT", "CREDIT"}:
             raise FinancialReadInvalidError("Financial source kind is invalid")
         if not is_authorized(actor, AuthorizationRequirement("refunds.create", str(property_id))):

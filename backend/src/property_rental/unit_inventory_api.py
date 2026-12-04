@@ -30,15 +30,17 @@ from property_rental.browser_security import require_browser_mutation
 from property_rental.identity import ActorResolver
 from property_rental.settings import Settings
 from property_rental.unit_api import (
-    UnitResourceInvalid,
-    UnitResourceNotFound,
-    UnitResourceUnavailable,
-    UnitVersionConflict,
     _can_manage,
     _expected_version,
     _require_actor,
     _require_manager,
     _require_reader,
+)
+from property_rental.unit_resource import (
+    UnitResourceInvalid,
+    UnitResourceNotFound,
+    UnitResourceUnavailable,
+    UnitVersionConflict,
 )
 
 MAX_INVENTORY_LINES: Final = 200

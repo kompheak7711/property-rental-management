@@ -30,7 +30,7 @@ class PaymentReadUnavailableError(RuntimeError):
     pass
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise PaymentReadInvalidError("A non-nil UUID is required")
 
@@ -54,7 +54,7 @@ class PaymentPage:
         if self.after_date is not None:
             if type(self.after_date) is not date:
                 raise PaymentReadInvalidError("Payment cursor requires a calendar date")
-            _uuid(cast(UUID, self.after_id))
+            _require_nonzero_uuid(cast(UUID, self.after_id))
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +66,7 @@ class PaymentFilters:
     def __post_init__(self) -> None:
         for value in (self.customer_id, self.payment_method_id):
             if value is not None:
-                _uuid(value)
+                _require_nonzero_uuid(value)
         if self.status is not None and (
             not isinstance(self.status, str) or self.status not in {"RECEIVED", "REVERSED"}
         ):
@@ -149,12 +149,12 @@ class PaymentReadService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement("payments.read", str(property_id))):
             raise PaymentReadAuthorizationError("Payment read is not authorized")
         try:
             actor_id = UUID(actor.actor_id)
-            _uuid(actor_id)
+            _require_nonzero_uuid(actor_id)
         except (ValueError, TypeError, AttributeError) as exc:
             raise PaymentReadAuthorizationError("Payment actor identity is invalid") from exc
         return actor_id
@@ -190,7 +190,7 @@ class PaymentReadService:
         self, property_id: UUID, payment_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id)
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         rows = self._query(property_id, actor_id, _DETAIL, (property_id, payment_id))
         if not rows:
             raise PaymentReadNotFoundError("Payment was not found")
@@ -277,13 +277,13 @@ def receipt_lines(
     actor: AuthenticatedActor,
 ) -> dict[str, object]:
     """V1-058 R5c-3a: what the printed Receipt shows for one payment (read only)."""
-    _uuid(property_id)
-    _uuid(payment_id)
+    _require_nonzero_uuid(property_id)
+    _require_nonzero_uuid(payment_id)
     if not is_authorized(actor, AuthorizationRequirement("receipts.read", str(property_id))):
         raise PaymentReadAuthorizationError("Receipt read is not authorized")
     try:
         actor_id = UUID(actor.actor_id)
-        _uuid(actor_id)
+        _require_nonzero_uuid(actor_id)
     except (ValueError, TypeError, AttributeError) as exc:
         raise PaymentReadAuthorizationError("Payment actor identity is invalid") from exc
     rows = service._query(
@@ -306,13 +306,13 @@ def late_charge_card(
     actor: AuthenticatedActor,
 ) -> dict[str, object] | None:
     """V1-058 R5d: the late-payment card of one Invoice, or None without a charge (read only)."""
-    _uuid(property_id)
-    _uuid(invoice_id)
+    _require_nonzero_uuid(property_id)
+    _require_nonzero_uuid(invoice_id)
     if not is_authorized(actor, AuthorizationRequirement("invoices.read", str(property_id))):
         raise PaymentReadAuthorizationError("Invoice read is not authorized")
     try:
         actor_id = UUID(actor.actor_id)
-        _uuid(actor_id)
+        _require_nonzero_uuid(actor_id)
     except (ValueError, TypeError, AttributeError) as exc:
         raise PaymentReadAuthorizationError("Payment actor identity is invalid") from exc
     rows = service._query(

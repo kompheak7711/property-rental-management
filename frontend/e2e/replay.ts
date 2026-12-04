@@ -21,6 +21,18 @@ interface Har {
 }
 
 export const API_PATH = /^\/(api|properties|units|unit-setup|reservations)\//;
+// U9 (DL-303): the Invoice page's fonts and logo (backend invoice_document_api.ASSET_TYPES).
+const ASSET_PATH = /^\/api\/v1\/invoice-document\/assets\/([A-Za-z0-9_.-]+)$/;
+const ASSET_DIR = join(
+  import.meta.dirname,
+  "../../backend/src/property_rental/invoice_pdf_assets",
+);
+const ASSET_TYPES: Record<string, string> = {
+  "Montserrat-Variable.ttf": "font/ttf",
+  "KantumruyPro-Variable.ttf": "font/ttf",
+  "SpectralSC-Medium.ttf": "font/ttf",
+  "CHETANA_Logo_Horizontal_FullColor.svg": "image/svg+xml",
+};
 
 function keyOf(method: string, url: URL, withQuery: boolean): string {
   return `${method} ${url.pathname}${withQuery ? url.search : ""}`;
@@ -70,6 +82,17 @@ export async function replay(page: Page, fixture: string): Promise<void> {
         answers.get(keyOf(request.method(), url, true)) ??
         answers.get(keyOf(request.method(), url, false));
       if (entry === undefined) {
+        // U9 (DL-303): the Invoice page's fonts and logo come from the server's own folder.
+        const asset = ASSET_PATH.exec(url.pathname)?.[1];
+        const type = asset === undefined ? undefined : ASSET_TYPES[asset];
+        if (asset !== undefined && type !== undefined) {
+          await route.fulfill({
+            status: 200,
+            contentType: type,
+            body: readFileSync(join(ASSET_DIR, asset)),
+          });
+          return;
+        }
         await route.fulfill({ status: 404, body: "not recorded" });
         return;
       }

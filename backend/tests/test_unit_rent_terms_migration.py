@@ -18,11 +18,15 @@ from fastapi.testclient import TestClient
 
 from property_rental.app import create_app
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
-from property_rental.lease_api import PostgresLeaseResourceFlow
-from property_rental.unit_api import (
-    PostgresUnitResourceFlow,
+from property_rental.lease_resource_store import (
+    PostgresLeaseResourceFlow,
+)
+from property_rental.unit_resource import (
     UnitResourceInvalid,
     UnitVersionConflict,
+)
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
 )
 from test_lease_api_migration import headers, runtime_database_url
 from test_lease_api_migration import migrated_database_url as migrated_database_url

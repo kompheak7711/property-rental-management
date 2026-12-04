@@ -1,0 +1,274 @@
+// R8 (DL-322): the parts the Expense requests, Expenses and Supplier bills tabs share, moved word
+// for word from SpendingPage.tsx.
+
+import { Chip } from "../shell/ui";
+import { type Language } from "../signInText";
+import { accountName, money } from "./LedgerPage";
+import { FieldError } from "./parts";
+import { type ExpenseRequest, type SpendAccount } from "./spendingClient";
+import { type LedgerTextKey, lt } from "./text";
+
+export interface Rights {
+  send: boolean;
+  approve: boolean;
+  overLimit: boolean;
+  pay: boolean;
+}
+
+export function named(
+  language: Language,
+  code: string | null,
+  en: string | null,
+  km: string | null,
+): string {
+  if (code === null) return "—";
+  if (en === null) return code;
+  return `${code} · ${accountName(language, { name_en: en, name_km: km })}`;
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+export function MoneyFrom({
+  language,
+  id,
+  label,
+  accounts,
+  value,
+  onChange,
+}: {
+  language: Language;
+  id: string;
+  label: string;
+  accounts: readonly SpendAccount[];
+  value: string;
+  onChange: (code: string) => void;
+}) {
+  return (
+    <div className="ui-field">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        value={value}
+      >
+        {accounts.map((account) => (
+          <option key={account.code} value={account.code}>
+            {account.code} · {accountName(language, account)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function isOwed(request: ExpenseRequest): boolean {
+  return request.owed_to_staff_cents > 0;
+}
+
+export function isLate(request: ExpenseRequest): boolean {
+  return request.advance_late || request.is_late;
+}
+
+export function overLimit(
+  request: ExpenseRequest,
+  limit: number | null,
+): boolean {
+  return limit === null || request.amount_cents > limit;
+}
+
+export function canApprove(
+  request: ExpenseRequest,
+  rights: Rights,
+  actorId: string | null,
+  limit: number | null,
+): boolean {
+  return (
+    request.status === "WAITING" &&
+    request.requested_by !== actorId &&
+    (rights.overLimit || (rights.approve && !overLimit(request, limit)))
+  );
+}
+
+export function paidFromText(
+  language: Language,
+  request: ExpenseRequest,
+): string {
+  if (request.paid_how === "ADVANCE") return lt(language, "er_f_ADV");
+  if (request.paid_how === "OWN_MONEY") return lt(language, "er_f_OWN");
+  if (request.paid_how === "PAY_LATER") return lt(language, "er_f_LATER");
+  return request.paid_from_name === null
+    ? (request.paid_from_code ?? "—")
+    : accountName(language, {
+        name_en: request.paid_from_name,
+        name_km: request.paid_from_name_km,
+      });
+}
+
+export function requestDay(request: ExpenseRequest): string {
+  return request.spent_on ?? request.created_at.slice(0, 10);
+}
+
+export function StatusChip({
+  language,
+  request,
+}: {
+  language: Language;
+  request: ExpenseRequest;
+}) {
+  const key = `er_st_${request.status}` as LedgerTextKey;
+  if (request.status === "WAITING")
+    return (
+      <Chip icon="clock" tone="warn">
+        {lt(language, key)}
+      </Chip>
+    );
+  if (request.status === "APPROVED")
+    return (
+      <Chip icon="check" tone="info">
+        {lt(language, key)}
+      </Chip>
+    );
+  if (request.status === "PAID_OUT")
+    return (
+      <Chip
+        icon={request.advance_late ? "alert" : "payments"}
+        tone={request.advance_late ? "err" : "info"}
+      >
+        {lt(language, key)}
+      </Chip>
+    );
+  if (request.status === "DONE")
+    return (
+      <Chip icon="check" tone="ok">
+        {lt(language, key)}
+      </Chip>
+    );
+  return <Chip tone="neutral">{lt(language, key)}</Chip>;
+}
+
+export function MoreChips({
+  language,
+  request,
+}: {
+  language: Language;
+  request: ExpenseRequest;
+}) {
+  const chips = [
+    request.kind === "URGENT_REPORT" && (
+      <Chip key="rep" tone="neutral">
+        {lt(language, "er_rep")}
+      </Chip>
+    ),
+    request.own_spending_note !== null && (
+      <Chip key="own" tone="neutral">
+        {lt(language, "er_own")}
+      </Chip>
+    ),
+    isLate(request) && (
+      <Chip icon="alert" key="late" tone="err">
+        {lt(language, "er_late")}
+      </Chip>
+    ),
+    isOwed(request) && (
+      <Chip key="owed" tone="warn">
+        {lt(language, "er_owed")}
+      </Chip>
+    ),
+  ].filter(Boolean);
+  if (chips.length === 0) return null;
+  return <span className="ui-sub2 ui-actions">{chips}</span>;
+}
+
+export type RequestAction = "approve" | "advance" | "bill" | "payback" | "void";
+
+export function nextAction(
+  request: ExpenseRequest,
+  rights: Rights,
+  actorId: string | null,
+  limit: number | null,
+): RequestAction | null {
+  if (canApprove(request, rights, actorId, limit)) return "approve";
+  if (request.status === "APPROVED" && rights.pay)
+    return request.paid_how === "ADVANCE" ? "advance" : "bill";
+  if (request.status === "PAID_OUT" && rights.pay) return "bill";
+  if (isOwed(request) && rights.pay) return "payback";
+  return null;
+}
+
+export const ACTION_TEXT: Record<RequestAction, LedgerTextKey> = {
+  approve: "er_approve",
+  advance: "er_give",
+  bill: "er_bill",
+  payback: "er_payback",
+  void: "er_void",
+};
+
+export const ACTION_ICON = {
+  approve: "check",
+  advance: "payments",
+  bill: "invoice",
+  payback: "payments",
+  void: "x",
+} as const;
+
+/** The lines of an entry, as "1020 · debit $10.00". */
+export function EntryLines({
+  language,
+  lines,
+}: {
+  language: Language;
+  lines: readonly { code: string; debit: number; credit: number }[];
+}) {
+  return (
+    <>
+      <p>{lt(language, "ent39")}</p>
+      <ul>
+        {lines.map((line) => (
+          <li key={`${line.code}-${String(line.debit)}`}>
+            <span className="ui-num">{line.code}</span> ·{" "}
+            {line.debit > 0
+              ? lt(language, "wo_dr", money(line.debit))
+              : lt(language, "wo_cr", money(line.credit))}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Asks for a reason, then calls `send` with it (Void expense, Reverse payment). */
+export function ReasonField({
+  language,
+  value,
+  error,
+  onChange,
+}: {
+  language: Language;
+  value: string;
+  error: string | null;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="ui-field">
+      <label htmlFor="rv-reason">
+        {lt(language, "reason")}
+        <span className="req">{lt(language, "required")}</span>
+      </label>
+      <input
+        aria-describedby={error === null ? undefined : "rv-reason-e"}
+        autoComplete="off"
+        id="rv-reason"
+        maxLength={160}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        value={value}
+      />
+      <FieldError id="rv-reason-e" text={error} />
+    </div>
+  );
+}

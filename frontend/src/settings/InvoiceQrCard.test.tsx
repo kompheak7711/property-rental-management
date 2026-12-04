@@ -16,7 +16,6 @@ import {
   InvoiceQrError,
   invoiceQrApi,
 } from "../invoiceQrClient";
-import { useInvoiceQrSrc } from "../invoices/InvoiceDocument";
 import { InvoiceQrCard } from "./InvoiceQrCard";
 
 afterEach(() => {
@@ -77,7 +76,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(api.upload.mock.calls[0]?.[0]).toBe(PROPERTY);
     expect(onDone).toHaveBeenCalledWith(
       true,
-      "QR code saved. Every Invoice and the Tenant bot use it now.",
+      "QR code saved. Every Invoice uses it now.",
     );
     const whole = await screen.findByRole("img", {
       name: "Your ABA QR sticker",
@@ -88,7 +87,9 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
     expect(
       screen.getByRole("img", { name: "Your ABA QR code" }).getAttribute("src"),
     ).toBe(`/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}&part=qr`);
-    expect(screen.getByText("Tenant bot shows")).toBeTruthy();
+    expect(
+      screen.getByText("Tenant bot shows, while it has no QR of its own"),
+    ).toBeTruthy();
     expect(screen.getByText("Invoices print")).toBeTruthy();
     expect(screen.getByText(/Uploaded .* by Kompheak/)).toBeTruthy();
     expect(screen.getByText("From a PDF (its first page)")).toBeTruthy();
@@ -207,29 +208,6 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
       ),
     );
     expect(await invoiceQrApi.load(PROPERTY)).toBeNull();
-  });
-
-  it("TEST-FE-2400 the printed Invoice shows only the QR cut out of the uploaded sticker, and the app's own picture while none is saved", async () => {
-    function Shown({ api }: { api: Pick<InvoiceQrApi, "load"> | undefined }) {
-      return <img alt="qr" src={useInvoiceQrSrc(api, PROPERTY)} />;
-    }
-    const { rerender } = render(
-      <Shown api={{ load: () => Promise.resolve(null) }} />,
-    );
-    const bundled = screen.getByRole("img", { name: "qr" }).getAttribute("src");
-    expect(bundled).not.toContain("/invoice-qr/");
-    rerender(<Shown api={{ load: () => Promise.resolve(SAVED) }} />);
-    await waitFor(() => {
-      expect(screen.getByRole("img", { name: "qr" }).getAttribute("src")).toBe(
-        `/properties/${PROPERTY}/invoice-qr/picture?v=${SAVED.id}&part=qr`,
-      );
-    });
-    rerender(<Shown api={{ load: () => Promise.reject(new Error("down")) }} />);
-    await waitFor(() => {
-      expect(screen.getByRole("img", { name: "qr" }).getAttribute("src")).toBe(
-        bundled,
-      );
-    });
   });
 
   it("TEST-FE-2401 says so when the file has no QR code that can be read (DL-271)", async () => {

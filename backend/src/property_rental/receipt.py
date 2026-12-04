@@ -31,7 +31,7 @@ class ReceiptUnavailableError(RuntimeError):
     """Outcome may be unknown; retain the original reprint command for exact replay."""
 
 
-def _uuid(value: UUID) -> None:
+def _require_nonzero_uuid(value: UUID) -> None:
     if not isinstance(value, UUID) or value.int == 0:
         raise ReceiptInvalidError("A non-nil UUID is required")
 
@@ -48,7 +48,7 @@ class ReprintReceiptCommand:
     delivery_reference: str | None = None
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key)
+        _require_nonzero_uuid(self.idempotency_key)
         _text(self.reason, 1000)
         if self.delivery_reference is not None:
             _text(self.delivery_reference, 500)
@@ -61,12 +61,12 @@ class ReceiptService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id)
+        _require_nonzero_uuid(property_id)
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise ReceiptAuthorizationError("Receipt action is not authorized")
         try:
             identity = UUID(actor.actor_id)
-            _uuid(identity)
+            _require_nonzero_uuid(identity)
         except (ValueError, TypeError, AttributeError) as exc:
             raise ReceiptAuthorizationError("Receipt actor identity is invalid") from exc
         return identity
@@ -101,7 +101,7 @@ class ReceiptService:
         self, property_id: UUID, receipt_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "receipts.read")
-        _uuid(receipt_id)
+        _require_nonzero_uuid(receipt_id)
         return self._query(
             "SELECT app.receipt_resource(%s,%s,%s)", (property_id, receipt_id, actor_id)
         )
@@ -110,7 +110,7 @@ class ReceiptService:
         self, property_id: UUID, payment_id: UUID, *, actor: AuthenticatedActor
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "receipts.read")
-        _uuid(payment_id)
+        _require_nonzero_uuid(payment_id)
         return self._query(
             "SELECT app.receipt_for_payment(%s,%s,%s)", (property_id, payment_id, actor_id)
         )
@@ -125,9 +125,9 @@ class ReceiptService:
         limit: int = 50,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "receipts.read")
-        _uuid(receipt_id)
+        _require_nonzero_uuid(receipt_id)
         if after_id is not None:
-            _uuid(after_id)
+            _require_nonzero_uuid(after_id)
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ReceiptInvalidError("Receipt history page size is invalid")
         return self._query(
@@ -144,7 +144,7 @@ class ReceiptService:
         actor: AuthenticatedActor,
     ) -> dict[str, object]:
         actor_id = self._authorize(actor, property_id, "receipts.reprint")
-        _uuid(receipt_id)
+        _require_nonzero_uuid(receipt_id)
         command = ReprintReceiptCommand(
             command.idempotency_key, command.reason, command.delivery_reference
         )

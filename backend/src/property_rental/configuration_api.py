@@ -219,7 +219,7 @@ def _cursor(applicable: date | datetime, record_id: UUID) -> str:
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _decode_cursor(
+def _decode_rate_cursor(
     value: str | None, *, temporal: Literal["date", "datetime"]
 ) -> tuple[object, UUID] | None:
     if value is None:
@@ -378,7 +378,7 @@ class PostgresConfigurationFlow:
     def list_service_rates(
         self, property_id: UUID, *, limit: int, cursor: str | None
     ) -> ConfigurationPage[ServiceRateRecord]:
-        decoded = _decode_cursor(cursor, temporal="date")
+        decoded = _decode_rate_cursor(cursor, temporal="date")
         clause = "" if decoded is None else "AND (rate.effective_date, rate.id) < (%s, %s)"
         parameters: tuple[object, ...] = (
             (property_id,) if decoded is None else (property_id, *decoded)
@@ -464,7 +464,7 @@ class PostgresConfigurationFlow:
     def list_utility_rates(
         self, property_id: UUID, *, limit: int, cursor: str | None
     ) -> ConfigurationPage[UtilityRateRecord]:
-        decoded = _decode_cursor(cursor, temporal="date")
+        decoded = _decode_rate_cursor(cursor, temporal="date")
         clause = "" if decoded is None else "AND (effective_date, id) < (%s, %s)"
         parameters: tuple[object, ...] = (
             (property_id,) if decoded is None else (property_id, *decoded)
@@ -546,7 +546,7 @@ class PostgresConfigurationFlow:
     def list_exchange_rates(
         self, property_id: UUID, *, limit: int, cursor: str | None
     ) -> ConfigurationPage[ExchangeRateRecord]:
-        decoded = _decode_cursor(cursor, temporal="datetime")
+        decoded = _decode_rate_cursor(cursor, temporal="datetime")
         cursor_at: object | None = None if decoded is None else decoded[0]
         cursor_id: object | None = None if decoded is None else decoded[1]
         try:

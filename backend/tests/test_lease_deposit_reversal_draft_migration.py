@@ -12,6 +12,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from database_test_support import deposit_held_value
 from deposit_disposition_test_support import disposition_context
 from lease_deposit_forfeiture_test_support import (
     forfeit_through_draft,
@@ -85,7 +86,7 @@ def row(url: str, query: str, *parameters: object) -> Any:
 
 
 def held(url: str, deposit: UUID) -> int:
-    return int(row(url, "SELECT app.deposit_held_value_at(%s,statement_timestamp())", deposit)[0])
+    return deposit_held_value(url, deposit, as_of_now=True)
 
 
 def reversals(url: str, disposition: UUID) -> list[tuple[Any, ...]]:

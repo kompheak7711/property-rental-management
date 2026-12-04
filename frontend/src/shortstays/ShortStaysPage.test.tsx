@@ -505,10 +505,12 @@ describe("Daily and weekly rent: Short stays", () => {
     expect(api.calendar).toHaveBeenCalledWith("p-1", "2026-11-04", 14);
     const u501 = within(table).getByRole("row", { name: /U501/ });
     // Leasing batch (owner 13/11/2026): the stay is one bar with the guest's name; not paid yet
-    // is said too (an orange dot on the screen). It opens the booking.
+    // is said too (an orange dot on the screen). It opens the booking. U10 (DL-316): its state
+    // is in words under the name, and in its name for a screen reader.
     const bar = within(u501).getByRole("link", { name: /Lim Dara/ });
     expect(bar).toHaveAttribute("href", "#/shortstays/st%3Ab-1");
-    expect(bar).toHaveAccessibleName("Lim Dara, not paid · ST260001");
+    expect(bar).toHaveAccessibleName("Lim Dara · Booked · Not paid · ST260001");
+    expect(bar).toHaveTextContent("Lim DaraBooked · Not paid");
     expect(bar.closest("td")).toHaveAttribute("colspan", "3");
     // Today is free: the square opens New booking for that Unit and night.
     expect(

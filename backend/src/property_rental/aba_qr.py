@@ -71,7 +71,9 @@ class GeneralQrStore(Protocol):
 
     def invoice_for_outbox(self, outbox_id: str) -> dict[str, Any] | None: ...
 
-    def invoice_qr_picture(self) -> bytes | None: ...
+    def invoice_document_source(self, invoice_id: str) -> dict[str, Any] | None: ...
+
+    def invoice_qr_for_pdf(self, outbox_id: str) -> bytes | None: ...
 
 
 class PostgresAbaStore:
@@ -136,6 +138,24 @@ class PostgresAbaStore:
     def invoice_qr_picture(self) -> bytes | None:
         """DL-270: the business's own ABA QR code saved in Settings (PNG), or None."""
         result = self._one("SELECT app.invoice_qr_picture(%s)", self._property)
+        return bytes(result) if result is not None else None
+
+    def invoice_document_source(self, invoice_id: str) -> dict[str, Any] | None:
+        """U9 (DL-302): the Invoice with the Customer's name and phone, the Unit and the
+        building, the same for the Invoices screen and this PDF; None for an unknown Invoice."""
+        result = self._one("SELECT app.invoice_document_source(%s)", UUID(invoice_id))
+        return result if isinstance(result, dict) else None
+
+    def invoice_qr_for_pdf(self, outbox_id: str) -> bytes | None:
+        """U9 (DL-302): the Invoice QR picture for one PDF of this message (None when none is
+        saved), recorded with the message in the same step."""
+        result = self._one("SELECT app.invoice_qr_for_pdf(%s, %s)", self._property, UUID(outbox_id))
+        return bytes(result) if result is not None else None
+
+    def tenant_bot_pay_picture(self) -> bytes | None:
+        """DL-299: the picture the Tenant bot's Pay with ABA QR sends (PNG): the QR saved for
+        the Tenant bot in Settings, else the Invoice QR, or None when neither is saved."""
+        result = self._one("SELECT app.tenant_bot_pay_qr_picture(%s)", self._property)
         return bytes(result) if result is not None else None
 
     def payment_method_id(self, code: str | None) -> UUID | None:
@@ -253,27 +273,31 @@ def invoice_document(
     return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", tran_id)
 
 
-def general_invoice_document(
-    outbox_id: str, *, store: GeneralQrStore, picture: bytes
-) -> InvoiceDocument | None:
+def general_invoice_document(outbox_id: str, *, store: GeneralQrStore) -> InvoiceDocument | None:
     """DL-270 (owner 23 Nov 2026): the PDF for an Invoice message with the business's own ABA QR
-    code from Settings (``picture``, a PNG; only the QR code cut out of it is printed, DL-271),
-    or None when the message is not about an Invoice to
-    pay. No PayWay QR is made: the tenant enters the amount and the Invoice number, and the staff
-    record the payment in Receive payment."""
+    code from Settings (a PNG; only the QR code cut out of it is printed, DL-271), or None when
+    the message is not about an Invoice to pay. No PayWay QR is made: the tenant enters the
+    amount and the Invoice number, and the staff record the payment in Receive payment. U0
+    (owner 30 Nov 2026): with no QR saved the PDF still goes, with no QR and the words to pay at
+    the office. U9 (DL-302): the page's Customer, Unit and building come from the same source as
+    the Invoices screen, and each PDF records the Invoice QR upload it printed."""
     info = store.invoice_for_outbox(outbox_id)
     if info is None:
         return None
-    invoice = info["invoice"]
+    source = store.invoice_document_source(str(info["invoice_id"]))
+    if source is None:
+        return None
+    invoice = source["invoice"]
     if amount_to_pay(invoice) <= 0:
         return None
+    picture = store.invoice_qr_for_pdf(outbox_id)
     pdf = invoice_pdf(
         invoice,
-        customer_name=info.get("customer_name"),
-        customer_phone=info.get("customer_phone"),
-        unit=info.get("unit"),
-        qr=GeneralQr(qr_only(picture)),
-        building=info.get("building"),
+        customer_name=source.get("customer_name"),
+        customer_phone=source.get("customer_phone"),
+        unit=source.get("unit"),
+        qr=None if picture is None else GeneralQr(qr_only(picture)),
+        building=source.get("building"),
     )
     return InvoiceDocument(pdf, f"{invoice['invoice_number']}.pdf", "")
 

@@ -63,7 +63,7 @@
 .rp-group {
   margin: 0;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
   font-weight: 700;
   /* UI v81 (B4): report group titles in normal case, not ALL CAPS. */
 }
@@ -121,7 +121,7 @@ a.rp-card {
   min-height: 44px;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -146,13 +146,13 @@ a.rp-card:hover {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: var(--sunken);
 }
 
 .rp-card-desc {
   color: var(--text-2);
-  font-size: 0.88rem;
+  font-size: var(--fs-s);
 }
 
 .rp-card-foot {
@@ -165,10 +165,10 @@ a.rp-card:hover {
 
 .rp-tag {
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--info-bg);
   color: var(--info);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -183,7 +183,7 @@ a.rp-card:hover {
 
 .rp-range {
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 .rp-sum {
@@ -200,7 +200,7 @@ a.rp-card:hover {
 .rp-sum h4 {
   margin: 0 0 6px;
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: var(--fs-s);
 }
 
 .rp-sum p {
@@ -228,7 +228,7 @@ table.rp-mini td {
 
 table.rp-mini thead th {
   color: var(--text-2);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
@@ -244,7 +244,7 @@ table.rp-mini .r {
 table.rp-mini tr.sub th {
   padding-left: 14px;
   color: var(--text-2);
-  font-size: 0.86rem;
+  font-size: var(--fs-s);
 }
 
 table.rp-mini tfoot th,
@@ -289,7 +289,7 @@ table.rp-mini tfoot td {
 .rp-chart-t {
   margin-bottom: 8px;
   color: var(--text);
-  font-size: 0.92rem;
+  font-size: var(--fs-m);
   font-weight: 600;
 }
 
@@ -300,7 +300,7 @@ table.rp-mini tfoot td {
   margin: 0 0 10px;
   padding: 0;
   color: var(--text-2);
-  font-size: 0.82rem;
+  font-size: var(--fs-s);
   list-style: none;
 }
 
@@ -314,7 +314,7 @@ table.rp-mini tfoot td {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-s);
 }
 
 .rp-vc {
@@ -329,7 +329,7 @@ table.rp-mini tfoot td {
   /* V1-060 B7: small words need 4.5:1 (WCAG 1.4.3); Muted is 4.23:1 on Paper. */
   color: var(--text-2);
   font-family: var(--font-num);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -390,7 +390,7 @@ table.rp-mini tfoot td {
   width: 100%;
   max-width: 24px;
   overflow: hidden;
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
 }
 
 .rp-vc-seg {
@@ -408,7 +408,7 @@ table.rp-mini tfoot td {
   left: 50%;
   color: var(--text-2);
   font-family: var(--font-num);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
@@ -424,11 +424,11 @@ table.rp-mini tfoot td {
   left: 50%;
   z-index: 5;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-m);
   background: var(--text);
   box-shadow: var(--shadow);
   color: var(--surface);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   text-align: left;
   white-space: pre;
@@ -453,7 +453,7 @@ table.rp-mini tfoot td {
   display: grid;
   margin: 6px 0 0 70px;
   color: var(--text-2);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   text-align: center;
 }
 
@@ -475,7 +475,7 @@ table.rp-mini tfoot td {
   grid-template-columns: minmax(70px, 9rem) minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  font-size: 0.85rem;
+  font-size: var(--fs-s);
 }
 
 .rp-hc-l {
@@ -494,7 +494,7 @@ table.rp-mini tfoot td {
   display: block;
   min-width: 2px;
   height: 100%;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
 .rp-hc-v {

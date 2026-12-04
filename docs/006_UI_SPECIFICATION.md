@@ -69,7 +69,23 @@ Amended by DL-074 (owner, 2026-10-04): the accessibility target is WCAG 2.2 leve
 
 Amended by DL-107 (V1-060 B6, 2026-10-28): a button never looks like a text box. Buttons have a light green fill, green words and a green edge (words 4.5:1, edges 3:1, in light and dark); text boxes stay Paper with a grey edge.
 
+Amended by DL-308 (owner, plan item D2, 2026-12-03; the rules are the owner's answers in DL-277, DL-304 and DL-306):
+
+- Text is at least 12 px in English and 13 px in Khmer, in a scale of about 7 named sizes (DL-304 Q2; built by plan item U3).
+- No state is shown by colour alone (WCAG 1.4.1). The booking colours stay, and every booking bar also has words (DL-304 Q5; built by plan item U10).
+- A button that deletes, ends or undoes a record (for example Delete Draft, Cancel Reservation, Terminate, Void, Reverse payment, Disable, Remove link) is red at every screen width (DL-277, DL-306; built).
+
+Amended by DL-309 (owner, 7 Nov 2026, UI v81 round 3; recorded by plan item D2b, 2026-12-03): the button look in the DL-107 note above is replaced. The rule that a button never looks like a text box stays.
+
+- A plain button is an outline button, as in design v81: a Paper fill (in dark, the dark card colour), a dark edge and bold, centred words in the text colour, with no shadow. Under the pointer its fill changes shade.
+- Its bold, centred words and its hover shade tell it from a text box, whose words are normal and start at the left.
+- Only the one main action of an area is a filled green button, with Paper words.
+- The chosen part of a switch has the selected-card look: a tint with a green line under it and bold words, not a green fill. So an area never shows two filled buttons.
+- The words on a button reach 4.5:1 on its fill and under the pointer, and its edge 3:1 on cards and on the page, in light and dark (TEST-FE-1076). Destructive buttons are red (DL-306, above).
+
 # 3. Application Shell and Navigation
+
+Amended by DL-305 (owner, 29 Nov 2026, plan item U1; WCAG 2.4.2 Page Titled): the browser tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management" (Khmer: "វិក្កយបត្រ · CHETANA Residence Management"). The sign-in screens, and any time no page is open, show "CHETANA Residence Management".
 
 ## UI-008 — Primary Navigation
 
@@ -90,6 +106,19 @@ The application shell provides capability-sensitive navigation to:
 
 Items with no permitted content are hidden or shown as unavailable according to
 security design; direct URL access still uses server authorization.
+
+Amended by DL-308 (owner, plan item D2, 2026-12-03): the list above is from before DL-074. The menu as built has Home and seven sections, in this order (an item's tabs in brackets):
+
+1. Home.
+2. Operations: Payments; Invoices (Invoices, Quotations); Utilities; Approvals.
+3. Leasing: Viewing requests; Long stays (Reservations, Leases, Move-outs); Short stays; Notices; Customers.
+4. Property: Units; Parking; Inspections; Problem reports; Products (Products, Stock movements, Storage locations).
+5. Ledger: Spending (Requests, Expenses, Supplier bills); Books (Journal entries, Needs check, Chart of accounts); Financial reports (Financial statements, Budget); Assets and cash (Fixed assets, Bank and cash); Month-end close (Month-end close, Books check).
+6. Human resources: Employees; Salary loans; Payroll; Attendance.
+7. AI staff: AI office; AI Manager; Tenant helper; Front desk AI; Accountant AI.
+8. Administration: Reports; Audit log; Telegram (Linked tenants, Sent on Telegram, Contact office, FAQ, Office news, Telegram health); Users and access; Settings.
+
+A tab shows only to a person who holds one of its page's capabilities (everyone signed in, for a page that needs none), and a menu item shows when at least one of its tabs does; the rest are hidden, never shown as unavailable. The menu is display only: every route still checks the capability on the server. At 1080 px wide and narrower the menu is a drawer behind the ☰ button (DL-304 Q4). The sections, items, tabs and their order are set in one place, `MENU` in `frontend/src/shell/navigation.ts`; a change there is also made in this list.
 
 ## UI-009 — Global Context
 
@@ -112,6 +141,15 @@ Amended by DL-074 (owner, 2026-10-04): the top bar search finds Units, Customer 
 Record screens provide breadcrumbs and stable deep links. Links between Customer,
 Unit, Reservation, Lease, Invoice, Payment, and Settlement preserve workflow
 context without duplicating state in the URL.
+
+Amended by DL-308 (owner, plan item D2, 2026-12-03): record screens have no breadcrumbs. They have a "Back to X" link and stable addresses:
+
+- Every page has its own address (`#/<page>`), and a record page its own (`#/<page>/<record>`), so it can be bookmarked or sent as a link.
+- A long list on a record (History, Receipts) shows only the latest few, with a button to a full page of its own at the record's address with `?view=<name>`.
+- "Back to X" names the page the person came from and returns to it with its tab, filters, sort, page number and scroll place. It is the browser's own Back, so the browser's Back button does the same. When the record was opened directly (a bookmark or a typed address), Back opens the parent list.
+- Changing a tab or sub-tab replaces the address instead of adding a step, so Back does not walk through tabs.
+- On the Unit page, Open Lease, Open draft Lease and Open Reservation open that record, not its list (DL-107).
+- The rules are built in `frontend/src/shell/backNav.tsx` and `frontend/src/shell/recordViews.tsx`.
 
 # 4. Common Screen States
 
@@ -472,6 +510,10 @@ Separate:
 Amended by DL-080 (owner, 2026-10-20): the printed Invoice is A4: Khmer above English, dates dd/mm/yyyy, 24-hour times, riel as ៛ after the number, Invoice spelled វិក្កយបត្រ everywhere, no address or phone in the header, the full-colour logo, the ABA KHQR code, and on a reprint the mark "REPRINT · ច្បាប់ចម្លង" with the reprint date. No VAT. "Move-out" is a screen label only; the records keep the DL-020 categories.
 
 Amended by DL-270 (owner, 23 Nov 2026): the ABA KHQR code on the printed Invoice is the business's own QR uploaded in Settings (the picture that came with the app while none is uploaded), with the template words "Pay via QR Code on invoice. Enter $X and write INV… in the payment note." The PDF the Tenant bot sends shows the same QR and words, with no end date.
+
+Amended by DL-295 (owner, 30 Nov 2026): the printed Invoice and the Tenant bot's Invoice PDF use only the Invoice QR saved in Settings, with the same box and words. With no QR saved, both have no QR and say "Please pay at the office." / "សូមបង់ប្រាក់នៅការិយាល័យ។". No picture comes with the app any more and no PayWay QR is made for an Invoice. While the QR loads, or when it cannot be read, the sheet shows no picture and Print Invoice waits; a failed read shows "QR code could not load. Reload before printing." with a Reload button.
+
+Amended by DL-303 (owner, 29 Nov and 2 Dec 2026; U9 step 2): the Invoice page beside the status card is the server's Invoice page (DL-302), the same page the Tenant bot sends as a PDF, shown in a frame where no script runs and scaled to its column. While it loads, a note says "Loading the Invoice…"; when it cannot load, an alert says "The Invoice could not load." with Reload. Print Invoice opens the PDF of the same page in a new tab, to print from there (it no longer waits for the QR code). The app has no Invoice page of its own any more.
 
 ## UI-049 — Draft Invoice
 
@@ -998,6 +1040,8 @@ Amended by DL-270 (owner, 23 Nov 2026): Settings, Business, General has the card
 
 Amended by DL-271 (owner, 25 Nov 2026): the card is named "ABA QR code for payments" and takes the full ABA sticker. It shows two pictures: "Tenant bot shows" (the sticker as uploaded, which the Tenant bot's Pay with ABA QR sends) and "Invoices print" (only the QR code, cut out by the app). The printed Invoice shows the cut-out QR code. A file with no QR code that can be read is refused: "No QR code can be read in this file. Try a clearer picture of the sticker." The note says to upload the full ABA sticker and what each place shows.
 
+Amended by DL-299 (owner, 29 Nov 2026; plan item F1, step 2): Settings, Business, General has two QR cards. The first is named "ABA QR code on Invoices" again (DL-270); its sticker picture is captioned "Tenant bot shows, while it has no QR of its own", and its note and messages say the Tenant bot shows the sticker only while no Tenant bot QR is saved. Under it, the whole width, the card "ABA QR code for the Tenant bot" takes the QR the Tenant bot's Pay with ABA QR sends whole: the same file picker, refusals, Upload QR code (or Upload a new one) and Remove (asks first) as the Invoice QR card; it shows the picture whole (no cut-out QR) with who uploaded it and when. With none saved it says the Tenant bot sends the sticker from the card above, or asks the tenant to pay at the office when there is none. When the two QR codes say different things, the card warns: "This QR code is not the same as the one on Invoices. Tenants who use the Tenant bot will pay into a different account. Check that both are right." The upload is still saved. The card reads its warning again after the Invoice QR changes. The Khmer words are Claude's and need the owner's native check.
+
 ## UI-092 — User and Capability Administration
 
 Authorized administrators may create/disable accounts, configure role bundles and
@@ -1077,6 +1121,14 @@ the protected production-server command-line procedure.
 
 Labels identify required fields, units, currency, timezone/date interpretation,
 and valid formats before submission. Error summaries link to invalid fields.
+
+Amended by DL-308 (owner, plan item D2, 2026-12-03; the rule is the owner's answer in DL-304 Q7):
+
+- Every form: when a refused Save leaves a field marked wrong, the cursor goes to the first wrong field, which is scrolled into view, unless the form has already put the cursor on a field of its own choice (built 29 Nov 2026 for every form in the app, `useFocusAfterRefusedForm` in `frontend/src/shell/focusRefused.ts`).
+- A long form (more than about 8 fields, or with sections) also shows an error summary at its top. Each line of the summary names a wrong field and links to it (built by plan item U8).
+- A short form has no summary.
+
+Amended by DL-317 (owner, plan item U8, 2026-12-03): the summary is built for every form in the app (`ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`). A form is long when it has more than 8 fields (a group of option buttons or check boxes counts as one field; buttons are not fields) or 2 or more section headings. After a refused Save the summary says how many boxes to check ("Check these 4 boxes"), and each of its lines gives a wrong box's label and red message and moves the cursor to that box. It is made again at each Save and goes away when no box is wrong. A form that already shows its own summary (Receive payment, Create Invoice) keeps it and gets no second one.
 
 ## UI-095 — Dates and Periods
 

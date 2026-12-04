@@ -100,8 +100,8 @@ def _pay_answer(
     number: str, plain: dict[str, Any], saved: dict[str, Any], store: TelegramStore
 ) -> None:
     """Pay with ABA QR (owner, Flow 2; no AI): the business's own QR code from Settings with
-    the amount and the Invoice number to type, sent as the picture by the send job; with no QR
-    saved, "Please pay at the office"."""
+    the amount and the Invoice number to type, sent as the picture by the send job (the Tenant
+    bot's QR, else the Invoice QR, DL-299); with neither saved, "Please pay at the office"."""
     user = int(plain["telegram_user_id"])
     found = store.tenant_helper_pay(user, number)
     outcome = found.get("result")

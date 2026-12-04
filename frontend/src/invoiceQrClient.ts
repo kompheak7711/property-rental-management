@@ -2,7 +2,9 @@
 // PNG or PDF and printed on every Invoice (the app's printed Invoice and the Telegram PDF).
 // The server makes every upload into one PNG; the picture is read at
 // /properties/{id}/invoice-qr/picture with the signed-in cookie. DL-271 (owner 25/11/2026): the
-// upload is the full ABA sticker; ?part=qr gives only the QR code for the Invoice.
+// upload is the full ABA sticker; ?part=qr gives only the QR code for the Invoice. DL-299 (owner
+// 29/11/2026): the Tenant bot's own QR, at /properties/{id}/tenant-bot-qr, is sent whole by its
+// Pay with ABA QR; its details say whether its QR code is the same as the Invoice QR's.
 
 export interface InvoiceQr {
   id: string;
@@ -12,12 +14,21 @@ export interface InvoiceQr {
   saved_by_name: string | null;
 }
 
-export interface InvoiceQrApi {
-  /** The QR in use, or null when none is saved. */
-  load: (propertyId: string) => Promise<InvoiceQr | null>;
-  upload: (propertyId: string, file: File) => Promise<InvoiceQr | null>;
+/** The Tenant bot's own QR (DL-299). */
+export interface TenantBotQr extends InvoiceQr {
+  /** True when its QR code says the same as the Invoice QR's; null when there is nothing to compare. */
+  same_code_as_invoice_qr: boolean | null;
+}
+
+/** A saved QR picture's commands: the QR in use (or null when none is saved), upload, remove. */
+export interface QrPictureApi<Q extends InvoiceQr> {
+  load: (propertyId: string) => Promise<Q | null>;
+  upload: (propertyId: string, file: File) => Promise<Q | null>;
   remove: (propertyId: string) => Promise<void>;
 }
+
+export type InvoiceQrApi = QrPictureApi<InvoiceQr>;
+export type TenantBotQrApi = QrPictureApi<TenantBotQr>;
 
 export const INVOICE_QR_TYPES = [
   "image/jpeg",
@@ -51,6 +62,14 @@ export function invoiceQrPictureUrl(
   return part === "qr" ? `${address}&part=qr` : address;
 }
 
+/** The Tenant bot's picture, whole as it sends it (DL-299). */
+export function tenantBotQrPictureUrl(
+  propertyId: string,
+  version: string,
+): string {
+  return `/properties/${encodeURIComponent(propertyId)}/tenant-bot-qr/picture?v=${encodeURIComponent(version)}`;
+}
+
 /** The file's type from its name when the browser gives none (some iPad files). */
 export function invoiceQrFileType(file: File): string {
   if (file.type !== "") return file.type;
@@ -77,6 +96,14 @@ function csrfToken(): string {
   return token;
 }
 
+function tenantBotQrOf(value: unknown): TenantBotQr | null {
+  const qr = qrOf(value);
+  if (qr === null) return null;
+  const same = (value as Record<string, unknown>).same_code_as_invoice_qr;
+  if (same !== null && typeof same !== "boolean") throw new InvoiceQrError();
+  return { ...qr, same_code_as_invoice_qr: same };
+}
+
 function qrOf(value: unknown): InvoiceQr | null {
   if (value === null) return null;
   if (
@@ -98,10 +125,11 @@ function qrOf(value: unknown): InvoiceQr | null {
   };
 }
 
-async function send(
+async function send<Q extends InvoiceQr>(
   path: string,
   init: RequestInit,
-): Promise<InvoiceQr | null> {
+  read: (value: unknown) => Q | null,
+): Promise<Q | null> {
   let response: Response;
   try {
     response = await fetch(path, { credentials: "include", ...init });
@@ -124,28 +152,42 @@ async function send(
     throw new InvoiceQrError(response.status, code);
   }
   if (!isObject(payload) || !("data" in payload)) throw new InvoiceQrError();
-  return qrOf(payload.data);
+  return read(payload.data);
 }
 
-function base(propertyId: string): string {
-  return `/properties/${encodeURIComponent(propertyId)}/invoice-qr`;
+function qrPictureApi<Q extends InvoiceQr>(
+  route: "invoice-qr" | "tenant-bot-qr",
+  read: (value: unknown) => Q | null,
+): QrPictureApi<Q> {
+  const base = (propertyId: string) =>
+    `/properties/${encodeURIComponent(propertyId)}/${route}`;
+  return {
+    load: (propertyId) => send(base(propertyId), { method: "GET" }, read),
+    upload: async (propertyId, file) =>
+      send(
+        `${base(propertyId)}/picture`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": invoiceQrFileType(file),
+            "X-CSRF-Token": csrfToken(),
+          },
+          body: file,
+        },
+        read,
+      ),
+    remove: async (propertyId) => {
+      await send(
+        `${base(propertyId)}/picture`,
+        { method: "DELETE", headers: { "X-CSRF-Token": csrfToken() } },
+        read,
+      );
+    },
+  };
 }
 
-export const invoiceQrApi: InvoiceQrApi = {
-  load: (propertyId) => send(base(propertyId), { method: "GET" }),
-  upload: async (propertyId, file) =>
-    send(`${base(propertyId)}/picture`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": invoiceQrFileType(file),
-        "X-CSRF-Token": csrfToken(),
-      },
-      body: file,
-    }),
-  remove: async (propertyId) => {
-    await send(`${base(propertyId)}/picture`, {
-      method: "DELETE",
-      headers: { "X-CSRF-Token": csrfToken() },
-    });
-  },
-};
+export const invoiceQrApi: InvoiceQrApi = qrPictureApi("invoice-qr", qrOf);
+export const tenantBotQrApi: TenantBotQrApi = qrPictureApi(
+  "tenant-bot-qr",
+  tenantBotQrOf,
+);

@@ -79,7 +79,7 @@ def settlement_adjustment_reversal_draft_id(
     )
 
 
-def _uuid(value: object, name: str) -> UUID:
+def _nonzero_uuid(value: object, name: str) -> UUID:
     if not isinstance(value, UUID) or value.int == 0:
         raise AdjustmentReversalInvalidError(f"{name} must be a nonzero UUID")
     return value
@@ -105,8 +105,8 @@ class RecordAdjustmentReversalCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.adjustment_id, "adjustment_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.adjustment_id, "adjustment_id")
         _text(self.reason, "reason", 1000)
 
 
@@ -120,9 +120,9 @@ class RecordSettlementAdjustmentReversalCommand:
     reason: str
 
     def __post_init__(self) -> None:
-        _uuid(self.idempotency_key, "idempotency_key")
-        _uuid(self.settlement_id, "settlement_id")
-        _uuid(self.adjustment_id, "adjustment_id")
+        _nonzero_uuid(self.idempotency_key, "idempotency_key")
+        _nonzero_uuid(self.settlement_id, "settlement_id")
+        _nonzero_uuid(self.adjustment_id, "adjustment_id")
         _text(self.reason, "reason", 1000)
 
 
@@ -142,7 +142,7 @@ class AdjustmentReversalService:
 
     @staticmethod
     def _authorize(actor: AuthenticatedActor, property_id: UUID, capability: str) -> UUID:
-        _uuid(property_id, "property_id")
+        _nonzero_uuid(property_id, "property_id")
         if not is_authorized(actor, AuthorizationRequirement(capability, str(property_id))):
             raise AdjustmentReversalAuthorizationError(
                 "Adjustment reversal action is not authorized"
@@ -238,7 +238,7 @@ class AdjustmentReversalService:
     ) -> dict[str, object]:
         """Reverse the Adjustment as drafted; only a financial.approve holder may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_adjustment_reversal(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),
@@ -280,7 +280,7 @@ class AdjustmentReversalService:
     ) -> dict[str, object]:
         """Reverse the Adjustment through the correction; only financial.approve may confirm."""
         actor_id = self._authorize(actor, property_id, FINANCIAL_APPROVE_CAPABILITY)
-        _uuid(draft_id, "draft_id")
+        _nonzero_uuid(draft_id, "draft_id")
         return self._call(
             "SELECT app.confirm_settlement_adjustment_reversal(%s,%s,%s,%s)",
             (property_id, actor_id, draft_id, FINANCIAL_APPROVE_CAPABILITY),

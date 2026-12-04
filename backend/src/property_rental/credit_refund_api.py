@@ -371,7 +371,7 @@ def _binding(collection: str, prop: UUID, resource: UUID, customer: UUID | None 
     }
 
 
-def _decode_cursor(
+def _decode_credit_refund_cursor(
     cursor: str | None, binding: Binding, *, ledger: bool = False
 ) -> tuple[datetime | None, str | None, UUID | None]:
     if cursor is None:
@@ -418,7 +418,7 @@ def _next_cursor(value: object, binding: Binding, *, ledger: bool = False) -> st
         raise HTTPException(503)
     try:
         encoded = _cursor({**value, **binding})
-        _decode_cursor(encoded, binding, ledger=ledger)
+        _decode_credit_refund_cursor(encoded, binding, ledger=ledger)
         return encoded
     except (HTTPException, ValueError, TypeError, UnicodeError, RecursionError) as exc:
         raise HTTPException(503) from exc
@@ -543,7 +543,7 @@ def create_credit_refund_router(
         queries(request, {"limit", "cursor"}, limit)
         actor, prop = context(request, "customer", customer_id, "credits.read")
         binding = _binding("customer-credits", prop, customer_id)
-        at, _, identity = _decode_cursor(cursor, binding)
+        at, _, identity = _decode_credit_refund_cursor(cursor, binding)
         page = CreditPage(limit, at, identity)
         result = _invoke(
             lambda: flow.credits().list(prop, customer_id, page, actor=actor), query=True
@@ -564,7 +564,7 @@ def create_credit_refund_router(
         queries(request, {"limit", "cursor"}, limit)
         actor, prop = context(request, "credit", credit_id, "credits.read")
         binding = _binding("credit-ledger", prop, credit_id)
-        at, kind, identity = _decode_cursor(cursor, binding, ledger=True)
+        at, kind, identity = _decode_credit_refund_cursor(cursor, binding, ledger=True)
         page = CreditLedgerPage(limit, at, kind, identity)
         result = _invoke(
             lambda: flow.credits().ledger(prop, credit_id, page, actor=actor), query=True
@@ -704,7 +704,7 @@ def create_credit_refund_router(
         queries(request, {"customer_id", "limit", "cursor"}, limit)
         actor, prop = context(request, "property", property_id, "refunds.read")
         binding = _binding("refunds", prop, property_id, customer_id)
-        at, _, identity = _decode_cursor(cursor, binding)
+        at, _, identity = _decode_credit_refund_cursor(cursor, binding)
         page = RefundPage(limit, at, identity)
         result = _invoke(
             lambda: flow.refunds().list(prop, actor=actor, customer_id=customer_id, page=page),
@@ -720,7 +720,7 @@ def create_credit_refund_router(
         queries(request, {"limit", "cursor"}, limit)
         actor, prop = context(request, "refund", refund_id, "refunds.read")
         binding = _binding("refund-corrections", prop, refund_id)
-        at, _, identity = _decode_cursor(cursor, binding)
+        at, _, identity = _decode_credit_refund_cursor(cursor, binding)
         page = RefundPage(limit, at, identity)
         result = _invoke(
             lambda: flow.refunds().get(prop, refund_id, actor=actor, page=page), query=True

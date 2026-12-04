@@ -9,7 +9,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
-import { unitTypeText } from "./ShortStaysPage";
+import { unitTypeText } from "./parts";
 import {
   type Booking,
   type BookingHistoryEntry,

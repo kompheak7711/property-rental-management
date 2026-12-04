@@ -9,6 +9,7 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from database_test_support import deposit_held_value
 from deposit_receipt_reversal_test_support import approver
 from lease_deposit_forfeiture_test_support import (
     forfeit_through_draft,
@@ -74,7 +75,7 @@ def one(url: str, sql: str, *parameters: object) -> tuple[Any, ...]:
 
 
 def held(url: str, deposit: UUID) -> int:
-    return int(one(url, "SELECT app.deposit_held_value_at(%s,'infinity')", deposit)[0])
+    return deposit_held_value(url, deposit)
 
 
 def available(url: str, payment: UUID) -> int:

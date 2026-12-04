@@ -9,7 +9,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 import type { LeaseResource } from "../leaseClient";
 import { Problem } from "../leases/LeaseDialogs";
-import { measurementUnitLabel } from "../measurementUnits";
+import { measurementUnitLabel } from "../utilities/measurementUnits";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";

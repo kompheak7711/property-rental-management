@@ -11,13 +11,16 @@ from uuid import UUID, uuid4
 from fastapi.testclient import TestClient
 
 from property_rental.app import create_app
-from property_rental.unit_api import UnitResourceNotFound, UnitVersionConflict
 from property_rental.unit_inventory_api import (
     STARTER_ITEMS,
     UnitInventory,
     UnitInventoryItemName,
     UnitInventoryLine,
     _merge_known,
+)
+from property_rental.unit_resource import (
+    UnitResourceNotFound,
+    UnitVersionConflict,
 )
 from test_unit_api import BROWSER, actor_with
 

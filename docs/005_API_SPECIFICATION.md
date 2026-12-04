@@ -84,6 +84,8 @@ Amended by DL-270 (23 Nov 2026; migration `20270827_453`, DB-BS-016): the busine
 
 Amended by DL-271 (25 Nov 2026): the upload is the full ABA sticker. `GET /properties/{property_id}/invoice-qr/picture?part=qr` answers only the QR code cut out of the saved picture, with white around it, as every Invoice prints it; `part=full` (the default) answers the saved picture as it is (the Tenant bot sends it); another `part` answers 422. An upload with no QR code that can be read answers 422 `INVOICE_QR_QR_NOT_FOUND`.
 
+Amended by DL-298 (2 Dec 2026; migration `20271002_482`, DB-BS-016): the Tenant bot's own QR picture, saved apart from the Invoice QR. `GET /properties/{property_id}/tenant-bot-qr` (`property.read`) answers `data` with `id`, `source_type`, `bytes`, `saved_at`, `saved_by_name` and `same_code_as_invoice_qr` of the bot's QR in use, or `data: null`. `same_code_as_invoice_qr` is true when its QR code says the same as the Invoice QR's, false when it says something else, and null when no Invoice QR is saved or a code cannot be read. `GET /properties/{property_id}/tenant-bot-qr/picture` (`property.read`) answers the saved picture whole (no `part`), or 404 when none is saved. `PUT` and `DELETE /properties/{property_id}/tenant-bot-qr/picture` work as the Invoice QR's (`settings.manage`, browser Origin and CSRF pair; JPG, PNG or PDF of at most 10 MB; a file with no QR code that can be read is refused), with the refusal codes `TENANT_BOT_QR_FILE_TYPE_NOT_ALLOWED` (415) and `TENANT_BOT_QR_FILE_EMPTY`, `_FILE_TOO_LARGE`, `_FILE_NOT_ITS_TYPE`, `_FILE_UNREADABLE`, `_PDF_NO_PAGE`, `_PICTURE_BLANK`, `_PICTURE_TOO_SMALL`, `_PICTURE_TOO_LARGE`, `_QR_NOT_FOUND` (422). A change to one picture never changes the other. The `/invoice-qr` routes do not change.
+
 ## API-009 — Capability Checks
 
 Each endpoint declares a capability family. The server checks capability, Property
@@ -887,6 +889,13 @@ one/two-period history, or averaging of separately rounded period averages.
 Every request/response has exactly one `customer_id`; `lease_id` is nullable and
 at most one. Rent requires the applicable signed Lease.
 
+Amended by DL-302 (2 Dec 2026, U9 step 1; migration `20271004_484`): the Invoice page, the same page the Tenant bot sends as a PDF.
+
+- `GET /api/v1/invoices/{invoice_id}/document` answers the page as `text/html` (`Cache-Control: private, no-store`) with the policy `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`: no script runs in it and only the app may frame it. A Draft or Void Invoice has its stamp; a Draft, Void or paid Invoice has no pay box; an Invoice to pay has the Invoice QR saved in Settings (only the QR code cut out of it), or "Please pay at the office" when none is saved.
+- `GET /api/v1/invoices/{invoice_id}/document.pdf` answers the same page as `application/pdf`, inline, named `<Invoice number>.pdf` (`invoice-draft.pdf` for a Draft), no-store.
+- Both need `invoices.read` on the Invoice's Property; otherwise, or for an unknown Invoice, 404. Signed out: 401. Any query: 400. The database cannot be read: 503. The page shows the Customer's name and the Unit (with its building) only with `leases.read` or `customers.read`, and the phone only with `customers.read`, as the app's own printed Invoice did.
+- `GET /api/v1/invoice-document/assets/{name}` answers the page's three fonts and the CHETANA logo to anyone signed in (`private, max-age=86400`); any other name is 404.
+
 ## API-051 — Invoice Schema
 
 An Invoice includes:
@@ -1685,7 +1694,7 @@ slice 11e-1, and both may be left out when the released value pays nothing.
 
 V1-056 slice 11f (2026-10-25; no migration; no new route): the browser client of the slice 11
 routes, `frontend/src/settlementClient.ts`, with the request forms in
-`frontend/src/settlementForms.ts`, written from the routes' request models (a backend test fails
+`frontend/src/moveout/settlementForms.ts`, written from the routes' request models (a backend test fails
 when they differ). Every command sends its `X-CSRF-Token` and, where the route takes one, its
 `Idempotency-Key` (the cleaning rate and charge use their own `rate_id` and `charge_id`); the
 hand-back resolution sends the Invoice version as `If-Match`; a financial draft, Final

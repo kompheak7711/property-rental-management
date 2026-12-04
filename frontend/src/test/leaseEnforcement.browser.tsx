@@ -1,20 +1,29 @@
 /** Opt-in synthetic browser harness. Never imported by the application. */
 import { createRoot, type Root } from "react-dom/client";
-import { LeaseEnforcementManagement } from "../LeaseEnforcementManagement";
-import { createEnforcementClient } from "../leaseEnforcementClient";
+import { LeaseEnforcementManagement } from "../leases/LeaseEnforcementManagement";
+import { createEnforcementClient } from "../leases/leaseEnforcementClient";
 import { createFinancialTransport } from "../financialClient";
 import {
   createFinancialRecovery,
   decodeFinancialIntent,
-} from "../financialRecovery";
-import { sealedIntentStore, INTENT_DATABASE } from "../sealedIntentStore";
-import { financialObject, type FinancialObject } from "../financialContracts";
-import { parseFinancialJson, stringifyFinancialJson } from "../financialJson";
+} from "../financial/financialRecovery";
+import {
+  sealedIntentStore,
+  INTENT_DATABASE,
+} from "../financial/sealedIntentStore";
+import {
+  financialObject,
+  type FinancialObject,
+} from "../financial/financialContracts";
+import {
+  parseFinancialJson,
+  stringifyFinancialJson,
+} from "../financial/financialJson";
 import {
   ENFORCEMENT_CAPABILITIES,
   type EnforcementRead,
-} from "../leaseEnforcementContract";
-import type { EnforcementServices } from "../leaseEnforcementUi";
+} from "../leases/leaseEnforcementContract";
+import type { EnforcementServices } from "../leases/leaseEnforcementUi";
 import {
   ids,
   readData,

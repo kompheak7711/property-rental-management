@@ -1,5 +1,5 @@
-import { defaultEnforcementServices } from "./leaseEnforcementUi";
-import type { EnforcementClient } from "./leaseEnforcementClient";
+import { defaultEnforcementServices } from "./leases/leaseEnforcementUi";
+import type { EnforcementClient } from "./leases/leaseEnforcementClient";
 import {
   ids as enforcementIds,
   readData as enforcementReadData,
@@ -15,17 +15,17 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { App } from "./App";
+import type { CustomerReconciliationRequirement } from "./customers/CustomerManagement";
 import {
-  App,
   clearCustomerReconciliation,
   reserveCustomerReconciliation,
-} from "./App";
-import type { CustomerReconciliationRequirement } from "./CustomerManagement";
-import { defaultFinancialUiServices } from "./FinancialManagement";
+} from "./customers/reconciliationStore";
+import { defaultFinancialUiServices } from "./financial/FinancialManagement";
 import {
   FINANCIAL_CAPABILITIES,
   createFinancialReferenceClient,
-} from "./financialReferenceClient";
+} from "./financial/financialReferenceClient";
 import {
   AuthenticationApi,
   AuthenticationError,

@@ -5,28 +5,31 @@ import {
   FinancialManagement,
   FinancialCurrentAfterConfirmation,
   type ConfirmedFinancialAction,
-} from "../FinancialManagement";
+} from "../financial/FinancialManagement";
 import { createFinancialTransport } from "../financialClient";
 import {
   createFinancialReferenceClient,
   FINANCIAL_CAPABILITIES,
-} from "../financialReferenceClient";
-import { createFinancialRecovery } from "../financialRecovery";
-import { sealedIntentStore } from "../sealedIntentStore";
+} from "../financial/financialReferenceClient";
+import { createFinancialRecovery } from "../financial/financialRecovery";
+import { sealedIntentStore } from "../financial/sealedIntentStore";
 import {
   FINANCIAL_OPERATIONS,
   financialObject,
   financialId,
   isFinancialCommand,
   type FinancialObject,
-} from "../financialContracts";
-import { parseFinancialJson, stringifyFinancialJson } from "../financialJson";
-import { TargetEvidence } from "../FinancialEvidence";
+} from "../financial/financialContracts";
+import {
+  parseFinancialJson,
+  stringifyFinancialJson,
+} from "../financial/financialJson";
+import { TargetEvidence } from "../financial/FinancialEvidence";
 import {
   FINANCIAL_COMMAND_CAPABILITIES,
   type FinancialUiServices,
-} from "../financialUi";
-import { FINANCIAL_ACTION_LABELS } from "../FinancialRecoveryNotice";
+} from "../financial/financialUi";
+import { FINANCIAL_ACTION_LABELS } from "../financial/FinancialRecoveryNotice";
 import { commands, command, fixture, ids } from "./financialFixtures";
 import { actionContextFixtures } from "./financialActionContextFixtures";
 import "../styles.css";

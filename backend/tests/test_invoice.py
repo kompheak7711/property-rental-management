@@ -38,8 +38,8 @@ from property_rental.invoice import (
     ReplaceInvoiceDraftItemsCommand,
     SetOneTimeChargeDueDaysCommand,
     VoidInvoiceCommand,
-    _decode_cursor,
-    _encode_cursor,
+    _decode_invoice_cursor,
+    _encode_invoice_cursor,
     invoice_request_digest,
 )
 from property_rental.invoice_api import _version
@@ -1093,14 +1093,14 @@ def test_invoice_cursor_bound_preserves_canonical_and_safe_malformed_behavior(
 ) -> None:
     property_id = uuid4()
     invoice_id = uuid4()
-    canonical = _encode_cursor(date(2026, 8, 31), invoice_id)
+    canonical = _encode_invoice_cursor(date(2026, 8, 31), invoice_id)
 
     assert len(canonical) < MAX_INVOICE_CURSOR_LENGTH
-    assert _decode_cursor(canonical) == (date(2026, 8, 31), invoice_id)
+    assert _decode_invoice_cursor(canonical) == (date(2026, 8, 31), invoice_id)
     with pytest.raises(InvoiceInvalidError, match="cursor"):
-        _decode_cursor("A" * MAX_INVOICE_CURSOR_LENGTH)
+        _decode_invoice_cursor("A" * MAX_INVOICE_CURSOR_LENGTH)
     with pytest.raises(InvoiceInvalidError, match="cursor"):
-        _decode_cursor("A" * (MAX_INVOICE_CURSOR_LENGTH + 1))
+        _decode_invoice_cursor("A" * (MAX_INVOICE_CURSOR_LENGTH + 1))
 
     connection_attempts = 0
 

@@ -32,7 +32,12 @@ from property_rental.physical_move_out import (
     physical_move_out_digest,
 )
 from property_rental.unit import UnitStatus
-from property_rental.unit_api import PostgresUnitResourceFlow, UnitDetails
+from property_rental.unit_resource import (
+    UnitDetails,
+)
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
+)
 from test_invoice_migration import migrated_database_url as migrated_database_url
 from test_invoice_migration import runtime_database_url
 from test_lease_migration import create_draft, sign_lease

@@ -8,7 +8,7 @@
 // The server checks the whole plan again when the draft is recorded and when it is confirmed;
 // this only spares staff from choosing every amount by hand.
 
-import type { CreditStepInput, DepositStepInput } from "../settlementForms";
+import type { CreditStepInput, DepositStepInput } from "./settlementForms";
 import type { SettlementPreview } from "./settlement";
 
 interface Target {
