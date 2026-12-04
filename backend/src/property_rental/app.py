@@ -332,6 +332,12 @@ from property_rental.ledger_opening_api import (
     UnavailableLedgerOpening,
     create_ledger_opening_router,
 )
+from property_rental.ledger_overview import (
+    LedgerOverviewFlow,
+    PostgresLedgerOverview,
+    UnavailableLedgerOverview,
+)
+from property_rental.ledger_overview_api import create_ledger_overview_router
 from property_rental.ledger_posting_api import (
     LedgerPostingFlow,
     PostgresLedgerPostingFlow,
@@ -1248,6 +1254,7 @@ def create_app(
     ledger_money_flow: LedgerMoneyFlow | None = None,
     ledger_close_flow: LedgerCloseFlow | None = None,
     ledger_report_flow: LedgerReportFlow | None = None,
+    ledger_overview_flow: LedgerOverviewFlow | None = None,
     ledger_books_flow: LedgerBooksFlow | None = None,
     ledger_spending_flow: LedgerSpendingFlow | None = None,
     ledger_cash_flow: LedgerCashFlow | None = None,
@@ -1692,6 +1699,17 @@ def create_app(
                 PostgresLedgerReports(resolved_settings.database_url.get_secret_value())
                 if resolved_settings.database_url is not None
                 else UnavailableLedgerReports()
+            ),
+        )
+    )
+    include_signed_in(
+        create_ledger_overview_router(
+            actor_resolver,
+            ledger_overview_flow
+            or (
+                PostgresLedgerOverview(resolved_settings.database_url.get_secret_value())
+                if resolved_settings.database_url is not None
+                else UnavailableLedgerOverview()
             ),
         )
     )

@@ -229,9 +229,15 @@ export const SCREENS: readonly Screen[] = [
   // Ledger design (DL-341, owner 04/12/2026): the Ledger pages on made-up data for a busy, open
   // September 2027 (e2e/fixtures/ledger.har.json, made by e2e/make_ledger_fixture.py; the data
   // has every Ledger page). Since Ledger design 2 (DL-342) all 12 Ledger pages are here; since
-  // Ledger design 3 (DL-343) the list of reports, each report and the Books reconciliation too.
+  // Ledger design 3 (DL-343) the list of reports, each report and the Books reconciliation too;
+  // since Ledger design 5 (DL-345) the Ledger Overview.
   ...(
     [
+      [
+        "ledger-overview",
+        "#/loverview",
+        "Phnom Penh Water Supply · added by Chan Dara",
+      ],
       ["ledger-expense-requests", "#/exreqs", "Open requests and advances"],
       ["ledger-journal", "#/journal", "JE270921"],
       [

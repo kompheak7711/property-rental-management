@@ -193,6 +193,153 @@ export function StackedBars({
   );
 }
 
+/** A round top close above the highest bar: 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 or 10 times a power
+ *  of ten, so the bars use most of the chart's height (and its half is still a round figure). */
+export function closeTop(value: number): number {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = value / power;
+  const nice =
+    [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8].find((candidate) => step <= candidate) ??
+    10;
+  return nice * power;
+}
+
+/**
+ * Ledger design 5 (DL-345): two series side by side in each column (money in and money out),
+ * on one axis from zero. The axis is narrow, with short figures ("$25k"), so six columns stay
+ * 44px wide to press on a phone. Each column has its tooltip, a short line under its name
+ * (`under`), and the hidden table; the legend is always shown.
+ */
+export function PairedColumns({
+  title,
+  head,
+  series,
+  columns,
+  format,
+  axisFormat = format,
+  under,
+  underLabel = "",
+  color = 1,
+}: {
+  title: string;
+  head: string;
+  series: readonly [string, string];
+  columns: readonly ChartColumn[];
+  format: (value: number) => string;
+  axisFormat?: (value: number) => string;
+  /** A short line under the column's name, such as the month's change in cash. */
+  under?: (column: ChartColumn) => string;
+  /** What that line is, for the tooltip: "Change in cash". */
+  underLabel?: string;
+  color?: number;
+}) {
+  if (columns.length === 0) return null;
+  const top = closeTop(
+    Math.max(...columns.flatMap((column) => column.values.map(Math.abs))),
+  );
+  const grid = {
+    gridTemplateColumns: `repeat(${String(columns.length)}, minmax(0, 1fr))`,
+  };
+  return (
+    <figure className="rp-chart">
+      <figcaption className="rp-chart-t ui-sr">{title}</figcaption>
+      <ul className="rp-legend">
+        {series.map((name, index) => (
+          <li key={name}>
+            <i aria-hidden="true" className={`rp-s${String(color + index)}`} />
+            {name}
+          </li>
+        ))}
+      </ul>
+      <div className="rp-vc rp-narrow">
+        <div aria-hidden="true" className="rp-vc-y">
+          <span style={{ bottom: "100%" }}>{axisFormat(top)}</span>
+          <span style={{ bottom: "50%" }}>{axisFormat(top / 2)}</span>
+          <span style={{ bottom: "0%" }}>{axisFormat(0)}</span>
+        </div>
+        <div className="rp-vc-plot">
+          <i aria-hidden="true" className="rp-vc-g" style={{ bottom: "50%" }} />
+          <i
+            aria-hidden="true"
+            className="rp-vc-g"
+            style={{ bottom: "100%" }}
+          />
+          <div className="rp-vc-cols" style={grid}>
+            {columns.map((column, index) => {
+              const lines = [
+                column.tip,
+                ...series.map(
+                  (name, part) =>
+                    `${name}: ${format(column.values[part] ?? 0)}`,
+                ),
+                ...(under === undefined
+                  ? []
+                  : [`${underLabel}: ${under(column)}`]),
+              ];
+              return (
+                <button
+                  aria-label={lines.join(", ")}
+                  className="rp-vc-col rp-pair"
+                  data-tip={lines.join("\n")}
+                  key={`${String(index)}:${column.tip}`}
+                  type="button"
+                >
+                  {series.map((name, part) => (
+                    <span
+                      className={`rp-vc-bar rp-s${String(color + part)}`}
+                      key={name}
+                      style={{
+                        height: percent(
+                          Math.max(0, column.values[part] ?? 0),
+                          top,
+                        ),
+                      }}
+                    />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div aria-hidden="true" className="rp-vc-x rp-narrow" style={grid}>
+        {columns.map((column, index) => (
+          <span key={`${String(index)}:${column.tip}`}>
+            {column.label}
+            {under !== undefined && <b>{under(column)}</b>}
+          </span>
+        ))}
+      </div>
+      <div className="ui-sr">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{head}</th>
+              {series.map((name) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {columns.map((column, index) => (
+              <tr key={`${String(index)}:${column.tip}`}>
+                <th scope="row">{column.tip}</th>
+                {series.map((name, part) => (
+                  <td key={name}>{format(column.values[part] ?? 0)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  );
+}
+
 export interface BarRow {
   label: string;
   value: number;

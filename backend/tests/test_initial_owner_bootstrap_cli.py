@@ -1249,6 +1249,7 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         "/api/v1/properties/{property_id}/ledger/opening-balances": {"get", "post"},
         "/api/v1/properties/{property_id}/ledger/opening-balances/lines": {"put"},
         "/api/v1/properties/{property_id}/ledger/opening-balances/post": {"post"},
+        "/api/v1/properties/{property_id}/ledger/overview": {"get"},
         "/api/v1/properties/{property_id}/ledger/owner-money": {"post"},
         "/api/v1/properties/{property_id}/ledger/periods": {"get"},
         "/api/v1/properties/{property_id}/ledger/periods/{period_id}/bank-lines/{account_code}": {

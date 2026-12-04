@@ -5591,3 +5591,272 @@ ul.ld-rlinks a > .shell-icon {
   flex: none;
   color: var(--text-2);
 }
+
+/* ---------- Ledger design 5 (DL-345) ---------- */
+
+/* The Ledger Overview (mock-up of 04/12/2026): cards in 3 columns on a laptop, 2 on an iPad,
+   1 on a phone, by the width the page has (the menu beside it takes some). Bank and cash, Cash
+   in and out and Getting started take two columns. From a laptop up every row is full: 3
+   columns start at 760px, so no card stands alone beside an empty space (owner 08/11/2026). */
+.ld-ov {
+  container: ld-ov / inline-size;
+}
+.ld-ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+@container ld-ov (min-width: 520px) {
+  .ld-ov-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ld-ov-card.wide {
+    grid-column: span 2;
+  }
+  .ld-ov-card.full {
+    grid-column: 1 / -1;
+  }
+}
+@container ld-ov (min-width: 760px) {
+  .ld-ov-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ld-ov-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.ld-ov-h .ui-btn.link {
+  margin: 0;
+  font-size: var(--fs-s);
+}
+.ld-ov-card .ui-neg {
+  color: var(--err);
+}
+.ld-ov-big {
+  display: block;
+  color: var(--heading);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ld-ov-big.ui-neg {
+  color: var(--err);
+}
+.ld-ov-foot,
+.ld-ov-chip {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.ld-ov-foot .ui-num {
+  color: var(--text);
+  font-weight: 600;
+}
+.ld-ov-none {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--ok);
+  font-size: var(--fs-s);
+}
+
+/* Rows of a card: Bank and cash accounts, the Month end lines, Getting started. */
+ul.ld-ov-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.ld-ov-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 0;
+}
+ul.ld-ov-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+ul.ld-ov-rows > li.ld-ov-acct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ld-ov-acct > .ui-num {
+  font-size: var(--fs-l);
+  font-weight: 600;
+  text-align: right;
+}
+.ld-ov-name {
+  min-width: 0;
+}
+.ld-ov-code {
+  margin-right: 8px;
+  color: var(--text-2);
+  font-family: var(--font-num);
+  font-size: var(--fs-s);
+}
+.ld-ov-meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px 10px;
+  align-items: center;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+/* To do: each kind of waiting work is one row with its count; the whole row opens the page. */
+ul.ld-ov-todo {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.ld-ov-todo > li {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: var(--radius-m);
+}
+ul.ld-ov-todo > li.err {
+  border-left-color: var(--err);
+}
+ul.ld-ov-todo > li.warn {
+  border-left-color: var(--warn);
+}
+ul.ld-ov-todo > li.info {
+  border-left-color: var(--info);
+}
+ul.ld-ov-todo a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+ul.ld-ov-todo a:hover {
+  background: var(--hover);
+}
+.ld-ov-n {
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+  font-weight: 700;
+  text-align: center;
+}
+.ld-ov-tt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ld-ov-tt .ui-sub2 {
+  font-size: var(--fs-s);
+}
+ul.ld-ov-sups {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0 12px 10px 52px;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  list-style: none;
+}
+
+/* Money customers owe, Bills to pay: not yet due and overdue side by side. */
+.ld-ov-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ld-ov-split > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ld-ov-split .ui-sub2,
+.ld-ov-profit .ui-sub2 {
+  font-size: var(--fs-s);
+}
+.ld-ov-profit {
+  display: grid;
+  gap: 2px;
+}
+
+/* A label, a thin bar and the amount written at its end (the amount is the record). */
+ul.ld-ov-ages,
+ul.ld-ov-bars {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.ld-ov-ages li,
+ul.ld-ov-bars li {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  font-size: var(--fs-s);
+}
+.ld-ov-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--sunken);
+}
+.ld-ov-track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-s);
+  background: var(--warn);
+}
+.ld-ov-track i.rp-s1 {
+  background: var(--chart-1);
+}
+.ld-ov-track i.rp-s2 {
+  background: var(--chart-2);
+}
+
+/* Getting started: a done mark or a "Set up" button on each line. */
+ul.ld-ov-rows > li.ld-ov-setup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.ld-ov-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-circle);
+}
+.ld-ov-dot.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.ld-ov-dot.no {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+@media (max-width: 620px) {
+  ul.ld-ov-rows > li.ld-ov-setup {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ld-ov-setup > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
