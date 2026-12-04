@@ -1593,6 +1593,22 @@ export function App({
         </div>
         <div
           className="shell-page"
+          data-page="booksrec"
+          hidden={!shown("booksrec")}
+        >
+          <LedgerPage
+            active={shown("booksrec")}
+            api={generalLedgerApi}
+            capabilities={capabilities}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+            tab="booksrec"
+          />
+        </div>
+        <div
+          className="shell-page"
           data-page="bookscheck"
           hidden={!shown("bookscheck")}
         >

@@ -64,7 +64,8 @@ function lineOf(language: Language, data: MonthEnd, check: CloseCheck): Line {
       return {
         title: "cl_books",
         detail: lt(language, "cl_books_d"),
-        go: "statements",
+        // Ledger design 3 (DL-343): the Books reconciliation has its own page now.
+        go: "booksrec",
       };
     case "NOTHING_WAITING":
       return {
