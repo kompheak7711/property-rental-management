@@ -697,6 +697,13 @@ function MonthEndBody({
     .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
     .at(-1);
   const open = close.month;
+  // Ledger design 7 (DL-347, owner test 05/12/2026): the server's month is the earliest open
+  // month that has ended. Such a month is the next to close, not the open month of today, and
+  // the card says how many ended months are still not closed.
+  const ended = open !== null && open.ends_on < close.today;
+  const waiting = close.months.filter(
+    (month) => month.status !== "CLOSED" && month.ends_on < close.today,
+  ).length;
   const look =
     books === null
       ? 0
@@ -723,8 +730,24 @@ function MonthEndBody({
       </li>
       {open !== null && open.status !== "CLOSED" && (
         <li className="ld-ov-row">
-          <span>{monthLabel(language, open.starts_on)}</span>
-          <Chip tone="info">{lt(language, "ov_open")}</Chip>
+          <span>
+            {ended
+              ? lt(
+                  language,
+                  "ov_next_close",
+                  monthLabel(language, open.starts_on),
+                )
+              : monthLabel(language, open.starts_on)}
+          </span>
+          {!ended ? (
+            <Chip tone="info">{lt(language, "ov_open")}</Chip>
+          ) : waiting > 1 ? (
+            <Chip icon="alert" tone="warn">
+              {lt(language, "ov_not_closed_n", String(waiting))}
+            </Chip>
+          ) : (
+            <Chip tone="info">{lt(language, "ov_not_closed")}</Chip>
+          )}
         </li>
       )}
       {books !== null && (

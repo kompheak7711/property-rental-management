@@ -804,3 +804,58 @@ describe("Ledger design 5 (DL-345): the Ledger Overview", () => {
     expect(closeTop(0)).toBe(1);
   });
 });
+
+describe("Ledger design 7 (DL-347): the Month end card names the next month to close", () => {
+  function period(starts: string, ends: string): MonthEnd["months"][number] {
+    return {
+      id: `p-${starts}`,
+      starts_on: starts,
+      ends_on: ends,
+      status: "OPEN",
+      fiscal_year: Number(starts.slice(0, 4)),
+      closed_by_name: null,
+      closed_at: null,
+    };
+  }
+
+  it("TEST-FE-2628 an ended month not closed is the next to close, not Open, and many such months are counted", async () => {
+    const ended = [
+      period("2026-11-01", "2026-11-30"),
+      period("2026-02-01", "2026-02-28"),
+      period("2026-01-01", "2026-01-31"),
+    ];
+    const api = fakes();
+    vi.mocked(api.close.read).mockResolvedValue({
+      ...CLOSE,
+      today: "2026-12-05",
+      // Today's month has not ended: it is not counted as waiting.
+      months: [period("2026-12-01", "2026-12-31"), ...ended],
+      month: ended[2] ?? null,
+    });
+    const { unmount } = show(api);
+    let close = card("Month end");
+    expect(
+      await within(close).findByText("Next to close: January 2026"),
+    ).toBeInTheDocument();
+    expect(within(close).getByText("3 months not closed")).toBeInTheDocument();
+    expect(within(close).queryByText("Open")).toBeNull();
+    expect(within(close).getByText("No month closed yet")).toBeInTheDocument();
+    unmount();
+
+    // One ended month waiting says Not closed, without a count.
+    const september = period("2027-09-01", "2027-09-30");
+    vi.mocked(api.close.read).mockResolvedValue({
+      ...CLOSE,
+      today: "2027-10-02",
+      months: [period("2027-10-01", "2027-10-31"), september, ...CLOSE.months],
+      month: september,
+    });
+    show(api);
+    close = card("Month end");
+    expect(
+      await within(close).findByText("Next to close: September 2027"),
+    ).toBeInTheDocument();
+    expect(within(close).getByText("Not closed")).toBeInTheDocument();
+    expect(within(close).queryByText(/months not closed/)).toBeNull();
+  });
+});

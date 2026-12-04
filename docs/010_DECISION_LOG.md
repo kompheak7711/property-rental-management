@@ -4737,6 +4737,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2621 to TEST-FE-2627. TEST-FE-801 and TEST-FE-2233 have the new first Ledger item.
 - **Khmer:** every new Overview and Getting started line and the menu name need the native check.
 - **Links:** DL-344 (the Overview read, API-GL-017), DL-341 to DL-343 (pull requests 1 to 3), finance review fix 4.
+
+## DL-372 — Nobody confirms a money draft they prepared; the Owner may, with a note (finance fix 2)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 2 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD and its answer "the Owner or Accountant (anyone with the approve right) confirms, never the preparer" OK 14:50, users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** A person with `financial.approve` could prepare a money draft and confirm it alone (plan Q4 of the settlement corrections allowed it). One person could move money with no second check.
+- **Rule.** The person who prepared a money draft never confirms it: someone else with the approve right does. This covers every draft kind: Refund, Deposit use or keep, Payment move, Returned Payment, Final Settlement, Settlement correction and Invoice adjustment reversal. The Owner may confirm a draft the Owner prepared, but only after writing a note (1 to 500 characters); the note is kept as the decision's reason and can never be changed.
+- **Built.**
+  - Migration `20271010_495`: the append-only table `app.financial_draft_own_notes`; `app.note_own_financial_draft` (only the Owner account, only on a waiting draft the Owner prepared; the same note again answers the same draft, another note is refused); `app.confirm_financial_draft_record`, which every draft kind confirms through, refuses the preparer unless the Owner's note is there. The check applies to every account with an account class, which is every account that can sign in; older test people without a class keep their one-person flow. The Owner's one-step write-off (`gl_write_off`) keeps its reason as the Owner's note, so it still works.
+  - API: `POST /properties/{id}/financial-drafts/{draft_id}/own-note` (financial.approve, body `reason`). The confirm route answers the named refusal `DRAFT_SELF_CONFIRM` (403) to the preparer; the note route answers `DRAFT_OWN_NOTE_OWNER_ONLY` (403) and `DRAFT_OWN_NOTE_OTHER` (409).
+  - Approvals screen: on a draft you prepared, Confirm is greyed out with "You prepared this draft, so someone else must confirm it. It waits on the Owner's list." The Owner sees "Confirm with note" instead, writes the note, and the screen sends the note and then the confirm. Khmer for the new words needs the native check.
+- **Tests:** `test_own_draft_confirm_migration.py` (the preparer is refused and another person confirms; the Owner's note path, its checks and its reason; notes are append-only; only the financial login runs the note; an account with no class keeps the older flow), `test_financial_draft_api.py` (`DRAFT_SELF_CONFIRM`; the own-note route and its refusals), `test_gl_write_off_migration.py` (the one-step write-off still works), TEST-FE-2691 (Confirm greyed out for the preparer) and TEST-FE-2692 (the Owner's note, then the confirm).
+- **Links:** BR-AUTH-010, DL-371, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
@@ -4755,6 +4767,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** the menu names "ប្រាក់ចូល និងប្រាក់ចេញ" (Money in and out), "ចុងខែ" (Month end) and "គណនេយ្យ" (Accounting) need the native check.
 - **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
 - **Decision date:** 2026-12-04.
+
+## DL-347 — Ledger design, pull request 7: the Month end card names the next month to close
+
+- **Type:** `UI DESIGN DECISION` (Claude, under the owner's 2026-10-23 rule for non-money questions; found in the owner's phase 7 test on 5 Dec 2026). Screens only: no route, database, money rule or permission change.
+- **Problem.** The Overview's Month end card showed "January 2026 · Open" on 5 December 2026. The month-end read's month is the earliest open month that has already ended, so it is the next month to close, not the open month of today. "Open" made a month that is 11 months late look normal.
+- **Rule.** When that month has ended, the card says "Next to close: January 2026". The chip beside it says "Not closed" when it is the only ended month not closed, and "11 months not closed" (a warning) when more ended months are waiting. A month that has not ended still shows its name with "Open". The last closed month line is unchanged.
+- **Tests:** TEST-FE-2628 (many ended months, one ended month); TEST-FE-2621 still shows "Open" for a month that has not ended.
+- **Khmer:** "ខែត្រូវបិទបន្ទាប់៖ {0}" (Next to close), "មិនទាន់បិទ" (Not closed) and "{0} ខែមិនទាន់បិទ" (months not closed) need the native check.
+- **Links:** DL-345 (the Overview), DL-346 (pull request 6).
+- **Decision date:** 2026-12-05.
 
 ## DL-367 — AI staff design, pull request 3: one page per AI, with its head, tabs and the Owner's On and Off switch; the AI settings move into each page
 
