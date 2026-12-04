@@ -75162,12 +75162,13 @@
     {
       "test_id": "TEST-FE-2417",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-367"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: The history page needs tenant_helper.history; Settings opens with tenant_helper.manage."
+      "notes": "Tenant helper step 6: The history page needs tenant_helper.history; Settings opens with tenant_helper.manage. DL-367: tenant_helper.manage also opens the Tenant helper page (its Settings tab)."
     },
     {
       "test_id": "TEST-FE-2418",
@@ -76036,12 +76037,13 @@
     {
       "test_id": "TEST-FE-2446",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-367"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: the history is for the Owner and the Manager right; the Settings tab for the Owner right."
+      "notes": "Front desk AI step 6: the history is for the Owner and the Manager right; the Settings tab for the Owner right. DL-367: the Owner right also opens the Front desk AI page (its Settings tab)."
     },
     {
       "test_id": "TEST-FE-2447",
@@ -77296,12 +77298,13 @@
     {
       "test_id": "TEST-FE-2501",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-367"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/settings/SettingsPage.test.tsx",
       "status": "implemented",
-      "notes": "Owner 28/11/2026 (Administration thread): the AI Manager, Tenant helper, Front desk AI and Accountant AI Settings tabs show as one AI staff tab with a switch for each; the tab opens the first AI the person may set up."
+      "notes": "Owner 28/11/2026 (Administration thread): the four AI Settings tabs show as one AI staff tab. DL-367: the tab keeps one line and a link to the Settings tab of each AI page the person may set up, and the old AI tab addresses open that tab."
     },
     {
       "test_id": "test_requests_are_signed_as_the_published_s3_examples",
@@ -79980,12 +79983,13 @@
     {
       "test_id": "TEST-FE-2546",
       "upstream_ids": [
-        "DL-293"
+        "DL-293",
+        "DL-367"
       ],
       "test_level": "UI component",
-      "test_path": "frontend/src/settings/SettingsPage.test.tsx",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
       "status": "implemented",
-      "notes": "The AI Manager tab shows the Reports group card under the AI Manager card."
+      "notes": "The AI Manager's settings show the Reports group card under the AI Manager card; since DL-367 on the AI Manager page's Settings tab."
     },
     {
       "test_id": "test_a_saved_qr_goes_on_the_pdf",
@@ -80080,6 +80084,16 @@
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
       "notes": "A number typed as soon as the Day review and needs attention lines show is kept: the saved lines are copied into the form while rendering, not in an after-paint effect (the cause of the flaky TEST-FE-2525)."
+    },
+    {
+      "test_id": "TEST-FE-2629",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "A Manager picked in the microtask right after the Manager's Telegram line shows is kept: the section copies the saved Manager while rendering, not in an effect after the paint (fixes the flaky TEST-FE-2502, CI run 47410247688)."
     },
     {
       "test_id": "test_the_migration_follows_481_and_is_forward_only",
@@ -81031,7 +81045,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/aistaff/AiFace.test.tsx",
       "status": "implemented",
-      "notes": "The screen check opens the four AI history pages, the AI settings and the AI office in Khmer from made-up answers that hold every address those pages read."
+      "notes": "The screen check opens the four AI histories (since DL-367 each AI page's Chats tab), the AI settings, the AI Manager's Today and the AI office in Khmer from made-up answers that hold every address those pages read."
     },
     {
       "test_id": "TEST-FE-2640",
@@ -81395,6 +81409,72 @@
       "test_path": "backend/tests/test_hr_employee_items_migration.py",
       "status": "implemented",
       "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
+    },
+    {
+      "test_id": "TEST-FE-2684",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "Each AI page has its face, name, AI mark, the mock-up's line, its status and Back to AI team, and the tabs Today, Chats and Settings (Work log for the Accountant AI); the pages are named after the AIs."
+    },
+    {
+      "test_id": "TEST-FE-2685",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "Without the AI's settings right (the Manager) the page has only Today and Chats and no switch; the settings right also opens the Tenant helper and Front desk AI pages."
+    },
+    {
+      "test_id": "TEST-FE-2686",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner's switch opens a box with what Off means and a required reason, saves only On or Off and reads the day again."
+    },
+    {
+      "test_id": "TEST-FE-2687",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "Each AI's switch saves its settings back as they were read with only On or Off changed; a save someone else made first is said in the box."
+    },
+    {
+      "test_id": "TEST-FE-2688",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "Today shows the day's work and This month with Change in Settings; Chats draws the history only while shown; Settings holds the moved settings cards."
+    },
+    {
+      "test_id": "TEST-FE-2689",
+      "upstream_ids": [
+        "DL-367",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
+      "status": "implemented",
+      "notes": "The menu and old links open Today, links that meant the history open Chats (also from AI team), and a reader who may not read AI team is told why Today is empty."
     }
   ]
 }

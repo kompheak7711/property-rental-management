@@ -1,19 +1,12 @@
 // AI staff design PR 2 (DL-366): the parts the AI team page and its lists share, moved out of
-// AiOfficePage.tsx: the AI staff pages, each AI's day in one line, names, times and the record
-// links under a line.
+// AiOfficePage.tsx: each AI's day in one line, names, times and the record links under a line.
+// The addresses of the AI pages are in aistaff/aiPages.ts (DL-367).
 
 import { dayText } from "../shell/format";
-import { hashForPage, type PageId } from "../shell/navigation";
+import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
 import type { AiStaffCard } from "./aiOfficeClient";
 import { aot, hasAoText } from "./text";
-
-export const HISTORY_PAGE: Record<AiStaffCard["staff"], PageId> = {
-  AI_MANAGER: "aihistory",
-  TENANT_HELPER: "helperhistory",
-  FRONT_DESK_AI: "deskhistory",
-  ACCOUNTANT_AI: "accountanthistory",
-};
 
 /** The count lines of each AI staff card, in the mock-up's order. */
 export const COUNT_KEYS: Record<AiStaffCard["staff"], readonly string[]> = {

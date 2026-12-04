@@ -3967,6 +3967,26 @@ table.ui-numbering td.ui-num {
   min-width: 0;
 }
 
+/* DL-367: a picture (an AI's face) left of the title and summary, which take the rest of the
+   line. */
+.ui-pagehead-lead {
+  display: flex;
+  flex: 1 1 320px;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ui-pagehead-lead > .ui-pagehead-text {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 639px) {
+  .ui-pagehead-lead {
+    align-items: flex-start;
+  }
+}
+
 .ui-pagehead-title {
   margin: 0;
   color: var(--heading);
