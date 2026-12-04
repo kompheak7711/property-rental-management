@@ -20,7 +20,6 @@ import {
   type AiOfficeApi,
   type AiOfficeDay,
   AiOfficeForbiddenError,
-  AiOfficeInvalidError,
   type OfficeFaq,
   type OfficeSuggestion,
   type OfficeTask,
@@ -30,9 +29,16 @@ import {
 } from "./aiOfficeClient";
 import { NeedsYou, TeamCards, TodayFeed } from "./AiTeam";
 import { NewTaskForm } from "./NewTaskForm";
-import { name, type OfficeView, RecordLinks, whenOn } from "./officeParts";
+import {
+  actFailedText,
+  name,
+  type OfficeView,
+  RecordLinks,
+  refusedText,
+  whenOn,
+} from "./officeParts";
 import { ReportsList, reportsTotal } from "./ReportsList";
-import { type AoTextKey, aot, dayName, hasAoText } from "./text";
+import { type AoTextKey, aot, dayName } from "./text";
 import "./aiOffice.css";
 
 export { staffWork } from "./officeParts";
@@ -325,11 +331,6 @@ export function AiOfficePage({
     setDay(next);
   }
 
-  function refused(code: string): string {
-    const key = `sg_r_${code}`;
-    return aot(language, hasAoText(key) ? key : "sg_r_other");
-  }
-
   async function act(
     run: () => Promise<string>,
     done: Partial<Record<string, AoTextKey>>,
@@ -341,20 +342,12 @@ export function AiOfficePage({
       const key = done[result];
       setNotice(
         key === undefined
-          ? { tone: "warn", text: refused(result) }
+          ? { tone: "warn", text: refusedText(language, result) }
           : { tone: "ok", text: aot(language, key) },
       );
       if (key !== undefined) setChanging(null);
     } catch (error) {
-      setNotice({
-        tone: "warn",
-        text:
-          error instanceof AiOfficeForbiddenError
-            ? aot(language, "ao_forbidden")
-            : error instanceof AiOfficeInvalidError
-              ? refused(error.code.replace(/^AI_OFFICE_/, ""))
-              : aot(language, "ao_failed"),
-      });
+      setNotice({ tone: "warn", text: actFailedText(language, error) });
     } finally {
       setActing(false);
       void load(day, true);

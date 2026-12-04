@@ -389,7 +389,8 @@ export const SCREENS: readonly Screen[] = [
   // the AI office in Khmer, from made-up answers of the same day (e2e/make_ai_fixture.mjs writes
   // e2e/fixtures/aistaff.har.json from the AI office answers). DL-367: each history page is the
   // Chats (or Work log) tab of the AI's own page, the settings are its Settings tab, and the
-  // AI Manager's Today tab is checked too.
+  // AI Manager's Today tab is checked too. DL-368: the Today tabs of the Tenant helper and the
+  // Accountant AI, and the AI Manager's in Khmer.
   {
     name: "ai-manager-history",
     hash: "#/aihistory?tab=chats",
@@ -424,7 +425,26 @@ export const SCREENS: readonly Screen[] = [
     name: "ai-manager-today",
     hash: "#/aihistory",
     fixture: "aistaff",
-    ready: "$11.40 of $30.00 (38%)",
+    ready: "Day review, Sunday 29 Nov",
+  },
+  {
+    name: "ai-manager-today-khmer",
+    hash: "#/aihistory",
+    fixture: "aistaff",
+    ready: "ការពិនិត្យថ្ងៃ អាទិត្យ 29 វិច្ឆិកា",
+    storage: { "chetana.language": "km" },
+  },
+  {
+    name: "tenant-helper-today",
+    hash: "#/helperhistory",
+    fixture: "aistaff",
+    ready: "Asks to keep an e-bike in the room and charge it there",
+  },
+  {
+    name: "accountant-today",
+    hash: "#/accountanthistory",
+    fixture: "aistaff",
+    ready: "Read 8 fields from a Sok Heng Hardware bill",
   },
   {
     name: "ai-office-khmer",

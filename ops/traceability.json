@@ -81030,12 +81030,14 @@
       "test_id": "TEST-FE-2677",
       "upstream_ids": [
         "DL-366",
+        "DL-367",
+        "DL-368",
         "UI-007"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aistaff/AiFace.test.tsx",
       "status": "implemented",
-      "notes": "The screen check opens the four AI histories (since DL-367 each AI page's Chats tab), the AI settings, the AI Manager's Today and the AI office in Khmer from made-up answers that hold every address those pages read."
+      "notes": "The screen check opens the four AI histories (since DL-367 each AI page's Chats tab), the AI settings, the Today tabs of the AI Manager (also in Khmer), the Tenant helper and the Accountant AI (DL-368) and the AI office in Khmer, from made-up answers that hold every address those pages read."
     },
     {
       "test_id": "TEST-FE-2640",
@@ -81307,12 +81309,13 @@
       "test_id": "TEST-FE-2688",
       "upstream_ids": [
         "DL-367",
+        "DL-368",
         "UI-007"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
       "status": "implemented",
-      "notes": "Today shows the day's work and This month with Change in Settings; Chats draws the history only while shown; Settings holds the moved settings cards."
+      "notes": "Today shows the day's numbers (DL-368) and This month with Change in Settings; Chats draws the history only while shown; Settings holds the moved settings cards."
     },
     {
       "test_id": "TEST-FE-2689",
@@ -81324,6 +81327,72 @@
       "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
       "status": "implemented",
       "notes": "The menu and old links open Today, links that meant the history open Chats (also from AI team), and a reader who may not read AI team is told why Today is empty."
+    },
+    {
+      "test_id": "TEST-FE-2720",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "Today shows the day's numbers with one word each, in the AI team card's order and zeros too, under the day's name; the Tenant helper's and Front desk AI's answers are 'answered by the AI'."
+    },
+    {
+      "test_id": "TEST-FE-2721",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager's Today shows the open suggestions and FAQ suggestions with the AI team buttons; a decision saves through the same call, says what happened (or why it was refused) and reads the day again; nothing waiting is said."
+    },
+    {
+      "test_id": "TEST-FE-2722",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager's Today shows the reports sent today from the Reports list, with a link to all reports, and the questions to staff with their answers; a failed reports read is said."
+    },
+    {
+      "test_id": "TEST-FE-2723",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "The Tenant helper's and the Front desk AI's Today show only their own hand-overs of the day, each with who it went to and whether and by whom it was answered, Open chat and See all chats."
+    },
+    {
+      "test_id": "TEST-FE-2724",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "The Accountant AI's Today shows last night's Books check with its link and today's Work log lines in Phnom Penh time; a failed read is said and no Books check without the Books right."
+    },
+    {
+      "test_id": "TEST-FE-2725",
+      "upstream_ids": [
+        "DL-368",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
+      "status": "implemented",
+      "notes": "This month ends with the AI's main setting for the person who may change it (quiet hours, answers per tenant or per person); the Manager gets no setting line and no settings read; the 80% line is marked from 80%."
     }
   ]
 }

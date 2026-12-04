@@ -152,7 +152,7 @@ describe("AI face and status", () => {
     }
   });
 
-  it("TEST-FE-2677 the screen check opens the four AI histories (each AI page's Chats tab since DL-367), the AI settings, the AI Manager's Today and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
+  it("TEST-FE-2677 the screen check opens the four AI histories (each AI page's Chats tab since DL-367), the AI settings, the Today tabs (DL-368) and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
     // e2e/screens.ts belongs to the screen check's own project, so it is read as text here.
     const list = readFileSync("e2e/screens.ts", "utf8");
     const ai = [
@@ -168,6 +168,9 @@ describe("AI face and status", () => {
       ["accountant-history", "#/accountanthistory?tab=chats"],
       ["settings-ai-staff", "#/helperhistory?tab=settings"],
       ["ai-manager-today", "#/aihistory"],
+      ["ai-manager-today-khmer", "#/aihistory"],
+      ["tenant-helper-today", "#/helperhistory"],
+      ["accountant-today", "#/accountanthistory"],
       ["ai-office-khmer", "#/aioffice"],
     ]);
     expect(list).toMatch(
@@ -182,6 +185,7 @@ describe("AI face and status", () => {
     const property = "/properties/005abbee-4a7d-4683-b4ee-06f2b26d393e";
     for (const end of [
       "/ai-office",
+      "/ai-office/reports",
       "/ai-manager",
       "/ai-manager/history",
       "/reports-group",
