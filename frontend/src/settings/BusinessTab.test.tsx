@@ -1036,8 +1036,9 @@ describe("Settings: Business", () => {
       invoiceCard.compareDocumentPosition(botCard) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    // The caption shows once the Invoice QR has loaded, which can come after the cards appear.
     expect(
-      within(invoiceCard).getByText(
+      await within(invoiceCard).findByText(
         "Tenant bot shows, while it has no QR of its own",
       ),
     ).toBeTruthy();
