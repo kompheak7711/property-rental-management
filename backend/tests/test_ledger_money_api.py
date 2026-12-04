@@ -44,6 +44,8 @@ class InMemoryMoney:
     writes: list[tuple[str, str, dict[str, Any], UUID | None]] = field(default_factory=list)
     requests: list[dict[str, Any]] = field(default_factory=list)
     refuse: Exception | None = None
+    # The forms whose record waits for the Owner (DL-373, DL-374).
+    held: set[str] = field(default_factory=set)
 
     def write(
         self,
@@ -73,6 +75,10 @@ class InMemoryMoney:
     def rows(self, view: str, property_id: UUID) -> tuple[dict[str, Any], ...]:
         assert property_id == self.property_id
         return ({"view": view},)
+
+    def waiting(self, action: str, record_id: UUID) -> bool:
+        del record_id
+        return action in self.held
 
 
 def client(flow: InMemoryMoney, *capabilities: str) -> TestClient:
@@ -265,3 +271,75 @@ def test_staff_see_their_own_requests_and_approvers_see_all() -> None:
     for view in ("expenses", "supplier-bills"):
         assert first.get(f"{base}/{view}").status_code == 403
         assert client(flow, "ledger.read").get(f"{base}/{view}").json()["data"] == [{"view": view}]
+
+
+def test_a_big_expense_or_cash_count_answers_that_it_waits_for_the_owner() -> None:
+    """DL-373, DL-374: an expense typed straight in above the Expense limit, or a cash count
+    difference above the Cash count limit, waits for the Owner; the answer says so. The Owner's
+    own big expense carries a note."""
+    flow = InMemoryMoney()
+    base = f"/api/v1/properties/{flow.property_id}"
+    person = client(flow, "expenses.record", "ledger.cash_count")
+    expense = {
+        "expense_date": "2027-01-05",
+        "account_code": "6050",
+        "description": "EDC bill",
+        "amount_cents": 24_000,
+        "paid_from_code": "1020",
+        "bill": {"no_bill_reason": "Paid online"},
+    }
+    count = {"account_code": "1010", "counted_on": "2027-01-31", "counted_cents": 39_800}
+    answer = person.post(base + "/ledger/expenses", json=expense, headers=HEADERS)
+    assert answer.status_code == 201 and answer.json()["data"]["waiting"] is False
+    flow.held = {"record_expense", "count_cash"}
+    answer = person.post(
+        base + "/ledger/expenses", json=expense | {"note": "Checked the bill"}, headers=HEADERS
+    )
+    assert answer.status_code == 201 and answer.json()["data"]["waiting"] is True
+    assert flow.writes[-1][2]["note"] == "Checked the bill"
+    answer = person.post(base + "/ledger/cash-counts", json=count, headers=HEADERS)
+    assert answer.status_code == 201 and answer.json()["data"]["waiting"] is True
+    too_long = expense | {"note": "x" * 501}
+    assert person.post(base + "/ledger/expenses", json=too_long, headers=HEADERS).status_code == 422
+    flow.refuse = LedgerMoneyInvalid("Write a note", "EXPENSE_OWNER_NOTE_NEEDED")
+    answer = person.post(base + "/ledger/expenses", json=expense, headers=HEADERS)
+    assert answer.status_code == 422
+    assert answer.json()["error"]["code"] == "EXPENSE_OWNER_NOTE_NEEDED"
+    flow.refuse = None
+    # A move of money never waits, so its answer has no "waiting".
+    moved = client(flow, "ledger.money_move").post(
+        base + "/ledger/money-moves",
+        json={"moved_on": "2027-01-05", "from_code": "1010", "to_code": "1020", "amount_cents": 1},
+        headers=HEADERS,
+    )
+    assert "waiting" not in moved.json()["data"]
+
+
+def test_only_the_owner_decides_a_waiting_expense_or_cash_count() -> None:
+    """DL-373: a waiting expense needs expenses.approve_over_limit; DL-374: a waiting cash count
+    needs ledger.close. Both answer with the waiting record; anyone with ledger.read lists them."""
+    flow = InMemoryMoney()
+    base = f"/api/v1/properties/{flow.property_id}"
+    hold = uuid4()
+    for path, right, action in (
+        (
+            f"/ledger/expense-holds/{hold}/decision",
+            "expenses.approve_over_limit",
+            "decide_expense_hold",
+        ),
+        (f"/ledger/cash-count-holds/{hold}/decision", "ledger.close", "decide_cash_count_hold"),
+    ):
+        body = {"approve": False, "note": "Count it again"}
+        manager = client(flow, "expenses.approve", "expenses.record", "ledger.cash_count")
+        assert manager.post(base + path, json=body, headers=HEADERS).status_code == 403
+        owner = client(flow, right)
+        assert owner.post(base + path, json=body).status_code == 403
+        answer = owner.post(base + path, json=body, headers=HEADERS)
+        assert answer.status_code == 200 and answer.json()["data"] == {"id": str(hold)}
+        assert flow.writes[-1] == (action, flow.writes[-1][1], body, hold)
+    reader = client(flow, "ledger.read")
+    for view in ("expense-holds", "cash-count-holds"):
+        listed = reader.get(base + f"/ledger/{view}")
+        assert listed.status_code == 200 and listed.json()["data"] == [{"view": view}]
+        assert listed.headers["Cache-Control"] == "private, no-store"
+        assert client(flow, "expenses.record").get(base + f"/ledger/{view}").status_code == 403
