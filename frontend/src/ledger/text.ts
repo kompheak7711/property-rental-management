@@ -493,6 +493,10 @@ const TEXT = {
   ov_close_go: ["Month-end close", "ការបិទចុងខែ"],
   ov_closed_on: ["Closed {0}", "បានបិទ {0}"],
   ov_open: ["Open", "កំពុងបើក"],
+  // Ledger design 7 (DL-347): an ended month not closed yet. The Khmer needs the native check.
+  ov_next_close: ["Next to close: {0}", "ខែត្រូវបិទបន្ទាប់៖ {0}"],
+  ov_not_closed: ["Not closed", "មិនទាន់បិទ"],
+  ov_not_closed_n: ["{0} months not closed", "{0} ខែមិនទាន់បិទ"],
   ov_no_closed: ["No month closed yet", "មិនទាន់បិទខែណាទេ"],
   ov_bc_row: ["Books check last night", "ការពិនិត្យសៀវភៅបញ្ជីយប់មិញ"],
   ov_bc_n: ["{0} to look at", "{0} ត្រូវមើល"],
