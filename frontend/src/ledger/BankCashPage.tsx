@@ -124,61 +124,57 @@ export function BankCashPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="bc-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="bc-title">{lt(language, "bc_t")}</h2>
-            <p>{lt(language, "bc_sub")}</p>
-          </div>
-          <span className="ui-actions">
-            {may("ledger.money_move") && (
-              <button
-                className="ui-btn"
-                disabled={data === null}
-                onClick={() => {
-                  open("move");
-                }}
-                aria-label={lt(language, "mm_t")}
-                title={lt(language, "mm_t")}
-                type="button"
-              >
-                <Icon name="swap" small />
-                {lt(language, "b_transfer")}
-              </button>
-            )}
-            {may("ledger.petty_cash") && data?.petty !== null && (
-              <button
-                className="ui-btn"
-                disabled={data === null}
-                onClick={() => {
-                  open("topup");
-                }}
-                aria-label={lt(language, "pt_t")}
-                title={lt(language, "pt_t")}
-                type="button"
-              >
-                <Icon name="plus" small />
-                {lt(language, "b_topup")}
-              </button>
-            )}
-            {may("ledger.owner_money") && (
-              <button
-                className="ui-btn"
-                disabled={data === null}
-                onClick={() => {
-                  open("owner");
-                }}
-                aria-label={lt(language, "ow_t")}
-                title={lt(language, "ow_t")}
-                type="button"
-              >
-                <Icon name="customers" small />
-                {lt(language, "b_capital")}
-              </button>
-            )}
-          </span>
-        </PageHead>
-      </section>
+      <PageHead>
+        <p>{lt(language, "hd_bankcash")}</p>
+        <span className="ui-actions">
+          {/* DL-341: Transfer is the page's one filled button (owner rule DL-309). */}
+          {may("ledger.money_move") && (
+            <button
+              className="ui-btn primary"
+              disabled={data === null}
+              onClick={() => {
+                open("move");
+              }}
+              aria-label={lt(language, "mm_t")}
+              title={lt(language, "mm_t")}
+              type="button"
+            >
+              <Icon name="swap" small />
+              {lt(language, "b_transfer")}
+            </button>
+          )}
+          {may("ledger.petty_cash") && data?.petty !== null && (
+            <button
+              className="ui-btn"
+              disabled={data === null}
+              onClick={() => {
+                open("topup");
+              }}
+              aria-label={lt(language, "pt_t")}
+              title={lt(language, "pt_t")}
+              type="button"
+            >
+              <Icon name="plus" small />
+              {lt(language, "b_topup")}
+            </button>
+          )}
+          {may("ledger.owner_money") && (
+            <button
+              className="ui-btn"
+              disabled={data === null}
+              onClick={() => {
+                open("owner");
+              }}
+              aria-label={lt(language, "ow_t")}
+              title={lt(language, "ow_t")}
+              type="button"
+            >
+              <Icon name="customers" small />
+              {lt(language, "b_capital")}
+            </button>
+          )}
+        </span>
+      </PageHead>
       {data === null ? (
         <Waiting
           failed={answer.failed}

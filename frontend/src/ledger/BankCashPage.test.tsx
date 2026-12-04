@@ -174,6 +174,21 @@ async function press(name: string | RegExp): Promise<void> {
 }
 
 describe("Bank and cash", () => {
+  it("TEST-FE-2612 (DL-341) Transfer is the head's one filled button; Top up and Capital are outline", async () => {
+    show(fakeApi());
+    await screen.findByText("$200.00");
+    expect(screen.getByRole("button", { name: "Fund transfer" })).toHaveClass(
+      "primary",
+    );
+    for (const name of ["Top up petty cash", "Owner's capital and drawings"])
+      expect(screen.getByRole("button", { name })).not.toHaveClass("primary");
+    expect(
+      screen.getByText(
+        "The balance of each account, and how far it is matched with the bank statement or counted.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("TEST-FE-1182 shows the petty cash float, the riel held and the month to match", async () => {
     const api = fakeApi();
     show(api);

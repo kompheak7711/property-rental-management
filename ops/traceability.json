@@ -80653,6 +80653,36 @@
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
       "notes": "The Accountant AI history wraps what the AI did and the result, so the cost stays in view; the cost stays on one line."
+    },
+    {
+      "test_id": "TEST-FE-2610",
+      "upstream_ids": [
+        "DL-341"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/AppShell.test.tsx",
+      "status": "implemented",
+      "notes": "A Ledger page shows its title (not for screen readers only) with the tab row under it; Invoices keeps the tab row as its head."
+    },
+    {
+      "test_id": "TEST-FE-2611",
+      "upstream_ids": [
+        "DL-341"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthEndPage.test.tsx",
+      "status": "implemented",
+      "notes": "Month-end close shows one short line in its head and no second 'Month-end close' title."
+    },
+    {
+      "test_id": "TEST-FE-2612",
+      "upstream_ids": [
+        "DL-341"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "On Bank and cash, Transfer is the head's one filled button; Top up and Capital are outline; the head says what the page is for."
     }
   ]
 }

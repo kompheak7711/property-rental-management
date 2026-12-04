@@ -153,14 +153,7 @@ export function MonthEndPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="cl-title" className="ui-card">
-        <PageHead>
-          <div>
-            <h2 id="cl-title">{lt(language, "gl_c_t")}</h2>
-            <p>{lt(language, "cl_head")}</p>
-          </div>
-        </PageHead>
-      </section>
+      <PageHead sub={<p>{lt(language, "hd_lclose")}</p>} />
       {data === null ? (
         <Waiting
           failed={answer.failed}
