@@ -80086,6 +80086,16 @@
       "notes": "A number typed as soon as the Day review and needs attention lines show is kept: the saved lines are copied into the form while rendering, not in an after-paint effect (the cause of the flaky TEST-FE-2525)."
     },
     {
+      "test_id": "TEST-FE-2629",
+      "upstream_ids": [
+        "DL-288"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "A Manager picked in the microtask right after the Manager's Telegram line shows is kept: the section copies the saved Manager while rendering, not in an effect after the paint (fixes the flaky TEST-FE-2502, CI run 47410247688)."
+    },
+    {
       "test_id": "test_the_migration_follows_481_and_is_forward_only",
       "upstream_ids": [
         "DL-298",

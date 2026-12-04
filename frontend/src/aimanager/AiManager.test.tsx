@@ -277,6 +277,46 @@ describe("AI Manager upgrade: the Manager's Telegram (DL-288)", () => {
     );
   });
 
+  it("TEST-FE-2629 keeps a Manager picked as soon as the Manager's line shows (the flaky TEST-FE-2502)", async () => {
+    // Resolves in the microtask right after React shows the line, before React's own after-paint
+    // work runs; the picked Manager used to be reset there (CI run 47410247688, PR #170).
+    const shown = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (document.body.textContent.includes("Manager's Telegram")) {
+          observer.disconnect();
+          resolve();
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    render(
+      <AiManagerSettingsCard
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId="p1"
+      />,
+    );
+    await shown;
+    fireEvent.change(screen.getByLabelText("Manager's app account"), {
+      target: { value: "m-1" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("Manager's Telegram account number"),
+      { target: { value: "5151" } },
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText<HTMLSelectElement>("Manager's app account").value,
+      ).toBe("m-1");
+    });
+    expect(
+      screen.getByLabelText<HTMLInputElement>(
+        "Manager's Telegram account number",
+      ).value,
+    ).toBe("5151");
+  });
+
   it("TEST-FE-2503 needs both or neither, digits only, not the Owner's number, and a reason", async () => {
     const api = fakeApi({
       read: vi
