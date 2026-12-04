@@ -76,6 +76,8 @@ describe("V1-058 R1 app shell", () => {
       "Problem reports",
       "Products",
       // Owner 28/11/2026: Ledger, Human resources and AI staff are their own sections.
+      // Ledger design 5 (DL-345): the Overview opens the Ledger.
+      "Overview",
       "Spending",
       "Books",
       "Financial reports",
@@ -114,7 +116,7 @@ describe("V1-058 R1 app shell", () => {
       expect(target).not.toMatch(/\s/);
       expect(document.getElementById(target)).not.toBeNull();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(34);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(35);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
