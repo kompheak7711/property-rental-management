@@ -4547,7 +4547,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 
 - **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's "All recommended" of 4 Dec 2026, which chose to let the wiring snapshot name the new module of the two Customer errors). A move of code only: no route, answer, query or database change.
 - **Before.** `backend/src/property_rental/customer_api.py` (2,378 lines) held the Customer resource records, errors and flow protocol; the Customer-search budget; `PostgresCustomerResourceFlow`, the class with every Customer SQL query and command; and the request models, permission checks and routes. DL-323 left it for the owner, because its two errors with their own handlers are named in the R0 wiring snapshot.
-- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `customer_resource_store.py`; the records, errors and flow protocol both use live in `customer_resource.py`. The store and the routes import the contract; neither imports the other.
+- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `customer_resource_store.py`; the records, errors and flow protocol both use live in `customer_resource.py`. The store and the routes import the contract. The store never imports the routes module; the routes module imports the store's `PostgresCustomerResourceFlow` and `PostgresCustomerSearchRateGuard`, to give a Postgres flow its Customer-search budget, so there is no import loop (corrected in DL-326).
 - **Built.**
   - `customer_resource.py` (new): the Customer-search window and limits, the six `Customer*` errors (with `CustomerIdempotencyKeyReused` and `CustomerLifecycleConflict`), the records and pages (`CustomerRecord`, `CustomerPage`, the history event and page, `CustomerCommandStatus`), `CustomerResourceFlow` and `UnavailableCustomerResourceFlow`.
   - `customer_resource_store.py` (new): the query timeout, `PostgresCustomerSearchRateGuard`, the cursor and record helpers, and `PostgresCustomerResourceFlow`.
@@ -4557,4 +4557,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A parser comparison shows that all 71 top-level statements and all 12 comments of the old file are in the three new files unchanged. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
 - **Next.** `unit_api.py` follows in its own change, the same way (part c).
 - **Links:** DL-296 (R0), DL-323 (R9, part a).
+- **Decision date:** 2026-12-04.
+
+## DL-326 — R9, part c: the Unit SQL moves out of the Unit routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's "All recommended" and "ok R9c" of 4 Dec 2026, which chose to let the wiring snapshot name the new module of `UnitVersionConflict`). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/unit_api.py` (1,903 lines) held the Unit resource records, errors and flow protocol; `PostgresUnitResourceFlow`, the class with every Unit SQL query and command; and the request models, permission checks and routes. DL-323 left it for the owner, because `UnitVersionConflict`, which has its own handler, is named in the R0 wiring snapshot.
+- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `unit_resource_store.py`; the records, errors and flow protocol both use live in `unit_resource.py`. The store and the routes import the contract, and neither imports the other.
+- **Built.**
+  - `unit_resource.py` (new): the six `Unit*` errors (with `UnitVersionConflict`), the records and pages (`UnitTimelineEvent`, `UnitDetails`, `UnitSetupItem`, `UnitSetupLists`, `UnitPage`, `UnitTimelinePage`), `UnitResourceFlow`, `UnavailableUnitResourceFlow`, and the two helpers that put a Unit's size and features in JSON, which both the store and the routes use.
+  - `unit_resource_store.py` (new): the cursor and row helpers, `UNIT_COLUMNS`, `UNIT_SELECT` and `PostgresUnitResourceFlow`.
+  - `unit_api.py` keeps the capabilities, the setup-list kinds, the page and feature limits, the request models, the permission checks, the error translation and `create_unit_router`; it is 857 lines.
+  - `app.py`, nine other modules and fifteen test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Snapshot.** `tests/snapshots/app_wiring.txt` changes in one line only: the handler of `UnitVersionConflict` is now listed under `property_rental.unit_resource`. The handler, its status code and its answer are the same; `tests/snapshots/openapi.json` is unchanged.
+- **Check.** A parser comparison shows that all 57 top-level statements and all 26 comments of the old file are in the three new files unchanged. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Correction to DL-325.** DL-325 said the Customer store and routes do not import each other. The store never imports the routes module, but the routes module does import the store, for the Customer-search budget of a Postgres flow. There is still no import loop; DL-325 now says so.
+- **Links:** DL-296 (R0), DL-323 (R9, part a), DL-325 (R9, part b).
 - **Decision date:** 2026-12-04.

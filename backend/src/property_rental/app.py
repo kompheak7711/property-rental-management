@@ -482,10 +482,6 @@ from property_rental.tenant_helper_api import (
     create_tenant_helper_router,
 )
 from property_rental.unit_api import (
-    PostgresUnitResourceFlow,
-    UnavailableUnitResourceFlow,
-    UnitResourceFlow,
-    UnitVersionConflict,
     create_unit_router,
 )
 from property_rental.unit_inventory_api import (
@@ -493,6 +489,14 @@ from property_rental.unit_inventory_api import (
     UnavailableUnitInventoryFlow,
     UnitInventoryFlow,
     create_unit_inventory_router,
+)
+from property_rental.unit_resource import (
+    UnavailableUnitResourceFlow,
+    UnitResourceFlow,
+    UnitVersionConflict,
+)
+from property_rental.unit_resource_store import (
+    PostgresUnitResourceFlow,
 )
 from property_rental.utility_api import (
     MeterSerialNumberInUse,

@@ -28,7 +28,12 @@ from property_rental.identity import (
 )
 from property_rental.settings import Settings
 from property_rental.unit import UNIT_SETUP_CODE
-from property_rental.unit_api import UNIT_MANAGE_CAPABILITY, UnitVersionConflict
+from property_rental.unit_api import (
+    UNIT_MANAGE_CAPABILITY,
+)
+from property_rental.unit_resource import (
+    UnitVersionConflict,
+)
 
 PARKING_NUMBER_MAX_LENGTH: Final = 20
 PARKING_AREA_MAX_LENGTH: Final = 100
