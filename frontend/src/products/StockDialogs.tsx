@@ -326,6 +326,11 @@ export function MovementDialog({
       )}
       {mode === "PURCHASE" && (
         <>
+          {/* DL-371 (owner 04/12/2026, finance fix 7): a stock Purchase counts the items only;
+              the money is recorded in Spending on account 5010 Products bought. */}
+          <p className="help" id="md-money">
+            {pt(language, "md_money_5010")}
+          </p>
           <div className="ui-field">
             <label htmlFor="md-cost">
               {pt(language, "md_unit_cost")}

@@ -4603,3 +4603,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2610 (a Ledger page shows its title with the tab row under it; Invoices keeps the tab row as its head), TEST-FE-2611 (Month-end close: one short line, no second title), TEST-FE-2612 (Bank and cash: Transfer is the one filled button).
 - **Links:** DL-309 (one filled button), DL-313 (text sizes), the Administration review of 13 Nov 2026 (the tab row as the head).
 - **Decision date:** 2026-12-04.
+
+## DL-371 — Products bought are recorded on 5010 "Products bought" (finance fix 7)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 7 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD OK 14:50, users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** The Spending forms did not offer 5010 Cost of products sold, and 1300 Stock of products is refused by the database (DL-117 note of 04/11/2026: "how a stock purchase is paid is still an open owner question"). A product purchase had no right account.
+- **Rule.** Products bought (to sell, or to use in Units) are a cost on the day they are bought: account 5010. Full stock books on 1300 wait until stock grows (a later owner decision). The Expense limit applies to 5010 like any other expense.
+- **Built.**
+  - `ledger_spending_api.py` `SPEND_ACCOUNTS`: 5010 is offered in the Expense request, Expense and Supplier bill forms. In these forms it reads "Products bought" (Khmer "ផលិតផលដែលបានទិញ", needs the native check); reports keep its chart name "Cost of products sold". No database change: `gl_spend_account` already took 5010.
+  - Products › Stock movements › New purchase shows one line: "This adds to stock only. Record the money in Spending, account 5010 Products bought." (`md_money_5010`, Khmer needs the native check). The stock Purchase itself is unchanged.
+- **Tests:** `test_gl_spending_migration.py` (5010 offered with its form name; an expense on 5010 posts 5010 / 2010; 1300 still refused), TEST-FE-2690 (the New purchase line).
+- **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
