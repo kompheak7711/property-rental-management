@@ -39,6 +39,25 @@ table.ui-table.hr-week tbody th[scope="row"] {
   white-space: nowrap;
 }
 
+/* HR design fix 2 (DL-359): in the weekly plan a days-off warning wraps inside its cell. */
+table.ui-table.hr-week td.hr-offs .ui-chip {
+  border-radius: var(--radius-l);
+  white-space: normal;
+}
+
+/* HR design fix 5 (DL-359): the Telegram card lists one link a line, its red button at the
+   end of the line, or under the words when the card is narrow. */
+.ui-ulist.hr-links {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ui-ulist.hr-links li {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
 /* Fix 9: the file choice looks like the app's buttons, not the browser's plain one. */
 input[type="file"].hr-file {
   min-height: 44px;

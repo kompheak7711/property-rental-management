@@ -20,7 +20,6 @@ const TEXT = {
   save: ["Save", "រក្សាទុក"],
   required: ["Required", "ចាំបាច់"],
   // Browser test 25/11/2026: the boxes an empty form still needs.
-  fill_in: ["Fill in: {0}.", "សូមបំពេញ៖ {0}។"],
   optional: ["Optional", "ស្រេចចិត្ត"],
   yes: ["Yes", "បាទ/ចាស"],
   no: ["No", "ទេ"],
@@ -385,6 +384,47 @@ const TEXT = {
   e_leaves_on: ["{0} leaves on {1}.", "{0} ចាកចេញនៅ {1}។"],
   e_added: ["Employee {0} added.", "បានបន្ថែមបុគ្គលិក {0}។"],
   e_add_t: ["Add employee", "បន្ថែមបុគ្គលិក"],
+  // HR design fix 4 (DL-359, DL-317): each empty box of Add employee says what to fill in.
+  ae_miss_name_en: [
+    "Enter the name in English.",
+    // new
+    "សូមវាយឈ្មោះជាអង់គ្លេស។",
+  ],
+  ae_miss_name_km: [
+    "Enter the name in Khmer.",
+    // new
+    "សូមវាយឈ្មោះជាខ្មែរ។",
+  ],
+  ae_miss_start: [
+    "Choose the start date.",
+    // new
+    "សូមជ្រើសរើសថ្ងៃចាប់ផ្ដើម។",
+  ],
+  ae_miss_id_number: [
+    "Enter the ID card or passport number.",
+    // new
+    "សូមវាយលេខអត្តសញ្ញាណប័ណ្ណ ឬលិខិតឆ្លងដែន។",
+  ],
+  ae_miss_birth: [
+    "Choose the date of birth.",
+    // new
+    "សូមជ្រើសរើសថ្ងៃខែឆ្នាំកំណើត។",
+  ],
+  ae_miss_birth_place: [
+    "Enter the place of birth.",
+    // new
+    "សូមវាយទីកន្លែងកំណើត។",
+  ],
+  ae_miss_address: [
+    "Enter the home address.",
+    // new
+    "សូមវាយអាសយដ្ឋានផ្ទះ។",
+  ],
+  ae_miss_photo: [
+    "Add a photo of the ID card or passport.",
+    // new
+    "សូមបន្ថែមរូបថតអត្តសញ្ញាណប័ណ្ណ ឬលិខិតឆ្លងដែន។",
+  ],
   e_no_jobs: [
     "No job titles yet. Add them in Settings first.",
     // new
@@ -459,7 +499,22 @@ const TEXT = {
     "បង្កើតកាត",
   ],
   c_replace: ["Replace card", "ប្ដូរកាត"],
-  c_replace_t: ["Replace the card of {0}?", "ប្ដូរកាតរបស់ {0}?"],
+  // HR design fix 3 (DL-359): the window has the button's name.
+  c_replace_t: [
+    "Replace card · {0}",
+    // new
+    "ប្ដូរកាត · {0}",
+  ],
+  c_make_t: [
+    "Create card · {0}",
+    // new
+    "បង្កើតកាត · {0}",
+  ],
+  c_make_note: [
+    "Print the new card at once and give it to the employee: its code is shown only once.",
+    // new
+    "សូមបោះពុម្ពកាតថ្មីភ្លាម ហើយប្រគល់ឱ្យបុគ្គលិក៖ កូដរបស់វាបង្ហាញតែម្ដងប៉ុណ្ណោះ។",
+  ],
   c_replace_note: [
     "Use this when a card is lost or broken. The old card's QR stops working at once. Print the new card and give it to the employee.",
     "ប្រើពេលកាតបាត់ ឬខូច។ QR នៃកាតចាស់ឈប់ដំណើរការភ្លាម។ បោះពុម្ពកាតថ្មី ហើយប្រគល់ឱ្យបុគ្គលិក។",

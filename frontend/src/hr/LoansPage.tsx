@@ -100,13 +100,10 @@ export function LoansPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="hr-l-title" className="ui-card hr-rules">
-        <PageHead>
-          <div>
-            <h2 id="hr-l-title">{ht(language, "l_title")}</h2>
-            <p>{ht(language, "l_sub")}</p>
-          </div>
-          {data?.can_prepare === true && (
+      {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
+      <PageHead
+        actions={
+          data?.can_prepare === true && (
             <button
               className="ui-btn primary"
               disabled={people.data === null}
@@ -119,14 +116,17 @@ export function LoansPage({
               <Icon name="plus" small />
               {ht(language, "l_new")}
             </button>
-          )}
-        </PageHead>
-        {data !== null && (
+          )
+        }
+        sub={<p>{ht(language, "l_sub")}</p>}
+      />
+      {data !== null && (
+        <div className="ui-card hr-rules">
           <p className="ui-muted ui-small">
             {ht(language, "l_rule", percent(data.loan_pct), data.open_max)}
           </p>
-        )}
-      </section>
+        </div>
+      )}
       <section aria-labelledby="hr-l-list" className="ui-card pad0">
         <h2 className="ui-sr" id="hr-l-list">
           {ht(language, "l_title")}
@@ -168,7 +168,9 @@ export function LoansPage({
                         {dayText(loan.requested_on)}
                       </span>
                     </td>
-                    <td>
+                    {/* HR design (DL-359): the long words wrap, so Approve, Refuse and
+                        Pay out stay in view on a laptop. */}
+                    <td className="wrap">
                       {nameOf(language, loan)}
                       <span className="ui-sub2">{loan.reason}</span>
                       {loan.request_channel === "TELEGRAM" && (
@@ -178,13 +180,13 @@ export function LoansPage({
                       )}
                     </td>
                     <td className="r ui-num">{money(loan.amount_usd_cents)}</td>
-                    <td>{repaymentText(language, loan)}</td>
+                    <td className="wrap">{repaymentText(language, loan)}</td>
                     <td className="r ui-num">
                       {loan.state === "PAID_OUT"
                         ? money(loan.owed_usd_cents)
                         : "—"}
                     </td>
-                    <td>
+                    <td className="wrap">
                       <Chip tone={TONE[loan.state]}>
                         {codeText(language, "ls_", loan.state)}
                       </Chip>

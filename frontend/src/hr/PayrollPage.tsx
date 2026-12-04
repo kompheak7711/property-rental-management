@@ -112,13 +112,12 @@ export function PayrollPage({
   return (
     <>
       <Done text={done} />
-      <section aria-labelledby="hr-p-title" className="ui-card hr-rules">
-        <PageHead>
-          <div>
-            <h2 id="hr-p-title">{ht(language, "p_title")}</h2>
-            <p>{ht(language, "p_sub")}</p>
-          </div>
-          {data !== null && data.can_prepare && !hasNext && (
+      {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
+      <PageHead
+        actions={
+          data !== null &&
+          data.can_prepare &&
+          !hasNext && (
             <MakeButton
               api={api}
               language={language}
@@ -130,17 +129,18 @@ export function PayrollPage({
               }}
               propertyId={propertyId}
             />
-          )}
-        </PageHead>
-        {data !== null && (
-          <>
-            <p className="ui-muted ui-small">
-              {ht(language, "p_rule", data.pay_day)}
-            </p>
-            <p className="ui-muted ui-small">{ht(language, "p_tax_off")}</p>
-          </>
-        )}
-      </section>
+          )
+        }
+        sub={<p>{ht(language, "p_sub")}</p>}
+      />
+      {data !== null && (
+        <div className="ui-card hr-rules">
+          <p className="ui-muted ui-small">
+            {ht(language, "p_rule", data.pay_day)}
+          </p>
+          <p className="ui-muted ui-small">{ht(language, "p_tax_off")}</p>
+        </div>
+      )}
       <section aria-labelledby="hr-p-list" className="ui-card pad0">
         <h2 className="ui-sr" id="hr-p-list">
           {ht(language, "p_title")}
@@ -653,9 +653,11 @@ function RunView({
               })}
             </tbody>
             <tfoot>
+              {/* HR design (DL-359): the total sits under the Net pay column. */}
               <tr>
-                <th scope="row">{ht(language, "p_net")}</th>
-                <td />
+                <th colSpan={3} scope="row">
+                  {ht(language, "p_net")}
+                </th>
                 <td className="r ui-num">
                   <strong>{money(run.net_pay_usd_cents)}</strong>
                 </td>
