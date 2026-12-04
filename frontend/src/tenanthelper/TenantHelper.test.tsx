@@ -467,11 +467,11 @@ describe("Tenant helper history", () => {
 });
 
 describe("Tenant helper client and rights", () => {
-  it("TEST-FE-2417 the history is for the Owner and the Manager right; the Settings tab for the Owner right", () => {
+  it("TEST-FE-2417 the history is for the Owner and the Manager right; the Settings tab for the Owner right, which also opens the Tenant helper page (DL-367)", () => {
     expect(pageAllowed("helperhistory", new Set(["audit.view"]))).toBe(false);
     expect(
       pageAllowed("helperhistory", new Set(["tenant_helper.manage"])),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       pageAllowed("helperhistory", new Set(["tenant_helper.history"])),
     ).toBe(true);

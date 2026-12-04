@@ -330,14 +330,12 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   history: ["Audit log", "កំណត់ហេតុសវនកម្ម"],
   // new (AI Manager upgrade step 6, DL-291); Khmer needs the native check.
   aioffice: ["AI team", "ក្រុម AI"],
-  // new (AI Manager step 3, DL-263)
-  aihistory: ["AI Manager history", "ប្រវត្តិអ្នកគ្រប់គ្រង AI"],
-  // new (Tenant helper step 6, DL-274)
-  helperhistory: ["Tenant helper history", "ប្រវត្តិជំនួយការ AI អ្នកជួល"],
-  // new (Front desk AI step 6, DL-280)
-  deskhistory: ["Front desk AI history", "ប្រវត្តិផ្នែកទទួលភ្ញៀវ AI"],
-  // new (Accountant AI step 6, DL-281); Khmer needs the native check.
-  accountanthistory: ["Accountant AI history", "ប្រវត្តិ AI គណនេយ្យករ"],
+  // AI staff design PR 3 (DL-367): each history page is now the AI's own page (Today, Chats or
+  // Work log, Settings), named after the AI as in the menu.
+  aihistory: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
+  helperhistory: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
+  deskhistory: ["Front desk AI", "AI ផ្នែកទទួលភ្ញៀវ"],
+  accountanthistory: ["Accountant AI", "AI គណនេយ្យករ"],
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
@@ -425,10 +423,11 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   aioffice: ["ai_office.view"],
   // AI Manager step 3 (DL-263): the Owner only.
   aihistory: ["ai_manager.manage"],
-  // Tenant helper step 6 (DL-274): the Owner and the Manager.
-  helperhistory: ["tenant_helper.history"],
-  // Front desk AI step 6 (DL-280): the Owner and the Manager.
-  deskhistory: ["front_desk_ai.history"],
+  // Tenant helper step 6 (DL-274): the Owner and the Manager. DL-367: the page also holds the
+  // Owner's Settings tab, so the settings right opens it too.
+  helperhistory: ["tenant_helper.history", "tenant_helper.manage"],
+  // Front desk AI step 6 (DL-280): the Owner and the Manager; DL-367 as the Tenant helper.
+  deskhistory: ["front_desk_ai.history", "front_desk_ai.manage"],
   // Accountant AI step 6 (DL-281): the Owner only.
   accountanthistory: ["accountant_ai.manage"],
   // V1-058 R7b: System health is a Settings tab for operations.status.read too. AI Manager

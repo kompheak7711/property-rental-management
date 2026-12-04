@@ -34,6 +34,7 @@ export function PageHeader({
   summary,
   actions,
   numeric = false,
+  lead,
 }: {
   /** The "Back to X" link, on its own line above the title. */
   back?: ReactNode;
@@ -46,6 +47,8 @@ export function PageHeader({
   actions?: ReactNode;
   /** A title with a number in it (a document number) uses the number font. */
   numeric?: boolean;
+  /** A picture left of the title and summary, such as an AI's face (DL-367). */
+  lead?: ReactNode;
 }) {
   const slots = useContext(PageHeadContext);
   const anchor = useRef<HTMLElement>(null);
@@ -62,27 +65,35 @@ export function PageHeader({
       slots.ownHead(false);
     };
   }, [slots, slots.page]);
+  const text = (
+    <div className="ui-pagehead-text">
+      <div className="ui-hrow">
+        <h1
+          className={numeric ? "ui-pagehead-title ui-num" : "ui-pagehead-title"}
+          data-record-title=""
+          id={owner ? "page-title" : undefined}
+        >
+          {title}
+        </h1>
+        {badge}
+      </div>
+      {summary !== undefined && summary !== null && summary !== false && (
+        <p className="ui-pagehead-sub">{summary}</p>
+      )}
+    </div>
+  );
   return (
     <header className="ui-pagehead" ref={anchor}>
       {back}
       <div className="ui-pagehead-row">
-        <div className="ui-pagehead-text">
-          <div className="ui-hrow">
-            <h1
-              className={
-                numeric ? "ui-pagehead-title ui-num" : "ui-pagehead-title"
-              }
-              data-record-title=""
-              id={owner ? "page-title" : undefined}
-            >
-              {title}
-            </h1>
-            {badge}
+        {lead === undefined ? (
+          text
+        ) : (
+          <div className="ui-pagehead-lead">
+            {lead}
+            {text}
           </div>
-          {summary !== undefined && summary !== null && summary !== false && (
-            <p className="ui-pagehead-sub">{summary}</p>
-          )}
-        </div>
+        )}
         {actions !== undefined && actions !== null && actions !== false && (
           <div className="ui-actions ui-pagehead-actions">{actions}</div>
         )}

@@ -152,7 +152,7 @@ describe("AI face and status", () => {
     }
   });
 
-  it("TEST-FE-2677 the screen check opens the four AI history pages, the AI settings and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
+  it("TEST-FE-2677 the screen check opens the four AI histories (each AI page's Chats tab since DL-367), the AI settings, the AI Manager's Today and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
     // e2e/screens.ts belongs to the screen check's own project, so it is read as text here.
     const list = readFileSync("e2e/screens.ts", "utf8");
     const ai = [
@@ -160,12 +160,14 @@ describe("AI face and status", () => {
         /name: "([a-z-]+)",\s+hash: "([^"]+)",\s+fixture: "aistaff",/g,
       ),
     ].map((match) => [match[1], match[2]]);
+    // DL-367: the histories are the Chats tabs of the AI pages, the settings their Settings tab.
     expect(ai).toEqual([
-      ["ai-manager-history", "#/aihistory"],
-      ["tenant-helper-history", "#/helperhistory"],
-      ["front-desk-history", "#/deskhistory"],
-      ["accountant-history", "#/accountanthistory"],
-      ["settings-ai-staff", "#/settings/tenanthelper"],
+      ["ai-manager-history", "#/aihistory?tab=chats"],
+      ["tenant-helper-history", "#/helperhistory?tab=chats"],
+      ["front-desk-history", "#/deskhistory?tab=chats"],
+      ["accountant-history", "#/accountanthistory?tab=chats"],
+      ["settings-ai-staff", "#/helperhistory?tab=settings"],
+      ["ai-manager-today", "#/aihistory"],
       ["ai-office-khmer", "#/aioffice"],
     ]);
     expect(list).toMatch(

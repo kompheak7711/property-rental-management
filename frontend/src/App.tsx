@@ -119,16 +119,14 @@ import {
   historyApi as historyClient,
 } from "./history/historyClient";
 import { type HistoryExportApi, HistoryPage } from "./history/HistoryPage";
-import { AiManagerHistoryPage } from "./aimanager/AiManagerHistoryPage";
 import { AiOfficePage } from "./aioffice/AiOfficePage";
 import { aiOfficeApi } from "./aioffice/aiOfficeClient";
-import { aiManagerApi } from "./aimanager/aiManagerClient";
-import { TenantHelperHistoryPage } from "./tenanthelper/TenantHelperHistoryPage";
-import { tenantHelperApi } from "./tenanthelper/tenantHelperClient";
-import { FrontDeskAiHistoryPage } from "./frontdeskai/FrontDeskAiHistoryPage";
-import { AccountantAiHistoryPage } from "./accountantai/AccountantAiHistoryPage";
-import { accountantAiApi } from "./accountantai/accountantAiClient";
-import { frontDeskAiApi } from "./frontdeskai/frontDeskAiClient";
+import {
+  AccountantAiPage,
+  AiManagerPage,
+  FrontDeskAiPage,
+  TenantHelperPage,
+} from "./aistaff/staffPages";
 import { settlementApi, type SettlementApi } from "./settlementClient";
 import {
   type HealthApi,
@@ -2118,9 +2116,9 @@ export function App({
           data-page="aihistory"
           hidden={!shown("aihistory")}
         >
-          <AiManagerHistoryPage
+          <AiManagerPage
             active={shown("aihistory")}
-            api={aiManagerApi}
+            capabilities={capabilities}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
@@ -2132,9 +2130,9 @@ export function App({
           data-page="helperhistory"
           hidden={!shown("helperhistory")}
         >
-          <TenantHelperHistoryPage
+          <TenantHelperPage
             active={shown("helperhistory")}
-            api={tenantHelperApi}
+            capabilities={capabilities}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
@@ -2146,9 +2144,9 @@ export function App({
           data-page="deskhistory"
           hidden={!shown("deskhistory")}
         >
-          <FrontDeskAiHistoryPage
+          <FrontDeskAiPage
             active={shown("deskhistory")}
-            api={frontDeskAiApi}
+            capabilities={capabilities}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
@@ -2160,9 +2158,9 @@ export function App({
           data-page="accountanthistory"
           hidden={!shown("accountanthistory")}
         >
-          <AccountantAiHistoryPage
+          <AccountantAiPage
             active={shown("accountanthistory")}
-            api={accountantAiApi}
+            capabilities={capabilities}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
