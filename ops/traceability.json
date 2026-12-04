@@ -74986,7 +74986,8 @@
     {
       "test_id": "TEST-FE-2411",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-365"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
@@ -80608,6 +80609,50 @@
       "test_path": "frontend/src/shell/errorSummary.test.tsx",
       "status": "implemented",
       "notes": "U8: a refused long form (more than 8 fields, a group of option buttons counting as one, or 2 or more section headings) shows an error summary at its top: \"Check these N boxes\", one line per wrong box in the form's order with its label (without Required) and its red message; a line moves the cursor to its box; the cursor still goes to the first wrong box; the summary is made again at each Save and goes away when nothing is wrong; a short form and a form with its own summary get none; the summary spans all columns; Khmer words."
+    },
+    {
+      "test_id": "TEST-FE-2670",
+      "upstream_ids": [
+        "DL-365",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aimanager/AiManager.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager history wraps the message and the answer, so the answer and the cost stay in view; the cost stays on one line."
+    },
+    {
+      "test_id": "TEST-FE-2671",
+      "upstream_ids": [
+        "DL-365",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
+      "status": "implemented",
+      "notes": "The Tenant helper history wraps the question, the answer with its AI summary and the marks, and also shows the tenant under the Unit for an iPad, so the cost stays in view; the cost stays on one line."
+    },
+    {
+      "test_id": "TEST-FE-2672",
+      "upstream_ids": [
+        "DL-365",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
+      "status": "implemented",
+      "notes": "The Front desk AI history wraps the question, the answer and the marks, so the cost stays in view; the cost stays on one line."
+    },
+    {
+      "test_id": "TEST-FE-2673",
+      "upstream_ids": [
+        "DL-365",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
+      "status": "implemented",
+      "notes": "The Accountant AI history wraps what the AI did and the result, so the cost stays in view; the cost stays on one line."
     }
   ]
 }
