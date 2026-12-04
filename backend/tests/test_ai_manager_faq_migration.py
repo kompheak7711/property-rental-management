@@ -146,7 +146,7 @@ def _card(connection: Db, prop: UUID, suggestion: str, role: str, account: int, 
 
 def test_faq_migration_follows_476_and_is_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271010_490"]  # step 6 (DL-291) follows 477
+    assert scripts.get_heads() == ["20271010_495"]  # step 6 (DL-291) follows 477
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270922_476"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

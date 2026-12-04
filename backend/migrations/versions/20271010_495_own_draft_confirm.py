@@ -26,7 +26,7 @@ from alembic import op
 from sqlalchemy import text
 
 revision: str = "20271010_495"
-down_revision: str | None = "20271004_484"
+down_revision: str | None = "20271010_490"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
