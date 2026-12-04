@@ -17,7 +17,6 @@ const TEXT = {
   b_transfer: ["Transfer", "ផ្ទេរប្រាក់"],
   b_topup: ["Top up", "បំពេញ"],
   b_capital: ["Capital", "ប្រាក់ម្ចាស់"],
-  b_opening: ["Opening", "សមតុល្យដើម"],
   b_excel: ["Excel", "Excel"],
   b_pdf: ["PDF", "PDF"],
   // Ledger design (DL-341, mock-up of 04/12/2026): each page's sub-line under its title in the

@@ -4665,3 +4665,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** every new Overview and Getting started line and the menu name need the native check.
 - **Links:** DL-344 (the Overview read, API-GL-017), DL-341 to DL-343 (pull requests 1 to 3), finance review fix 4.
 - **Decision date:** 2026-12-04.
+
+## DL-346 — Ledger design, pull request 6: the Ledger menu by job
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 idea LD-2 "menu by job" OK 14:10, mock-up OK 14:40, tech plan OK 14:51; the details below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change.
+- **Rule (mock-up LD-2).** The Ledger menu follows the jobs of the day, as in Xero, QuickBooks and Zoho Books, in 5 items:
+  - **Overview** (DL-345).
+  - **Money in and out:** Bank and cash, Expense requests, Expenses, Supplier bills.
+  - **Financial reports:** Financial statements, Budget. The mock-up called this item "Reports"; it keeps the name "Financial reports" so it is not mixed up with Administration › Reports (owner, 28 Nov 2026).
+  - **Month end:** Month-end close, Needs check, Books check, Books reconciliation. Needs check moves here from Books, because its records are fixed before a month is closed.
+  - **Accounting:** Journal entries, Chart of accounts, Fixed assets, Opening balances.
+- **Opening balances** is its own tab under Accounting (`#/lopening`, `ledger.read`; only `ledger.opening_balances`, the Owner, types and posts, as before). The Chart of accounts loses its "Opening balances" button. The old address `#/chart/opening` still opens the tab, and the Overview's Getting started line links to the tab.
+- **Staff:** a person who may open only Expense requests sees one Ledger item, "Money in and out", which opens Expense requests and has no tabs. Every page keeps the right it needs.
+- **Screen check:** Opening balances joins the check (the fixture has the posted lines of 1 January 2027) and passes at all 8 sizes; the posted entry number is a link the size of a button.
+- **Tests:** TEST-FE-801, TEST-FE-2233, TEST-FE-2610 and TEST-FE-1219 have the new menu, tab row name and address.
+- **Khmer:** the menu names "ប្រាក់ចូល និងប្រាក់ចេញ" (Money in and out), "ចុងខែ" (Month end) and "គណនេយ្យ" (Accounting) need the native check.
+- **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
+- **Decision date:** 2026-12-04.

@@ -77,12 +77,12 @@ describe("V1-058 R1 app shell", () => {
       "Products",
       // Owner 28/11/2026: Ledger, Human resources and AI staff are their own sections.
       // Ledger design 5 (DL-345): the Overview opens the Ledger.
+      // Ledger design 6 (DL-346): the other items follow the jobs of the day.
       "Overview",
-      "Spending",
-      "Books",
+      "Money in and out",
       "Financial reports",
-      "Assets and cash",
-      "Month-end close",
+      "Month end",
+      "Accounting",
       "Employees",
       "Salary loans",
       "Payroll",
@@ -116,7 +116,7 @@ describe("V1-058 R1 app shell", () => {
       expect(target).not.toMatch(/\s/);
       expect(document.getElementById(target)).not.toBeNull();
     }
-    expect(MENU.flatMap((group) => group.items)).toHaveLength(35);
+    expect(MENU.flatMap((group) => group.items)).toHaveLength(34);
   });
 
   it("TEST-FE-802 marks only the open page in the menu and names the work area after it", () => {
@@ -656,7 +656,8 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
     });
     expect(title).not.toHaveClass("ui-sr");
     expect(title.closest(".shell-head")).not.toHaveClass("shell-head-tabbed");
-    const tabs = screen.getByRole("navigation", { name: "Month-end close" });
+    // Ledger design 6 (DL-346): the tab row is named after the menu item, "Month end".
+    const tabs = screen.getByRole("navigation", { name: "Month end" });
     expect(
       within(tabs).getByRole("link", { name: "Month-end close" }),
     ).toHaveAttribute("aria-current", "page");
