@@ -4245,6 +4245,7 @@ html[lang="km"] .ui-factlist dt {
 .shell-view .ui-factlist a,
 .shell-view .ui-line a,
 .shell-view .ui-kv a,
+.shell-view .bc-cards p a.ui-num,
 .shell-view .ui-apps a.ui-num {
   padding: 13px 6px;
   margin: -13px -6px;
@@ -5387,4 +5388,170 @@ table.ui-table.ui-prodlist td.ui-lowstock {
 }
 .bc-work table.bc-sum td.r {
   white-space: nowrap;
+}
+
+/* ---------- Ledger design 2 (DL-342) ---------- */
+
+/* A record number in the small line under a table cell (the request an Expense came from, a
+   bill's entry, a bank line's entry) is in the small text size, so its pressable area takes
+   more height than the 13 px above to reach 44 px. It keeps its place at the start of the line,
+   so it does not grow sideways past the line. */
+.shell-view :is(.ui-table, .ui-rowlist) .ui-sub2 a.ui-num:not(.ui-no) {
+  padding: calc(22px - 0.5em) 0;
+  margin: calc(0.5em - 22px) 0;
+}
+
+/* LD-3: the 8 reports read the way an accountant reads them. No dollar sign in the cells (the
+   line over the table says "In US dollars"), a minus in brackets and red, a zero as a dash. A
+   section's name is bold, its accounts are indented, a subtotal has a line above it and the
+   last total a double line under it. */
+.ui-stmt-unit {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+table.ui-table.ui-stmt .ui-neg {
+  color: var(--err);
+}
+table.ui-table.ui-stmt .ui-dash {
+  color: var(--muted);
+}
+table.ui-table.ui-stmt .ui-code {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+table.ui-table.ui-stmt tr.sec td {
+  padding-top: 18px;
+  color: var(--heading);
+  font-weight: 700;
+}
+table.ui-table.ui-stmt tr.acc td:first-child {
+  padding-left: 28px;
+}
+table.ui-table.ui-stmt tr:is(.sub, .tot) td {
+  font-weight: 700;
+}
+table.ui-table.ui-stmt tr:is(.sub, .tot) td:not(:first-child) {
+  border-top: 1px solid var(--border-strong);
+}
+table.ui-table.ui-stmt tr.tot td:not(:first-child) {
+  border-bottom: 3px double var(--text);
+}
+
+/* LD-5: on a phone the account name stays on screen while the money columns slide. */
+@media (max-width: 639px) {
+  table.ui-table.ui-stmt :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 150px;
+    min-width: 150px;
+    max-width: 150px;
+    background: var(--surface);
+    white-space: normal;
+    box-shadow: 6px 0 6px -6px rgb(0 0 0 / 30%);
+  }
+
+  table.ui-table.ui-stmt tr.acc td:first-child {
+    padding-left: 14px;
+  }
+
+  /* A report with one money column (Balance sheet, Cash flow) fits the phone and does not
+     slide; a wider one slides under the account name. */
+  table.ui-table.ui-stmt {
+    min-width: 0;
+  }
+
+  /* A section's name spans the row; the name itself stays in view while the row slides. */
+  table.ui-table.ui-stmt tr.sec td:first-child {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  table.ui-table.ui-stmt tr.sec .ui-secname {
+    display: inline-block;
+    position: sticky;
+    left: 14px;
+  }
+}
+
+/* The Chart of accounts is one table: each account type is a section row. */
+table.ui-table tr.ui-tsec th {
+  padding-top: 18px;
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--heading);
+  font-weight: 700;
+}
+
+/* A list of rows that is not a table (Month-end checks, Payment and Refund method accounts):
+   the status or name, the words, then the button, one row under the other. */
+ul.ui-rowlist {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.ui-rowlist > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: subgrid;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+ul.ui-rowlist > li:last-child {
+  border-bottom: 0;
+}
+.ui-card.pad0 > ul.ui-rowlist > li {
+  padding-inline: 16px;
+}
+ul.ui-rowlist > li > :last-child:not(:first-child) {
+  justify-self: end;
+}
+@media (max-width: 639px) {
+  ul.ui-rowlist {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  ul.ui-rowlist > li > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Bank and cash: a bank line's tick box has a 44 × 44 px pressable area. */
+.bc-work label.bc-tickbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px;
+  cursor: pointer;
+}
+.bc-work .ui-kv.bc-sum {
+  max-width: 560px;
+}
+.bc-work .ui-kv.bc-sum :is(dt, dd).strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.bc-work .ui-kv.bc-sum dd {
+  text-align: right;
+}
+/* Month-end close: each riel account's values beside the other's (one under the other on an
+   iPad and a phone). */
+.ui-card.pad0 > .cl-riel {
+  padding: 0 16px 16px;
+}
+.cl-riel h3 {
+  margin: 0 0 8px;
 }
