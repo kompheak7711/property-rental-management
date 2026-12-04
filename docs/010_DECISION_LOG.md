@@ -4676,6 +4676,32 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-117, DL-121, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
+## DL-366 — AI staff design, pull requests 1 and 2: every AI has its own face and one status word, the AI pages join the screen check, and the AI office becomes AI team
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": 7 ideas OK 16:34, PRD OK 16:52 "all as recommended", mock-up OK 17:08, tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
+- **Before.** The four AI staff cards of the AI office showed the same robot icon, and only an Off chip when the Owner had turned an AI off; nothing said that an AI was near its monthly limit except an amber bar. None of the four AI history pages, the AI settings or the AI office in Khmer were in the screen check.
+- **Rule (mock-up, AI team board).**
+  - Each AI has its own face: a rounded square with two eyes and a smile, in its own colour (AI Manager green #4d6153, Tenant helper blue #36607e, Front desk AI brown #9a7450, Accountant AI plum #6a5478; lighter in dark mode). The face sits beside the AI's name, so screen readers skip it.
+  - Each AI has one status: Off when the Owner turned it off; else Limit reached from 100% of this month's limit, Near limit from 80%, and Working below 80% or when the reader may not see the cost. The status is a chip with a dot and one word (green, amber, red, grey).
+- **Built.**
+  - `frontend/src/aistaff/AiFace.tsx` and `aiStaff.css`: `AiFace`, `aiStatus` and `AiStatus`, shared by the AI staff screens of the next pull requests.
+  - `aioffice/AiOfficePage.tsx`: the four AI cards show the face and the status chip; the amber bar uses the same 80%.
+  - `e2e/make_ai_fixture.mjs` writes `e2e/fixtures/aistaff.har.json` from the AI office answers: made-up answers of 29 Nov 2026 for the four AI settings, the four AI histories, the Reports group and the Front desk office days and photos; the Owner may also manage the Tenant helper and the Front desk AI.
+- **Screen check.** AI Manager history, Tenant helper history, Front desk AI history, Accountant AI history, Administration > Settings > AI staff and the AI office in Khmer join the list and pass at all 8 sizes.
+- **Tests:** TEST-FE-2674 (the status rule and its words), TEST-FE-2675 (four face colours, dark mode, hidden from screen readers), TEST-FE-2676 (the AI office cards show face and status), TEST-FE-2677 (the six AI screens in the screen check and the answers they read). Trace entries in `ops/traceability.json`.
+- **Khmer:** "ដល់កម្រិតហើយ" (Limit reached) is new; "កំពុងធ្វើការ" (Working) and "ជិតដល់កម្រិត" (Near limit) are the mock-up's. They need the native check.
+- **Links:** DL-291 (AI office), DL-365 (AI history tables), DL-309 (one filled button), UI-007.
+- **Pull request 2: AI team (mock-up, first board; tech plan "PR 2").** The AI office page keeps its address, its right (AI office: Owner and Manager), its day bar, its five lists, New task and Reports, and is now called AI team in the menu and on the page.
+  - **Needs you** (today only): the hand-overs with no answer, the open suggestions, the late tasks, the open FAQ suggestions, the Books check when it found something or did not finish, and an AI at 80% or more of its monthly limit, in that order. At most 5 cards, then See all. Each card says which AI, what, when, and why, and has the same buttons as the lists (Give task, Not now, Add to FAQ, No) only for a reader who may use them; a late task opens the Tasks list, a hand-over the chats, the Books check its page.
+  - **Your AI team:** a card for each AI staff the reader may open (the server's history right), with its face, status, the day's main number (AI Manager suggestions, Tenant helper and Front desk AI answers, Accountant AI bills read), the other counts, and the cost this month against the limit. The whole card opens the AI's page. Over the cards, the cost of all of them this month.
+  - **Today:** what happened that day, newest first, at most 10 lines: suggestions and what was decided, questions to staff and their answers, hand-overs and who answered, FAQ suggestions, and tasks done or not possible. Each line opens its list or the chats.
+  - **All work today:** beside Today on a desktop, the five lists and Reports with their counts, and New task (moved here from the Tasks list). The list chosen shows under it, one at a time.
+  - The words "AI office" become "AI team" in the app (the refusal and failure lines, "(AI team)" after a decision made here, the Reports group line). The bots' own words do not change.
+  - New code: `aioffice/AiTeam.tsx` (Needs you, Your AI team, Today) and `aioffice/officeParts.tsx` (the parts the page and its lists share). TEST-FE-2511 now expects only the cards the reader may open and the card's big number.
+  - Tests: TEST-FE-2678 (Needs you: order, today only), TEST-FE-2679 (at most 5, why lines, See all, no card alone in a row), TEST-FE-2680 (the same saves, only for a reader who may), TEST-FE-2681 (Your AI team and its cost), TEST-FE-2682 (Today, newest first, at most 10 lines), TEST-FE-2683 (All work today, New task, the menu name).
+  - Khmer: the headings come from the mock-up; the other new lines are new. All need the native check.
+- **Decision date:** 2026-12-04.
+
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": Idea OK, PRD and users OK with "the 7 layout fixes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"; the two extra fixes the screen check found are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change.
@@ -4764,4 +4790,26 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-801, TEST-FE-2233, TEST-FE-2610 and TEST-FE-1219 have the new menu, tab row name and address.
 - **Khmer:** the menu names "ប្រាក់ចូល និងប្រាក់ចេញ" (Money in and out), "ចុងខែ" (Month end) and "គណនេយ្យ" (Accounting) need the native check.
 - **Links:** DL-341 to DL-345 (pull requests 1 to 5), DL-117 (Opening balances), DL-282 (Books check).
+- **Decision date:** 2026-12-04.
+
+## DL-367 — AI staff design, pull request 3: one page per AI, with its head, tabs and the Owner's On and Off switch; the AI settings move into each page
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": PRD OK 16:52, mock-up OK 17:08 (boards "AI Manager: Today", "Turn off an AI", "Tenant helper: Settings"), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.
+- **Before.** Each AI had a history page (a sub-line and a table) under AI staff, and its settings were a tab of Administration > Settings > AI staff. The pages had no face, status or switch, and the Owner turned an AI on or off with a tick box in its settings card.
+- **Rule (tech plan "PR 3").**
+  - Each AI's page stays at the history page's address (`#/aihistory`, `#/helperhistory`, `#/deskhistory`, `#/accountanthistory`) and is named after the AI. Its head: "Back to AI team", the AI's face, its name with a small AI mark, one line on what it does (the mock-up's), its status chip, and for the Owner an On and Off switch.
+  - Tabs: Today, Chats (Work log for the Accountant AI) and Settings. Settings and the switch show only to a person with the AI's settings right (the Owner); the Manager sees Today and Chats. The menu item and an old link open Today; a link that meant the history opens `?tab=chats`, the AI team card for an AI near its limit too.
+  - The switch opens a small box: "Turn off the Tenant helper?", what Off (or On) means in the words of the AI's settings card, "Nothing else changes, and you can change it back at any time.", and the reason box (required, "Kept in the history with your name and the time."). Saving reads the AI's settings and saves them back through the same settings save as before, with only On or Off changed and the reason. A save someone else made first, a refused value or a missing right is said in one line in the box.
+  - Today shows, until PR 4 fills it, the day's work in one line and This month: the cost against the limit with its bar, "The AI Manager bot warns you at 80%." and, for the Owner, "Change in Settings". Both come from the AI team day read; a person who may not read AI team is told so.
+  - Chats is the history page as it was (its sub-line, filters and table), read only while the tab is open. Settings holds the AI's settings cards, moved unchanged (the AI Manager's with the Reports group card under it), with the line "These settings were in Administration, Settings before. They work the same."
+  - Administration > Settings > AI staff keeps one line, "The settings of each AI are now on its own page, in its Settings tab:", and a link to the Settings tab of each AI the person may set up. The old tab addresses (`#/settings/aimanager` and the three others) open that AI's Settings tab.
+  - Page rights: the Tenant helper and Front desk AI pages also open with their settings right (`tenant_helper.manage`, `front_desk_ai.manage`), so the Owner reaches Settings even without the history right. The AI Manager and Accountant AI pages were already Owner only.
+- **Built.**
+  - `frontend/src/aistaff/AiStaffPage.tsx` (the page frame, Today, the switch and its box), `aistaff/staffPages.tsx` (the four pages and how each AI's switch saves), `aistaff/aiPages.ts` (the addresses and settings rights), `aistaff/text.ts` (the words).
+  - `shell/layouts.tsx`: `PageHeader` takes a `lead` (the face left of the title and line).
+  - `App.tsx` draws the four AI pages; `settings/SettingsPage.tsx` keeps one AI staff tab with the links; `shell/navigation.ts` names the pages after the AIs and widens two page rights; `aioffice/AiTeam.tsx` links to the pages' tabs.
+- **Screen check.** The four history screens are now the pages' Chats tabs (`?tab=chats`), the settings screen is the Tenant helper's Settings tab, and the AI Manager's Today tab joins the list. All pass at the 8 sizes.
+- **Tests:** TEST-FE-2684 (the head and the tabs), TEST-FE-2685 (the Manager's view and the page rights), TEST-FE-2686 (the switch, its box and the reason), TEST-FE-2687 (each AI's switch saves only On or Off; a failed save is said), TEST-FE-2688 (Today, Chats and Settings), TEST-FE-2689 (the addresses and a reader without AI team). Changed on purpose: TEST-FE-2417 and TEST-FE-2446 (the settings right also opens the page), TEST-FE-2501 (the AI staff tab's links and the old addresses), TEST-FE-2546 (the Reports group card, now on the AI Manager page), TEST-FE-2677 (the screen check's AI addresses). Trace entries in `ops/traceability.json`.
+- **Khmer:** the lines under the AI names, the tab names, the switch box and This month are new and need the native check (PR 6 lists them).
+- **Links:** DL-366 (faces, status, AI team), DL-263, DL-274, DL-280, DL-281 (the AI settings and histories), DL-293 (Reports group card), UI-007.
 - **Decision date:** 2026-12-04.

@@ -1,0 +1,196 @@
+/* AI staff design PR 1 (DL-366): the face of each AI and its status chip. The four face colours
+   are the mock-up's (04/12/2026): AI Manager the app's green, Tenant helper blue, Front desk AI
+   the accent brown, Accountant AI plum. In dark mode each face is lighter and its eyes dark. */
+
+:root {
+  --ai-manager: #4d6153;
+  --ai-helper: #36607e;
+  --ai-desk: #9a7450;
+  --ai-accountant: #6a5478;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ai-manager: #99bba3;
+    --ai-helper: #88bfe6;
+    --ai-desk: #d0b08a;
+    --ai-accountant: #c4abd4;
+  }
+}
+
+.ais-face {
+  flex: 0 0 auto;
+  color: var(--ai-manager);
+}
+
+.ais-face[data-staff="TENANT_HELPER"] {
+  color: var(--ai-helper);
+}
+
+.ais-face[data-staff="FRONT_DESK_AI"] {
+  color: var(--ai-desk);
+}
+
+.ais-face[data-staff="ACCOUNTANT_AI"] {
+  color: var(--ai-accountant);
+}
+
+.ais-face rect {
+  fill: currentcolor;
+}
+
+.ais-face .ais-eye {
+  fill: var(--surface);
+}
+
+.ais-face .ais-smile {
+  fill: none;
+  stroke: var(--surface);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.ais-status .ais-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-circle);
+  background: currentcolor;
+}
+
+/* AI staff design PR 3 (DL-367): the head of an AI's page. The AI mark beside the name (the
+   mock-up's dark tag), the On and Off switch with its track, This month's bar, and the face in
+   the switch's box. */
+.ais-mark {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: var(--radius-s);
+  background: var(--text);
+  color: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ais-switch {
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.ais-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.ais-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-circle);
+  background: var(--surface);
+  transition: left 0.15s ease;
+}
+
+.ais-switch[aria-checked="true"] .ais-track {
+  background: var(--primary);
+}
+
+.ais-switch[aria-checked="true"] .ais-knob {
+  left: 19px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ais-knob {
+    transition: none;
+  }
+}
+
+.ais-today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.ais-today > .ui-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-today h2 {
+  margin: 0;
+  font-size: var(--fs-l);
+}
+
+.ais-today p {
+  margin: 0;
+}
+
+.ais-month {
+  font-size: var(--fs-l);
+  font-weight: 600;
+}
+
+.ais-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--sunken);
+}
+
+.ais-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--ok);
+}
+
+.ais-meter[data-status="NEAR_LIMIT"] > span {
+  background: var(--warn);
+}
+
+.ais-meter[data-status="LIMIT"] > span {
+  background: var(--err);
+}
+
+.ais-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+}
+
+.ais-dialog-face {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.ais-dialog-face p {
+  margin: 0;
+}
+
+/* DL-367: Administration, Settings, AI staff: one link to each AI's Settings tab. */
+.ais-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ais-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+}

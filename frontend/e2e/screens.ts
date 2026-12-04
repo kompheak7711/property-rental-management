@@ -385,6 +385,54 @@ export const SCREENS: readonly Screen[] = [
     fixture: "aioffice",
     ready: "Day review, Sunday 29 Nov",
   },
+  // AI staff design (DL-366, owner 04/12/2026): the four AI history pages, the AI settings and
+  // the AI office in Khmer, from made-up answers of the same day (e2e/make_ai_fixture.mjs writes
+  // e2e/fixtures/aistaff.har.json from the AI office answers). DL-367: each history page is the
+  // Chats (or Work log) tab of the AI's own page, the settings are its Settings tab, and the
+  // AI Manager's Today tab is checked too.
+  {
+    name: "ai-manager-history",
+    hash: "#/aihistory?tab=chats",
+    fixture: "aistaff",
+    ready: "Who has not paid?",
+  },
+  {
+    name: "tenant-helper-history",
+    hash: "#/helperhistory?tab=chats",
+    fixture: "aistaff",
+    ready: "How much do I owe?",
+  },
+  {
+    name: "front-desk-history",
+    hash: "#/deskhistory?tab=chats",
+    fixture: "aistaff",
+    ready: "Ana Lopez",
+  },
+  {
+    name: "accountant-history",
+    hash: "#/accountanthistory?tab=chats",
+    fixture: "aistaff",
+    ready: "Sok Heng Hardware",
+  },
+  {
+    name: "settings-ai-staff",
+    hash: "#/helperhistory?tab=settings",
+    fixture: "aistaff",
+    ready: "AI answers per tenant per day",
+  },
+  {
+    name: "ai-manager-today",
+    hash: "#/aihistory",
+    fixture: "aistaff",
+    ready: "$11.40 of $30.00 (38%)",
+  },
+  {
+    name: "ai-office-khmer",
+    hash: "#/aioffice",
+    fixture: "aistaff",
+    ready: "U112៖",
+    storage: { "chetana.language": "km" },
+  },
 ];
 
 /**

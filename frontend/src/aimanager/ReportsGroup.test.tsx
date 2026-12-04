@@ -249,7 +249,7 @@ describe("Reports group card", () => {
     );
     const notice = await screen.findByText(/The bot was removed from/);
     expect(notice.textContent).toBe(
-      "The bot was removed from CHETANA Reports at 02/12/2026 10:14. Reports go to your private chats again. No report is lost: all are in the Reports list on the AI office page.",
+      "The bot was removed from CHETANA Reports at 02/12/2026 10:14. Reports go to your private chats again. No report is lost: all are in the Reports list on the AI team page.",
     );
     expect(notice.closest(".ui-notice")?.className).toContain("err");
     expect(screen.getByText(/To link again/)).toBeTruthy();
