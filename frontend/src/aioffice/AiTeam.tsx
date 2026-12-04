@@ -12,6 +12,7 @@ import {
   aiStatus,
   NEAR_LIMIT_PERCENT,
 } from "../aistaff/AiFace";
+import { aiPageHash } from "../aistaff/aiPages";
 import { dayText } from "../shell/format";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
@@ -26,7 +27,6 @@ import type {
   OfficeTask,
 } from "./aiOfficeClient";
 import {
-  HISTORY_PAGE,
   name,
   type OfficeView,
   RecordLinks,
@@ -346,7 +346,7 @@ function NeedCard({
         card.monthly_limit ?? "",
       );
       buttons = (
-        <a className="ui-btn" href={hashForPage(HISTORY_PAGE[staff])}>
+        <a className="ui-btn" href={aiPageHash(staff, "chats")}>
           {aot(language, "st_history")}
         </a>
       );
@@ -521,7 +521,7 @@ export function TeamCards({
                     <h3>
                       <a
                         className="ait-open"
-                        href={hashForPage(HISTORY_PAGE[card.staff])}
+                        href={aiPageHash(card.staff, "today")}
                       >
                         {label}
                       </a>
