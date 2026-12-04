@@ -24,6 +24,8 @@ import {
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import {
+  hashForShow,
+  openPageInAddress,
   showInAddress,
   useHashDetail,
   useShowFromAddress,
@@ -62,7 +64,12 @@ import {
 } from "./monthNoteClient";
 import { PageHead } from "../shell/pageHead";
 
-export type LedgerTab = "journal" | "needscheck" | "chart" | "statements";
+export type LedgerTab =
+  | "journal"
+  | "needscheck"
+  | "chart"
+  | "statements"
+  | "booksrec";
 
 /** The Chart of accounts address that opens Opening balances (#/chart/opening). */
 export const OPENING = "opening";
@@ -202,6 +209,15 @@ export function LedgerPage({
   if (tab === "chart")
     return (
       <ChartTab
+        active={active}
+        api={api}
+        language={language}
+        propertyId={propertyId}
+      />
+    );
+  if (tab === "booksrec")
+    return (
+      <BooksRecTab
         active={active}
         api={api}
         language={language}
@@ -1497,20 +1513,31 @@ function cellMoney(value: ReportRow[string] | undefined): string {
 
 /* ---------- Financial statements ---------- */
 
-type StatementKey = ReportName | "books-check";
+type StatementKey = Exclude<ReportName, "account-detail">;
 
-const STATEMENTS: readonly StatementKey[] = [
-  "profit-and-loss",
-  "balance-sheet",
-  "cash-flow",
-  "trial-balance",
-  "customer-aging",
-  "bills-aging",
-  "budget",
-  "books-check",
+// Ledger design 3 (DL-343, mock-up LD-4): the reports in 4 groups, by the question each one
+// answers. The Books reconciliation moved to Month-end close ("#/booksrec").
+const REPORT_GROUPS: readonly (readonly [
+  LedgerTextKey,
+  readonly StatementKey[],
+])[] = [
+  ["rg_doing", ["profit-and-loss", "budget"]],
+  ["rg_own", ["balance-sheet", "customer-aging", "bills-aging"]],
+  ["rg_cash", ["cash-flow"]],
+  ["rg_acct", ["trial-balance"]],
 ];
 
-function statementTitle(language: Language, key: StatementKey): string {
+const STATEMENTS: readonly StatementKey[] = REPORT_GROUPS.flatMap(
+  ([, reports]) => reports,
+);
+
+/** The old address of the Books reconciliation ("#/statements?show=books-check"). */
+const BOOKS_CHECK_SHOW = "books-check";
+
+/** The word for the list of reports when the address is plain ("#/statements"). */
+const LIST_SHOW = "list";
+
+function statementTitle(language: Language, key: ReportName): string {
   return lt(language, `r_${key.replace(/-/g, "_")}` as LedgerTextKey);
 }
 
@@ -1645,59 +1672,72 @@ function StatementsTab({
   monthNoteApi: MonthNoteApi;
 }) {
   const today = todayInPhnomPenh();
-  // The statement the address names is the first one read (no read of another one before it).
-  const [chosen, setChosenState] = useState<StatementKey>(
+  // Ledger design 3 (DL-343): the plain address is the list of reports; a report has its own
+  // address ("#/statements?show=profit-and-loss"), so Back returns to the list. The statement
+  // the address names is the first one read (no read of another one before it).
+  const [chosen, setChosenState] = useState<StatementKey | null>(
     () =>
       STATEMENTS.find(
         (statement) => statement === showInAddress("statements"),
-      ) ?? "profit-and-loss",
+      ) ?? null,
   );
   const [month, setMonth] = useState(`${today.slice(0, 7)}-01`);
   const [asOf, setAsOf] = useState(today);
-  // UI v81 round 11: Home's Financial summary cards open their own statement for today
-  // ("#/statements?show=balance-sheet", "customer-aging", "budget", "profit-and-loss"); a
-  // statement chosen by hand is kept in the address too.
-  const keepShow = useShowFromAddress("statements", (show) => {
-    const asked = STATEMENTS.find((statement) => statement === show);
-    if (asked === undefined) return;
-    setChosenState(asked);
-    setMonth(`${today.slice(0, 7)}-01`);
-    setAsOf(today);
-  });
-  const setChosen = (next: StatementKey) => {
-    setChosenState(next);
-    keepShow(next === "profit-and-loss" ? null : next);
-  };
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // UI v81 round 11: Home's Financial summary cards open their own statement for today
+  // ("#/statements?show=balance-sheet", "customer-aging", "budget", "profit-and-loss"); a
+  // statement chosen by hand is kept in the address too.
+  useShowFromAddress(
+    "statements",
+    (show) => {
+      if (show === BOOKS_CHECK_SHOW) {
+        openPageInAddress("booksrec", true);
+        return;
+      }
+      setNotice(null);
+      setFailure(null);
+      setChosenState(
+        STATEMENTS.find((statement) => statement === show) ?? null,
+      );
+      setMonth(`${today.slice(0, 7)}-01`);
+      setAsOf(today);
+    },
+    LIST_SHOW,
+  );
   const values: ReportQuery =
-    chosen === "profit-and-loss" || chosen === "budget"
-      ? { month }
-      : chosen === "balance-sheet" || chosen === "trial-balance"
-        ? { as_of: asOf }
-        : chosen === "cash-flow"
-          ? { from, to }
-          : {};
+    chosen === null
+      ? {}
+      : chosen === "profit-and-loss" || chosen === "budget"
+        ? { month }
+        : chosen === "balance-sheet" || chosen === "trial-balance"
+          ? { as_of: asOf }
+          : chosen === "cash-flow"
+            ? { from, to }
+            : {};
   const key = JSON.stringify(values);
   const chartRead = useCallback(
     () => api.accounts(propertyId),
     [api, propertyId],
   );
-  const chart = useRead<Chart>(active, chartRead);
+  const chart = useRead<Chart>(active && chosen !== null, chartRead);
   const read = useCallback(
-    (): Promise<Report | BooksCheckRow[]> =>
-      chosen === "books-check"
-        ? api.booksCheck(propertyId)
-        : api.report(propertyId, chosen, JSON.parse(key) as ReportQuery),
+    (): Promise<Report> =>
+      api.report(
+        propertyId,
+        chosen ?? "profit-and-loss",
+        JSON.parse(key) as ReportQuery,
+      ),
+    // Only read while a report is chosen (below).
     // `key` carries the values, so a new object each render does not read again.
     [api, propertyId, chosen, key],
   );
-  const { data, failed, reload } = useRead<Report | BooksCheckRow[]>(
+  const { data, failed, reload } = useRead<Report>(
     active,
-    read,
+    chosen === null ? null : read,
   );
   const months: string[] = [];
   for (let back = 0; back < 24; back += 1) {
@@ -1712,7 +1752,7 @@ function StatementsTab({
   }
 
   function download(type: "xlsx" | "pdf") {
-    if (chosen === "books-check") return;
+    if (chosen === null) return;
     setBusy(true);
     setFailure(null);
     setNotice(null);
@@ -1736,89 +1776,54 @@ function StatementsTab({
     );
   }
 
+  if (chosen === null)
+    return (
+      <>
+        <PageHead sub={<p>{lt(language, "hd_statements")}</p>} />
+        <ReportList language={language} />
+      </>
+    );
+
   return (
     <>
       <section aria-label={lt(language, "r_title")} className="ui-card">
         <PageHead>
           <p>{lt(language, "hd_statements")}</p>
-          {chosen !== "books-check" && (
-            <span className="ui-actions">
-              <button
-                className="ui-btn"
-                disabled={busy}
-                onClick={() => {
-                  download("xlsx");
-                }}
-                aria-label={lt(language, "xlsx")}
-                title={lt(language, "xlsx")}
-                type="button"
-              >
-                <Icon name="download" small />
-                {lt(language, "b_excel")}
-              </button>
-              <button
-                className="ui-btn"
-                disabled={busy}
-                onClick={() => {
-                  download("pdf");
-                }}
-                aria-label={lt(language, "pdf")}
-                title={lt(language, "pdf")}
-                type="button"
-              >
-                <Icon name="download" small />
-                {lt(language, "b_pdf")}
-              </button>
-            </span>
-          )}
-        </PageHead>
-        {/* Owner 23/11/2026 (phone button fixes, item 3): on a phone the 8 report choices are
-            one native list, "Report"; from 640 px the buttons stay. Both set the same report
-            and the same address. */}
-        <div
-          aria-label={lt(language, "r_title")}
-          className="ui-seg ui-nophone"
-          role="group"
-        >
-          {STATEMENTS.map((statement) => (
+          <span className="ui-actions">
+            {/* Ledger design 3 (DL-343): back to the list of reports. */}
+            <a className="ui-btn" href={hashForPage("statements")}>
+              <Icon name="back" small />
+              {lt(language, "rg_all")}
+            </a>
             <button
-              aria-pressed={chosen === statement}
-              key={statement}
+              className="ui-btn"
+              disabled={busy}
               onClick={() => {
-                setNotice(null);
-                setFailure(null);
-                setChosen(statement);
+                download("xlsx");
               }}
+              aria-label={lt(language, "xlsx")}
+              title={lt(language, "xlsx")}
               type="button"
             >
-              {statementTitle(language, statement)}
+              <Icon name="download" small />
+              {lt(language, "b_excel")}
             </button>
-          ))}
-        </div>
-        <div className="ui-qa">
-          <div className="ui-field ui-phoneonly">
-            <label htmlFor="st-report">{lt(language, "b_report")}</label>
-            <select
-              className="ui-sel"
-              id="st-report"
-              onChange={(event) => {
-                const next = STATEMENTS.find(
-                  (statement) => statement === event.target.value,
-                );
-                if (next === undefined) return;
-                setNotice(null);
-                setFailure(null);
-                setChosen(next);
+            <button
+              className="ui-btn"
+              disabled={busy}
+              onClick={() => {
+                download("pdf");
               }}
-              value={chosen}
+              aria-label={lt(language, "pdf")}
+              title={lt(language, "pdf")}
+              type="button"
             >
-              {STATEMENTS.map((statement) => (
-                <option key={statement} value={statement}>
-                  {statementTitle(language, statement)}
-                </option>
-              ))}
-            </select>
-          </div>
+              <Icon name="download" small />
+              {lt(language, "b_pdf")}
+            </button>
+          </span>
+        </PageHead>
+        <div className="ui-qa">
           {"month" in values && (
             <div className="ui-field">
               <label htmlFor="st-month">{lt(language, "month")}</label>
@@ -1893,10 +1898,8 @@ function StatementsTab({
           </p>
         )}
       </section>
-      {data === null ? (
+      {data === null || data.report !== chosen ? (
         <Waiting failed={failed} language={language} onRetry={reload} />
-      ) : Array.isArray(data) ? (
-        <BooksCheck language={language} rows={data} />
       ) : (
         <Statement chart={chart.data} language={language} report={data} />
       )}
@@ -1909,6 +1912,77 @@ function StatementsTab({
           month={month}
           propertyId={propertyId}
         />
+      )}
+    </>
+  );
+}
+
+/** Ledger design 3 (DL-343, mock-up LD-4): the reports in 4 groups; each opens on this month. */
+function ReportList({ language }: { language: Language }) {
+  return (
+    <>
+      <div className="ui-grid2 ld-reports">
+        {REPORT_GROUPS.map(([group, reports]) => (
+          <section
+            aria-labelledby={`rg-${group}`}
+            className="ui-card pad0"
+            key={group}
+          >
+            <header className="ui-chead pad">
+              <h2 id={`rg-${group}`}>{lt(language, group)}</h2>
+            </header>
+            <ul className="ld-rlinks">
+              {reports.map((report) => (
+                <li key={report}>
+                  <a href={hashForShow("statements", report)}>
+                    <span>
+                      <b>{statementTitle(language, report)}</b>
+                      <span className="ui-sub2">
+                        {lt(
+                          language,
+                          `rd_${report.replace(/-/g, "_")}` as LedgerTextKey,
+                        )}
+                      </span>
+                    </span>
+                    <Icon name="chevron" small />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p className="ui-muted">
+        <Icon name="info" small /> {lt(language, "rg_moved")}{" "}
+        <a className="ui-no" href={hashForPage("booksrec")}>
+          {lt(language, "rg_moved_go")}
+        </a>
+      </p>
+    </>
+  );
+}
+
+/** Ledger design 3 (DL-343): the Books reconciliation, now beside Month-end close. */
+function BooksRecTab({
+  language,
+  propertyId,
+  active,
+  api,
+}: {
+  language: Language;
+  propertyId: string;
+  active: boolean;
+  api: LedgerApi;
+}) {
+  const read = useCallback(() => api.booksCheck(propertyId), [api, propertyId]);
+  const { data, failed, reload } = useRead<BooksCheckRow[]>(active, read);
+  return (
+    <>
+      <PageHead sub={<p>{lt(language, "hd_booksrec")}</p>} />
+      {data === null ? (
+        <Waiting failed={failed} language={language} onRetry={reload} />
+      ) : (
+        <BooksCheck language={language} rows={data} />
       )}
     </>
   );
@@ -2064,10 +2138,10 @@ function BooksCheck({
   rows: readonly BooksCheckRow[];
 }) {
   return (
-    <section aria-labelledby="bc-title" className="ui-card pad0">
-      <header className="ui-chead pad">
-        <h2 id="bc-title">{lt(language, "r_books_check")}</h2>
-      </header>
+    <section
+      aria-label={lt(language, "r_books_check")}
+      className="ui-card pad0"
+    >
       <p className="ui-stmt-unit pad">{lt(language, "r_unit")}</p>
       <div className="ui-tablewrap">
         <table className="ui-table ui-stmt">

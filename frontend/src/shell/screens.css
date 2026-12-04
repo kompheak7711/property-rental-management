@@ -5555,3 +5555,39 @@ ul.ui-rowlist > li > :last-child:not(:first-child) {
 .cl-riel h3 {
   margin: 0 0 8px;
 }
+
+/* ---------- Ledger design 3 (DL-343) ---------- */
+
+/* The list of reports (mock-up LD-4): each report is one row with its name, what it answers
+   and an arrow; the whole row opens it. */
+ul.ld-rlinks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.ld-rlinks li + li {
+  border-top: 1px solid var(--border);
+}
+ul.ld-rlinks a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 8px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+ul.ld-rlinks a:hover {
+  background: var(--hover);
+}
+ul.ld-rlinks a b {
+  display: block;
+}
+ul.ld-rlinks a .ui-sub2 {
+  font-size: var(--fs-s);
+}
+ul.ld-rlinks a > .shell-icon {
+  flex: none;
+  color: var(--text-2);
+}

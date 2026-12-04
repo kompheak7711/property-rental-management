@@ -4623,3 +4623,16 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** two new lines ("In US dollars. Minus amounts in brackets.", "Bank account") and two new words ("All accounts", "Entry"); they need the native check.
 - **Links:** DL-341 (pull request 1), DL-309 (one filled button), DL-313 (text sizes), the AI office decision that a page shows one list at a time (the same screen rule).
 - **Decision date:** 2026-12-04.
+
+## DL-343 — Ledger design, pull request 3: the reports page lists the reports in 4 groups, and the Books reconciliation moves beside Month-end close
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 3 flows OK 14:31, mock-up OK 14:40 (LD-4), tech plan OK 14:51; the wording and layout below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission change. The reports, their Excel and PDF files and the Books reconciliation lines do not change.
+- **Rule (mock-up LD-4).**
+  - Financial statements opens on a list of the reports, in 4 groups by the question they answer: "How we are doing" (Profit and loss, Budget vs actual), "What we own and owe" (Balance sheet, Accounts receivable aging, Accounts payable aging), "Money in and out" (Cash flow) and "For the accountant" (Trial balance). Each report is a row with its name and one short line that says what it shows; the row opens the report. No report is read until one is opened.
+  - Each report has its own address ("#/statements?show=balance-sheet"), as Home's cards already use, so the browser's Back returns to the list. The report's head has an "All reports" button back to the list beside Excel and PDF; the row of report buttons and the phone "Report" list are gone.
+  - The Books reconciliation (each control account in the books against the app record it comes from) is a month-end job, so it is now its own page "Books reconciliation" (#/booksrec) under Month-end close, beside Books check. It needs the same right as before (ledger.read). The Month-end close Books check "Open" button goes there; an old "#/statements?show=books-check" address opens it too; the reports list says where it went.
+- **Screen check:** the list of reports, each of the 7 reports on its own address and the Books reconciliation page join the check; all pass at all 8 sizes.
+- **Tests:** TEST-FE-2617 (the list in 4 groups, each a link to its address, no report read), TEST-FE-2618 (the old Books check address opens #/booksrec), TEST-FE-2619 (the Books reconciliation page: one short line, no second title, one table), TEST-FE-2620 (Month-end close opens #/booksrec). TEST-FE-1162 to 1164, 2474, 2613 open their report from its address; TEST-FE-1165 reads the Books reconciliation on its page; TEST-FE-2122 goes back to the list with "All reports"; TEST-FE-2233 has the new Month-end close tab.
+- **Khmer:** new lines for the 4 group names, the 7 short report lines, "All reports", the moved note and its link, the Books reconciliation page line and its menu name; they need the native check.
+- **Links:** DL-341 and DL-342 (pull requests 1 and 2), UI v81 round 11 (Home's cards open a report by its address).
+- **Decision date:** 2026-12-04.
