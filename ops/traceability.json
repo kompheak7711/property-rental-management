@@ -80771,6 +80771,46 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "On Bank and cash, Transfer is the head's one filled button; Top up and Capital are outline; the head says what the page is for."
+    },
+    {
+      "test_id": "TEST-FE-2613",
+      "upstream_ids": [
+        "DL-342"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "A report shows a minus in brackets and red, a zero as a dash, no dollar sign, one Account column, and section, subtotal and last-total rows."
+    },
+    {
+      "test_id": "TEST-FE-2614",
+      "upstream_ids": [
+        "DL-342"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "Needs check has one table; the Payment and Refund method accounts are lists of rows."
+    },
+    {
+      "test_id": "TEST-FE-2615",
+      "upstream_ids": [
+        "DL-342"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/MonthEndPage.test.tsx",
+      "status": "implemented",
+      "notes": "Month-end close shows the checks and the months as lists and the riel as values, so the page has one table (the years)."
+    },
+    {
+      "test_id": "TEST-FE-2616",
+      "upstream_ids": [
+        "DL-342"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Bank and cash shows the bank's sum as a list of values, the tick box inside its pressable label, and Open Expenses as a button."
     }
   ]
 }

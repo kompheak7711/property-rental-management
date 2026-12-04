@@ -315,7 +315,8 @@ function EntryLink({
   return (
     <>
       {before}
-      <a className="ui-num" href={hashForPage("journal", number)}>
+      {/* "ui-no" gives the link in this sentence its 44 px pressable area (DL-342). */}
+      <a className="ui-no ui-num" href={hashForPage("journal", number)}>
         {number}
       </a>
       {after}

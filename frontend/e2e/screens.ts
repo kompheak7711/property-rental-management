@@ -228,10 +228,7 @@ export const SCREENS: readonly Screen[] = [
   },
   // Ledger design (DL-341, owner 04/12/2026): the Ledger pages on made-up data for a busy, open
   // September 2027 (e2e/fixtures/ledger.har.json, made by e2e/make_ledger_fixture.py; the data
-  // has every Ledger page). A page joins this list when it passes; the next Ledger pull request
-  // (report and list tables) brings Expenses, Supplier bills, Chart of accounts, Needs check,
-  // Fixed assets, Bank and cash and Month-end close, which still stack tables or have record
-  // links under 44 px.
+  // has every Ledger page). Since Ledger design 2 (DL-342) all 12 Ledger pages are here.
   ...(
     [
       ["ledger-expense-requests", "#/exreqs", "Open requests and advances"],
@@ -239,6 +236,13 @@ export const SCREENS: readonly Screen[] = [
       ["ledger-statements", "#/statements", "Margin: water (4040 less 6020)"],
       ["ledger-budget", "#/budget", "Prepared by Chan Dara"],
       ["ledger-books-check", "#/bookscheck", "Night check"],
+      ["ledger-expenses", "#/expenses", "EX270118"],
+      ["ledger-bills", "#/bills", "SB270043"],
+      ["ledger-needs-check", "#/needscheck", "PY270413"],
+      ["ledger-chart", "#/chart", "Cash on hand (USD)"],
+      ["ledger-fixed-assets", "#/fassets", "FA270005"],
+      ["ledger-bank-cash", "#/bankcash", "Riel held"],
+      ["ledger-month-end", "#/lclose", "Close September 2027"],
     ] as const
   ).map(([name, hash, ready]) => ({
     name,
