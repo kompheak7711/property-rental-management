@@ -4542,3 +4542,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Check.** A parser comparison shows the nine methods and eight statements are the same code as before, every other part of `auth_flow.py` is unchanged, `__init__` only gains the two added lines, and all 172 comments are kept. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI. An independent security review of the change (`ops/reviews/R10-recovery-code-sets.md`) found that it keeps behaviour and security as they were, with no blocker; its two small points are done: the comment at `GENERATION_LOCK` names `recovery_code_sets.py` and the key it shares with `RECOVERY_TRY_LOCK`, and this entry.
 - **Links:** DL-058 (recovery codes), DL-081 (sign-in), DL-296 (R0).
 - **Decision date:** 2026-12-04.
+
+## DL-325 — R9, part b: the Customer SQL moves out of the Customer routes module
+
+- **Type:** `TECHNICAL DESIGN DECISION` (owner, 29 Nov 2026, UI and refactoring plan, item R9; the owner's "All recommended" of 4 Dec 2026, which chose to let the wiring snapshot name the new module of the two Customer errors). A move of code only: no route, answer, query or database change.
+- **Before.** `backend/src/property_rental/customer_api.py` (2,378 lines) held the Customer resource records, errors and flow protocol; the Customer-search budget; `PostgresCustomerResourceFlow`, the class with every Customer SQL query and command; and the request models, permission checks and routes. DL-323 left it for the owner, because its two errors with their own handlers are named in the R0 wiring snapshot.
+- **Rule.** The same as DL-323: the routes module holds the routes, request models and permission checks; the SQL lives in `customer_resource_store.py`; the records, errors and flow protocol both use live in `customer_resource.py`. The store and the routes import the contract; neither imports the other.
+- **Built.**
+  - `customer_resource.py` (new): the Customer-search window and limits, the six `Customer*` errors (with `CustomerIdempotencyKeyReused` and `CustomerLifecycleConflict`), the records and pages (`CustomerRecord`, `CustomerPage`, the history event and page, `CustomerCommandStatus`), `CustomerResourceFlow` and `UnavailableCustomerResourceFlow`.
+  - `customer_resource_store.py` (new): the query timeout, `PostgresCustomerSearchRateGuard`, the cursor and record helpers, and `PostgresCustomerResourceFlow`.
+  - `customer_api.py` keeps the request models, the permission checks, the error translation and `create_customer_router`; it is 1,162 lines.
+  - `app.py` and five test files import each name from the module that now defines it (strict mypy allows no re-export).
+- **Snapshot.** `tests/snapshots/app_wiring.txt` changes in two lines only: the handlers of `CustomerIdempotencyKeyReused` and `CustomerLifecycleConflict` are now listed under `property_rental.customer_resource`. The handlers, their status codes and their answers are the same; `tests/snapshots/openapi.json` is unchanged.
+- **Check.** A parser comparison shows that all 71 top-level statements and all 12 comments of the old file are in the three new files unchanged. Ruff, mypy (only the Linux-only `POSIX_FADV_DONTNEED` error on this Mac, as on the base) and the backend tests that run without a database pass; the database suites run in CI.
+- **Next.** `unit_api.py` follows in its own change, the same way (part c).
+- **Links:** DL-296 (R0), DL-323 (R9, part a).
+- **Decision date:** 2026-12-04.

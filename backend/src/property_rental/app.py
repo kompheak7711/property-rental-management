@@ -128,13 +128,8 @@ from property_rental.credit_refund_api import (
 )
 from property_rental.customer import CustomerVersionConflict
 from property_rental.customer_api import (
-    CustomerIdempotencyKeyReused,
     CustomerIdNumberConflict,
-    CustomerLifecycleConflict,
-    CustomerResourceFlow,
     CustomerReuseConflict,
-    PostgresCustomerResourceFlow,
-    UnavailableCustomerResourceFlow,
     create_customer_router,
     customer_id_number_conflict_response,
     customer_idempotency_key_reused_response,
@@ -142,6 +137,15 @@ from property_rental.customer_api import (
 )
 from property_rental.customer_ledger_api import CustomerLedgerFlow, create_customer_ledger_router
 from property_rental.customer_ledger_read import CustomerLedgerReadService
+from property_rental.customer_resource import (
+    CustomerIdempotencyKeyReused,
+    CustomerLifecycleConflict,
+    CustomerResourceFlow,
+    UnavailableCustomerResourceFlow,
+)
+from property_rental.customer_resource_store import (
+    PostgresCustomerResourceFlow,
+)
 from property_rental.deposit import (
     DepositIdempotencyKeyReused,
     DepositReceiptReversalDraftRequired,

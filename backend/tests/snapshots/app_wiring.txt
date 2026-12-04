@@ -18,9 +18,9 @@
   property_rental.credit.CreditIdempotencyKeyReused -> credit_refund_key_reused
   property_rental.customer.CustomerVersionConflict -> customer_version_conflict
   property_rental.customer_api.CustomerIdNumberConflict -> customer_id_number_conflict
-  property_rental.customer_api.CustomerIdempotencyKeyReused -> customer_idempotency_key_reused
-  property_rental.customer_api.CustomerLifecycleConflict -> customer_lifecycle_conflict
   property_rental.customer_api.CustomerReuseConflict -> customer_reuse_conflict
+  property_rental.customer_resource.CustomerIdempotencyKeyReused -> customer_idempotency_key_reused
+  property_rental.customer_resource.CustomerLifecycleConflict -> customer_lifecycle_conflict
   property_rental.deposit.DepositIdempotencyKeyReused -> deposit_idempotency_key_reused
   property_rental.deposit.DepositReceiptReversalDraftRequired -> deposit_receipt_reversal_draft_required
   property_rental.deposit.LeaseDepositDraftRequired -> lease_deposit_draft_required
