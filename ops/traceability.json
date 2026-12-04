@@ -71773,7 +71773,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shell/ledgerGroups.test.tsx",
       "status": "implemented",
-      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs."
+      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs. Ledger design 5 (DL-345): the Overview is the first Ledger menu item."
     },
     {
       "test_id": "TEST-FE-2234",
@@ -80986,6 +80986,79 @@
       "test_path": "frontend/src/ledger/MonthEndPage.test.tsx",
       "status": "implemented",
       "notes": "A Books check that is not done on Month-end close opens the Books reconciliation page (#/booksrec)."
+    },
+    {
+      "test_id": "TEST-FE-2621",
+      "upstream_ids": [
+        "DL-345",
+        "DL-344",
+        "API-GL-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger Overview: Bank and cash (balances, riel held, matched or counted), To do (records to check, Expense requests waiting, late Expense reports, overdue Supplier bills, and the new suppliers this month with who added each one, the day and what was spent: finance review fix 4), Money customers owe, Bills to pay, This month, Cash in and out for 6 months and Month end, each from its own read; a To-do kind the screen does not know is left out."
+    },
+    {
+      "test_id": "TEST-FE-2622",
+      "upstream_ids": [
+        "DL-345"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger Overview: a minus amount is red with its minus (owner PRD answer 1, outside the 8 reports); nothing waiting says so; no bill to pay says so; the change in cash under each month has its sign."
+    },
+    {
+      "test_id": "TEST-FE-2623",
+      "upstream_ids": [
+        "DL-345"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger Overview: a failed read shows Try again in its own card only while the other cards show their numbers; Try again reads only that again; a failed part of the To-do list says so and the rest still shows."
+    },
+    {
+      "test_id": "TEST-FE-2624",
+      "upstream_ids": [
+        "DL-345"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger Overview before the Ledger starts: Getting started lists Opening balances, Bank and cash accounts, Payment method accounts and the Expense limit and petty cash amount, each Done or with a Set up link to its page; no money card shows."
+    },
+    {
+      "test_id": "TEST-FE-2625",
+      "upstream_ids": [
+        "DL-345"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger Overview once started with Opening balances still a draft: Getting started sits above the money cards; without the Books check right the Month end card leaves that line out and never reads it; a step the person may not open says the Owner sets it up."
+    },
+    {
+      "test_id": "TEST-FE-2626",
+      "upstream_ids": [
+        "DL-345",
+        "DL-344"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Ledger Overview is the first Ledger menu item and needs ledger.read (owner PRD answer 4: the Owner and the Manager); without the Expense request right the requests are not read; the chart's short figures ($25k, $1.2M, +$7.2k)."
+    },
+    {
+      "test_id": "TEST-FE-2627",
+      "upstream_ids": [
+        "DL-345"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Paired columns chart: money in and money out side by side on one axis from zero with a legend, a tooltip and a line under each month, a hidden table for screen readers, and an axis top close above the highest bar."
     }
   ]
 }
