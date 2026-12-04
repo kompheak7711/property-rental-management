@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { hashForPage, type PageId, queryFromHash } from "../shell/navigation";
+import { hashForPage, queryFromHash } from "../shell/navigation";
 import { PageHead } from "../shell/pageHead";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -21,7 +21,6 @@ import {
   type AiOfficeDay,
   AiOfficeForbiddenError,
   AiOfficeInvalidError,
-  type AiStaffCard,
   type OfficeFaq,
   type OfficeSuggestion,
   type OfficeTask,
@@ -29,47 +28,28 @@ import {
   type TaskPerson,
   addDays,
 } from "./aiOfficeClient";
-import {
-  AiFace,
-  AiStatus,
-  aiStatus,
-  NEAR_LIMIT_PERCENT,
-} from "../aistaff/AiFace";
+import { NeedsYou, TeamCards, TodayFeed } from "./AiTeam";
 import { NewTaskForm } from "./NewTaskForm";
+import { name, type OfficeView, RecordLinks, whenOn } from "./officeParts";
 import { ReportsList, reportsTotal } from "./ReportsList";
 import { type AoTextKey, aot, dayName, hasAoText } from "./text";
 import "./aiOffice.css";
 
-const HISTORY_PAGE: Record<AiStaffCard["staff"], PageId> = {
-  AI_MANAGER: "aihistory",
-  TENANT_HELPER: "helperhistory",
-  FRONT_DESK_AI: "deskhistory",
-  ACCOUNTANT_AI: "accountanthistory",
-};
+export { staffWork } from "./officeParts";
 
-/** The count lines of each AI staff card, in the mock-up's order. */
-const COUNT_KEYS: Record<AiStaffCard["staff"], readonly string[]> = {
-  AI_MANAGER: [
-    "reviews",
-    "suggestions",
-    "questions",
-    "warnings",
-    "answers",
-    "faq",
-  ],
-  TENANT_HELPER: ["answers", "handovers"],
-  FRONT_DESK_AI: ["answers", "requests", "handovers"],
-  ACCOUNTANT_AI: ["bills_read", "bills_not_read"],
-};
 const EARLIEST_DAYS = 366;
 
-type View =
-  | "suggestions"
-  | "tasks"
-  | "questions"
-  | "handovers"
-  | "faq"
-  | "reports";
+type View = OfficeView;
+
+/** The heading of each list, to bring the list into sight. */
+const LIST_HEADING: Record<View, string> = {
+  suggestions: "ao-sg",
+  tasks: "ao-tk",
+  questions: "ao-qs",
+  handovers: "ao-ho",
+  faq: "ao-fq",
+  reports: "ao-rp",
+};
 
 const VIEWS: readonly View[] = [
   "suggestions",
@@ -84,146 +64,6 @@ const VIEWS: readonly View[] = [
 function viewFromHash(hash: string): View | null {
   const wanted = queryFromHash(hash, "list");
   return VIEWS.find((each) => each === wanted) ?? null;
-}
-
-function countText(language: Language, key: string, value: number): string {
-  const one = `n_${key}_1`;
-  const many = `n_${key}`;
-  if (value === 1 && hasAoText(one)) return aot(language, one);
-  return hasAoText(many)
-    ? aot(language, many, value)
-    : `${key} ${String(value)}`;
-}
-
-/** The day's work as one short line ("2 reviews · 5 suggestions"); zero counts left out. */
-export function staffWork(language: Language, card: AiStaffCard): string {
-  const parts = COUNT_KEYS[card.staff]
-    .filter((key) => (card.counts[key] ?? 0) > 0)
-    .map((key) => countText(language, key, card.counts[key] ?? 0));
-  const books = card.books;
-  if (books !== null) {
-    if (books.status === "ASKING") parts.push(aot(language, "books_running"));
-    else if (books.status === "NO_AI") parts.push(aot(language, "books_no_ai"));
-    else if (books.status === "FAILED")
-      parts.push(aot(language, "books_failed"));
-    else if (books.fix + books.check > 0)
-      parts.push(aot(language, "books_found", books.fix, books.check));
-    else parts.push(aot(language, "books_ok"));
-  }
-  return parts.length === 0 ? aot(language, "st_nothing") : parts.join(" · ");
-}
-
-function name(language: Language, en: string | null, km: string | null) {
-  return (language === "km" ? km : en) ?? en ?? km ?? "";
-}
-
-/** "07:42", or "28/11/2026 07:42" when it happened on another day than the page's. */
-function whenOn(day: string, on: string | null, time: string | null): string {
-  if (time === null) return "";
-  return on === null || on === day ? time : `${dayText(on)} ${time}`;
-}
-
-function RecordLinks({
-  language,
-  unit,
-  unitId,
-  report,
-  reportId,
-}: {
-  language: Language;
-  unit: string | null;
-  unitId: string | null;
-  report: string | null;
-  reportId: string | null;
-}) {
-  if (unitId === null && reportId === null) return null;
-  return (
-    <span className="ui-sub2 ao-links">
-      {reportId !== null && report !== null && (
-        <a
-          className="ui-no ui-num"
-          href={hashForPage("problems", `pr:${reportId}`)}
-        >
-          {report}
-        </a>
-      )}
-      {unitId !== null && unit !== null && (
-        <a className="ui-no ui-num" href={hashForPage("units", unitId)}>
-          {aot(language, "ln_unit", unit)}
-        </a>
-      )}
-    </span>
-  );
-}
-
-function StaffCards({
-  language,
-  staff,
-}: {
-  language: Language;
-  staff: readonly AiStaffCard[];
-}) {
-  return (
-    <div className="ui-kpis ao-staff-row">
-      {staff.map((card) => {
-        const label = aot(language, `st_${card.staff}`);
-        const percent = Math.min(100, card.month_used_percent ?? 0);
-        return (
-          <article
-            aria-label={label}
-            className="ui-card ao-staff"
-            data-staff={card.staff}
-            key={card.staff}
-          >
-            <h3>
-              <span>
-                <AiFace staff={card.staff} /> {label}
-              </span>
-              <AiStatus
-                code={aiStatus(card.enabled, card.month_used_percent)}
-                language={language}
-              />
-            </h3>
-            <p className="ao-work">{staffWork(language, card)}</p>
-            {card.month_cost !== null && card.monthly_limit !== null && (
-              <>
-                <div
-                  aria-label={aot(
-                    language,
-                    "st_used",
-                    card.month_used_percent ?? 0,
-                  )}
-                  aria-valuemax={100}
-                  aria-valuemin={0}
-                  aria-valuenow={percent}
-                  className={`ui-progress${percent >= NEAR_LIMIT_PERCENT ? " ao-high" : ""}`}
-                  role="progressbar"
-                >
-                  <span style={{ width: `${String(percent)}%` }} />
-                </div>
-                <p className="ui-small ui-muted ui-num">
-                  {aot(
-                    language,
-                    "st_cost",
-                    card.month_cost,
-                    card.monthly_limit,
-                  )}
-                </p>
-              </>
-            )}
-            {card.history && (
-              <a
-                className="ui-no ui-small"
-                href={hashForPage(HISTORY_PAGE[card.staff])}
-              >
-                {aot(language, "st_history")}
-              </a>
-            )}
-          </article>
-        );
-      })}
-    </div>
-  );
 }
 
 /** Give task with another employee or due day (Change in the bot): who, then when. */
@@ -521,6 +361,19 @@ export function AiOfficePage({
     }
   }
 
+  /** Shows a list of the day under the AI team rows (a Needs you or Today button). */
+  function openList(next: View) {
+    setView(next);
+    window.requestAnimationFrame(() => {
+      const target = document
+        .getElementById(LIST_HEADING[next])
+        ?.closest<HTMLElement>("section");
+      // jsdom has no scrollIntoView.
+      if (target && typeof target.scrollIntoView === "function")
+        target.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+  }
+
   const head = <PageHead active={active} sub={aot(language, "ao_sub")} />;
   if (state === "forbidden") {
     return (
@@ -633,26 +486,75 @@ export function AiOfficePage({
         </div>
       )}
 
-      <StaffCards language={language} staff={data.staff} />
+      <NeedsYou
+        actions={{
+          canGive,
+          canFaq: data.can_faq && isToday,
+          busy: acting,
+          onGive: (number) =>
+            void act(
+              () => api.decide(propertyId, number, { decision: "GIVE" }),
+              {
+                GIVEN: "sg_done_given",
+              },
+            ),
+          onNotNow: (number) =>
+            void act(
+              () => api.decide(propertyId, number, { decision: "NOT_NOW" }),
+              { NOT_NOW: "sg_done_not_now" },
+            ),
+          onFaq: (number, decision) =>
+            void act(() => api.faqDecide(propertyId, number, decision), {
+              ADDED: "fq_done_added",
+              NO: "fq_done_no",
+            }),
+          onOpen: openList,
+        }}
+        data={data}
+        key={data.day}
+        language={language}
+      />
 
-      {/* One list at a time (the app's rule: no two tables stacked on one screen). */}
-      <div
-        aria-label={aot(language, "ao_lists")}
-        className="ui-seg"
-        role="group"
-      >
-        {lists.map(([id, key, count]) => (
-          <button
-            aria-pressed={shown === id}
-            key={id}
-            onClick={() => {
-              setView(id);
-            }}
-            type="button"
-          >
-            {aot(language, key)} <span className="ui-count">{count}</span>
-          </button>
-        ))}
+      <TeamCards data={data} language={language} />
+
+      <div className="ait-split">
+        <TodayFeed data={data} language={language} onOpen={openList} />
+        {/* One list at a time (the app's rule: no two tables stacked on one screen); the
+            list shows under this row. */}
+        <nav aria-labelledby="ait-all" className="ui-card ait-all">
+          <h2 id="ait-all">
+            {aot(language, isToday ? "aw_title" : "aw_title_day")}
+          </h2>
+          <div aria-label={aot(language, "ao_lists")} role="group">
+            {lists.map(([id, key, count]) => (
+              <button
+                aria-pressed={shown === id}
+                className="ait-list"
+                key={id}
+                onClick={() => {
+                  setView(id);
+                }}
+                type="button"
+              >
+                {aot(language, key)} <span className="ui-count">{count}</span>
+              </button>
+            ))}
+          </div>
+          {canGive && !newTask && (
+            <button
+              className="ui-btn"
+              onClick={() => {
+                setNotice(null);
+                setView("tasks");
+                setNewTask(true);
+              }}
+              type="button"
+            >
+              <Icon name="plus" />
+              {aot(language, "tk_new")}
+            </button>
+          )}
+        </nav>
       </div>
 
       {shown === "suggestions" && (
@@ -808,19 +710,6 @@ export function AiOfficePage({
         <section aria-labelledby="ao-tk" className="ui-card pad0">
           <div className="ui-chead pad">
             <h2 id="ao-tk">{aot(language, "tk_title")}</h2>
-            {canGive && !newTask && (
-              <button
-                className="ui-btn primary"
-                onClick={() => {
-                  setNotice(null);
-                  setNewTask(true);
-                }}
-                type="button"
-              >
-                <Icon name="plus" />
-                {aot(language, "tk_new")}
-              </button>
-            )}
           </div>
           {canGive && newTask && (
             <NewTaskForm

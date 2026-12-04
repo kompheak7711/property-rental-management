@@ -338,8 +338,8 @@ const TEXT = {
     "{0} មិនត្រូវបានភ្ជាប់ទៀតទេ ចាប់ពី {1}។",
   ],
   rg_broken_after: [
-    "Reports go to your private chats again. No report is lost: all are in the Reports list on the AI office page.",
-    "របាយការណ៍ទៅជជែកឯកជនរបស់អ្នកវិញ។ គ្មានរបាយការណ៍បាត់ទេ៖ ទាំងអស់មាននៅក្នុងបញ្ជីរបាយការណ៍ លើទំព័រការិយាល័យ AI។",
+    "Reports go to your private chats again. No report is lost: all are in the Reports list on the AI team page.",
+    "របាយការណ៍ទៅជជែកឯកជនរបស់អ្នកវិញ។ គ្មានរបាយការណ៍បាត់ទេ៖ ទាំងអស់មាននៅក្នុងបញ្ជីរបាយការណ៍ លើទំព័រក្រុម AI។",
   ],
   rg_relink: [
     'To link again: add the CHETANA Manager bot back as an admin with "Manage topics", keep Topics on, then send /link in the group.',
