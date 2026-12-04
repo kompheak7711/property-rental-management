@@ -33,6 +33,8 @@ export type PageId =
   | "accountanthistory"
   | "settings"
   | "access"
+  // Ledger design 5 (DL-345): the Ledger Overview, the first Ledger item.
+  | "loverview"
   | "exreqs"
   | "expenses"
   | "bills"
@@ -178,6 +180,13 @@ export const MENU: readonly MenuGroup[] = [
     // The Khmer words are new and need the native check.
     label: ["Ledger", "សៀវភៅបញ្ជី"],
     items: [
+      // Ledger design 5 (DL-345, mock-up of 04/12/2026): the Overview opens the Ledger, as in
+      // Xero, QuickBooks and Zoho Books: where the money is and what needs you today.
+      {
+        page: "loverview",
+        icon: "meter",
+        label: ["Overview", "ទិដ្ឋភាពទូទៅ"],
+      },
       {
         page: "exreqs",
         icon: "invoice",
@@ -331,6 +340,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   settings: ["Settings", "ការកំណត់"],
   // new
   access: ["Users and access", "អ្នកប្រើ និងសិទ្ធិ"],
+  // Ledger design 5 (DL-345); Khmer needs the native check.
+  loverview: ["Ledger overview", "ទិដ្ឋភាពទូទៅសៀវភៅបញ្ជី"],
   exreqs: ["Expense requests", "សំណើចំណាយ"],
   expenses: ["Expenses", "ចំណាយ"],
   bills: ["Supplier bills", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
@@ -430,6 +441,8 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   ],
   access: ["identity.manage_access"],
   // General Ledger (owner plan 03/11/2026, rights table L1): Owner and Manager read the ledger.
+  // Ledger design 5 (DL-345, owner 04/12/2026 PRD answer 4): the Owner and the Manager.
+  loverview: ["ledger.read"],
   exreqs: ["expenses.request"],
   expenses: ["ledger.read"],
   bills: ["ledger.read"],

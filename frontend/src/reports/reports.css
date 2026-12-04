@@ -462,6 +462,38 @@ table.rp-mini tfoot td {
   white-space: nowrap;
 }
 
+/* Ledger design 5 (DL-345): money in and money out side by side, each bar at most 16px wide
+   with a 2px gap between them. The axis is 40px wide (short figures such as "$25k"), so six
+   columns stay 44px wide on a phone. Each month's name has its change in cash under it. */
+.rp-vc.rp-narrow {
+  grid-template-columns: 40px minmax(0, 1fr);
+}
+
+.rp-vc-col.rp-pair {
+  gap: 2px;
+}
+
+.rp-vc-col.rp-pair .rp-vc-bar {
+  width: 40%;
+  max-width: 16px;
+}
+
+.rp-vc-x.rp-narrow {
+  margin-left: 48px;
+}
+
+.rp-vc-x.rp-narrow span {
+  display: grid;
+  gap: 2px;
+}
+
+.rp-vc-x.rp-narrow b {
+  color: var(--text);
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .rp-hc {
   display: grid;
   gap: 8px;

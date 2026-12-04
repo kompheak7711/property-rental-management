@@ -11,6 +11,8 @@ describe("Ledger tab groups (owner 16/11/2026)", () => {
     expect(section).toBeDefined();
     if (section === undefined) return;
     expect(section.items.map((item) => menuItemName(item, "en"))).toEqual([
+      // Ledger design 5 (DL-345): the Overview first; it needs ledger.read.
+      "Overview",
       "Spending",
       "Books",
       "Financial reports",
@@ -33,7 +35,7 @@ describe("Ledger tab groups (owner 16/11/2026)", () => {
       // Ledger design 3 (DL-343): the Books reconciliation moved beside Month-end close.
       "booksrec",
     ]);
-    const spending = section.items[0];
+    const spending = section.items[1];
     expect(spending).toBeDefined();
     if (spending === undefined) return;
     const subs = subItemsOf(spending, "bills", null, null, "en");
