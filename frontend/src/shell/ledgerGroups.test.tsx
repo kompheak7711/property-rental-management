@@ -7,45 +7,49 @@ import { MENU, allowedPagesOf, menuItemName, subItemsOf } from "./navigation";
 const section = MENU.find((group) => group.label?.[0] === "Ledger");
 
 describe("Ledger tab groups (owner 16/11/2026)", () => {
-  it("TEST-FE-2233 the 11 Ledger pages show as 5 tabs, the menu lists the 5, and a staff member sees only Spending", () => {
+  it("TEST-FE-2233 the 11 Ledger pages show as 5 tabs, the menu lists the 5, and a staff member sees only Money in and out", () => {
     expect(section).toBeDefined();
     if (section === undefined) return;
     expect(section.items.map((item) => menuItemName(item, "en"))).toEqual([
       // Ledger design 5 (DL-345): the Overview first; it needs ledger.read.
       "Overview",
-      "Spending",
-      "Books",
+      // Ledger design 6 (DL-346): then the jobs of the day.
+      "Money in and out",
       "Financial reports",
-      "Assets and cash",
-      "Month-end close",
+      "Month end",
+      "Accounting",
     ]);
     expect(section.items.flatMap((item) => item.tabs ?? [])).toEqual([
+      "bankcash",
       "exreqs",
       "expenses",
       "bills",
-      "journal",
-      "needscheck",
-      "chart",
       "statements",
       "budget",
-      "fassets",
-      "bankcash",
       "lclose",
+      "needscheck",
       "bookscheck",
       // Ledger design 3 (DL-343): the Books reconciliation moved beside Month-end close.
       "booksrec",
+      "journal",
+      "chart",
+      "fassets",
+      // Ledger design 6 (DL-346): Opening balances is its own tab.
+      "lopening",
     ]);
     const spending = section.items[1];
     expect(spending).toBeDefined();
     if (spending === undefined) return;
     const subs = subItemsOf(spending, "bills", null, null, "en");
     expect(subs.map((sub) => sub.label)).toEqual([
+      "Bank and cash",
       "Expense requests",
       "Expenses",
       "Supplier bills",
     ]);
     expect(subs.find((sub) => sub.current)?.href).toBe("#/bills");
-    // Without ledger.read only Expense requests is open: Spending alone, with no sub-items.
+    // Without ledger.read only Expense requests is open: Money in and out alone, with no
+    // sub-items, and its link opens Expense requests.
     const staff = new Set<string>(["expenses.request"]);
     expect(
       section.items.filter((item) => allowedPagesOf(item, staff).length > 0),

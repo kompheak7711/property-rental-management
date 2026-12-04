@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ChartPage } from "./ChartPage";
+import { ChartPage, OpeningTab } from "./ChartPage";
 import type { Chart, LedgerApi } from "./ledgerClient";
 import type { OpeningApi, OpeningLine, OpeningSheet } from "./openingClient";
 import { OpeningBalances } from "./OpeningPage";
@@ -341,35 +341,50 @@ describe("Opening balances", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("TEST-FE-1219 opens from the Chart of accounts button and its address", async () => {
+  it("TEST-FE-1219 opens on its own tab, and the Chart's old address goes there (DL-346)", async () => {
     const chart: Chart = { as_of: "2027-01-31", accounts: [] };
     const ledger = {
       accounts: vi.fn(() => Promise.resolve(chart)),
     } as unknown as LedgerApi;
-    const opening = fakeApi(DRAFT);
-    const { rerender } = render(
+    // Ledger design 6 (DL-346): the Chart has no Opening balances button any more.
+    render(
       <ChartPage
         active
         api={ledger}
         capabilities={new Set(["ledger.read"])}
         language="en"
-        openingApi={opening}
         propertyId="prop-1"
       />,
     );
-    const button = await screen.findByRole("link", {
-      name: "Opening balances",
-    });
-    expect(button).toHaveAttribute("href", "#/chart/opening");
+    expect(
+      await screen.findByRole("region", { name: "All accounts" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Opening balances" }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    // The old address "#/chart/opening" is sent on to the Opening balances tab.
     window.location.hash = "#/chart/opening";
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-    rerender(
+    render(
       <ChartPage
         active
         api={ledger}
         capabilities={new Set(["ledger.read"])}
         language="en"
-        openingApi={opening}
+        propertyId="prop-1"
+      />,
+    );
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#/lopening");
+    });
+    cleanup();
+    const opening = fakeApi(DRAFT);
+    render(
+      <OpeningTab
+        active
+        api={opening}
+        capabilities={new Set(["ledger.read"])}
+        language="en"
         propertyId="prop-1"
       />,
     );
@@ -377,7 +392,9 @@ describe("Opening balances", () => {
       expect(opening.read).toHaveBeenCalledWith("prop-1");
     });
     expect(
-      await screen.findByRole("heading", { name: "Opening balances" }),
+      await screen.findByText(
+        "What the business had and owed on the day the books start.",
+      ),
     ).toBeInTheDocument();
     // Without ledger.opening_balances the lines are shown but cannot be typed.
     expect(

@@ -1230,6 +1230,18 @@ def overview() -> dict[str, Any]:
     return ledger_overview.overview(TODAY, months, suppliers).as_json()
 
 
+# The opening balances as at 31 December 2026, in cents: (account, debit, credit, memo).
+OPENING_LINES: tuple[tuple[str, int, int, str | None], ...] = (
+    ("1010", 85_000, 0, None),
+    ("1020", 1_420_000, 0, None),
+    ("1100", 410_000, 0, "Unpaid Invoices on 31 December 2026"),
+    ("1530", 1_240_000, 0, "Office computers and printer"),
+    ("2100", 0, 1_760_000, "Security Deposits held for 21 Leases"),
+    ("3000", 0, 1_395_000, None),
+)
+assert sum(line[1] for line in OPENING_LINES) == sum(line[2] for line in OPENING_LINES)
+
+
 def opening_sheet() -> dict[str, Any]:
     """Opening balances posted on 1 January 2027: the Overview shows no Getting started."""
     return {
@@ -1246,7 +1258,18 @@ def opening_sheet() -> dict[str, Any]:
         "accounts": [],
         "typed": [],
         "worked_out": [],
-        "posted": [],
+        # Ledger design 6 (DL-346): the posted lines, for the screen check of the Opening tab.
+        "posted": [
+            {
+                "account_code": code,
+                "account_name": NAMES[code],
+                "account_name_km": KM[code],
+                "debit_cents": debit,
+                "credit_cents": credit,
+                "memo": memo,
+            }
+            for code, debit, credit, memo in OPENING_LINES
+        ],
         "needs_check": 3,
     }
 

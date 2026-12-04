@@ -63609,12 +63609,13 @@
       "test_id": "TEST-FE-1219",
       "upstream_ids": [
         "DL-117",
-        "API-GL-014"
+        "API-GL-014",
+        "DL-346"
       ],
       "test_level": "unit",
       "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
       "status": "implemented",
-      "notes": "General Ledger phase 6 step 6 (Opening balances, mock-up lopen): Opens from the Chart of accounts button and its address."
+      "notes": "General Ledger phase 6 step 6 (Opening balances, mock-up lopen): Ledger design 6 (DL-346): Opening balances opens on its own tab (#/lopening); the Chart has no Opening balances button, and the old address #/chart/opening goes on to the tab; without ledger.opening_balances the lines are shown but cannot be typed."
     },
     {
       "test_id": "test_the_opening_sheet_follows_the_books_from_start_to_posted",
@@ -71768,12 +71769,13 @@
     {
       "test_id": "TEST-FE-2233",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-346"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/shell/ledgerGroups.test.tsx",
       "status": "implemented",
-      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs. Ledger design 5 (DL-345): the Overview is the first Ledger menu item."
+      "notes": "Ledger tab groups (owner 16/11/2026, card): the 11 Ledger pages show as 5 tabs (Spending, Books, Reports, Assets and cash, Month-end close), the side menu lists the same 5, and a person who may open only Expense requests sees no group tabs. Ledger design 5 (DL-345): the Overview is the first Ledger menu item. Ledger design 6 (DL-346): the menu follows the jobs of the day (Overview, Money in and out, Financial reports, Month end, Accounting), Opening balances is its own tab under Accounting, and a person who may open only Expense requests sees Money in and out alone, opening Expense requests."
     },
     {
       "test_id": "TEST-FE-2234",

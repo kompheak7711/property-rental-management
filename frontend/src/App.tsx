@@ -181,7 +181,7 @@ import type { CashApi } from "./ledger/cashClient";
 import type { AssetsApi } from "./ledger/assetsClient";
 import type { BudgetApi } from "./ledger/budgetClient";
 import { BudgetPage } from "./ledger/BudgetPage";
-import { ChartPage } from "./ledger/ChartPage";
+import { ChartPage, OpeningTab } from "./ledger/ChartPage";
 import type { OpeningApi } from "./ledger/openingClient";
 import { FixedAssetsPage } from "./ledger/FixedAssetsPage";
 import { BooksCheckPage } from "./ledger/BooksCheckPage";
@@ -1533,7 +1533,22 @@ export function App({
             api={generalLedgerApi}
             capabilities={capabilities}
             language={language}
-            openingApi={openingApi}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        {/* Ledger design 6 (DL-346): Opening balances is its own tab under Accounting. */}
+        <div
+          className="shell-page"
+          data-page="lopening"
+          hidden={!shown("lopening")}
+        >
+          <OpeningTab
+            active={shown("lopening")}
+            api={openingApi}
+            capabilities={capabilities}
+            language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
             }

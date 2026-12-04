@@ -1,5 +1,5 @@
-// General Ledger phase 6 step 6 (mock-up lopen, app26 vOpen26): Opening balances, opened from the
-// Chart of accounts. The Owner (ledger.opening_balances) starts the books on 1 January of the first
+// General Ledger phase 6 step 6 (mock-up lopen, app26 vOpen26): Opening balances. Ledger design 6
+// (DL-346): its own tab under Accounting ("#/lopening"), with the page head of every Ledger page. The Owner (ledger.opening_balances) starts the books on 1 January of the first
 // year, types the accounts the app does not work out, and posts one balanced entry; the control
 // accounts come from the app's own lists. Once posted, the opening balances are locked. The
 // server checks every right and number again.
@@ -12,6 +12,7 @@ import { centsFromText } from "../products/productsClient";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { PageHead } from "../shell/pageHead";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
@@ -122,22 +123,10 @@ export function OpeningBalances({
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<OpeningSheet>(active, read);
   const [done, setDone] = useState<string | null>(null);
-  const crumb = (
-    <a className="ui-crumb" href={hashForPage("chart")}>
-      <Icon name="back" small />
-      {lt(language, "a_title")}
-    </a>
-  );
-  const head = (
-    <section aria-labelledby="ob-title" className="ui-card">
-      <h2 id="ob-title">{lt(language, "ob_t")}</h2>
-      <p className="ui-muted">{lt(language, "ob_sub")}</p>
-    </section>
-  );
+  const head = <PageHead sub={<p>{lt(language, "ob_sub")}</p>} />;
   if (data === null) {
     return (
       <>
-        {crumb}
         {head}
         <Waiting failed={failed} language={language} onRetry={reload} />
       </>
@@ -149,7 +138,6 @@ export function OpeningBalances({
   };
   return (
     <>
-      {crumb}
       {head}
       <Done text={done} />
       {data.opening === null ? (
@@ -711,8 +699,9 @@ function PostedCard({
             </Chip>
           )}{" "}
           {opening.entry_number !== null && (
+            // Ledger design 6 (DL-346): a link the size of a button, to press on a phone.
             <a
-              className="ui-num"
+              className="ui-btn link ui-num"
               href={hashForPage("journal", opening.entry_number)}
             >
               {lt(language, "ob_entry", opening.entry_number)}
