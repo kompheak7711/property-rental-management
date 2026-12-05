@@ -317,6 +317,19 @@ def test_attendance_entry_and_overtime() -> None:
     assert boss.post(decide, json={"decision": "APPROVED"}, headers=HEADERS).status_code == 200
 
 
+@pytest.mark.parametrize("right", ["hr.employees.read", "hr.attendance.read", "hr.salaries.read"])
+def test_the_hr_overview_opens_with_any_hr_read_right(right: str) -> None:
+    """DL-355: the database answer leaves out each card the person may not see."""
+    flow = InMemoryHr()
+    url = f"{base(flow)}/overview"
+    assert client(flow, "hr.employees.manage").get(url).status_code == 403
+    answer = client(flow, right).get(url)
+    assert answer.status_code == 200
+    assert answer.headers["Cache-Control"] == "private, no-store"
+    assert answer.json()["data"] == {"function": "hr_overview"}
+    assert flow.calls[-1][1][0] == flow.property_id
+
+
 def test_qr_codes_come_back_once_and_are_not_cached() -> None:
     flow = InMemoryHr()
     manager = client(flow, "hr.attendance.manage")

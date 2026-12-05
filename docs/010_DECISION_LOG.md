@@ -4748,6 +4748,32 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-356.
 - **Decision date:** 2026-12-04.
 
+## DL-355 — HR design, pull request 3: the HR overview, the first page of Human resources
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": Idea OK, PRD and users OK, laptop and phone pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"). The answer's shape, the counting words and the layout are Claude's under the owner's 2026-10-23 rule for non-money questions. Read only: it changes no record, money rule or right.
+- **Before.** Human resources opened on the Employees list. Waiting work (new staff from Telegram, salary loans, overtime, scans to check, the payroll steps) was spread over four pages, and nothing showed who was at work today or what was coming up.
+- **Rule.**
+  - "HR overview" is the first Human resources menu item. It opens for anyone with at least one of Employees (`hr.employees.read`), Attendance (`hr.attendance.read`) and Salaries (`hr.salaries.read`), and shows only the cards of the rights the person holds: Needs you (always), Today (Attendance), Pay (Salaries), Coming up (Employees). A card alone in its row is full width.
+  - **Needs you** lists the waiting work whose next step is this person's, each with its count, a short line and an Open button to the page that does it: new staff from Telegram (Manage employees), salary loans to approve (Approve loans) and approved loans to pay out (Prepare loans), overtime to approve (Approve overtime), scans to check and missing check-outs in the last 7 days (Manage attendance; one line), and each payroll whose next step is to send it, approve it or pay it (the right for that step; pay only while someone is not paid). With nothing waiting it says "Nothing needs you now."
+  - **Today** counts Planned to work (everyone working today who is not on leave or a day off), Checked in (on time or late), Late, Not in yet (the shift has started, no check-in), On leave and Day off, from the same day answer as the Attendance daily sheet (10 minutes' grace). It names who is not in yet, with job, shift and start time, and links to the daily sheet.
+  - **Pay** shows the next pay day (the PAY_DAY rule, day 5; a short month pays on its last day), the net pay of the month it pays, the four payroll steps (List made, Sent for approval, Approved, Paid "x of y"; the step that waits for this person says "Waits for you"), and the open salary loans with what is still owed. With no payroll for that month yet it says so.
+  - **Coming up** lists the next 30 days: start days and last days (with the job), birthdays (DL-358), work anniversaries ("1 year at CHETANA"), fixed-term contracts and probation that end, and files that expire ("Expires soon"). An ID card's end date shows only to people who may see the ID details (Salaries), as on the employee page; so the Manager sees the other files but not ID cards.
+  - "Add employee" (Manage employees) opens the same form as on Employees, then the new person's page.
+- **Built.** Migration `20271006_493`: `app.hr_overview(property, actor)` (SECURITY DEFINER, read only, refuses someone with none of the three rights), with `app.hr_overview_loans` and `app.hr_overview_coming_up`; `GET /api/v1/properties/{id}/hr/overview` (`hr_api.py`, no-store). Screens: `hr/HrOverviewPage.tsx`, `hr/hrClient.ts` (`HrOverview`), `hr/common.tsx` (the initials circle), `hr/text.ts`, `hr/hr.css`, `shell/navigation.ts` (page `hroverview`), `App.tsx`; `AddEmployeeDialog` is shared from `hr/EmployeesPage.tsx`. The screen check's made-up staff have an overview (`e2e/make_hr_fixture.ts`) and "hr-overview" passes at all 8 sizes.
+- **Tests:** TEST-FE-2652 (Needs you lines, words and links), TEST-FE-2653 (Today's six numbers and Not in yet), TEST-FE-2654 (Pay and the payroll steps), TEST-FE-2655 (Coming up), TEST-FE-2656 (only the cards in the answer), TEST-FE-2657 (Add employee then the new page), TEST-FE-2658 (Khmer), TEST-FE-2659 (first menu item, any of the three rights); TEST-FE-801 has the new menu item. Database: `test_the_migration_follows_496_and_is_forward_only`, `test_each_person_gets_only_the_cards_of_their_rights`, `test_coming_up_lists_the_next_30_days`, `test_today_shows_who_is_at_work_and_the_open_check_outs`, `test_needs_you_goes_to_whoever_takes_the_next_step`. API: `test_the_hr_overview_opens_with_any_hr_read_right`.
+- **Khmer:** about 75 new lines (the card names, the waiting-work lines, the six counts, the payroll steps and the coming-up words) and the menu name; they need the native check.
+- **Links:** DL-356 (contracts and ID end date), DL-358 (birthdays), DL-359 (pull request 1).
+- **Decision date:** 2026-12-04.
+
+## DL-358 — Birthdays on the HR overview show the day and month only
+
+- **Type:** `BUSINESS RULE` (owner, 4 Dec 2026, PRD and users answer: "Yes, Manager sees birthdays").
+- **Rule.** Coming up on the HR overview lists staff birthdays in the next 30 days to everyone who can open Employees, the Manager too. The server sends this year's date only; the year of birth, and so the age, never leaves the database for this card.
+- **Built.** `app.hr_overview_coming_up` (migration `20271006_493`).
+- **Tests:** `test_coming_up_lists_the_next_30_days` (no birth year in the answer), TEST-FE-2655.
+- **Links:** DL-355.
+- **Decision date:** 2026-12-04.
+
 ## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.

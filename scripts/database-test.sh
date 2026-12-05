@@ -405,6 +405,7 @@ database_test_suites='
   tests/test_hr_leaver_turn_off_migration.py
   tests/test_hr_office_hours_migration.py
   tests/test_hr_employee_items_migration.py
+  tests/test_hr_overview_migration.py
   tests/test_telegram_base_migration.py
   tests/test_telegram_tenant_link_migration.py
   tests/test_telegram_tenant_problem_report_migration.py

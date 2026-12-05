@@ -409,7 +409,7 @@ type AddBox =
   | ContactBox
   | ContractBox;
 
-function AddEmployeeDialog({
+export function AddEmployeeDialog({
   language,
   propertyId,
   api,

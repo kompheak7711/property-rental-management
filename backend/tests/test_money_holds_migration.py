@@ -118,7 +118,8 @@ def test_migration_496_follows_492_and_is_the_head() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271005_492"
-    assert scripts.get_heads() == [REVISION]
+    # HR design 3 (DL-355): migration 20271006_493 follows this one.
+    assert scripts.get_heads() == ["20271006_493"]
 
 
 def test_up_to_the_limit_posts_and_above_it_waits_for_the_owner(books: Books) -> None:

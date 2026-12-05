@@ -143,6 +143,41 @@
         "time": 1,
         "request": {
           "method": "GET",
+          "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/hr/overview",
+          "httpVersion": "HTTP/1.1",
+          "headers": [],
+          "queryString": [],
+          "cookies": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [],
+          "cookies": [],
+          "content": {
+            "size": -1,
+            "mimeType": "application/json",
+            "text": "{\"data\":{\"today\":\"2026-12-04\",\"can_add_employee\":true,\"needs\":[{\"kind\":\"STAFF_REQUEST\",\"count\":1,\"given_name\":\"Sreymom\",\"at\":\"2026-12-03T16:20:00+07:00\"},{\"kind\":\"LOAN_APPROVE\",\"count\":1,\"amount_usd_cents\":8000,\"people\":[{\"name_en\":\"Keo Rithy\",\"name_km\":\"កែវ រិទ្ធី\",\"amount_usd_cents\":8000}]},{\"kind\":\"LOAN_PAY_OUT\",\"count\":1,\"amount_usd_cents\":10000,\"people\":[{\"name_en\":\"Sok Vanna\",\"name_km\":\"សុខ វណ្ណា\",\"amount_usd_cents\":10000}]},{\"kind\":\"OVERTIME\",\"count\":1,\"first\":{\"name_en\":\"Sok Vanna\",\"name_km\":\"សុខ វណ្ណា\",\"work_date\":\"2026-12-05\",\"starts_at\":\"2026-12-05T15:30:00+07:00\",\"ends_at\":\"2026-12-05T18:30:00+07:00\"}},{\"kind\":\"SCAN_CHECK\",\"count\":1,\"first\":{\"name_en\":\"Lim Sreypov\",\"name_km\":\"លឹម ស្រីពៅ\",\"day\":\"2026-12-04\"}},{\"kind\":\"PAYROLL\",\"count\":1,\"step\":\"APPROVE\",\"state\":\"SENT_FOR_APPROVAL\",\"run_id\":\"00000000-0000-4000-8000-6d0000000011\",\"run_number\":\"PAY260011\",\"salary_month\":\"2026-11-01\",\"run_kind\":\"REGULAR\",\"pay_date\":\"2026-12-05\",\"last_by\":\"Nget Sreyleak\",\"last_at\":\"2026-12-02T15:20:00+07:00\",\"people\":7,\"paid\":0}],\"today_sheet\":[{\"employee_id\":\"00000000-0000-4000-8000-650000000001\",\"employee_code\":\"E-001\",\"name_en\":\"Chan Dara\",\"name_km\":\"ចាន់ ដារ៉ា\",\"job_en\":\"Manager\",\"job_km\":\"អ្នកគ្រប់គ្រង\",\"shift_code\":\"OFFICE\",\"starts_at\":\"07:00\",\"late_minutes\":5,\"state\":\"LATE\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000002\",\"employee_code\":\"E-002\",\"name_en\":\"Sok Vanna\",\"name_km\":\"សុខ វណ្ណា\",\"job_en\":\"Property Caretaker\",\"job_km\":\"អ្នកថែរក្សាអគារ\",\"shift_code\":\"MORNING\",\"starts_at\":\"06:30\",\"late_minutes\":0,\"state\":\"IN\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000003\",\"employee_code\":\"E-003\",\"name_en\":\"Keo Sophea\",\"name_km\":\"កែវ សុភា\",\"job_en\":\"Property Caretaker\",\"job_km\":\"អ្នកថែរក្សាអគារ\",\"shift_code\":\"NIGHT\",\"starts_at\":\"22:30\",\"late_minutes\":null,\"state\":\"LATER\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000004\",\"employee_code\":\"E-004\",\"name_en\":\"Lim Sreypov\",\"name_km\":\"លឹម ស្រីពៅ\",\"job_en\":\"Front desk\",\"job_km\":\"បុគ្គលិកទទួលភ្ញៀវ\",\"shift_code\":\"OFFICE\",\"starts_at\":\"07:00\",\"late_minutes\":25,\"state\":\"LATE\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000005\",\"employee_code\":\"E-005\",\"name_en\":\"Keo Rithy\",\"name_km\":\"កែវ រិទ្ធី\",\"job_en\":\"Cleaner\",\"job_km\":\"អ្នកសម្អាត\",\"shift_code\":\"OFFICE\",\"starts_at\":\"07:00\",\"late_minutes\":null,\"state\":\"NOT_IN\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000006\",\"employee_code\":\"E-006\",\"name_en\":\"Mao Sokha\",\"name_km\":\"ម៉ៅ សុខា\",\"job_en\":\"Technician\",\"job_km\":\"ជាងបច្ចេកទេស\",\"shift_code\":\"OFFICE\",\"starts_at\":\"07:00\",\"late_minutes\":null,\"state\":\"LEAVE\"},{\"employee_id\":\"00000000-0000-4000-8000-650000000007\",\"employee_code\":\"E-007\",\"name_en\":\"Nget Sreyleak\",\"name_km\":\"ង៉ែត ស្រីលក្ខណ៍\",\"job_en\":\"Accountant\",\"job_km\":\"គណនេយ្យករ\",\"shift_code\":\"OFFICE\",\"starts_at\":\"07:00\",\"late_minutes\":0,\"state\":\"IN\"}],\"pay\":{\"pay_day\":\"2026-12-05\",\"salary_month\":\"2026-11-01\",\"payroll\":{\"run_id\":\"00000000-0000-4000-8000-6d0000000011\",\"run_number\":\"PAY260011\",\"salary_month\":\"2026-11-01\",\"run_kind\":\"REGULAR\",\"corrects_run_id\":null,\"pay_date\":\"2026-12-05\",\"state\":\"SENT_FOR_APPROVAL\",\"events\":[{\"event_type\":\"LIST_MADE\",\"reason\":null,\"own_request_note\":null,\"at\":\"2026-12-01T08:00:00+07:00\",\"by\":\"Nget Sreyleak\"},{\"event_type\":\"SENT_FOR_APPROVAL\",\"reason\":null,\"own_request_note\":null,\"at\":\"2026-12-02T15:20:00+07:00\",\"by\":\"Nget Sreyleak\"}],\"earnings_usd_cents\":281400,\"deductions_usd_cents\":5833,\"net_pay_usd_cents\":275567,\"people\":7,\"paid\":0},\"open_loans\":1,\"owed_usd_cents\":10000},\"coming_up\":[{\"day\":\"2026-12-11\",\"kind\":\"BIRTHDAY\",\"employee_id\":\"00000000-0000-4000-8000-650000000007\",\"employee_code\":\"E-007\",\"name_en\":\"Nget Sreyleak\",\"name_km\":\"ង៉ែត ស្រីលក្ខណ៍\"},{\"day\":\"2026-12-20\",\"kind\":\"FILE_EXPIRES\",\"employee_id\":\"00000000-0000-4000-8000-650000000002\",\"employee_code\":\"E-002\",\"name_en\":\"Sok Vanna\",\"name_km\":\"សុខ វណ្ណា\",\"title\":\"National ID card\",\"document_kind\":\"ID_CARD\"},{\"day\":\"2026-12-27\",\"kind\":\"BIRTHDAY\",\"employee_id\":\"00000000-0000-4000-8000-650000000005\",\"employee_code\":\"E-005\",\"name_en\":\"Keo Rithy\",\"name_km\":\"កែវ រិទ្ធី\"}]},\"meta\":{\"request_id\":\"00000000-0000-4000-8000-720000000001\"}}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": {
+          "send": 0,
+          "wait": 1,
+          "receive": 0
+        }
+      },
+      {
+        "startedDateTime": "2026-12-04T02:10:00.000Z",
+        "time": 1,
+        "request": {
+          "method": "GET",
           "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/hr/employees",
           "httpVersion": "HTTP/1.1",
           "headers": [],
