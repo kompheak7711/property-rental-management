@@ -125,6 +125,11 @@ def register_matches_1590(books: Books) -> None:
     assert total == -books.balance("1590")
 
 
+def depreciate(books: Books, period_id: UUID) -> None:
+    """Post one month's depreciation (this function takes no correlation id)."""
+    books.connection.execute("SELECT app.gl_post_depreciation(%s, %s)", (period_id, books.owner))
+
+
 def test_the_assets_list_puts_each_old_item_in_the_register(fresh: Books) -> None:
     year = fresh.today.year - 1
     one = Jsonb([BUILDING])
@@ -239,7 +244,7 @@ def test_an_item_sold_or_thrown_away_leaves_the_books(fresh: Books) -> None:
     fresh.call("gl_post_opening_balances", fresh.property_id, fresh.owner)
     items = assets(fresh)
     building, laptop = items["Main building"]["id"], items["Office laptop"]["id"]
-    fresh.call("gl_post_depreciation", period(fresh, year, 1), fresh.owner)
+    depreciate(fresh, period(fresh, year, 1))
 
     sale = date(year, 3, 15)
     fresh.refused("42501", "gl_dispose_asset", building, fresh.manager, sale, 1, "1010", "Sold")
@@ -309,7 +314,7 @@ def test_an_item_sold_or_thrown_away_leaves_the_books(fresh: Books) -> None:
 
     # The sold item takes no more depreciation; March is posted for the laptop.
     for month in (2, 3):
-        fresh.call("gl_post_depreciation", period(fresh, year, month), fresh.owner)
+        depreciate(fresh, period(fresh, year, month))
     assert (
         fresh.scalar(
             "SELECT count(*) FROM app.gl_journal_lines AS line "
