@@ -163,6 +163,8 @@ def test_petty_cash_and_riel_cash_show_what_they_hold(ledger: Books) -> None:
     assert isinstance(petty["float_cents"], int) and petty["float_cents"] > 0
     assert [row["amount_cents"] for row in petty["waiting"]] == [1_500]
     assert answer["rate"]["id"] == str(rate) and answer["rate"]["khr_per_usd"] == 4_083
+    # DL-374: the page knows the Cash count limit, so it can say a count will wait.
+    assert isinstance(answer["cash_count_limit_cents"], int)
     riel = answer["riel"]
     assert riel["code"] == "1011" and riel["held_riel"] == 40_830
     assert riel["book_cents"] == 1_000

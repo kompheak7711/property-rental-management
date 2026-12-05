@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BankCashPage } from "./BankCashPage";
-import type { BankCash, CashApi } from "./cashClient";
+import type { BankCash, CashApi, CountHold } from "./cashClient";
 
 afterEach(() => {
   cleanup();
@@ -67,6 +67,7 @@ const BANK: BankCash["banks"][number] = {
 
 const DATA: BankCash = {
   today: "2026-11-03",
+  cash_count_limit_cents: 500,
   months: [OCTOBER, SEPTEMBER],
   month: OCTOBER,
   rate: { id: "rate-1", khr_per_usd: 4_100 },
@@ -142,7 +143,9 @@ function fakeApi(extra: Partial<CashApi> = {}): CashApi {
     moveMoney: vi.fn(() => Promise.resolve("move-1")),
     ownerMoney: vi.fn(() => Promise.resolve("owner-1")),
     topUp: vi.fn(() => Promise.resolve("top-1")),
-    countCash: vi.fn(() => Promise.resolve("count-1")),
+    countCash: vi.fn(() => Promise.resolve({ id: "count-1", waiting: false })),
+    countHolds: vi.fn(() => Promise.resolve([])),
+    decideCountHold: vi.fn(() => Promise.resolve("count-1")),
     matchBank: vi.fn(() => Promise.resolve("match-1")),
     ...extra,
   };
@@ -597,5 +600,179 @@ describe("Ledger design 2 (DL-342)", () => {
     expect(screen.getByRole("link", { name: "Open Expenses" })).toHaveClass(
       "ui-btn",
     );
+  });
+});
+
+/* ---------- DL-374: a big cash count difference waits for the Owner ---------- */
+
+function countHold(extra: Partial<CountHold>): CountHold {
+  return {
+    id: "ch-1",
+    counted_on: "2026-10-31",
+    account_code: "1010",
+    account_name: "Cash on hand (USD)",
+    account_name_km: null,
+    counted_cents: 48_600,
+    book_cents: 50_000,
+    difference_cents: -1_400,
+    counted_riel: null,
+    reason: "Change given to a guest, receipt lost",
+    limit_cents: 500,
+    created_at: "2026-11-01T09:00:00+07:00",
+    created_by_name: "Chan Sophea",
+    status: "WAITING",
+    decision_note: null,
+    decided_at: null,
+    decided_by_name: null,
+    ...extra,
+  };
+}
+
+const MANAGER = new Set([
+  "ledger.read",
+  "ledger.cash_count",
+  "ledger.reconcile",
+]);
+
+describe("Big cash count differences wait for the Owner (DL-374)", () => {
+  it("TEST-FE-2698 above the $5.00 limit the Manager's count says the difference waits, and the save says which account waits", async () => {
+    const countCash = vi
+      .fn<CashApi["countCash"]>()
+      .mockResolvedValueOnce({ id: "ch-9", waiting: true })
+      .mockResolvedValueOnce({ id: "count-2", waiting: false });
+    const api = fakeApi({ countCash });
+    show(api, MANAGER);
+    await press("Cash count");
+    fireEvent.change(screen.getByLabelText("Counted 1011"), {
+      target: { value: "410,000" },
+    });
+    fireEvent.change(screen.getByLabelText("Counted 1010"), {
+      target: { value: "495.00" },
+    });
+    expect(screen.queryByText(/waits for the Owner/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Counted 1010"), {
+      target: { value: "486.00" },
+    });
+    expect(
+      screen.getByText(
+        "The difference waits for the Owner. Month-end close waits too.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Above the $5.00 limit.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Reason for any difference"), {
+      target: { value: "$14 short" },
+    });
+    await press("Save count");
+    expect(
+      await screen.findByText(
+        "Cash count for October 2026 saved. The difference of 1010 waits for the Owner.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2699 the Owner's own count above the limit shows no waiting note", async () => {
+    show(fakeApi());
+    await press("Cash count");
+    fireEvent.change(screen.getByLabelText("Counted 1010"), {
+      target: { value: "300.00" },
+    });
+    expect(screen.queryByText(/waits for the Owner/)).toBeNull();
+  });
+
+  it("TEST-FE-2700 a waiting count shows on the page and in the count; the Manager cannot decide it", async () => {
+    show(
+      fakeApi({ countHolds: vi.fn(() => Promise.resolve([countHold({})])) }),
+      MANAGER,
+    );
+    const card = await screen.findByRole("region", {
+      name: "Cash counts waiting for the Owner",
+    });
+    expect(card).toHaveTextContent(
+      "31/10/2026 · books $500.00 · counted $486.00 · difference -$14.00",
+    );
+    expect(card).toHaveTextContent(
+      "Reason: Change given to a guest, receipt lost. Counted by Chan Sophea.",
+    );
+    expect(card).toHaveTextContent("Only the Owner approves or refuses.");
+    expect(
+      screen.queryByRole("button", { name: "Approve: post to 6180" }),
+    ).toBeNull();
+    await press("Cash count");
+    // 1010 waits, so only 1011 can be counted now.
+    expect(screen.queryByLabelText("Counted 1010")).toBeNull();
+    expect(screen.getByLabelText("Counted 1011")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for the Owner").length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("TEST-FE-2701 the Owner approves a waiting count, or refuses it only with a reason so it is counted again", async () => {
+    const decideCountHold = vi.fn(() => Promise.resolve("count-3"));
+    const api = fakeApi({
+      countHolds: vi.fn(() => Promise.resolve([countHold({})])),
+      decideCountHold,
+    });
+    show(api);
+    await press("Refuse: count again");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Refuse the count of 1010",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Refuse: count again" }),
+    );
+    expect(within(dialog).getByText("Enter a reason.")).toBeInTheDocument();
+    expect(decideCountHold).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+      target: { value: "Count again with me" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Refuse: count again" }),
+    );
+    expect(
+      await screen.findByText("Refused. Count 1010 again."),
+    ).toBeInTheDocument();
+    expect(decideCountHold).toHaveBeenCalledWith(
+      "prop-1",
+      "ch-1",
+      false,
+      "Count again with me",
+    );
+    await press("Approve: post to 6180");
+    expect(
+      await screen.findByText(
+        "Approved. The difference is posted to 6180 Cash short or over.",
+      ),
+    ).toBeInTheDocument();
+    expect(decideCountHold).toHaveBeenLastCalledWith(
+      "prop-1",
+      "ch-1",
+      true,
+      null,
+    );
+  });
+
+  it("TEST-FE-2702 after a refusal the count form says who refused and why", async () => {
+    show(
+      fakeApi({
+        countHolds: vi.fn(() =>
+          Promise.resolve([
+            countHold({
+              status: "REFUSED",
+              decision_note: "Count again with me",
+              decided_by_name: "Sok Chenda",
+              decided_at: "2026-11-01T10:00:00+07:00",
+            }),
+          ]),
+        ),
+      }),
+      MANAGER,
+    );
+    await press("Cash count");
+    expect(
+      await screen.findByText(
+        "The last count was refused by Sok Chenda: Count again with me. Count again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Counted 1010")).toBeInTheDocument();
   });
 });

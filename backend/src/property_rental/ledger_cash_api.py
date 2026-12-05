@@ -10,7 +10,8 @@ petty cash) and G7 (riel valued at the month-end rate).
   value in the books and the last month-end valuation, and for one month (`month`, any day of
   it; default the earliest ended month not yet matched and counted): each bank account's book
   balance, its lines not yet matched and the match already made, and each cash account's book
-  balance and the count already made. It also answers today's riel rate record.
+  balance and the count already made. It also answers today's riel rate record and the Cash
+  count limit (a bigger difference waits for the Owner, DL-374).
 - `GET /api/v1/properties/{property_id}/ledger/money-entries/{kind}/{record_id}` (`ledger.read`)
   answers the journal entry number of one Move money, Owner money or Top up petty cash record, so
   the screen can say which entry the save made.
@@ -268,6 +269,10 @@ class PostgresLedgerCash:
                 "last_entry_number": None if last is None else last[1],
             }
         rate = connection.execute(RATE, key).fetchone()
+        # DL-374: a cash count difference above this waits for the Owner (null before the rule).
+        count_limit = connection.execute(
+            "SELECT app.business_rule_value('CASH_COUNT_LIMIT', %(today)s)", key
+        ).fetchone()
         answer: dict[str, Any] = {
             "today": today.isoformat(),
             "months": months,
@@ -284,6 +289,7 @@ class PostgresLedgerCash:
             "riel": riel_part,
             # The riel bank account holds riel on its lines (owner 04/11/2026).
             "riel_bank": bank_part,
+            "cash_count_limit_cents": None if count_limit is None else count_limit[0],
             "money_accounts": [
                 {
                     "code": r[1],

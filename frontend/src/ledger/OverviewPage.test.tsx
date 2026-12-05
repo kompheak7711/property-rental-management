@@ -115,6 +115,7 @@ function month(starts: string, matched: boolean): BankCash["months"][number] {
 
 const CASH: BankCash = {
   today: "2027-09-24",
+  cash_count_limit_cents: 500,
   months: [month("2027-08-01", true), month("2027-09-01", false)],
   month: null,
   rate: { id: "r-1", khr_per_usd: 4050 },
