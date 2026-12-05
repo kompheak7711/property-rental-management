@@ -4,6 +4,10 @@
 // with the Tenant helper, and the photos of each Unit type. Only the Owner
 // (front_desk_ai.manage) sees the tab; the server checks it again. Each change needs a reason;
 // the settings and the office days are saved with the version read (412 if someone saved first).
+// AI staff design PR 6 (DL-370): the settings are three short sections (Answers, Memory and
+// keeping, Money limit) and the office days a fourth, each with its own Save bar; the reason box
+// shows after a change, and saving one section sends the other values as read. On and off is the
+// switch at the top of the page (DL-367).
 
 import {
   type FormEvent,
@@ -14,6 +18,13 @@ import {
 } from "react";
 
 import { centsFromText, usdText } from "../aimanager/aiManagerClient";
+import {
+  SettingsSection,
+  UnitField,
+  UsedBar,
+  useSections,
+} from "../aistaff/SettingsParts";
+import { ast } from "../aistaff/text";
 import { FieldError } from "../settings/BusinessTab";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
@@ -117,50 +128,23 @@ function ReasonField({
 
 // ---------------------------------------------------------------- settings
 
-interface Draft {
-  enabled: boolean;
-  limit: string;
-  perDay: string;
-  memory: string;
-  keep: string;
-  reason: string;
-}
+type Field = "limit" | "perDay" | "memory" | "keep";
+type Section = "answers" | "memory" | "limit";
 
-function draftOf(card: Card): Draft {
+function fieldsOf(card: Card): Record<Field, string> {
   return {
-    enabled: card.enabled,
     limit: usdText(card.monthly_limit_usd_cents).slice(1).replace(/,/g, ""),
     perDay: String(card.daily_answers_per_person),
     memory: String(card.memory_days),
     keep: String(card.keep_months),
-    reason: "",
   };
 }
 
-type FieldErrors = Partial<
-  Record<"limit" | "perDay" | "memory" | "keep" | "reason", string>
->;
-
-const NUMBER_FIELDS: readonly {
-  key: "perDay" | "memory" | "keep";
-  id: string;
-  label: DeskTextKey;
-  help: DeskTextKey;
-}[] = [
-  {
-    key: "perDay",
-    id: "fd-per-day",
-    label: "fd_per_day",
-    help: "fd_per_day_help",
-  },
-  {
-    key: "memory",
-    id: "fd-memory",
-    label: "fd_memory",
-    help: "fd_memory_help",
-  },
-  { key: "keep", id: "fd-keep", label: "fd_keep", help: "fd_keep_help" },
-];
+const SECTIONS: Record<Section, readonly Field[]> = {
+  answers: ["perDay"],
+  memory: ["memory", "keep"],
+  limit: ["limit"],
+};
 
 export function FrontDeskAiSettingsCard({
   api,
@@ -174,19 +158,12 @@ export function FrontDeskAiSettingsCard({
   active: boolean;
 }) {
   const [card, setCard] = useState<Card | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
   const [state, setState] = useState<LoadState>("loading");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const found = await api.read(propertyId);
-      setCard(found);
-      setDraft(draftOf(found));
+      setCard(await api.read(propertyId));
       setState("ready");
     } catch (error) {
       setState(
@@ -199,191 +176,171 @@ export function FrontDeskAiSettingsCard({
     if (active && propertyId !== "") void load();
   }, [active, propertyId, load]);
 
-  function change(patch: Partial<Draft>) {
-    setDraft((current) =>
-      current === null ? current : { ...current, ...patch },
-    );
-    setSaved(false);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (card === null || draft === null) return;
-    const limit = centsFromText(draft.limit);
-    const perDay = wholeFromText(draft.perDay, 1, 200);
-    const memory = wholeFromText(draft.memory, 1, 30);
-    const keep = wholeFromText(draft.keep, 1, 60);
-    // Every wrong field is marked at once, next to the field (screen checklist rule 13i).
-    const found: FieldErrors = {};
-    if (limit === null || limit > 100_000) {
-      found.limit = fdt(language, "fd_bad_money");
-    }
-    if (perDay === null) found.perDay = fdt(language, "fd_bad_count");
-    if (memory === null) found.memory = fdt(language, "fd_bad_days");
-    if (keep === null) found.keep = fdt(language, "fd_bad_months");
-    if (draft.reason.trim() === "") {
-      found.reason = fdt(language, "fd_need_reason");
-    }
-    setErrors(found);
-    setProblem(null);
-    if (
-      Object.keys(found).length > 0 ||
-      limit === null ||
-      perDay === null ||
-      memory === null ||
-      keep === null
-    ) {
-      return;
-    }
-    setBusy(true);
-    try {
-      const next = await api.save(propertyId, card.version, {
-        enabled: draft.enabled,
-        monthly_limit_usd_cents: limit,
-        daily_answers_per_person: perDay,
-        memory_days: memory,
-        keep_months: keep,
-        reason: draft.reason.trim(),
-      });
-      setCard(next);
-      setDraft(draftOf(next));
-      setSaved(true);
-    } catch (error) {
-      if (error instanceof FrontDeskChangedError) {
-        setProblem(fdt(language, "fd_changed"));
-        try {
-          const latest = await api.read(propertyId);
-          setCard(latest);
-          setDraft({ ...draftOf(latest), reason: draft.reason });
-        } catch {
-          setState("failed");
-        }
-      } else if (error instanceof FrontDeskInvalidError) {
-        setProblem(fdt(language, "fd_invalid"));
-      } else {
-        setProblem(fdt(language, "fd_failed"));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (state !== "ready" || card === null || draft === null) {
+  if (state !== "ready" || card === null) {
     return (
       <Status language={language} onRetry={() => void load()} state={state} />
     );
   }
   return (
-    <section aria-labelledby="fd-card-title" className="ui-card">
-      <header className="ui-chead">
-        <h2 id="fd-card-title">{fdt(language, "fd_tab")}</h2>
-        <p className="ui-small ui-muted">{fdt(language, "fd_card_sub")}</p>
-      </header>
-      <form
-        className="ui-formpage ui-form"
-        noValidate
-        onSubmit={(event) => void submit(event)}
+    <DeskSections
+      api={api}
+      card={card}
+      language={language}
+      onCard={setCard}
+      onLost={() => {
+        setState("failed");
+      }}
+      propertyId={propertyId}
+    />
+  );
+}
+
+/** The line of a failed save of the settings or the office days. */
+function deskFailure(
+  language: Language,
+  error: unknown,
+): { text: string; changed: boolean } {
+  if (error instanceof FrontDeskChangedError) {
+    return { text: fdt(language, "fd_changed"), changed: true };
+  }
+  return {
+    text: fdt(
+      language,
+      error instanceof FrontDeskInvalidError ? "fd_invalid" : "fd_failed",
+    ),
+    changed: false,
+  };
+}
+
+function DeskSections({
+  api,
+  language,
+  propertyId,
+  card,
+  onCard,
+  onLost,
+}: {
+  api: FrontDeskAiApi;
+  language: Language;
+  propertyId: string;
+  card: Card;
+  onCard: (card: Card) => void;
+  onLost: () => void;
+}) {
+  const form = useSections(card, onCard, {
+    fieldsOf,
+    sections: SECTIONS,
+    check: (section, fields) => {
+      const found: Partial<Record<Field, string>> = {};
+      if (section === "answers") {
+        if (wholeFromText(fields.perDay, 1, 200) === null) {
+          found.perDay = fdt(language, "fd_bad_count");
+        }
+      } else if (section === "memory") {
+        if (wholeFromText(fields.memory, 1, 30) === null) {
+          found.memory = fdt(language, "fd_bad_days");
+        }
+        if (wholeFromText(fields.keep, 1, 60) === null) {
+          found.keep = fdt(language, "fd_bad_months");
+        }
+      } else {
+        const limit = centsFromText(fields.limit);
+        if (limit === null || limit > 100_000) {
+          found.limit = fdt(language, "fd_bad_money");
+        }
+      }
+      return found;
+    },
+    // Checked above: the section's values are right, the others are as read.
+    save: (fields, reason) =>
+      api.save(propertyId, card.version, {
+        enabled: card.enabled,
+        monthly_limit_usd_cents: centsFromText(fields.limit) ?? 0,
+        daily_answers_per_person: wholeFromText(fields.perDay, 1, 200) ?? 0,
+        memory_days: wholeFromText(fields.memory, 1, 30) ?? 0,
+        keep_months: wholeFromText(fields.keep, 1, 60) ?? 0,
+        reason,
+      }),
+    reread: () => api.read(propertyId),
+    failure: (error) => deskFailure(language, error),
+    lost: onLost,
+  });
+  return (
+    <>
+      <SettingsSection
+        form={form}
+        id="fd-answers"
+        language={language}
+        section="answers"
+        title={ast(language, "sec_answers")}
       >
-        <div className="ui-field">
-          <label className="ui-chk">
-            <input
-              aria-describedby="fd-on-help"
-              checked={draft.enabled}
-              onChange={(event) => {
-                change({ enabled: event.target.checked });
-              }}
-              type="checkbox"
-            />
-            {fdt(language, "fd_on")}
-          </label>
-          <p className="help" id="fd-on-help">
-            {fdt(language, draft.enabled ? "fd_on_help" : "fd_off_help")}
-          </p>
-        </div>
-        <div className="ui-row2">
-          <div className="ui-field">
-            <label htmlFor="fd-limit">{fdt(language, "fd_limit")}</label>
-            <div className="ui-money">
-              <span aria-hidden="true">$</span>
-              <input
-                aria-describedby={
-                  errors.limit === undefined ? "fd-used" : "fd-used fd-limit-e"
-                }
-                aria-invalid={errors.limit !== undefined}
-                id="fd-limit"
-                inputMode="decimal"
-                onChange={(event) => {
-                  change({ limit: event.target.value });
-                }}
-                value={draft.limit}
-              />
-            </div>
-            <p className="help" id="fd-used">
-              {fdt(
-                language,
-                "fd_used",
-                card.month_cost,
-                card.month_used_percent,
-              )}
-            </p>
-            <FieldError id="fd-limit-e" text={errors.limit ?? null} />
-          </div>
-          {NUMBER_FIELDS.map((field) => (
-            <div className="ui-field" key={field.key}>
-              <label htmlFor={field.id}>{fdt(language, field.label)}</label>
-              <input
-                aria-describedby={
-                  errors[field.key] === undefined
-                    ? `${field.id}-help`
-                    : `${field.id}-help ${field.id}-e`
-                }
-                aria-invalid={errors[field.key] !== undefined}
-                id={field.id}
-                inputMode="numeric"
-                onChange={(event) => {
-                  change({ [field.key]: event.target.value });
-                }}
-                value={draft[field.key]}
-              />
-              <p className="help" id={`${field.id}-help`}>
-                {fdt(language, field.help)}
-              </p>
-              <FieldError
-                id={`${field.id}-e`}
-                text={errors[field.key] ?? null}
-              />
-            </div>
-          ))}
-        </div>
-        <ReasonField
-          error={errors.reason}
-          id="fd-reason"
+        <UnitField
+          form={form}
+          help={fdt(language, "fd_per_day_help")}
+          id="fd-per-day"
+          label={fdt(language, "fd_per_day")}
           language={language}
-          onChange={(reason) => {
-            change({ reason });
-          }}
-          value={draft.reason}
+          name="perDay"
+          section="answers"
+          unit={ast(language, "u_per_person")}
         />
-        {problem !== null && (
-          <p className="ui-error" role="alert">
-            {problem}
-          </p>
-        )}
-        {saved && (
-          <div className="ui-notice info" role="status">
-            <Icon name="check" />
-            <p>
-              {fdt(language, card.enabled ? "fd_saved_on" : "fd_saved_off")}
-            </p>
-          </div>
-        )}
-        <div className="ui-actions">
-          <button className="ui-btn primary" disabled={busy} type="submit">
-            {fdt(language, busy ? "fd_saving" : "fd_save")}
-          </button>
-        </div>
-      </form>
-    </section>
+      </SettingsSection>
+      <SettingsSection
+        form={form}
+        id="fd-mem"
+        language={language}
+        section="memory"
+        title={ast(language, "sec_memory")}
+      >
+        <UnitField
+          form={form}
+          help={fdt(language, "fd_memory_help")}
+          id="fd-memory"
+          label={fdt(language, "fd_memory")}
+          language={language}
+          name="memory"
+          section="memory"
+          unit={ast(language, "u_days")}
+        />
+        <UnitField
+          form={form}
+          help={fdt(language, "fd_keep_help")}
+          id="fd-keep"
+          label={fdt(language, "fd_keep")}
+          language={language}
+          name="keep"
+          section="memory"
+          unit={ast(language, "u_months")}
+        />
+      </SettingsSection>
+      <SettingsSection
+        form={form}
+        id="fd-money"
+        language={language}
+        section="limit"
+        title={ast(language, "sec_limit")}
+      >
+        <UnitField
+          form={form}
+          id="fd-limit"
+          label={fdt(language, "fd_limit")}
+          language={language}
+          money
+          name="limit"
+          section="limit"
+          unit={ast(language, "u_month")}
+        />
+        <UsedBar
+          percent={card.month_used_percent}
+          text={fdt(
+            language,
+            "fd_used",
+            card.month_cost,
+            card.month_used_percent,
+          )}
+        />
+      </SettingsSection>
+    </>
   );
 }
 
@@ -404,6 +361,50 @@ export function officeTimesInOrder(days: OfficeDays): boolean {
   );
 }
 
+type DayField =
+  | "days"
+  | "morning_opens"
+  | "morning_closes"
+  | "afternoon_opens"
+  | "afternoon_closes";
+
+/** The office days as text: the open weekdays as "1,2,3", each time as "HH:MM". */
+function dayFieldsOf(days: OfficeDays): Record<DayField, string> {
+  return {
+    days: days.open_weekdays.join(","),
+    morning_opens: days.morning_opens,
+    morning_closes: days.morning_closes,
+    afternoon_opens: days.afternoon_opens,
+    afternoon_closes: days.afternoon_closes,
+  };
+}
+
+function weekdaysOf(text: string): number[] {
+  return text === "" ? [] : text.split(",").map(Number);
+}
+
+function officeDaysOf(
+  fields: Record<DayField, string>,
+): Omit<OfficeDays, "version"> {
+  return {
+    open_weekdays: weekdaysOf(fields.days),
+    morning_opens: fields.morning_opens,
+    morning_closes: fields.morning_closes,
+    afternoon_opens: fields.afternoon_opens,
+    afternoon_closes: fields.afternoon_closes,
+  };
+}
+
+const DAY_SECTIONS: Record<"office", readonly DayField[]> = {
+  office: [
+    "days",
+    "morning_opens",
+    "morning_closes",
+    "afternoon_opens",
+    "afternoon_closes",
+  ],
+};
+
 export function OfficeDaysCard({
   api,
   language,
@@ -416,14 +417,7 @@ export function OfficeDaysCard({
   active: boolean;
 }) {
   const [days, setDays] = useState<OfficeDays | null>(null);
-  const [reason, setReason] = useState("");
   const [state, setState] = useState<LoadState>("loading");
-  const [errors, setErrors] = useState<
-    Partial<Record<"days" | "times" | "reason", string>>
-  >({});
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -441,161 +435,138 @@ export function OfficeDaysCard({
     if (active && propertyId !== "") void load();
   }, [active, propertyId, load]);
 
-  function change(patch: Partial<OfficeDays>) {
-    setDays((current) =>
-      current === null ? current : { ...current, ...patch },
-    );
-    setSaved(false);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (days === null) return;
-    const found: typeof errors = {};
-    if (days.open_weekdays.length === 0) {
-      found.days = fdt(language, "od_bad_days");
-    }
-    if (!officeTimesInOrder(days)) found.times = fdt(language, "od_bad_times");
-    if (reason.trim() === "") found.reason = fdt(language, "fd_need_reason");
-    setErrors(found);
-    setProblem(null);
-    if (Object.keys(found).length > 0) return;
-    setBusy(true);
-    try {
-      const { version, ...rest } = days;
-      setDays(
-        await api.saveOfficeDays(propertyId, version, {
-          ...rest,
-          reason: reason.trim(),
-        }),
-      );
-      setReason("");
-      setSaved(true);
-    } catch (error) {
-      if (error instanceof FrontDeskChangedError) {
-        setProblem(fdt(language, "fd_changed"));
-        try {
-          setDays(await api.officeDays(propertyId));
-        } catch {
-          setState("failed");
-        }
-      } else if (error instanceof FrontDeskInvalidError) {
-        setProblem(fdt(language, "fd_invalid"));
-      } else {
-        setProblem(fdt(language, "fd_failed"));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (state !== "ready" || days === null) {
     return (
       <Status language={language} onRetry={() => void load()} state={state} />
     );
   }
   return (
-    <section aria-labelledby="od-title" className="ui-card">
-      <header className="ui-chead">
-        <h2 id="od-title">{fdt(language, "od_title")}</h2>
-        <p className="ui-small ui-muted">{fdt(language, "od_sub")}</p>
-      </header>
-      <form
-        className="ui-formpage ui-form"
-        noValidate
-        onSubmit={(event) => void submit(event)}
+    <OfficeSection
+      api={api}
+      days={days}
+      language={language}
+      onDays={setDays}
+      onLost={() => {
+        setState("failed");
+      }}
+      propertyId={propertyId}
+    />
+  );
+}
+
+function OfficeSection({
+  api,
+  language,
+  propertyId,
+  days,
+  onDays,
+  onLost,
+}: {
+  api: FrontDeskAiApi;
+  language: Language;
+  propertyId: string;
+  days: OfficeDays;
+  onDays: (days: OfficeDays) => void;
+  onLost: () => void;
+}) {
+  const form = useSections(days, onDays, {
+    fieldsOf: dayFieldsOf,
+    sections: DAY_SECTIONS,
+    check: (_section, fields) => {
+      const found: Partial<Record<DayField, string>> = {};
+      if (fields.days === "") found.days = fdt(language, "od_bad_days");
+      // One line for the four times, kept with the first of them.
+      if (!officeTimesInOrder({ ...officeDaysOf(fields), version: 0 })) {
+        found.morning_opens = fdt(language, "od_bad_times");
+      }
+      return found;
+    },
+    save: (fields, reason) =>
+      api.saveOfficeDays(propertyId, days.version, {
+        ...officeDaysOf(fields),
+        reason,
+      }),
+    reread: () => api.officeDays(propertyId),
+    failure: (error) => deskFailure(language, error),
+    lost: onLost,
+  });
+  const open = weekdaysOf(form.value("days"));
+  const daysError = form.error("office", "days");
+  const timesError = form.error("office", "morning_opens");
+  return (
+    <SettingsSection
+      form={form}
+      id="od"
+      language={language}
+      savedText={fdt(language, "od_saved")}
+      section="office"
+      title={fdt(language, "od_title")}
+    >
+      <p className="ais-sec-note">{fdt(language, "od_sub")}</p>
+      <fieldset
+        aria-describedby={daysError === null ? undefined : "od-days-e"}
+        className="ui-field"
       >
-        <fieldset
-          aria-describedby={errors.days === undefined ? undefined : "od-days-e"}
-          className="ui-field"
-        >
-          <legend>{fdt(language, "od_days")}</legend>
-          <div className="ui-actions">
-            {WEEKDAYS.map((day) => (
-              <label className="ui-chk" key={day}>
-                <input
-                  checked={days.open_weekdays.includes(day)}
-                  onChange={(event) => {
-                    const others = days.open_weekdays.filter(
-                      (item) => item !== day,
-                    );
-                    change({
-                      open_weekdays: event.target.checked
-                        ? [...others, day].sort((a, b) => a - b)
-                        : others,
-                    });
-                  }}
-                  type="checkbox"
-                />
-                {fdt(language, `day_${String(day)}` as DeskTextKey)}
-              </label>
-            ))}
-          </div>
-          <FieldError id="od-days-e" text={errors.days ?? null} />
-        </fieldset>
-        <div className="ui-row2">
-          {PARTS.map(([part, name]) => (
-            <div className="ui-row2" key={part}>
-              {(["opens", "closes"] as const).map((end) => {
-                const key = `${part}_${end}` as const;
-                const id = `od-${part}-${end}`;
-                return (
-                  <div className="ui-field" key={end}>
-                    <label htmlFor={id}>
-                      {fdt(
-                        language,
-                        end === "opens" ? "od_opens" : "od_closes",
-                        fdt(language, name),
-                      )}
-                    </label>
-                    <input
-                      aria-describedby={
-                        errors.times === undefined ? undefined : "od-times-e"
-                      }
-                      aria-invalid={errors.times !== undefined}
-                      id={id}
-                      onChange={(event) => {
-                        change({ [key]: event.target.value });
-                      }}
-                      step={300}
-                      type="time"
-                      value={days[key]}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+        <legend>{fdt(language, "od_days")}</legend>
+        <div className="ui-actions">
+          {WEEKDAYS.map((day) => (
+            <label className="ui-chk" key={day}>
+              <input
+                checked={open.includes(day)}
+                onChange={(event) => {
+                  const others = open.filter((item) => item !== day);
+                  form.set(
+                    "days",
+                    (event.target.checked
+                      ? [...others, day].sort((a, b) => a - b)
+                      : others
+                    ).join(","),
+                  );
+                }}
+                type="checkbox"
+              />
+              {fdt(language, `day_${String(day)}` as DeskTextKey)}
+            </label>
           ))}
         </div>
-        <FieldError id="od-times-e" text={errors.times ?? null} />
-        <ReasonField
-          error={errors.reason}
-          id="od-reason"
-          language={language}
-          onChange={(value) => {
-            setReason(value);
-            setSaved(false);
-          }}
-          value={reason}
-        />
-        {problem !== null && (
-          <p className="ui-error" role="alert">
-            {problem}
-          </p>
-        )}
-        {saved && (
-          <div className="ui-notice info" role="status">
-            <Icon name="check" />
-            <p>{fdt(language, "od_saved")}</p>
+        <FieldError id="od-days-e" text={daysError} />
+      </fieldset>
+      <div className="ui-row2">
+        {PARTS.map(([part, name]) => (
+          <div className="ui-row2" key={part}>
+            {(["opens", "closes"] as const).map((end) => {
+              const key = `${part}_${end}` as const;
+              const id = `od-${part}-${end}`;
+              return (
+                <div className="ui-field" key={end}>
+                  <label htmlFor={id}>
+                    {fdt(
+                      language,
+                      end === "opens" ? "od_opens" : "od_closes",
+                      fdt(language, name),
+                    )}
+                  </label>
+                  <input
+                    aria-describedby={
+                      timesError === null ? undefined : "od-times-e"
+                    }
+                    aria-invalid={timesError !== null}
+                    id={id}
+                    onChange={(event) => {
+                      form.set(key, event.target.value);
+                    }}
+                    step={300}
+                    type="time"
+                    value={form.value(key)}
+                  />
+                </div>
+              );
+            })}
           </div>
-        )}
-        <div className="ui-actions">
-          <button className="ui-btn primary" disabled={busy} type="submit">
-            {fdt(language, busy ? "fd_saving" : "fd_save")}
-          </button>
-        </div>
-      </form>
-    </section>
+        ))}
+      </div>
+      <FieldError id="od-times-e" text={timesError} />
+    </SettingsSection>
   );
 }
 

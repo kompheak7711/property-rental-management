@@ -127,37 +127,33 @@ function showHistory(api: AccountantAiApi, language: "en" | "km" = "en") {
 }
 
 describe("Accountant AI settings tab", () => {
-  it("TEST-FE-2475 (DL-281, mock-up phase 4) shows the saved values, the month's cost and what Off means; marks every wrong field at once, then saves with the version", async () => {
+  it("TEST-FE-2475 (DL-281, mock-up phase 4) shows the saved limit and the month's cost; marks a wrong amount, then saves with the version", async () => {
+    // Changed on purpose (DL-370): one Money limit section; the reason box and Save show after a
+    // change; on and off is the page's switch, so the save sends it as read.
     const api = fakeApi();
     showCard(api);
+    const money = await screen.findByRole("region", { name: "Money limit" });
     expect(
-      await screen.findByText(
-        "Only the Owner sees this tab. Changes take effect at once.",
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Monthly AI cost limit").value,
+      within(money).getByLabelText<HTMLInputElement>("Monthly AI cost limit")
+        .value,
     ).toBe("20.00");
+    expect(within(money).getByText("a month")).toBeTruthy();
     expect(
-      screen.getByText(
+      within(money).getByText(
         "Used this month: $4.80 (24%). The AI Manager bot warns you at 80% and 100%.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/Off: no AI. Bills are typed by hand/),
-    ).toBeTruthy();
+    expect(screen.queryByLabelText("Accountant AI on")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 
-    fireEvent.click(screen.getByLabelText("Accountant AI on"));
-    expect(
-      screen.getByText(/On: Read the bill shows on the Expense forms/),
-    ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
       target: { value: "twenty" },
     });
+    expect(within(money).getByText("Was $20.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
       "Type an amount from 0.00 to 1000.00, like 20.00.",
-      "Write why you make this change.",
+      "Write the reason.",
     ]);
     fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
       target: { value: "1000.01" },
@@ -171,16 +167,14 @@ describe("Accountant AI settings tab", () => {
       target: { value: "25.50" },
     });
     fireEvent.change(screen.getByLabelText(/Reason for the change/), {
-      target: { value: "Start the Accountant AI test" },
+      target: { value: "More bills to read this month" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(
-      await screen.findByText("Saved. The Accountant AI is on."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Saved. It works at once.")).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
-      enabled: true,
+      enabled: false,
       monthly_limit_usd_cents: 2550,
-      reason: "Start the Accountant AI test",
+      reason: "More bills to read this month",
     });
   });
 
@@ -189,7 +183,9 @@ describe("Accountant AI settings tab", () => {
       save: vi.fn().mockRejectedValue(new AccountantAiChangedError()),
     });
     showCard(api);
-    await screen.findByLabelText("Accountant AI on");
+    fireEvent.change(await screen.findByLabelText("Monthly AI cost limit"), {
+      target: { value: "22.00" },
+    });
     fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Change" },
     });
@@ -214,7 +210,12 @@ describe("Accountant AI settings tab", () => {
     cleanup();
 
     showCard(fakeApi(), "km");
-    expect(await screen.findByText("AI គណនេយ្យករ")).toBeTruthy();
+    expect(
+      await screen.findByRole("region", { name: "កម្រិតប្រាក់" }),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("កម្រិតថ្លៃ AI ប្រចាំខែ"), {
+      target: { value: "22.00" },
+    });
     expect(screen.getByRole("button", { name: "រក្សាទុក" })).toBeTruthy();
   });
 });

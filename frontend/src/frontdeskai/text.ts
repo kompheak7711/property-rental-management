@@ -5,12 +5,6 @@
 import type { Language } from "../signInText";
 
 const TEXT = {
-  fd_tab: ["Front desk AI", "ផ្នែកទទួលភ្ញៀវ AI"],
-  fd_card_sub: [
-    "Only the Owner sees this tab. Changes take effect at once.",
-    "មានតែម្ចាស់ទេដែលឃើញផ្ទាំងនេះ។ ការផ្លាស់ប្ដូរមានប្រសិទ្ធភាពភ្លាមៗ។",
-  ],
-  fd_on: ["Front desk AI on", "បើកផ្នែកទទួលភ្ញៀវ AI"],
   fd_on_help: [
     "On: people who write to the Customer bot get answers from the AI in Khmer, English, Chinese or Korean.",
     "បើក៖ អ្នកដែលសរសេរទៅបូតអតិថិជន ទទួលចម្លើយពី AI ជាភាសាខ្មែរ អង់គ្លេស ចិន ឬកូរ៉េ។",
@@ -44,16 +38,6 @@ const TEXT = {
   ],
   fd_reason: ["Reason for the change", "មូលហេតុនៃការផ្លាស់ប្ដូរ"],
   fd_required: ["Required", "ត្រូវការ"],
-  fd_save: ["Save", "រក្សាទុក"],
-  fd_saving: ["Saving…", "កំពុងរក្សាទុក…"],
-  fd_saved_on: [
-    "Saved. The Front desk AI is on.",
-    "បានរក្សាទុក។ ផ្នែកទទួលភ្ញៀវ AI បានបើក។",
-  ],
-  fd_saved_off: [
-    "Saved. The Front desk AI is off. The bot works as today.",
-    "បានរក្សាទុក។ ផ្នែកទទួលភ្ញៀវ AI បានបិទ។ បូតដំណើរការដូចសព្វថ្ងៃ។",
-  ],
   fd_bad_money: ["Type an amount like 30.00.", "សូមវាយចំនួនដូចជា 30.00។"],
   fd_bad_count: [
     "Type a whole number from 1 to 200.",

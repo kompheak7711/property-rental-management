@@ -85,7 +85,9 @@ function fakeApi(overrides: Partial<TenantHelperApi> = {}): TenantHelperApi {
 }
 
 describe("Tenant helper settings tab", () => {
-  it("TEST-FE-2406 shows the saved values, the month's cost and what Off means", async () => {
+  it("TEST-FE-2406 shows the saved values in short sections with their units and the month's cost", async () => {
+    // Changed on purpose (DL-370): two sections, Answers and Money limit, each value with its
+    // unit; no reason box and no Save until something changes; on and off is the page's switch.
     render(
       <TenantHelperSettingsCard
         active
@@ -94,33 +96,36 @@ describe("Tenant helper settings tab", () => {
         propertyId="p1"
       />,
     );
+    const answers = await screen.findByRole("region", { name: "Answers" });
+    const money = screen.getByRole("region", { name: "Money limit" });
     expect(
-      await screen.findByText(
-        "Only the Owner sees this tab. Changes take effect at once.",
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.getByLabelText<HTMLInputElement>("Monthly AI cost limit").value,
-    ).toBe("30.00");
-    expect(
-      screen.getByLabelText<HTMLInputElement>("AI answers per tenant per day")
-        .value,
+      within(answers).getByLabelText<HTMLInputElement>(
+        "AI answers per tenant per day",
+      ).value,
     ).toBe("20");
+    expect(within(answers).getByText("answers per tenant a day")).toBeTruthy();
     expect(
-      screen.getByText(
+      within(money).getByLabelText<HTMLInputElement>("Monthly AI cost limit")
+        .value,
+    ).toBe("30.00");
+    expect(within(money).getByText("a month")).toBeTruthy();
+    expect(
+      within(money).getByText(
         "Used this month: $9.40 (31%). The AI Manager bot warns you at 80%.",
       ),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(/Off: the Tenant bot works exactly as today/),
     ).toBeTruthy();
     expect(
       screen.getByLabelText("Monthly AI cost limit").closest(".ui-money")
         ?.textContent,
     ).toContain("$");
+    expect(screen.queryByLabelText(/Reason for the change/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByLabelText("Tenant helper on")).toBeNull();
   });
 
-  it("TEST-FE-2407 marks every wrong field at once, then saves with the version", async () => {
+  it("TEST-FE-2407 marks the section's wrong values, then saves it with the version and the other values as read", async () => {
+    // Changed on purpose (DL-370): each section has its own Save; saving Answers sends the
+    // money limit as read, even while the Money limit section holds an unsaved change.
     const api = fakeApi();
     render(
       <TenantHelperSettingsCard
@@ -130,46 +135,54 @@ describe("Tenant helper settings tab", () => {
         propertyId="p1"
       />,
     );
-    await screen.findByLabelText("Tenant helper on");
-    fireEvent.click(screen.getByLabelText("Tenant helper on"));
-    expect(
-      screen.getByText(/On: linked tenants can type questions/),
-    ).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
+    const answers = await screen.findByRole("region", { name: "Answers" });
+    const money = screen.getByRole("region", { name: "Money limit" });
+    fireEvent.change(within(money).getByLabelText("Monthly AI cost limit"), {
       target: { value: "thirty" },
     });
-    fireEvent.change(screen.getByLabelText("AI answers per tenant per day"), {
-      target: { value: "0" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getAllByRole("alert").map((n) => n.textContent)).toEqual([
-      "Type an amount like 30.00.",
-      "Type a whole number from 1 to 200.",
-      "Write why you make this change.",
-    ]);
-    expect(api.save).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Monthly AI cost limit"), {
-      target: { value: "25.50" },
-    });
-    fireEvent.change(screen.getByLabelText("AI answers per tenant per day"), {
-      target: { value: "15" },
-    });
-    fireEvent.change(screen.getByLabelText(/Reason for the change/), {
-      target: { value: "Start the Tenant helper test" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(
+      within(answers).getByLabelText("AI answers per tenant per day"),
+      { target: { value: "0" } },
+    );
+    expect(within(answers).getByText("1 change not saved")).toBeTruthy();
+    expect(within(answers).getByText("Was 20")).toBeTruthy();
+    expect(within(money).getByText("Was $30.00")).toBeTruthy();
+    fireEvent.click(within(answers).getByRole("button", { name: "Save" }));
     expect(
-      await screen.findByText("Saved. The Tenant helper is on."),
+      within(answers)
+        .getAllByRole("alert")
+        .map((n) => n.textContent),
+    ).toEqual(["Type a whole number from 1 to 200.", "Write the reason."]);
+    expect(within(money).queryByRole("alert")).toBeNull();
+    expect(api.save).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(answers).getByLabelText("AI answers per tenant per day"),
+      { target: { value: "15" } },
+    );
+    fireEvent.change(within(answers).getByLabelText(/Reason for the change/), {
+      target: { value: "More tenants use the Tenant bot" },
+    });
+    fireEvent.click(within(answers).getByRole("button", { name: "Save" }));
+    expect(
+      await within(answers).findByText("Saved. It works at once."),
     ).toBeTruthy();
     expect(api.save).toHaveBeenCalledWith("p1", 0, {
-      enabled: true,
-      monthly_limit_usd_cents: 2550,
+      enabled: false,
+      monthly_limit_usd_cents: 3000,
       daily_answers_per_tenant: 15,
-      reason: "Start the Tenant helper test",
+      reason: "More tenants use the Tenant bot",
     });
+    expect(
+      within(answers).queryByLabelText(/Reason for the change/),
+    ).toBeNull();
+    expect(
+      within(money).getByLabelText<HTMLInputElement>("Monthly AI cost limit")
+        .value,
+    ).toBe("thirty");
+    expect(within(money).getByText("1 change not saved")).toBeTruthy();
   });
 
-  it("TEST-FE-2408 reads the newest settings when someone saved first", async () => {
+  it("TEST-FE-2408 reads the newest settings when someone saved first and keeps the change and the reason", async () => {
     const api = fakeApi({
       save: vi.fn().mockRejectedValue(new TenantHelperChangedError()),
     });
@@ -181,7 +194,10 @@ describe("Tenant helper settings tab", () => {
         propertyId="p1"
       />,
     );
-    await screen.findByLabelText("Tenant helper on");
+    fireEvent.change(
+      await screen.findByLabelText("AI answers per tenant per day"),
+      { target: { value: "25" } },
+    );
     fireEvent.change(screen.getByLabelText(/Reason for the change/), {
       target: { value: "Change" },
     });
@@ -193,6 +209,10 @@ describe("Tenant helper settings tab", () => {
     expect(
       screen.getByLabelText<HTMLInputElement>(/Reason for the change/).value,
     ).toBe("Change");
+    expect(
+      screen.getByLabelText<HTMLInputElement>("AI answers per tenant per day")
+        .value,
+    ).toBe("25");
   });
 
   it("TEST-FE-2409 says the person has no right when the server refuses", async () => {
@@ -220,8 +240,14 @@ describe("Tenant helper settings tab", () => {
         propertyId="p1"
       />,
     );
-    expect(await screen.findByText("ជំនួយការ AI អ្នកជួល")).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "ចម្លើយ" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "កម្រិតប្រាក់" })).toBeTruthy();
+    fireEvent.change(
+      screen.getByLabelText("ចម្លើយ AI ក្នុងមួយអ្នកជួល ក្នុងមួយថ្ងៃ"),
+      { target: { value: "25" } },
+    );
     expect(screen.getByRole("button", { name: "រក្សាទុក" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "បោះបង់" })).toBeTruthy();
   });
 });
 

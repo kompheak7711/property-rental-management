@@ -6,12 +6,6 @@ import type { Language } from "../signInText";
 
 const TEXT = {
   th_tab: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
-  th_card_title: ["Tenant helper", "ជំនួយការ AI អ្នកជួល"],
-  th_card_sub: [
-    "Only the Owner sees this tab. Changes take effect at once.",
-    "មានតែម្ចាស់ទេដែលឃើញផ្ទាំងនេះ។ ការផ្លាស់ប្ដូរមានប្រសិទ្ធភាពភ្លាមៗ។",
-  ],
-  th_on: ["Tenant helper on", "បើកជំនួយការ AI អ្នកជួល"],
   th_on_help: [
     "On: linked tenants can type questions and the AI answers from the app.",
     "បើក៖ អ្នកជួលដែលបានភ្ជាប់អាចវាយសំណួរ ហើយ AI ឆ្លើយពីកម្មវិធី។",
@@ -33,26 +27,10 @@ const TEXT = {
     "After this, the tenant gets the menu buttons only until the next day.",
     "បន្ទាប់ពីនេះ អ្នកជួលទទួលបានតែប៊ូតុងម៉ឺនុយ រហូតដល់ថ្ងៃបន្ទាប់។",
   ],
-  th_reason: ["Reason for the change", "មូលហេតុនៃការផ្លាស់ប្ដូរ"],
-  th_required: ["Required", "ត្រូវការ"],
-  th_save: ["Save", "រក្សាទុក"],
-  th_saving: ["Saving…", "កំពុងរក្សាទុក…"],
-  th_saved_on: [
-    "Saved. The Tenant helper is on.",
-    "បានរក្សាទុក។ ជំនួយការ AI អ្នកជួលបានបើក។",
-  ],
-  th_saved_off: [
-    "Saved. The Tenant helper is off. The bot works as today.",
-    "បានរក្សាទុក។ ជំនួយការ AI អ្នកជួលបានបិទ។ បូតដំណើរការដូចសព្វថ្ងៃ។",
-  ],
   th_bad_money: ["Type an amount like 30.00.", "សូមវាយចំនួនដូចជា 30.00។"],
   th_bad_count: [
     "Type a whole number from 1 to 200.",
     "សូមវាយលេខគត់ពី 1 ដល់ 200។",
-  ],
-  th_need_reason: [
-    "Write why you make this change.",
-    "សូមសរសេរមូលហេតុនៃការផ្លាស់ប្ដូរនេះ។",
   ],
   th_invalid: [
     "Check the values: one is outside what the app allows.",

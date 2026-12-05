@@ -362,9 +362,16 @@ describe("One page per AI", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     expect(await screen.findByText("The settings cards")).toBeTruthy();
     expect(settings).toHaveBeenCalledWith(true);
+    // Changed on purpose (DL-370): the tab says who sees it and where on and off is first, and
+    // that only the layout changed at the end.
     expect(
       screen.getByText(
-        "These settings were in Administration, Settings before. They work the same.",
+        "Only you see this tab. Changes work at once. To turn the Tenant helper on or off, use the switch at the top.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "These settings were in Administration, Settings before. Nothing in them has changed except the layout.",
       ),
     ).toBeTruthy();
     cleanup();
