@@ -1009,6 +1009,9 @@ def asset_register() -> dict[str, Any]:
                 "expense_number": expense,
                 "request_number": request,
                 "expense_id": made_id(expense),
+                # Money controls 5b (DL-375, DL-376): none came from the opening or was sold.
+                "from_opening": False,
+                "disposal": None,
             }
         )
     return {
@@ -1271,6 +1274,8 @@ def opening_sheet() -> dict[str, Any]:
             for code, debit, credit, memo in OPENING_LINES
         ],
         "needs_check": 3,
+        # Money controls 5b (DL-375): no old items were typed in the Assets list.
+        "assets": [],
     }
 
 

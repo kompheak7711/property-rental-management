@@ -19,6 +19,7 @@ import {
   type AssetRegister,
   type AssetsApi,
   assetsApi as defaultAssetsApi,
+  type FixedAsset,
 } from "./assetsClient";
 import {
   amountText,
@@ -81,6 +82,8 @@ export function FixedAssetsPage({
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
   const canAdd = may("expenses.record");
+  // DL-376: only the Owner marks an item sold or thrown away.
+  const canDispose = may("ledger.fixed_assets");
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
   const answer = useRead<AssetRegister>(active && propertyId !== "", read);
   const readForm = useCallback(
@@ -88,10 +91,11 @@ export function FixedAssetsPage({
     [spendingApi, propertyId],
   );
   const form = useRead<SpendingForm>(
-    active && canAdd && propertyId !== "",
+    active && (canAdd || canDispose) && propertyId !== "",
     readForm,
   );
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState<FixedAsset | null>(null);
   const [done, setDone] = useState<string | null>(null);
   if (propertyId === "") {
     return (
@@ -131,7 +135,35 @@ export function FixedAssetsPage({
           onRetry={answer.reload}
         />
       ) : (
-        <Register data={data} language={language} />
+        <Register
+          data={data}
+          language={language}
+          onDispose={
+            canDispose && form.data !== null
+              ? (item) => {
+                  setDone(null);
+                  setLeaving(item);
+                }
+              : undefined
+          }
+        />
+      )}
+      {leaving !== null && form.data !== null && (
+        <DisposeDialog
+          api={api}
+          form={form.data}
+          item={leaving}
+          language={language}
+          onClose={() => {
+            setLeaving(null);
+          }}
+          onSaved={(text) => {
+            setLeaving(null);
+            setDone(text);
+            answer.reload();
+          }}
+          propertyId={propertyId}
+        />
       )}
       {open && data !== null && form.data !== null && (
         <AddAssetDialog
@@ -161,12 +193,18 @@ export function FixedAssetsPage({
 function Register({
   language,
   data,
+  onDispose,
 }: {
   language: Language;
   data: AssetRegister;
+  /** DL-376: the Owner's "Sold or thrown away" on an item in use. */
+  onDispose?: (item: FixedAsset) => void;
 }) {
   const items = data.assets.filter((item) => item.status !== "VOID");
-  const cost = items.reduce((sum, item) => sum + item.cost_cents, 0);
+  // An item sold or thrown away is out of the books: no cost and no value left.
+  const cost = items
+    .filter((item) => item.disposal === null)
+    .reduce((sum, item) => sum + item.cost_cents, 0);
   const soFar = items.reduce((sum, item) => sum + item.depreciation_cents, 0);
   const matches = soFar === data.accumulated_cents;
   const last = data.last_depreciation;
@@ -225,6 +263,43 @@ function Register({
                         name_km: item.account_name_km,
                       })}
                     </span>
+                    {item.from_opening && (
+                      <span className="ui-sub2">
+                        {lt(language, "fa_opening")}
+                      </span>
+                    )}
+                    {item.disposal !== null && (
+                      <span className="ui-sub2">
+                        <Chip icon="check" tone="neutral">
+                          {item.disposal.received_cents > 0
+                            ? lt(
+                                language,
+                                "fd_sold",
+                                dayText(item.disposal.disposed_on),
+                                money(item.disposal.received_cents),
+                              )
+                            : lt(
+                                language,
+                                "fd_thrown",
+                                dayText(item.disposal.disposed_on),
+                              )}
+                        </Chip>
+                      </span>
+                    )}
+                    {onDispose !== undefined && item.status === "IN_USE" && (
+                      <span className="ui-sub2">
+                        <button
+                          className="ui-btn"
+                          onClick={() => {
+                            onDispose(item);
+                          }}
+                          aria-label={lt(language, "fd_t", item.item)}
+                          type="button"
+                        >
+                          {lt(language, "fd_btn")}
+                        </button>
+                      </span>
+                    )}
                     {item.request_number !== null && (
                       <span className="ui-sub2">
                         {lt(language, "er_from_req")}{" "}
@@ -295,6 +370,157 @@ function Register({
         )}
       </p>
     </section>
+  );
+}
+
+/** The month before the one of `day`, as "February 2027": depreciation stops at its end. */
+function monthBefore(language: Language, day: string): string {
+  const [year = 0, month = 1] = day.split("-").map(Number);
+  const end = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
+  return monthLabel(language, end);
+}
+
+function DisposeDialog({
+  language,
+  propertyId,
+  item,
+  form,
+  api,
+  onClose,
+  onSaved,
+}: {
+  language: Language;
+  propertyId: string;
+  item: FixedAsset;
+  form: SpendingForm;
+  api: AssetsApi;
+  onClose: () => void;
+  onSaved: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const into = PAID_FROM.map((code) =>
+    form.money_accounts.find((account) => account.code === code),
+  ).filter((account) => account !== undefined);
+  const [day, setDay] = useState(form.today);
+  const [received, setReceived] = useState("0");
+  const [to, setTo] = useState(pick(into, "1010"));
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+  const cents = received.trim() === "" ? 0 : centsFromText(received);
+  const sold = cents !== null && cents > 0;
+  const gain = cents === null ? null : cents - item.value_cents;
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found: Record<string, string | null> = {};
+    if (day === "" || day < item.bought_on || day > form.today)
+      found.day = lt(language, "fd_e_day");
+    if (cents === null) found.money = lt(language, "fd_e_money");
+    if (sold && to === "") found.into = lt(language, "fd_e_into");
+    if (reason.trim() === "") found.why = lt(language, "fd_e_why");
+    setErrors(found);
+    if (Object.keys(found).length > 0 || cents === null) return;
+    work.run(
+      () =>
+        api.dispose(propertyId, item.id, {
+          disposed_on: day,
+          received_cents: cents,
+          received_into: sold ? to : null,
+          reason: reason.trim(),
+        }),
+      () => {
+        onSaved(lt(language, "fd_saved", item.asset_number));
+      },
+    );
+  }
+
+  return (
+    <Dialog
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, sold ? "fd_sold_b" : "fd_thrown_b")}
+      aria-label={lt(language, "fd_t", item.item)}
+      title={lt(language, "fd_t", `${item.item} · ${item.asset_number}`)}
+    >
+      <div className="ui-row2">
+        <div className="ui-field">
+          <label htmlFor="fd-d">
+            {lt(language, "fd_day")}
+            <span className="req">{lt(language, "required")}</span>
+          </label>
+          <DateInput
+            calendarLabel={lt(language, "fd_day")}
+            id="fd-d"
+            language={language}
+            onChange={setDay}
+            required
+            value={day}
+          />
+          <FieldError id="fd-d-e" text={errors.day ?? null} />
+        </div>
+        <AmountField
+          error={errors.money ?? null}
+          id="fd-m"
+          label={lt(language, "fd_money")}
+          language={language}
+          onChange={setReceived}
+          value={received}
+        />
+      </div>
+      {sold && (
+        <div className="ui-field">
+          <label htmlFor="fd-to">{lt(language, "fd_into")}</label>
+          <select
+            id="fd-to"
+            onChange={(event) => {
+              setTo(event.target.value);
+            }}
+            value={to}
+          >
+            {into.map((choice) => (
+              <option key={choice.code} value={choice.code}>
+                {choice.code} · {accountName(language, choice)}
+              </option>
+            ))}
+          </select>
+          <FieldError id="fd-to-e" text={errors.into ?? null} />
+        </div>
+      )}
+      <div className="ui-field">
+        <label htmlFor="fd-why">
+          {lt(language, "reason")}
+          <span className="req">{lt(language, "required")}</span>
+        </label>
+        <input
+          aria-describedby={errors.why ? "fd-why-e" : undefined}
+          autoComplete="off"
+          id="fd-why"
+          maxLength={500}
+          onChange={(event) => {
+            setReason(event.target.value);
+          }}
+          value={reason}
+        />
+        <FieldError id="fd-why-e" text={errors.why ?? null} />
+      </div>
+      <div aria-live="polite" className="ui-notice" role="status">
+        <Icon name="info" />
+        <p>
+          {lt(language, "fd_sum", money(item.value_cents), money(cents ?? 0))}{" "}
+          {gain !== null &&
+            gain !== 0 &&
+            lt(
+              language,
+              gain > 0 ? "fd_gain" : "fd_loss",
+              money(Math.abs(gain)),
+            )}{" "}
+          {day !== "" && lt(language, "fd_stop", monthBefore(language, day))}
+        </p>
+      </div>
+      <Failure text={work.failure} />
+    </Dialog>
   );
 }
 

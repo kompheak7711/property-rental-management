@@ -82451,6 +82451,66 @@
       "test_path": "backend/tests/test_ledger_overview.py",
       "status": "implemented",
       "notes": "The Overview To do card lists big expenses waiting, drafts to confirm and cash counts waiting, and leaves each out when nothing waits."
+    },
+    {
+      "test_id": "TEST-FE-2703",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner types old items in the Opening balances: land has no years, 1590 is not offered, the list is sent whole."
+    },
+    {
+      "test_id": "TEST-FE-2704",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "An old item bought on the start day or without years is refused before sending."
+    },
+    {
+      "test_id": "TEST-FE-2705",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "With items, 1500 to 1590 are not offered as typed lines; once posted each item links to its Fixed asset."
+    },
+    {
+      "test_id": "TEST-FE-2706",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner sells an item: money into a chosen account, the gain to 4120 shown, depreciation stop month shown, a reason needed."
+    },
+    {
+      "test_id": "TEST-FE-2707",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Thrown away is a loss with no money account; a day before the purchase is refused."
+    },
+    {
+      "test_id": "TEST-FE-2708",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A sold item shows its day and money and leaves the total cost; only the Owner sees Sold or thrown away."
     }
   ]
 }

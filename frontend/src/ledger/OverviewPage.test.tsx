@@ -70,6 +70,7 @@ const OPENING_POSTED: OpeningSheet = {
   },
   accounts: [],
   typed: [],
+  assets: [],
   worked_out: [],
   posted: [],
   needs_check: 0,

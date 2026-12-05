@@ -6,9 +6,10 @@ per account in Business rules, the same amount each month, the last month takes 
 
 - `GET /api/v1/properties/{property_id}/ledger/asset-register` (`ledger.read`) answers each fixed
   asset with its item, account, Unit, cost, day bought, years, each month, depreciation so far
-  and value now, the Expense and request it came from, the balance of 1590 Accumulated
-  depreciation, today's Asset limit and years for each asset account, and the last depreciation
-  entry.
+  and value now, the Expense and request it came from (or the opening balances, DL-375), the day
+  it was sold or thrown away with the money and the gain or loss (DL-376), the balance of 1590
+  Accumulated depreciation, today's Asset limit and years for each asset account, and the last
+  depreciation entry.
 
 Read-only and `private, no-store`. Adding an item is recording an Expense on an asset account;
 changing its years is `POST .../ledger/fixed-assets/{asset_id}/life`.
@@ -37,7 +38,9 @@ REGISTER: Final = """
     SELECT asset.id, asset.asset_number, asset.item, asset.account_code, account.name_en,
         account.name_km, unit.unit_number, asset.cost_cents, asset.bought_on,
         asset.useful_life_years, asset.status, asset.monthly_cents, asset.depreciation_cents,
-        asset.value_cents, expense.expense_number, request.request_number, fixed.expense_id
+        asset.value_cents, expense.expense_number, request.request_number, fixed.expense_id,
+        fixed.opening_asset_id IS NOT NULL, disposal.disposed_on, disposal.received_cents,
+        disposal.gain_cents, disposal.reason
     FROM app.gl_asset_values(%(prop)s) AS asset
     JOIN app.gl_accounts AS account
         ON account.property_id = %(prop)s AND account.code = asset.account_code
@@ -45,6 +48,7 @@ REGISTER: Final = """
     LEFT JOIN app.units AS unit ON unit.id = asset.unit_id
     LEFT JOIN app.gl_expenses AS expense ON expense.id = fixed.expense_id
     LEFT JOIN app.gl_expense_requests AS request ON request.id = expense.expense_request_id
+    LEFT JOIN app.gl_asset_disposals AS disposal ON disposal.fixed_asset_id = asset.id
     ORDER BY asset.asset_number
 """
 ACCUMULATED: Final = """
@@ -121,6 +125,16 @@ class PostgresLedgerAssets:
                 "expense_number": r[14],
                 "request_number": r[15],
                 "expense_id": None if r[16] is None else str(r[16]),
+                # DL-375 and DL-376: from the opening balances; sold or thrown away.
+                "from_opening": bool(r[17]),
+                "disposal": None
+                if r[18] is None
+                else {
+                    "disposed_on": r[18].isoformat(),
+                    "received_cents": int(r[19]),
+                    "gain_cents": int(r[20]),
+                    "reason": r[21],
+                },
             }
             for r in connection.execute(REGISTER, key)
         ]

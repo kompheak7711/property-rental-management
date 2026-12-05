@@ -9,6 +9,7 @@ import "../shell/screens.css";
 import { type FormEvent, useCallback, useState } from "react";
 
 import { centsFromText } from "../products/productsClient";
+import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
@@ -17,8 +18,10 @@ import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
+  type NewOpeningAsset,
   type OpeningAccount,
   type OpeningApi,
+  type OpeningAsset,
   type OpeningLine,
   type OpeningSheet,
   openingApi as defaultOpeningApi,
@@ -76,8 +79,9 @@ function LinesTable({
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
-            <tr key={line.account_code}>
+          {lines.map((line, index) => (
+            // A posted entry has one line per old asset, so an account can show twice.
+            <tr key={`${line.account_code}-${String(index)}`}>
               <td>
                 <a
                   className="ui-num"
@@ -263,6 +267,7 @@ function DraftCards({
   onDone: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [items, setItems] = useState(false);
   const [posting, setPosting] = useState(false);
   const opening = data.opening;
   if (opening === null) return null;
@@ -307,6 +312,15 @@ function DraftCards({
           <LinesTable language={language} lines={data.typed} notes />
         )}
       </section>
+      <AssetsCard
+        assets={data.assets}
+        canEdit={canEdit}
+        language={language}
+        onType={() => {
+          setItems(true);
+        }}
+        start={opening.start_date}
+      />
       <section aria-labelledby="ob-worked" className="ui-card pad0">
         <header className="ui-chead pad">
           <div>
@@ -373,7 +387,12 @@ function DraftCards({
       </section>
       {editing && (
         <TypeDialog
-          accounts={data.accounts}
+          accounts={
+            // DL-375: with items, 1500 to 1590 come from them and are not typed.
+            data.assets.length === 0
+              ? data.accounts
+              : data.accounts.filter((account) => !isAssetCode(account.code))
+          }
           api={api}
           language={language}
           lines={data.typed}
@@ -385,6 +404,25 @@ function DraftCards({
             onDone(lt(language, "ob_saved"));
           }}
           propertyId={propertyId}
+        />
+      )}
+      {items && (
+        <AssetsDialog
+          accounts={data.accounts.filter(
+            (account) => isAssetCode(account.code) && account.code !== "1590",
+          )}
+          api={api}
+          assets={data.assets}
+          language={language}
+          onClose={() => {
+            setItems(false);
+          }}
+          onSaved={() => {
+            setItems(false);
+            onDone(lt(language, "oa_saved"));
+          }}
+          propertyId={propertyId}
+          start={opening.start_date}
         />
       )}
       {posting && (
@@ -403,6 +441,358 @@ function DraftCards({
         />
       )}
     </>
+  );
+}
+
+/* ---------- DL-375: things owned before the start ---------- */
+
+function isAssetCode(code: string): boolean {
+  return /^15[0-39]0$/.test(code);
+}
+
+function AssetsCard({
+  language,
+  assets,
+  start,
+  canEdit,
+  onType,
+}: {
+  language: Language;
+  assets: readonly OpeningAsset[];
+  start: string;
+  canEdit: boolean;
+  onType?: () => void;
+}) {
+  const posted = assets.some((asset) => asset.asset_number !== null);
+  return (
+    <section aria-labelledby="oa-t" className="ui-card pad0">
+      <header className="ui-chead pad">
+        <div>
+          <h2 id="oa-t">
+            {lt(language, "oa_t")}{" "}
+            <span className="ui-count ui-num">{assets.length}</span>
+          </h2>
+          <p className="ui-muted">{lt(language, "oa_s", dayText(start))}</p>
+        </div>
+        {canEdit && onType !== undefined && (
+          <span className="ui-actions">
+            <button className="ui-btn" onClick={onType} type="button">
+              <Icon name="list" small />
+              {lt(language, "oa_type")}
+            </button>
+          </span>
+        )}
+      </header>
+      {assets.length === 0 ? (
+        <p className="pad ui-muted">{lt(language, "oa_none")}</p>
+      ) : (
+        <div className="ui-tablewrap">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th scope="col">{lt(language, "oa_item")}</th>
+                <th scope="col">{lt(language, "oa_bought")}</th>
+                <th className="r" scope="col">
+                  {lt(language, "fa_cost")}
+                </th>
+                <th className="r" scope="col">
+                  {lt(language, "fa_life")}
+                </th>
+                <th className="r" scope="col">
+                  {lt(language, "oa_before")}
+                </th>
+                {posted && <th scope="col">{lt(language, "oa_asset")}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {assets.map((asset, index) => (
+                <tr key={`${asset.item}-${String(index)}`}>
+                  <td>
+                    {asset.item}
+                    <span className="ui-sub2">
+                      {asset.account_code} · {accountName(language, asset)}
+                    </span>
+                  </td>
+                  <td className="ui-num">{dayText(asset.bought_on)}</td>
+                  <td className="r ui-num">{money(asset.cost_cents)}</td>
+                  <td className="r">
+                    {asset.useful_life_years === null
+                      ? lt(language, "fa_land")
+                      : lt(
+                          language,
+                          "fa_years",
+                          String(asset.useful_life_years),
+                        )}
+                  </td>
+                  <td className="r ui-num">
+                    {money(asset.depreciation_before_cents)}
+                  </td>
+                  {posted && (
+                    <td>
+                      {asset.asset_number !== null && (
+                        <a
+                          className="ui-num"
+                          href={hashForPage("fassets", asset.asset_number)}
+                        >
+                          {asset.asset_number}
+                        </a>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface AssetRow {
+  key: number;
+  item: string;
+  code: string;
+  bought: string;
+  cost: string;
+  years: string;
+  before: string;
+}
+
+function AssetsDialog({
+  language,
+  propertyId,
+  accounts,
+  assets,
+  start,
+  api,
+  onClose,
+  onSaved,
+}: {
+  language: Language;
+  propertyId: string;
+  accounts: readonly OpeningAccount[];
+  assets: readonly OpeningAsset[];
+  start: string;
+  api: OpeningApi;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const empty = (key: number): AssetRow => ({
+    key,
+    item: "",
+    code: "1520",
+    bought: "",
+    cost: "",
+    years: "",
+    before: "",
+  });
+  const [rows, setRows] = useState<AssetRow[]>(() =>
+    assets.length === 0
+      ? [empty(0)]
+      : assets.map((asset, index) => ({
+          key: index,
+          item: asset.item,
+          code: asset.account_code,
+          bought: asset.bought_on,
+          cost: amountText(asset.cost_cents),
+          years:
+            asset.useful_life_years === null
+              ? ""
+              : String(asset.useful_life_years),
+          before: amountText(asset.depreciation_before_cents),
+        })),
+  );
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const { busy, failure, run } = useBusy(language);
+  const change = (key: number, patch: Partial<AssetRow>) => {
+    setRows((now) =>
+      now.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    );
+  };
+  const nextKey = rows.reduce((top, row) => Math.max(top, row.key), -1) + 1;
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const found: Record<number, string> = {};
+    const out: NewOpeningAsset[] = [];
+    for (const row of rows) {
+      const cost = centsFromText(row.cost);
+      const before = row.before.trim() === "" ? 0 : centsFromText(row.before);
+      const land = row.code === "1500";
+      const years = /^\d+$/.test(row.years.trim())
+        ? Number(row.years.trim())
+        : null;
+      if (row.item.trim() === "") found[row.key] = lt(language, "oa_e_name");
+      else if (cost === null || cost < 1)
+        found[row.key] = lt(language, "oa_e_cost");
+      else if (row.bought === "" || row.bought >= start)
+        found[row.key] = lt(language, "oa_e_day", dayText(start));
+      else if (land && (row.years.trim() !== "" || (before ?? 0) > 0))
+        found[row.key] = lt(language, "oa_land");
+      else if (!land && (years === null || years < 1 || years > 100))
+        found[row.key] = lt(language, "oa_e_years");
+      else if (before === null || before > cost)
+        found[row.key] = lt(language, "oa_e_before");
+      else
+        out.push({
+          item: row.item.trim(),
+          account_code: row.code,
+          cost_cents: cost,
+          bought_on: row.bought,
+          useful_life_years: land ? null : years,
+          depreciation_before_cents: before,
+        });
+    }
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+    run(
+      () => api.setAssets(propertyId, out),
+      () => {
+        onSaved();
+      },
+    );
+  };
+  return (
+    <Dialog
+      busy={busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, "save")}
+      title={lt(language, "oa_t")}
+      wide
+    >
+      <p className="ui-muted">{lt(language, "oa_s", dayText(start))}</p>
+      {rows.map((row, index) => {
+        const id = `oa-row-${String(row.key)}`;
+        const label = row.item.trim() === "" ? String(index + 1) : row.item;
+        const land = row.code === "1500";
+        return (
+          <fieldset className="ui-field" key={row.key}>
+            <legend className="ui-sr">{label}</legend>
+            <div className="ui-row2">
+              <div className="ui-field">
+                <label htmlFor={`${id}-n`}>{lt(language, "oa_item")}</label>
+                <input
+                  autoComplete="off"
+                  id={`${id}-n`}
+                  maxLength={200}
+                  onChange={(event) => {
+                    change(row.key, { item: event.target.value });
+                  }}
+                  value={row.item}
+                />
+              </div>
+              <div className="ui-field">
+                <label htmlFor={`${id}-a`}>{lt(language, "account")}</label>
+                <select
+                  id={`${id}-a`}
+                  onChange={(event) => {
+                    const code = event.target.value;
+                    change(
+                      row.key,
+                      code === "1500"
+                        ? { code, years: "", before: "" }
+                        : { code },
+                    );
+                  }}
+                  value={row.code}
+                >
+                  {accounts.map((account) => (
+                    <option key={account.code} value={account.code}>
+                      {account.code} · {accountName(language, account)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="ui-row2">
+              <div className="ui-field">
+                <label htmlFor={`${id}-d`}>{lt(language, "oa_bought")}</label>
+                <DateInput
+                  calendarLabel={lt(language, "oa_bought")}
+                  id={`${id}-d`}
+                  language={language}
+                  onChange={(value) => {
+                    change(row.key, { bought: value });
+                  }}
+                  value={row.bought}
+                />
+              </div>
+              <div className="ui-field">
+                <label htmlFor={`${id}-c`}>{lt(language, "fa_cost")}</label>
+                <div className="ui-money">
+                  <span aria-hidden="true">$</span>
+                  <input
+                    autoComplete="off"
+                    id={`${id}-c`}
+                    inputMode="decimal"
+                    onChange={(event) => {
+                      change(row.key, { cost: event.target.value });
+                    }}
+                    value={row.cost}
+                  />
+                </div>
+              </div>
+            </div>
+            {!land && (
+              <div className="ui-row2">
+                <div className="ui-field">
+                  <label htmlFor={`${id}-y`}>{lt(language, "fa_life")}</label>
+                  <input
+                    autoComplete="off"
+                    className="short ui-num"
+                    id={`${id}-y`}
+                    inputMode="numeric"
+                    onChange={(event) => {
+                      change(row.key, { years: event.target.value });
+                    }}
+                    value={row.years}
+                  />
+                </div>
+                <div className="ui-field">
+                  <label htmlFor={`${id}-b`}>{lt(language, "oa_before")}</label>
+                  <div className="ui-money">
+                    <span aria-hidden="true">$</span>
+                    <input
+                      autoComplete="off"
+                      id={`${id}-b`}
+                      inputMode="decimal"
+                      onChange={(event) => {
+                        change(row.key, { before: event.target.value });
+                      }}
+                      value={row.before}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+            <FieldError id={`${id}-e`} text={errors[row.key] ?? null} />
+            <button
+              className="ui-btn"
+              onClick={() => {
+                setRows((now) => now.filter((item) => item.key !== row.key));
+              }}
+              type="button"
+            >
+              <Icon name="x" small />
+              {lt(language, "oa_remove", label)}
+            </button>
+          </fieldset>
+        );
+      })}
+      <button
+        className="ui-btn"
+        onClick={() => {
+          setRows((now) => [...now, empty(nextKey)]);
+        }}
+        type="button"
+      >
+        <Icon name="plus" small />
+        {lt(language, "oa_add")}
+      </button>
+      <Failure text={failure} />
+    </Dialog>
   );
 }
 
@@ -691,6 +1081,14 @@ function PostedCard({
         </h2>
       </header>
       <LinesTable footer={sum} language={language} lines={data.posted} notes />
+      {data.assets.length > 0 && (
+        <AssetsCard
+          assets={data.assets}
+          canEdit={false}
+          language={language}
+          start={opening.start_date}
+        />
+      )}
       <div className="pad">
         <p>
           {sum.debit === sum.credit && (
