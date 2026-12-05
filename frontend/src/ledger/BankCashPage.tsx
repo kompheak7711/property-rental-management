@@ -24,6 +24,7 @@ import {
   cashApi as defaultCashApi,
   type CashBook,
   type CashMonth,
+  type CountHold,
   type MoneyAccount,
 } from "./cashClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
@@ -105,6 +106,14 @@ export function BankCashPage({
     [api, propertyId, month],
   );
   const answer = useRead<BankCash>(active && propertyId !== "", read);
+  // DL-374: cash counts whose difference waits for the Owner, and the decided ones.
+  const readHolds = useCallback(
+    () => api.countHolds(propertyId),
+    [api, propertyId],
+  );
+  const holdList = useRead<CountHold[]>(active && propertyId !== "", readHolds);
+  const holds = holdList.data ?? [];
+  const owner = may("ledger.close");
   if (propertyId === "") {
     return (
       <div className="ui-notice warn" role="status">
@@ -121,6 +130,7 @@ export function BankCashPage({
     setOpened(null);
     setDone(text);
     answer.reload();
+    holdList.reload();
   };
   const open = (which: Opened) => {
     setDone(null);
@@ -203,6 +213,14 @@ export function BankCashPage({
               )}
             </div>
           )}
+          <CountHoldsCard
+            api={api}
+            holds={holds.filter((hold) => hold.status === "WAITING")}
+            language={language}
+            onDone={saved}
+            owner={owner}
+            propertyId={propertyId}
+          />
           <section
             aria-label={lt(language, "bc_t")}
             className="ui-card bc-work"
@@ -286,6 +304,11 @@ export function BankCashPage({
                     api={api}
                     canCount={may("ledger.cash_count")}
                     cash={data.cash}
+                    holds={holds.filter(
+                      (hold) => hold.counted_on === chosen.ends_on,
+                    )}
+                    limit={data.cash_count_limit_cents}
+                    owner={owner}
                     key={chosen.id}
                     language={language}
                     month={chosen}
@@ -710,6 +733,9 @@ function CashPart({
   month,
   rate,
   canCount,
+  holds,
+  limit,
+  owner,
   api,
   onDone,
 }: {
@@ -719,17 +745,35 @@ function CashPart({
   month: CashMonth;
   rate: BankCash["rate"];
   canCount: boolean;
+  /** DL-374: this month's counts that wait for the Owner or were decided. */
+  holds: CountHold[];
+  /** DL-374: the Cash count limit; a bigger difference waits for the Owner. */
+  limit: number | null;
+  /** Holds `ledger.close` (the Owner): the Owner's own count posts at once. */
+  owner: boolean;
   api: CashApi;
   onDone: (text: string) => void;
 }) {
   const end = dayText(month.ends_on);
+  const waitingOf = (code: string) =>
+    holds.find(
+      (hold) => hold.account_code === code && hold.status === "WAITING",
+    ) ?? null;
+  // The newest decided count of an account still to count: a refused one is counted again.
+  const refusedOf = (code: string) =>
+    holds.find(
+      (hold) => hold.account_code === code && hold.status === "REFUSED",
+    ) ?? null;
   const work = useBusy(language);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
   const countTable = useCardLabels();
-  const open = cash.filter((account) => account.count === null);
+  const open = cash.filter(
+    (account) => account.count === null && waitingOf(account.code) === null,
+  );
+  const waits = cash.filter((account) => waitingOf(account.code) !== null);
 
   /** What the typed count is worth in cents, or null when it is not a number yet. */
   function worth(account: CashBook): number | null {
@@ -759,9 +803,15 @@ function CashPart({
     return (
       <div>
         <p>
-          <Chip icon="check" tone="ok">
-            {lt(language, "cc_done")}
-          </Chip>{" "}
+          {waits.length > 0 ? (
+            <Chip icon="clock" tone="warn">
+              {lt(language, "cx_st_wait")}
+            </Chip>
+          ) : (
+            <Chip icon="check" tone="ok">
+              {lt(language, "cc_done")}
+            </Chip>
+          )}{" "}
           {first !== undefined && first !== null && (
             <span className="ui-muted">
               {lt(
@@ -817,9 +867,10 @@ function CashPart({
     setReasonError(null);
     work.run(
       async () => {
+        const waiting: string[] = [];
         for (const [account, value] of values) {
           const khr = account.cash_kind === "CASH_KHR";
-          await api.countCash(propertyId, {
+          const made = await api.countCash(propertyId, {
             account_code: account.code,
             counted_on: month.ends_on,
             counted_cents: khr ? null : value,
@@ -827,13 +878,29 @@ function CashPart({
             exchange_rate_record_id: khr ? (rate?.id ?? null) : null,
             reason: value === account.book_cents ? null : reason.trim(),
           });
+          if (made.waiting) waiting.push(account.code);
         }
+        return waiting;
       },
-      () => {
-        onDone(lt(language, "cc_saved", monthLabel(language, month.starts_on)));
+      (waiting) => {
+        const label = monthLabel(language, month.starts_on);
+        onDone(
+          waiting.length === 0
+            ? lt(language, "cc_saved", label)
+            : lt(language, "cx_saved_wait", label, waiting.join(", ")),
+        );
       },
     );
   }
+
+  // DL-374 (mock-up of 04/12/2026, fix 3): above the limit the difference waits for the Owner.
+  const big =
+    !owner &&
+    limit !== null &&
+    open.some((account) => {
+      const value = worth(account);
+      return value !== null && Math.abs(value - account.book_cents) > limit;
+    });
 
   return (
     <form noValidate onSubmit={save}>
@@ -868,6 +935,19 @@ function CashPart({
                     <span className="ui-sub2">
                       {lt(language, khr ? "cc_khr_n" : "cc_usd_n")}
                     </span>
+                    {account.count === null &&
+                      waitingOf(account.code) === null &&
+                      refusedOf(account.code) !== null && (
+                        <span className="ui-sub2">
+                          {lt(
+                            language,
+                            "cx_refused_s",
+                            refusedOf(account.code)?.decided_by_name ??
+                              lt(language, "by_unknown"),
+                            refusedOf(account.code)?.decision_note ?? "",
+                          )}
+                        </span>
+                      )}
                   </td>
                   <td className="r ui-num">
                     {money(account.book_cents)}
@@ -882,7 +962,16 @@ function CashPart({
                     )}
                   </td>
                   <td>
-                    {account.count !== null ? (
+                    {waitingOf(account.code) !== null ? (
+                      <>
+                        <span className="ui-num">
+                          {money(waitingOf(account.code)?.counted_cents)}
+                        </span>{" "}
+                        <Chip icon="clock" tone="warn">
+                          {lt(language, "cx_st_wait")}
+                        </Chip>
+                      </>
+                    ) : account.count !== null ? (
                       <span className="ui-num">
                         {account.count.counted_riel !== null
                           ? riel(account.count.counted_riel)
@@ -913,14 +1002,16 @@ function CashPart({
                     )}
                   </td>
                   <td aria-live="polite" className="r ui-num">
-                    {account.count !== null
-                      ? money(
-                          account.count.counted_cents -
-                            account.count.book_cents,
-                        )
-                      : value === null
-                        ? "—"
-                        : money(value - account.book_cents)}
+                    {waitingOf(account.code) !== null
+                      ? money(waitingOf(account.code)?.difference_cents)
+                      : account.count !== null
+                        ? money(
+                            account.count.counted_cents -
+                              account.count.book_cents,
+                          )
+                        : value === null
+                          ? "—"
+                          : money(value - account.book_cents)}
                   </td>
                 </tr>
               );
@@ -929,6 +1020,15 @@ function CashPart({
         </table>
       </div>
       <FieldError id="cc-e1" text={error} />
+      {big && (
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>
+            <b>{lt(language, "cx_above", money(limit))}</b>{" "}
+            {lt(language, "cx_waits")}
+          </p>
+        </div>
+      )}
       <div className="ui-field">
         <label htmlFor="cc-r">{lt(language, "cc_why")}</label>
         <p className="ui-muted" id="cc-rh">
@@ -956,6 +1056,186 @@ function CashPart({
         <p className="ui-muted">{lt(language, "f_right")}</p>
       )}
     </form>
+  );
+}
+
+/**
+ * DL-374 (mock-up of 04/12/2026, fix 3 step D): the cash counts whose difference waits for the
+ * Owner. The Owner approves (the difference posts to 6180 Cash short or over) or refuses with a
+ * reason (nothing posts; the cash is counted again). Others see what waits.
+ */
+function CountHoldsCard({
+  language,
+  propertyId,
+  holds,
+  owner,
+  api,
+  onDone,
+}: {
+  language: Language;
+  propertyId: string;
+  holds: CountHold[];
+  owner: boolean;
+  api: CashApi;
+  onDone: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [refusing, setRefusing] = useState<CountHold | null>(null);
+  if (holds.length === 0) return null;
+  return (
+    <section aria-labelledby="cx-title" className="ui-card">
+      <h2 id="cx-title">{lt(language, "cx_t")}</h2>
+      {holds.map((hold) => (
+        <div className="ui-notice warn" key={hold.id}>
+          <Icon name="clock" />
+          <div>
+            <p>
+              <b>
+                {hold.account_code} ·{" "}
+                {accountName(language, {
+                  name_en: hold.account_name,
+                  name_km: hold.account_name_km,
+                })}
+              </b>{" "}
+              ·{" "}
+              {lt(
+                language,
+                "cx_line",
+                dayText(hold.counted_on),
+                money(hold.book_cents),
+                money(hold.counted_cents),
+                money(hold.difference_cents),
+              )}
+            </p>
+            <p className="ui-muted">
+              {lt(
+                language,
+                "cx_reason_by",
+                hold.reason ?? "—",
+                hold.created_by_name ?? lt(language, "by_unknown"),
+              )}
+            </p>
+            {owner ? (
+              <span className="ui-actions">
+                <button
+                  className="ui-btn danger"
+                  disabled={work.busy}
+                  onClick={() => {
+                    setRefusing(hold);
+                  }}
+                  type="button"
+                >
+                  <Icon name="x" small />
+                  {lt(language, "cx_refuse")}
+                </button>
+                <button
+                  className="ui-btn primary"
+                  disabled={work.busy}
+                  onClick={() => {
+                    work.run(async () => {
+                      await api.decideCountHold(
+                        propertyId,
+                        hold.id,
+                        true,
+                        null,
+                      );
+                      return lt(language, "cx_approved");
+                    }, onDone);
+                  }}
+                  type="button"
+                >
+                  <Icon name="check" small />
+                  {lt(language, "cx_approve")}
+                </button>
+              </span>
+            ) : (
+              <p className="ui-muted">{lt(language, "cx_only_owner")}</p>
+            )}
+          </div>
+        </div>
+      ))}
+      <Failure text={work.failure} />
+      {refusing !== null && (
+        <RefuseCountDialog
+          api={api}
+          hold={refusing}
+          language={language}
+          onClose={() => {
+            setRefusing(null);
+          }}
+          onDone={(text) => {
+            setRefusing(null);
+            onDone(text);
+          }}
+          propertyId={propertyId}
+        />
+      )}
+    </section>
+  );
+}
+
+function RefuseCountDialog({
+  language,
+  propertyId,
+  hold,
+  api,
+  onClose,
+  onDone,
+}: {
+  language: Language;
+  propertyId: string;
+  hold: CountHold;
+  api: CashApi;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const why = reason.trim();
+    if (why === "") {
+      setError(lt(language, "br_e_reason"));
+      return;
+    }
+    setError(null);
+    work.run(async () => {
+      await api.decideCountHold(propertyId, hold.id, false, why);
+      return lt(language, "cx_refused", hold.account_code);
+    }, onDone);
+  }
+
+  return (
+    <Dialog
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={lt(language, "cx_refuse")}
+      title={lt(language, "cx_refuse_t", hold.account_code)}
+    >
+      <p>{lt(language, "cx_refuse_n")}</p>
+      <div className="ui-field">
+        <label htmlFor="cx-reason">
+          {lt(language, "reason")}
+          <span className="req">{lt(language, "required")}</span>
+        </label>
+        <input
+          aria-describedby={error === null ? undefined : "cx-reason-e"}
+          autoComplete="off"
+          id="cx-reason"
+          maxLength={300}
+          onChange={(event) => {
+            setReason(event.target.value);
+          }}
+          value={reason}
+        />
+        <FieldError id="cx-reason-e" text={error} />
+      </div>
+      <Failure text={work.failure} />
+    </Dialog>
   );
 }
 

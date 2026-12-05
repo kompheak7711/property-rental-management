@@ -19,6 +19,47 @@ const TEXT = {
   b_capital: ["Capital", "ប្រាក់ម្ចាស់"],
   b_excel: ["Excel", "Excel"],
   b_pdf: ["PDF", "PDF"],
+  // DL-374 (finance fix 3, mock-up of 04/12/2026): a big cash count difference waits for the
+  // Owner. The Khmer is new and needs the native check.
+  cx_above: ["Above the {0} limit.", "លើសកម្រិត {0}។"],
+  cx_waits: [
+    "The difference waits for the Owner. Month-end close waits too.",
+    "ភាពខុសគ្នារង់ចាំម្ចាស់។ ការបិទចុងខែក៏រង់ចាំដែរ។",
+  ],
+  cx_saved_wait: [
+    "Cash count for {0} saved. The difference of {1} waits for the Owner.",
+    "បានរក្សាទុកការរាប់សាច់ប្រាក់ខែ {0}។ ភាពខុសគ្នានៃ {1} រង់ចាំម្ចាស់។",
+  ],
+  cx_st_wait: ["Waiting for the Owner", "រង់ចាំម្ចាស់"],
+  cx_t: [
+    "Cash counts waiting for the Owner",
+    "ការរាប់សាច់ប្រាក់ដែលរង់ចាំម្ចាស់",
+  ],
+  cx_line: [
+    "{0} · books {1} · counted {2} · difference {3}",
+    "{0} · បញ្ជី {1} · រាប់បាន {2} · ខុសគ្នា {3}",
+  ],
+  cx_reason_by: ["Reason: {0}. Counted by {1}.", "មូលហេតុ៖ {0}។ រាប់ដោយ {1}។"],
+  cx_refuse: ["Refuse: count again", "បដិសេធ៖ រាប់ម្ដងទៀត"],
+  cx_approve: ["Approve: post to 6180", "អនុម័ត៖ កត់ទៅ 6180"],
+  cx_refuse_t: ["Refuse the count of {0}", "បដិសេធការរាប់ {0}"],
+  cx_refuse_n: [
+    "Nothing is posted. The cash is counted again.",
+    "គ្មានអ្វីត្រូវកត់ទេ។ សាច់ប្រាក់ត្រូវរាប់ម្ដងទៀត។",
+  ],
+  cx_approved: [
+    "Approved. The difference is posted to 6180 Cash short or over.",
+    "បានអនុម័ត។ ភាពខុសគ្នាបានកត់ទៅ 6180 សាច់ប្រាក់ខ្វះ ឬលើស។",
+  ],
+  cx_refused: ["Refused. Count {0} again.", "បានបដិសេធ។ សូមរាប់ {0} ម្ដងទៀត។"],
+  cx_refused_s: [
+    "The last count was refused by {0}: {1}. Count again.",
+    "ការរាប់ចុងក្រោយត្រូវបានបដិសេធដោយ {0}៖ {1}។ សូមរាប់ម្ដងទៀត។",
+  ],
+  cx_only_owner: [
+    "Only the Owner approves or refuses.",
+    "មានតែម្ចាស់ទេ ដែលអនុម័ត ឬបដិសេធ។",
+  ],
   // Ledger design (DL-341, mock-up of 04/12/2026): each page's sub-line under its title in the
   // page head, one short sentence. The Khmer is new and needs the native check.
   hd_exreqs: [
