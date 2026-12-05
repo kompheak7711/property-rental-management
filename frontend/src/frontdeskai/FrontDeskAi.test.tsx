@@ -420,7 +420,7 @@ describe("Front desk AI settings", () => {
 });
 
 describe("Front desk AI history", () => {
-  it("TEST-FE-2443 puts each reply beside its question with the person, language, marks and cost", async () => {
+  it("TEST-FE-2443 (DL-369) puts a person's chat of the day in one card, each reply under its question with its marks, the hand-over box and the cost", async () => {
     const items = [
       message("a1", "ANSWER", "我们有单间公寓。", {
         reply_to: "q1",
@@ -442,21 +442,27 @@ describe("Front desk AI history", () => {
       <FrontDeskAiHistoryPage active api={api} language="en" propertyId="p1" />,
     );
     const answer = await screen.findByText("我们有单间公寓。");
-    const row = answer.closest("tr");
-    if (row === null) throw new Error("row missing");
-    expect(within(row).getByText("有单间吗？")).toBeTruthy();
-    expect(within(row).getByText("Li Wei")).toBeTruthy();
-    expect(within(row).getByText("Chinese")).toBeTruthy();
-    expect(within(row).getByText("Visit request filled")).toBeTruthy();
-    expect(within(row).getByText("Photos sent")).toBeTruthy();
-    expect(within(row).getByText("$0.02")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    const chat = within(
+      screen.getByRole("article", { name: "Li Wei · Chinese" }),
+    );
+    expect(chat.getByText("有单间吗？").closest(".ais-person")).not.toBeNull();
+    expect(chat.getAllByText("Customer")).toHaveLength(2);
+    const bubble = answer.closest(".ais-ai");
+    if (!(bubble instanceof HTMLElement)) throw new Error("bubble missing");
+    expect(within(bubble).getByText("Visit request filled")).toBeTruthy();
+    expect(within(bubble).getByText("Photos sent")).toBeTruthy();
+    expect(within(bubble).getByText("$0.02")).toBeTruthy();
+    expect(chat.getByText("Passed to the front desk")).toBeTruthy();
     expect(
-      screen.getByText("Passed to front desk: Asked for a lower price"),
+      chat.getByText(
+        "Passed to the front desk at 09:12. Why: Asked for a lower price.",
+      ),
     ).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 
-  it("TEST-FE-2672 (DL-365) wraps the question, the answer and the marks, so the cost stays in view", async () => {
+  it("TEST-FE-2672 (DL-365, DL-369) shows the whole question on the left and the answer on the right with its marks and cost", async () => {
     const api = fakeApi({
       history: vi.fn().mockResolvedValue({
         items: [
@@ -482,17 +488,12 @@ describe("Front desk AI history", () => {
     const question = screen.getByText(
       "Do you have a studio with a balcony for one person from January?",
     );
-    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(
-      screen
-        .getByText("Photos sent")
-        .closest("td")
-        ?.classList.contains("ui-marks"),
-    ).toBe(true);
-    expect(
-      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
-    ).toBe(false);
+    expect(question.closest(".ais-person")).not.toBeNull();
+    const bubble = answer.closest(".ais-ai");
+    expect(bubble).not.toBeNull();
+    expect(screen.getByText("Photos sent").closest(".ais-ai")).toBe(bubble);
+    expect(screen.getByText("$0.02").closest(".ais-ai")).toBe(bubble);
+    expect(screen.getByText("Answered by the AI")).toBeTruthy();
   });
 
   it("TEST-FE-2444 filters by language, says when a language has no chats, and pages older chats", async () => {

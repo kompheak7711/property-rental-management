@@ -21,10 +21,11 @@ const PROPERTY = "005abbee-4a7d-4683-b4ee-06f2b26d393e";
 const ORIGIN = "https://127.0.0.1:5173";
 const BASE = `${ORIGIN}/properties/${PROPERTY}`;
 
-/** A time on Sunday 29 November 2026 in Phnom Penh (UTC+7), as the server writes it. */
-function at(hour, minute) {
+/** A time in Phnom Penh (UTC+7) on Sunday 29 November 2026, or another day of that month, as
+ *  the server writes it. */
+function at(hour, minute, day = 29) {
   const utc = hour - 7;
-  return `2026-11-29T${String(utc).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+00:00`;
+  return `2026-11-${String(day)}T${String(utc).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+00:00`;
 }
 
 const REVIEW = {
@@ -256,14 +257,7 @@ const ANSWERS = [
           body: "I made a Problem report for the air-con. Tap Send to send it to the office.",
           reason: null,
           summary: null,
-          report: {
-            type_name_en: "Air-con",
-            type_name_kh: "ម៉ាស៊ីនត្រជាក់",
-            urgent: false,
-            sent: true,
-            report_number: "UP-0133",
-            expired: false,
-          },
+          report: null,
           cost: "$0.02",
         },
         {
@@ -275,6 +269,43 @@ const ANSWERS = [
           unit_number: "A205",
           tenant_name: "Chan Sreyneang",
           body: "The air-con is dripping water on the floor",
+          reason: null,
+          summary: null,
+          // DL-369: the server puts the filled Problem report on the question.
+          report: {
+            type_name_en: "Air-con",
+            type_name_kh: "ម៉ាស៊ីនត្រជាក់",
+            urgent: false,
+            sent: true,
+            report_number: "UP-0133",
+            expired: false,
+          },
+          cost: "$0.00",
+        },
+        // DL-369: a chat of the day before, with an answer long enough for Show all.
+        {
+          id: "d1000000-0000-4000-8000-000000000008",
+          occurred_at: at(18, 41, 28),
+          kind: "ANSWER",
+          reply_to: "d1000000-0000-4000-8000-000000000007",
+          unit_id: "a1000000-0000-4000-8000-000000000208",
+          unit_number: "U208",
+          tenant_name: "Sok Dara",
+          body: "Moving out at the end of your Lease works like this:\n1. Tell the office 30 days before the day you leave.\n2. The office books a joint inspection of the room with you.\n3. On the last day you give back all keys and key cards.\n4. The office reads the water and power meters.\n5. Your Deposit comes back less any unpaid Invoices and repairs.\n6. The office sends the Deposit to your ABA account within 14 days.\n7. You get a letter with every amount.",
+          reason: null,
+          summary: null,
+          report: null,
+          cost: "$0.03",
+        },
+        {
+          id: "d1000000-0000-4000-8000-000000000007",
+          occurred_at: at(18, 40, 28),
+          kind: "QUESTION",
+          reply_to: null,
+          unit_id: "a1000000-0000-4000-8000-000000000208",
+          unit_number: "U208",
+          tenant_name: "Sok Dara",
+          body: "What do I need to do to move out next month?",
           reason: null,
           summary: null,
           report: null,
