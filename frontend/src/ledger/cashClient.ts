@@ -5,6 +5,7 @@
 
 import {
   csrfToken,
+  LedgerError,
   list,
   maybeText,
   record,
@@ -105,6 +106,36 @@ export interface BankCash {
   money_accounts: MoneyAccount[];
   banks: BankBook[];
   cash: CashBook[];
+  /** DL-374: a count difference above this waits for the Owner; null before the rule. */
+  cash_count_limit_cents: number | null;
+}
+
+/** DL-374: what a saved cash count answers; a big difference may wait for the Owner. */
+export interface CountSaved {
+  id: string;
+  /** True when nothing is posted yet: the difference waits for the Owner. */
+  waiting: boolean;
+}
+
+/** DL-374: a cash count whose difference waits for the Owner, or was decided. */
+export interface CountHold {
+  id: string;
+  counted_on: string;
+  account_code: string;
+  account_name: string;
+  account_name_km: string | null;
+  counted_cents: number;
+  book_cents: number;
+  difference_cents: number;
+  counted_riel: number | null;
+  reason: string | null;
+  limit_cents: number;
+  created_at: string;
+  created_by_name: string | null;
+  status: "WAITING" | "APPROVED" | "REFUSED";
+  decision_note: string | null;
+  decided_at: string | null;
+  decided_by_name: string | null;
 }
 
 export type MoneyRecordKind =
@@ -153,7 +184,16 @@ export interface CashApi {
     propertyId: string,
     body: { topped_up_on: string; from_code: string; amount_cents: number },
   ) => Promise<string>;
-  countCash: (propertyId: string, body: NewCount) => Promise<string>;
+  countCash: (propertyId: string, body: NewCount) => Promise<CountSaved>;
+  /** DL-374: the cash counts that wait for the Owner, and the decided ones. */
+  countHolds: (propertyId: string) => Promise<CountHold[]>;
+  /** DL-374: the Owner approves (posts the difference to 6180) or refuses (a note is needed). */
+  decideCountHold: (
+    propertyId: string,
+    holdId: string,
+    approve: boolean,
+    note: string | null,
+  ) => Promise<string>;
   matchBank: (
     propertyId: string,
     body: {
@@ -257,8 +297,38 @@ function cashOf(value: unknown): CashBook {
   };
 }
 
-async function send(path: string, body: object): Promise<string> {
-  const data = record(
+const HOLD_STATUSES = ["WAITING", "APPROVED", "REFUSED"] as const;
+
+function countHoldOf(value: unknown): CountHold {
+  const row = record(value);
+  const status = HOLD_STATUSES.find((item) => item === row.status);
+  if (status === undefined) throw new LedgerError();
+  return {
+    id: text(row.id),
+    counted_on: text(row.counted_on),
+    account_code: text(row.account_code),
+    account_name: text(row.account_name),
+    account_name_km: maybeText(row.account_name_km),
+    counted_cents: whole(row.counted_cents),
+    book_cents: whole(row.book_cents),
+    difference_cents: whole(row.difference_cents),
+    counted_riel: maybeWhole(row.counted_riel),
+    reason: maybeText(row.reason),
+    limit_cents: whole(row.limit_cents),
+    created_at: text(row.created_at),
+    created_by_name: maybeText(row.created_by_name),
+    status,
+    decision_note: maybeText(row.decision_note),
+    decided_at: maybeText(row.decided_at),
+    decided_by_name: maybeText(row.decided_by_name),
+  };
+}
+
+async function post(
+  path: string,
+  body: object,
+): Promise<Record<string, unknown>> {
+  return record(
     await request(path, {
       method: "POST",
       headers: {
@@ -268,7 +338,10 @@ async function send(path: string, body: object): Promise<string> {
       body: JSON.stringify(body),
     }),
   );
-  return text(data.id);
+}
+
+async function send(path: string, body: object): Promise<string> {
+  return text((await post(path, body)).id);
 }
 
 export const cashApi: CashApi = {
@@ -311,6 +384,7 @@ export const cashApi: CashApi = {
       }),
       banks: list(data.banks).map(bankOf),
       cash: list(data.cash).map(cashOf),
+      cash_count_limit_cents: maybeWhole(data.cash_count_limit_cents),
     };
   },
   async entryOf(propertyId, kind, recordId) {
@@ -330,8 +404,20 @@ export const cashApi: CashApi = {
   topUp(propertyId, body) {
     return send(`${root(propertyId)}/ledger/petty-cash-top-ups`, body);
   },
-  countCash(propertyId, body) {
-    return send(`${root(propertyId)}/ledger/cash-counts`, body);
+  async countCash(propertyId, body) {
+    const data = await post(`${root(propertyId)}/ledger/cash-counts`, body);
+    return { id: text(data.id), waiting: data.waiting === true };
+  },
+  async countHolds(propertyId) {
+    return list(
+      await request(`${root(propertyId)}/ledger/cash-count-holds`),
+    ).map(countHoldOf);
+  },
+  decideCountHold(propertyId, holdId, approve, note) {
+    return send(
+      `${root(propertyId)}/ledger/cash-count-holds/${encodeURIComponent(holdId)}/decision`,
+      { approve, note },
+    );
   },
   matchBank(propertyId, body) {
     return send(`${root(propertyId)}/ledger/bank-matches`, body);
