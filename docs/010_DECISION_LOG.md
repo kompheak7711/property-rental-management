@@ -4927,6 +4927,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-345 (the Overview), DL-346 (pull request 6).
 - **Decision date:** 2026-12-05.
 
+## DL-348 — Ledger design, pull request 8: the open tab's name shows once
+
+- **Type:** `UI DESIGN DECISION` (owner, 5 Dec 2026, thread "Improve Ledger design": "the problem is that every pages and tab has double title"; the way to fix it is Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change.
+- **Problem.** On the 20 Ledger pages with a tab row, the big title was the open tab's name, so "Journal entries" stood over a tab row whose open tab was "Journal entries". A look at all 82 screens of the screen check found it only on the Ledger: Invoices, Long stays, Inventory and Telegram already let the tabs name the page (owner 13/11/2026).
+- **Rule.** Where a tab row shows under the title, the title names the menu item and the tabs name its pages: "Accounting" over Journal entries, Chart of accounts, Fixed assets, Opening balances; "Money in and out"; "Financial reports"; "Month end". The page's short line and buttons stay where they were. A page without a tab row (the Ledger Overview, or a person who may open only one page of an item) keeps its own name as the title. The browser tab still names the open page.
+- **Built.** `shell/AppShell.tsx`: the visible title is the menu item's name when the tab row shows.
+- **Tests:** TEST-FE-2630 (each of the four items in English, Accounting in Khmer, the Overview); TEST-FE-2610 now reads the title "Month end".
+- **Khmer:** no new text (the menu item names of DL-346 are used).
+- **Links:** DL-341 (the Ledger page head), DL-346 (the menu by job), DL-347 (pull request 7).
+- **Decision date:** 2026-12-05.
+
 ## DL-367 — AI staff design, pull request 3: one page per AI, with its head, tabs and the Owner's On and Off switch; the AI settings move into each page
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": PRD OK 16:52, mock-up OK 17:08 (boards "AI Manager: Today", "Turn off an AI", "Tenant helper: Settings"), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.

@@ -653,9 +653,10 @@ describe("V1-058 R1 app shell", () => {
 describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
   it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, while Invoices keeps the tab row as its head", () => {
     renderShell("lclose");
+    // Ledger design 8 (DL-348): the title names the menu item; the open tab names the page.
     const title = screen.getByRole("heading", {
       level: 1,
-      name: "Month-end close",
+      name: "Month end",
     });
     expect(title).not.toHaveClass("ui-sr");
     expect(title.closest(".shell-head")).not.toHaveClass("shell-head-tabbed");
@@ -672,5 +673,45 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
     const invoices = screen.getByRole("heading", { level: 1 });
     expect(invoices).toHaveClass("ui-sr");
     expect(invoices.closest(".shell-head")).toHaveClass("shell-head-tabbed");
+  });
+
+  it("TEST-FE-2630 the open tab's name shows once: the title names the menu item over its tab row, in English and Khmer", () => {
+    // Counted in the page itself; the side menu lists the tabs under its item too.
+    const shown = (name: string) =>
+      within(screen.getByRole("main"))
+        .queryAllByText(name)
+        .filter((node) => node.closest(".ui-sr") === null).length;
+    for (const [page, item, tab] of [
+      ["journal", "Accounting", "Journal entries"],
+      ["statements", "Financial reports", "Financial statements"],
+      ["bankcash", "Money in and out", "Bank and cash"],
+      ["lclose", "Month end", "Month-end close"],
+    ] as const) {
+      renderShell(page);
+      expect(
+        screen.getByRole("heading", { level: 1, name: item }),
+      ).toBeVisible();
+      expect(shown(tab)).toBe(1);
+      expect(
+        within(screen.getByRole("navigation", { name: item })).getByRole(
+          "link",
+          { name: tab },
+        ),
+      ).toHaveAttribute("aria-current", "page");
+      // The browser tab still names the open page.
+      expect(document.title).toContain(tab);
+      cleanup();
+    }
+    renderShell("journal", "km");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "គណនេយ្យ" }),
+    ).toBeVisible();
+    cleanup();
+    // A page with no tab row keeps its own name as the title.
+    renderShell("loverview");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ledger overview" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("navigation", { name: "Overview" })).toBeNull();
   });
 });
