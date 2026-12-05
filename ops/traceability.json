@@ -82369,6 +82369,58 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "After a refusal the count form says who refused and why."
+    },
+    {
+      "test_id": "test_the_assets_list_puts_each_old_item_in_the_register",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "The Assets list of the Opening balances puts each old item in the Fixed asset register with its depreciation before the start."
+    },
+    {
+      "test_id": "test_an_item_sold_or_thrown_away_leaves_the_books",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Sold or thrown away catches up depreciation to the month before, takes the item off the books and puts the gain or loss on account 4120."
+    },
+    {
+      "test_id": "test_account_4120_is_in_the_chart_template",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Account 4120 Gain or loss on assets sold is in the chart template and every started chart."
+    },
+    {
+      "test_id": "test_migration_497_follows_493_and_is_the_head",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Migration 497 follows 493 and is the only head."
+    },
+    {
+      "test_id": "test_old_assets_and_assets_sold_are_owner_changes_in_the_database_shape",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_close_api.py",
+      "status": "implemented",
+      "notes": "The Assets list and Sold or thrown away go through the Owner-only database functions."
     }
   ]
 }
