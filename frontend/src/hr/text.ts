@@ -1690,6 +1690,54 @@ const TEXT = {
   e_open_loans: ["Open Salary loans", "បើកប្រាក់កម្ចីប្រាក់ខែ"],
   // new
   e_open_payroll: ["Open payroll", "បើកបញ្ជីប្រាក់ខែ"],
+  // HR design 5 (DL-361, picture approved 04/12/2026): the short rule lines, the Payroll page's
+  // top card and the Attendance today strip. All Khmer here is new and needs the native check.
+  // new
+  rule_more: ["More", "មើលបន្ថែម"],
+  // new
+  rule_less: ["Less", "បង្ហាញតិចវិញ"],
+  // new
+  p_rule_short: [
+    "Rule: salaries are paid on day {0} of the next month. Salary tax and NSSF are off for now.",
+    "ច្បាប់៖ ប្រាក់ខែបើកនៅថ្ងៃទី {0} នៃខែបន្ទាប់។ ពន្ធលើប្រាក់បៀវត្ស និង ប.ស.ស បិទសិន។",
+  ],
+  // new
+  l_rule_short: [
+    "Rule: a loan is up to {0} of one month's salary, at most {1} open per person. The Owner approves.",
+    "ច្បាប់៖ ប្រាក់កម្ចីយ៉ាងច្រើន {0} នៃប្រាក់ខែមួយខែ មិនទាន់សងយ៉ាងច្រើន {1} ក្នុងមួយនាក់។ ម្ចាស់អនុម័ត។",
+  ],
+  // new
+  p_not_made: [
+    "Payroll for {0} is not made yet.",
+    "បញ្ជីប្រាក់ខែ {0} មិនទាន់បានធ្វើទេ។",
+  ],
+  // new
+  p_not_made_who: [
+    "Someone who prepares payroll makes it.",
+    "អ្នករៀបចំបញ្ជីប្រាក់ខែជាអ្នកធ្វើវា។",
+  ],
+  // new
+  p_earlier: ["Earlier months", "ខែមុនៗ"],
+  // new
+  p_month: ["Month", "ខែ"],
+  // new
+  p_number: ["Payroll no.", "លេខបញ្ជី"],
+  // new
+  p_people_t: ["People", "ចំនួនមនុស្ស"],
+  // new
+  p_see_lines: [
+    "See the {0} people and their lines",
+    "មើលមនុស្ស {0} នាក់ និងបន្ទាត់របស់ពួកគេ",
+  ],
+  // new
+  p_see_lines_1: [
+    "See the 1 person and their lines",
+    "មើលមនុស្ស 1 នាក់ និងបន្ទាត់របស់គាត់",
+  ],
+  // new
+  p_steps: ["Payroll steps, {0}", "ជំហានបញ្ជីប្រាក់ខែ {0}"],
+  // new
+  a_today_strip: ["Today's count", "ចំនួនថ្ងៃនេះ"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type HrTextKey = keyof typeof TEXT;

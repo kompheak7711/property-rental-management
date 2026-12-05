@@ -36,6 +36,7 @@ import {
   type TodayLine,
   type TodayState,
 } from "./hrClient";
+import { PayrollSteps } from "./PayrollSteps";
 import { codeText, ht } from "./text";
 
 export interface HrOverviewPageProps {
@@ -426,8 +427,6 @@ function TodayCard({
   );
 }
 
-type StepState = "done" | "now" | "back" | "later";
-
 function PayCard({
   language,
   today,
@@ -451,45 +450,6 @@ function PayCard({
     needs.some(
       (need) => need.kind === "PAYROLL" && need.run_id === payroll.run_id,
     );
-  const lastAt = (type: string) =>
-    payroll?.events
-      .filter((event) => event.event_type === type)
-      .map((event) => event.at)
-      .pop() ?? null;
-  const steps: { label: string; state: StepState; note: string }[] = [];
-  if (payroll !== null) {
-    const sent =
-      payroll.state === "SENT_FOR_APPROVAL" || payroll.state === "APPROVED";
-    const approved = payroll.state === "APPROVED";
-    const paid = payroll.people > 0 && payroll.paid >= payroll.people;
-    const waiting = ht(language, yours ? "ov_s_yours" : "ov_s_waits");
-    const doneNote = (at: string | null) =>
-      ht(language, "ov_s_done", shortDay(at?.slice(0, 10)));
-    steps.push({
-      label: ht(language, "ov_s_made"),
-      state: "done",
-      note: doneNote(lastAt("LIST_MADE")),
-    });
-    steps.push({
-      label: ht(language, "ov_s_sent"),
-      state: sent ? "done" : payroll.state === "SENT_BACK" ? "back" : "now",
-      note: sent
-        ? doneNote(lastAt("SENT_FOR_APPROVAL"))
-        : payroll.state === "SENT_BACK"
-          ? ht(language, "ov_s_sent_back")
-          : waiting,
-    });
-    steps.push({
-      label: ht(language, "ov_s_approved"),
-      state: approved ? "done" : sent ? "now" : "later",
-      note: approved ? doneNote(lastAt("APPROVED")) : sent ? waiting : "",
-    });
-    steps.push({
-      label: ht(language, "ov_s_paid"),
-      state: paid ? "done" : approved ? "now" : "later",
-      note: ht(language, "ov_paid_of", payroll.paid, payroll.people),
-    });
-  }
   return (
     <section
       aria-labelledby="hr-ov-pay"
@@ -532,18 +492,14 @@ function PayCard({
       {payroll === null ? (
         <p className="ui-tnone">{ht(language, "ov_no_payroll", month)}</p>
       ) : (
-        <ol aria-label={ht(language, "ov_steps", month)} className="hr-steps">
-          {steps.map((step) => (
-            <li
-              aria-current={step.state === "now" ? "step" : undefined}
-              className={step.state}
-              key={step.label}
-            >
-              <b>{step.label}</b>
-              {step.note !== "" && <span>{step.note}</span>}
-            </li>
-          ))}
-        </ol>
+        <PayrollSteps
+          label={ht(language, "ov_steps", month)}
+          language={language}
+          paid={payroll.paid}
+          people={payroll.people}
+          run={payroll}
+          yours={yours}
+        />
       )}
       <div className="hr-ov-payfoot">
         <p>

@@ -29,6 +29,7 @@ import {
   type AttendanceDay,
   type AttendanceMonth,
   type AttendanceWeek,
+  type DayLine,
   type Employee,
   type EmployeeDetail,
   type HrApi,
@@ -2903,5 +2904,457 @@ describe("HR design PR 4: the Employees list and the employee page (DL-360, owne
     expect(
       within(head).getByRole("tab", { name: "ទិដ្ឋភាពទូទៅ" }),
     ).toBeVisible();
+  });
+});
+
+describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04/12/2026)", () => {
+  const SENT: PayrollDetail = {
+    ...RUN,
+    state: "SENT_FOR_APPROVAL",
+    events: [
+      ...RUN.events,
+      {
+        event_type: "SENT_FOR_APPROVAL",
+        reason: null,
+        own_request_note: null,
+        at: "2026-11-02T09:00:00+07:00",
+        by: "Accountant",
+      },
+    ],
+  };
+  const SEPTEMBER: PayrollDetail = {
+    ...RUN,
+    run_id: "run-0",
+    run_number: "PAY260000",
+    salary_month: "2026-09-01",
+    pay_date: "2026-10-05",
+    state: "APPROVED",
+  };
+  function payrollApi(
+    current: PayrollDetail | null,
+    more: Partial<PayrollList> = {},
+  ) {
+    return fakeApi({
+      payrolls: vi.fn(() =>
+        Promise.resolve({
+          ...PAYROLLS,
+          ...more,
+          runs: current === null ? [] : [current, SEPTEMBER],
+        }),
+      ),
+      payroll: vi.fn(() => Promise.resolve(current ?? RUN)),
+    });
+  }
+  function renderPayroll(api: HrApi, language: "en" | "km" = "en") {
+    return render(
+      <PayrollPage
+        active
+        api={api}
+        language={language}
+        propertyId={PROPERTY}
+      />,
+    );
+  }
+  const line = (id: string, name: string, more: Partial<DayLine>): DayLine => {
+    const [first] = DAY.people;
+    if (first === undefined) throw new Error("The sample has a line");
+    return {
+      ...first,
+      employee_id: id,
+      name_en: name,
+      entry_id: null,
+      status: null,
+      check_in_at: null,
+      check_out_at: null,
+      source: null,
+      late_minutes: null,
+      scans: [],
+      ...more,
+    };
+  };
+  // Today, 07:00 in Phnom Penh: the Morning shift (06:30) has started, the Afternoon one has not.
+  const TODAY: AttendanceDay = {
+    ...DAY,
+    day: "2026-11-05",
+    shifts: [
+      ...CHOICES.shifts,
+      {
+        code: "AFTERNOON",
+        starts_at: "14:00",
+        ends_at: "22:00",
+        name_en: "Afternoon",
+        name_km: "វេនរសៀល",
+      },
+    ],
+    people: [
+      line("emp-1", "Chan Dara", {
+        status: "WORKED",
+        check_in_at: "2026-11-05T06:50:00+07:00",
+        late_minutes: 20,
+      }),
+      line("emp-2", "Sok Vanna", {
+        status: "WORKED",
+        check_in_at: "2026-11-05T06:20:00+07:00",
+        late_minutes: 0,
+      }),
+      line("emp-3", "Keo Sophea", {}),
+      line("emp-4", "Lim Sreypov", {
+        planned_shift: "AFTERNOON",
+        shift_code: null,
+      }),
+      line("emp-5", "Mao Sokha", { status: "LEAVE_SICK" }),
+      line("emp-6", "Nget Sreyleak", { status: "DAY_OFF", day_off: true }),
+    ],
+  };
+  function atSeven() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-05T07:00:00+07:00"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+  }
+  function counts(strip: HTMLElement): Record<string, string> {
+    return Object.fromEntries(
+      [...strip.querySelectorAll("div")].map((tile) => [
+        tile.querySelector("dt")?.textContent ?? "",
+        tile.querySelector("dd")?.textContent ?? "",
+      ]),
+    );
+  }
+
+  it("TEST-FE-2740 the rule is one short line; More shows the full rule words, unchanged, and Less hides them", async () => {
+    renderPayroll(payrollApi(SENT));
+    const more = await screen.findByRole("button", { name: "More" });
+    expect(
+      screen.getByText(
+        /^Rule: salaries are paid on day 5 of the next month\. Salary tax and NSSF are off for now\./,
+      ),
+    ).toBeVisible();
+    const full = screen.getByText(/^Business rule: salaries are paid on day 5/);
+    expect(full).not.toBeVisible();
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(full).toBeVisible();
+    expect(
+      screen.getByText(/^Salary tax and NSSF deductions are turned off/),
+    ).toBeVisible();
+    const less = screen.getByRole("button", { name: "Less" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    expect(less.getAttribute("aria-controls")).toBe(
+      full.parentElement?.getAttribute("id"),
+    );
+    fireEvent.click(less);
+    expect(full).not.toBeVisible();
+    cleanup();
+    render(
+      <LoansPage active api={fakeApi()} language="en" propertyId={PROPERTY} />,
+    );
+    expect(
+      await screen.findByText(
+        /^Rule: a loan is up to 50% of one month's salary, at most 1 open per person\. The Owner approves\./,
+      ),
+    ).toBeVisible();
+    const loanRule = screen.getByText(
+      /^Business rule: a loan can be up to 50%/,
+    );
+    expect(loanRule).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(loanRule).toBeVisible();
+  });
+
+  it("TEST-FE-2741 the payroll that pays next is a card on top with its four steps, pay day and totals; the others are under Earlier months", async () => {
+    renderPayroll(payrollApi(SENT));
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(card).getByText("PAY260001 · Pay on 05/11/2026"),
+    ).toBeVisible();
+    const steps = await within(card).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((item) => item.className)).toEqual([
+      "done",
+      "done",
+      "now",
+      "later",
+    ]);
+    expect(items[0]).toHaveTextContent("List made01/11 ✓");
+    expect(items[1]).toHaveTextContent("Sent for approval02/11 ✓");
+    expect(items[2]).toHaveTextContent("ApprovedWaits for you");
+    expect(items[2]).toHaveAttribute("aria-current", "step");
+    expect(items[3]).toHaveTextContent("Paid0 of 1 paid");
+    const totals = card.querySelector("dl.hr-p-totals");
+    if (!(totals instanceof HTMLElement)) throw new Error("no totals");
+    expect(within(totals).getByText("People").nextSibling).toHaveTextContent(
+      "1",
+    );
+    expect(within(totals).getByText("Earnings").nextSibling).toHaveTextContent(
+      "$300.00",
+    );
+    expect(
+      within(totals).getByText("Deductions").nextSibling,
+    ).toHaveTextContent("$9.68");
+    expect(within(totals).getByText("Net pay").nextSibling).toHaveTextContent(
+      "$290.32",
+    );
+    expect(
+      within(card).getByRole("link", {
+        name: "See the 1 person and their lines",
+      }),
+    ).toHaveAttribute("href", "#/payroll/run-1");
+    const earlier = screen.getByRole("region", { name: "Earlier months" });
+    const rows = within(earlier).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("September 2026");
+    expect(rows[0]).toHaveTextContent("PAY260000");
+    expect(rows[0]).toHaveTextContent("Pay on 05/10/2026");
+    expect(within(earlier).queryByText("October 2026")).toBeNull();
+  });
+
+  it("TEST-FE-2742 the card has the step this person may take now: Send for approval for who prepares, Send back and Approve for who approves", async () => {
+    const made = payrollApi(RUN);
+    renderPayroll(made);
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    const steps = await within(card).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    expect(within(steps).getAllByRole("listitem")[1]).toHaveTextContent(
+      "Sent for approvalWaits for you",
+    );
+    expect(
+      within(card).queryByRole("button", { name: "Approve payroll" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Send for approval" }),
+    );
+    await screen.findByText("Sent to the Owner.");
+    expect(made.payrollStep).toHaveBeenCalledWith(PROPERTY, "run-1", {
+      step: "SEND",
+    });
+    cleanup();
+    renderPayroll(payrollApi(RUN, { can_prepare: false }));
+    const other = await screen.findByRole("region", { name: "October 2026" });
+    const waiting = await within(other).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    expect(within(waiting).getAllByRole("listitem")[1]).toHaveTextContent(
+      "Sent for approvalWaiting",
+    );
+    expect(within(other).queryByRole("button")).toBeNull();
+    cleanup();
+    const sent = payrollApi(SENT);
+    renderPayroll(sent);
+    const owner = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      await within(owner).findByRole("button", { name: "Send back" }),
+    ).toBeVisible();
+    expect(
+      within(owner).queryByRole("button", { name: "Send for approval" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(owner).getByRole("button", { name: "Approve payroll" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: /Approve payroll/ }),
+    ).toBeVisible();
+  });
+
+  it("TEST-FE-2743 a month with no payroll yet says so, with Create payroll for who prepares it, and no Earlier months when there are none", async () => {
+    renderPayroll(payrollApi(null));
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(card).getByText("Payroll for October 2026 is not made yet."),
+    ).toBeVisible();
+    expect(
+      within(card).getByRole("button", {
+        name: "Create payroll for October 2026",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Earlier months" })).toBeNull();
+    cleanup();
+    renderPayroll(payrollApi(null, { can_prepare: false }));
+    const other = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(other).getByText("Someone who prepares payroll makes it."),
+    ).toBeVisible();
+    expect(within(other).queryByRole("button")).toBeNull();
+  });
+
+  it("TEST-FE-2744 each salary loan has the initials beside the name, and what is still owed on a paid-out loan stands out", async () => {
+    const [first] = LOANS.loans;
+    if (first === undefined) throw new Error("The sample has a loan");
+    render(
+      <LoansPage
+        active
+        api={fakeApi({
+          loans: vi.fn(() =>
+            Promise.resolve({
+              ...LOANS,
+              loans: [
+                first,
+                {
+                  ...first,
+                  loan_id: "loan-2",
+                  loan_number: "SL260002",
+                  employee_id: "emp-2",
+                  name_en: "Sok Vanna",
+                  state: "PAID_OUT" as const,
+                  repaid_usd_cents: 6_000,
+                  owed_usd_cents: 4_000,
+                },
+              ],
+            }),
+          ),
+        })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const owed = await screen.findByText("$40.00");
+    expect(owed.tagName).toBe("B");
+    expect(owed).toHaveClass("hr-owed");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    const [waiting, paidOut] = rows;
+    if (waiting === undefined || paidOut === undefined)
+      throw new Error("two rows");
+    expect(within(waiting).getByText("CD")).toHaveClass("hr-av");
+    expect(within(waiting).getByText("CD")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(waiting).getByText("—")).toBeVisible();
+    expect(within(paidOut).getByText("SV")).toHaveClass("hr-av");
+    expect(
+      within(paidOut).getByText("Sok Vanna").closest(".hr-who"),
+    ).not.toBeNull();
+  });
+
+  it("TEST-FE-2745 the daily sheet for today counts who is planned, checked in, late, not in yet and on leave; another day has no count", async () => {
+    atSeven();
+    const api = fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) });
+    render(
+      <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const strip = await screen.findByLabelText("Today's count");
+    // Day off is not planned; Lim's afternoon shift has not started, so Lim is planned, not late.
+    expect(counts(strip)).toEqual({
+      "Planned to work": "4",
+      "Checked in": "2",
+      Late: "1",
+      "Not in yet": "1",
+      "On leave": "1",
+    });
+    cleanup();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(DAY)) })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    await screen.findByText("Late 20 min");
+    expect(screen.queryByLabelText("Today's count")).toBeNull();
+  });
+
+  it("TEST-FE-2746 on a phone the shift is one drop-down list; it narrows the sheet and the count, in step with the shift buttons", async () => {
+    atSeven();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const pick = await screen.findByRole("combobox", { name: "Shift" });
+    expect(pick.closest("label")).toHaveClass("hr-shift-pick");
+    expect(
+      within(pick)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "All shifts",
+      "Morning shift",
+      "Afternoon shift",
+      "Night shift",
+      "Office hours (7:00–11:00, 13:00–17:00)",
+    ]);
+    fireEvent.change(pick, { target: { value: "AFTERNOON" } });
+    const buttons = screen.getByRole("group", { name: "Shift" });
+    expect(buttons).toHaveClass("hr-shift-seg");
+    expect(
+      within(buttons).getByRole("button", { name: "Afternoon shift" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Lim Sreypov")).toBeVisible();
+    expect(screen.queryByText("Keo Sophea")).toBeNull();
+    expect(counts(screen.getByLabelText("Today's count"))).toEqual({
+      "Planned to work": "1",
+      "Checked in": "0",
+      Late: "0",
+      "Not in yet": "0",
+      "On leave": "0",
+    });
+    fireEvent.click(
+      within(buttons).getByRole("button", { name: "All shifts" }),
+    );
+    expect(pick).toHaveValue("ALL");
+  });
+
+  it("TEST-FE-2747 the side menu's plain address always opens the daily sheet, not the view used last (browser test 25/11, finding 8)", async () => {
+    window.history.replaceState(null, "", "#/attendance?show=week");
+    render(
+      <AttendancePage
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const views = screen.getByRole("group", { name: "Attendance" });
+    await waitFor(() => {
+      expect(
+        within(views).getByRole("button", { name: "Weekly plan" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+    window.history.replaceState(null, "", "#/attendance");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => {
+      expect(
+        within(views).getByRole("button", { name: "Daily sheet" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(await screen.findByText("Late 20 min")).toBeVisible();
+  });
+
+  it("TEST-FE-2748 the payroll card, the short rule line and today's count read in Khmer too", async () => {
+    renderPayroll(payrollApi(null), "km");
+    expect(
+      await screen.findByText(/^ច្បាប់៖ ប្រាក់ខែបើកនៅថ្ងៃទី 5 នៃខែបន្ទាប់។/),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "មើលបន្ថែម" })).toBeVisible();
+    expect(
+      screen.getByText(/^បញ្ជីប្រាក់ខែ .* មិនទាន់បានធ្វើទេ។$/),
+    ).toBeVisible();
+    cleanup();
+    atSeven();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) })}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    const strip = await screen.findByLabelText("ចំនួនថ្ងៃនេះ");
+    expect(counts(strip)).toEqual({
+      គ្រោងធ្វើការ: "4",
+      បានចូល: "2",
+      យឺត: "1",
+      មិនទាន់ចូល: "1",
+      ឈប់សម្រាក: "1",
+    });
+    expect(screen.getByRole("combobox", { name: "វេន" })).toBeVisible();
   });
 });
