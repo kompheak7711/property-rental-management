@@ -19,7 +19,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 from test_default_role_bundles_migration import SEED_QUERY
-from test_hr_employees_migration import ADD, READ, STEP, id_document
+from test_hr_employees_migration import ADD, NEW_ITEMS, READ, STEP, id_document
 from test_parking_spaces_migration import Db, connection, migrated_database_url, refusal, setup
 from test_role_bundle_migration import add_account, assign
 from test_unit_migration import insert_unit
@@ -116,6 +116,8 @@ def _employee(connection: Db, owner: UUID, prop: UUID, name: str, today: date) -
             "place_of_birth": "Kandal",
         },
         "id_document": id_document(),
+        # DL-356: Add employee also needs these (migration 20271005_492).
+        **NEW_ITEMS,
     }
     return UUID(str(_one(connection, ADD, (prop, json.dumps(form), owner))))
 
@@ -135,7 +137,7 @@ def _entry(connection: Db, owner: UUID, prop: UUID, employee: UUID, day: date, *
 
 def test_ai_manager_reviews_migration_follows_473_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271010_495"]  # step 4 (DL-290) follows 475
+    assert scripts.get_heads() == ["20271005_492"]  # step 4 (DL-290) follows 475
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270916_473"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

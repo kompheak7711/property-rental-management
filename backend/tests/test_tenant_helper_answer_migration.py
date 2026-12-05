@@ -71,7 +71,7 @@ def test_tenant_helper_answer_migration_follows_456_and_is_forward_only() -> Non
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20270829_456"
-    assert scripts.get_heads() == ["20271010_495"]
+    assert scripts.get_heads() == ["20271005_492"]
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
 

@@ -3608,6 +3608,47 @@
     "title": "DraftCorrectionInput",
     "type": "object"
    },
+   "EmergencyContact": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "phone": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Phone",
+      "type": "string"
+     },
+     "relation": {
+      "enum": [
+       "FATHER",
+       "MOTHER",
+       "HUSBAND",
+       "WIFE",
+       "BROTHER",
+       "SISTER",
+       "SON",
+       "DAUGHTER",
+       "OTHER_RELATIVE",
+       "FRIEND",
+       "OTHER"
+      ],
+      "title": "Relation",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "relation",
+     "phone"
+    ],
+    "title": "EmergencyContact",
+    "type": "object"
+   },
    "EmployeeStep": {
     "additionalProperties": false,
     "properties": {
@@ -3636,6 +3677,21 @@
        }
       ],
       "title": "Aba Account Number"
+     },
+     "contract_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "UDC",
+         "FDC"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contract Type"
      },
      "date_of_birth": {
       "anyOf": [
@@ -3672,6 +3728,28 @@
        }
       ],
       "title": "Effective Date"
+     },
+     "emergency_contact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/EmergencyContact"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
      },
      "home_address": {
       "anyOf": [
@@ -3727,6 +3805,25 @@
       ],
       "title": "Job Title Id"
      },
+     "leave_type": {
+      "anyOf": [
+       {
+        "enum": [
+         "RESIGNED",
+         "CONTRACT_ENDED",
+         "DISMISSED",
+         "SERIOUS_MISCONDUCT",
+         "DEATH",
+         "OTHER"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Leave Type"
+     },
      "link_id": {
       "anyOf": [
        {
@@ -3777,6 +3874,18 @@
        }
       ],
       "title": "Name Km"
+     },
+     "nationality": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z]{2}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Nationality"
      },
      "nssf_number": {
       "anyOf": [
@@ -3832,6 +3941,18 @@
       ],
       "title": "Place Of Birth"
      },
+     "probation_ends_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Probation Ends On"
+     },
      "reason": {
       "anyOf": [
        {
@@ -3863,6 +3984,21 @@
       ],
       "title": "Report Role"
      },
+     "sex": {
+      "anyOf": [
+       {
+        "enum": [
+         "FEMALE",
+         "MALE"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sex"
+     },
      "shift_code": {
       "anyOf": [
        {
@@ -3888,7 +4024,8 @@
        "IDENTITY",
        "TELEGRAM_LINK",
        "TELEGRAM_UNLINK",
-       "DOCUMENT_REMOVE"
+       "DOCUMENT_REMOVE",
+       "CONTRACT"
       ],
       "title": "Step",
       "type": "string"
@@ -7887,9 +8024,58 @@
     "title": "NewCode",
     "type": "object"
    },
+   "NewContract": {
+    "additionalProperties": false,
+    "description": "UDC has no end date; FDC needs one. The probation end is optional (3 months at most).",
+    "properties": {
+     "contract_type": {
+      "enum": [
+       "UDC",
+       "FDC"
+      ],
+      "title": "Contract Type",
+      "type": "string"
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     },
+     "probation_ends_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Probation Ends On"
+     }
+    },
+    "required": [
+     "contract_type"
+    ],
+    "title": "NewContract",
+    "type": "object"
+   },
    "NewEmployee": {
     "additionalProperties": false,
     "properties": {
+     "contract": {
+      "$ref": "#/components/schemas/NewContract"
+     },
+     "emergency_contact": {
+      "$ref": "#/components/schemas/EmergencyContact"
+     },
      "hire_again": {
       "anyOf": [
        {
@@ -7900,6 +8086,18 @@
        }
       ],
       "title": "Hire Again"
+     },
+     "id_expires_on": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id Expires On"
      },
      "id_photo": {
       "$ref": "#/components/schemas/IdPhoto"
@@ -7922,6 +8120,11 @@
       "maxLength": 120,
       "minLength": 1,
       "title": "Name Km",
+      "type": "string"
+     },
+     "nationality": {
+      "pattern": "^[A-Z]{2}$",
+      "title": "Nationality",
       "type": "string"
      },
      "pay": {
@@ -7959,6 +8162,14 @@
        }
       ],
       "title": "Reason"
+     },
+     "sex": {
+      "enum": [
+       "FEMALE",
+       "MALE"
+      ],
+      "title": "Sex",
+      "type": "string"
      },
      "shift_code": {
       "anyOf": [
@@ -8010,10 +8221,14 @@
     "required": [
      "name_en",
      "name_km",
+     "sex",
+     "nationality",
      "job_title_id",
      "start_date",
      "identity",
-     "id_photo"
+     "id_photo",
+     "emergency_contact",
+     "contract"
     ],
     "title": "NewEmployee",
     "type": "object"

@@ -425,6 +425,322 @@ const TEXT = {
     // new
     "សូមបន្ថែមរូបថតអត្តសញ្ញាណប័ណ្ណ ឬលិខិតឆ្លងដែន។",
   ],
+  // HR design PR 2 (DL-356, owner 04/12/2026): the six new employee items.
+  e_who_head: [
+    "Who they are",
+    // new
+    "ព័ត៌មានផ្ទាល់ខ្លួន",
+  ],
+  e_reach_head: [
+    "How to reach them",
+    // new
+    "ការទំនាក់ទំនង",
+  ],
+  e_job_head: [
+    "Job and contract",
+    // new
+    "ការងារ និងកិច្ចសន្យា",
+  ],
+  e_pay_signin_head: [
+    "Pay and app sign-in",
+    // new
+    "ប្រាក់ខែ និងការចូលកម្មវិធី",
+  ],
+  e_sex: [
+    "Sex",
+    // new
+    "ភេទ",
+  ],
+  sex_MALE: [
+    "Male",
+    // new
+    "ប្រុស",
+  ],
+  sex_FEMALE: [
+    "Female",
+    // new
+    "ស្រី",
+  ],
+  e_nationality: [
+    "Nationality",
+    // new
+    "សញ្ជាតិ",
+  ],
+  e_id_end: [
+    "ID end date",
+    // new
+    "ថ្ងៃផុតកំណត់អត្តសញ្ញាណប័ណ្ណ",
+  ],
+  e_ec: [
+    "Emergency contact",
+    // new
+    "អ្នកទំនាក់ទំនងពេលអាសន្ន",
+  ],
+  e_ec_name: [
+    "Emergency contact name",
+    // new
+    "ឈ្មោះអ្នកទំនាក់ទំនងពេលអាសន្ន",
+  ],
+  e_ec_relation: [
+    "Relation",
+    // new
+    "ត្រូវជា",
+  ],
+  e_ec_phone: [
+    "Emergency contact phone",
+    // new
+    "លេខទូរស័ព្ទអ្នកទំនាក់ទំនងពេលអាសន្ន",
+  ],
+  e_choose: [
+    "Choose…",
+    // new
+    "ជ្រើសរើស…",
+  ],
+  rel_FATHER: [
+    "Father",
+    // new
+    "ឪពុក",
+  ],
+  rel_MOTHER: [
+    "Mother",
+    // new
+    "ម្ដាយ",
+  ],
+  rel_HUSBAND: [
+    "Husband",
+    // new
+    "ប្ដី",
+  ],
+  rel_WIFE: [
+    "Wife",
+    // new
+    "ប្រពន្ធ",
+  ],
+  rel_BROTHER: [
+    "Brother",
+    // new
+    "បងប្អូនប្រុស",
+  ],
+  rel_SISTER: [
+    "Sister",
+    // new
+    "បងប្អូនស្រី",
+  ],
+  rel_SON: [
+    "Son",
+    // new
+    "កូនប្រុស",
+  ],
+  rel_DAUGHTER: [
+    "Daughter",
+    // new
+    "កូនស្រី",
+  ],
+  rel_OTHER_RELATIVE: [
+    "Other relative",
+    // new
+    "សាច់ញាតិផ្សេងទៀត",
+  ],
+  rel_FRIEND: [
+    "Friend",
+    // new
+    "មិត្តភក្តិ",
+  ],
+  rel_OTHER: [
+    "Other",
+    // new
+    "ផ្សេងៗ",
+  ],
+  e_contract: [
+    "Contract",
+    // new
+    "កិច្ចសន្យា",
+  ],
+  e_contract_type: [
+    "Contract type",
+    // new
+    "ប្រភេទកិច្ចសន្យា",
+  ],
+  ct_UDC: [
+    "No end date (UDC)",
+    // new
+    "គ្មានកំណត់ថិរវេលា (UDC)",
+  ],
+  ct_FDC: [
+    "Fixed end date (FDC)",
+    // new
+    "មានកំណត់ថិរវេលា (FDC)",
+  ],
+  e_contract_start: [
+    "Contract start date",
+    // new
+    "ថ្ងៃចាប់ផ្ដើមកិច្ចសន្យា",
+  ],
+  e_contract_end: [
+    "Contract end date",
+    // new
+    "ថ្ងៃបញ្ចប់កិច្ចសន្យា",
+  ],
+  e_contract_ends: [
+    "ends {0}",
+    // new
+    "បញ្ចប់ {0}",
+  ],
+  e_probation: [
+    "Probation ends",
+    // new
+    "ថ្ងៃបញ្ចប់ការសាកល្បង",
+  ],
+  e_probation_note: [
+    "At most 3 months; 1 month for unskilled work.",
+    // new
+    "យ៉ាងច្រើន ៣ ខែ; ១ ខែ សម្រាប់ការងារមិនត្រូវការជំនាញ។",
+  ],
+  e_probation_row: [
+    "Probation",
+    // new
+    "ការសាកល្បង",
+  ],
+  e_probation_until: [
+    "Until {0}",
+    // new
+    "រហូតដល់ {0}",
+  ],
+  e_probation_ended: [
+    "Ended {0}",
+    // new
+    "បានបញ្ចប់ {0}",
+  ],
+  e_probation_none: [
+    "No probation",
+    // new
+    "គ្មានការសាកល្បង",
+  ],
+  e_night_note: [
+    "Night shift is only for staff aged 18 or older.",
+    // new
+    "វេនយប់សម្រាប់តែបុគ្គលិកអាយុ ១៨ ឆ្នាំឡើងទៅ។",
+  ],
+  e_missing: [
+    "Missing",
+    // new
+    "ខ្វះ",
+  ],
+  e_add_contract: [
+    "Add contract",
+    // new
+    "បន្ថែមកិច្ចសន្យា",
+  ],
+  e_add_contract_t: [
+    "Add contract · {0}",
+    // new
+    "បន្ថែមកិច្ចសន្យា · {0}",
+  ],
+  e_new_contract: [
+    "New contract",
+    // new
+    "កិច្ចសន្យាថ្មី",
+  ],
+  e_new_contract_t: [
+    "New contract · {0}",
+    // new
+    "កិច្ចសន្យាថ្មី · {0}",
+  ],
+  e_new_contract_note: [
+    "A new contract is a new line; the old one stays in History.",
+    // new
+    "កិច្ចសន្យាថ្មីជាបន្ទាត់ថ្មី; កិច្ចសន្យាចាស់នៅតែមានក្នុងប្រវត្តិ។",
+  ],
+  e_leave_type: [
+    "Why they left",
+    // new
+    "មូលហេតុឈប់",
+  ],
+  lt_RESIGNED: [
+    "Resigned",
+    // new
+    "លាលែងពីការងារ",
+  ],
+  lt_CONTRACT_ENDED: [
+    "Contract ended",
+    // new
+    "ផុតកិច្ចសន្យា",
+  ],
+  lt_DISMISSED: [
+    "Dismissed",
+    // new
+    "ត្រូវបានបញ្ឈប់",
+  ],
+  lt_SERIOUS_MISCONDUCT: [
+    "Serious misconduct",
+    // new
+    "កំហុសធ្ងន់ធ្ងរ",
+  ],
+  lt_DEATH: [
+    "Death",
+    // new
+    "មរណភាព",
+  ],
+  lt_OTHER: [
+    "Other",
+    // new
+    "ផ្សេងៗ",
+  ],
+  e_note: [
+    "Note",
+    // new
+    "កំណត់សម្គាល់",
+  ],
+  ae_miss_sex: [
+    "Choose male or female.",
+    // new
+    "សូមជ្រើសរើសប្រុស ឬស្រី។",
+  ],
+  ae_miss_ec_name: [
+    "Enter the emergency contact name.",
+    // new
+    "សូមវាយឈ្មោះអ្នកទំនាក់ទំនងពេលអាសន្ន។",
+  ],
+  ae_miss_ec_relation: [
+    "Choose how they are related.",
+    // new
+    "សូមជ្រើសរើសថាត្រូវជាអ្វី។",
+  ],
+  ae_miss_ec_phone: [
+    "Enter the emergency contact phone, 6 to 30 letters.",
+    // new
+    "សូមវាយលេខទូរស័ព្ទអ្នកទំនាក់ទំនងពេលអាសន្ន ៦ ដល់ ៣០ តួ។",
+  ],
+  ae_miss_contract: [
+    "Choose the contract type.",
+    // new
+    "សូមជ្រើសរើសប្រភេទកិច្ចសន្យា។",
+  ],
+  ae_miss_contract_end: [
+    "Choose the contract end date.",
+    // new
+    "សូមជ្រើសរើសថ្ងៃបញ្ចប់កិច្ចសន្យា។",
+  ],
+  ae_contract_end_after: [
+    "The contract ends after it starts.",
+    // new
+    "ថ្ងៃបញ្ចប់កិច្ចសន្យាត្រូវនៅក្រោយថ្ងៃចាប់ផ្ដើម។",
+  ],
+  ae_probation_bad: [
+    "Probation ends within 3 months of the start.",
+    // new
+    "ការសាកល្បងត្រូវបញ្ចប់ក្នុងរយៈពេល ៣ ខែ ពីថ្ងៃចាប់ផ្ដើម។",
+  ],
+  ae_probation_after_end: [
+    "Probation ends before the contract ends.",
+    // new
+    "ការសាកល្បងត្រូវបញ្ចប់មុនកិច្ចសន្យាបញ្ចប់។",
+  ],
+  lv_miss_type: [
+    "Choose why they left.",
+    // new
+    "សូមជ្រើសរើសមូលហេតុឈប់។",
+  ],
   e_no_jobs: [
     "No job titles yet. Add them in Settings first.",
     // new

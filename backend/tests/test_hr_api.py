@@ -138,7 +138,7 @@ def test_salary_steps_need_manage_salaries_and_if_match() -> None:
     )
     leave = manager.post(
         url,
-        json={"step": "LEAVE", "effective_date": "2026-11-30", "reason": "Moving away"},
+        json={"step": "LEAVE", "effective_date": "2026-11-30", "leave_type": "RESIGNED"},
         headers=HEADERS | {"If-Match": "4"},
     )
     assert leave.status_code == 200
@@ -146,6 +146,47 @@ def test_salary_steps_need_manage_salaries_and_if_match() -> None:
         manager.post(url, json={"step": "SALARY"}, headers=HEADERS | {"If-Match": "4"}).status_code
         == 422
     )
+
+
+def test_the_new_employee_items_go_through_the_steps() -> None:
+    """DL-356: Change details, CONTRACT and LEAVE take the new items with the Manager's right."""
+    flow = InMemoryHr()
+    url = f"{base(flow)}/employees/{flow.employee_id}/steps"
+    manager = client(flow, "hr.employees.manage", "hr.employees.read")
+    headers = HEADERS | {"If-Match": '"2"'}
+    contact = {"name": "Chan Sokha", "relation": "WIFE", "phone": "012888214"}
+    details = {"step": "DETAILS", "sex": "MALE", "nationality": "KH", "emergency_contact": contact}
+    assert manager.post(url, json=details, headers=headers).status_code == 200
+    contract = {
+        "step": "CONTRACT",
+        "effective_date": "2026-12-01",
+        "contract_type": "FDC",
+        "ends_on": "2027-11-30",
+        "probation_ends_on": "2027-02-28",
+    }
+    assert manager.post(url, json=contract, headers=headers).status_code == 200
+    sent = [item[2:5] for name, item in flow.calls if name == "hr_employee_step"]
+    assert sent == [
+        (2, "DETAILS", {"sex": "MALE", "nationality": "KH", "emergency_contact": contact}),
+        (
+            2,
+            "CONTRACT",
+            {
+                "effective_date": "2026-12-01",
+                "contract_type": "FDC",
+                "ends_on": "2027-11-30",
+                "probation_ends_on": "2027-02-28",
+            },
+        ),
+    ]
+    for wrong in (
+        details | {"nationality": "Cambodian"},
+        details | {"sex": "OTHER"},
+        details | {"emergency_contact": contact | {"relation": "COUSIN"}},
+        {"step": "LEAVE", "effective_date": "2026-11-30", "leave_type": "FIRED"},
+        contract | {"contract_type": "PART_TIME"},
+    ):
+        assert manager.post(url, json=wrong, headers=headers).status_code == 422, wrong
 
 
 def test_new_employee_with_pay_needs_manage_salaries(tmp_path: Path) -> None:
@@ -169,6 +210,11 @@ def test_new_employee_with_pay_needs_manage_salaries(tmp_path: Path) -> None:
             "media_type": "image/jpeg",
             "content_base64": base64.b64encode(photo).decode(),
         },
+        "id_expires_on": "2031-03-14",
+        "sex": "FEMALE",
+        "nationality": "KH",
+        "emergency_contact": {"name": "Sample Mother", "relation": "MOTHER", "phone": "012888214"},
+        "contract": {"contract_type": "FDC", "ends_on": "2027-10-31"},
     }
     manager = client(flow, "hr.employees.manage", files=tmp_path)
     made = manager.post(f"{base(flow)}/employees", json=form, headers=HEADERS)
@@ -179,6 +225,11 @@ def test_new_employee_with_pay_needs_manage_salaries(tmp_path: Path) -> None:
     assert isinstance(sent, dict)
     document: dict[str, Any] = sent["id_document"]
     assert "id_photo" not in sent and sent["identity"]["id_type"] == "NATIONAL_ID"
+    # DL-356: the six new items go to the database; the ID end date rides on the ID document.
+    assert "id_expires_on" not in sent and document["expires_on"] == "2031-03-14"
+    assert (sent["sex"], sent["nationality"]) == ("FEMALE", "KH")
+    assert sent["emergency_contact"]["relation"] == "MOTHER"
+    assert sent["contract"] == {"contract_type": "FDC", "ends_on": "2027-10-31"}
     assert document["sha256"] == hashlib.sha256(photo).hexdigest()
     assert (tmp_path / document["storage_key"]).read_bytes() == photo
     with_pay = form | {"pay": {"monthly_salary_usd_cents": 20000, "payment_method": "CASH_USD"}}
@@ -186,7 +237,7 @@ def test_new_employee_with_pay_needs_manage_salaries(tmp_path: Path) -> None:
         403
     )
     # Without the ID details or the photo the form is refused before the database.
-    for missing in ("identity", "id_photo"):
+    for missing in ("identity", "id_photo", "sex", "nationality", "emergency_contact", "contract"):
         short = {key: value for key, value in form.items() if key != missing}
         assert manager.post(f"{base(flow)}/employees", json=short, headers=HEADERS).status_code == (
             422
