@@ -330,6 +330,16 @@ describe("AI team page", () => {
       name: "Sok Dara · Unit U208 is waiting for an answer",
     });
     expect(within(chat).getByText("No answer yet")).toBeTruthy();
+    // A suggestion or FAQ card names its kind once, in its top line: no tag repeats it.
+    for (const kind of ["suggestion", "faq"]) {
+      const card = needs
+        .getAllByRole("article")
+        .find((article) => article.dataset.need === kind);
+      expect(card?.querySelector(".ait-need-top")?.textContent).toMatch(
+        kind === "faq" ? /· FAQ ·/ : /· suggestion ·/,
+      );
+      expect(card?.querySelector(".ui-chip")).toBeNull();
+    }
     expect(chat.querySelector(".ait-why")?.textContent).toBe(
       "Why: Passed to Sophea at 14:21.",
     );
@@ -524,8 +534,8 @@ describe("AI team page", () => {
     ).toBeTruthy();
   });
 
-  it("TEST-FE-2683 All work today keeps the five lists, New task and Reports, and the menu calls the page AI team", async () => {
-    page(fakeApi(busyDay()));
+  it("TEST-FE-2683 All work today keeps the five lists, New task and Reports, the menu calls the page AI team, and an earlier day is named by its date", async () => {
+    const today = page(fakeApi(busyDay()));
     const all = within(await around("All work today", "nav"));
     expect(
       all.getAllByRole("button").map((button) => button.textContent),
@@ -556,5 +566,13 @@ describe("AI team page", () => {
     ]);
     const group = MENU.find((entry) => entry.label?.[0] === "AI staff");
     expect(group?.items[0]?.page).toBe("aioffice");
+    // An earlier day is named by its date, not "this day" (owner, 5 Dec 2026).
+    today.unmount();
+    page(fakeApi(busyDay({ day: "2026-11-28" })));
+    expect(await around("Saturday 28/11/2026", "section")).toBeTruthy();
+    expect(await around("All work on 28/11/2026", "nav")).toBeTruthy();
+    const team = within(await around("Your AI team", "section"));
+    expect(team.getAllByText(/on 28\/11\/2026$/).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/this day/i);
   });
 });
