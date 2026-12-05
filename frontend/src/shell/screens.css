@@ -3650,6 +3650,17 @@ a.ui-kpi.ui-home-kpi {
   color: inherit;
 }
 
+/* HR design 4 (DL-360): a short warning beside a tab's name, such as "1 expires soon". */
+.ui-subtab-note {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
 @media (max-width: 639px) {
   .ui-subtabs {
     flex-wrap: nowrap;

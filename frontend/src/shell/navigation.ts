@@ -51,6 +51,8 @@ export type PageId =
   | "bookscheck"
   // Ledger design 3 (DL-343): the Books reconciliation, moved from the Financial reports.
   | "booksrec"
+  // HR design 3 (DL-355): the HR overview, the first Human resources item.
+  | "hroverview"
   | "employees"
   | "loans"
   | "payroll"
@@ -227,6 +229,9 @@ export const MENU: readonly MenuGroup[] = [
     // owner the same day); its four tabs (HRIS phase 6) are its items.
     label: ["Human resources", "ធនធានមនុស្ស"],
     items: [
+      // HR design 3 (DL-355, picture approved 04/12/2026): the HR overview opens Human
+      // resources: what needs you today, who is at work, pay and what is coming up.
+      { page: "hroverview", icon: "meter" },
       { page: "employees", icon: "staff" },
       { page: "loans", icon: "payments" },
       { page: "payroll", icon: "list" },
@@ -358,6 +363,8 @@ const PAGE_NAMES: Record<PageId, readonly [string, string]> = {
   // new (Accountant AI step 4, DL-282); Khmer needs the native check.
   bookscheck: ["Books check", "ពិនិត្យសៀវភៅបញ្ជី"],
   booksrec: ["Books reconciliation", "ការត្រួតពិនិត្យសៀវភៅ"],
+  // HR design 3 (DL-355); Khmer new, needs the native check.
+  hroverview: ["HR overview", "ទិដ្ឋភាពទូទៅធនធានមនុស្ស"],
   employees: ["Employees", "បុគ្គលិក"],
   loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
   payroll: ["Payroll", "បញ្ជីប្រាក់ខែ"],
@@ -464,6 +471,9 @@ const PAGE_NEEDS: Record<PageId, readonly string[] | null> = {
   bookscheck: ["accountant_ai.books_check"],
   booksrec: ["ledger.read"],
   // HRIS phase 6 (rights table, DB plan 03/11/2026): each tab needs its read right.
+  // HR design 3 (DL-355): each card needs its own read right, so any one of the three opens
+  // the page; the server leaves out the cards the person may not see.
+  hroverview: ["hr.employees.read", "hr.attendance.read", "hr.salaries.read"],
   employees: ["hr.employees.read"],
   loans: ["hr.salaries.read"],
   payroll: ["hr.salaries.read"],

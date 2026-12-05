@@ -1408,6 +1408,288 @@ const TEXT = {
     // new
     "មិនទាន់មានទីតាំង QR។",
   ],
+  // HR design 3 (DL-355, DL-358, owner 04/12/2026): the HR overview, from the approved
+  // pictures (laptop and phone). All Khmer here is new and needs the native check.
+  // new
+  ov_sub: [
+    "What needs you today, who is at work, pay and what is coming up.",
+    "អ្វីដែលត្រូវការអ្នកថ្ងៃនេះ អ្នកណាកំពុងធ្វើការ ប្រាក់ខែ និងអ្វីដែលនឹងមកដល់។",
+  ],
+  // new
+  ov_needs: ["Needs you", "ត្រូវការអ្នក"],
+  // new
+  ov_nothing: ["Nothing needs you now.", "គ្មានអ្វីត្រូវការអ្នកឥឡូវនេះទេ។"],
+  // new
+  ov_open: ["Open", "បើក"],
+  // new
+  ov_n_staff: [
+    "{0} new staff from Telegram",
+    "បុគ្គលិកថ្មី {0} នាក់ពីតេឡេក្រាម",
+  ],
+  // new
+  ov_staff_sub: [
+    "{0} tapped Start and shared a phone, {1}",
+    "{0} បានចុច Start ហើយចែកលេខទូរស័ព្ទ {1}",
+  ],
+  // new
+  ov_n_loan_approve_1: [
+    "1 salary loan to approve",
+    "ប្រាក់កម្ចីប្រាក់ខែ 1 ត្រូវអនុម័ត",
+  ],
+  // new
+  ov_n_loan_approve: [
+    "{0} salary loans to approve",
+    "ប្រាក់កម្ចីប្រាក់ខែ {0} ត្រូវអនុម័ត",
+  ],
+  // new
+  ov_n_loan_pay_1: [
+    "1 approved salary loan to pay out",
+    "ប្រាក់កម្ចីប្រាក់ខែដែលបានអនុម័ត 1 ត្រូវបើកឱ្យ",
+  ],
+  // new
+  ov_n_loan_pay: [
+    "{0} approved salary loans to pay out",
+    "ប្រាក់កម្ចីប្រាក់ខែដែលបានអនុម័ត {0} ត្រូវបើកឱ្យ",
+  ],
+  // new
+  ov_more: ["and {0} more", "និង {0} ទៀត"],
+  // new
+  ov_n_overtime_1: [
+    "1 overtime request to approve",
+    "សំណើម៉ោងបន្ថែម 1 ត្រូវអនុម័ត",
+  ],
+  // new
+  ov_n_overtime: [
+    "{0} overtime requests to approve",
+    "សំណើម៉ោងបន្ថែម {0} ត្រូវអនុម័ត",
+  ],
+  // new
+  ov_n_scans: ["{0} scans to check", "ការស្កែន {0} ត្រូវពិនិត្យ"],
+  // new
+  ov_n_no_out_1: ["1 missing check-out", "ខ្វះការចុះឈ្មោះចេញ 1"],
+  // new
+  ov_n_no_out: ["{0} missing check-outs", "ខ្វះការចុះឈ្មោះចេញ {0}"],
+  // new
+  ov_pay_send: [
+    "Payroll for {0} is ready to send for approval",
+    "បញ្ជីប្រាក់ខែ {0} រួចរាល់សម្រាប់ផ្ញើទៅអនុម័ត",
+  ],
+  // new
+  ov_pay_approve: [
+    "Payroll for {0} waits for your approval",
+    "បញ្ជីប្រាក់ខែ {0} រង់ចាំការអនុម័តរបស់អ្នក",
+  ],
+  // new
+  ov_pay_pay: [
+    "Payroll for {0} is approved: pay the salaries",
+    "បញ្ជីប្រាក់ខែ {0} បានអនុម័ត៖ សូមបើកប្រាក់ខែ",
+  ],
+  // new
+  ov_correction: ["correction {0}", "ការកែតម្រូវ {0}"],
+  // new
+  ov_pay_by: ["{0} by {1} on {2}", "{0} ដោយ {1} ថ្ងៃ {2}"],
+  // new
+  ov_pay_day_is: ["pay day is {0}", "ថ្ងៃបើកប្រាក់ខែ {0}"],
+  // new
+  ov_paid_of: ["{0} of {1} paid", "បានបើក {0} ក្នុងចំណោម {1}"],
+  // new
+  ov_pay_on: ["{0} on {1}", "{0} ថ្ងៃ {1}"],
+  // new
+  ov_office: ["Office hours", "ម៉ោងការិយាល័យ"],
+  // new
+  ov_today: ["Today", "ថ្ងៃនេះ"],
+  // new
+  ov_t_planned: ["Planned to work", "គ្រោងធ្វើការ"],
+  // new
+  ov_t_in: ["Checked in", "បានចូល"],
+  // new
+  ov_t_late: ["Late", "យឺត"],
+  // new
+  ov_t_not_in: ["Not in yet", "មិនទាន់ចូល"],
+  // new
+  ov_t_leave: ["On leave", "ឈប់សម្រាក"],
+  // new
+  ov_t_off: ["Day off", "ថ្ងៃឈប់"],
+  // new
+  ov_not_in_list: ["Not in yet", "មិនទាន់ចូល"],
+  // new
+  ov_from: ["{0} from {1}", "{0} ចាប់ពី {1}"],
+  // new
+  ov_all_in: [
+    "Everyone who should be in has checked in.",
+    "អ្នកដែលត្រូវមកបានចូលទាំងអស់ហើយ។",
+  ],
+  // new
+  ov_no_work: ["Nobody works today.", "គ្មាននរណាធ្វើការថ្ងៃនេះទេ។"],
+  // new
+  ov_sheet: ["Open today's sheet", "បើកតារាងថ្ងៃនេះ"],
+  // new
+  ov_pay: ["Pay", "ប្រាក់ខែ"],
+  // new
+  ov_next_pay: ["Next pay day", "ថ្ងៃបើកប្រាក់ខែបន្ទាប់"],
+  // new
+  ov_net_month: ["Net pay, {0}", "ប្រាក់ខែសុទ្ធ {0}"],
+  // new
+  ov_no_payroll: [
+    "The payroll for {0} is not made yet.",
+    "មិនទាន់ធ្វើបញ្ជីប្រាក់ខែ {0} នៅឡើយទេ។",
+  ],
+  // new
+  ov_steps: ["Payroll steps, {0}", "ជំហានបញ្ជីប្រាក់ខែ {0}"],
+  // new
+  ov_s_made: ["List made", "បានធ្វើបញ្ជី"],
+  // new
+  ov_s_sent: ["Sent for approval", "បានផ្ញើទៅអនុម័ត"],
+  // new
+  ov_s_approved: ["Approved", "បានអនុម័ត"],
+  // new
+  ov_s_paid: ["Paid", "បានបើក"],
+  // new
+  ov_s_sent_back: ["Sent back", "បានផ្ញើត្រឡប់"],
+  // new
+  ov_s_yours: ["Waits for you", "រង់ចាំអ្នក"],
+  // new
+  ov_s_waits: ["Waiting", "កំពុងរង់ចាំ"],
+  // new
+  ov_s_done: ["{0} ✓", "{0} ✓"],
+  // new
+  ov_loans_open_1: ["1 open salary loan", "ប្រាក់កម្ចីប្រាក់ខែកំពុងសង 1"],
+  // new
+  ov_loans_open: ["{0} open salary loans", "ប្រាក់កម្ចីប្រាក់ខែកំពុងសង {0}"],
+  // new
+  ov_owed: ["{0} still owed", "នៅជំពាក់ {0}"],
+  // new
+  ov_no_loans: ["No open salary loans", "គ្មានប្រាក់កម្ចីប្រាក់ខែកំពុងសងទេ"],
+  // new
+  ov_loans: ["Salary loans", "ប្រាក់កម្ចីប្រាក់ខែ"],
+  // new
+  ov_open_payroll: ["Open payroll", "បើកបញ្ជីប្រាក់ខែ"],
+  // new
+  ov_coming: ["Coming up", "នឹងមកដល់"],
+  // new
+  ov_30: ["next 30 days", "30 ថ្ងៃខាងមុខ"],
+  // new
+  ov_none_coming: [
+    "Nothing in the next 30 days.",
+    "គ្មានអ្វីក្នុង 30 ថ្ងៃខាងមុខទេ។",
+  ],
+  // new
+  ov_k_START: ["Starts work", "ចាប់ផ្ដើមធ្វើការ"],
+  // new
+  ov_k_LAST_DAY: ["Last day", "ថ្ងៃចុងក្រោយ"],
+  // new
+  ov_k_BIRTHDAY: ["Birthday", "ថ្ងៃកំណើត"],
+  // new
+  ov_k_CONTRACT_ENDS: ["Contract ends", "កិច្ចសន្យាផុតកំណត់"],
+  // new
+  ov_k_PROBATION_ENDS: ["Probation ends", "រយៈពេលសាកល្បងបញ្ចប់"],
+  // new
+  ov_years: ["{0} years at CHETANA", "{0} ឆ្នាំនៅ CHETANA"],
+  // new
+  ov_expires: ["{0} expires", "{0} ផុតកំណត់"],
+  // new
+  ov_expires_soon: ["Expires soon", "ជិតផុតកំណត់"],
+  // new
+  ov_with_job: ["{0}, {1}", "{0}, {1}"],
+  // new
+  ov_tomorrow: ["tomorrow", "ថ្ងៃស្អែក"],
+  // new
+  ov_today_word: ["today", "ថ្ងៃនេះ"],
+  // new
+  ov_in_days: ["in {0} days", "ក្នុង {0} ថ្ងៃទៀត"],
+  // HR design 4 (DL-360, picture approved 04/12/2026): the Employees list and the employee
+  // page with 6 tabs. All Khmer here is new and needs the native check.
+  // new
+  e_person: ["Employee", "បុគ្គលិក"],
+  // new
+  e_search: ["Search employees", "ស្វែងរកបុគ្គលិក"],
+  // new
+  e_search_hint: ["Name, phone or Employee ID", "ឈ្មោះ ទូរស័ព្ទ ឬលេខបុគ្គលិក"],
+  // new
+  e_job_filter: ["Job", "ការងារ"],
+  // new
+  e_all_jobs: ["All jobs", "ការងារទាំងអស់"],
+  // new
+  e_count_active: ["{0} active staff", "បុគ្គលិកសកម្ម {0} នាក់"],
+  // new
+  e_count_left: ["{0} past employees", "អតីតបុគ្គលិក {0} នាក់"],
+  // new
+  e_count_left_1: ["1 past employee", "អតីតបុគ្គលិក 1 នាក់"],
+  // new
+  e_no_match: [
+    "No employee matches. Try other words or All jobs.",
+    "គ្មានបុគ្គលិកត្រូវនឹងការស្វែងរកទេ។ សាកពាក្យផ្សេង ឬការងារទាំងអស់។",
+  ],
+  // new
+  e_last_day: ["Last day {0}", "ថ្ងៃចុងក្រោយ {0}"],
+  // new
+  e_left_on: ["Left {0}", "បានចាកចេញ {0}"],
+  // new
+  e_started: ["Started {0}", "ចាប់ផ្ដើម {0}"],
+  // new
+  e_tabs: ["Employee sections", "ផ្នែកបុគ្គលិក"],
+  // new
+  e_tab_overview: ["Overview", "ទិដ្ឋភាពទូទៅ"],
+  // new
+  e_tab_job: ["Job and pay", "ការងារ និងប្រាក់ខែ"],
+  // new
+  e_tab_att: ["Attendance", "វត្តមាន"],
+  // new
+  e_tab_loans: ["Loans and payslips", "ប្រាក់កម្ចី និងប័ណ្ណប្រាក់ខែ"],
+  // new
+  e_tab_docs: ["Documents", "ឯកសារ"],
+  // new
+  e_tab_hist: ["History", "ប្រវត្តិ"],
+  // new
+  e_expiring: ["{0} expire soon", "{0} ជិតផុតកំណត់"],
+  // new
+  e_expiring_1: ["1 expires soon", "1 ជិតផុតកំណត់"],
+  // new
+  e_expired: ["{0} expired", "{0} ផុតកំណត់ហើយ"],
+  // new
+  e_month_t: ["This month", "ខែនេះ"],
+  // new
+  e_att_link: ["Attendance tab", "ផ្ទាំងវត្តមាន"],
+  // new
+  e_worked: ["Days worked", "ថ្ងៃធ្វើការ"],
+  // new
+  e_times_late: ["Times late", "ចំនួនដងយឺត"],
+  // new
+  e_absent: ["Absent", "អវត្តមាន"],
+  // new
+  e_on_leave: ["Days on leave", "ថ្ងៃច្បាប់"],
+  // new
+  e_no_out: ["No check-out", "គ្មានការចុះចេញ"],
+  // new
+  e_ot: ["Overtime hours", "ម៉ោងបន្ថែម"],
+  // new
+  e_att_none: ["No attendance in {0}.", "គ្មានវត្តមានក្នុង {0}។"],
+  // new
+  e_att_open: ["Open Attendance", "បើកវត្តមាន"],
+  // new
+  e_contracts: ["Contracts", "កិច្ចសន្យា"],
+  // new
+  e_contract_from: ["From {0}", "ចាប់ពី {0}"],
+  // new
+  e_contracts_none: ["No contract yet.", "មិនទាន់មានកិច្ចសន្យា។"],
+  // new
+  e_loans_none: ["No salary loans.", "គ្មានប្រាក់កម្ចីប្រាក់ខែ។"],
+  // new
+  e_loan_owed: ["{0} still owed", "នៅជំពាក់ {0}"],
+  // new
+  e_payslips: ["Payslips", "ប័ណ្ណប្រាក់ខែ"],
+  // new
+  e_payslips_note: ["The last 3 payrolls.", "បញ្ជីប្រាក់ខែ 3 ចុងក្រោយ។"],
+  // new
+  e_payslips_none: ["No payslips yet.", "មិនទាន់មានប័ណ្ណប្រាក់ខែ។"],
+  // new
+  e_paid_on: ["Paid {0}", "បានបើក {0}"],
+  // new
+  e_not_paid: ["Not paid yet", "មិនទាន់បើក"],
+  // new
+  e_open_loans: ["Open Salary loans", "បើកប្រាក់កម្ចីប្រាក់ខែ"],
+  // new
+  e_open_payroll: ["Open payroll", "បើកបញ្ជីប្រាក់ខែ"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type HrTextKey = keyof typeof TEXT;

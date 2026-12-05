@@ -1,8 +1,8 @@
 // Makes e2e/fixtures/hr.har.json: made-up server answers for the Human resources pages.
 //
-// The screen check (e2e/screens.spec.ts) replays this file, so Employees, an employee's page,
-// Salary loans, Payroll (the list and one month) and Attendance show a busy property without a
-// database (HR design, phase 6, DL-359). The day is Friday 4 December 2026, 09:15 in Phnom
+// The screen check (e2e/screens.spec.ts) replays this file, so the HR overview, Employees, an
+// employee's page and its tabs (DL-360), Salary loans, Payroll (the list and one month) and Attendance show a busy
+// property without a database (HR design, phase 6, DL-359, DL-355). The day is Friday 4 December 2026, 09:15 in Phnom
 // Penh. Every name, phone and number here is made up. The answers are typed with the app's own
 // HR client types, so their shape is the one the pages read.
 //
@@ -23,6 +23,7 @@ import type {
   EmployeeCard,
   EmployeeDetail,
   HrChoices,
+  HrOverview,
   JobTitle,
   Loan,
   LoanList,
@@ -35,6 +36,7 @@ import type {
   Shift,
   ShiftCode,
   StaffRequest,
+  TodayLine,
 } from "../src/hr/hrClient";
 
 const HERE = import.meta.dirname;
@@ -993,6 +995,26 @@ const MONTH: AttendanceMonth = {
   })),
 };
 
+// HR design 4 (DL-360): last month on an employee's Attendance tab, closed and full.
+const LAST_MONTH: AttendanceMonth = {
+  month: "2026-11-01",
+  locked: true,
+  people: WORKING.map((n) => ({
+    ...named(n),
+    days_worked: n === 6 ? 22 : 24,
+    times_late: n === 2 ? 2 : n === 4 ? 1 : 0,
+    days_absent: n === 5 ? 1 : 0,
+    leave_annual: n === 3 ? 2 : 0,
+    leave_sick: 0,
+    leave_unpaid: 0,
+    days_off: 4,
+    no_entry: 0,
+    no_check_out: n === 2 ? 1 : 0,
+    overtime_hours: n === 2 ? 6 : 0,
+    overtime_night_hours: 0,
+  })),
+};
+
 const OVERTIME: OvertimeList = {
   month: "2026-12-01",
   can_request: true,
@@ -1050,7 +1072,154 @@ const PLACES: PlaceList = {
 
 /* ---------- The file ---------- */
 
+/* ---------- HR overview (DL-355, DL-358) ---------- */
+
+/** Today's line of a person on the daily sheet, read as app.hr_overview reads it (09:15). */
+function todayOf(one: DayLine): TodayLine {
+  const shift = one.shift_code ?? one.planned_shift;
+  const starts = SHIFTS.find((item) => item.code === shift)?.starts_at ?? null;
+  const state: TodayLine["state"] =
+    one.status === "DAY_OFF" || (one.status === null && one.day_off)
+      ? "DAY_OFF"
+      : one.status?.startsWith("LEAVE") === true
+        ? "LEAVE"
+        : one.status === "ABSENT"
+          ? "ABSENT"
+          : one.status === "WORKED"
+            ? (one.late_minutes ?? 0) > 0
+              ? "LATE"
+              : "IN"
+            : starts !== null && starts <= "09:15"
+              ? "NOT_IN"
+              : "LATER";
+  return {
+    employee_id: one.employee_id,
+    employee_code: one.employee_code,
+    name_en: one.name_en,
+    name_km: one.name_km,
+    job_en: one.job_en,
+    job_km: one.job_km,
+    shift_code: shift,
+    starts_at: starts,
+    late_minutes: one.late_minutes,
+    state,
+  };
+}
+
+const openLoans = LOANS.loans.filter((one) => one.state === "PAID_OUT");
+const waitingLoans = (state: Loan["state"]) =>
+  LOANS.loans.filter((one) => one.state === state);
+const loanLine = (
+  kind: "LOAN_APPROVE" | "LOAN_PAY_OUT",
+  state: Loan["state"],
+) => ({
+  kind,
+  count: waitingLoans(state).length,
+  amount_usd_cents: waitingLoans(state).reduce(
+    (total, one) => total + one.amount_usd_cents,
+    0,
+  ),
+  people: waitingLoans(state)
+    .slice(0, 3)
+    .map((one) => ({
+      name_en: one.name_en,
+      name_km: one.name_km,
+      amount_usd_cents: one.amount_usd_cents,
+    })),
+});
+const toCheck = DAY.people.filter((one) =>
+  one.scans.some((item) => item.needs_check),
+);
+const firstOvertime = OVERTIME.requests[0];
+const novemberHead: Partial<PayrollDetail> = { ...NOVEMBER };
+delete novemberHead.people;
+
+const OVERVIEW: HrOverview = {
+  today: TODAY,
+  can_add_employee: true,
+  needs: [
+    {
+      kind: "STAFF_REQUEST",
+      count: REQUESTS.length,
+      given_name: REQUESTS[0]?.given_name ?? null,
+      at: REQUESTS[0]?.received_at ?? null,
+    },
+    loanLine("LOAN_APPROVE", "WAITING"),
+    loanLine("LOAN_PAY_OUT", "APPROVED"),
+    {
+      kind: "OVERTIME",
+      count: OVERTIME.requests.filter((one) => one.decision === null).length,
+      first:
+        firstOvertime === undefined
+          ? null
+          : {
+              name_en: firstOvertime.name_en,
+              name_km: firstOvertime.name_km,
+              work_date: firstOvertime.work_date,
+              starts_at: at(firstOvertime.work_date, firstOvertime.starts_at),
+              ends_at: at(firstOvertime.work_date, firstOvertime.ends_at),
+            },
+    },
+    {
+      kind: "SCAN_CHECK",
+      count: toCheck.length,
+      first:
+        toCheck[0] === undefined
+          ? null
+          : {
+              name_en: toCheck[0].name_en,
+              name_km: toCheck[0].name_km,
+              day: TODAY,
+            },
+    },
+    {
+      kind: "PAYROLL",
+      count: 1,
+      step: "APPROVE",
+      state: NOVEMBER.state,
+      run_id: NOVEMBER.run_id,
+      run_number: NOVEMBER.run_number,
+      salary_month: NOVEMBER.salary_month,
+      run_kind: NOVEMBER.run_kind,
+      pay_date: NOVEMBER.pay_date,
+      last_by: NOVEMBER.events.at(-1)?.by ?? null,
+      last_at: NOVEMBER.events.at(-1)?.at ?? null,
+      people: NOVEMBER.people.length,
+      paid: 0,
+    },
+  ],
+  today_sheet: DAY.people.map(todayOf),
+  pay: {
+    pay_day: NOVEMBER.pay_date,
+    salary_month: NOVEMBER.salary_month,
+    payroll: {
+      ...(novemberHead as PayrollRun),
+      people: NOVEMBER.people.length,
+      paid: 0,
+    },
+    open_loans: openLoans.length,
+    owed_usd_cents: openLoans.reduce(
+      (total, one) => total + one.owed_usd_cents,
+      0,
+    ),
+  },
+  // The next 30 days (to 03/01/2027): Sok Vanna's ID card (her page shows it too) and two
+  // birthdays, with this year's date only (DL-358). Pich Sopheap starts on 04/01, one day after.
+  coming_up: [
+    { day: "2026-12-11", kind: "BIRTHDAY" as const, ...named(7) },
+    {
+      day: "2026-12-20",
+      kind: "FILE_EXPIRES" as const,
+      ...named(2),
+      title: "National ID card",
+      document_kind: "ID_CARD",
+    },
+    { day: "2026-12-27", kind: "BIRTHDAY" as const, ...named(5) },
+  ],
+};
+
 const ANSWERS: [string, unknown][] = [
+  [`${HR}/overview`, OVERVIEW],
   [`${HR}/employees`, EMPLOYEES],
   [`${HR}/employees/${VANNA.employee_id}`, VANNA],
   [`${HR}/employees/${VANNA.employee_id}/card`, CARD],
@@ -1065,6 +1234,9 @@ const ANSWERS: [string, unknown][] = [
   [`${HR}/attendance/day`, DAY],
   [`${HR}/attendance/week`, WEEK],
   [`${HR}/attendance/month`, MONTH],
+  // Asked for by its month, so it comes after this month's answer (the first answer of a
+  // plain address wins).
+  [`${HR}/attendance/month?month=2026-11-01`, LAST_MONTH],
   [`${HR}/overtime`, OVERTIME],
   [`${HR}/attendance/places`, PLACES],
 ];

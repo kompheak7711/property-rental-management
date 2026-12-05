@@ -346,11 +346,11 @@ def test_account_4120_is_in_the_chart_template(fresh: Books) -> None:
     assert row == ("Gain or loss on assets sold", "ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម", "INCOME")
 
 
-def test_migration_497_follows_496_and_is_the_head() -> None:
+def test_migration_497_follows_493_and_is_the_head() -> None:
     root = Path(__file__).resolve().parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
     script = ScriptDirectory.from_config(config)
     revision = script.get_revision("20271011_497")
-    assert revision is not None and revision.down_revision == "20271011_496"
+    assert revision is not None and revision.down_revision == "20271006_493"
     assert script.get_heads() == ["20271011_497"]
