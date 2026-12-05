@@ -134,7 +134,7 @@ input[type="file"].hr-file::file-selector-button:hover {
 }
 
 /* V1.3 bug fix (owner 21/11/2026): the Employee ID is its own narrow column on Staff lists. */
-table.ui-table td.hr-code {
+table.ui-table :is(td, th).hr-code {
   white-space: nowrap;
   width: 1%;
 }
@@ -154,4 +154,773 @@ table.ui-table td.hr-code {
 .ui-radios.ui-radios-row[aria-invalid="true"] > .ui-chk {
   border-color: var(--err);
   box-shadow: inset 0 0 0 1px var(--err);
+}
+
+/* HR design 3 (DL-355, pictures approved 04/12/2026): the HR overview. Laptop: Needs you (7 of
+   12 columns) beside Today (5), then Pay (6) beside Coming up (6). A card alone in its row is
+   full width. On a tablet or phone (under 1024px) every card is full width, in the same order. */
+.hr-ov {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.hr-ov > .hr-ov-needs {
+  grid-column: span 7;
+}
+
+.hr-ov > .hr-ov-today {
+  grid-column: span 5;
+}
+
+.hr-ov > .hr-ov-pay,
+.hr-ov > .hr-ov-coming {
+  grid-column: span 6;
+}
+
+.hr-ov > .hr-ov-card.wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1023px) {
+  .hr-ov {
+    gap: 16px;
+  }
+
+  .hr-ov > .hr-ov-card {
+    grid-column: 1 / -1;
+  }
+}
+
+.ui-card.hr-ov-card {
+  gap: 14px;
+  padding: 20px 24px;
+}
+
+@media (max-width: 639px) {
+  .ui-card.hr-ov-card {
+    padding: 16px;
+  }
+}
+
+.ui-card h2.hr-ov-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--heading);
+  font-size: var(--fs-l);
+  font-weight: 600;
+}
+
+.hr-ov-cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--fs-s);
+  font-weight: 700;
+}
+
+.hr-ov-note,
+.hr-ov-sub {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 500;
+}
+
+/* Needs you: one line a waiting job, its icon, its words and Open. */
+.hr-ov-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-ov-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--sunken);
+}
+
+.hr-ov-ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-circle);
+  background: var(--sunken);
+  color: var(--text-2);
+}
+
+.hr-ov-ic.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.hr-ov-ic.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.hr-ov-ic.err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.hr-ov-ic.info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.hr-ov-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hr-ov-body b {
+  font-weight: 600;
+}
+
+.hr-ov-body span {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+@media (max-width: 639px) {
+  .hr-ov-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+
+  .hr-ov-ic {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Today: six small number tiles, three a row on every screen. */
+.hr-ov-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.hr-ov-tile {
+  display: flex;
+  flex-direction: column-reverse;
+  /* Reversed, so the number sits at the top of every tile, also beside a two-line label. */
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.hr-ov-tile dt {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.hr-ov-tile dd {
+  margin: 0;
+  font-size: var(--fs-xxl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hr-ov-tile.ok {
+  background: var(--ok-bg);
+}
+
+.hr-ov-tile.ok dd {
+  color: var(--ok);
+}
+
+.hr-ov-tile.warn {
+  background: var(--warn-bg);
+}
+
+.hr-ov-tile.warn dd {
+  color: var(--warn);
+}
+
+.hr-ov-tile.err {
+  background: var(--err-bg);
+}
+
+.hr-ov-tile.err dd {
+  color: var(--err);
+}
+
+@media (max-width: 639px) {
+  .hr-ov-tiles {
+    gap: 8px;
+  }
+
+  .hr-ov-tile {
+    padding: 10px;
+  }
+
+  .hr-ov-tile dd {
+    font-size: var(--fs-xl);
+  }
+}
+
+.hr-ov-notin {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sunken);
+}
+
+.ui-card .hr-ov-notin h3 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.hr-ov-notin ul,
+.hr-ov-coming-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-ov-notin ul {
+  gap: 0;
+}
+
+/* A line that opens the person's page: the whole line is the link, at least 44px high. */
+.hr-ov-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.hr-ov-line:hover .hr-ov-what > b {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.hr-ov-what > b {
+  font-weight: 600;
+}
+
+.ui-btn.hr-ov-start {
+  justify-self: start;
+}
+
+/* The person's initials in a circle (Employees list too, PR 4). */
+.hr-av {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-circle);
+  background: var(--selected);
+  color: var(--primary-pressed);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.hr-av.t1 {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.hr-av.t2 {
+  background: var(--warn-bg);
+  color: var(--accent-text);
+}
+
+.hr-av.t3 {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.hr-av.t4 {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+/* Pay: the next pay day, the net pay, the four payroll steps and the open salary loans. */
+.hr-ov-payhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+}
+
+.hr-ov-payhead > div {
+  display: grid;
+  gap: 2px;
+}
+
+.hr-ov-net {
+  text-align: right;
+}
+
+.hr-ov-big {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+.hr-ov-net .hr-ov-big {
+  font-weight: 700;
+}
+
+.hr-ov-soon {
+  color: var(--warn);
+  font-size: var(--fs-m);
+}
+
+.hr-ov-big .hr-ov-sub {
+  font-size: var(--fs-m);
+}
+
+@media (max-width: 639px) {
+  .hr-ov-payhead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hr-ov-net {
+    text-align: left;
+  }
+
+  .hr-ov-big {
+    font-size: var(--fs-l);
+  }
+}
+
+/* The payroll steps: a coloured bar over each step; green done, brown now, grey later. */
+.hr-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hr-steps li {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 4px solid var(--border);
+}
+
+.hr-steps b {
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.hr-steps span {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.hr-steps li.done {
+  border-top-color: var(--ok);
+}
+
+.hr-steps li.now,
+.hr-steps li.back {
+  border-top-color: var(--warn);
+}
+
+.hr-steps li.now b,
+.hr-steps li.back b,
+.hr-steps li.back span {
+  color: var(--warn);
+}
+
+@media (max-width: 639px) {
+  .hr-steps {
+    gap: 4px;
+  }
+
+  .hr-steps b,
+  .hr-steps span {
+    font-size: var(--fs-xs);
+  }
+}
+
+.hr-ov-payfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sunken);
+}
+
+.hr-ov-payfoot p {
+  margin: 0;
+}
+
+.hr-ov-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Coming up: day, initials, name and what happens; a file that expires has its chip. */
+.hr-ov-coming-list li {
+  border-top: 1px solid var(--sunken);
+}
+
+.hr-ov-coming-list .hr-ov-line {
+  gap: 12px;
+}
+
+.hr-ov-day {
+  flex: none;
+  width: 56px;
+  color: var(--heading);
+  font-size: var(--fs-s);
+  font-weight: 700;
+}
+
+.hr-ov-what {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .hr-ov-coming-list .hr-ov-line {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .hr-ov-day {
+    width: 44px;
+  }
+
+  /* The words take the rest of the line, so a chip goes to the next line, under them. */
+  .hr-ov-coming-list .hr-ov-what {
+    flex: 1 1 calc(100% - 110px);
+  }
+
+  .hr-ov-coming-list .ui-chip {
+    margin-left: 86px;
+  }
+}
+
+/* HR design 4 (DL-360): an employee row starts with the initials, the name, and a small line
+   with the phone and the start or last day. The count sits at the end of the filters. */
+.hr-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hr-who-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hr-when {
+  font-weight: 600;
+}
+
+.hr-when.info {
+  color: var(--info);
+}
+
+.hr-when.warn {
+  color: var(--warn);
+}
+
+.hr-jobpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.hr-count {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  .hr-count {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* HR design 4 (DL-360): the employee page's head. The initials, the names and state, the key
+   facts in one wrapping line, the two buttons, and the 6 tabs along the foot of the card. */
+.hr-av.big {
+  width: 72px;
+  height: 72px;
+  font-size: var(--fs-xl);
+}
+
+.hr-profile {
+  display: grid;
+  gap: 16px;
+}
+
+.hr-profile-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.hr-profile-top > .ui-pagehead {
+  flex: 1 1 auto;
+}
+
+.hr-profile .ui-hrow {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.hr-profile-other {
+  color: var(--text-2);
+  font-size: var(--fs-l);
+}
+
+.hr-profile .ui-pagehead-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
+.hr-profile .ui-pagehead-sub b {
+  font-weight: 700;
+}
+
+.hr-profile > .ui-subtabs {
+  margin: 0;
+}
+
+/* The tabs keep their row inside the card; on a phone it scrolls across. */
+@media (max-width: 639px) {
+  .hr-profile-top {
+    align-items: flex-start;
+  }
+
+  .hr-av.big {
+    width: 56px;
+    height: 56px;
+    font-size: var(--fs-l);
+  }
+
+  /* Six tabs do not fit a phone: the row slides sideways, like the shell's page tabs. */
+  .hr-profile > .ui-subtabs[role="tablist"] {
+    margin-right: -16px;
+    margin-left: -16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+
+.hr-att-month + .hr-att-month {
+  margin-top: 16px;
+}
+
+.hr-att-month h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-body);
+}
+
+.hr-slip-net {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+/* HR design 5 (DL-361): the short rule line; More is a link-like button with room to press. */
+.ui-card.hr-rules .ui-btn.link.hr-more {
+  min-height: 44px;
+  vertical-align: middle;
+}
+
+/* The payroll that pays next: its name, state and buttons, the four steps, then the totals and
+   the way to its people. */
+.hr-p-now {
+  display: grid;
+  gap: 16px;
+}
+
+.hr-p-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.hr-p-head h2 {
+  margin: 0;
+}
+
+.hr-p-head p {
+  margin: 4px 0 0;
+}
+
+.hr-p-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.hr-p-totals > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.hr-p-totals dt {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.hr-p-totals dd {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+}
+
+.hr-p-totals > .net {
+  background: var(--ok-bg);
+}
+
+.hr-p-totals > .net dd {
+  color: var(--ok);
+}
+
+.hr-ov-line.hr-p-see {
+  justify-content: space-between;
+  border-top: 1px solid var(--sunken);
+  color: var(--link);
+  font-weight: 600;
+}
+
+.hr-ov-line.hr-p-see:hover {
+  text-decoration: underline;
+}
+
+.hr-p-next {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.hr-p-next p {
+  margin: 0;
+}
+
+.ui-card.pad0 > h2.hr-p-earlier {
+  margin: 0;
+  padding: 16px 16px 4px;
+}
+
+@media (max-width: 639px) {
+  .hr-p-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* Salary loans: what is still owed stands out. */
+.hr-owed {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+/* Attendance: today's count on top of the daily sheet. */
+.ui-card.pad0 > .hr-strip {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0 16px 12px;
+}
+
+/* The shift choice: five buttons on a wider screen, one drop-down list on a phone. */
+.hr-shift-pick {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .ui-card.pad0 > .hr-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ui-seg.hr-shift-seg {
+    display: none;
+  }
+
+  /* A grid with a shrinking second column, so a long shift name never makes the row wider
+     than the phone. */
+  .hr-shift-pick {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    font-size: var(--fs-s);
+    font-weight: 600;
+  }
+
+  .shell-view .hr-shift-pick select.ui-sel {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* The status cell: the state, how the time was taken and each scan with its Accept link keep
+   clear space between them. */
+td.hr-status > * + * {
+  margin-top: 6px;
+}
+
+td.hr-status li + li {
+  margin-top: 6px;
+}
+
+td.hr-status li .ui-chip {
+  margin-left: 4px;
+}
+
+td.hr-status li .ui-btn.link {
+  margin-left: 8px;
 }

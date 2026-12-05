@@ -114,11 +114,11 @@ def _waiting(books: Books) -> int:
     )
 
 
-def test_migration_496_follows_492() -> None:
+def test_migration_496_follows_492_and_is_the_head() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271005_492"
-    # Old assets and assets sold (DL-375, DL-376) follow.
+    # HR design 3 (DL-355) 493 follows this one, then assets (DL-375, DL-376) 497.
     assert scripts.get_heads() == ["20271011_497"]
 
 

@@ -364,6 +364,8 @@ export interface SubTab {
   label: string;
   /** The count badge (rows in that table); left out when unknown. */
   count?: number;
+  /** A short warning beside the name ("1 expires soon"); left out when there is none. */
+  note?: string;
 }
 
 /**
@@ -450,6 +452,12 @@ export function SubTabs({
           {tab.label}
           {tab.count !== undefined && (
             <span className="ui-subtab-count ui-num">{tab.count}</span>
+          )}
+          {tab.note !== undefined && (
+            <>
+              {" "}
+              <span className="ui-subtab-note">{tab.note}</span>
+            </>
           )}
         </button>
       ))}

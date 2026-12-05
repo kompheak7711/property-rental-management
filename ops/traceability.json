@@ -81286,6 +81286,318 @@
       "notes": "Migration 492 lists night shifts saved before the check for someone under 18 on that day."
     },
     {
+      "test_id": "TEST-FE-2652",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Needs you lists the waiting work with its count, words and Open link; scans and check-outs share one line."
+    },
+    {
+      "test_id": "TEST-FE-2653",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Today counts planned, checked in, late, not in yet, on leave and day off, and names who is not in yet."
+    },
+    {
+      "test_id": "TEST-FE-2654",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Pay shows the next pay day, the net pay, the four payroll steps and the open salary loans."
+    },
+    {
+      "test_id": "TEST-FE-2655",
+      "upstream_ids": [
+        "DL-355",
+        "DL-358"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Coming up lists the next 30 days; a birthday has no year; an ID card that expires has its chip."
+    },
+    {
+      "test_id": "TEST-FE-2656",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: only the cards in the answer show; a card alone is full width; nothing waiting says so."
+    },
+    {
+      "test_id": "TEST-FE-2657",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview: Add employee opens the same form, then the new employee's page."
+    },
+    {
+      "test_id": "TEST-FE-2658",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview reads in Khmer."
+    },
+    {
+      "test_id": "TEST-FE-2659",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "HR overview is the first Human resources item and opens with any one of the three HR read rights."
+    },
+    {
+      "test_id": "test_the_migration_follows_496_and_is_forward_only",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "HR design PR 3: migration 493 follows 496 and is forward-only."
+    },
+    {
+      "test_id": "test_each_person_gets_only_the_cards_of_their_rights",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "The HR overview sends only the cards of the person's read rights and refuses someone with none."
+    },
+    {
+      "test_id": "test_coming_up_lists_the_next_30_days",
+      "upstream_ids": [
+        "DL-355",
+        "DL-358"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Coming up lists the next 30 days; birthdays without the year; ID cards only with the salaries right."
+    },
+    {
+      "test_id": "test_today_shows_who_is_at_work_and_the_open_check_outs",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Today's states from the daily sheet; scans to check and missing check-outs of the last 7 days."
+    },
+    {
+      "test_id": "test_needs_you_goes_to_whoever_takes_the_next_step",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Needs you goes to whoever takes the next step: staff requests, loans, overtime and each payroll step."
+    },
+    {
+      "test_id": "test_the_hr_overview_opens_with_any_hr_read_right",
+      "upstream_ids": [
+        "DL-355"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_hr_api.py",
+      "status": "implemented",
+      "notes": "GET hr/overview opens with any one of the three HR read rights."
+    },
+    {
+      "test_id": "TEST-FE-2660",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employees list: initials, phone and start or last day under the name; search by name, phone or Employee ID; job filter; the count."
+    },
+    {
+      "test_id": "TEST-FE-2661",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employee page head: initials, both names, state, key facts and the 6 tabs; the open tab is kept in the address."
+    },
+    {
+      "test_id": "TEST-FE-2662",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Employee page tabs follow the rights: Attendance and This month need Attendance; Loans and payslips needs See salaries."
+    },
+    {
+      "test_id": "TEST-FE-2663",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Documents tab says 1 expires soon (within 30 days) or 1 expired."
+    },
+    {
+      "test_id": "TEST-FE-2664",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Overview This month shows days worked, times late and absent; the Attendance tab shows this month and last month."
+    },
+    {
+      "test_id": "TEST-FE-2665",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Loans and payslips lists only this person's loans and their last 3 approved payrolls, each line opening that payroll."
+    },
+    {
+      "test_id": "TEST-FE-2666",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Job and pay lists every contract newest first with its start, reason and who added it."
+    },
+    {
+      "test_id": "TEST-FE-2667",
+      "upstream_ids": [
+        "DL-360"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Employees list and the employee page read in Khmer too."
+    },
+    {
+      "test_id": "TEST-FE-2740",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Payroll and Salary loans show the rule as one short line; More shows the full rule words and Less hides them."
+    },
+    {
+      "test_id": "TEST-FE-2741",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The payroll that pays next is a card on top with its four steps, pay day and totals; the others are under Earlier months."
+    },
+    {
+      "test_id": "TEST-FE-2742",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Payroll top card has the step this person may take now: Send for approval, or Send back and Approve payroll."
+    },
+    {
+      "test_id": "TEST-FE-2743",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A month with no payroll yet says so, with Create payroll only for who prepares it."
+    },
+    {
+      "test_id": "TEST-FE-2744",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Each salary loan has the initials beside the name; what is still owed on a paid-out loan stands out."
+    },
+    {
+      "test_id": "TEST-FE-2745",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Today's daily sheet counts who is planned, checked in, late, not in yet and on leave; another day has no count."
+    },
+    {
+      "test_id": "TEST-FE-2746",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "On a phone the shift is one drop-down list that narrows the sheet and the count, in step with the shift buttons."
+    },
+    {
+      "test_id": "TEST-FE-2747",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The side menu's plain Attendance address always opens the Daily sheet."
+    },
+    {
+      "test_id": "TEST-FE-2748",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Payroll card, the short rule line and today's count read in Khmer too."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
@@ -82057,6 +82369,58 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "After a refusal the count form says who refused and why."
+    },
+    {
+      "test_id": "test_the_assets_list_puts_each_old_item_in_the_register",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "The Assets list of the Opening balances puts each old item in the Fixed asset register with its depreciation before the start."
+    },
+    {
+      "test_id": "test_an_item_sold_or_thrown_away_leaves_the_books",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Sold or thrown away catches up depreciation to the month before, takes the item off the books and puts the gain or loss on account 4120."
+    },
+    {
+      "test_id": "test_account_4120_is_in_the_chart_template",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Account 4120 Gain or loss on assets sold is in the chart template and every started chart."
+    },
+    {
+      "test_id": "test_migration_497_follows_493_and_is_the_head",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Migration 497 follows 493 and is the only head."
+    },
+    {
+      "test_id": "test_old_assets_and_assets_sold_are_owner_changes_in_the_database_shape",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_close_api.py",
+      "status": "implemented",
+      "notes": "The Assets list and Sold or thrown away go through the Owner-only database functions."
     },
     {
       "test_id": "TEST-FE-2703",

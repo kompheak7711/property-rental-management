@@ -503,9 +503,125 @@ export interface PlaceList {
   places: Place[];
 }
 
+// HR design 3 (DL-355, DL-358): the HR overview, one read-only answer. Each card is sent only
+// to people with its read right, so a missing card means "not yours".
+export interface OverviewLoanPerson extends Named {
+  amount_usd_cents: number;
+}
+
+export interface OverviewFirst extends Named {
+  /** SCAN_CHECK and NO_CHECK_OUT: the day; OVERTIME: the work date and the times. */
+  day?: string;
+  work_date?: string;
+  starts_at?: string;
+  ends_at?: string;
+}
+
+/** One line of "Needs you": waiting work whose next step is this person's. */
+export type OverviewNeed =
+  | {
+      kind: "STAFF_REQUEST";
+      count: number;
+      given_name: string | null;
+      at: string | null;
+    }
+  | {
+      kind: "LOAN_APPROVE" | "LOAN_PAY_OUT";
+      count: number;
+      amount_usd_cents: number;
+      /** The first three people. */
+      people: OverviewLoanPerson[];
+    }
+  | {
+      kind: "OVERTIME" | "SCAN_CHECK" | "NO_CHECK_OUT";
+      count: number;
+      first: OverviewFirst | null;
+    }
+  | {
+      kind: "PAYROLL";
+      count: number;
+      step: "SEND" | "APPROVE" | "PAY";
+      state: PayrollState;
+      run_id: string;
+      run_number: string;
+      salary_month: string;
+      run_kind: "REGULAR" | "CORRECTION";
+      pay_date: string;
+      last_by: string | null;
+      last_at: string | null;
+      people: number;
+      paid: number;
+    };
+
+export type OverviewNeedKind = OverviewNeed["kind"];
+
+export type TodayState =
+  | "IN"
+  | "LATE"
+  | "NOT_IN"
+  | "LATER"
+  | "LEAVE"
+  | "ABSENT"
+  | "DAY_OFF";
+
+export interface TodayLine extends Named {
+  employee_id: string;
+  employee_code: string;
+  job_en: string | null;
+  job_km: string | null;
+  shift_code: ShiftCode | null;
+  starts_at: string | null;
+  late_minutes: number | null;
+  state: TodayState;
+}
+
+export interface OverviewPayroll extends PayrollRun {
+  people: number;
+  paid: number;
+}
+
+export interface OverviewPay {
+  pay_day: string;
+  salary_month: string;
+  payroll: OverviewPayroll | null;
+  open_loans: number;
+  owed_usd_cents: number;
+}
+
+export type ComingKind =
+  | "START"
+  | "LAST_DAY"
+  | "ANNIVERSARY"
+  | "BIRTHDAY"
+  | "CONTRACT_ENDS"
+  | "PROBATION_ENDS"
+  | "FILE_EXPIRES";
+
+export interface ComingItem extends Named {
+  day: string;
+  kind: ComingKind;
+  employee_id: string;
+  employee_code: string;
+  years?: number;
+  title?: string;
+  document_kind?: string;
+  job_en?: string;
+  job_km?: string;
+}
+
+export interface HrOverview {
+  today: string;
+  needs: OverviewNeed[];
+  can_add_employee: boolean;
+  today_sheet?: TodayLine[];
+  pay?: OverviewPay;
+  coming_up?: ComingItem[];
+}
+
 export type Body = Record<string, unknown>;
 
 export interface HrApi {
+  overview: (propertyId: string) => Promise<HrOverview>;
   employees: (propertyId: string) => Promise<Employee[]>;
   employee: (propertyId: string, employeeId: string) => Promise<EmployeeDetail>;
   choices: (propertyId: string) => Promise<HrChoices>;
@@ -681,6 +797,8 @@ const base = (propertyId: string) =>
 const id = encodeURIComponent;
 
 export const hrApi: HrApi = {
+  overview: async (p) =>
+    object<HrOverview>(await request(`${base(p)}/overview`)),
   employees: async (p) =>
     array<Employee>(await request(`${base(p)}/employees`)),
   employee: async (p, e) =>

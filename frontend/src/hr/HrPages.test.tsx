@@ -19,13 +19,17 @@ import {
 } from "vitest";
 
 import { ErrorSummaries } from "../shell/errorSummary";
+import { MENU, pageAllowed } from "../shell/navigation";
 import { AttendancePage } from "./AttendancePage";
 import { failureText } from "./common";
 import { countryChoices } from "./countries";
 import { EmployeesPage, monthsAfter } from "./EmployeesPage";
+import { HrOverviewPage } from "./HrOverviewPage";
 import {
   type AttendanceDay,
+  type AttendanceMonth,
   type AttendanceWeek,
+  type DayLine,
   type Employee,
   type EmployeeDetail,
   type HrApi,
@@ -33,11 +37,14 @@ import {
   type HrChoices,
   HrError,
   hrApi,
+  type HrOverview,
   type LoanList,
   type OvertimeList,
   type PayrollDetail,
   type PayrollList,
   type PlaceList,
+  type ShiftCode,
+  type TodayState,
 } from "./hrClient";
 import { LoansPage } from "./LoansPage";
 import { PayrollPage } from "./PayrollPage";
@@ -439,8 +446,184 @@ function fillId(box: HTMLElement) {
   });
 }
 
+// HR design 3 (DL-355): an Owner's overview on Friday 04/12/2026, with every card. Sample names.
+const OVERVIEW: HrOverview = {
+  today: "2026-12-04",
+  can_add_employee: true,
+  needs: [
+    {
+      kind: "STAFF_REQUEST",
+      count: 1,
+      given_name: "Lim Sreypov",
+      at: "2026-12-03T09:15:00+07:00",
+    },
+    {
+      kind: "LOAN_APPROVE",
+      count: 4,
+      amount_usd_cents: 33000,
+      people: [
+        {
+          name_en: "Chan Dara",
+          name_km: "ចាន់ ដារ៉ា",
+          amount_usd_cents: 10000,
+        },
+        {
+          name_en: "Heng Rithy",
+          name_km: "ហេង រិទ្ធី",
+          amount_usd_cents: 8000,
+        },
+        { name_en: "Sok Vanna", name_km: "សុខ វណ្ណា", amount_usd_cents: 5000 },
+      ],
+    },
+    {
+      kind: "OVERTIME",
+      count: 1,
+      first: {
+        name_en: "Heng Rithy",
+        name_km: "ហេង រិទ្ធី",
+        work_date: "2026-12-05",
+        starts_at: "2026-12-05T11:00:00+00:00",
+        ends_at: "2026-12-05T14:00:00+00:00",
+      },
+    },
+    {
+      kind: "SCAN_CHECK",
+      count: 2,
+      first: { name_en: "Chea Vibol", name_km: "ជា វិបុល", day: "2026-12-03" },
+    },
+    {
+      kind: "NO_CHECK_OUT",
+      count: 1,
+      first: { name_en: "Keo Sophea", name_km: "កែវ សុភា", day: "2026-12-02" },
+    },
+    {
+      kind: "PAYROLL",
+      count: 1,
+      step: "APPROVE",
+      state: "SENT_FOR_APPROVAL",
+      run_id: "run-11",
+      run_number: "PR-2026-11",
+      salary_month: "2026-11-01",
+      run_kind: "REGULAR",
+      pay_date: "2026-12-05",
+      last_by: "Sample Accountant",
+      last_at: "2026-12-03T16:00:00+07:00",
+      people: 6,
+      paid: 0,
+    },
+  ],
+  today_sheet: (
+    [
+      ["e-1", "Chan Dara", "IN", "OFFICE", "07:00"],
+      ["e-2", "Heng Rithy", "IN", "OFFICE", "07:00"],
+      ["e-3", "Keo Sophea", "NOT_IN", "MORNING", "06:30"],
+      ["e-4", "Lim Sreypov", "LATE", "OFFICE", "07:00"],
+      ["e-5", "Nget Bopha", "IN", "OFFICE", "07:00"],
+      ["e-6", "Chea Vibol", "LATER", "NIGHT", "22:30"],
+      ["e-7", "Sok Vanna", "DAY_OFF", "OFFICE", "07:00"],
+    ] satisfies [string, string, TodayState, ShiftCode, string][]
+  ).map(([id, name, state, shift, from]) => ({
+    employee_id: id,
+    employee_code: id.toUpperCase(),
+    name_en: name,
+    name_km: "",
+    job_en: shift === "OFFICE" ? "Cleaner" : "Property Caretaker",
+    job_km: "",
+    shift_code: shift,
+    starts_at: from,
+    late_minutes: state === "LATE" ? 12 : null,
+    state,
+  })),
+  pay: {
+    pay_day: "2026-12-05",
+    salary_month: "2026-11-01",
+    open_loans: 3,
+    owed_usd_cents: 23000,
+    payroll: {
+      run_id: "run-11",
+      run_number: "PR-2026-11",
+      salary_month: "2026-11-01",
+      run_kind: "REGULAR",
+      corrects_run_id: null,
+      pay_date: "2026-12-05",
+      state: "SENT_FOR_APPROVAL",
+      events: [
+        {
+          event_type: "LIST_MADE",
+          reason: null,
+          own_request_note: null,
+          at: "2026-12-01T10:00:00+07:00",
+          by: "Sample Accountant",
+        },
+        {
+          event_type: "SENT_FOR_APPROVAL",
+          reason: null,
+          own_request_note: null,
+          at: "2026-12-03T16:00:00+07:00",
+          by: "Sample Accountant",
+        },
+      ],
+      earnings_usd_cents: 190000,
+      deductions_usd_cents: 6000,
+      net_pay_usd_cents: 184000,
+      people: 6,
+      paid: 0,
+    },
+  },
+  coming_up: [
+    {
+      day: "2026-12-08",
+      kind: "BIRTHDAY",
+      employee_id: "e-5",
+      employee_code: "E-5",
+      name_en: "Nget Bopha",
+      name_km: "ង៉ែត បុប្ផា",
+    },
+    {
+      day: "2026-12-15",
+      kind: "START",
+      employee_id: "e-8",
+      employee_code: "E-8",
+      name_en: "Lim Sreypov",
+      name_km: "",
+      job_en: "Cleaner",
+      job_km: "អ្នកសម្អាត",
+    },
+    {
+      day: "2026-12-20",
+      kind: "FILE_EXPIRES",
+      employee_id: "e-1",
+      employee_code: "E-1",
+      name_en: "Chan Dara",
+      name_km: "",
+      title: "Sample ID card",
+      document_kind: "ID_CARD",
+    },
+    {
+      day: "2026-12-22",
+      kind: "ANNIVERSARY",
+      employee_id: "e-2",
+      employee_code: "E-2",
+      name_en: "Heng Rithy",
+      name_km: "",
+      years: 1,
+    },
+    {
+      day: "2026-12-31",
+      kind: "LAST_DAY",
+      employee_id: "e-7",
+      employee_code: "E-7",
+      name_en: "Sok Vanna",
+      name_km: "",
+      job_en: "Technician",
+      job_km: "",
+    },
+  ],
+};
+
 function fakeApi(overrides: Partial<HrApi> = {}): HrApi {
   return {
+    overview: vi.fn(() => Promise.resolve(OVERVIEW)),
     employees: vi.fn(() => Promise.resolve([DARA, SOK])),
     employee: vi.fn(() => Promise.resolve(DETAIL)),
     choices: vi.fn(() => Promise.resolve(CHOICES)),
@@ -526,7 +709,7 @@ describe("HRIS phase 6 screens", () => {
     ).toBeInTheDocument();
   });
 
-  it("TEST-FE-2371 (V1.3 bug fix, owner 21/11/2026) the Employee ID has its own column before the name, not a line under the name", async () => {
+  it("TEST-FE-2371 (V1.3 bug fix, owner 21/11/2026; order from the HR design picture, owner 04/12/2026) the Employee ID has its own column next to the name, not a line under the name", async () => {
     render(
       <EmployeesPage
         active
@@ -540,13 +723,13 @@ describe("HRIS phase 6 screens", () => {
     const heads = within(table)
       .getAllByRole("columnheader")
       .map((th) => th.textContent);
-    expect(heads.slice(0, 2)).toEqual(["Employee ID", "Name"]);
+    expect(heads.slice(0, 2)).toEqual(["Employee", "Employee ID"]);
     const name = within(table).getByRole("button", { name: "Chan Dara" });
     const nameCell = name.closest("td");
     if (nameCell === null) throw new Error("The name is in a cell");
-    expect(nameCell.textContent).toBe("Chan Dara");
+    expect(nameCell.textContent).not.toContain("E-001");
     expect(nameCell.className).toContain("ui-rc-title");
-    const codeCell = nameCell.previousElementSibling;
+    const codeCell = nameCell.nextElementSibling;
     expect(codeCell?.textContent).toBe("E-001");
     // On a phone card the ID is a labelled line; the name is the title with no label.
     expect(codeCell?.getAttribute("data-label")).toBe("Employee ID");
@@ -594,7 +777,7 @@ describe("HRIS phase 6 screens", () => {
   });
 
   it("TEST-FE-1301 an employee page hides pay without See salaries, and Set end date needs why they left (DL-356)", async () => {
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
     const api = fakeApi({
       employee: vi.fn(() =>
         Promise.resolve({ ...DETAIL, can_see_salaries: false, pay: undefined }),
@@ -651,6 +834,8 @@ describe("HRIS phase 6 screens", () => {
       screen.getByRole("dialog", { name: "Change job or shift · Chan Dara" }),
     ).toBeVisible();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+    // HR design 4 (DL-360): the salary is on the Job and pay tab.
+    fireEvent.click(screen.getByRole("tab", { name: "Job and pay" }));
     fireEvent.click(screen.getByRole("button", { name: "Change salary" }));
     expect(
       screen.getByRole("dialog", { name: "Change salary · Chan Dara" }),
@@ -680,10 +865,13 @@ describe("HRIS phase 6 screens", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Chan Dara" }),
     ).toBeVisible();
+    // HR design 4 (DL-360): the history and the ID details are on their own tabs.
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
     const history = screen.getByRole("region", { name: "Employment history" });
     const entry = within(history).getAllByRole("listitem")[0];
     expect(entry?.children).toHaveLength(1);
     expect(entry?.textContent).toContain("New employee");
+    fireEvent.click(screen.getByRole("tab", { name: "Job and pay" }));
     const idCard = screen.getByRole("region", { name: "ID details" });
     expect(within(idCard).getByText("NSSF number")).toBeVisible();
     expect(
@@ -1131,7 +1319,7 @@ describe("HRIS phase 6 screens", () => {
     );
     cleanup();
 
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
     const page = fakeApi({
       employee: vi.fn(() =>
         Promise.resolve({
@@ -1814,7 +2002,8 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
       within(details).getByRole("button", { name: "New contract" }),
     ).toBeVisible();
     expect(within(details).queryByText("Missing")).toBeNull();
-    // Employment history: the contract is a line of its own.
+    // Employment history (its own tab, DL-360): the contract is a line of its own.
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
     const history = screen.getByRole("region", { name: "Employment history" });
     expect(within(history).getByText(/· Contract$/)).toBeVisible();
     expect(
@@ -1823,6 +2012,7 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
     cleanup();
 
     // Someone added before 04/12/2026: the four items say Missing, and Add contract.
+    window.history.replaceState(null, "", "#/employees/emp-1");
     render(
       <EmployeesPage
         active
@@ -1966,7 +2156,7 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
   });
 
   it("TEST-FE-2650 History says why someone left, and a note is shown only when it adds something", async () => {
-    window.history.replaceState(null, "", "#/employees/emp-1");
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=hist");
     const left = (id: string, day: string, reason: string): HistoryLine => ({
       event_id: id,
       event_type: "LEFT",
@@ -2019,5 +2209,1152 @@ describe("HR design PR 2: the new employee items (DL-356, DL-357, owner 04/12/20
     expect(english[0]).toEqual({ code: "KH", name: "Cambodia" });
     expect(english[1]?.name.localeCompare(english[2]?.name ?? "")).toBe(-1);
     expect(countryChoices("km")[0]?.code).toBe("KH");
+  });
+});
+
+describe("HR design PR 3: the HR overview (DL-355, DL-358, owner 04/12/2026)", () => {
+  function renderOverview(api: HrApi, language: "en" | "km" = "en") {
+    return render(
+      <HrOverviewPage
+        active
+        api={api}
+        language={language}
+        propertyId={PROPERTY}
+      />,
+    );
+  }
+
+  it("TEST-FE-2652 Needs you lists the waiting work with its count, words and Open link; scans and check-outs share one line", async () => {
+    const api = fakeApi();
+    renderOverview(api);
+    const needs = await screen.findByRole("region", { name: /Needs you/ });
+    expect(api.overview).toHaveBeenCalledWith(PROPERTY);
+    // 1 + 4 + 1 + 2 + 1 + 1 waiting things.
+    expect(within(needs).getByText("10")).toBeInTheDocument();
+    const rows = within(needs).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual([
+      "1 new staff from Telegram",
+      "4 salary loans to approve",
+      "1 overtime request to approve",
+      "2 scans to check · 1 missing check-out",
+      "Payroll for November 2026 waits for your approval",
+    ]);
+    expect(
+      within(needs).getByText(
+        "Lim Sreypov tapped Start and shared a phone, 03/12",
+      ),
+    ).toBeVisible();
+    expect(
+      within(needs).getByText(
+        "Chan Dara $100.00 · Heng Rithy $80.00 · Sok Vanna $50.00 · and 1 more",
+      ),
+    ).toBeVisible();
+    // 11:00 UTC is 18:00 in Phnom Penh.
+    expect(
+      within(needs).getByText("Heng Rithy · Saturday 05/12 · 18:00–21:00"),
+    ).toBeVisible();
+    expect(
+      within(needs).getByText("Chea Vibol, 03/12 · Keo Sophea, 02/12"),
+    ).toBeVisible();
+    expect(
+      within(needs).getByText(
+        "Sent for approval by Sample Accountant on 03/12 · pay day is tomorrow",
+      ),
+    ).toBeVisible();
+    const links = within(needs)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(links).toEqual([
+      "#/employees",
+      "#/loans",
+      "#/attendance?show=ot",
+      "#/attendance?show=day",
+      "#/payroll/run-11",
+    ]);
+    expect(
+      within(needs).getByRole("link", {
+        name: "Open: 4 salary loans to approve",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2653 Today counts who is planned, in, late, not in yet, on leave and off, and names who is not in yet", async () => {
+    renderOverview(fakeApi());
+    const today = await screen.findByRole("region", { name: /Today/ });
+    expect(within(today).getByRole("heading", { level: 2 })).toHaveTextContent(
+      "Today Friday 04/12",
+    );
+    const tile = (label: string) =>
+      within(today).getByText(label, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    // Planned: everyone but the day off; checked in counts the late one too.
+    expect(tile("Planned to work")).toBe("6");
+    expect(tile("Checked in")).toBe("4");
+    expect(tile("Late")).toBe("1");
+    expect(tile("Not in yet")).toBe("1");
+    expect(tile("On leave")).toBe("0");
+    expect(tile("Day off")).toBe("1");
+    const list = within(today).getByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("KS")).toBeInTheDocument();
+    expect(
+      within(list).getByRole("link", { name: /^Keo Sophea/ }),
+    ).toHaveAttribute("href", "#/employees/e-3");
+    expect(
+      within(list).getByText("Property Caretaker · Morning shift from 06:30"),
+    ).toBeVisible();
+    expect(
+      within(today).getByRole("link", { name: "Open today's sheet" }),
+    ).toHaveAttribute("href", "#/attendance?show=day");
+  });
+
+  it("TEST-FE-2654 Pay shows the next pay day, the net pay and the four payroll steps; the step that waits for this person says so", async () => {
+    renderOverview(fakeApi());
+    const pay = await screen.findByRole("region", { name: "Pay" });
+    expect(within(pay).getByText(/Saturday/)).toHaveTextContent(
+      "Saturday 05/12/2026 · tomorrow",
+    );
+    expect(within(pay).getByText("Net pay, November")).toBeVisible();
+    expect(within(pay).getByText("$1,840.00")).toBeVisible();
+    const steps = within(pay).getByRole("list", {
+      name: "Payroll steps, November 2026",
+    });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "List made01/12 ✓",
+      "Sent for approval03/12 ✓",
+      "ApprovedWaits for you",
+      "Paid0 of 6 paid",
+    ]);
+    expect(items[2]).toHaveAttribute("aria-current", "step");
+    expect(items[2]).toHaveClass("now");
+    expect(items[0]).toHaveClass("done");
+    expect(items[3]).toHaveClass("later");
+    expect(within(pay).getByText("3 open salary loans")).toBeVisible();
+    expect(within(pay).getByText(/\$230\.00 still owed/)).toBeVisible();
+    expect(
+      within(pay).getByRole("link", { name: "Open payroll" }),
+    ).toHaveAttribute("href", "#/payroll/run-11");
+    expect(
+      within(pay).getByRole("link", { name: "Salary loans" }),
+    ).toHaveAttribute("href", "#/loans");
+  });
+
+  it("TEST-FE-2655 Coming up lists the next 30 days; a birthday has no year (DL-358) and an ID card that expires has its chip", async () => {
+    renderOverview(fakeApi());
+    const coming = await screen.findByRole("region", { name: /Coming up/ });
+    const rows = within(coming).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "08/12NBNget Bopha · Birthday",
+      "15/12LSLim Sreypov · Starts work, Cleaner",
+      "20/12CDChan Dara · ID card expiresExpires soon",
+      "22/12HRHeng Rithy · 1 year at CHETANA",
+      "31/12SVSok Vanna · Last day, Technician",
+    ]);
+    expect(
+      within(coming).getByRole("link", { name: /Nget Bopha · Birthday/ }),
+    ).toHaveAttribute("href", "#/employees/e-5");
+    expect(coming.textContent).not.toMatch(/19\d\d|20[01]\d/);
+  });
+
+  it("TEST-FE-2656 the page shows only the cards the answer has: no Pay without salaries, and a calm line when nothing waits", async () => {
+    const noPay: HrOverview = { ...OVERVIEW };
+    delete noPay.pay;
+    const api = fakeApi({
+      overview: vi.fn(() =>
+        Promise.resolve({ ...noPay, needs: [], can_add_employee: false }),
+      ),
+    });
+    renderOverview(api);
+    const needs = await screen.findByRole("region", { name: /Needs you/ });
+    expect(within(needs).getByText("Nothing needs you now.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Pay" })).toBeNull();
+    // Coming up is alone in its row, so it is full width.
+    expect(screen.getByRole("region", { name: /Coming up/ })).toHaveClass(
+      "wide",
+    );
+    expect(screen.queryByRole("button", { name: "Add employee" })).toBeNull();
+    expect(api.choices).not.toHaveBeenCalled();
+
+    cleanup();
+    const onlyPay: HrOverview = {
+      today: OVERVIEW.today,
+      needs: [],
+      can_add_employee: false,
+      pay: {
+        pay_day: "2026-12-05",
+        salary_month: "2026-11-01",
+        open_loans: 0,
+        owed_usd_cents: 0,
+        payroll: null,
+      },
+    };
+    renderOverview(
+      fakeApi({ overview: vi.fn(() => Promise.resolve(onlyPay)) }),
+    );
+    const pay = await screen.findByRole("region", { name: "Pay" });
+    expect(
+      within(pay).getByText("The payroll for November 2026 is not made yet."),
+    ).toBeVisible();
+    expect(within(pay).getByText("No open salary loans")).toBeVisible();
+    expect(
+      within(pay).getByRole("link", { name: "Open payroll" }),
+    ).toHaveAttribute("href", "#/payroll");
+    expect(screen.getByRole("region", { name: /Needs you/ })).toHaveClass(
+      "wide",
+    );
+    expect(screen.queryByRole("region", { name: /Today/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Coming up/ })).toBeNull();
+  });
+
+  it("TEST-FE-2657 Add employee on the overview opens the same form and then the new employee's page", async () => {
+    const api = fakeApi();
+    renderOverview(api);
+    const add = await screen.findByRole("button", { name: "Add employee" });
+    await waitFor(() => {
+      expect(add).toBeEnabled();
+    });
+    fireEvent.click(add);
+    const box = dialog();
+    fireEvent.change(within(box).getByLabelText(/Name in English/), {
+      target: { value: "Keo Sophea" },
+    });
+    fireEvent.change(within(box).getByLabelText(/Name in Khmer/), {
+      target: { value: "កែវ សុភា" },
+    });
+    fillId(box);
+    fireEvent.click(within(box).getByRole("button", { name: "Add employee" }));
+    await waitFor(() => {
+      expect(window.location.hash).toBe(`#/employees/${DETAIL.employee_id}`);
+    });
+    expect(api.addEmployee).toHaveBeenCalledTimes(1);
+  });
+
+  it("TEST-FE-2658 the overview reads in Khmer too, with the same numbers", async () => {
+    renderOverview(fakeApi(), "km");
+    const needs = await screen.findByRole("region", { name: /ត្រូវការអ្នក/ });
+    expect(
+      within(needs).getByText("បុគ្គលិកថ្មី 1 នាក់ពីតេឡេក្រាម"),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "ប្រាក់ខែ" }),
+    ).toBeInTheDocument();
+  });
+  it("TEST-FE-2659 HR overview is the first Human resources item and opens with any one of the three HR read rights", () => {
+    const hr = MENU.find((group) => group.label?.[0] === "Human resources");
+    expect(hr?.items.map((item) => item.page)).toEqual([
+      "hroverview",
+      "employees",
+      "loans",
+      "payroll",
+      "attendance",
+    ]);
+    for (const right of [
+      "hr.employees.read",
+      "hr.attendance.read",
+      "hr.salaries.read",
+    ]) {
+      expect(pageAllowed("hroverview", new Set([right]))).toBe(true);
+    }
+    expect(pageAllowed("hroverview", new Set(["ledger.read"]))).toBe(false);
+  });
+});
+
+describe("HR design PR 4: the Employees list and the employee page (DL-360, owner 04/12/2026)", () => {
+  const KEO: Employee = {
+    ...DARA,
+    employee_id: "emp-3",
+    employee_code: "E-003",
+    name_en: "Keo Sophea",
+    name_km: "កែវ សុភា",
+    phone: "015 222 310",
+    state: "STARTS_LATER",
+    hired_on: "2026-12-15",
+    job_title: CARETAKER,
+    telegram: [],
+  };
+  const LIM: Employee = {
+    ...DARA,
+    employee_id: "emp-4",
+    employee_code: "E-004",
+    name_en: "Lim Sreypov",
+    name_km: "លីម ស្រីពៅ",
+    phone: "010 456 882",
+    state: "LEAVING",
+    left_on: "2026-12-31",
+  };
+  const line = (employeeId: string, worked: number) => ({
+    employee_id: employeeId,
+    employee_code: "E-001",
+    name_en: "Chan Dara",
+    name_km: "ចាន់ ដារ៉ា",
+    days_worked: worked,
+    times_late: 1,
+    days_absent: 0,
+    leave_annual: 1,
+    leave_sick: 1,
+    leave_unpaid: 0,
+    days_off: 4,
+    no_entry: 0,
+    no_check_out: 2,
+    overtime_hours: 3,
+    overtime_night_hours: 0,
+  });
+  const MONTHS: Record<string, AttendanceMonth> = {
+    now: {
+      month: "2026-11-01",
+      locked: false,
+      people: [line("emp-1", 3), line("emp-9", 20)],
+    },
+    "2026-10-01": {
+      month: "2026-10-01",
+      locked: true,
+      people: [line("emp-1", 24)],
+    },
+  };
+  function renderPage(api: HrApi, capabilities: ReadonlySet<string> | null) {
+    return render(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={capabilities}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+  }
+
+  it("TEST-FE-2660 each row has the initials, the phone and the start or last day; search finds a name, phone or Employee ID and the job filter narrows the list with its count", async () => {
+    renderPage(
+      fakeApi({
+        employees: vi.fn(() => Promise.resolve([DARA, KEO, LIM, SOK])),
+      }),
+      null,
+    );
+    const table = await screen.findByRole("table");
+    expect(screen.getByText("3 active staff")).toBeVisible();
+    const dara = within(table)
+      .getByRole("button", { name: "Chan Dara" })
+      .closest("tr");
+    if (dara === null) throw new Error("Chan Dara has a row");
+    expect(within(dara).getByText("CD")).toHaveAttribute("aria-hidden", "true");
+    expect(within(dara).getByText("012 345 678")).toBeVisible();
+    expect(within(table).getByText("Starts 15/12")).toBeVisible();
+    expect(within(table).getByText("Last day 31/12")).toBeVisible();
+    const search = screen.getByRole("searchbox", { name: "Search employees" });
+    const names = () =>
+      within(screen.getByRole("table"))
+        .getAllByRole("button")
+        .map((button) => button.textContent);
+    fireEvent.change(search, { target: { value: "015222" } });
+    expect(names()).toEqual(["Keo Sophea"]);
+    fireEvent.change(search, { target: { value: "e-004" } });
+    expect(names()).toEqual(["Lim Sreypov"]);
+    fireEvent.change(search, { target: { value: "ដារ៉ា" } });
+    expect(names()).toEqual(["Chan Dara"]);
+    fireEvent.change(search, { target: { value: "nobody" } });
+    expect(
+      screen.getByText("No employee matches. Try other words or All jobs."),
+    ).toBeVisible();
+    expect(screen.getByText("0 active staff")).toBeVisible();
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Job"), {
+      target: { value: "job-2" },
+    });
+    expect(names()).toEqual(["Keo Sophea"]);
+    expect(screen.getByText("1 active staff")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Job"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Past employees" }));
+    expect(names()).toEqual(["Sok Vanna"]);
+    expect(screen.getByText("1 past employee")).toBeVisible();
+    expect(screen.getByText("Left 31/10/2026")).toBeVisible();
+  });
+
+  it("TEST-FE-2661 the employee page's head has the initials, both names, the state, the key facts and the 6 tabs; the tab is kept in the address", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    renderPage(fakeApi(), null);
+    const head = await screen.findByRole("region", { name: "Chan Dara" });
+    expect(
+      within(head).getByRole("heading", { level: 1, name: "Chan Dara" }),
+    ).toBeVisible();
+    expect(within(head).getByText("CD")).toHaveAttribute("aria-hidden", "true");
+    expect(within(head).getByText("ចាន់ ដារ៉ា")).toHaveAttribute("lang", "km");
+    expect(within(head).getByText("Active")).toBeVisible();
+    expect(within(head).getByText("E-001")).toBeVisible();
+    expect(within(head).getByText("Started 22/08/2026")).toBeVisible();
+    expect(within(head).getByText("012 345 678")).toBeVisible();
+    expect(within(head).getByText("Telegram linked")).toBeVisible();
+    expect(
+      within(head)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      "Overview",
+      "Job and pay",
+      "Attendance",
+      "Loans and payslips",
+      "Documents",
+      "History",
+    ]);
+    expect(within(head).getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(within(head).getByRole("tab", { name: "Documents" }));
+    expect(window.location.hash).toBe("#/employees/emp-1?tab=docs");
+    expect(screen.getByRole("region", { name: "Documents" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+    cleanup();
+
+    // Opened from an address with a tab, the page opens on that tab.
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=hist");
+    renderPage(fakeApi(), null);
+    expect(
+      await screen.findByRole("region", { name: "Employment history" }),
+    ).toBeVisible();
+  });
+
+  it("TEST-FE-2662 the tabs follow the rights: no Attendance tab or This month without the Attendance right, no Loans and payslips without See salaries", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=loans");
+    const api = fakeApi({
+      employee: vi.fn(() =>
+        Promise.resolve({ ...DETAIL, can_see_salaries: false, pay: undefined }),
+      ),
+    });
+    renderPage(api, new Set(["hr.employees.read"]));
+    const head = await screen.findByRole("region", { name: "Chan Dara" });
+    expect(
+      within(head)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Overview", "Job and pay", "Documents", "History"]);
+    // A tab the person may not see opens Overview, with no This month card.
+    expect(screen.getByRole("region", { name: "Details" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "This month" })).toBeNull();
+    expect(api.month).not.toHaveBeenCalled();
+    expect(api.loans).not.toHaveBeenCalled();
+    expect(api.payrolls).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2663 the Documents tab says when a document expires within 30 days or has expired", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const doc = (id: string, expires: string | null) => ({
+      document_id: id,
+      kind: "ID_CARD" as const,
+      title: `ID card ${id}`,
+      original_name: "id.jpg",
+      media_type: "image/jpeg",
+      byte_size: 1000,
+      expires_on: expires,
+      at: "2026-11-04T10:00:00+07:00",
+    });
+    const withDocs = (documents: EmployeeDetail["documents"]) =>
+      fakeApi({
+        employee: vi.fn(() => Promise.resolve({ ...DETAIL, documents })),
+      });
+    // Today is 05/11/2026 (CHOICES).
+    renderPage(
+      withDocs([doc("d1", "2026-12-01"), doc("d2", "2027-06-01")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 1 expires soon" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(
+      withDocs([doc("d1", "2026-11-20"), doc("d2", "2026-11-30")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 2 expire soon" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(
+      withDocs([doc("d1", "2026-11-01"), doc("d2", "2026-11-30")]),
+      null,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Documents 1 expired" }),
+    ).toBeVisible();
+    cleanup();
+    renderPage(withDocs([doc("d1", null)]), null);
+    expect(await screen.findByRole("tab", { name: "Documents" })).toBeVisible();
+  });
+
+  it("TEST-FE-2664 Overview shows this month's days worked, times late and absent; the Attendance tab shows this month and last month", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    const api = fakeApi({
+      month: vi.fn((_property: string, month: string | null) => {
+        const answer = MONTHS[month ?? "now"];
+        return answer === undefined
+          ? Promise.reject(new Error("no month"))
+          : Promise.resolve(answer);
+      }),
+    });
+    renderPage(api, null);
+    const card = await screen.findByRole("region", { name: "This month" });
+    await within(card).findByText("Days worked");
+    const tile = (box: HTMLElement, name: string) =>
+      within(box).getByText(name, { selector: "dt" }).nextElementSibling
+        ?.textContent;
+    expect(tile(card, "Days worked")).toBe("3");
+    expect(tile(card, "Times late")).toBe("1");
+    expect(tile(card, "Absent")).toBe("0");
+    expect(within(card).queryByText("Overtime hours")).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Attendance tab" }),
+    );
+    expect(window.location.hash).toBe("#/employees/emp-1?tab=att");
+    const tab = screen.getByRole("region", { name: "Attendance" });
+    const block = async (name: string) => {
+      const box = (await within(tab).findByRole("heading", { name }))
+        .parentElement;
+      if (box === null) throw new Error(`${name} has its block`);
+      return box;
+    };
+    const october = await block("October 2026");
+    const now = await block("November 2026");
+    expect(tile(now, "Days on leave")).toBe("2");
+    expect(tile(now, "No check-out")).toBe("2");
+    expect(tile(now, "Overtime hours")).toBe("3");
+    expect(tile(october, "Days worked")).toBe("24");
+    expect(api.month).toHaveBeenCalledWith(PROPERTY, "2026-10-01");
+    expect(
+      within(tab).getByRole("link", { name: "Open Attendance" }),
+    ).toHaveAttribute("href", "#/attendance?show=month");
+  });
+
+  it("TEST-FE-2665 Loans and payslips lists only this person's loans and their last 3 approved payrolls, each line opening that payroll", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=loans");
+    const [first] = LOANS.loans;
+    if (first === undefined) throw new Error("The sample has a loan");
+    const run = (id: string, month: string, paid: string | null) => ({
+      ...RUN,
+      run_id: id,
+      run_number: `PAY-${id}`,
+      salary_month: month,
+      state: "APPROVED" as const,
+      people: RUN.people.map((person) => ({
+        ...person,
+        payslip: {
+          payslip_id: `slip-${id}`,
+          entry_id: null,
+          earnings_usd_cents: 30_000,
+          deductions_usd_cents: 968,
+          net_pay_usd_cents: 29_032,
+          payment:
+            paid === null
+              ? null
+              : {
+                  payment_id: `pay-${id}`,
+                  paid_on: paid,
+                  method: "ABA_JOINT" as const,
+                  amount_usd_cents: 29_032,
+                  bank_reference: null,
+                  own_request_note: null,
+                },
+        },
+      })),
+    });
+    const runs = [
+      run("r7", "2026-07-01", "2026-08-05"),
+      run("r8", "2026-08-01", "2026-09-05"),
+      run("r9", "2026-09-01", "2026-10-05"),
+      run("r10", "2026-10-01", null),
+    ];
+    const api = fakeApi({
+      loans: vi.fn(() =>
+        Promise.resolve({
+          ...LOANS,
+          loans: [
+            {
+              ...first,
+              loan_id: "loan-2",
+              loan_number: "SL260002",
+              state: "PAID_OUT" as const,
+              owed_usd_cents: 4_000,
+            },
+            {
+              ...first,
+              loan_id: "loan-3",
+              loan_number: "SL260003",
+              employee_id: "emp-2",
+            },
+          ],
+        }),
+      ),
+      payrolls: vi.fn(() =>
+        Promise.resolve({
+          ...PAYROLLS,
+          runs: [
+            ...runs,
+            { ...RUN, run_id: "r11", salary_month: "2026-11-01" },
+          ],
+        }),
+      ),
+      payroll: vi.fn((_property: string, runId: string) => {
+        const found = runs.find((one) => one.run_id === runId);
+        return found === undefined
+          ? Promise.reject(new Error("not asked"))
+          : Promise.resolve(found);
+      }),
+    });
+    renderPage(api, null);
+    const loans = await screen.findByRole("region", { name: "Salary loans" });
+    expect(await within(loans).findByText(/SL260002/)).toBeVisible();
+    expect(within(loans).getByText(/\$40\.00 still owed/)).toBeVisible();
+    expect(within(loans).getByText("Paid out")).toBeVisible();
+    expect(within(loans).queryByText(/SL260003/)).toBeNull();
+    const slips = screen.getByRole("region", { name: "Payslips" });
+    const lines = await within(slips).findAllByRole("link");
+    expect(lines.map((link) => link.getAttribute("href"))).toEqual([
+      "#/payroll/r10",
+      "#/payroll/r9",
+      "#/payroll/r8",
+    ]);
+    expect(lines[0]).toHaveTextContent("October 2026");
+    expect(lines[0]).toHaveTextContent("Not paid yet");
+    expect(lines[0]).toHaveTextContent("$290.32");
+    expect(lines[1]).toHaveTextContent("Paid 05/10/2026");
+    // Only the three newest approved payrolls are read; the list being made is not.
+    expect(api.payroll).toHaveBeenCalledTimes(3);
+  });
+
+  it("TEST-FE-2666 Job and pay lists every contract, newest first, with its start, reason and who added it", async () => {
+    window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
+    const contract = (
+      id: string,
+      type: "UDC" | "FDC",
+      starts: string,
+      ends: string | null,
+      reason: string,
+    ) => ({
+      contract_id: id,
+      contract_type: type,
+      starts_on: starts,
+      ends_on: ends,
+      probation_ends_on: null,
+      at: "2026-11-04T10:00:00+07:00",
+      reason,
+      by: "Owner",
+    });
+    const newest = contract("c2", "UDC", "2027-08-22", null, "Kept on");
+    renderPage(
+      fakeApi({
+        employee: vi.fn(() =>
+          Promise.resolve({
+            ...DETAIL,
+            contract: newest,
+            contracts: [
+              contract(
+                "c1",
+                "FDC",
+                "2026-08-22",
+                "2027-08-21",
+                "First contract",
+              ),
+              newest,
+            ],
+          }),
+        ),
+      }),
+      null,
+    );
+    const card = await screen.findByRole("region", { name: "Contracts" });
+    const items = within(card).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("No end date (UDC)");
+    expect(items[0]).toHaveTextContent("From 22/08/2027 · Kept on");
+    expect(items[1]).toHaveTextContent(
+      "Fixed end date (FDC) · ends 21/08/2027",
+    );
+    expect(items[1]).toHaveTextContent("Owner");
+    expect(
+      within(card).getByRole("button", { name: "New contract" }),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Pay details" })).toBeVisible();
+  });
+
+  it("TEST-FE-2667 the list and the employee page read in Khmer too", async () => {
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    expect(await screen.findByText("បុគ្គលិកសកម្ម 1 នាក់")).toBeVisible();
+    expect(
+      screen.getByRole("searchbox", { name: "ស្វែងរកបុគ្គលិក" }),
+    ).toBeVisible();
+    cleanup();
+    window.history.replaceState(null, "", "#/employees/emp-1");
+    render(
+      <EmployeesPage
+        active
+        api={fakeApi()}
+        capabilities={null}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    const head = await screen.findByRole("region", { name: "ចាន់ ដារ៉ា" });
+    expect(within(head).getByText("Chan Dara")).toHaveAttribute("lang", "en");
+    expect(
+      within(head).getByRole("tab", { name: "ទិដ្ឋភាពទូទៅ" }),
+    ).toBeVisible();
+  });
+});
+
+describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04/12/2026)", () => {
+  const SENT: PayrollDetail = {
+    ...RUN,
+    state: "SENT_FOR_APPROVAL",
+    events: [
+      ...RUN.events,
+      {
+        event_type: "SENT_FOR_APPROVAL",
+        reason: null,
+        own_request_note: null,
+        at: "2026-11-02T09:00:00+07:00",
+        by: "Accountant",
+      },
+    ],
+  };
+  const SEPTEMBER: PayrollDetail = {
+    ...RUN,
+    run_id: "run-0",
+    run_number: "PAY260000",
+    salary_month: "2026-09-01",
+    pay_date: "2026-10-05",
+    state: "APPROVED",
+  };
+  function payrollApi(
+    current: PayrollDetail | null,
+    more: Partial<PayrollList> = {},
+  ) {
+    return fakeApi({
+      payrolls: vi.fn(() =>
+        Promise.resolve({
+          ...PAYROLLS,
+          ...more,
+          runs: current === null ? [] : [current, SEPTEMBER],
+        }),
+      ),
+      payroll: vi.fn(() => Promise.resolve(current ?? RUN)),
+    });
+  }
+  function renderPayroll(api: HrApi, language: "en" | "km" = "en") {
+    return render(
+      <PayrollPage
+        active
+        api={api}
+        language={language}
+        propertyId={PROPERTY}
+      />,
+    );
+  }
+  const line = (id: string, name: string, more: Partial<DayLine>): DayLine => {
+    const [first] = DAY.people;
+    if (first === undefined) throw new Error("The sample has a line");
+    return {
+      ...first,
+      employee_id: id,
+      name_en: name,
+      entry_id: null,
+      status: null,
+      check_in_at: null,
+      check_out_at: null,
+      source: null,
+      late_minutes: null,
+      scans: [],
+      ...more,
+    };
+  };
+  // Today, 07:00 in Phnom Penh: the Morning shift (06:30) has started, the Afternoon one has not.
+  const TODAY: AttendanceDay = {
+    ...DAY,
+    day: "2026-11-05",
+    shifts: [
+      ...CHOICES.shifts,
+      {
+        code: "AFTERNOON",
+        starts_at: "14:00",
+        ends_at: "22:00",
+        name_en: "Afternoon",
+        name_km: "វេនរសៀល",
+      },
+    ],
+    people: [
+      line("emp-1", "Chan Dara", {
+        status: "WORKED",
+        check_in_at: "2026-11-05T06:50:00+07:00",
+        late_minutes: 20,
+      }),
+      line("emp-2", "Sok Vanna", {
+        status: "WORKED",
+        check_in_at: "2026-11-05T06:20:00+07:00",
+        late_minutes: 0,
+      }),
+      line("emp-3", "Keo Sophea", {}),
+      line("emp-4", "Lim Sreypov", {
+        planned_shift: "AFTERNOON",
+        shift_code: null,
+      }),
+      line("emp-5", "Mao Sokha", { status: "LEAVE_SICK" }),
+      line("emp-6", "Nget Sreyleak", { status: "DAY_OFF", day_off: true }),
+    ],
+  };
+  function atSeven() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-05T07:00:00+07:00"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+  }
+  function counts(strip: HTMLElement): Record<string, string> {
+    return Object.fromEntries(
+      [...strip.querySelectorAll("div")].map((tile) => [
+        tile.querySelector("dt")?.textContent ?? "",
+        tile.querySelector("dd")?.textContent ?? "",
+      ]),
+    );
+  }
+
+  it("TEST-FE-2740 the rule is one short line; More shows the full rule words, unchanged, and Less hides them", async () => {
+    renderPayroll(payrollApi(SENT));
+    const more = await screen.findByRole("button", { name: "More" });
+    expect(
+      screen.getByText(
+        /^Rule: salaries are paid on day 5 of the next month\. Salary tax and NSSF are off for now\./,
+      ),
+    ).toBeVisible();
+    const full = screen.getByText(/^Business rule: salaries are paid on day 5/);
+    expect(full).not.toBeVisible();
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(full).toBeVisible();
+    expect(
+      screen.getByText(/^Salary tax and NSSF deductions are turned off/),
+    ).toBeVisible();
+    const less = screen.getByRole("button", { name: "Less" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    expect(less.getAttribute("aria-controls")).toBe(
+      full.parentElement?.getAttribute("id"),
+    );
+    fireEvent.click(less);
+    expect(full).not.toBeVisible();
+    cleanup();
+    render(
+      <LoansPage active api={fakeApi()} language="en" propertyId={PROPERTY} />,
+    );
+    expect(
+      await screen.findByText(
+        /^Rule: a loan is up to 50% of one month's salary, at most 1 open per person\. The Owner approves\./,
+      ),
+    ).toBeVisible();
+    const loanRule = screen.getByText(
+      /^Business rule: a loan can be up to 50%/,
+    );
+    expect(loanRule).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(loanRule).toBeVisible();
+  });
+
+  it("TEST-FE-2741 the payroll that pays next is a card on top with its four steps, pay day and totals; the others are under Earlier months", async () => {
+    renderPayroll(payrollApi(SENT));
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(card).getByText("PAY260001 · Pay on 05/11/2026"),
+    ).toBeVisible();
+    const steps = await within(card).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((item) => item.className)).toEqual([
+      "done",
+      "done",
+      "now",
+      "later",
+    ]);
+    expect(items[0]).toHaveTextContent("List made01/11 ✓");
+    expect(items[1]).toHaveTextContent("Sent for approval02/11 ✓");
+    expect(items[2]).toHaveTextContent("ApprovedWaits for you");
+    expect(items[2]).toHaveAttribute("aria-current", "step");
+    expect(items[3]).toHaveTextContent("Paid0 of 1 paid");
+    const totals = card.querySelector("dl.hr-p-totals");
+    if (!(totals instanceof HTMLElement)) throw new Error("no totals");
+    expect(within(totals).getByText("People").nextSibling).toHaveTextContent(
+      "1",
+    );
+    expect(within(totals).getByText("Earnings").nextSibling).toHaveTextContent(
+      "$300.00",
+    );
+    expect(
+      within(totals).getByText("Deductions").nextSibling,
+    ).toHaveTextContent("$9.68");
+    expect(within(totals).getByText("Net pay").nextSibling).toHaveTextContent(
+      "$290.32",
+    );
+    expect(
+      within(card).getByRole("link", {
+        name: "See the 1 person and their lines",
+      }),
+    ).toHaveAttribute("href", "#/payroll/run-1");
+    const earlier = screen.getByRole("region", { name: "Earlier months" });
+    const rows = within(earlier).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("September 2026");
+    expect(rows[0]).toHaveTextContent("PAY260000");
+    expect(rows[0]).toHaveTextContent("Pay on 05/10/2026");
+    expect(within(earlier).queryByText("October 2026")).toBeNull();
+  });
+
+  it("TEST-FE-2742 the card has the step this person may take now: Send for approval for who prepares, Send back and Approve for who approves", async () => {
+    const made = payrollApi(RUN);
+    renderPayroll(made);
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    const steps = await within(card).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    expect(within(steps).getAllByRole("listitem")[1]).toHaveTextContent(
+      "Sent for approvalWaits for you",
+    );
+    expect(
+      within(card).queryByRole("button", { name: "Approve payroll" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(card).getByRole("button", { name: "Send for approval" }),
+    );
+    await screen.findByText("Sent to the Owner.");
+    expect(made.payrollStep).toHaveBeenCalledWith(PROPERTY, "run-1", {
+      step: "SEND",
+    });
+    cleanup();
+    renderPayroll(payrollApi(RUN, { can_prepare: false }));
+    const other = await screen.findByRole("region", { name: "October 2026" });
+    const waiting = await within(other).findByRole("list", {
+      name: "Payroll steps, October 2026",
+    });
+    expect(within(waiting).getAllByRole("listitem")[1]).toHaveTextContent(
+      "Sent for approvalWaiting",
+    );
+    expect(within(other).queryByRole("button")).toBeNull();
+    cleanup();
+    const sent = payrollApi(SENT);
+    renderPayroll(sent);
+    const owner = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      await within(owner).findByRole("button", { name: "Send back" }),
+    ).toBeVisible();
+    expect(
+      within(owner).queryByRole("button", { name: "Send for approval" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(owner).getByRole("button", { name: "Approve payroll" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: /Approve payroll/ }),
+    ).toBeVisible();
+  });
+
+  it("TEST-FE-2743 a month with no payroll yet says so, with Create payroll for who prepares it, and no Earlier months when there are none", async () => {
+    renderPayroll(payrollApi(null));
+    const card = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(card).getByText("Payroll for October 2026 is not made yet."),
+    ).toBeVisible();
+    expect(
+      within(card).getByRole("button", {
+        name: "Create payroll for October 2026",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Earlier months" })).toBeNull();
+    cleanup();
+    renderPayroll(payrollApi(null, { can_prepare: false }));
+    const other = await screen.findByRole("region", { name: "October 2026" });
+    expect(
+      within(other).getByText("Someone who prepares payroll makes it."),
+    ).toBeVisible();
+    expect(within(other).queryByRole("button")).toBeNull();
+  });
+
+  it("TEST-FE-2744 each salary loan has the initials beside the name, and what is still owed on a paid-out loan stands out", async () => {
+    const [first] = LOANS.loans;
+    if (first === undefined) throw new Error("The sample has a loan");
+    render(
+      <LoansPage
+        active
+        api={fakeApi({
+          loans: vi.fn(() =>
+            Promise.resolve({
+              ...LOANS,
+              loans: [
+                first,
+                {
+                  ...first,
+                  loan_id: "loan-2",
+                  loan_number: "SL260002",
+                  employee_id: "emp-2",
+                  name_en: "Sok Vanna",
+                  state: "PAID_OUT" as const,
+                  repaid_usd_cents: 6_000,
+                  owed_usd_cents: 4_000,
+                },
+              ],
+            }),
+          ),
+        })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const owed = await screen.findByText("$40.00");
+    expect(owed.tagName).toBe("B");
+    expect(owed).toHaveClass("hr-owed");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    const [waiting, paidOut] = rows;
+    if (waiting === undefined || paidOut === undefined)
+      throw new Error("two rows");
+    expect(within(waiting).getByText("CD")).toHaveClass("hr-av");
+    expect(within(waiting).getByText("CD")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(within(waiting).getByText("—")).toBeVisible();
+    expect(within(paidOut).getByText("SV")).toHaveClass("hr-av");
+    expect(
+      within(paidOut).getByText("Sok Vanna").closest(".hr-who"),
+    ).not.toBeNull();
+  });
+
+  it("TEST-FE-2745 the daily sheet for today counts who is planned, checked in, late, not in yet and on leave; another day has no count", async () => {
+    atSeven();
+    const api = fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) });
+    render(
+      <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const strip = await screen.findByLabelText("Today's count");
+    // Day off is not planned; Lim's afternoon shift has not started, so Lim is planned, not late.
+    expect(counts(strip)).toEqual({
+      "Planned to work": "4",
+      "Checked in": "2",
+      Late: "1",
+      "Not in yet": "1",
+      "On leave": "1",
+    });
+    cleanup();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(DAY)) })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    await screen.findByText("Late 20 min");
+    expect(screen.queryByLabelText("Today's count")).toBeNull();
+  });
+
+  it("TEST-FE-2746 on a phone the shift is one drop-down list; it narrows the sheet and the count, in step with the shift buttons", async () => {
+    atSeven();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) })}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const pick = await screen.findByRole("combobox", { name: "Shift" });
+    expect(pick.closest("label")).toHaveClass("hr-shift-pick");
+    expect(
+      within(pick)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "All shifts",
+      "Morning shift",
+      "Afternoon shift",
+      "Night shift",
+      "Office hours (7:00–11:00, 13:00–17:00)",
+    ]);
+    fireEvent.change(pick, { target: { value: "AFTERNOON" } });
+    const buttons = screen.getByRole("group", { name: "Shift" });
+    expect(buttons).toHaveClass("hr-shift-seg");
+    expect(
+      within(buttons).getByRole("button", { name: "Afternoon shift" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Lim Sreypov")).toBeVisible();
+    expect(screen.queryByText("Keo Sophea")).toBeNull();
+    expect(counts(screen.getByLabelText("Today's count"))).toEqual({
+      "Planned to work": "1",
+      "Checked in": "0",
+      Late: "0",
+      "Not in yet": "0",
+      "On leave": "0",
+    });
+    fireEvent.click(
+      within(buttons).getByRole("button", { name: "All shifts" }),
+    );
+    expect(pick).toHaveValue("ALL");
+  });
+
+  it("TEST-FE-2747 the side menu's plain address always opens the daily sheet, not the view used last (browser test 25/11, finding 8)", async () => {
+    window.history.replaceState(null, "", "#/attendance?show=week");
+    render(
+      <AttendancePage
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    const views = screen.getByRole("group", { name: "Attendance" });
+    await waitFor(() => {
+      expect(
+        within(views).getByRole("button", { name: "Weekly plan" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+    window.history.replaceState(null, "", "#/attendance");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => {
+      expect(
+        within(views).getByRole("button", { name: "Daily sheet" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(await screen.findByText("Late 20 min")).toBeVisible();
+  });
+
+  it("TEST-FE-2748 the payroll card, the short rule line and today's count read in Khmer too", async () => {
+    renderPayroll(payrollApi(null), "km");
+    expect(
+      await screen.findByText(/^ច្បាប់៖ ប្រាក់ខែបើកនៅថ្ងៃទី 5 នៃខែបន្ទាប់។/),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "មើលបន្ថែម" })).toBeVisible();
+    expect(
+      screen.getByText(/^បញ្ជីប្រាក់ខែ .* មិនទាន់បានធ្វើទេ។$/),
+    ).toBeVisible();
+    cleanup();
+    atSeven();
+    render(
+      <AttendancePage
+        active
+        api={fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) })}
+        language="km"
+        propertyId={PROPERTY}
+      />,
+    );
+    const strip = await screen.findByLabelText("ចំនួនថ្ងៃនេះ");
+    expect(counts(strip)).toEqual({
+      គ្រោងធ្វើការ: "4",
+      បានចូល: "2",
+      យឺត: "1",
+      មិនទាន់ចូល: "1",
+      ឈប់សម្រាក: "1",
+    });
+    expect(screen.getByRole("combobox", { name: "វេន" })).toBeVisible();
   });
 });

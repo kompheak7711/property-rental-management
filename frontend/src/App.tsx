@@ -197,6 +197,7 @@ import { ProblemReportsPage } from "./problems/ProblemReportsPage";
 import { AttendancePage } from "./hr/AttendancePage";
 import { EmployeesPage } from "./hr/EmployeesPage";
 import { type HrApi, hrApi as defaultHrApi } from "./hr/hrClient";
+import { HrOverviewPage } from "./hr/HrOverviewPage";
 import { LoansPage } from "./hr/LoansPage";
 import { PayrollPage } from "./hr/PayrollPage";
 import type { ProblemsApi } from "./problems/problemsClient";
@@ -1655,6 +1656,20 @@ export function App({
           <BooksCheckPage
             active={shown("bookscheck")}
             api={booksCheckApi}
+            language={language}
+            propertyId={
+              propertyId || (propertyConfiguration?.property_id ?? "")
+            }
+          />
+        </div>
+        <div
+          className="shell-page"
+          data-page="hroverview"
+          hidden={!shown("hroverview")}
+        >
+          <HrOverviewPage
+            active={shown("hroverview")}
+            api={hrApi}
             language={language}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
