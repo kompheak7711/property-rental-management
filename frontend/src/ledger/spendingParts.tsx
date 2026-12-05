@@ -1,6 +1,7 @@
 // R8 (DL-322): the parts the Expense requests, Expenses and Supplier bills tabs share, moved word
 // for word from SpendingPage.tsx.
 
+import { Icon } from "../shell/icons";
 import { Chip } from "../shell/ui";
 import { type Language } from "../signInText";
 import { accountName, money } from "./LedgerPage";
@@ -271,4 +272,78 @@ export function ReasonField({
       <FieldError id="rv-reason-e" text={error} />
     </div>
   );
+}
+
+/** DL-373: true when an expense of `cents` is above the Expense limit. */
+export function aboveLimit(
+  cents: number | null,
+  limit: number | null,
+): boolean {
+  return cents !== null && limit !== null && cents > limit;
+}
+
+/**
+ * DL-373 (mock-up of 04/12/2026, fix 1): above the Expense limit, an expense typed by the
+ * Manager or Accountant waits for the Owner, so the form says so; the Owner's own needs a
+ * short note and posts at once. Nothing shows up to the limit.
+ */
+export function BigExpenseNote({
+  language,
+  cents,
+  limit,
+  owner,
+  note,
+  error,
+  onChange,
+}: {
+  language: Language;
+  cents: number | null;
+  limit: number | null;
+  /** Holds `expenses.approve_over_limit`. */
+  owner: boolean;
+  note: string;
+  error: string | null;
+  onChange: (value: string) => void;
+}) {
+  if (!aboveLimit(cents, limit)) return null;
+  if (!owner)
+    return (
+      <div className="ui-notice warn" role="status">
+        <Icon name="alert" />
+        <p>
+          <b>{lt(language, "hx_above", money(limit))}</b>{" "}
+          {lt(language, "hx_waits")}
+        </p>
+      </div>
+    );
+  return (
+    <div className="ui-field">
+      <label htmlFor="hx-note">
+        {lt(language, "hx_note", money(limit))}
+        <span className="req">{lt(language, "required")}</span>
+      </label>
+      <input
+        aria-describedby={error === null ? undefined : "hx-note-e"}
+        autoComplete="off"
+        id="hx-note"
+        maxLength={300}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        value={note}
+      />
+      <FieldError id="hx-note-e" text={error} />
+    </div>
+  );
+}
+
+/** DL-373: the button of an expense form: Send to the Owner, Save and post, or Save. */
+export function bigExpenseLabel(
+  language: Language,
+  cents: number | null,
+  limit: number | null,
+  owner: boolean,
+): string {
+  if (!aboveLimit(cents, limit)) return lt(language, "save");
+  return lt(language, owner ? "hx_post" : "hx_send");
 }

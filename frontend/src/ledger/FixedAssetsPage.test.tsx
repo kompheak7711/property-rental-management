@@ -152,7 +152,9 @@ function fakeSpending(extra: Partial<SpendingApi> = {}): SpendingApi {
     recordBill: unused,
     payBack: unused,
     voidRequest: unused,
-    recordExpense: vi.fn(() => Promise.resolve("x-2")),
+    recordExpense: vi.fn(() => Promise.resolve({ id: "x-2", waiting: false })),
+    expenseHolds: vi.fn(() => Promise.resolve([])),
+    decideExpenseHold: vi.fn(() => Promise.resolve("x-2")),
     voidExpense: unused,
     payBill: unused,
     reverseBillPayment: unused,
@@ -230,7 +232,9 @@ describe("Fixed assets", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Cost/), {
       target: { value: "400" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
     expect(
       await within(dialog).findByText(
         "Below $500.00: record it on Expenses instead.",
@@ -249,7 +253,13 @@ describe("Fixed assets", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Why is there no bill/), {
       target: { value: "Bought online, the bill comes by email" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    // DL-373: the Owner's own purchase above the Expense limit needs a note.
+    fireEvent.change(within(dialog).getByLabelText(/^Your note/), {
+      target: { value: "New laptop for the office" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
     expect(
       await screen.findByText("Fixed asset FA260003 added. Entry JE261104."),
     ).toBeInTheDocument();
@@ -268,6 +278,7 @@ describe("Fixed assets", () => {
         no_bill_reason: "Bought online, the bill comes by email",
         repeat_reason: null,
       },
+      note: "New laptop for the office",
     });
     expect(assets.changeLife).not.toHaveBeenCalled();
   });
@@ -296,7 +307,9 @@ describe("Fixed assets", () => {
     fireEvent.change(within(dialog).getByLabelText("Paid from"), {
       target: { value: "LATER" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
     expect(
       await within(dialog).findByText("Type the supplier."),
     ).toBeInTheDocument();
@@ -307,7 +320,12 @@ describe("Fixed assets", () => {
       target: { files: [billFile()] },
     });
     await within(dialog).findByRole("img", { name: "Bill photo 1" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.change(within(dialog).getByLabelText(/^Your note/), {
+      target: { value: "Paid later to Sok Hardware" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
     expect(
       await screen.findByText("Fixed asset FA260003 added. Entry JE261104."),
     ).toBeInTheDocument();
@@ -333,5 +351,42 @@ describe("Fixed assets", () => {
     expect(
       screen.queryByRole("button", { name: "Add fixed asset" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("TEST-FE-2697 (DL-373) the Manager's asset purchase above the Expense limit is sent to the Owner and is not in the register yet", async () => {
+    const assets = fakeAssets();
+    const spending = fakeSpending({
+      recordExpense: vi.fn(() => Promise.resolve({ id: "h-1", waiting: true })),
+    });
+    show(
+      assets,
+      spending,
+      new Set(["expenses.record", "ledger.read", "ledger.fixed_assets"]),
+    );
+    const dialog = await openDialog();
+    fireEvent.change(within(dialog).getByLabelText(/^Item/), {
+      target: { value: "Laptop" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/^Cost/), {
+      target: { value: "900" },
+    });
+    expect(dialog).toHaveTextContent("This waits for the Owner.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    fireEvent.change(within(dialog).getByLabelText(/^Why is there no bill/), {
+      target: { value: "Bought online, the bill comes by email" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+    );
+    expect(
+      await screen.findByText(
+        "Sent to the Owner. Nothing is in the books until the Owner approves.",
+      ),
+    ).toBeInTheDocument();
+    expect(spending.recordExpense).toHaveBeenCalledWith(
+      "prop-1",
+      expect.objectContaining({ amount_cents: 90_000, note: null }),
+    );
+    expect(assets.changeLife).not.toHaveBeenCalled();
   });
 });

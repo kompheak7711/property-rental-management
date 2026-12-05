@@ -186,6 +186,9 @@ const KM: Readonly<Record<string, string>> = {
     "អ្នកផ្សេងត្រូវបញ្ជាក់សេចក្តីព្រាងនេះ ព្រោះអ្នកបានរៀបចំវា។",
   DRAFT_WITHDRAW_PREPARER_ONLY:
     "មានតែអ្នកដែលបានរៀបចំសេចក្តីព្រាងនេះប៉ុណ្ណោះ ដែលអាចដកវាវិញបាន។",
+  // DL-373: the Owner's own expense above the Expense limit needs a short note.
+  EXPENSE_OWNER_NOTE_NEEDED:
+    "លើសកម្រិតចំណាយ សូមសរសេរកំណត់ចំណាំខ្លីមួយ សម្រាប់ចំណាយរបស់អ្នក។",
   FINAL_SETTLEMENT_BLOCKING_ISSUES:
     "ការទូទាត់ចុងក្រោយ នៅមានបញ្ហាដែលរារាំង។ សូមបើកការមើលជាមុន ដើម្បីឃើញវា។",
   FINAL_SETTLEMENT_CLOSED:

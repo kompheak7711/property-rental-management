@@ -768,10 +768,11 @@ def test_a_cash_count_difference_needs_a_reason_and_goes_to_6180(books: Books) -
         None,
         None,
     )
+    # $10.00 over is above the Cash count limit: the Owner's own count posts at once (DL-374).
     over = books.call(
         "gl_count_cash",
         books.property_id,
-        books.manager,
+        books.owner,
         "1011",
         books.today,
         None,

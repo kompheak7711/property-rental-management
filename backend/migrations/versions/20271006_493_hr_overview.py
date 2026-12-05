@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "20271006_493"
-down_revision: str | Sequence[str] | None = "20271005_492"
+down_revision: str | Sequence[str] | None = "20271011_496"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

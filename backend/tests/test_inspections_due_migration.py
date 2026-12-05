@@ -38,8 +38,8 @@ def test_migration_490_follows_484_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271004_484"
-    # Money controls (DL-372) 495 follows this one, HR design 2 (DL-356) 492 follows 495
-    # and HR design 3 (DL-355) 493 follows 492.
+    # Money controls (DL-372) 495 follows this one, HR design 2 (DL-356) 492 follows 495,
+    # money controls 3 (DL-373) 496 follows 492 and HR design 3 (DL-355) 493 follows 496.
     assert scripts.get_heads() == ["20271006_493"]
     with pytest.raises(NotImplementedError, match="forward-only"):
         migration.module.downgrade()

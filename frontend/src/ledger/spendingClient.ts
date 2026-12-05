@@ -136,6 +136,8 @@ export interface ExpenseRow {
   void_entry_number: string | null;
   /** A "pay later" expense whose supplier bill has a payment not reversed. */
   bill_has_payments: boolean;
+  /** DL-373: the Owner's note on their own expense above the Expense limit. */
+  owner_note: string | null;
 }
 
 export interface BillPayment {
@@ -199,6 +201,45 @@ export interface NewExpense {
   due_date: string | null;
   unit_id: string | null;
   bill: BillSent;
+  /** DL-373: the Owner's own expense above the Expense limit needs a short note. */
+  note: string | null;
+}
+
+/** DL-373: what a saved expense answers; above the Expense limit it may wait for the Owner. */
+export interface ExpenseSaved {
+  id: string;
+  /** True when nothing is in the books yet: the expense waits for the Owner. */
+  waiting: boolean;
+}
+
+export type HoldStatus = "WAITING" | "APPROVED" | "REFUSED";
+
+/** DL-373: a big expense typed straight in that waits for the Owner, or was decided. */
+export interface ExpenseHold {
+  id: string;
+  expense_date: string;
+  account_code: string;
+  account_name: string;
+  account_name_km: string | null;
+  description: string;
+  amount_cents: number;
+  paid_from_code: string | null;
+  paid_from_name: string | null;
+  paid_from_name_km: string | null;
+  supplier_name: string | null;
+  bill_number: string | null;
+  due_date: string | null;
+  unit_number: string | null;
+  created_at: string;
+  created_by: string;
+  created_by_name: string | null;
+  status: HoldStatus;
+  decision_note: string | null;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  expense_number: string | null;
+  photo_ids: string[];
+  no_bill_reason: string | null;
 }
 
 export interface SpendingApi {
@@ -247,7 +288,19 @@ export interface SpendingApi {
     requestId: string,
     reason: string,
   ) => Promise<string>;
-  recordExpense: (propertyId: string, body: NewExpense) => Promise<string>;
+  recordExpense: (
+    propertyId: string,
+    body: NewExpense,
+  ) => Promise<ExpenseSaved>;
+  /** DL-373: big expenses that wait for the Owner, and the decided ones. */
+  expenseHolds: (propertyId: string) => Promise<ExpenseHold[]>;
+  /** DL-373: the Owner approves (posts it) or refuses (a note is needed). */
+  decideExpenseHold: (
+    propertyId: string,
+    holdId: string,
+    approve: boolean,
+    note: string | null,
+  ) => Promise<string>;
   voidExpense: (
     propertyId: string,
     expenseId: string,
@@ -424,6 +477,39 @@ function expenseOf(value: unknown): ExpenseRow {
     voided_at: maybeText(row.voided_at),
     void_entry_number: maybeText(row.void_entry_number),
     bill_has_payments: flag(row.bill_has_payments),
+    owner_note: maybeText(row.owner_note),
+  };
+}
+
+const HOLD_STATUSES: readonly HoldStatus[] = ["WAITING", "APPROVED", "REFUSED"];
+
+function holdOf(value: unknown): ExpenseHold {
+  const row = record(value);
+  return {
+    id: text(row.id),
+    expense_date: text(row.expense_date),
+    account_code: text(row.account_code),
+    account_name: text(row.account_name),
+    account_name_km: maybeText(row.account_name_km),
+    description: text(row.description),
+    amount_cents: whole(row.amount_cents),
+    paid_from_code: maybeText(row.paid_from_code),
+    paid_from_name: maybeText(row.paid_from_name),
+    paid_from_name_km: maybeText(row.paid_from_name_km),
+    supplier_name: maybeText(row.supplier_name),
+    bill_number: maybeText(row.bill_number),
+    due_date: maybeText(row.due_date),
+    unit_number: maybeText(row.unit_number),
+    created_at: text(row.created_at),
+    created_by: text(row.created_by),
+    created_by_name: maybeText(row.created_by_name),
+    status: oneOf(row.status, HOLD_STATUSES),
+    decision_note: maybeText(row.decision_note),
+    decided_at: maybeText(row.decided_at),
+    decided_by_name: maybeText(row.decided_by_name),
+    expense_number: maybeText(row.expense_number),
+    photo_ids: list(row.photo_ids ?? []).map(text),
+    no_bill_reason: maybeText(row.no_bill_reason),
   };
 }
 
@@ -463,8 +549,11 @@ function billOf(value: unknown): SupplierBill {
   };
 }
 
-async function send(path: string, body: object): Promise<string> {
-  const data = record(
+async function post(
+  path: string,
+  body: object,
+): Promise<Record<string, unknown>> {
+  return record(
     await request(path, {
       method: "POST",
       headers: {
@@ -474,7 +563,10 @@ async function send(path: string, body: object): Promise<string> {
       body: JSON.stringify(body),
     }),
   );
-  return text(data.id);
+}
+
+async function send(path: string, body: object): Promise<string> {
+  return text((await post(path, body)).id);
 }
 
 function id(value: string): string {
@@ -568,8 +660,20 @@ export const spendingApi: SpendingApi = {
       reason,
     });
   },
-  recordExpense(propertyId, body) {
-    return send(`${root(propertyId)}/ledger/expenses`, body);
+  async recordExpense(propertyId, body) {
+    const data = await post(`${root(propertyId)}/ledger/expenses`, body);
+    return { id: text(data.id), waiting: flag(data.waiting) };
+  },
+  async expenseHolds(propertyId) {
+    return list(await request(`${root(propertyId)}/ledger/expense-holds`)).map(
+      holdOf,
+    );
+  },
+  decideExpenseHold(propertyId, holdId, approve, note) {
+    return send(
+      `${root(propertyId)}/ledger/expense-holds/${id(holdId)}/decision`,
+      { approve, note },
+    );
   },
   voidExpense(propertyId, expenseId, reason) {
     return send(`${root(propertyId)}/ledger/expenses/${id(expenseId)}/void`, {

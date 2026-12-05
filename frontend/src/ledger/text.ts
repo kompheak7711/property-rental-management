@@ -793,6 +793,53 @@ const TEXT = {
     "បានកត់ត្រាចំណាយ {0}។ ធាតុ {1}។",
   ],
   x_st_POSTED: ["Posted", "បានកត់"],
+  // DL-373 (finance fix 1, mock-up of 04/12/2026): a big expense typed straight in waits for the
+  // Owner. The Khmer is new and needs the native check.
+  hx_above: ["Above the Expense limit ({0}).", "លើសកម្រិតចំណាយ ({0})។"],
+  hx_waits: [
+    "This waits for the Owner. It goes into the books when the Owner approves.",
+    "ការនេះរង់ចាំម្ចាស់។ វាចូលក្នុងបញ្ជី នៅពេលម្ចាស់អនុម័ត។",
+  ],
+  hx_note: [
+    "Your note (needed above {0})",
+    "កំណត់ចំណាំរបស់អ្នក (ត្រូវការលើស {0})",
+  ],
+  hx_note_e: [
+    "Write a short note. Your own expense above the Expense limit needs one.",
+    "សូមសរសេរកំណត់ចំណាំខ្លី។ ចំណាយរបស់អ្នកលើសកម្រិតចំណាយ ត្រូវការវា។",
+  ],
+  hx_send: ["Send to the Owner", "ផ្ញើទៅម្ចាស់"],
+  hx_post: ["Save and post", "រក្សាទុក និងកត់ចូលបញ្ជី"],
+  hx_sent: [
+    "Sent to the Owner. Nothing is in the books until the Owner approves.",
+    "បានផ្ញើទៅម្ចាស់។ គ្មានអ្វីចូលក្នុងបញ្ជីទេ រហូតដល់ម្ចាស់អនុម័ត។",
+  ],
+  hx_st_WAITING: ["Waiting for the Owner", "រង់ចាំម្ចាស់"],
+  hx_st_REFUSED: ["Refused", "បានបដិសេធ"],
+  hx_typed_s: ["Typed by {0}, {1}", "វាយដោយ {0}, {1}"],
+  hx_refused_s: ["Refused by {0}, {1}: {2}", "បដិសេធដោយ {0}, {1}៖ {2}"],
+  hx_decide: ["Decide", "សម្រេច"],
+  hx_t: ["An expense of {0} waits for you", "ចំណាយ {0} រង់ចាំអ្នក"],
+  hx_typed: ["Typed by", "វាយដោយ"],
+  hx_bill: ["Bill", "វិក្កយបត្រ"],
+  hx_photos: ["{0} bill photo(s)", "រូបវិក្កយបត្រ {0}"],
+  hx_no_bill: ["No bill: {0}", "គ្មានវិក្កយបត្រ៖ {0}"],
+  hx_reason: [
+    "Reason (needed only to refuse)",
+    "មូលហេតុ (ត្រូវការតែពេលបដិសេធ)",
+  ],
+  hx_refuse: ["Refuse", "បដិសេធ"],
+  hx_approve: ["Approve and post", "អនុម័ត និងកត់ចូលបញ្ជី"],
+  hx_refuse_e: ["Write the reason to refuse.", "សូមសរសេរមូលហេតុ ដើម្បីបដិសេធ។"],
+  hx_approved: [
+    "Approved. Expense {0} is in the books. Entry {1}.",
+    "បានអនុម័ត។ ចំណាយ {0} នៅក្នុងបញ្ជី។ ធាតុ {1}។",
+  ],
+  hx_refused: [
+    "Refused. Nothing went into the books.",
+    "បានបដិសេធ។ គ្មានអ្វីចូលក្នុងបញ្ជីទេ។",
+  ],
+  hx_own_note: ["Owner's note: {0}", "កំណត់ចំណាំម្ចាស់៖ {0}"],
   sb_t: ["Supplier bills to pay", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ត្រូវបង់"],
   sb_new: ["Add supplier bill", "បន្ថែមវិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
   sb_c_open: ["Still to pay", "នៅត្រូវបង់"],

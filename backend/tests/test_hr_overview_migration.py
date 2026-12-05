@@ -108,11 +108,11 @@ def years_before(day: date, years: int) -> date:
         return day.replace(year=day.year - years, day=28)
 
 
-def test_the_migration_follows_492_and_is_forward_only() -> None:
+def test_the_migration_follows_496_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     assert scripts.get_heads() == [REVISION]
     migration = scripts.get_revision(REVISION)
-    assert migration is not None and migration.down_revision == "20271005_492"
+    assert migration is not None and migration.down_revision == "20271011_496"
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
 

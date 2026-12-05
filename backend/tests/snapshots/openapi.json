@@ -4323,6 +4323,18 @@
       "title": "Expense Date",
       "type": "string"
      },
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
      "original_amount_minor": {
       "anyOf": [
        {
@@ -32565,6 +32577,116 @@
     ]
    }
   },
+  "/api/v1/properties/{property_id}/ledger/cash-count-holds": {
+   "get": {
+    "operationId": "list_ledger_cash_count_holds_api_v1_properties__property_id__ledger_cash_count_holds_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Ledger Cash Count Holds Api V1 Properties  Property Id  Ledger Cash Count Holds Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Ledger Cash Count Holds",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
+  "/api/v1/properties/{property_id}/ledger/cash-count-holds/{hold_id}/decision": {
+   "post": {
+    "operationId": "decide_cash_count_hold_api_v1_properties__property_id__ledger_cash_count_holds__hold_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "hold_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Hold Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decide Cash Count Hold Api V1 Properties  Property Id  Ledger Cash Count Holds  Hold Id  Decision Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide Cash Count Hold",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
   "/api/v1/properties/{property_id}/ledger/cash-counts": {
    "post": {
     "operationId": "count_cash_api_v1_properties__property_id__ledger_cash_counts_post",
@@ -32732,6 +32854,116 @@
      }
     },
     "summary": "Read Entry",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
+  "/api/v1/properties/{property_id}/ledger/expense-holds": {
+   "get": {
+    "operationId": "list_ledger_expense_holds_api_v1_properties__property_id__ledger_expense_holds_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Ledger Expense Holds Api V1 Properties  Property Id  Ledger Expense Holds Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Ledger Expense Holds",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
+  "/api/v1/properties/{property_id}/ledger/expense-holds/{hold_id}/decision": {
+   "post": {
+    "operationId": "decide_expense_hold_api_v1_properties__property_id__ledger_expense_holds__hold_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "hold_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Hold Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decide Expense Hold Api V1 Properties  Property Id  Ledger Expense Holds  Hold Id  Decision Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide Expense Hold",
     "tags": [
      "ledger"
     ]
