@@ -4810,6 +4810,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-355 (HR overview steps and Today words), DL-359 (pull request 1), DL-360 (pull request 4).
 - **Decision date:** 2026-12-04.
 
+## DL-362 — HR design fix: Needs you asks to make the month's payroll, and a pay day that has passed says late
+
+- **Type:** `UI DESIGN DECISION` (owner's Mac test of the HR design, 5 Dec 2026, thread "Improve Human Resource design"). Claude's choice under the owner's 2026-10-23 rule for non-money questions. A read and its screen only: no table, right or money rule changes.
+- **Before.** On pay day (05/12/2026) the Pay card said the November payroll was not made yet, but Needs you did not ask anyone to make it. The October payroll's line in Needs you said "pay day is 05/11", a day that had already passed, with nothing to show it was late.
+- **Rule.**
+  - **Make the payroll.** A payroll is made after its month ends (`app.hr_make_payroll`), and the Payroll page offers to make the month that just ended. So from the first day of the next month, Needs you shows one line "Make the payroll for November 2026" with "Not made yet · pay day is …" and opens the Payroll page, when: the person may make payrolls (`hr.payroll.prepare`); that month has no regular payroll yet; and someone worked in that month (hired on or before its last day and not left before its first). The pay day is the month's last day plus the PAY_DAY rule, as `app.hr_make_payroll` sets it. The line comes before the other payroll lines and goes away once the payroll is made.
+  - **Late pay day.** On every payroll line of Needs you, a pay day that has passed reads "pay day was 05/11 · late" instead of "pay day is 05/11"; a "Make the payroll" line whose pay day has passed is red.
+- **Built.** Migration `20271012_494` adds the `PAYROLL_MAKE` line to `app.hr_overview` (it reads the function and changes one place, as earlier read fixes did). `hr/hrClient.ts` (the new line), `hr/HrOverviewPage.tsx` and `hr/text.ts`.
+- **Tests:** `test_hr_overview_migration.py::test_needs_you_asks_to_make_the_payroll_of_the_month_that_ended` (the Owner and the Accountant are asked, the Manager is not; the month and pay day) and `test_needs_you_goes_to_whoever_takes_the_next_step` (the line goes once the payroll is made); TEST-FE-2749 (the line, its words and link, the late pay day, Khmer).
+- **Khmer:** 3 new lines ("Make the payroll for …", "Not made yet", "pay day was … · late"); they need the native check.
+- **Links:** DL-355 (HR overview), DL-361 (pull request 5).
+- **Decision date:** 2026-12-05.
+
 ## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.

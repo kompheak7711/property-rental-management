@@ -551,6 +551,14 @@ export type OverviewNeed =
       last_at: string | null;
       people: number;
       paid: number;
+    }
+  | {
+      // HR design fix (DL-362, owner test 05/12/2026): the month that just ended has no
+      // payroll yet; only for someone who makes payrolls.
+      kind: "PAYROLL_MAKE";
+      count: number;
+      salary_month: string;
+      pay_date: string;
     };
 
 export type OverviewNeedKind = OverviewNeed["kind"];

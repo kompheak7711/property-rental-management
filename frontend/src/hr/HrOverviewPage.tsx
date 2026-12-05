@@ -123,16 +123,23 @@ function payrollTitle(
   return ht(language, "ov_pay_pay", month);
 }
 
+/** "pay day is tomorrow", or "pay day was 05/11 · late" once it has passed (DL-362). */
+function payDayText(
+  language: Language,
+  payDate: string,
+  today: string,
+): string {
+  return daysBetween(today, payDate) < 0
+    ? ht(language, "ov_pay_day_late", shortDay(payDate))
+    : ht(language, "ov_pay_day_is", whenText(language, payDate, today));
+}
+
 function payrollSub(
   language: Language,
   need: Extract<OverviewNeed, { kind: "PAYROLL" }>,
   today: string,
 ): string {
-  const payDay = ht(
-    language,
-    "ov_pay_day_is",
-    whenText(language, need.pay_date, today),
-  );
+  const payDay = payDayText(language, need.pay_date, today);
   if (need.step === "PAY") {
     return `${ht(language, "ov_paid_of", need.paid, need.people)} · ${payDay}`;
   }
@@ -255,6 +262,21 @@ function needRows(
           title: payrollTitle(language, need),
           sub: payrollSub(language, need, today),
           href: `#/payroll/${encodeURIComponent(need.run_id)}`,
+        });
+        break;
+      case "PAYROLL_MAKE":
+        // DL-362: the Payroll page offers to make the month that just ended.
+        rows.push({
+          key: `PAYROLL_MAKE:${need.salary_month}`,
+          icon: "list",
+          tone: daysBetween(today, need.pay_date) < 0 ? "err" : "warn",
+          title: ht(
+            language,
+            "ov_pay_make",
+            monthLabel(language, need.salary_month),
+          ),
+          sub: `${ht(language, "ov_pay_not_made")} · ${payDayText(language, need.pay_date, today)}`,
+          href: "#/payroll",
         });
         break;
     }

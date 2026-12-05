@@ -111,7 +111,7 @@ def _day(connection: Db, actor: UUID, prop: UUID, day: object, areas: list[str])
 
 def test_ai_office_migration_follows_477_and_is_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271011_498"]  # All reports in one place (DL-292) follows
+    assert scripts.get_heads() == ["20271012_494"]  # All reports in one place (DL-292) follows
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270924_477"
     source = Path(str(revision.path)).read_text(encoding="utf-8")
