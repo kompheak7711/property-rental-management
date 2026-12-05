@@ -22,6 +22,7 @@ import {
   nameOf,
   NoProperty,
   ReasonField,
+  RuleLine,
   useCardLabels,
   useHrBusy,
   Waiting,
@@ -37,6 +38,7 @@ import {
   type PayrollRun,
   type PayrollState,
 } from "./hrClient";
+import { PayrollSteps } from "./PayrollSteps";
 import { codeText, ht } from "./text";
 import { PageHeader } from "../shell/layouts";
 import { PageHead } from "../shell/pageHead";
@@ -104,20 +106,42 @@ export function PayrollPage({
     );
   }
   const data = list.data;
-  const hasNext =
-    data?.runs.some(
+  // HR design 5 (DL-361, picture approved 04/12/2026): the month that pays next is a card on
+  // top with its four steps, pay day and totals; the other payrolls are under Earlier months.
+  const current =
+    data?.runs.find(
       (run) =>
         run.salary_month === data.next_month && run.run_kind === "REGULAR",
-    ) === true;
+    ) ?? null;
+  const earlier = (data?.runs ?? []).filter((run) => run !== current);
   return (
     <>
       <Done text={done} />
       {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
-      <PageHead
-        actions={
-          data !== null &&
-          data.can_prepare &&
-          !hasNext && (
+      <PageHead sub={<p>{ht(language, "p_sub")}</p>} />
+      {data !== null && (
+        <RuleLine
+          full={[
+            ht(language, "p_rule", data.pay_day),
+            ht(language, "p_tax_off"),
+          ]}
+          language={language}
+          short={ht(language, "p_rule_short", data.pay_day)}
+        />
+      )}
+      {data === null ? (
+        <Waiting
+          failed={list.failed}
+          language={language}
+          onRetry={list.reload}
+        />
+      ) : current === null ? (
+        <section aria-labelledby="hr-p-next" className="ui-card hr-p-next">
+          <h2 id="hr-p-next">{monthLabel(language, data.next_month)}</h2>
+          <p>
+            {ht(language, "p_not_made", monthLabel(language, data.next_month))}
+          </p>
+          {data.can_prepare ? (
             <MakeButton
               api={api}
               language={language}
@@ -129,37 +153,37 @@ export function PayrollPage({
               }}
               propertyId={propertyId}
             />
-          )
-        }
-        sub={<p>{ht(language, "p_sub")}</p>}
-      />
-      {data !== null && (
-        <div className="ui-card hr-rules">
-          <p className="ui-muted ui-small">
-            {ht(language, "p_rule", data.pay_day)}
-          </p>
-          <p className="ui-muted ui-small">{ht(language, "p_tax_off")}</p>
-        </div>
+          ) : (
+            <p className="ui-muted ui-small">
+              {ht(language, "p_not_made_who")}
+            </p>
+          )}
+        </section>
+      ) : (
+        <CurrentCard
+          api={api}
+          key={current.run_id}
+          language={language}
+          list={data}
+          onDone={(text) => {
+            setDone(text);
+            list.reload();
+          }}
+          propertyId={propertyId}
+          run={current}
+        />
       )}
-      <section aria-labelledby="hr-p-list" className="ui-card pad0">
-        <h2 className="ui-sr" id="hr-p-list">
-          {ht(language, "p_title")}
-        </h2>
-        {data === null ? (
-          <Waiting
-            failed={list.failed}
-            language={language}
-            onRetry={list.reload}
-          />
-        ) : data.runs.length === 0 ? (
-          <p className="ui-empty">{ht(language, "p_none")}</p>
-        ) : (
+      {earlier.length > 0 && (
+        <section aria-labelledby="hr-p-list" className="ui-card pad0">
+          <h2 className="hr-p-earlier" id="hr-p-list">
+            {ht(language, "p_earlier")}
+          </h2>
           <div className="ui-tablewrap">
             <table className="ui-table ui-rowcards hr-cards" ref={cardLabels}>
               <thead>
                 <tr>
-                  <th scope="col">{ht(language, "p_title")}</th>
-                  <th scope="col">{ht(language, "p_period")}</th>
+                  <th scope="col">{ht(language, "p_month")}</th>
+                  <th scope="col">{ht(language, "p_number")}</th>
                   <th scope="col">{ht(language, "a_status")}</th>
                   <th className="r" scope="col">
                     {ht(language, "p_net")}
@@ -167,7 +191,7 @@ export function PayrollPage({
                 </tr>
               </thead>
               <tbody>
-                {data.runs.map((run) => (
+                {earlier.map((run) => (
                   <tr
                     className="ui-row"
                     key={run.run_id}
@@ -175,7 +199,7 @@ export function PayrollPage({
                       openPageInAddress("payroll", false, run.run_id);
                     }}
                   >
-                    <td>
+                    <td className="ui-rc-title">
                       <button
                         className="ui-btn link"
                         onClick={(event) => {
@@ -184,7 +208,7 @@ export function PayrollPage({
                         }}
                         type="button"
                       >
-                        {run.run_number}
+                        {monthLabel(language, run.salary_month)}
                       </button>
                       {run.run_kind === "CORRECTION" && (
                         <span className="ui-sub2">
@@ -193,7 +217,7 @@ export function PayrollPage({
                       )}
                     </td>
                     <td>
-                      {monthLabel(language, run.salary_month)}
+                      <span className="ui-num">{run.run_number}</span>
                       <span className="ui-sub2 ui-num">
                         {ht(language, "p_pay_on", dayText(run.pay_date))}
                       </span>
@@ -205,9 +229,190 @@ export function PayrollPage({
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </>
+  );
+}
+
+/** HR design 5 (DL-361): the payroll that pays next, with its steps, pay day and totals, and
+ * the step this person may take now (the same steps and windows as on its own page). */
+function CurrentCard({
+  language,
+  propertyId,
+  api,
+  run,
+  list,
+  onDone,
+}: {
+  language: Language;
+  propertyId: string;
+  api: HrApi;
+  run: PayrollRun;
+  list: PayrollList;
+  onDone: (text: string) => void;
+}) {
+  const read = useCallback(
+    () => api.payroll(propertyId, run.run_id),
+    [api, propertyId, run.run_id],
+  );
+  const answer = useRead<PayrollDetail>(true, read);
+  const [opened, setOpened] = useState<"approve" | "back" | null>(null);
+  const sending = useHrBusy(language);
+  const detail = answer.data;
+  const month = monthLabel(language, run.salary_month);
+  const open = run.state === "LIST_MADE" || run.state === "SENT_BACK";
+  const people = detail?.people.length ?? 0;
+  const paid =
+    detail?.people.filter((person) => person.payslip?.payment != null).length ??
+    0;
+  const yours =
+    (open && list.can_prepare) ||
+    (run.state === "SENT_FOR_APPROVAL" && list.can_approve) ||
+    (run.state === "APPROVED" && paid < people && list.can_pay);
+  const finish = (text: string) => {
+    setOpened(null);
+    answer.reload();
+    onDone(text);
+  };
+  return (
+    <section aria-labelledby="hr-p-now" className="ui-card hr-p-now">
+      <div className="hr-p-head">
+        <div>
+          <div className="ui-hrow">
+            <h2 id="hr-p-now">{month}</h2>
+            {stateChip(language, run)}
+          </div>
+          <p className="ui-muted ui-num">
+            {run.run_number} · {ht(language, "p_pay_on", dayText(run.pay_date))}
+          </p>
+        </div>
+        {detail !== null && (
+          <div className="ui-actions">
+            {open && list.can_prepare && (
+              <button
+                className="ui-btn primary"
+                disabled={sending.busy}
+                onClick={() => {
+                  sending.run(
+                    () =>
+                      api.payrollStep(propertyId, run.run_id, {
+                        step: "SEND",
+                      }),
+                    () => {
+                      finish(ht(language, "p_sent"));
+                    },
+                  );
+                }}
+                type="button"
+              >
+                {ht(language, "p_send")}
+              </button>
+            )}
+            {run.state === "SENT_FOR_APPROVAL" && list.can_approve && (
+              <>
+                <button
+                  className="ui-btn"
+                  onClick={() => {
+                    setOpened("back");
+                  }}
+                  type="button"
+                >
+                  {ht(language, "p_send_back")}
+                </button>
+                <button
+                  className="ui-btn primary"
+                  onClick={() => {
+                    setOpened("approve");
+                  }}
+                  type="button"
+                >
+                  {ht(language, "p_approve")}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <Failure text={sending.failure} />
+      {detail === null ? (
+        <Waiting
+          failed={answer.failed}
+          language={language}
+          onRetry={answer.reload}
+        />
+      ) : (
+        <>
+          <PayrollSteps
+            label={ht(language, "p_steps", month)}
+            language={language}
+            paid={paid}
+            people={people}
+            run={detail}
+            yours={yours}
+          />
+          <dl className="hr-p-totals">
+            <div>
+              <dt>{ht(language, "p_people_t")}</dt>
+              <dd className="ui-num">{people}</dd>
+            </div>
+            <div>
+              <dt>{ht(language, "p_earnings")}</dt>
+              <dd className="ui-num">{money(detail.earnings_usd_cents)}</dd>
+            </div>
+            <div>
+              <dt>{ht(language, "p_deductions")}</dt>
+              <dd className="ui-num">{money(detail.deductions_usd_cents)}</dd>
+            </div>
+            <div className="net">
+              <dt>{ht(language, "p_net")}</dt>
+              <dd className="ui-num">{money(detail.net_pay_usd_cents)}</dd>
+            </div>
+          </dl>
+          {/* The whole line opens the payroll's own page (44px high, as every target). */}
+          <a
+            className="hr-ov-line hr-p-see"
+            href={`#/payroll/${encodeURIComponent(run.run_id)}`}
+          >
+            {people === 1
+              ? ht(language, "p_see_lines_1")
+              : ht(language, "p_see_lines", people)}
+            <Icon name="chevron" small />
+          </a>
+        </>
+      )}
+      {opened === "approve" && detail !== null && (
+        <ApproveDialog
+          api={api}
+          language={language}
+          onClose={() => {
+            setOpened(null);
+          }}
+          onSaved={finish}
+          propertyId={propertyId}
+          run={detail}
+        />
+      )}
+      {opened === "back" && (
+        <ReasonDialog
+          language={language}
+          onClose={() => {
+            setOpened(null);
+          }}
+          onSave={(reason) =>
+            api
+              .payrollStep(propertyId, run.run_id, {
+                step: "SEND_BACK",
+                reason,
+              })
+              .then(() => ht(language, "p_sent_back"))
+          }
+          onSaved={finish}
+          submitLabel={ht(language, "p_send_back")}
+          title={ht(language, "p_send_back")}
+        />
+      )}
+    </section>
   );
 }
 

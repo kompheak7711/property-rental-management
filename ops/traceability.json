@@ -81508,6 +81508,96 @@
       "notes": "The Employees list and the employee page read in Khmer too."
     },
     {
+      "test_id": "TEST-FE-2740",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Payroll and Salary loans show the rule as one short line; More shows the full rule words and Less hides them."
+    },
+    {
+      "test_id": "TEST-FE-2741",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The payroll that pays next is a card on top with its four steps, pay day and totals; the others are under Earlier months."
+    },
+    {
+      "test_id": "TEST-FE-2742",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Payroll top card has the step this person may take now: Send for approval, or Send back and Approve payroll."
+    },
+    {
+      "test_id": "TEST-FE-2743",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A month with no payroll yet says so, with Create payroll only for who prepares it."
+    },
+    {
+      "test_id": "TEST-FE-2744",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Each salary loan has the initials beside the name; what is still owed on a paid-out loan stands out."
+    },
+    {
+      "test_id": "TEST-FE-2745",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Today's daily sheet counts who is planned, checked in, late, not in yet and on leave; another day has no count."
+    },
+    {
+      "test_id": "TEST-FE-2746",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "On a phone the shift is one drop-down list that narrows the sheet and the count, in step with the shift buttons."
+    },
+    {
+      "test_id": "TEST-FE-2747",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The side menu's plain Attendance address always opens the Daily sheet."
+    },
+    {
+      "test_id": "TEST-FE-2748",
+      "upstream_ids": [
+        "DL-361"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The Payroll card, the short rule line and today's count read in Khmer too."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
