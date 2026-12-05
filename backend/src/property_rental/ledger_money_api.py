@@ -26,6 +26,13 @@ Accountant AI (DL-281): an Expense report, a bill brought back and an expense re
 and the reason to send a bill like one already recorded. `app.gl_attach_bill` joins it to the
 record in the same transaction; a refused bill answers `BILL_NEEDED`, `BILL_PHOTO_NOT_FOUND` or
 `BILL_REPEATED`, and nothing is written.
+
+Money controls (DL-373, DL-374): an expense typed straight in above the Expense limit, or a cash
+count difference above the Cash count limit, waits for the Owner (the answer says `waiting:
+true`); the Owner's own big expense needs `note`. `GET .../ledger/expense-holds` and
+`.../ledger/cash-count-holds` (`ledger.read`) list them; the Owner decides at
+`POST .../ledger/expense-holds/{id}/decision` (`expenses.approve_over_limit`) and
+`.../ledger/cash-count-holds/{id}/decision` (`ledger.close`).
 """
 
 from __future__ import annotations
@@ -180,6 +187,9 @@ class ExpenseBody(Body):
     due_date: IsoDate | None = None
     unit_id: Id | None = None
     bill: BillAttach
+    # Above the Expense limit the Owner's own expense needs a note; anyone else's waits for the
+    # Owner (DL-373).
+    note: Note | None = None
 
 
 class BillPaymentBody(Body):
@@ -285,7 +295,15 @@ ACTIONS: dict[str, Action] = {
             "bill_number",
             "due_date",
             "unit_id",
+            "note",
         ),
+    ),
+    # A waiting big expense or cash count: the Owner approves or refuses (DL-373, DL-374).
+    "decide_expense_hold": Action(
+        "gl_decide_expense_hold", "gl_expense_holds", ("approve", "note")
+    ),
+    "decide_cash_count_hold": Action(
+        "gl_decide_cash_count_hold", "gl_cash_count_holds", ("approve", "note")
     ),
     "void_expense": Action("gl_void_expense", "gl_expenses", ("reason",)),
     "pay_bill": Action(
@@ -347,6 +365,8 @@ class LedgerMoneyFlow(Protocol):
 
     def rows(self, view: str, property_id: UUID) -> tuple[dict[str, Any], ...]: ...
 
+    def waiting(self, action: str, record_id: UUID) -> bool: ...
+
 
 class UnavailableLedgerMoneyFlow:
     def write(self, action: str, property_id: UUID, *_: object, **__: object) -> UUID | None:
@@ -359,6 +379,10 @@ class UnavailableLedgerMoneyFlow:
 
     def rows(self, view: str, property_id: UUID) -> tuple[dict[str, Any], ...]:
         del view, property_id
+        raise LedgerMoneyUnavailable
+
+    def waiting(self, action: str, record_id: UUID) -> bool:
+        del action, record_id
         raise LedgerMoneyUnavailable
 
 
@@ -417,6 +441,8 @@ VIEWS = {
             entry.entry_number, bill.bill_number AS supplier_bill_number,
             voider.display_name AS voided_by_name, expense.voided_at,
             void_entry.entry_number AS void_entry_number,
+            (SELECT own.note FROM app.gl_expense_owner_notes AS own
+             WHERE own.expense_id = expense.id) AS owner_note,
             EXISTS (SELECT 1 FROM app.gl_bill_payments AS payment
                     WHERE payment.supplier_bill_id = bill.id
                       AND NOT EXISTS (SELECT 1 FROM app.gl_bill_payment_reversals AS reversal
@@ -434,6 +460,55 @@ VIEWS = {
         LEFT JOIN app.gl_expense_requests AS request ON request.id = expense.expense_request_id
         WHERE expense.property_id = %(prop)s
         ORDER BY expense.expense_date DESC, expense.expense_number DESC
+        LIMIT 500
+    """,
+    # DL-373: big expenses typed straight in that wait for the Owner, and the decided ones.
+    "expense-holds": """
+        SELECT hold.id, hold.expense_date, account.code AS account_code,
+            account.name_en AS account_name, account.name_km AS account_name_km,
+            hold.description, hold.amount_cents, hold.original_currency,
+            hold.original_amount_minor, paid_from.code AS paid_from_code,
+            paid_from.name_en AS paid_from_name, paid_from.name_km AS paid_from_name_km,
+            hold.supplier_id, supplier.name AS supplier_name, hold.bill_number, hold.due_date,
+            hold.unit_id, unit.unit_number, hold.note, hold.expense_limit_cents,
+            hold.created_at, hold.created_by, maker.display_name AS created_by_name,
+            CASE WHEN decision.hold_id IS NULL THEN 'WAITING'
+                WHEN decision.approved THEN 'APPROVED' ELSE 'REFUSED' END AS status,
+            decision.reason AS decision_note, decision.decided_at,
+            decider.display_name AS decided_by_name, decision.expense_id,
+            expense.expense_number, bill.photo_ids, bill.no_bill_reason, bill.repeat_reason
+        FROM app.gl_expense_holds AS hold
+        JOIN app.gl_accounts AS account ON account.id = hold.account_id
+        LEFT JOIN app.gl_accounts AS paid_from ON paid_from.id = hold.paid_from_account_id
+        LEFT JOIN app.gl_suppliers AS supplier ON supplier.id = hold.supplier_id
+        LEFT JOIN app.units AS unit ON unit.id = hold.unit_id
+        LEFT JOIN app.user_accounts AS maker ON maker.actor_id = hold.created_by
+        LEFT JOIN app.gl_expense_hold_decisions AS decision ON decision.hold_id = hold.id
+        LEFT JOIN app.user_accounts AS decider ON decider.actor_id = decision.decided_by
+        LEFT JOIN app.gl_expenses AS expense ON expense.id = decision.expense_id
+        LEFT JOIN app.gl_expense_hold_bills AS bill ON bill.hold_id = hold.id
+        WHERE hold.property_id = %(prop)s
+        ORDER BY (decision.hold_id IS NULL) DESC, hold.created_at DESC
+        LIMIT 500
+    """,
+    # DL-374: cash counts with a difference above the Cash count limit.
+    "cash-count-holds": """
+        SELECT hold.id, hold.counted_on, account.code AS account_code,
+            account.name_en AS account_name, account.name_km AS account_name_km,
+            hold.counted_minor AS counted_cents, hold.book_minor AS book_cents,
+            hold.difference_cents, hold.counted_riel, hold.reason, hold.limit_cents,
+            hold.created_at, hold.created_by, maker.display_name AS created_by_name,
+            CASE WHEN decision.hold_id IS NULL THEN 'WAITING'
+                WHEN decision.approved THEN 'APPROVED' ELSE 'REFUSED' END AS status,
+            decision.reason AS decision_note, decision.decided_at,
+            decider.display_name AS decided_by_name, decision.cash_count_id
+        FROM app.gl_cash_count_holds AS hold
+        JOIN app.gl_accounts AS account ON account.id = hold.account_id
+        LEFT JOIN app.user_accounts AS maker ON maker.actor_id = hold.created_by
+        LEFT JOIN app.gl_cash_count_hold_decisions AS decision ON decision.hold_id = hold.id
+        LEFT JOIN app.user_accounts AS decider ON decider.actor_id = decision.decided_by
+        WHERE hold.property_id = %(prop)s
+        ORDER BY (decision.hold_id IS NULL) DESC, hold.created_at DESC
         LIMIT 500
     """,
     "supplier-bills": """
@@ -512,6 +587,43 @@ def _attach_bill(
     )
 
 
+# The forms whose record may wait for the Owner, and the table of the waiting ones.
+HOLD_TABLES = {"record_expense": "gl_expense_holds", "count_cash": "gl_cash_count_holds"}
+
+
+def _held(connection: psycopg.Connection[Any], action: str, record_id: UUID) -> bool:
+    """True when the form made a record that waits for the Owner (DL-373, DL-374)."""
+    table = HOLD_TABLES.get(action)
+    if table is None:
+        return False
+    row = connection.execute(
+        f"SELECT EXISTS (SELECT 1 FROM app.{table} WHERE id = %s)", (record_id,)
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def _hold_bill(
+    connection: psycopg.Connection[Any],
+    property_id: UUID,
+    actor_id: str,
+    hold: UUID,
+    bill: dict[str, Any],
+) -> None:
+    """Keeps the bill of a waiting expense; it joins the expense when approved (DL-373)."""
+    connection.execute(
+        "SELECT app.gl_hold_expense_bill(%s, %s, %s, %s, %s, %s, %s)",
+        (
+            property_id,
+            UUID(actor_id),
+            hold,
+            [UUID(str(photo)) for photo in bill.get("photo_ids") or []],
+            bill.get("no_bill_reason"),
+            bill.get("repeat_reason"),
+            uuid4(),
+        ),
+    )
+
+
 def _json(value: Any) -> Any:
     if isinstance(value, datetime | date):
         return value.isoformat()
@@ -567,7 +679,10 @@ class PostgresLedgerMoneyFlow:
                 result = None if row is None else row[0]
                 bill = values.get("bill")
                 if isinstance(bill, dict) and isinstance(result, UUID):
-                    _attach_bill(connection, property_id, actor_id, action, result, bill)
+                    if action == "record_expense" and _held(connection, action, result):
+                        _hold_bill(connection, property_id, actor_id, result, bill)
+                    else:
+                        _attach_bill(connection, property_id, actor_id, action, result, bill)
         except psycopg.Error as exc:
             raise _refusal(exc) from exc
         return result if isinstance(result, UUID) else None
@@ -582,6 +697,13 @@ class PostgresLedgerMoneyFlow:
                     {name: _json(value) for name, value in zip(names, row, strict=True)}
                     for row in cursor.fetchall()
                 )
+        except psycopg.Error as exc:
+            raise LedgerMoneyUnavailable from exc
+
+    def waiting(self, action: str, record_id: UUID) -> bool:
+        try:
+            with psycopg.connect(self._database_url) as connection:
+                return _held(connection, action, record_id)
         except psycopg.Error as exc:
             raise LedgerMoneyUnavailable from exc
 
@@ -608,6 +730,8 @@ BILL_HINTS = {
     "BILL_NEEDED": "BILL_NEEDED",
     "PHOTO_NOT_FOUND": "BILL_PHOTO_NOT_FOUND",
     "REPEATED_BILL": "BILL_REPEATED",
+    # DL-373: the Owner's own expense above the Expense limit needs a note.
+    "OWNER_NOTE_NEEDED": "EXPENSE_OWNER_NOTE_NEEDED",
 }
 
 
@@ -663,7 +787,15 @@ def _http(exc: Exception) -> Exception:
 
 # These answer with the record they act on; the others with the record they make.
 TARGET_ANSWERS = frozenset(
-    {"decide_request", "give_advance", "void_request", "void_expense", "reverse_bill_payment"}
+    {
+        "decide_request",
+        "give_advance",
+        "void_request",
+        "void_expense",
+        "reverse_bill_payment",
+        "decide_expense_hold",
+        "decide_cash_count_hold",
+    }
 )
 FLOW_ERRORS = (
     LedgerMoneyNotFound,
@@ -693,10 +825,14 @@ def create_ledger_money_router(
             made = flow.write(action, property_id, actor.actor_id, body.model_dump(), target_id)
         except FLOW_ERRORS as exc:
             raise _http(exc) from exc
-        return {
-            "data": {"id": str(target_id if action in TARGET_ANSWERS else made)},
-            "meta": {"request_id": request.state.request_id},
-        }
+        data: dict[str, object] = {"id": str(target_id if action in TARGET_ANSWERS else made)}
+        if action in HOLD_TABLES and made is not None:
+            # DL-373, DL-374: true when the record waits for the Owner (nothing posted yet).
+            try:
+                data["waiting"] = flow.waiting(action, made)
+            except FLOW_ERRORS as exc:
+                raise _http(exc) from exc
+        return {"data": data, "meta": {"request_id": request.state.request_id}}
 
     def listing(request: Request, rows: tuple[dict[str, Any], ...]) -> dict[str, object]:
         return {
@@ -737,6 +873,8 @@ def create_ledger_money_router(
     read_view("suppliers", EXPENSES_REQUEST)
     read_view("expenses", LEDGER_READ)
     read_view("supplier-bills", LEDGER_READ)
+    read_view("expense-holds", LEDGER_READ)
+    read_view("cash-count-holds", LEDGER_READ)
 
     @router.post("/ledger/suppliers", status_code=status.HTTP_201_CREATED)
     def add_supplier(property_id: UUID, body: SupplierBody, request: Request) -> dict[str, object]:
@@ -782,6 +920,27 @@ def create_ledger_money_router(
     @router.post("/ledger/expenses", status_code=status.HTTP_201_CREATED)
     def record_expense(property_id: UUID, body: ExpenseBody, request: Request) -> dict[str, object]:
         return run(request, property_id, EXPENSES_RECORD, "record_expense", body)
+
+    @router.post("/ledger/expense-holds/{hold_id}/decision")
+    def decide_expense_hold(
+        property_id: UUID, hold_id: UUID, body: DecisionBody, request: Request
+    ) -> dict[str, object]:
+        # DL-373: only the Owner (above the Expense limit) approves or refuses.
+        return run(
+            request,
+            property_id,
+            "expenses.approve_over_limit",
+            "decide_expense_hold",
+            body,
+            hold_id,
+        )
+
+    @router.post("/ledger/cash-count-holds/{hold_id}/decision")
+    def decide_cash_count_hold(
+        property_id: UUID, hold_id: UUID, body: DecisionBody, request: Request
+    ) -> dict[str, object]:
+        # DL-374: only the Owner (who closes the month) approves or refuses.
+        return run(request, property_id, "ledger.close", "decide_cash_count_hold", body, hold_id)
 
     @router.post("/ledger/expenses/{expense_id}/void")
     def void_expense(

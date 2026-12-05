@@ -83,6 +83,7 @@ def buy(books: Books, code: str, on: date, cents: int, item: str = "Sofa, Unit 2
                 None,
                 None,
                 None,
+                "Owner's own purchase",
             )
         )
     )
@@ -238,6 +239,7 @@ def test_a_purchase_from_the_asset_limit_is_equipment_and_below_it_an_expense(
         None,
         None,
         None,
+        "Paid the year at once",
     )
 
     sofa = asset_of(ledger, buy(ledger, "1520", last_year(ledger, 1, 15), 100_000))

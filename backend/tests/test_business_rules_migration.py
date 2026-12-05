@@ -48,6 +48,9 @@ LEDGER_RULES = {
     "EXPENSE_REPEAT_DAYS": ("DAYS", 3),
     "EXPENSE_UNUSUAL_PCT": ("PERCENT", 20000),
     "EXPENSE_UNUSUAL_MIN": ("USD_CENTS", 2000),
+    # Money controls (migration 20271011_496, owner 2026-12-04, DL-374): a bigger cash count
+    # difference waits for the Owner.
+    "CASH_COUNT_LIMIT": ("USD_CENTS", 500),
 }
 
 

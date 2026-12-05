@@ -115,7 +115,7 @@ def _with_manager(connection: Db, prop: UUID, actor: UUID) -> UUID:
 
 def test_the_two_migrations_follow_479_and_are_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271005_492"]
+    assert scripts.get_heads() == ["20271011_496"]
     for revision_id, down in (("20270930_480", "20270928_479"), ("20271001_481", "20270930_480")):
         revision = scripts.get_revision(revision_id)
         assert revision is not None and revision.down_revision == down

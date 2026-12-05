@@ -500,6 +500,7 @@ ledger_database_test_suites='
   tests/test_v12_missed_amount_ledger_migration.py
   tests/test_v12_late_payment_invoice_ledger_migration.py
   tests/test_accountant_ai_bills_migration.py
+  tests/test_money_holds_migration.py
   tests/test_accountant_ai_readings_migration.py
   tests/test_accountant_ai_books_check_migration.py
   tests/test_accountant_ai_month_note_migration.py

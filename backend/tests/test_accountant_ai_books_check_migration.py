@@ -79,6 +79,7 @@ def spend(
                 None,
                 None if due_in is None else books.today + timedelta(due_in),
                 None,
+                "Owner's own purchase",
             )
         )
     )

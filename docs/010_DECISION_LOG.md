@@ -4779,6 +4779,30 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** BR-AUTH-010, DL-371, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
+## DL-373 — A big expense typed straight in waits for the Owner (finance fix 1)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 1 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": PRD answers "a refused paid expense posts nothing" and "the $100 limit holds the Accountant too" OK 14:50, users and steps (flows A and B) OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** An Expense request above the Expense limit waited for the Owner, but an expense typed straight into Ledger › Expenses (or a Supplier bill to pay later) posted at once at any amount. A Manager could spend a big amount with no second check.
+- **Rule.** An expense typed straight in above the Expense limit (Business rule `EXPENSE_LIMIT`, $100.00) waits for the Owner, for the Manager and for a hired Accountant alike. Up to the limit it posts as before. Nothing is in the books while it waits. The Owner approves it (it posts on its own date) or refuses it with a reason (nothing posts). Nobody decides their own. The Owner's own expense above the limit posts at once, with a note (1 to 500 characters) that is kept and never changed. "The Owner" is the person with the right "Approve above the Expense limit" (`expenses.approve_over_limit`), as for the Owner's own Expense request (D4).
+- **Built.**
+  - Migration `20271011_496`: append-only tables `app.gl_expense_holds` (every field of the form), `app.gl_expense_hold_bills` (its bill: photos or "No bill"), `app.gl_expense_hold_decisions` and `app.gl_expense_owner_notes`. `app.gl_record_expense` gains a note (the older 15-value function sends no note). Above the limit, a form that is not the Owner's is first posted as a trial that is rolled back, so a waiting expense can always post. `app.gl_decide_expense_hold` posts an approved one as the person who typed it, with the Owner as the approver of its journal entry, and joins its bill. While it waits, its bill photos are kept from the 30-day clean-up. The month-end check "Nothing waiting" counts waiting expenses of that month.
+  - API: `POST .../ledger/expenses` takes `note` and answers `waiting: true` when the expense waits; the refusal `EXPENSE_OWNER_NOTE_NEEDED` asks the Owner for the note. `GET .../ledger/expense-holds` (`ledger.read`) lists them; `POST .../ledger/expense-holds/{id}/decision` (`expenses.approve_over_limit`, body `approve` and `note`) decides one. `GET .../ledger/expenses` shows the Owner's note as `owner_note`.
+  - Claude's technical choices: a bill that repeats one recorded while the expense waited does not block the Owner's approval (its reason reads "Approved by the Owner after it waited").
+- **Tests:** `test_money_holds_migration.py` ($100.00 posts and $100.01 waits; the Owner's own needs a note; Approve posts on the expense's date as the person who typed it; Refuse posts nothing; never decided twice; a waiting pay-later bill has no Supplier bill yet; the month-end check counts it; append-only), `test_ledger_money_api.py` (the `waiting` answer, the note, the rights of the new routes).
+- **Links:** DL-374, DL-372, DL-281 (bill photos), D4 (the Owner's own spending), finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
+## DL-374 — A big cash count difference waits for the Owner (finance fix 3)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 3 "Yes, all 7 as recommended" 14:43, with the new limit $5.00; thread "Tighten ledger money controls": users and steps (flow D) OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** Any cash count difference posted at once to 6180 Cash short or over, with a reason, at any amount.
+- **Rule.** A new Business rule `CASH_COUNT_LIMIT` (Ledger, $5.00 from 01/01/2026, changed in Settings like the other rules). A difference up to the limit posts as before. A bigger one, short or over, waits for the Owner with the count, the book amount, the difference and the reason. Riel cash is turned into dollars at the count's rate first. The Owner approves it (the difference goes to 6180 on the count's date and the count is kept) or refuses it with a reason (nothing posts and the cash is counted again). While a count waits, that cash is not counted again for that month, and the month cannot be closed.
+- **Built.** Migration `20271011_496`: append-only tables `app.gl_cash_count_holds` and `app.gl_cash_count_hold_decisions`; `app.gl_count_cash` saves a hold above the limit; `app.gl_decide_cash_count_hold`; the month-end check "Nothing waiting" counts waiting counts of that month. API: `POST .../ledger/cash-counts` answers `waiting: true` when the count waits; `GET .../ledger/cash-count-holds` (`ledger.read`); `POST .../ledger/cash-count-holds/{id}/decision` (`ledger.close`, body `approve` and `note`).
+- **Claude's choices (not money amounts):** "the Owner" here is the person with the right to close the month (`ledger.close`, Owner only), because the count is part of the month-end close. The Owner's own count posts at once, as for the Owner's own expense, because nobody approves their own; it still needs the reason.
+- **Tests:** `test_money_holds_migration.py` ($5.00 posts and $14.00 short waits; no second count while one waits; Approve posts to 6180; Refuse lets the cash be counted again; the Owner's own count posts; the month-end check counts it; the rule is $5.00), `test_ledger_money_api.py`.
+- **Links:** DL-373, finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 idea LD-2 "menu by job" OK 14:10, mock-up OK 14:40, tech plan OK 14:51; the details below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change.
