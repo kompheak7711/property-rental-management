@@ -49,7 +49,7 @@ def hr_database(migrated_database_url: str) -> Iterator[HrDatabase]:
 
 def test_the_migration_follows_495_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271011_496"]  # money controls (DL-373, DL-374) follow
+    assert scripts.get_heads() == ["20271011_497"]  # money controls (DL-373, DL-374) follow
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271010_495"
     with pytest.raises(RuntimeError, match="forward-only"):
