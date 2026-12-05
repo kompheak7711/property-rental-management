@@ -260,11 +260,15 @@ export function AiStaffPage({
       )}
       {tab === "settings" && mayManage && (
         <SubTabPanel id="settings" idPrefix={`ais-${staff}`}>
-          <p className="ui-small ui-muted">{ast(language, "settings_moved")}</p>
+          {/* DL-370: what the tab is for first, where the settings were at the end. */}
+          <p className="ui-small ui-muted">
+            {ast(language, "settings_help", name)}
+          </p>
           {/* Drawn again after the switch saves, so the cards read the new version. */}
           <div className="ui-stack" key={revision}>
             {settings(active)}
           </div>
+          <p className="ui-small ui-muted">{ast(language, "settings_moved")}</p>
         </SubTabPanel>
       )}
       {asking && card !== null && (

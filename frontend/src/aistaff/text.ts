@@ -171,8 +171,43 @@ const TEXT = {
   loading: ["Loading…", "កំពុងផ្ទុក…"],
   // The Settings tab.
   settings_moved: [
-    "These settings were in Administration, Settings before. They work the same.",
-    "ការកំណត់ទាំងនេះពីមុននៅក្នុង រដ្ឋបាល ការកំណត់។ វាដំណើរការដូចមុន។",
+    "These settings were in Administration, Settings before. Nothing in them has changed except the layout.",
+    "ការកំណត់ទាំងនេះពីមុននៅក្នុង រដ្ឋបាល ការកំណត់។ គ្មានអ្វីផ្លាស់ប្ដូរទេ លើកលែងតែការរៀបចំ។",
+  ],
+  // PR 6 (DL-370): the Settings tab in short sections, each with its own Save bar.
+  settings_help: [
+    "Only you see this tab. Changes work at once. To turn the {0} on or off, use the switch at the top.",
+    "មានតែអ្នកទេដែលឃើញផ្ទាំងនេះ។ ការផ្លាស់ប្ដូរមានប្រសិទ្ធភាពភ្លាមៗ។ ដើម្បីបើក ឬបិទ {0} សូមប្រើកុងតាក់នៅខាងលើ។",
+  ],
+  sec_answers: ["Answers", "ចម្លើយ"],
+  sec_limit: ["Money limit", "កម្រិតប្រាក់"],
+  sec_memory: ["Memory and keeping", "ការចងចាំ និងការរក្សាទុក"],
+  sec_telegram: ["Your Telegram", "Telegram របស់អ្នក"],
+  sec_reports: ["Reports and warnings", "របាយការណ៍ និងការព្រមាន"],
+  sec_quiet: ["Quiet hours", "ម៉ោងស្ងាត់"],
+  sec_saved: [
+    "Saved. It works at once.",
+    "បានរក្សាទុក។ វាមានប្រសិទ្ធភាពភ្លាមៗ។",
+  ],
+  unsaved_one: ["1 change not saved", "ការផ្លាស់ប្ដូរ 1 មិនទាន់រក្សាទុក"],
+  unsaved_many: ["{0} changes not saved", "ការផ្លាស់ប្ដូរ {0} មិនទាន់រក្សាទុក"],
+  save: ["Save", "រក្សាទុក"],
+  was: ["Was {0}", "ពីមុន {0}"],
+  u_per_tenant: [
+    "answers per tenant a day",
+    "ចម្លើយ ក្នុងមួយអ្នកជួល ក្នុងមួយថ្ងៃ",
+  ],
+  u_per_person: [
+    "answers per person a day",
+    "ចម្លើយ ក្នុងមួយនាក់ ក្នុងមួយថ្ងៃ",
+  ],
+  u_month: ["a month", "ក្នុងមួយខែ"],
+  u_days: ["days", "ថ្ងៃ"],
+  u_months: ["months", "ខែ"],
+  u_or_more: ["or more", "ឬច្រើនជាងនេះ"],
+  quiet_help: [
+    "Urgent problems are still sent in these hours.",
+    "បញ្ហាបន្ទាន់នៅតែត្រូវផ្ញើក្នុងម៉ោងទាំងនេះ។",
   ],
   // PR 5 (DL-369): the chats as cards with the person on the left and the AI on the right, and
   // the Work log as cards.

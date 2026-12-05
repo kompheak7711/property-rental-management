@@ -4,12 +4,6 @@
 import type { Language } from "../signInText";
 
 const TEXT = {
-  aa_card_title: ["Accountant AI", "AI គណនេយ្យករ"],
-  aa_card_sub: [
-    "Only the Owner sees this tab. Changes take effect at once.",
-    "មានតែម្ចាស់ទេដែលឃើញផ្ទាំងនេះ។ ការផ្លាស់ប្ដូរមានប្រសិទ្ធភាពភ្លាមៗ។",
-  ],
-  aa_on: ["Accountant AI on", "បើក AI គណនេយ្យករ"],
   aa_on_help: [
     "On: Read the bill shows on the Expense forms, the night check adds the AI checks, and closed months get a note.",
     "បើក៖ ប៊ូតុងអានវិក្កយបត្របង្ហាញលើទម្រង់ចំណាយ ការពិនិត្យពេលយប់បន្ថែមការពិនិត្យ AI ហើយខែដែលបានបិទទទួលបានកំណត់ចំណាំ។",
@@ -23,25 +17,9 @@ const TEXT = {
     "Used this month: {0} ({1}%). The AI Manager bot warns you at 80% and 100%.",
     "ប្រើខែនេះ៖ {0} ({1}%)។ បូតអ្នកគ្រប់គ្រង AI ព្រមានអ្នកនៅ 80% និង 100%។",
   ],
-  aa_reason: ["Reason for the change", "មូលហេតុនៃការផ្លាស់ប្ដូរ"],
-  aa_required: ["Required", "ត្រូវការ"],
-  aa_save: ["Save", "រក្សាទុក"],
-  aa_saving: ["Saving…", "កំពុងរក្សាទុក…"],
-  aa_saved_on: [
-    "Saved. The Accountant AI is on.",
-    "បានរក្សាទុក។ AI គណនេយ្យករបានបើក។",
-  ],
-  aa_saved_off: [
-    "Saved. The Accountant AI is off.",
-    "បានរក្សាទុក។ AI គណនេយ្យករបានបិទ។",
-  ],
   aa_bad_money: [
     "Type an amount from 0.00 to 1000.00, like 20.00.",
     "សូមវាយចំនួនពី 0.00 ដល់ 1000.00 ដូចជា 20.00។",
-  ],
-  aa_need_reason: [
-    "Write why you make this change.",
-    "សូមសរសេរមូលហេតុនៃការផ្លាស់ប្ដូរនេះ។",
   ],
   aa_invalid: [
     "Check the values: one is outside what the app allows.",

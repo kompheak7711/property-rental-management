@@ -494,3 +494,67 @@
 .ais-job p {
   margin: 0;
 }
+
+/* PR 6 (DL-370): the Settings tab in short sections (mock-up "Tenant helper: Settings"). A
+   heading, the values with their units, what a changed value was, and the Save bar at the
+   section's foot only while something is not saved. */
+.ais-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ais-sec h2 {
+  margin: 0;
+  font-size: var(--fs-l);
+}
+
+/* A short line under a section's heading that says what the section is for. */
+.ais-sec-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.ais-unitrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.ais-short {
+  flex: 0 1 11rem;
+  min-width: 8rem;
+}
+
+.ais-unit {
+  color: var(--text-2);
+}
+
+.ais-used {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 760px;
+}
+
+.ais-used .help {
+  margin: 0;
+}
+
+.ais-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.ais-unsaved {
+  margin-right: auto;
+  color: var(--warn);
+  font-weight: 600;
+}

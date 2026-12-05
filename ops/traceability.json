@@ -73882,32 +73882,35 @@
     {
       "test_id": "TEST-FE-2381",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager step 3: shows the saved values and the month's cost."
+      "notes": "AI Manager step 3, DL-370: the settings in short sections (Your Telegram, Reports and warnings, Quiet hours, Money limit, the Manager's Telegram, the day review lines) with units and the month's cost."
     },
     {
       "test_id": "TEST-FE-2382",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager step 3: needs the account to turn on and a reason, then saves with the version."
+      "notes": "AI Manager step 3, DL-370: while the AI Manager is on, Your Telegram needs the Owner's account and a reason; the section saves with the version and every other value as read."
     },
     {
       "test_id": "TEST-FE-2383",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager step 3: reads the newest settings when someone saved first."
+      "notes": "AI Manager step 3, DL-370: someone saved first, so the settings are read again and the change stays."
     },
     {
       "test_id": "TEST-FE-2384",
@@ -73983,12 +73986,13 @@
     {
       "test_id": "TEST-FE-2391",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager card review: says what Off means and shows $ beside the amounts."
+      "notes": "AI Manager step 3, DL-370: Quiet hours say urgent problems still come; dollars beside the amounts; on and off is the page's switch."
     },
     {
       "test_id": "TEST-FE-2392",
@@ -75053,32 +75057,35 @@
     {
       "test_id": "TEST-FE-2406",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: Tenant helper tab shows the saved values, the month's cost and what Off means."
+      "notes": "Tenant helper step 6, DL-370: the settings in two short sections (Answers, Money limit), each value with its unit and the month's cost; no reason box or Save until a change; on and off is the page's switch."
     },
     {
       "test_id": "TEST-FE-2407",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: Tenant helper tab marks every wrong field at once, then saves with the version."
+      "notes": "Tenant helper step 6, DL-370: a section's wrong values are marked at once; saving Answers sends the money limit and On as read, and the Money limit section keeps its unsaved change."
     },
     {
       "test_id": "TEST-FE-2408",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: Tenant helper tab reads the newest settings when someone saved first."
+      "notes": "Tenant helper step 6, DL-370: someone saved first, so the settings are read again and the change and the reason stay."
     },
     {
       "test_id": "TEST-FE-2409",
@@ -75093,12 +75100,13 @@
     {
       "test_id": "TEST-FE-2410",
       "upstream_ids": [
-        "DL-274"
+        "DL-274",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: Tenant helper tab shows Khmer words when the person picked Khmer."
+      "notes": "Tenant helper step 6, DL-370: the section headings, Save and Cancel in Khmer."
     },
     {
       "test_id": "TEST-FE-2411",
@@ -75940,42 +75948,46 @@
     {
       "test_id": "TEST-FE-2436",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: shows the saved values, the month's cost and what Off means."
+      "notes": "Front desk AI step 6, DL-370: three short sections (Answers, Memory and keeping, Money limit), each value with its unit; no reason box until a change."
     },
     {
       "test_id": "TEST-FE-2437",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: marks every wrong field at once, then saves with the version."
+      "notes": "Front desk AI step 6, DL-370: the Memory and keeping section marks both wrong values and the reason, then saves with the other values as read; the Money limit keeps its unsaved change."
     },
     {
       "test_id": "TEST-FE-2438",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: reads the newest settings when someone saved first, and refuses a person without the right."
+      "notes": "Front desk AI step 6, DL-370: someone saved first, so the newest values show and the change and the reason stay; no right."
     },
     {
       "test_id": "TEST-FE-2439",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: office days: picks the days and hours, refuses no day, times out of order or no reason, saves with the version."
+      "notes": "Front desk AI step 6, DL-370: the office days are a section with its own Save bar; no day, times out of order and no reason are marked; saves with the version."
     },
     {
       "test_id": "TEST-FE-2440",
@@ -76000,12 +76012,13 @@
     {
       "test_id": "TEST-FE-2442",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: shows Khmer words when the person picked Khmer."
+      "notes": "Front desk AI step 6, DL-370: the sections and units in Khmer, and the photos card."
     },
     {
       "test_id": "TEST-FE-2443",
@@ -77122,22 +77135,24 @@
     {
       "test_id": "TEST-FE-2475",
       "upstream_ids": [
-        "DL-281"
+        "DL-281",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI settings tab: the saved values, the month cost and what Off means; every wrong field marked at once; saves with the version."
+      "notes": "Accountant AI step 6, DL-370: one Money limit section with its unit, the month's cost and Was; a wrong amount is marked, then the section saves with the version and On as read."
     },
     {
       "test_id": "TEST-FE-2481",
       "upstream_ids": [
-        "DL-281"
+        "DL-281",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI settings tab: reads the newest settings when someone saved first, says when the person has no right, and shows Khmer words."
+      "notes": "Accountant AI step 6, DL-370: someone saved first, no right, and Khmer, with the section's Save bar."
     },
     {
       "test_id": "TEST-FE-2482",
@@ -78199,32 +78214,35 @@
     {
       "test_id": "TEST-FE-2502",
       "upstream_ids": [
-        "DL-288"
+        "DL-288",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "The AI Manager card's Manager's Telegram line saves the Manager's app account and Telegram number with the version and a reason, apart from the other settings."
+      "notes": "AI Manager upgrade step 1, DL-370: the Manager's Telegram section counts its 2 changes and saves the app account and number with the version."
     },
     {
       "test_id": "TEST-FE-2503",
       "upstream_ids": [
-        "DL-288"
+        "DL-288",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "The Manager's Telegram line needs both or neither, digits only, not the Owner's number, and a reason, each marked next to its field."
+      "notes": "AI Manager upgrade step 1, DL-370: both or neither, digits only, not the Owner's number, and a reason, in the Manager's Telegram section."
     },
     {
       "test_id": "TEST-FE-2504",
       "upstream_ids": [
-        "DL-288"
+        "DL-288",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "The Manager's Telegram line shows the language the Manager picked and clears the Manager."
+      "notes": "AI Manager upgrade step 1, DL-370: the Manager's picked language, and clearing the Manager from its section."
     },
     {
       "test_id": "TEST-FE-2505",
@@ -79250,22 +79268,24 @@
     {
       "test_id": "TEST-FE-2524",
       "upstream_ids": [
-        "DL-291"
+        "DL-291",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "The AI Manager card shows the saved review lines and saves the changed ones with the version and a reason."
+      "notes": "AI Manager upgrade step 6, DL-370: the day review lines section counts its changes and saves them with the version and a reason."
     },
     {
       "test_id": "TEST-FE-2525",
       "upstream_ids": [
-        "DL-291"
+        "DL-291",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "Every review number outside its range is marked and a reason is needed; a stale version shows the newest card."
+      "notes": "AI Manager upgrade step 6, DL-370: every number outside its range and the reason are marked; someone saved first shows the newest and keeps the typed numbers."
     },
     {
       "test_id": "TEST-FE-2526",
@@ -81053,12 +81073,13 @@
         "DL-366",
         "DL-367",
         "DL-368",
-        "UI-007"
+        "UI-007",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aistaff/AiFace.test.tsx",
       "status": "implemented",
-      "notes": "The screen check opens the four AI histories (since DL-367 each AI page's Chats tab), the AI settings, the Today tabs of the AI Manager (also in Khmer), the Tenant helper and the Accountant AI (DL-368) and the AI office in Khmer, from made-up answers that hold every address those pages read."
+      "notes": "The screen check opens the four AI histories (since DL-367 each AI page's Chats tab), the AI settings, the Today tabs of the AI Manager (also in Khmer), the Tenant helper and the Accountant AI (DL-368) and the AI office in Khmer, from made-up answers that hold every address those pages read; DL-370 adds the AI Manager's and the Front desk AI's Settings tabs."
     },
     {
       "test_id": "TEST-FE-2640",
@@ -81482,12 +81503,13 @@
       "upstream_ids": [
         "DL-367",
         "DL-368",
-        "UI-007"
+        "UI-007",
+        "DL-370"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aistaff/AiStaffPage.test.tsx",
       "status": "implemented",
-      "notes": "Today shows the day's numbers (DL-368) and This month with Change in Settings; Chats draws the history only while shown; Settings holds the moved settings cards."
+      "notes": "AI staff design PR 3, DL-370: the Settings tab says who sees it and where on and off is, then the cards, then that only the layout changed."
     },
     {
       "test_id": "TEST-FE-2689",
@@ -81733,6 +81755,83 @@
       "test_path": "frontend/src/approvals/ApprovalsPage.test.tsx",
       "status": "implemented",
       "notes": "The Owner confirms their own draft with a note: the note is needed, is sent first, then the confirm."
+    },
+    {
+      "test_id": "TEST-FE-2733",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "No reason box and no Save bar until a change; the reason box says it is kept in the history; Cancel puts the section back as read and clears its marks."
+    },
+    {
+      "test_id": "TEST-FE-2734",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "The Save bar counts only its own section's changes, and a value typed back to the saved one is no change and shows no Was."
+    },
+    {
+      "test_id": "TEST-FE-2735",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "Saving one section sends the other values as read and the trimmed reason, and keeps the other section's unsaved change; the next change hides the saved line."
+    },
+    {
+      "test_id": "TEST-FE-2736",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "A value shows its unit after it, $ before money and its help, and the box names them (and its error) for a screen reader."
+    },
+    {
+      "test_id": "TEST-FE-2737",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "The month's cost bar is green, amber from 80% and red at the limit, and never wider than full."
+    },
+    {
+      "test_id": "TEST-FE-2738",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "Save says Saving and Save and Cancel wait while saving; a refused save shows its line and keeps the change and the reason."
+    },
+    {
+      "test_id": "TEST-FE-2739",
+      "upstream_ids": [
+        "DL-370",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/SettingsParts.test.tsx",
+      "status": "implemented",
+      "notes": "The Save bar, the reason box and Was in Khmer."
     },
     {
       "test_id": "test_migration_496_follows_492_and_is_the_head",
