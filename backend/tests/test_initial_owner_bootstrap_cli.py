@@ -1105,6 +1105,8 @@ def test_fastapi_openapi_inventory_has_no_bootstrap_or_unauthenticated_owner_res
         # HRIS phase 6: Employees and payroll.
         "/api/v1/properties/{property_id}/hr/employees": {"get", "post"},
         "/api/v1/properties/{property_id}/hr/choices": {"get"},
+        # HR design 3 (DL-355): the read-only HR overview.
+        "/api/v1/properties/{property_id}/hr/overview": {"get"},
         "/api/v1/properties/{property_id}/hr/employees/{employee_id}": {"get"},
         "/api/v1/properties/{property_id}/hr/employees/{employee_id}/steps": {"post"},
         "/api/v1/properties/{property_id}/hr/employees/{employee_id}/documents": {"post"},
