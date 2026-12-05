@@ -4890,6 +4890,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** the account name "ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម" needs the native check.
 - **Links:** DL-375, DL-256 (4110 Parking), finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
+## DL-377 — The Ledger Overview's To do card lists what waits for a decision (money controls)
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026: thread "Tighten ledger money controls", mock-up OK 16:29 and tech plan OK 16:31; the Overview's To do card takes new kinds, agreed with the thread "Improve Ledger design", DL-344). No money rule changes.
+- **Rule.** The To do card on the Ledger Overview adds three lines when something waits: "Big expenses waiting for the Owner" (DL-373, with their total, opens Expenses), "Money drafts to confirm" (DL-372, by count, opens Approvals) and "Cash counts waiting for the Owner" (DL-374, with the total difference, opens Bank and cash). A kind with nothing waiting shows no line.
+- **Built.** The Overview read (`GET .../ledger/overview`) answers the to-do keys `expenses_waiting`, `drafts_to_confirm` and `cash_counts_waiting`. Migration `20271011_498`: `app.gl_drafts_to_confirm(property)` counts the money drafts not yet confirmed or refused, because the runtime login may not read the drafts themselves (no names or amounts).
+- **Tests:** `test_ledger_overview.py` (the three items, none when nothing waits), `test_gl_reports_migration.py` (the runtime login runs the read), TEST-FE-2709.
+- **Khmer:** "ការចំណាយធំៗរង់ចាំម្ចាស់", "សេចក្ដីព្រាងប្រាក់ត្រូវបញ្ជាក់" and "ការរាប់សាច់ប្រាក់រង់ចាំម្ចាស់" need the native check.
+- **Links:** DL-344 (the Overview), DL-372, DL-373, DL-374.
+- **Decision date:** 2026-12-05.
 
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
 

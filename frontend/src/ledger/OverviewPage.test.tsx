@@ -53,7 +53,7 @@ const OVERVIEW: LedgerOverview = {
   todo: [
     { key: "new_suppliers", count: 1, total_cents: 12000, link: "expenses" },
     // A kind this screen does not know yet: left out (agreed with "Tighten ledger money controls").
-    { key: "drafts_to_confirm", count: 4, total_cents: 0, link: "journal" },
+    { key: "a_future_kind", count: 4, total_cents: 0, link: "journal" },
   ],
 };
 
@@ -530,8 +530,8 @@ describe("Ledger design 5 (DL-345): the Ledger Overview", () => {
         "Dara Plumbing · added by Chan Dara on 03/09/2027 · spent $120.00",
       ),
     ).toBeInTheDocument();
-    // The server's "drafts_to_confirm" is a kind this screen does not know yet: left out.
-    expect(within(todo).queryByText(/drafts/i)).toBeNull();
+    // A kind this screen does not know yet is left out.
+    expect(rows).toHaveLength(5);
 
     const owe = card("Money customers owe");
     expect(await within(owe).findByText("$4,860.00")).toBeInTheDocument();
@@ -859,5 +859,49 @@ describe("Ledger design 7 (DL-347): the Month end card names the next month to c
     ).toBeInTheDocument();
     expect(within(close).getByText("Not closed")).toBeInTheDocument();
     expect(within(close).queryByText(/months not closed/)).toBeNull();
+  });
+
+  it("TEST-FE-2709 (DL-377) big expenses, money drafts and cash counts that wait are To do lines with their pages", async () => {
+    const api = fakes({
+      requests: [],
+      needs: 0,
+      overview: {
+        ...OVERVIEW,
+        new_suppliers: [],
+        todo: [
+          {
+            key: "expenses_waiting",
+            count: 2,
+            total_cents: 45000,
+            link: "expenses",
+          },
+          {
+            key: "drafts_to_confirm",
+            count: 3,
+            total_cents: 0,
+            link: "approvals",
+          },
+          {
+            key: "cash_counts_waiting",
+            count: 1,
+            total_cents: 1400,
+            link: "bankcash",
+          },
+        ],
+      },
+    });
+    vi.mocked(api.spending.bills).mockResolvedValue([]);
+    show(api);
+    const todo = card("To do");
+    await within(todo).findByText("Big expenses waiting for the Owner");
+    const rows = within(todo).getAllByRole("link");
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual([
+      "#/expenses",
+      "#/approvals",
+      "#/bankcash",
+    ]);
+    expect(rows[0]).toHaveTextContent("Total: $450.00");
+    expect(rows[1]).toHaveTextContent("3Money drafts to confirm");
+    expect(rows[2]).toHaveTextContent("Total difference: $14.00");
   });
 });
