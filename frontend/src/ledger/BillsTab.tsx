@@ -195,6 +195,7 @@ export function BillsTab({
             setAdding(false);
           }}
           onSaved={reloadAll}
+          overLimit={rights.overLimit}
           pay="later"
           propertyId={propertyId}
         />

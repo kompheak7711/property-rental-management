@@ -36,6 +36,7 @@ import {
   type SpendingForm,
   spendingApi as defaultSpendingApi,
 } from "./spendingClient";
+import { aboveLimit, BigExpenseNote, bigExpenseLabel } from "./spendingParts";
 import {
   addDays,
   AmountField,
@@ -136,6 +137,7 @@ export function FixedAssetsPage({
         <AddAssetDialog
           api={api}
           canSetYears={may("ledger.fixed_assets")}
+          overLimit={may("expenses.approve_over_limit")}
           data={data}
           form={form.data}
           language={language}
@@ -330,6 +332,7 @@ function AddAssetDialog({
   data,
   form,
   canSetYears,
+  overLimit,
   api,
   spendingApi,
   onClose,
@@ -340,6 +343,8 @@ function AddAssetDialog({
   data: AssetRegister;
   form: SpendingForm;
   canSetYears: boolean;
+  /** DL-373: the Owner posts above the Expense limit with a note; others send it to the Owner. */
+  overLimit: boolean;
   api: AssetsApi;
   spendingApi: SpendingApi;
   onClose: () => void;
@@ -366,6 +371,8 @@ function AddAssetDialog({
   // Accountant AI (DL-281): a bought asset keeps its bill too; the AI may read it.
   const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const cents = centsFromText(cost);
+  const [note, setNote] = useState("");
+  const big = aboveLimit(cents, form.expense_limit_cents);
   const wholeYears = /^\d+$/.test(years.trim()) ? Number(years.trim()) : null;
   const later = from === LATER;
   const hint =
@@ -390,6 +397,8 @@ function AddAssetDialog({
       found.years = lt(language, "fa_e_life");
     if (later && supplier.trim() === "")
       found.supplier = lt(language, "x_e_sup");
+    if (big && overLimit && note.trim() === "")
+      found.note = lt(language, "hx_note_e");
     const problem = billProblem(language, bill);
     if (problem !== null) found.bill = problem;
     setErrors(found);
@@ -428,10 +437,13 @@ function AddAssetDialog({
               due_date: later ? addDays(day, form.bill_days) : null,
               unit_id: unit === "" ? null : unit,
               bill: billSent(bill),
+              note: big && overLimit ? note.trim() : null,
             }),
         );
         if ("repeats" in sent) return sent;
-        const made = sent.sent;
+        // DL-373: it waits for the Owner, so there is no asset in the register yet.
+        if (sent.sent.waiting) return { saved: lt(language, "hx_sent") };
+        const made = sent.sent.id;
         const register = await api.read(propertyId);
         const added = register.assets.find((row) => row.expense_id === made);
         if (added !== undefined && added.useful_life_years !== wholeYears) {
@@ -474,7 +486,12 @@ function AddAssetDialog({
       closeLabel={lt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={lt(language, "save")}
+      submitLabel={bigExpenseLabel(
+        language,
+        cents,
+        form.expense_limit_cents,
+        overLimit,
+      )}
       aria-label={lt(language, "fa_new")}
       title={lt(language, "fa_new")}
     >
@@ -642,6 +659,15 @@ function AddAssetDialog({
       <p aria-live="polite" className="ui-muted">
         {hint}
       </p>
+      <BigExpenseNote
+        cents={cents}
+        error={errors.note ?? null}
+        language={language}
+        limit={form.expense_limit_cents}
+        note={note}
+        onChange={setNote}
+        owner={overLimit}
+      />
       <Failure text={work.failure} />
     </Dialog>
   );

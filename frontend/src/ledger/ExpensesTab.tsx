@@ -7,8 +7,9 @@ import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
 import { money, useRead, Waiting } from "./LedgerPage";
-import { Done, Failure, useBusy } from "./parts";
+import { Done, Failure, FieldError, useBusy } from "./parts";
 import {
+  type ExpenseHold,
   type ExpenseRow,
   type SpendingApi,
   type SpendingForm,
@@ -36,8 +37,19 @@ export function ExpensesTab({
     [api, propertyId],
   );
   const readForm = useCallback(() => api.form(propertyId), [api, propertyId]);
+  const readHolds = useCallback(
+    () => api.expenseHolds(propertyId),
+    [api, propertyId],
+  );
   const list = useRead<ExpenseRow[]>(active, readList);
   const form = useRead<SpendingForm>(active, readForm);
+  // DL-373: big expenses that wait for the Owner, and the refused ones, above the posted ones.
+  const holdList = useRead<ExpenseHold[]>(active, readHolds);
+  const holds = (holdList.data ?? []).filter(
+    (hold) => hold.status !== "APPROVED",
+  );
+  const [deciding, setDeciding] = useState<ExpenseHold | null>(null);
+  const acts = rights.pay || rights.overLimit;
   const [open, setOpen] = useState(false);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -77,7 +89,7 @@ export function ExpensesTab({
               onRetry={list.reload}
             />
           </div>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && holds.length === 0 ? (
           <p className="ui-empty pad">{lt(language, "x_none")}</p>
         ) : (
           <div className="ui-tablewrap">
@@ -93,10 +105,26 @@ export function ExpensesTab({
                   </th>
                   <th scope="col">{lt(language, "x_from")}</th>
                   <th scope="col">{lt(language, "col_status")}</th>
-                  {rights.pay && <th scope="col">{lt(language, "x39_act")}</th>}
+                  {acts && <th scope="col">{lt(language, "x39_act")}</th>}
                 </tr>
               </thead>
               <tbody>
+                {holds.map((hold) => (
+                  <HoldRow
+                    acts={acts}
+                    hold={hold}
+                    key={hold.id}
+                    language={language}
+                    onDecide={
+                      rights.overLimit && hold.status === "WAITING"
+                        ? () => {
+                            setDone(null);
+                            setDeciding(hold);
+                          }
+                        : null
+                    }
+                  />
+                ))}
                 {rows.slice(0, 80).map((row) => (
                   <tr key={row.id}>
                     <td>
@@ -128,6 +156,11 @@ export function ExpensesTab({
                       <span className="ui-sub2">
                         {row.bill_number ?? row.description}
                       </span>
+                      {row.owner_note !== null && (
+                        <span className="ui-sub2">
+                          {lt(language, "hx_own_note", row.owner_note)}
+                        </span>
+                      )}
                       {row.request_number !== null && (
                         <span className="ui-sub2">
                           {lt(language, "er_from_req")}{" "}
@@ -175,9 +208,10 @@ export function ExpensesTab({
                         </Chip>
                       )}
                     </td>
-                    {rights.pay && (
+                    {acts && (
                       <td>
-                        {row.status === "POSTED" &&
+                        {rights.pay &&
+                          row.status === "POSTED" &&
                           row.entry_number !== null &&
                           (row.bill_has_payments ? (
                             <span className="ui-muted">
@@ -213,6 +247,23 @@ export function ExpensesTab({
           {lt(language, "gl_x_limit", money(formData?.expense_limit_cents))}
         </p>
       </section>
+      {deciding !== null && (
+        <HoldDialog
+          api={api}
+          hold={deciding}
+          language={language}
+          onClose={() => {
+            setDeciding(null);
+          }}
+          onDone={(text) => {
+            setDeciding(null);
+            setDone(text);
+            list.reload();
+            holdList.reload();
+          }}
+          propertyId={propertyId}
+        />
+      )}
       {voiding !== null && (
         <VoidExpenseDialog
           api={api}
@@ -241,8 +292,10 @@ export function ExpensesTab({
             setOpen(false);
             setDone(text);
             list.reload();
+            holdList.reload();
             form.reload();
           }}
+          overLimit={rights.overLimit}
           pay="now"
           propertyId={propertyId}
         />
@@ -347,6 +400,216 @@ function VoidExpenseDialog({
       <p className="ui-muted">
         <Icon name="info" small /> {lt(language, "x39_void_n")}
       </p>
+      <Failure text={work.failure} />
+    </Dialog>
+  );
+}
+
+/** DL-373: a big expense that waits for the Owner, or was refused, as a row of the list. */
+function HoldRow({
+  language,
+  hold,
+  acts,
+  onDecide,
+}: {
+  language: Language;
+  hold: ExpenseHold;
+  acts: boolean;
+  onDecide: (() => void) | null;
+}) {
+  return (
+    <tr>
+      <td>—</td>
+      <td className="ui-num">{dayText(hold.expense_date)}</td>
+      <td>{hold.supplier_name ?? "—"}</td>
+      <td>
+        {named(
+          language,
+          hold.account_code,
+          hold.account_name,
+          hold.account_name_km,
+        )}
+        <span className="ui-sub2">{hold.bill_number ?? hold.description}</span>
+      </td>
+      <td className="r ui-num">{money(hold.amount_cents)}</td>
+      <td>
+        {hold.paid_from_code === null
+          ? lt(language, "x_later")
+          : named(
+              language,
+              hold.paid_from_code,
+              hold.paid_from_name,
+              hold.paid_from_name_km,
+            )}
+      </td>
+      <td>
+        {hold.status === "WAITING" ? (
+          <Chip icon="clock" tone="warn">
+            {lt(language, "hx_st_WAITING")}
+          </Chip>
+        ) : (
+          <Chip tone="neutral">{lt(language, "hx_st_REFUSED")}</Chip>
+        )}
+        <span className="ui-sub2">
+          {hold.status === "WAITING"
+            ? lt(
+                language,
+                "hx_typed_s",
+                hold.created_by_name ?? lt(language, "by_unknown"),
+                momentText(hold.created_at),
+              )
+            : lt(
+                language,
+                "hx_refused_s",
+                hold.decided_by_name ?? lt(language, "by_unknown"),
+                momentText(hold.decided_at),
+                hold.decision_note ?? "",
+              )}
+        </span>
+      </td>
+      {acts && (
+        <td>
+          {onDecide !== null && (
+            <button className="ui-btn primary" onClick={onDecide} type="button">
+              <Icon name="check" small />
+              {lt(language, "hx_decide")}
+            </button>
+          )}
+        </td>
+      )}
+    </tr>
+  );
+}
+
+/**
+ * DL-373 (mock-up of 04/12/2026, fix 1 step A): the Owner approves a waiting big expense, which
+ * posts it on its own date as the person who typed it, or refuses it with a reason.
+ */
+function HoldDialog({
+  language,
+  propertyId,
+  hold,
+  api,
+  onClose,
+  onDone,
+}: {
+  language: Language;
+  propertyId: string;
+  hold: ExpenseHold;
+  api: SpendingApi;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const work = useBusy(language);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const note = reason.trim() === "" ? null : reason.trim();
+
+  function approve(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    work.run(async () => {
+      const made = await api.decideExpenseHold(propertyId, hold.id, true, note);
+      const row = (await api.expenses(propertyId)).find(
+        (item) => item.id === made,
+      );
+      return lt(
+        language,
+        "hx_approved",
+        row?.expense_number ?? "",
+        row?.entry_number ?? "",
+      );
+    }, onDone);
+  }
+
+  function refuse() {
+    if (note === null) {
+      setError(lt(language, "hx_refuse_e"));
+      return;
+    }
+    setError(null);
+    work.run(async () => {
+      await api.decideExpenseHold(propertyId, hold.id, false, note);
+      return lt(language, "hx_refused");
+    }, onDone);
+  }
+
+  return (
+    <Dialog
+      actions={
+        <button
+          className="ui-btn danger"
+          disabled={work.busy}
+          onClick={refuse}
+          type="button"
+        >
+          <Icon name="x" small />
+          {lt(language, "hx_refuse")}
+        </button>
+      }
+      busy={work.busy}
+      closeLabel={lt(language, "cancel")}
+      onClose={onClose}
+      onSubmit={approve}
+      submitLabel={lt(language, "hx_approve")}
+      title={lt(language, "hx_t", money(hold.amount_cents))}
+    >
+      <dl className="ui-kv">
+        <dt>{lt(language, "hx_typed")}</dt>
+        <dd>
+          {hold.created_by_name ?? lt(language, "by_unknown")},{" "}
+          <span className="ui-num">{momentText(hold.created_at)}</span>
+        </dd>
+        <dt>{lt(language, "date")}</dt>
+        <dd className="ui-num">{dayText(hold.expense_date)}</dd>
+        <dt>{lt(language, "x_sup")}</dt>
+        <dd>{hold.supplier_name ?? "—"}</dd>
+        <dt>{lt(language, "x_for")}</dt>
+        <dd>
+          {named(
+            language,
+            hold.account_code,
+            hold.account_name,
+            hold.account_name_km,
+          )}
+          <span className="ui-sub2">
+            {hold.bill_number ?? hold.description}
+          </span>
+        </dd>
+        <dt>{lt(language, "amount")}</dt>
+        <dd className="ui-num">{money(hold.amount_cents)}</dd>
+        <dt>{lt(language, "x_from")}</dt>
+        <dd>
+          {hold.paid_from_code === null
+            ? lt(language, "x_later")
+            : named(
+                language,
+                hold.paid_from_code,
+                hold.paid_from_name,
+                hold.paid_from_name_km,
+              )}
+        </dd>
+        <dt>{lt(language, "hx_bill")}</dt>
+        <dd>
+          {hold.no_bill_reason !== null
+            ? lt(language, "hx_no_bill", hold.no_bill_reason)
+            : lt(language, "hx_photos", String(hold.photo_ids.length))}
+        </dd>
+      </dl>
+      <div className="ui-field">
+        <label htmlFor="hx-reason">{lt(language, "hx_reason")}</label>
+        <input
+          aria-describedby={error === null ? undefined : "hx-reason-e"}
+          autoComplete="off"
+          id="hx-reason"
+          maxLength={300}
+          onChange={(event) => {
+            setReason(event.target.value);
+          }}
+          value={reason}
+        />
+        <FieldError id="hx-reason-e" text={error} />
+      </div>
       <Failure text={work.failure} />
     </Dialog>
   );

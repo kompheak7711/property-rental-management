@@ -15,6 +15,7 @@ import { READING_POLL } from "./BillField";
 import { LedgerError } from "./ledgerClient";
 import { SpendingPage, type SpendingTab } from "./SpendingPage";
 import type {
+  ExpenseHold,
   ExpenseRequest,
   ExpenseRow,
   RequestDetail,
@@ -240,6 +241,7 @@ const EXPENSES: ExpenseRow[] = [
     voided_at: null,
     void_entry_number: null,
     bill_has_payments: false,
+    owner_note: null,
   },
   {
     id: "x-2",
@@ -265,6 +267,7 @@ const EXPENSES: ExpenseRow[] = [
     voided_at: null,
     void_entry_number: null,
     bill_has_payments: true,
+    owner_note: null,
   },
 ];
 
@@ -348,7 +351,9 @@ function fakeApi(extra: Partial<SpendingApi> = {}): SpendingApi {
     recordBill: vi.fn(() => Promise.resolve("x-1")),
     payBack: vi.fn(() => Promise.resolve("pb-1")),
     voidRequest: vi.fn(() => Promise.resolve("r-1")),
-    recordExpense: vi.fn(() => Promise.resolve("x-2")),
+    recordExpense: vi.fn(() => Promise.resolve({ id: "x-2", waiting: false })),
+    expenseHolds: vi.fn(() => Promise.resolve([])),
+    decideExpenseHold: vi.fn(() => Promise.resolve("x-2")),
     voidExpense: vi.fn(() => Promise.resolve("x-1")),
     payBill: vi.fn(() => Promise.resolve("p-1")),
     reverseBillPayment: vi.fn(() => Promise.resolve("p-1")),
@@ -794,7 +799,9 @@ describe("Expenses", () => {
       target: { value: "EDC 01/2027" },
     });
     await addBillPhoto(dialog, "record_expense");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+    );
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
         expense_date: "2027-02-10",
@@ -807,6 +814,7 @@ describe("Expenses", () => {
         due_date: null,
         unit_id: null,
         bill: PHOTO_BILL,
+        note: null,
       });
     });
     expect(api.addSupplier).not.toHaveBeenCalled();
@@ -938,7 +946,9 @@ describe("Supplier bills", () => {
       target: { value: "LC-0931" },
     });
     await addBillPhoto(dialog, "supplier_bill");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+    );
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
         expense_date: "2027-02-10",
@@ -951,6 +961,7 @@ describe("Supplier bills", () => {
         due_date: "2027-03-12",
         unit_id: null,
         bill: PHOTO_BILL,
+        note: null,
       });
     });
     expect(
@@ -967,7 +978,7 @@ describe("Supplier bills", () => {
       .mockRejectedValueOnce(
         new LedgerError(422, "Account 6010 cannot take an expense"),
       )
-      .mockResolvedValue("x-2");
+      .mockResolvedValue({ id: "x-2", waiting: false });
     const api = fakeApi({ recordExpense });
     show("bills", api);
     await press("Add supplier bill");
@@ -1606,7 +1617,9 @@ describe("Bill on the Expense forms", () => {
       "ph-1",
       "SUPPLIER_BILL",
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+    );
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
         expense_date: "2027-02-09",
@@ -1619,6 +1632,7 @@ describe("Bill on the Expense forms", () => {
         due_date: "2027-03-11",
         unit_id: null,
         bill: PHOTO_BILL,
+        note: null,
       });
     });
   });
@@ -1723,5 +1737,216 @@ describe("Bill on the Expense forms", () => {
     expect(
       await screen.findByText("Typed by hand, the AI did not read this bill."),
     ).toBeInTheDocument();
+  });
+});
+
+/* ---------- DL-373: a big expense typed straight in waits for the Owner ---------- */
+
+function hold(extra: Partial<ExpenseHold>): ExpenseHold {
+  return {
+    id: "h-1",
+    expense_date: "2027-02-09",
+    account_code: "6010",
+    account_name: "Electricity bill (EDC)",
+    account_name_km: null,
+    description: "EDC bill January",
+    amount_cents: 24_000,
+    paid_from_code: "1020",
+    paid_from_name: "ABA Bank · USD account",
+    paid_from_name_km: null,
+    supplier_name: "EDC",
+    bill_number: "EDC-0127",
+    due_date: null,
+    unit_number: null,
+    created_at: "2027-02-09T09:12:00+07:00",
+    created_by: "actor-manager",
+    created_by_name: "Chan Sophea",
+    status: "WAITING",
+    decision_note: null,
+    decided_at: null,
+    decided_by_name: null,
+    expense_number: null,
+    photo_ids: ["ph-9"],
+    no_bill_reason: null,
+    ...extra,
+  };
+}
+
+const HOLDS: ExpenseHold[] = [
+  hold({}),
+  hold({
+    id: "h-2",
+    description: "New TV, lobby",
+    bill_number: null,
+    supplier_name: "Kim Electric",
+    amount_cents: 65_000,
+    status: "REFUSED",
+    decision_note: "Too dear, ask again",
+    decided_at: "2027-02-09T15:00:00+07:00",
+    decided_by_name: "Sok Chenda",
+  }),
+  hold({ id: "h-3", status: "APPROVED", expense_number: "EX270003" }),
+];
+
+async function typeExpense(dialog: HTMLElement, amount: string): Promise<void> {
+  fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+    target: { value: amount },
+  });
+  fireEvent.change(within(dialog).getByLabelText(/^Supplier\s?Required$/), {
+    target: { value: "Sok Hardware" },
+  });
+  await addBillPhoto(dialog, "record_expense");
+}
+
+describe("Big expenses wait for the Owner (DL-373)", () => {
+  it("TEST-FE-2693 above the Expense limit the Accountant's expense says it waits and is sent to the Owner; up to the limit it saves", async () => {
+    const api = fakeApi({
+      recordExpense: vi.fn(() => Promise.resolve({ id: "h-9", waiting: true })),
+    });
+    show("expenses", api);
+    await press("Record a bill");
+    const dialog = await screen.findByRole("dialog");
+    await typeExpense(dialog, "100");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(dialog).not.toHaveTextContent("This waits for the Owner.");
+    fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+      target: { value: "100.01" },
+    });
+    expect(dialog).toHaveTextContent(
+      "Above the Expense limit ($100.00). This waits for the Owner. It goes into the books when the Owner approves.",
+    );
+    expect(within(dialog).queryByLabelText(/^Your note/)).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+    );
+    await waitFor(() => {
+      expect(api.recordExpense).toHaveBeenCalledWith(
+        "prop-1",
+        expect.objectContaining({ amount_cents: 10_001, note: null }),
+      );
+    });
+    expect(
+      await screen.findByText(
+        "Sent to the Owner. Nothing is in the books until the Owner approves.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2694 the Owner's own expense above the limit needs a note and posts at once with it", async () => {
+    const api = fakeApi();
+    show("expenses", api, OWNER);
+    await press("Record a bill");
+    const dialog = await screen.findByRole("dialog");
+    await typeExpense(dialog, "240");
+    expect(dialog).not.toHaveTextContent("This waits for the Owner.");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
+    expect(
+      await within(dialog).findByText(
+        "Write a short note. Your own expense above the Expense limit needs one.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.recordExpense).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(dialog).getByLabelText(/^Your note \(needed above \$100\.00\)/),
+      {
+        target: { value: " Paid the plumber, checked the work " },
+      },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Save and post" }),
+    );
+    await waitFor(() => {
+      expect(api.recordExpense).toHaveBeenCalledWith(
+        "prop-1",
+        expect.objectContaining({
+          amount_cents: 24_000,
+          note: "Paid the plumber, checked the work",
+        }),
+      );
+    });
+    expect(
+      await screen.findByText("Expense EX270003 recorded. Entry JE270009."),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2695 the Expenses list shows the waiting and refused big expenses with who and why, and no Decide for the Accountant", async () => {
+    const api = fakeApi({
+      expenseHolds: vi.fn(() => Promise.resolve(HOLDS)),
+      expenses: vi.fn(() =>
+        Promise.resolve(
+          EXPENSES.map((row, index) =>
+            index === 0 ? { ...row, owner_note: "Urgent repair" } : row,
+          ),
+        ),
+      ),
+    });
+    show("expenses", api);
+    const waiting = (await screen.findByText("EDC-0127")).closest("tr");
+    if (waiting === null) throw new Error("no row");
+    expect(waiting).toHaveTextContent("Waiting for the Owner");
+    expect(waiting).toHaveTextContent("Typed by Chan Sophea");
+    expect(waiting).toHaveTextContent("$240.00");
+    const refused = screen.getByText("New TV, lobby").closest("tr");
+    if (refused === null) throw new Error("no row");
+    expect(refused).toHaveTextContent("Refused");
+    expect(refused).toHaveTextContent("Refused by Sok Chenda");
+    expect(refused).toHaveTextContent("Too dear, ask again");
+    // An approved one is a posted expense in the list already, not shown twice.
+    expect(screen.getAllByText("EDC-0127")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Decide" })).toBeNull();
+    expect(await rowOf("EX270004")).toHaveTextContent(
+      "Owner's note: Urgent repair",
+    );
+  });
+
+  it("TEST-FE-2696 the Owner refuses only with a reason, and approves to post it with its entry number", async () => {
+    const decideExpenseHold = vi.fn(() => Promise.resolve("x-2"));
+    const api = fakeApi({
+      expenseHolds: vi.fn(() => Promise.resolve(HOLDS)),
+      decideExpenseHold,
+    });
+    show("expenses", api, OWNER);
+    await press("Decide");
+    let dialog = await screen.findByRole("dialog", {
+      name: "An expense of $240.00 waits for you",
+    });
+    expect(dialog).toHaveTextContent("Chan Sophea");
+    expect(dialog).toHaveTextContent("1 bill photo(s)");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refuse" }));
+    expect(
+      await within(dialog).findByText("Write the reason to refuse."),
+    ).toBeInTheDocument();
+    expect(decideExpenseHold).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+      target: { value: "Wrong supplier" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refuse" }));
+    expect(
+      await screen.findByText("Refused. Nothing went into the books."),
+    ).toBeInTheDocument();
+    expect(decideExpenseHold).toHaveBeenCalledWith(
+      "prop-1",
+      "h-1",
+      false,
+      "Wrong supplier",
+    );
+    await press("Decide");
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Approve and post" }),
+    );
+    expect(
+      await screen.findByText(
+        "Approved. Expense EX270003 is in the books. Entry JE270009.",
+      ),
+    ).toBeInTheDocument();
+    expect(decideExpenseHold).toHaveBeenLastCalledWith(
+      "prop-1",
+      "h-1",
+      true,
+      null,
+    );
   });
 });
