@@ -33,7 +33,7 @@ import {
   staffWork,
   whenOn,
 } from "./officeParts";
-import { type AoTextKey, aot } from "./text";
+import { type AoTextKey, aot, dayName } from "./text";
 
 /** At most this many Needs you cards before See all. */
 export const NEEDS_SHOWN = 5;
@@ -539,11 +539,18 @@ export function TeamCards({
                 </div>
                 <p className="ait-big">
                   <b className="ui-num">{card.counts[big] ?? 0}</b>{" "}
-                  {aot(
-                    language,
-                    isToday ? "tm_today" : "tm_day",
-                    aot(language, `tm_big_${big}` as AoTextKey),
-                  )}
+                  {isToday
+                    ? aot(
+                        language,
+                        "tm_today",
+                        aot(language, `tm_big_${big}` as AoTextKey),
+                      )
+                    : aot(
+                        language,
+                        "tm_day",
+                        aot(language, `tm_big_${big}` as AoTextKey),
+                        dayText(data.day),
+                      )}
                 </p>
                 <p className="ao-work">{staffWork(language, card, big)}</p>
                 {card.month_cost !== null && card.monthly_limit !== null && (
@@ -749,7 +756,8 @@ export function TodayFeed({
   return (
     <section aria-labelledby="ait-today" className="ui-card ait-today">
       <h2 id="ait-today">
-        {aot(language, isToday ? "td_title" : "td_title_day")}
+        {/* An earlier day is named by its date: "This day" was unclear (owner, 5 Dec 2026). */}
+        {isToday ? aot(language, "td_title") : dayName(language, data.day)}
       </h2>
       {lines.length === 0 ? (
         <p className="ui-muted">{aot(language, "td_none")}</p>

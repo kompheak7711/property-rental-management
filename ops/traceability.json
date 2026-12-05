@@ -81674,7 +81674,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
       "status": "implemented",
-      "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team."
+      "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team. An earlier day is named by its date, not \"this day\" (owner, 5 Dec 2026)."
     },
     {
       "test_id": "TEST-FE-2684",
