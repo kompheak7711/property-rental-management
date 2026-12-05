@@ -494,6 +494,11 @@ export function AppShell({
   // bar is named after the menu item.
   const title = pageName(page, language);
   const tabsName = openItem === null ? title : menuItemName(openItem, language);
+  // Ledger design 8 (DL-348, owner 05/12/2026 "every page and tab has double title"): where a
+  // tab row shows under the title, the title names the menu item ("Accounting") and the tabs
+  // name its pages, so the open tab's name is not shown twice. The browser tab keeps the page.
+  const tabRow = !ownHead && !tabbedHead && tabs.length > 1;
+  const headTitle = tabRow ? tabsName : title;
   // U1 (DL-305): the browser tab names the open page and the app.
   usePageTitle(title);
   const subTab = subTabFromHash(hash);
@@ -868,13 +873,13 @@ export function AppShell({
           {!ownHead && !tabbedHead && (
             <div className="shell-head">
               <div className="shell-head-text">
-                <h1 id="page-title">{title}</h1>
+                <h1 id="page-title">{headTitle}</h1>
                 <div className="shell-head-sub" ref={setHeadSub} />
               </div>
               <div className="shell-head-actions" ref={setHeadActions} />
             </div>
           )}
-          {!ownHead && !tabbedHead && tabs.length > 1 && (
+          {tabRow && (
             <nav aria-label={tabsName} className="shell-tabs">
               {tabs.map((tab) => (
                 <a

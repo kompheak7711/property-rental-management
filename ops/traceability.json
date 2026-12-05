@@ -81712,6 +81712,16 @@
       "notes": "Month end card: an ended month not closed reads 'Next to close' with 'Not closed', or a warning with the count when more ended months wait; today's month that has not ended stays 'Open'."
     },
     {
+      "test_id": "TEST-FE-2630",
+      "upstream_ids": [
+        "DL-348"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/AppShell.test.tsx",
+      "status": "implemented",
+      "notes": "Where a tab row shows under the title, the title names the menu item (Accounting, Money in and out, Financial reports, Month end; Accounting in Khmer) and the open tab name shows once in the page; the browser tab keeps the page name; the Ledger Overview without tabs keeps its own title."
+    },
+    {
       "test_id": "test_products_bought_post_to_5010_and_stock_is_still_refused",
       "upstream_ids": [
         "DL-371"
