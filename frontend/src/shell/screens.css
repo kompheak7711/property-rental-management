@@ -1929,6 +1929,11 @@ table.ui-table a.ui-no {
   border-bottom: 1px solid var(--border);
 }
 
+/* A card head with only buttons (its title for screen readers only) keeps them at the right. */
+.ui-chead.end {
+  justify-content: flex-end;
+}
+
 .ui-subtabs {
   display: flex;
   flex-wrap: wrap;

@@ -988,3 +988,21 @@ describe("Settings: Users and sign-in", () => {
     });
   });
 });
+
+describe("Ledger design thread (DL-349, owner 05/12/2026): the Users tab names its card", () => {
+  it("TEST-FE-2631 the Users card has no second visible title: its name is for screen readers, and Add user stays at the right of the card head", async () => {
+    show();
+    const users = await screen.findByRole("region", { name: "Users" });
+    const title = within(users).getByRole("heading", {
+      level: 2,
+      name: "Users",
+    });
+    expect(title).toHaveClass("ui-sr");
+    const head = title.closest("header");
+    if (head === null) throw new Error("no card head");
+    expect(head).toHaveClass("ui-chead", "end");
+    expect(
+      within(head).getByRole("button", { name: "Add user" }),
+    ).toBeInTheDocument();
+  });
+});
