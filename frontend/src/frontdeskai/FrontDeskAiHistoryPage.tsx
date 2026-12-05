@@ -1,14 +1,27 @@
 // Front desk AI step 6 (DL-280, mock-up phase 4 "Administration · Front desk AI history"): every
 // Front desk AI chat, newest first, read only, for the Owner and the Manager
-// (front_desk_ai.history). A question shows the AI's reply beside it with the marks: "Passed to
-// front desk" with the reason, the visit request it filled, the photos it sent, the limit. A
-// filter by language (Khmer, English, Chinese, Korean).
+// (front_desk_ai.history), with the marks: the visit request it filled, the photos it sent, the
+// limit, and "Passed to the front desk" with the reason. A filter by language (Khmer, English,
+// Chinese, Korean). AI staff design PR 5 (DL-369, mock-up "Front desk AI: Chats"): one card for
+// each person's chat of a day, the customer on the left and the AI on the right, and a hand-over
+// as a dashed box; no table.
 
 import { useCallback, useEffect, useState } from "react";
 
+import {
+  bubble,
+  type Bubble,
+  type Chat,
+  ChatList,
+  dayOf,
+  groupBy,
+  type Mark,
+  questionChat,
+  timeOf,
+} from "../aistaff/ChatCards";
+import { ast } from "../aistaff/text";
 import { Icon } from "../shell/icons";
 import { PageHead } from "../shell/pageHead";
-import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   DESK_LANGUAGES,
@@ -18,25 +31,6 @@ import {
   FrontDeskForbiddenError,
 } from "./frontDeskAiClient";
 import { fdt } from "./text";
-
-const SHORT = 160;
-
-function short(text: string): string {
-  return text.length > SHORT ? `${text.slice(0, SHORT - 1)}…` : text;
-}
-
-function whenText(iso: string): string {
-  const moment = new Date(iso);
-  if (Number.isNaN(moment.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Phnom_Penh",
-  }).format(moment);
-}
 
 export interface DeskRow {
   message: DeskMessage;
@@ -57,26 +51,71 @@ export function deskRows(items: readonly DeskMessage[]): DeskRow[] {
     .map((item) => ({ message: item, reply: replies.get(item.id) ?? null }));
 }
 
-/** The marks of one row, as [tone, words]. */
-export function deskMarks(language: Language, row: DeskRow): [Tone, string][] {
-  const marks: [Tone, string][] = [];
+/** The marks of one row, as [tone, words]. A hand-over has its own box (handText). */
+export function deskMarks(language: Language, row: DeskRow): Mark[] {
+  const marks: Mark[] = [];
   const both = [row.message, row.reply].filter(
     (item): item is DeskMessage => item !== null,
   );
   const tools = new Set(both.flatMap((item) => item.tools_used));
   if (tools.has("fill_request")) marks.push(["ok", fdt(language, "m_request")]);
   if (tools.has("send_photos")) marks.push(["ok", fdt(language, "m_photos")]);
-  const handoff = both.find((item) => item.kind === "HANDOFF");
-  if (handoff?.reason) {
-    marks.push([
-      "info",
-      fdt(language, "m_passed", fdt(language, `r_${handoff.reason}`)),
-    ]);
-  }
   if (both.some((item) => item.kind === "LIMIT")) {
     marks.push(["warn", fdt(language, "m_limit")]);
   }
   return marks;
+}
+
+/** The dashed box of a hand-over: when and why. */
+function handText(language: Language, item: DeskMessage): string | null {
+  if (item.kind !== "HANDOFF") return null;
+  const parts = [ast(language, "hand_desk", timeOf(item.occurred_at))];
+  if (item.reason !== null) {
+    parts.push(ast(language, "hand_why", fdt(language, `r_${item.reason}`)));
+  }
+  return parts.join(" ");
+}
+
+function aiBubble(
+  language: Language,
+  item: DeskMessage,
+  marks: readonly Mark[],
+): Bubble {
+  return bubble({
+    id: item.id,
+    side: "ai",
+    text: item.body,
+    time: timeOf(item.occurred_at),
+    cost: item.cost,
+    marks,
+    hand: handText(language, item),
+  });
+}
+
+/** One card for the chat of a person on a day, newest chat first. */
+export function deskChats(
+  language: Language,
+  items: readonly DeskMessage[],
+): Chat[] {
+  return groupBy(
+    deskRows(items),
+    (row) =>
+      `${dayOf(row.message.occurred_at)}|${row.message.sender_name}|${row.message.language ?? ""}`,
+  ).map((group) =>
+    questionChat(language, group.key, group.items, {
+      title: (first) => {
+        const name = first.sender_name === "" ? "–" : first.sender_name;
+        return first.language === null
+          ? name
+          : `${name} · ${fdt(language, `lang_${first.language}`)}`;
+      },
+      who: ast(language, "who_customer"),
+      passed: ast(language, "chat_passed_desk"),
+      limit: fdt(language, "m_limit"),
+      marks: (row) => deskMarks(language, row),
+      aiBubble: (item, marks) => aiBubble(language, item, marks),
+    }),
+  );
 }
 
 export function FrontDeskAiHistoryPage({
@@ -124,7 +163,7 @@ export function FrontDeskAiHistoryPage({
     if (active && propertyId !== "") void load(null);
   }, [active, propertyId, load]);
 
-  const rows = deskRows(items);
+  const chats = deskChats(language, items);
   return (
     <>
       <PageHead active={active} sub={fdt(language, "dh_sub")} />
@@ -174,71 +213,13 @@ export function FrontDeskAiHistoryPage({
           {fdt(language, "fd_loading")}
         </p>
       )}
-      {state === "ready" && rows.length === 0 && (
+      {state === "ready" && chats.length === 0 && (
         <p className="ui-muted">
           {fdt(language, chatLanguage === "" ? "dh_none" : "dh_none_lang")}
         </p>
       )}
-      {state === "ready" && rows.length > 0 && (
-        <div className="ui-card pad0">
-          <div className="ui-tablewrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th scope="col">{fdt(language, "dh_when")}</th>
-                  <th scope="col">{fdt(language, "dh_person")}</th>
-                  <th scope="col">{fdt(language, "dh_question")}</th>
-                  <th scope="col">{fdt(language, "dh_answer")}</th>
-                  <th scope="col">{fdt(language, "dh_marks")}</th>
-                  <th className="ui-num" scope="col">
-                    {fdt(language, "dh_cost")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const marks = deskMarks(language, row);
-                  const chat = row.message.language;
-                  return (
-                    <tr key={row.message.id}>
-                      <td className="num">
-                        {whenText(row.message.occurred_at)}
-                      </td>
-                      <td>
-                        {row.message.sender_name || "–"}
-                        {chat !== null && (
-                          <span className="ui-sub2">
-                            {fdt(language, `lang_${chat}`)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="wrap">{short(row.message.body)}</td>
-                      <td className="wrap">
-                        {row.reply !== null
-                          ? short(row.reply.body)
-                          : row.message.kind === "QUESTION"
-                            ? fdt(language, "dh_no_answer")
-                            : "–"}
-                      </td>
-                      <td className="ui-marks">
-                        {marks.length === 0
-                          ? "–"
-                          : marks.map(([tone, words]) => (
-                              <Chip key={words} tone={tone}>
-                                {words}
-                              </Chip>
-                            ))}
-                      </td>
-                      <td className="ui-num num">
-                        {row.reply !== null ? row.reply.cost : row.message.cost}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      {state === "ready" && chats.length > 0 && (
+        <ChatList chats={chats} id="desk-chats" language={language} />
       )}
       {state === "ready" && next !== null && (
         <button

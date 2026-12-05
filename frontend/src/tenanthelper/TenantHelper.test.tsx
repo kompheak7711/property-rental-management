@@ -226,7 +226,7 @@ describe("Tenant helper settings tab", () => {
 });
 
 describe("Tenant helper history", () => {
-  it("TEST-FE-2411 puts each reply beside its question with the Unit, tenant, marks and cost", async () => {
+  it("TEST-FE-2411 (DL-369) puts a tenant's chat of the day in one card, each reply under its question, with the hand-over box and the cost", async () => {
     render(
       <TenantHelperHistoryPage
         active
@@ -260,25 +260,26 @@ describe("Tenant helper history", () => {
       />,
     );
     expect(await screen.findByText("Can I pay next week?")).toBeTruthy();
-    const [, handedRow, answeredRow] = screen.getAllByRole("row");
-    expect(screen.getAllByRole("row")).toHaveLength(3);
-    if (handedRow === undefined || answeredRow === undefined) {
-      throw new Error("rows missing");
-    }
-    const handed = within(handedRow);
-    expect(handed.getByText("A205")).toBeTruthy();
-    // DL-365: the tenant is in its own column and, for an iPad, under the Unit.
-    expect(handed.getAllByText("Chan Sreyneang")).toHaveLength(2);
-    expect(handed.getByText("Passed to office: Money dispute")).toBeTruthy();
-    expect(handed.getByText("AI summary: Asks to pay next week.")).toBeTruthy();
-    expect(handed.getByText("$0.01")).toBeTruthy();
-    const answered = within(answeredRow);
-    expect(answered.getByText("You have 2 unpaid Invoices.")).toBeTruthy();
-    expect(answered.getByText("–")).toBeTruthy();
-    expect(answered.getByText("$0.02")).toBeTruthy();
+    // DL-369: the tenant's chat of the day is one card, each question with its reply under it.
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    const chat = within(
+      screen.getByRole("article", { name: "Chan Sreyneang · A205" }),
+    );
+    expect(chat.getByText("Passed to the office")).toBeTruthy();
+    expect(chat.getAllByText("Tenant")).toHaveLength(2);
+    expect(
+      chat.getByText(
+        "Passed to the office at 09:12. Why: Money dispute. Summary for staff: Asks to pay next week.",
+      ),
+    ).toBeTruthy();
+    expect(chat.getByText("You have 2 unpaid Invoices.")).toBeTruthy();
+    expect(chat.getByText("$0.01")).toBeTruthy();
+    expect(chat.getByText("$0.02")).toBeTruthy();
+    expect(chat.queryByText("–")).toBeNull();
   });
 
-  it("TEST-FE-2671 (DL-365) wraps the question, the answer with its AI summary and the marks, and puts the tenant under the Unit for an iPad, so the cost stays in view", async () => {
+  it("TEST-FE-2671 (DL-365, DL-369) shows the whole question on the left, the answer on the right with the hand-over box under it, and the cost on the answer", async () => {
     render(
       <TenantHelperHistoryPage
         active
@@ -315,26 +316,19 @@ describe("Tenant helper history", () => {
       "My salary comes late this month. Can I pay the rent next week?",
     );
     const answer = screen.getByText(/^I have passed your message/);
-    const summary = screen.getByText(/^AI summary: Asks to pay next week/);
-    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(summary.closest("td")).toBe(answer.closest("td"));
-    expect(
-      screen
-        .getByText("Passed to office: Money dispute")
-        .closest("td")
-        ?.classList.contains("ui-marks"),
-    ).toBe(true);
-    const tenantUnderUnit = screen
-      .getAllByText("Chan Sreyneang")
-      .find((name) => name.classList.contains("ui-phone"));
-    expect(tenantUnderUnit?.closest("td")?.textContent).toContain("A205");
-    expect(screen.getByRole("table").classList.contains("ui-helperlist")).toBe(
-      true,
+    const hand = screen.getByText(
+      /^Passed to the office at 09:12\. Why: Money dispute\./,
     );
-    expect(
-      screen.getByText("$0.01").closest("td")?.classList.contains("wrap"),
-    ).toBe(false);
+    expect(question.closest(".ais-person")).not.toBeNull();
+    expect(answer.closest(".ais-ai")).not.toBeNull();
+    expect(hand.textContent).toContain(
+      "Summary for staff: Asks to pay next week because the salary comes late.",
+    );
+    expect(hand.closest(".ais-turn")).toBe(answer.closest(".ais-turn"));
+    expect(hand.closest(".ais-hand")).not.toBeNull();
+    expect(screen.getByText("$0.01").closest(".ais-ai")).toBe(
+      answer.closest(".ais-ai"),
+    );
   });
 
   it("TEST-FE-2412 marks a filled Problem report as sent, not sent or waiting, and urgent", () => {

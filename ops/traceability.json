@@ -73922,12 +73922,13 @@
     {
       "test_id": "TEST-FE-2385",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager step 3: puts each answer beside its question and pages older messages."
+      "notes": "AI Manager step 3, DL-369: each answer under its question in the chat's card (person left, AI right, the app's messages in the order sent), and older messages page in."
     },
     {
       "test_id": "TEST-FE-2386",
@@ -73992,12 +73993,13 @@
     {
       "test_id": "TEST-FE-2392",
       "upstream_ids": [
-        "DL-263"
+        "DL-263",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "AI Manager history review: a dash, not a blank, when there is no answer."
+      "notes": "AI Manager history, DL-369: a blocked message shows as the app's note with its kind, no AI mark, no blank answer and no cost."
     },
     {
       "test_id": "test_the_owners_text_is_a_question_and_another_account_is_blocked_without_its_words",
@@ -75102,12 +75104,13 @@
       "test_id": "TEST-FE-2411",
       "upstream_ids": [
         "DL-274",
-        "DL-365"
+        "DL-365",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "Tenant helper step 6: Tenant helper history puts each reply beside its question with the Unit, tenant, marks and cost."
+      "notes": "Tenant helper history, DL-369: a tenant's chat of the day is one card, each reply under its question, with the hand-over box (when, why, summary for staff) and the cost of each AI message; no table."
     },
     {
       "test_id": "TEST-FE-2412",
@@ -76007,12 +76010,13 @@
     {
       "test_id": "TEST-FE-2443",
       "upstream_ids": [
-        "DL-280"
+        "DL-280",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "Front desk AI step 6: puts each reply beside its question with the person, language, marks and cost."
+      "notes": "Front desk AI history, DL-369: a person's chat of the day is one card named by the person and the language, each reply under its question with its marks and cost, and the hand-over box to the front desk."
     },
     {
       "test_id": "TEST-FE-2444",
@@ -77138,12 +77142,13 @@
     {
       "test_id": "TEST-FE-2482",
       "upstream_ids": [
-        "DL-281"
+        "DL-281",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI history: each reading, night check and note with the time, job, who, what the AI did, the result and the cost."
+      "notes": "Accountant AI Work log, DL-369: each reading, night check and note is a card under its day, with the job, the time, for whom, the cost, what the AI did, the result, and Open Books check on a night check; no table."
     },
     {
       "test_id": "TEST-FE-2483",
@@ -77158,22 +77163,24 @@
     {
       "test_id": "TEST-FE-2484",
       "upstream_ids": [
-        "DL-281"
+        "DL-281",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI history: the filter by job, older pages, and nothing for a job."
+      "notes": "Accountant AI Work log, DL-369: the filter by job, older cards, and nothing for a job."
     },
     {
       "test_id": "TEST-FE-2485",
       "upstream_ids": [
-        "DL-281"
+        "DL-281",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI history: nothing yet, the refusal without the right, a failure with Try again, and Khmer words."
+      "notes": "Accountant AI history: nothing yet, the refusal without the right, a failure with Try again, and Khmer words; DL-369: the Khmer job name is the card's chip."
     },
     {
       "test_id": "TEST-FE-2486",
@@ -80853,45 +80860,49 @@
       "test_id": "TEST-FE-2670",
       "upstream_ids": [
         "DL-365",
-        "UI-007"
+        "UI-007",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/aimanager/AiManager.test.tsx",
       "status": "implemented",
-      "notes": "The AI Manager history wraps the message and the answer, so the answer and the cost stay in view; the cost stays on one line."
+      "notes": "AI Manager history, DL-369: the whole message and answer show in their bubbles, not cut, with the cost under the answer."
     },
     {
       "test_id": "TEST-FE-2671",
       "upstream_ids": [
         "DL-365",
-        "UI-007"
+        "UI-007",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/tenanthelper/TenantHelper.test.tsx",
       "status": "implemented",
-      "notes": "The Tenant helper history wraps the question, the answer with its AI summary and the marks, and also shows the tenant under the Unit for an iPad, so the cost stays in view; the cost stays on one line."
+      "notes": "Tenant helper history, DL-369: the whole question on the left, the answer on the right with the hand-over box under it, and the cost on the answer."
     },
     {
       "test_id": "TEST-FE-2672",
       "upstream_ids": [
         "DL-365",
-        "UI-007"
+        "UI-007",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/frontdeskai/FrontDeskAi.test.tsx",
       "status": "implemented",
-      "notes": "The Front desk AI history wraps the question, the answer and the marks, so the cost stays in view; the cost stays on one line."
+      "notes": "Front desk AI history, DL-369: the whole question on the left, the answer on the right with its marks and cost, and Answered by the AI at the top."
     },
     {
       "test_id": "TEST-FE-2673",
       "upstream_ids": [
         "DL-365",
-        "UI-007"
+        "UI-007",
+        "DL-369"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/accountantai/AccountantAi.test.tsx",
       "status": "implemented",
-      "notes": "The Accountant AI history wraps what the AI did and the result, so the cost stays in view; the cost stays on one line."
+      "notes": "Accountant AI Work log, DL-369: what the AI did and the result show whole in the job's card, the result as a coloured chip, the cost at the card's top."
     },
     {
       "test_id": "TEST-FE-2610",
@@ -81413,6 +81424,83 @@
       "test_path": "frontend/src/aistaff/TodayTab.test.tsx",
       "status": "implemented",
       "notes": "This month ends with the AI's main setting for the person who may change it (quiet hours, answers per tenant or per person); the Manager gets no setting line and no settings read; the 80% line is marked from 80%."
+    },
+    {
+      "test_id": "TEST-FE-2726",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "A message over 280 letters or 6 lines shows 6 lines with Show all; Show all opens it whole and Show less folds it again (aria-expanded); a short message has no button."
+    },
+    {
+      "test_id": "TEST-FE-2727",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "One card for each tenant's chat of a day (two tenants at the same time stay in two cards), its messages in the order they were sent, under a heading for each day; today's heading starts with Today."
+    },
+    {
+      "test_id": "TEST-FE-2728",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "The chip at the top of a chat says Passed to the office, Limit reached or Answered by the AI, or nothing while a question waits; a waiting question says No answer yet; the Problem report marks sit on the AI's reply, or on the question before a reply."
+    },
+    {
+      "test_id": "TEST-FE-2729",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "The AI Manager's chats: the Owner's and the Manager's chat of a day are their own cards; the app's own messages are on the right with their kind and Sent by the app; a question says Owner or Manager."
+    },
+    {
+      "test_id": "TEST-FE-2730",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "A Front desk AI chat is named by the person and the language (a dash without a name), the customer is on the left, and a hand-over to the front desk is a dashed box with when and why."
+    },
+    {
+      "test_id": "TEST-FE-2731",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "The result of each Work log card has its colour (done, still running, not on a record yet, needs a look, failed), today's cards are under Today, and only a night check has Open Books check."
+    },
+    {
+      "test_id": "TEST-FE-2732",
+      "upstream_ids": [
+        "DL-369",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/aistaff/ChatCards.test.tsx",
+      "status": "implemented",
+      "notes": "The chat cards in Khmer: the person's word, the hand-over chip and box, and Show all."
     },
     {
       "test_id": "test_the_preparer_cannot_confirm_and_someone_else_can",
