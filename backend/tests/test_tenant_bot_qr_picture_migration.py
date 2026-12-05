@@ -80,7 +80,7 @@ def refused(connection: Connection[tuple[object, ...]], sql: str, *parameters: o
 
 def test_the_migration_follows_481_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271011_497"]
+    assert scripts.get_heads() == ["20271011_498"]
     migration = scripts.get_revision("20271002_482")
     assert migration is not None and migration.down_revision == "20271001_481"
     with pytest.raises(RuntimeError, match="forward-only"):

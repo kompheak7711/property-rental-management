@@ -42,7 +42,7 @@ def test_the_migration_follows_483_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     # DL-340's 490 follows 484, DL-372's 495 follows 490, DL-356's 492 follows 495,
     # DL-373's 496 follows 492 and DL-355's 493 follows 496.
-    assert scripts.get_heads() == ["20271011_497"]
+    assert scripts.get_heads() == ["20271011_498"]
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271003_483"
     with pytest.raises(RuntimeError, match="forward-only"):

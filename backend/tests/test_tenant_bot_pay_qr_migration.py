@@ -35,7 +35,7 @@ BOT_PNG = b"\x89PNG\r\n\x1a\n" + b"\1" * 300
 
 def test_the_migration_follows_482_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271011_497"]
+    assert scripts.get_heads() == ["20271011_498"]
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271002_482"
     with pytest.raises(RuntimeError, match="forward-only"):
