@@ -4951,6 +4951,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-341 (the Ledger page head), DL-346 (the menu by job), DL-347 (pull request 7).
 - **Decision date:** 2026-12-05.
 
+## DL-349 — The Users tab shows its name once
+
+- **Type:** `UI DESIGN DECISION` (owner, 5 Dec 2026: "ok" to the coordinator's "On the Users tab, there is also a card called Users. I recommend removing it."; found while fixing DL-348). Screens only: no route, database, money rule or permission change.
+- **Problem.** In Administration › Users and access, the open "Users" tab sat right above a card whose title was also "Users".
+- **Rule.** The card keeps its table and buttons; its title is for screen readers only, and "Add user" stays at the right of the card head.
+- **Built.** `settings/UsersTab.tsx` (the card title gets `ui-sr`, the head gets `end`); `shell/screens.css` (`.ui-chead.end` keeps buttons at the right when a card head has no visible title).
+- **Tests:** TEST-FE-2631.
+- **Khmer:** no new text.
+- **Links:** DL-348 (the Ledger's double titles).
+- **Decision date:** 2026-12-05.
+
 ## DL-367 — AI staff design, pull request 3: one page per AI, with its head, tabs and the Owner's On and Off switch; the AI settings move into each page
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": PRD OK 16:52, mock-up OK 17:08 (boards "AI Manager: Today", "Turn off an AI", "Tenant helper: Settings"), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.

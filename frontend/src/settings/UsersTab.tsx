@@ -813,8 +813,12 @@ export function UsersTab({
       </div>
       {(part === undefined || part === "users") && (
         <section aria-labelledby="settings-users" className="ui-card pad0">
-          <header className="ui-chead pad">
-            <h2 id="settings-users">{sst(language, "se_users")}</h2>
+          {/* Owner 05/12/2026 (OK to remove the extra title): the Users tab above already names
+              this card, so its title is for screen readers only and Add user sits at the right. */}
+          <header className="ui-chead pad end">
+            <h2 className="ui-sr" id="settings-users">
+              {sst(language, "se_users")}
+            </h2>
             <span className="ui-actions">
               <button
                 className="ui-btn primary"
