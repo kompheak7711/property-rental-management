@@ -134,7 +134,7 @@ input[type="file"].hr-file::file-selector-button:hover {
 }
 
 /* V1.3 bug fix (owner 21/11/2026): the Employee ID is its own narrow column on Staff lists. */
-table.ui-table td.hr-code {
+table.ui-table :is(td, th).hr-code {
   white-space: nowrap;
   width: 1%;
 }
@@ -628,4 +628,137 @@ table.ui-table td.hr-code {
   .hr-ov-coming-list .ui-chip {
     margin-left: 86px;
   }
+}
+
+/* HR design 4 (DL-360): an employee row starts with the initials, the name, and a small line
+   with the phone and the start or last day. The count sits at the end of the filters. */
+.hr-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hr-who-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hr-when {
+  font-weight: 600;
+}
+
+.hr-when.info {
+  color: var(--info);
+}
+
+.hr-when.warn {
+  color: var(--warn);
+}
+
+.hr-jobpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.hr-count {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  .hr-count {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* HR design 4 (DL-360): the employee page's head. The initials, the names and state, the key
+   facts in one wrapping line, the two buttons, and the 6 tabs along the foot of the card. */
+.hr-av.big {
+  width: 72px;
+  height: 72px;
+  font-size: var(--fs-xl);
+}
+
+.hr-profile {
+  display: grid;
+  gap: 16px;
+}
+
+.hr-profile-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.hr-profile-top > .ui-pagehead {
+  flex: 1 1 auto;
+}
+
+.hr-profile .ui-hrow {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.hr-profile-other {
+  color: var(--text-2);
+  font-size: var(--fs-l);
+}
+
+.hr-profile .ui-pagehead-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
+.hr-profile .ui-pagehead-sub b {
+  font-weight: 700;
+}
+
+.hr-profile > .ui-subtabs {
+  margin: 0;
+}
+
+/* The tabs keep their row inside the card; on a phone it scrolls across. */
+@media (max-width: 639px) {
+  .hr-profile-top {
+    align-items: flex-start;
+  }
+
+  .hr-av.big {
+    width: 56px;
+    height: 56px;
+    font-size: var(--fs-l);
+  }
+
+  /* Six tabs do not fit a phone: the row slides sideways, like the shell's page tabs. */
+  .hr-profile > .ui-subtabs[role="tablist"] {
+    margin-right: -16px;
+    margin-left: -16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+
+.hr-att-month + .hr-att-month {
+  margin-top: 16px;
+}
+
+.hr-att-month h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-body);
+}
+
+.hr-slip-net {
+  margin-left: auto;
+  font-weight: 700;
 }

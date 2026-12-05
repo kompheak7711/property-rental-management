@@ -282,12 +282,22 @@ export function initialsOf(name: string): string {
   return (first + last).toUpperCase();
 }
 
-/** HR design (DL-355): the person's initials in a circle; the same person keeps one colour. */
-export function Initials({ person }: { person: Named }) {
+/** HR design (DL-355): the person's initials in a circle; the same person keeps one colour.
+ * `big` is the 72px circle at the top of an employee's page (DL-360). */
+export function Initials({
+  person,
+  big = false,
+}: {
+  person: Named;
+  big?: boolean;
+}) {
   let sum = 0;
   for (const letter of person.name_en) sum += letter.charCodeAt(0);
   return (
-    <span aria-hidden="true" className={`hr-av t${String(sum % 5)}`}>
+    <span
+      aria-hidden="true"
+      className={`hr-av t${String(sum % 5)}${big ? " big" : ""}`}
+    >
       {initialsOf(person.name_en)}
     </span>
   );
