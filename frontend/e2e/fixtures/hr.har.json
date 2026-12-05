@@ -668,6 +668,41 @@
         "time": 1,
         "request": {
           "method": "GET",
+          "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/hr/attendance/month?month=2026-11-01",
+          "httpVersion": "HTTP/1.1",
+          "headers": [],
+          "queryString": [],
+          "cookies": [],
+          "headersSize": -1,
+          "bodySize": 0
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [],
+          "cookies": [],
+          "content": {
+            "size": -1,
+            "mimeType": "application/json",
+            "text": "{\"data\":{\"month\":\"2026-11-01\",\"locked\":true,\"people\":[{\"employee_id\":\"00000000-0000-4000-8000-650000000001\",\"employee_code\":\"E-001\",\"name_en\":\"Chan Dara\",\"name_km\":\"ចាន់ ដារ៉ា\",\"days_worked\":24,\"times_late\":0,\"days_absent\":0,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000002\",\"employee_code\":\"E-002\",\"name_en\":\"Sok Vanna\",\"name_km\":\"សុខ វណ្ណា\",\"days_worked\":24,\"times_late\":2,\"days_absent\":0,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":1,\"overtime_hours\":6,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000003\",\"employee_code\":\"E-003\",\"name_en\":\"Keo Sophea\",\"name_km\":\"កែវ សុភា\",\"days_worked\":24,\"times_late\":0,\"days_absent\":0,\"leave_annual\":2,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000004\",\"employee_code\":\"E-004\",\"name_en\":\"Lim Sreypov\",\"name_km\":\"លឹម ស្រីពៅ\",\"days_worked\":24,\"times_late\":1,\"days_absent\":0,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000005\",\"employee_code\":\"E-005\",\"name_en\":\"Keo Rithy\",\"name_km\":\"កែវ រិទ្ធី\",\"days_worked\":24,\"times_late\":0,\"days_absent\":1,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000006\",\"employee_code\":\"E-006\",\"name_en\":\"Mao Sokha\",\"name_km\":\"ម៉ៅ សុខា\",\"days_worked\":22,\"times_late\":0,\"days_absent\":0,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0},{\"employee_id\":\"00000000-0000-4000-8000-650000000007\",\"employee_code\":\"E-007\",\"name_en\":\"Nget Sreyleak\",\"name_km\":\"ង៉ែត ស្រីលក្ខណ៍\",\"days_worked\":24,\"times_late\":0,\"days_absent\":0,\"leave_annual\":0,\"leave_sick\":0,\"leave_unpaid\":0,\"days_off\":4,\"no_entry\":0,\"no_check_out\":0,\"overtime_hours\":0,\"overtime_night_hours\":0}]},\"meta\":{\"request_id\":\"00000000-0000-4000-8000-720000000001\"}}"
+          },
+          "redirectURL": "",
+          "headersSize": -1,
+          "bodySize": -1
+        },
+        "cache": {},
+        "timings": {
+          "send": 0,
+          "wait": 1,
+          "receive": 0
+        }
+      },
+      {
+        "startedDateTime": "2026-12-04T02:10:00.000Z",
+        "time": 1,
+        "request": {
+          "method": "GET",
           "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/hr/overtime",
           "httpVersion": "HTTP/1.1",
           "headers": [],

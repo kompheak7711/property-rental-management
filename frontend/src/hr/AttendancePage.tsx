@@ -88,10 +88,16 @@ export function AttendancePage({
   const [view, setViewState] = useState<View>("day");
   // UI v81 round 11: Home's "Attendance" card opens "#/attendance?show=day", the daily sheet
   // (the card counts today's lines to check); a view chosen by hand is kept in the address too.
-  const keepShow = useShowFromAddress("attendance", (show) => {
-    const asked = VIEWS.find((which) => which === show);
-    if (asked !== undefined) setViewState(asked);
-  });
+  // HR design 5 (DL-361; browser test 25/11/2026, finding 8): the side menu's plain address
+  // always opens the daily sheet, not the view used last.
+  const keepShow = useShowFromAddress(
+    "attendance",
+    (show) => {
+      const asked = VIEWS.find((which) => which === show);
+      if (asked !== undefined) setViewState(asked);
+    },
+    "day",
+  );
   const setView = (next: View) => {
     setViewState(next);
     keepShow(next === "day" ? null : next);
@@ -203,6 +209,40 @@ function statusChip(language: Language, line: DayLine, sheet: AttendanceDay) {
   return <Chip tone="ok">{ht(language, "a_present")}</Chip>;
 }
 
+/** HR design 5 (DL-361): where a line of the day stands, for the today strip. The same words
+ * as the status chip and as Today on the HR overview (DL-355). */
+type DayState = "IN" | "LATE" | "NOT_IN" | "LATER" | "LEAVE" | "ABSENT" | "OFF";
+
+function dayState(line: DayLine, sheet: AttendanceDay, now: string): DayState {
+  if (line.status === "DAY_OFF" || (line.status === null && line.day_off))
+    return "OFF";
+  if (line.status?.startsWith("LEAVE") === true) return "LEAVE";
+  if (line.status === "ABSENT") return "ABSENT";
+  if (line.status === "WORKED")
+    return line.late_minutes !== null && line.late_minutes > 0 ? "LATE" : "IN";
+  const shift = sheet.shifts.find(
+    (one) => one.code === (line.planned_shift ?? ""),
+  );
+  return shift !== undefined && now < shift.starts_at ? "LATER" : "NOT_IN";
+}
+
+const STRIP: readonly {
+  key: "ov_t_planned" | "ov_t_in" | "ov_t_late" | "ov_t_not_in" | "ov_t_leave";
+  tone: "" | "ok" | "warn" | "err";
+  states: readonly DayState[];
+}[] = [
+  // Everyone expected at work today: not on leave and not on a day off.
+  {
+    key: "ov_t_planned",
+    tone: "",
+    states: ["IN", "LATE", "NOT_IN", "LATER", "ABSENT"],
+  },
+  { key: "ov_t_in", tone: "ok", states: ["IN", "LATE"] },
+  { key: "ov_t_late", tone: "warn", states: ["LATE"] },
+  { key: "ov_t_not_in", tone: "err", states: ["NOT_IN"] },
+  { key: "ov_t_leave", tone: "", states: ["LEAVE"] },
+];
+
 function DaySheet({ language, propertyId, api, active }: PartProps) {
   const [day, setDay] = useState<string | null>(null);
   const [shift, setShift] = useState<ShiftCode | "ALL">("ALL");
@@ -232,6 +272,7 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
       shift === "ALL" || (line.shift_code ?? line.planned_shift) === shift,
   );
   const canFix = sheet.can_manage && !sheet.locked;
+  const now = clockText(new Date().toISOString());
   const move = (days: number) => {
     setDone(null);
     setDay(addDays(sheet.day, days));
@@ -272,7 +313,7 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
           </span>
           <div
             aria-label={ht(language, "a_shift")}
-            className="ui-seg"
+            className="ui-seg hr-shift-seg"
             role="group"
           >
             {(["ALL", ...SHIFTS] as const).map((code) => (
@@ -290,6 +331,29 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
               </button>
             ))}
           </div>
+          {/* HR design 5 (DL-361): on a phone the five shift buttons are one drop-down list,
+              so the names show sooner. */}
+          <label className="hr-shift-pick">
+            <span>{ht(language, "a_shift")}</span>
+            <select
+              className="ui-sel"
+              onChange={(event) => {
+                const picked = (["ALL", ...SHIFTS] as const).find(
+                  (code) => code === event.target.value,
+                );
+                if (picked !== undefined) setShift(picked);
+              }}
+              value={shift}
+            >
+              {(["ALL", ...SHIFTS] as const).map((code) => (
+                <option key={code} value={code}>
+                  {code === "ALL"
+                    ? ht(language, "a_all_shifts")
+                    : shiftText(language, code)}
+                </option>
+              ))}
+            </select>
+          </label>
           {sheet.locked && (
             <Chip icon="lock" tone="neutral">
               {ht(language, "a_locked")}
@@ -300,6 +364,26 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
           <p className="ui-notice warn">
             {ht(language, "p_locked_month", monthLabel(language, sheet.day))}
           </p>
+        )}
+        {/* HR design 5 (DL-361): today's count on top of the sheet, for the shift shown. */}
+        {sheet.day === sheet.today && people.length > 0 && (
+          <dl
+            aria-label={ht(language, "a_today_strip")}
+            className="hr-ov-tiles hr-strip"
+          >
+            {STRIP.map((tile) => (
+              <div className={`hr-ov-tile ${tile.tone}`} key={tile.key}>
+                <dt>{ht(language, tile.key)}</dt>
+                <dd className="ui-num">
+                  {
+                    people.filter((line) =>
+                      tile.states.includes(dayState(line, sheet, now)),
+                    ).length
+                  }
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
         {people.length === 0 ? (
           <p className="ui-empty">{ht(language, "a_nobody")}</p>
@@ -337,7 +421,7 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
                     </td>
                     <td className="ui-num">{clockText(line.check_in_at)}</td>
                     <td className="ui-num">{clockText(line.check_out_at)}</td>
-                    <td>
+                    <td className="hr-status">
                       {statusChip(language, line, sheet)}
                       {line.source !== null && (
                         <span className="ui-sub2">

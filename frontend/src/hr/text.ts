@@ -1597,6 +1597,147 @@ const TEXT = {
   ov_today_word: ["today", "ថ្ងៃនេះ"],
   // new
   ov_in_days: ["in {0} days", "ក្នុង {0} ថ្ងៃទៀត"],
+  // HR design 4 (DL-360, picture approved 04/12/2026): the Employees list and the employee
+  // page with 6 tabs. All Khmer here is new and needs the native check.
+  // new
+  e_person: ["Employee", "បុគ្គលិក"],
+  // new
+  e_search: ["Search employees", "ស្វែងរកបុគ្គលិក"],
+  // new
+  e_search_hint: ["Name, phone or Employee ID", "ឈ្មោះ ទូរស័ព្ទ ឬលេខបុគ្គលិក"],
+  // new
+  e_job_filter: ["Job", "ការងារ"],
+  // new
+  e_all_jobs: ["All jobs", "ការងារទាំងអស់"],
+  // new
+  e_count_active: ["{0} active staff", "បុគ្គលិកសកម្ម {0} នាក់"],
+  // new
+  e_count_left: ["{0} past employees", "អតីតបុគ្គលិក {0} នាក់"],
+  // new
+  e_count_left_1: ["1 past employee", "អតីតបុគ្គលិក 1 នាក់"],
+  // new
+  e_no_match: [
+    "No employee matches. Try other words or All jobs.",
+    "គ្មានបុគ្គលិកត្រូវនឹងការស្វែងរកទេ។ សាកពាក្យផ្សេង ឬការងារទាំងអស់។",
+  ],
+  // new
+  e_last_day: ["Last day {0}", "ថ្ងៃចុងក្រោយ {0}"],
+  // new
+  e_left_on: ["Left {0}", "បានចាកចេញ {0}"],
+  // new
+  e_started: ["Started {0}", "ចាប់ផ្ដើម {0}"],
+  // new
+  e_tabs: ["Employee sections", "ផ្នែកបុគ្គលិក"],
+  // new
+  e_tab_overview: ["Overview", "ទិដ្ឋភាពទូទៅ"],
+  // new
+  e_tab_job: ["Job and pay", "ការងារ និងប្រាក់ខែ"],
+  // new
+  e_tab_att: ["Attendance", "វត្តមាន"],
+  // new
+  e_tab_loans: ["Loans and payslips", "ប្រាក់កម្ចី និងប័ណ្ណប្រាក់ខែ"],
+  // new
+  e_tab_docs: ["Documents", "ឯកសារ"],
+  // new
+  e_tab_hist: ["History", "ប្រវត្តិ"],
+  // new
+  e_expiring: ["{0} expire soon", "{0} ជិតផុតកំណត់"],
+  // new
+  e_expiring_1: ["1 expires soon", "1 ជិតផុតកំណត់"],
+  // new
+  e_expired: ["{0} expired", "{0} ផុតកំណត់ហើយ"],
+  // new
+  e_month_t: ["This month", "ខែនេះ"],
+  // new
+  e_att_link: ["Attendance tab", "ផ្ទាំងវត្តមាន"],
+  // new
+  e_worked: ["Days worked", "ថ្ងៃធ្វើការ"],
+  // new
+  e_times_late: ["Times late", "ចំនួនដងយឺត"],
+  // new
+  e_absent: ["Absent", "អវត្តមាន"],
+  // new
+  e_on_leave: ["Days on leave", "ថ្ងៃច្បាប់"],
+  // new
+  e_no_out: ["No check-out", "គ្មានការចុះចេញ"],
+  // new
+  e_ot: ["Overtime hours", "ម៉ោងបន្ថែម"],
+  // new
+  e_att_none: ["No attendance in {0}.", "គ្មានវត្តមានក្នុង {0}។"],
+  // new
+  e_att_open: ["Open Attendance", "បើកវត្តមាន"],
+  // new
+  e_contracts: ["Contracts", "កិច្ចសន្យា"],
+  // new
+  e_contract_from: ["From {0}", "ចាប់ពី {0}"],
+  // new
+  e_contracts_none: ["No contract yet.", "មិនទាន់មានកិច្ចសន្យា។"],
+  // new
+  e_loans_none: ["No salary loans.", "គ្មានប្រាក់កម្ចីប្រាក់ខែ។"],
+  // new
+  e_loan_owed: ["{0} still owed", "នៅជំពាក់ {0}"],
+  // new
+  e_payslips: ["Payslips", "ប័ណ្ណប្រាក់ខែ"],
+  // new
+  e_payslips_note: ["The last 3 payrolls.", "បញ្ជីប្រាក់ខែ 3 ចុងក្រោយ។"],
+  // new
+  e_payslips_none: ["No payslips yet.", "មិនទាន់មានប័ណ្ណប្រាក់ខែ។"],
+  // new
+  e_paid_on: ["Paid {0}", "បានបើក {0}"],
+  // new
+  e_not_paid: ["Not paid yet", "មិនទាន់បើក"],
+  // new
+  e_open_loans: ["Open Salary loans", "បើកប្រាក់កម្ចីប្រាក់ខែ"],
+  // new
+  e_open_payroll: ["Open payroll", "បើកបញ្ជីប្រាក់ខែ"],
+  // HR design 5 (DL-361, picture approved 04/12/2026): the short rule lines, the Payroll page's
+  // top card and the Attendance today strip. All Khmer here is new and needs the native check.
+  // new
+  rule_more: ["More", "មើលបន្ថែម"],
+  // new
+  rule_less: ["Less", "បង្ហាញតិចវិញ"],
+  // new
+  p_rule_short: [
+    "Rule: salaries are paid on day {0} of the next month. Salary tax and NSSF are off for now.",
+    "ច្បាប់៖ ប្រាក់ខែបើកនៅថ្ងៃទី {0} នៃខែបន្ទាប់។ ពន្ធលើប្រាក់បៀវត្ស និង ប.ស.ស បិទសិន។",
+  ],
+  // new
+  l_rule_short: [
+    "Rule: a loan is up to {0} of one month's salary, at most {1} open per person. The Owner approves.",
+    "ច្បាប់៖ ប្រាក់កម្ចីយ៉ាងច្រើន {0} នៃប្រាក់ខែមួយខែ មិនទាន់សងយ៉ាងច្រើន {1} ក្នុងមួយនាក់។ ម្ចាស់អនុម័ត។",
+  ],
+  // new
+  p_not_made: [
+    "Payroll for {0} is not made yet.",
+    "បញ្ជីប្រាក់ខែ {0} មិនទាន់បានធ្វើទេ។",
+  ],
+  // new
+  p_not_made_who: [
+    "Someone who prepares payroll makes it.",
+    "អ្នករៀបចំបញ្ជីប្រាក់ខែជាអ្នកធ្វើវា។",
+  ],
+  // new
+  p_earlier: ["Earlier months", "ខែមុនៗ"],
+  // new
+  p_month: ["Month", "ខែ"],
+  // new
+  p_number: ["Payroll no.", "លេខបញ្ជី"],
+  // new
+  p_people_t: ["People", "ចំនួនមនុស្ស"],
+  // new
+  p_see_lines: [
+    "See the {0} people and their lines",
+    "មើលមនុស្ស {0} នាក់ និងបន្ទាត់របស់ពួកគេ",
+  ],
+  // new
+  p_see_lines_1: [
+    "See the 1 person and their lines",
+    "មើលមនុស្ស 1 នាក់ និងបន្ទាត់របស់គាត់",
+  ],
+  // new
+  p_steps: ["Payroll steps, {0}", "ជំហានបញ្ជីប្រាក់ខែ {0}"],
+  // new
+  a_today_strip: ["Today's count", "ចំនួនថ្ងៃនេះ"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type HrTextKey = keyof typeof TEXT;

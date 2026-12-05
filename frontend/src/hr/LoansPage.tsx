@@ -17,10 +17,12 @@ import {
   Done,
   Failure,
   Field,
+  Initials,
   money,
   nameOf,
   NoProperty,
   ReasonField,
+  RuleLine,
   useCardLabels,
   useHrBusy,
   Waiting,
@@ -120,12 +122,18 @@ export function LoansPage({
         }
         sub={<p>{ht(language, "l_sub")}</p>}
       />
+      {/* HR design 5 (DL-361): the rule is one short line; More shows the full words. */}
       {data !== null && (
-        <div className="ui-card hr-rules">
-          <p className="ui-muted ui-small">
-            {ht(language, "l_rule", percent(data.loan_pct), data.open_max)}
-          </p>
-        </div>
+        <RuleLine
+          full={[ht(language, "l_rule", percent(data.loan_pct), data.open_max)]}
+          language={language}
+          short={ht(
+            language,
+            "l_rule_short",
+            percent(data.loan_pct),
+            data.open_max,
+          )}
+        />
       )}
       <section aria-labelledby="hr-l-list" className="ui-card pad0">
         <h2 className="ui-sr" id="hr-l-list">
@@ -171,20 +179,29 @@ export function LoansPage({
                     {/* HR design (DL-359): the long words wrap, so Approve, Refuse and
                         Pay out stay in view on a laptop. */}
                     <td className="wrap">
-                      {nameOf(language, loan)}
-                      <span className="ui-sub2">{loan.reason}</span>
-                      {loan.request_channel === "TELEGRAM" && (
-                        <span className="ui-sub2">
-                          {ht(language, "l_telegram")}
+                      {/* HR design 5 (DL-361): the initials beside the name. */}
+                      <span className="hr-who">
+                        <Initials person={loan} />
+                        <span className="hr-who-text">
+                          {nameOf(language, loan)}
+                          <span className="ui-sub2">{loan.reason}</span>
+                          {loan.request_channel === "TELEGRAM" && (
+                            <span className="ui-sub2">
+                              {ht(language, "l_telegram")}
+                            </span>
+                          )}
                         </span>
-                      )}
+                      </span>
                     </td>
                     <td className="r ui-num">{money(loan.amount_usd_cents)}</td>
                     <td className="wrap">{repaymentText(language, loan)}</td>
                     <td className="r ui-num">
-                      {loan.state === "PAID_OUT"
-                        ? money(loan.owed_usd_cents)
-                        : "—"}
+                      {loan.state === "PAID_OUT" ? (
+                        // HR design 5 (DL-361): what is still owed stands out.
+                        <b className="hr-owed">{money(loan.owed_usd_cents)}</b>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="wrap">
                       <Chip tone={TONE[loan.state]}>

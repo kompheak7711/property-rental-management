@@ -134,7 +134,7 @@ input[type="file"].hr-file::file-selector-button:hover {
 }
 
 /* V1.3 bug fix (owner 21/11/2026): the Employee ID is its own narrow column on Staff lists. */
-table.ui-table td.hr-code {
+table.ui-table :is(td, th).hr-code {
   white-space: nowrap;
   width: 1%;
 }
@@ -628,4 +628,299 @@ table.ui-table td.hr-code {
   .hr-ov-coming-list .ui-chip {
     margin-left: 86px;
   }
+}
+
+/* HR design 4 (DL-360): an employee row starts with the initials, the name, and a small line
+   with the phone and the start or last day. The count sits at the end of the filters. */
+.hr-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hr-who-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hr-when {
+  font-weight: 600;
+}
+
+.hr-when.info {
+  color: var(--info);
+}
+
+.hr-when.warn {
+  color: var(--warn);
+}
+
+.hr-jobpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+.hr-count {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  .hr-count {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* HR design 4 (DL-360): the employee page's head. The initials, the names and state, the key
+   facts in one wrapping line, the two buttons, and the 6 tabs along the foot of the card. */
+.hr-av.big {
+  width: 72px;
+  height: 72px;
+  font-size: var(--fs-xl);
+}
+
+.hr-profile {
+  display: grid;
+  gap: 16px;
+}
+
+.hr-profile-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.hr-profile-top > .ui-pagehead {
+  flex: 1 1 auto;
+}
+
+.hr-profile .ui-hrow {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.hr-profile-other {
+  color: var(--text-2);
+  font-size: var(--fs-l);
+}
+
+.hr-profile .ui-pagehead-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+}
+
+.hr-profile .ui-pagehead-sub b {
+  font-weight: 700;
+}
+
+.hr-profile > .ui-subtabs {
+  margin: 0;
+}
+
+/* The tabs keep their row inside the card; on a phone it scrolls across. */
+@media (max-width: 639px) {
+  .hr-profile-top {
+    align-items: flex-start;
+  }
+
+  .hr-av.big {
+    width: 56px;
+    height: 56px;
+    font-size: var(--fs-l);
+  }
+
+  /* Six tabs do not fit a phone: the row slides sideways, like the shell's page tabs. */
+  .hr-profile > .ui-subtabs[role="tablist"] {
+    margin-right: -16px;
+    margin-left: -16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+
+.hr-att-month + .hr-att-month {
+  margin-top: 16px;
+}
+
+.hr-att-month h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-body);
+}
+
+.hr-slip-net {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+/* HR design 5 (DL-361): the short rule line; More is a link-like button with room to press. */
+.ui-card.hr-rules .ui-btn.link.hr-more {
+  min-height: 44px;
+  vertical-align: middle;
+}
+
+/* The payroll that pays next: its name, state and buttons, the four steps, then the totals and
+   the way to its people. */
+.hr-p-now {
+  display: grid;
+  gap: 16px;
+}
+
+.hr-p-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.hr-p-head h2 {
+  margin: 0;
+}
+
+.hr-p-head p {
+  margin: 4px 0 0;
+}
+
+.hr-p-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.hr-p-totals > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--bg);
+}
+
+.hr-p-totals dt {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.hr-p-totals dd {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 700;
+}
+
+.hr-p-totals > .net {
+  background: var(--ok-bg);
+}
+
+.hr-p-totals > .net dd {
+  color: var(--ok);
+}
+
+.hr-ov-line.hr-p-see {
+  justify-content: space-between;
+  border-top: 1px solid var(--sunken);
+  color: var(--link);
+  font-weight: 600;
+}
+
+.hr-ov-line.hr-p-see:hover {
+  text-decoration: underline;
+}
+
+.hr-p-next {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.hr-p-next p {
+  margin: 0;
+}
+
+.ui-card.pad0 > h2.hr-p-earlier {
+  margin: 0;
+  padding: 16px 16px 4px;
+}
+
+@media (max-width: 639px) {
+  .hr-p-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* Salary loans: what is still owed stands out. */
+.hr-owed {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+/* Attendance: today's count on top of the daily sheet. */
+.ui-card.pad0 > .hr-strip {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0 16px 12px;
+}
+
+/* The shift choice: five buttons on a wider screen, one drop-down list on a phone. */
+.hr-shift-pick {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .ui-card.pad0 > .hr-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ui-seg.hr-shift-seg {
+    display: none;
+  }
+
+  /* A grid with a shrinking second column, so a long shift name never makes the row wider
+     than the phone. */
+  .hr-shift-pick {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    font-size: var(--fs-s);
+    font-weight: 600;
+  }
+
+  .shell-view .hr-shift-pick select.ui-sel {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* The status cell: the state, how the time was taken and each scan with its Accept link keep
+   clear space between them. */
+td.hr-status > * + * {
+  margin-top: 6px;
+}
+
+td.hr-status li + li {
+  margin-top: 6px;
+}
+
+td.hr-status li .ui-chip {
+  margin-left: 4px;
+}
+
+td.hr-status li .ui-btn.link {
+  margin-left: 8px;
 }

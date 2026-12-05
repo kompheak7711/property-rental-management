@@ -516,7 +516,9 @@ export function AiOfficePage({
             list shows under this row. */}
         <nav aria-labelledby="ait-all" className="ui-card ait-all">
           <h2 id="ait-all">
-            {aot(language, isToday ? "aw_title" : "aw_title_day")}
+            {isToday
+              ? aot(language, "aw_title")
+              : aot(language, "aw_title_day", dayText(data.day))}
           </h2>
           <div aria-label={aot(language, "ao_lists")} role="group">
             {lists.map(([id, key, count]) => (
