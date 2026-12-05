@@ -4700,6 +4700,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - New code: `aioffice/AiTeam.tsx` (Needs you, Your AI team, Today) and `aioffice/officeParts.tsx` (the parts the page and its lists share). TEST-FE-2511 now expects only the cards the reader may open and the card's big number.
   - Tests: TEST-FE-2678 (Needs you: order, today only), TEST-FE-2679 (at most 5, why lines, See all, no card alone in a row), TEST-FE-2680 (the same saves, only for a reader who may), TEST-FE-2681 (Your AI team and its cost), TEST-FE-2682 (Today, newest first, at most 10 lines), TEST-FE-2683 (All work today, New task, the menu name).
   - Khmer: the headings come from the mock-up; the other new lines are new. All need the native check.
+  - **Fix, 5 Dec 2026 (owner, Khmer check: "why 2 FAQ, 2 suggestion... why duplicate?").** A Suggestion or FAQ card in Needs you said its kind twice: in the top line ("AI Manager · FAQ · 10:30") and in a tag. The tag is gone on those two cards; tags stay only where they add something (No answer yet, Late, To fix, Not finished). TEST-FE-2679 checks it.
 - **Decision date:** 2026-12-04.
 
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check

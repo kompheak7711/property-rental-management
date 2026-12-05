@@ -304,8 +304,6 @@ const TEXT = {
   nd_k_task_ai: ["Task from an AI suggestion", "ការងារពីការណែនាំរបស់ AI"],
   nd_k_task: ["Task", "ការងារ"],
   nd_c_no_answer: ["No answer yet", "មិនទាន់មានចម្លើយ"],
-  nd_c_suggestion: ["Suggestion", "ការណែនាំ"],
-  nd_c_faq: ["FAQ", "FAQ"],
   nd_c_fix: ["To fix", "ត្រូវកែ"],
   nd_c_failed: ["Not finished", "មិនបានបញ្ចប់"],
   nd_ho_title: ["{0} is waiting for an answer", "{0} កំពុងរង់ចាំចម្លើយ"],

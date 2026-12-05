@@ -185,7 +185,8 @@ export function NeedCard({
         aot(language, "nd_k_suggestion"),
         whenOn(day, item.made_on, item.time),
       );
-      chip = { tone: "info", key: "nd_c_suggestion" };
+      // The top line already says "suggestion": no tag repeats it (owner, 5 Dec 2026).
+      chip = null;
       title = language === "km" ? item.text_km : item.text_en;
       const who = name(language, item.employee, item.employee_km);
       body =
@@ -266,7 +267,8 @@ export function NeedCard({
         aot(language, "nd_k_faq"),
         item.time,
       );
-      chip = { tone: "info", key: "nd_c_faq" };
+      // The top line already says "FAQ": no tag repeats it (owner, 5 Dec 2026).
+      chip = null;
       title = aot(language, "nd_fq_title");
       body = (
         <>

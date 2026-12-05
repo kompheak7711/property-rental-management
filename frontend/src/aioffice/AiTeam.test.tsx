@@ -330,6 +330,16 @@ describe("AI team page", () => {
       name: "Sok Dara · Unit U208 is waiting for an answer",
     });
     expect(within(chat).getByText("No answer yet")).toBeTruthy();
+    // A suggestion or FAQ card names its kind once, in its top line: no tag repeats it.
+    for (const kind of ["suggestion", "faq"]) {
+      const card = needs
+        .getAllByRole("article")
+        .find((article) => article.dataset.need === kind);
+      expect(card?.querySelector(".ait-need-top")?.textContent).toMatch(
+        kind === "faq" ? /· FAQ ·/ : /· suggestion ·/,
+      );
+      expect(card?.querySelector(".ui-chip")).toBeNull();
+    }
     expect(chat.querySelector(".ait-why")?.textContent).toBe(
       "Why: Passed to Sophea at 14:21.",
     );

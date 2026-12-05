@@ -81630,7 +81630,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
       "status": "implemented",
-      "notes": "Needs you shows at most 5 cards with a why line, then See all; no card is alone in a row on a desktop."
+      "notes": "Needs you shows at most 5 cards with a why line, then See all; no card is alone in a row on a desktop. A suggestion or FAQ card names its kind once, in its top line, with no tag repeating it (owner, 5 Dec 2026)."
     },
     {
       "test_id": "TEST-FE-2680",
