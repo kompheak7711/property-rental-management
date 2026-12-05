@@ -81957,6 +81957,56 @@
       "test_path": "backend/tests/test_ledger_money_api.py",
       "status": "implemented",
       "notes": "Deciding a waiting expense needs expenses.approve_over_limit and a waiting cash count ledger.close; ledger.read lists both."
+    },
+    {
+      "test_id": "TEST-FE-2693",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Above the Expense limit the Accountant's expense says it waits and is sent to the Owner; up to the limit it saves."
+    },
+    {
+      "test_id": "TEST-FE-2694",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner's own expense above the limit needs a note and posts at once with it."
+    },
+    {
+      "test_id": "TEST-FE-2695",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Expenses list shows waiting and refused big expenses with who and why, no Decide for the Accountant, and the Owner's note on a posted expense."
+    },
+    {
+      "test_id": "TEST-FE-2696",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner refuses a waiting expense only with a reason and approves it to post with its entry number."
+    },
+    {
+      "test_id": "TEST-FE-2697",
+      "upstream_ids": [
+        "DL-373"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Manager's asset purchase above the Expense limit is sent to the Owner and is not in the register yet."
     }
   ]
 }
