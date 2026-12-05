@@ -2458,6 +2458,79 @@ describe("HR design PR 3: the HR overview (DL-355, DL-358, owner 04/12/2026)", (
     }
     expect(pageAllowed("hroverview", new Set(["ledger.read"]))).toBe(false);
   });
+
+  it("TEST-FE-2749 Needs you asks to make the payroll of the month that ended, and a pay day that has passed says late (DL-362)", async () => {
+    // The owner's test on pay day: November has no payroll yet, October's waits to be sent.
+    const payDay = (today: string): HrOverview => ({
+      ...OVERVIEW,
+      today,
+      needs: [
+        {
+          kind: "PAYROLL_MAKE",
+          count: 1,
+          salary_month: "2026-11-01",
+          pay_date: "2026-12-05",
+        },
+        {
+          kind: "PAYROLL",
+          count: 1,
+          step: "SEND",
+          state: "LIST_MADE",
+          run_id: "run-10",
+          run_number: "PAY260001",
+          salary_month: "2026-10-01",
+          run_kind: "REGULAR",
+          pay_date: "2026-11-05",
+          last_by: "CHETANA Owner",
+          last_at: "2026-11-16T10:00:00+07:00",
+          people: 0,
+          paid: 0,
+        },
+      ],
+    });
+    renderOverview(
+      fakeApi({ overview: vi.fn(() => Promise.resolve(payDay("2026-12-06"))) }),
+    );
+    let needs = await screen.findByRole("region", { name: /Needs you/ });
+    const rows = within(needs).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual([
+      "Make the payroll for November 2026",
+      "Payroll for October 2026 is ready to send for approval",
+    ]);
+    expect(
+      within(needs).getByText("Not made yet · pay day was 05/12 · late"),
+    ).toBeVisible();
+    expect(
+      within(needs).getByText(
+        "List made by CHETANA Owner on 16/11 · pay day was 05/11 · late",
+      ),
+    ).toBeVisible();
+    expect(
+      within(needs)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["#/payroll", "#/payroll/run-10"]);
+
+    cleanup();
+    renderOverview(
+      fakeApi({ overview: vi.fn(() => Promise.resolve(payDay("2026-12-05"))) }),
+    );
+    needs = await screen.findByRole("region", { name: /Needs you/ });
+    expect(
+      within(needs).getByText("Not made yet · pay day is today"),
+    ).toBeVisible();
+
+    cleanup();
+    renderOverview(
+      fakeApi({ overview: vi.fn(() => Promise.resolve(payDay("2026-12-05"))) }),
+      "km",
+    );
+    needs = await screen.findByRole("region", { name: /ត្រូវការអ្នក/ });
+    const [make] = within(needs).getAllByRole("listitem");
+    expect(make?.querySelector("b")?.textContent).toMatch(
+      /^ធ្វើបញ្ជីប្រាក់ខែ /,
+    );
+  });
 });
 
 describe("HR design PR 4: the Employees list and the employee page (DL-360, owner 04/12/2026)", () => {

@@ -81410,7 +81410,8 @@
     {
       "test_id": "test_needs_you_goes_to_whoever_takes_the_next_step",
       "upstream_ids": [
-        "DL-355"
+        "DL-355",
+        "DL-362"
       ],
       "test_level": "DB",
       "test_path": "backend/tests/test_hr_overview_migration.py",
@@ -81596,6 +81597,36 @@
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
       "notes": "The Payroll card, the short rule line and today's count read in Khmer too."
+    },
+    {
+      "test_id": "test_the_make_payroll_fix_follows_498_and_is_forward_only",
+      "upstream_ids": [
+        "DL-362"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "The HR overview make-payroll fix follows migration 498 and cannot be undone."
+    },
+    {
+      "test_id": "test_needs_you_asks_to_make_the_payroll_of_the_month_that_ended",
+      "upstream_ids": [
+        "DL-362"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Whoever makes payrolls is asked to make the month that ended, with its pay day; the Manager is not."
+    },
+    {
+      "test_id": "TEST-FE-2749",
+      "upstream_ids": [
+        "DL-362"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Needs you asks to make the payroll of the month that ended, and a pay day that has passed says late."
     },
     {
       "test_id": "TEST-FE-2621",

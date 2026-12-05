@@ -110,11 +110,18 @@ def years_before(day: date, years: int) -> date:
 
 def test_the_migration_follows_496_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271011_498"]  # assets (DL-375, DL-376) follow
+    assert scripts.get_heads() == ["20271012_494"]  # the HR overview fix (DL-362) follows 498
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271011_496"
     with pytest.raises(RuntimeError, match="forward-only"):
         migration.module.downgrade()
+
+
+def test_the_make_payroll_fix_follows_498_and_is_forward_only() -> None:
+    fix = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("20271012_494")
+    assert fix is not None and fix.down_revision == "20271011_498"
+    with pytest.raises(RuntimeError, match="forward-only"):
+        fix.module.downgrade()
 
 
 def test_each_person_gets_only_the_cards_of_their_rights(
@@ -341,6 +348,30 @@ def test_today_shows_who_is_at_work_and_the_open_check_outs(hr_database: HrDatab
     assert line[0]["first"]["name_en"] == "Today In"
 
 
+def test_needs_you_asks_to_make_the_payroll_of_the_month_that_ended(
+    hr_database: HrDatabase,
+) -> None:
+    """DL-362 (owner test 05/12/2026): from the first day of the next month, whoever makes
+    payrolls is asked to make the month that just ended, with its pay day, until it is made."""
+    db = hr_database
+    # Started 60 days ago, so this person worked in the month that just ended.
+    add_employee(db, name_en="Sample Payroll", name_km="គំរូ ប្រាក់ខែ")
+    first_day = db.today.replace(day=1)
+    month = (first_day - timedelta(days=1)).replace(day=1)
+    pay_date = first_day - timedelta(days=1) + timedelta(days=5)  # the PAY_DAY rule, day 5
+    for actor in (db.owner, db.accountant):
+        assert needs(overview(db, actor), "PAYROLL_MAKE") == [
+            {
+                "kind": "PAYROLL_MAKE",
+                "count": 1,
+                "salary_month": str(month),
+                "pay_date": str(pay_date),
+            }
+        ]
+    # The Manager does not make payrolls.
+    assert needs(overview(db, db.manager), "PAYROLL_MAKE") == []
+
+
 def test_needs_you_goes_to_whoever_takes_the_next_step(hr_database: HrDatabase) -> None:
     db = hr_database
     # New staff from Telegram: Owner and Manager.
@@ -414,6 +445,8 @@ def test_needs_you_goes_to_whoever_takes_the_next_step(hr_database: HrDatabase) 
     # A payroll moves from the Accountant (send) to the Owner (approve).
     month = (db.today.replace(day=1) - timedelta(days=1)).replace(day=1)
     payroll = do(db, MAKE, db.property_id, month, db.accountant)
+    # DL-362: once it is made, nobody is asked to make it.
+    assert needs(overview(db, db.accountant), "PAYROLL_MAKE") == []
     sent = needs(overview(db, db.accountant), "PAYROLL")
     assert [(item["run_id"], item["step"]) for item in sent] == [(str(payroll), "SEND")]
     assert needs(overview(db, db.manager), "PAYROLL") == []

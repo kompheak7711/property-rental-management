@@ -1490,6 +1490,12 @@ const TEXT = {
   ov_pay_by: ["{0} by {1} on {2}", "{0} ដោយ {1} ថ្ងៃ {2}"],
   // new
   ov_pay_day_is: ["pay day is {0}", "ថ្ងៃបើកប្រាក់ខែ {0}"],
+  // new (DL-362): a pay day that has passed.
+  ov_pay_day_late: ["pay day was {0} · late", "ថ្ងៃបើកប្រាក់ខែ {0} · ហួសកំណត់"],
+  // new (DL-362)
+  ov_pay_make: ["Make the payroll for {0}", "ធ្វើបញ្ជីប្រាក់ខែ {0}"],
+  // new (DL-362)
+  ov_pay_not_made: ["Not made yet", "មិនទាន់បានធ្វើ"],
   // new
   ov_paid_of: ["{0} of {1} paid", "បានបើក {0} ក្នុងចំណោម {1}"],
   // new
