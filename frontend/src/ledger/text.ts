@@ -485,6 +485,27 @@ const TEXT = {
   ov_td_bills: ["Supplier bills overdue", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ហួសកំណត់"],
   ov_td_due: ["{0} · {1} · due {2}", "{0} · {1} · ដល់ថ្ងៃ {2}"],
   ov_td_new_sup: ["New suppliers this month", "អ្នកផ្គត់ផ្គង់ថ្មីខែនេះ"],
+  ov_td_exp_wait: [
+    "Big expenses waiting for the Owner",
+    "ការចំណាយធំៗរង់ចាំម្ចាស់",
+  ],
+  ov_td_exp_wait_d: [
+    "Above the Expense limit. Nothing is in the books until the Owner approves. Total: {0}",
+    "លើសកម្រិតចំណាយ។ មិនទាន់កត់ក្នុងសៀវភៅរហូតដល់ម្ចាស់អនុម័ត។ សរុប៖ {0}",
+  ],
+  ov_td_drafts: ["Money drafts to confirm", "សេចក្ដីព្រាងប្រាក់ត្រូវបញ្ជាក់"],
+  ov_td_drafts_d: [
+    "Someone other than the person who prepared each one confirms or refuses it.",
+    "អ្នកផ្សេងក្រៅពីអ្នករៀបចំ ជាអ្នកបញ្ជាក់ ឬបដិសេធ។",
+  ],
+  ov_td_counts: [
+    "Cash counts waiting for the Owner",
+    "ការរាប់សាច់ប្រាក់រង់ចាំម្ចាស់",
+  ],
+  ov_td_counts_d: [
+    "The difference is above the cash count limit. Total difference: {0}",
+    "ភាពខុសគ្នាលើសកម្រិតរាប់សាច់ប្រាក់។ ភាពខុសគ្នាសរុប៖ {0}",
+  ],
   ov_td_new_sup_d: [
     "Check each one is a real supplier. Spent with them this month: {0}",
     "ពិនិត្យថាម្នាក់ៗជាអ្នកផ្គត់ផ្គង់ពិតប្រាកដ។ បានចំណាយជាមួយពួកគេខែនេះ៖ {0}",
@@ -1350,6 +1371,70 @@ const TEXT = {
   fa_none: ["No fixed assets yet.", "មិនទាន់មានទ្រព្យសកម្មរយៈពេលវែងទេ។"],
   // new
   fa_land: ["Not depreciated", "មិនរំលោះ"],
+  // Fix 6 (DL-375, DL-376): old assets in the opening balances; sold or thrown away.
+  fa_opening: ["From the opening balances", "ពីសមតុល្យដើម"],
+  fd_btn: ["Sold or thrown away", "លក់ ឬបោះចោល"],
+  fd_t: ["Sold or thrown away: {0}", "លក់ ឬបោះចោល៖ {0}"],
+  fd_day: ["Date", "កាលបរិច្ឆេទ"],
+  fd_money: [
+    "Money received ($0 if thrown away)",
+    "ប្រាក់ទទួលបាន ($0 បើបោះចោល)",
+  ],
+  fd_into: ["Money went to", "ប្រាក់ចូលទៅ"],
+  fd_sum: [
+    "Value left now {0} · received {1}.",
+    "តម្លៃនៅសល់ឥឡូវ {0} · ទទួលបាន {1}។",
+  ],
+  fd_gain: [
+    "About {0} gain to 4120 Gain or loss on assets sold.",
+    "ចំណេញប្រហែល {0} ទៅ 4120 ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម។",
+  ],
+  fd_loss: [
+    "About {0} loss to 4120 Gain or loss on assets sold.",
+    "ខាតប្រហែល {0} ទៅ 4120 ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម។",
+  ],
+  fd_stop: [
+    "Depreciation stops at the end of {0}. A month not posted yet is added first.",
+    "រំលោះឈប់នៅចុងខែ {0}។ ខែដែលមិនទាន់កត់ត្រា នឹងបន្ថែមមុន។",
+  ],
+  fd_sold_b: ["Confirm: sold", "បញ្ជាក់៖ បានលក់"],
+  fd_thrown_b: ["Confirm: thrown away", "បញ្ជាក់៖ បានបោះចោល"],
+  fd_sold: ["Sold on {0} for {1}", "លក់នៅ {0} តម្លៃ {1}"],
+  fd_thrown: ["Thrown away on {0}", "បោះចោលនៅ {0}"],
+  fd_saved: ["{0} is out of the books.", "{0} បានចេញពីសៀវភៅ។"],
+  fd_e_day: [
+    "Type a date between the day bought and today.",
+    "វាយកាលបរិច្ឆេទចន្លោះថ្ងៃទិញ និងថ្ងៃនេះ។",
+  ],
+  fd_e_money: ["Type the money received, or 0.", "វាយប្រាក់ទទួលបាន ឬ 0។"],
+  fd_e_into: ["Choose where the money went.", "ជ្រើសកន្លែងប្រាក់ចូល។"],
+  fd_e_why: ["Write why.", "សូមសរសេរហេតុផល។"],
+  oa_t: ["Things you owned before the start", "ទ្រព្យដែលមានមុនពេលចាប់ផ្ដើម"],
+  oa_s: [
+    "Land, buildings and equipment bought before {0}. Each item goes into Fixed assets and makes the lines of 1500 to 1590, so do not type those accounts.",
+    "ដី អគារ និងឧបករណ៍ដែលទិញមុន {0}។ ទ្រព្យនីមួយៗចូលទៅទ្រព្យសកម្មថេរ ហើយបង្កើតបន្ទាត់ 1500 ដល់ 1590 ដូច្នេះកុំវាយគណនីទាំងនោះ។",
+  ],
+  oa_none: ["No items yet.", "មិនទាន់មានទ្រព្យ។"],
+  oa_type: ["Type items", "វាយបញ្ចូលទ្រព្យ"],
+  oa_add: ["Add item", "បន្ថែមទ្រព្យ"],
+  oa_remove: ["Remove {0}", "លុប {0}"],
+  oa_item: ["Item", "ទ្រព្យ"],
+  oa_bought: ["Bought", "ថ្ងៃទិញ"],
+  oa_before: ["Depreciation before the start", "រំលោះមុនពេលចាប់ផ្ដើម"],
+  oa_asset: ["Fixed asset", "ទ្រព្យសកម្មថេរ"],
+  oa_saved: ["Items saved.", "បានរក្សាទុកទ្រព្យ។"],
+  oa_e_name: ["Name the item.", "សូមដាក់ឈ្មោះទ្រព្យ។"],
+  oa_e_cost: ["Type the cost.", "សូមវាយតម្លៃទិញ។"],
+  oa_e_day: ["Type a day before {0}.", "វាយថ្ងៃមុន {0}។"],
+  oa_e_years: ["Years are 1 to 100.", "ចំនួនឆ្នាំពី 1 ដល់ 100។"],
+  oa_e_before: [
+    "Depreciation before is 0 up to the cost.",
+    "រំលោះមុនពី 0 ដល់តម្លៃទិញ។",
+  ],
+  oa_land: [
+    "Land is not depreciated: leave years and depreciation empty.",
+    "ដីមិនរំលោះ៖ ទុកចំនួនឆ្នាំ និងរំលោះឱ្យទទេ។",
+  ],
   // Budget (step 6 part 4; mock-up v76 vBudget).
   bu_year: ["Year", "ឆ្នាំ"],
   bu_for: ["Budget {0}", "ថវិកា {0}"],
@@ -1475,8 +1560,8 @@ const TEXT = {
   ],
   ob_typed_t: ["Entered manually", "គណនីដែលអ្នកវាយបញ្ចូល"],
   ob_typed_s: [
-    "Cash, bank, equipment, loans, the Owner's capital and every other account the app does not work out.",
-    "សាច់ប្រាក់ ធនាគារ ឧបករណ៍ ប្រាក់កម្ចី ដើមទុនម្ចាស់ និងគណនីផ្សេងទៀតដែលកម្មវិធីមិនគណនា។",
+    "Cash, bank, loans, the Owner's capital and every other account the app does not work out. Land, buildings and equipment go in the items below.",
+    "សាច់ប្រាក់ ធនាគារ ប្រាក់កម្ចី ដើមទុនម្ចាស់ និងគណនីផ្សេងទៀតដែលកម្មវិធីមិនគណនា។ ដី អគារ និងឧបករណ៍ ដាក់ក្នុងបញ្ជីទ្រព្យខាងក្រោម។",
   ],
   ob_typed_none: ["Nothing typed yet.", "មិនទាន់វាយបញ្ចូលអ្វីទេ។"],
   ob_worked_t: ["Calculated by the app", "កម្មវិធីគណនា"],

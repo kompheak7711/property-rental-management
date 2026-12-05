@@ -360,3 +360,88 @@ def test_a_write_off_is_owner_only_and_names_one_line_or_one_late_charge() -> No
     listed = reader.get(f"{base}/write-offs")
     assert listed.status_code == 200 and listed.json()["data"][0]["view"] == "write-offs"
     assert listed.headers["Cache-Control"] == "private, no-store"
+
+
+def test_old_assets_and_assets_sold_are_owner_changes_in_the_database_shape() -> None:
+    """DL-375 (the Assets list of the opening balances) and DL-376 (sold or thrown away)."""
+    flow = InMemoryClose()
+    base = f"/api/v1/properties/{flow.property_id}/ledger"
+    target = uuid4()
+    building = {
+        "item": "Main building",
+        "account_code": "1510",
+        "cost_cents": 12_000_000,
+        "bought_on": "2015-06-10",
+        "useful_life_years": 20,
+        "depreciation_before_cents": 5_700_000,
+    }
+    land = {
+        "item": "Land",
+        "account_code": "1500",
+        "cost_cents": 30_000_000,
+        "bought_on": "2010-01-01",
+    }
+    sold = {
+        "disposed_on": "2027-03-15",
+        "received_cents": 700_000,
+        "received_into": "1010",
+        "reason": "Sold to a buyer",
+    }
+    for method, path, right, body in (
+        (
+            "put",
+            "/opening-balances/assets",
+            "ledger.opening_balances",
+            {"assets": [building, land]},
+        ),
+        ("post", f"/fixed-assets/{target}/dispose", "ledger.fixed_assets", sold),
+    ):
+        reader = client(flow, "ledger.read")
+        assert reader.request(method, base + path, json=body, headers=HEADERS).status_code == 403
+        holder = client(flow, right)
+        assert holder.request(method, base + path, json=body).status_code == 403
+        answer = holder.request(method, base + path, json=body, headers=HEADERS)
+        assert answer.status_code in (200, 201), (path, answer.text)
+    assert [write[0] for write in flow.writes] == ["set_opening_assets", "dispose_asset"]
+    assert flow.writes[0][1]["assets"] == [
+        {
+            "item": "Main building",
+            "account": "1510",
+            "unit_id": None,
+            "cost_cents": 12_000_000,
+            "bought_on": "2015-06-10",
+            "useful_life_years": 20,
+            "depreciation_before_cents": 5_700_000,
+        },
+        {
+            "item": "Land",
+            "account": "1500",
+            "unit_id": None,
+            "cost_cents": 30_000_000,
+            "bought_on": "2010-01-01",
+            "useful_life_years": None,
+            "depreciation_before_cents": 0,
+        },
+    ]
+    _, values, asset = flow.writes[1]
+    assert asset == target and values["received_into"] == "1010"
+    assert values["disposed_on"].isoformat() == "2027-03-15"
+    owner = client(flow, "ledger.fixed_assets", "ledger.opening_balances")
+    for path, bad in (
+        ("/opening-balances/assets", {"assets": [{**building, "account_code": "1590"}]}),
+        ("/opening-balances/assets", {"assets": [{**building, "cost_cents": 0}]}),
+        ("/opening-balances/assets", {"assets": [{**building, "item": ""}]}),
+        (f"/fixed-assets/{target}/dispose", {**sold, "received_into": None}),
+        (f"/fixed-assets/{target}/dispose", {**sold, "received_cents": 0}),
+        (f"/fixed-assets/{target}/dispose", {**sold, "reason": ""}),
+    ):
+        method = "put" if path.endswith("assets") else "post"
+        answer = owner.request(method, base + path, json=bad, headers=HEADERS)
+        assert answer.status_code == 422, (path, bad)
+    thrown = {"disposed_on": "2027-04-02", "reason": "Broken screen"}
+    assert (
+        owner.post(
+            f"{base}/fixed-assets/{target}/dispose", json=thrown, headers=HEADERS
+        ).status_code
+        == 201
+    )

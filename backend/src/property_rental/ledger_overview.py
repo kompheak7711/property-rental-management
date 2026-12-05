@@ -18,9 +18,14 @@ day, and what was spent with them this month.
 - **To-do** lists one item a kind that has something waiting, as {key, count, total_cents, link}
   (``link`` is the page id that shows it). The Overview's To-do card ignores a key it does not
   know, so other work can add kinds (agreed with the thread "Tighten ledger money controls").
+  The money controls (DL-372 to DL-374) add three: ``expenses_waiting`` (big expenses waiting
+  for the Owner, with their total), ``drafts_to_confirm`` (money drafts not yet confirmed or
+  refused, by count) and ``cash_counts_waiting`` (cash counts whose difference waits for the
+  Owner, with the total difference either way).
 
-It only reads: no table, column or migration is new. The route checks ``ledger.read`` first, as for
-the Financial statements, and the runtime login reads.
+It only reads. The count of money drafts comes from ``app.gl_drafts_to_confirm`` (migration
+``20271011_498``, DL-377), as the runtime login may not read the drafts themselves. The route
+checks ``ledger.read`` first, as for the Financial statements, and the runtime login reads.
 """
 
 from __future__ import annotations
@@ -39,6 +44,24 @@ from property_rental.ledger_reports import month_end, month_start, months_back
 MONTHS_SHOWN: Final = 6
 NEW_SUPPLIERS_SHOWN: Final = 50
 NEW_SUPPLIERS_LINK: Final = "expenses"
+
+# DL-372 to DL-374: what waits for a decision, as (key, count, total cents, page id).
+WAITING: Final = """
+    SELECT 'expenses_waiting', count(*), coalesce(sum(hold.amount_cents), 0)::bigint, 'expenses'
+    FROM app.gl_expense_holds AS hold
+    WHERE hold.property_id = %(prop)s
+      AND NOT EXISTS (SELECT 1 FROM app.gl_expense_hold_decisions AS decision
+                      WHERE decision.hold_id = hold.id)
+    UNION ALL
+    SELECT 'drafts_to_confirm', app.gl_drafts_to_confirm(%(prop)s), 0::bigint, 'approvals'
+    UNION ALL
+    SELECT 'cash_counts_waiting', count(*), coalesce(sum(abs(hold.difference_cents)), 0)::bigint,
+        'bankcash'
+    FROM app.gl_cash_count_holds AS hold
+    WHERE hold.property_id = %(prop)s
+      AND NOT EXISTS (SELECT 1 FROM app.gl_cash_count_hold_decisions AS decision
+                      WHERE decision.hold_id = hold.id)
+"""
 
 NEW_SUPPLIERS: Final = """
     SELECT supplier.id, supplier.name,
@@ -75,11 +98,22 @@ class NewSupplier:
 
 
 @dataclass(frozen=True, slots=True)
+class Waiting:
+    """Records of one kind waiting for a decision (DL-372 to DL-374)."""
+
+    key: str
+    count: int
+    total_cents: int
+    link: str
+
+
+@dataclass(frozen=True, slots=True)
 class LedgerOverview:
     today: date
     months: tuple[CashMonth, ...]
     new_suppliers: tuple[NewSupplier, ...]
     new_supplier_count: int
+    waiting: tuple[Waiting, ...] = ()
 
     def as_json(self) -> dict[str, Any]:
         todo: list[dict[str, Any]] = []
@@ -92,6 +126,16 @@ class LedgerOverview:
                     "link": NEW_SUPPLIERS_LINK,
                 }
             )
+        todo.extend(
+            {
+                "key": item.key,
+                "count": item.count,
+                "total_cents": item.total_cents,
+                "link": item.link,
+            }
+            for item in self.waiting
+            if item.count
+        )
         return {
             "today": self.today.isoformat(),
             "months": [
@@ -139,6 +183,7 @@ def overview(
     today: date,
     months: Sequence[tuple[date, Iterable[int]]],
     suppliers: Sequence[NewSupplier],
+    waiting: Sequence[Waiting] = (),
 ) -> LedgerOverview:
     """The Overview's numbers; a month with no money shows 0 in and 0 out."""
     return LedgerOverview(
@@ -146,6 +191,7 @@ def overview(
         tuple(cash_month(month, flows) for month, flows in months),
         tuple(suppliers[:NEW_SUPPLIERS_SHOWN]),
         len(suppliers),
+        tuple(waiting),
     )
 
 
@@ -188,9 +234,15 @@ class PostgresLedgerOverview:
                         {"prop": property_id, "start": month_start(today), "today": today},
                     ).fetchall()
                 ]
+                waiting = [
+                    Waiting(str(key), int(count), int(total), str(link))
+                    for key, count, total, link in connection.execute(
+                        WAITING, {"prop": property_id}
+                    ).fetchall()
+                ]
         except psycopg.Error as exc:
             raise _refusal(exc) from exc
-        return overview(today, months, suppliers)
+        return overview(today, months, suppliers, waiting)
 
 
 class UnavailableLedgerOverview:

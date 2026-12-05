@@ -30,6 +30,25 @@ export interface FixedAsset {
   expense_number: string | null;
   request_number: string | null;
   expense_id: string | null;
+  /** DL-375: typed in the Assets list of the opening balances. */
+  from_opening: boolean;
+  /** DL-376: the day it was sold or thrown away, the money and the gain (less than 0: a loss). */
+  disposal: Disposal | null;
+}
+
+export interface Disposal {
+  disposed_on: string;
+  received_cents: number;
+  gain_cents: number;
+  reason: string;
+}
+
+/** DL-376: sold (money into a dollar cash or bank account) or thrown away (no money). */
+export interface DisposeForm {
+  disposed_on: string;
+  received_cents: number;
+  received_into: string | null;
+  reason: string;
 }
 
 export interface AssetRegister {
@@ -50,6 +69,11 @@ export interface AssetsApi {
     years: number,
     reason: string,
   ) => Promise<void>;
+  dispose: (
+    propertyId: string,
+    assetId: string,
+    form: DisposeForm,
+  ) => Promise<void>;
 }
 
 function root(propertyId: string): string {
@@ -58,6 +82,28 @@ function root(propertyId: string): string {
 
 function maybeWhole(value: unknown): number | null {
   return value === null || value === undefined ? null : whole(value);
+}
+
+function disposalOf(value: unknown): Disposal | null {
+  if (value === null || value === undefined) return null;
+  const row = record(value);
+  return {
+    disposed_on: text(row.disposed_on),
+    received_cents: whole(row.received_cents),
+    gain_cents: whole(row.gain_cents),
+    reason: text(row.reason),
+  };
+}
+
+async function send(path: string, body: object): Promise<void> {
+  await request(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken(),
+    },
+    body: JSON.stringify(body),
+  });
 }
 
 export const assetsApi: AssetsApi = {
@@ -90,6 +136,8 @@ export const assetsApi: AssetsApi = {
           expense_number: maybeText(row.expense_number),
           request_number: maybeText(row.request_number),
           expense_id: maybeText(row.expense_id),
+          from_opening: row.from_opening === true,
+          disposal: disposalOf(row.disposal),
         };
       }),
       accumulated_cents: whole(data.accumulated_cents),
@@ -107,15 +155,23 @@ export const assetsApi: AssetsApi = {
     };
   },
   async changeLife(propertyId, assetId, years, reason) {
-    await request(
+    await send(
       `${root(propertyId)}/fixed-assets/${encodeURIComponent(assetId)}/life`,
+      { years, reason },
+    );
+  },
+  async dispose(propertyId, assetId, form) {
+    await send(
+      `${root(propertyId)}/fixed-assets/${encodeURIComponent(assetId)}/dispose`,
       {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrfToken(),
-        },
-        body: JSON.stringify({ years, reason }),
+        disposed_on: form.disposed_on,
+        reason: form.reason,
+        ...(form.received_cents > 0
+          ? {
+              received_cents: form.received_cents,
+              received_into: form.received_into,
+            }
+          : {}),
       },
     );
   },

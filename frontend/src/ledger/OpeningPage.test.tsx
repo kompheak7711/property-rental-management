@@ -10,7 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChartPage, OpeningTab } from "./ChartPage";
 import type { Chart, LedgerApi } from "./ledgerClient";
-import type { OpeningApi, OpeningLine, OpeningSheet } from "./openingClient";
+import type {
+  OpeningApi,
+  OpeningAsset,
+  OpeningLine,
+  OpeningSheet,
+} from "./openingClient";
 import { OpeningBalances } from "./OpeningPage";
 
 function at<T>(items: readonly T[], index: number): T {
@@ -75,6 +80,7 @@ const NONE: OpeningSheet = {
   opening: null,
   accounts: ACCOUNTS,
   typed: [],
+  assets: [],
   worked_out: [],
   posted: [],
   needs_check: 0,
@@ -139,6 +145,7 @@ function fakeApi(
     read: vi.fn(() => Promise.resolve(sheet)),
     begin: vi.fn(() => Promise.resolve()),
     setLines: vi.fn(() => Promise.resolve()),
+    setAssets: vi.fn(() => Promise.resolve()),
     post: vi.fn(() => Promise.resolve()),
     ...extra,
   };
@@ -400,5 +407,189 @@ describe("Opening balances", () => {
     expect(
       screen.queryByRole("button", { name: "Type the opening balances" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("Opening balances: things owned before the start (DL-375)", () => {
+  const ASSET_ACCOUNTS = [
+    ...ACCOUNTS,
+    {
+      code: "1500",
+      name_en: "Land",
+      name_km: null,
+      account_type: "ASSET",
+      normal_side: "DEBIT",
+    },
+    {
+      code: "1510",
+      name_en: "Building",
+      name_km: null,
+      account_type: "ASSET",
+      normal_side: "DEBIT",
+    },
+    {
+      code: "1520",
+      name_en: "Furniture and appliances in Units",
+      name_km: null,
+      account_type: "ASSET",
+      normal_side: "DEBIT",
+    },
+    {
+      code: "1590",
+      name_en: "Accumulated depreciation",
+      name_km: null,
+      account_type: "ASSET",
+      normal_side: "CREDIT",
+    },
+  ];
+  const BUILDING: OpeningAsset = {
+    item: "Main building",
+    account_code: "1510",
+    name_en: "Building",
+    name_km: null,
+    cost_cents: 12_000_000,
+    bought_on: "2015-06-10",
+    useful_life_years: 20,
+    depreciation_before_cents: 6_900_000,
+    asset_number: null,
+  };
+
+  it("TEST-FE-2703 the Owner types items: land has no years, and the list is sent whole", async () => {
+    const api = fakeApi({ ...DRAFT, accounts: ASSET_ACCOUNTS });
+    show(api);
+    expect(
+      await screen.findByRole("heading", {
+        name: /Things you owned before the start/,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("No items yet.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Type items" }));
+    const dialog = await screen.findByRole("dialog");
+    // 1590 is worked out from the items, never chosen.
+    const account = within(dialog).getByLabelText("Account");
+    expect(within(account).queryByRole("option", { name: /^1590/ })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Item"), {
+      target: { value: "Main building" },
+    });
+    fireEvent.change(account, { target: { value: "1510" } });
+    fireEvent.change(
+      within(dialog).getByLabelText("Bought", { selector: "input" }),
+      {
+        target: { value: "10/06/2015" },
+      },
+    );
+    fireEvent.change(within(dialog).getByLabelText("Cost"), {
+      target: { value: "120000" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Useful life (years)"), {
+      target: { value: "20" },
+    });
+    fireEvent.change(
+      within(dialog).getByLabelText("Depreciation before the start"),
+      { target: { value: "69000" } },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add item" }));
+    const names = within(dialog).getAllByLabelText("Item");
+    const accounts = within(dialog).getAllByLabelText("Account");
+    fireEvent.change(at(names, 1), { target: { value: "Land" } });
+    fireEvent.change(at(accounts, 1), { target: { value: "1500" } });
+    expect(
+      within(dialog).getAllByLabelText("Useful life (years)"),
+    ).toHaveLength(1);
+    fireEvent.change(
+      at(within(dialog).getAllByLabelText("Bought", { selector: "input" }), 1),
+      {
+        target: { value: "01/01/2010" },
+      },
+    );
+    fireEvent.change(at(within(dialog).getAllByLabelText("Cost"), 1), {
+      target: { value: "300000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Items saved.")).toBeInTheDocument();
+    expect(api.setAssets).toHaveBeenCalledWith("prop-1", [
+      {
+        item: "Main building",
+        account_code: "1510",
+        cost_cents: 12_000_000,
+        bought_on: "2015-06-10",
+        useful_life_years: 20,
+        depreciation_before_cents: 6_900_000,
+      },
+      {
+        item: "Land",
+        account_code: "1500",
+        cost_cents: 30_000_000,
+        bought_on: "2010-01-01",
+        useful_life_years: null,
+        depreciation_before_cents: 0,
+      },
+    ]);
+  });
+
+  it("TEST-FE-2704 refuses an item bought on the start day or without years", async () => {
+    const api = fakeApi({
+      ...DRAFT,
+      accounts: ASSET_ACCOUNTS,
+      assets: [BUILDING],
+    });
+    show(api);
+    fireEvent.click(await screen.findByRole("button", { name: "Type items" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Cost")).toHaveValue("120000.00");
+    fireEvent.change(
+      within(dialog).getByLabelText("Bought", { selector: "input" }),
+      {
+        target: { value: "01/01/2027" },
+      },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      await within(dialog).findByText("Type a day before 01/01/2027."),
+    ).toBeInTheDocument();
+    fireEvent.change(
+      within(dialog).getByLabelText("Bought", { selector: "input" }),
+      {
+        target: { value: "10/06/2015" },
+      },
+    );
+    fireEvent.change(within(dialog).getByLabelText("Useful life (years)"), {
+      target: { value: "" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      await within(dialog).findByText("Years are 1 to 100."),
+    ).toBeInTheDocument();
+    expect(api.setAssets).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2705 with items, 1500 to 1590 are not typed; once posted each item links to its Fixed asset", async () => {
+    const api = fakeApi({
+      ...DRAFT,
+      accounts: ASSET_ACCOUNTS,
+      assets: [BUILDING],
+    });
+    show(api);
+    expect(await screen.findByText("Main building")).toBeInTheDocument();
+    expect(screen.getByText("$69,000.00")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Type the opening balances" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const account = at(within(dialog).getAllByLabelText("Account"), 0);
+    expect(within(account).queryByRole("option", { name: /^1510/ })).toBeNull();
+    expect(
+      within(account).getByRole("option", { name: /^3000/ }),
+    ).toBeInTheDocument();
+    cleanup();
+    show(
+      fakeApi({
+        ...POSTED,
+        assets: [{ ...BUILDING, asset_number: "FA270001" }],
+      }),
+    );
+    expect(
+      await screen.findByRole("link", { name: "FA270001" }),
+    ).toHaveAttribute("href", "#/fassets/FA270001");
   });
 });

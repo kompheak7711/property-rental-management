@@ -4700,6 +4700,8 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - New code: `aioffice/AiTeam.tsx` (Needs you, Your AI team, Today) and `aioffice/officeParts.tsx` (the parts the page and its lists share). TEST-FE-2511 now expects only the cards the reader may open and the card's big number.
   - Tests: TEST-FE-2678 (Needs you: order, today only), TEST-FE-2679 (at most 5, why lines, See all, no card alone in a row), TEST-FE-2680 (the same saves, only for a reader who may), TEST-FE-2681 (Your AI team and its cost), TEST-FE-2682 (Today, newest first, at most 10 lines), TEST-FE-2683 (All work today, New task, the menu name).
   - Khmer: the headings come from the mock-up; the other new lines are new. All need the native check.
+  - **Fix, 5 Dec 2026 (owner, Khmer check: "why 2 FAQ, 2 suggestion... why duplicate?").** A Suggestion or FAQ card in Needs you said its kind twice: in the top line ("AI Manager · FAQ · 10:30") and in a tag. The tag is gone on those two cards; tags stay only where they add something (No answer yet, Late, To fix, Not finished). TEST-FE-2679 checks it.
+  - **Fix, 5 Dec 2026 (owner, Khmer check).** An earlier day picked on the day bar is named by its date, not "This day" (unclear in English; "ថ្ងៃនោះ" in Khmer): the Today heading shows the weekday and date ("Saturday 28/11/2026"), "All work on 28/11/2026" and "12 answers on 28/11/2026". The owner's Khmer from the check page is in the app: 14 lines in `aioffice/text.ts` and `aimanager/text.ts`, and the same words where the same line shows again (FAQ = "សំណួរដែលសួរញឹកញាប់" on the Today line label; "ការណែនាំការងារពី AI" on the Today task line). TEST-FE-2683 checks the date.
 - **Decision date:** 2026-12-04.
 
 ## DL-359 — HR design, pull request 1: each HR page shows its title once, the layout fixes, and the HR pages in the screen check
@@ -4864,6 +4866,39 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `test_money_holds_migration.py` ($5.00 posts and $14.00 short waits; no second count while one waits; Approve posts to 6180; Refuse lets the cash be counted again; the Owner's own count posts; the month-end check counts it; the rule is $5.00), `test_ledger_money_api.py`.
 - **Links:** DL-373, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
+
+## DL-375 — Equipment and buildings bought before the ledger starts are an Assets list in the Opening balances (finance fix 6, part 1)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 6 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** Old equipment and buildings could only be typed as one total on 1500 to 1590 in the Opening balances. They were not in the Fixed asset register, so they took no depreciation and could not be sold.
+- **Rule.** The Owner types each item bought before the ledger's first day in an Assets list: item, account (1500 Land, 1510 Building, 1520 Furniture and appliances in Units, 1530 Office equipment), Unit (1520 only), cost, day bought, years and depreciation before the start. Land has no years and no depreciation. When the opening balances are posted, each item becomes a Fixed asset with its own lines (the asset account with its cost, 1590 with its depreciation before), so the register and account 1590 stay equal. The value left is spread, the same each month, over the months left of its years from the first day of the ledger. An item whose years are used up must have lost all its value. While the list has items, 1500 to 1590 cannot also be typed as lines (they would count twice).
+- **Built.** Migration `20271011_497`: table `app.gl_opening_assets` (replaced whole while the opening is a draft, never changed); `app.gl_set_opening_assets`; `app.gl_opening_preview` shows the list as worked-out lines; `app.gl_post_opening_balances` makes the Fixed assets (`opening_asset_id`) and their life plans; `app.gl_change_asset_life` counts an opening item's months from the ledger's first day. API: `PUT .../ledger/opening-balances/assets` (`ledger.opening_balances`, Owner only); the opening sheet answers `assets`.
+- **Screens.** Opening balances has a card "Things you owned before the start" with the items, and the Owner's "Type items" dialog (item, account 1500 to 1530, day bought, cost, years and depreciation before; land hides years). With items, the typed-lines dialog does not offer 1500 to 1590. Once posted, each item links to its Fixed asset. The mock-up's "check against your opening amounts" is not needed: the items make those lines, so they always agree. TEST-FE-2703 to TEST-FE-2705.
+- **Tests:** `test_assets_opening_sold_migration.py` (each wrong row refused; preview lines; typed lines on 1520 refused while the list has items; each item in the register with its value and month amount; register equals 1590; a change of years counts from the first day), `test_ledger_close_api.py`.
+- **Links:** DL-376, DL-117 (Opening balances), finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
+## DL-376 — The Owner marks an item "Sold or thrown away" (finance fix 6, part 2)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026, as DL-375).
+- **Before.** An item stayed in the register and took depreciation for ever; there was no way to sell it or throw it away.
+- **Rule.** Only the Owner (`ledger.fixed_assets`) marks an item in use as sold or thrown away, with the day (between the day bought and today), the money received and the dollar cash or bank account it went into (none when thrown away) and a reason. Depreciation runs to the end of the month before the sale; if that is not posted yet, it is posted with the sale (6140 and 1590). The item then leaves the books: 1590 for all its depreciation and the money received on the debit side, its cost on the credit side, and the difference to the new income account **4120 "Gain or loss on assets sold"** (a gain on the credit side, a loss on the debit side). It shows as sold with no value left and takes no more depreciation. Refused when depreciation of the sale month or later is already posted for the item (choose a later day).
+- **Account number.** The owner agreed account 4110 for this; 4110 is already "Parking" (DL-256), so the new account is 4120, next to it.
+- **Built.** Migration `20271011_497`: account 4120 in the chart template and every chart already started; append-only table `app.gl_asset_disposals`; `app.gl_dispose_asset`; `app.gl_asset_values` gives a sold item no value. API: `POST .../ledger/fixed-assets/{asset_id}/dispose` (`ledger.fixed_assets`, body `disposed_on`, `received_cents`, `received_into`, `reason`); the fixed-assets read answers `disposal`.
+- **Screens.** Fixed assets shows the Owner a "Sold or thrown away" button on each item in use. The dialog asks the day, the money received ($0 if thrown away), the account it went to and a reason, and shows the value left now, the rough gain or loss to 4120 and the month depreciation stops. A sold item shows "Sold on (day) for (money)" or "Thrown away on (day)", has no value left and leaves the total cost. Items from the opening balances say so. The asset register read answers `from_opening` and `disposal`. TEST-FE-2706 to TEST-FE-2708.
+- **Tests:** `test_assets_opening_sold_migration.py` (Manager refused; no reason, a future day and a non-cash account refused; sold in March posts February's depreciation, a gain to 4120 and the right lines; never twice; no more depreciation; a month already posted is refused; thrown away is a loss), `test_ledger_close_api.py`.
+- **Khmer:** the account name "ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម" needs the native check.
+- **Links:** DL-375, DL-256 (4110 Parking), finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+## DL-377 — The Ledger Overview's To do card lists what waits for a decision (money controls)
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026: thread "Tighten ledger money controls", mock-up OK 16:29 and tech plan OK 16:31; the Overview's To do card takes new kinds, agreed with the thread "Improve Ledger design", DL-344). No money rule changes.
+- **Rule.** The To do card on the Ledger Overview adds three lines when something waits: "Big expenses waiting for the Owner" (DL-373, with their total, opens Expenses), "Money drafts to confirm" (DL-372, by count, opens Approvals) and "Cash counts waiting for the Owner" (DL-374, with the total difference, opens Bank and cash). A kind with nothing waiting shows no line.
+- **Built.** The Overview read (`GET .../ledger/overview`) answers the to-do keys `expenses_waiting`, `drafts_to_confirm` and `cash_counts_waiting`. Migration `20271011_498`: `app.gl_drafts_to_confirm(property)` counts the money drafts not yet confirmed or refused, because the runtime login may not read the drafts themselves (no names or amounts).
+- **Tests:** `test_ledger_overview.py` (the three items, none when nothing waits), `test_gl_reports_migration.py` (the runtime login runs the read), TEST-FE-2709.
+- **Khmer:** "ការចំណាយធំៗរង់ចាំម្ចាស់", "សេចក្ដីព្រាងប្រាក់ត្រូវបញ្ជាក់" and "ការរាប់សាច់ប្រាក់រង់ចាំម្ចាស់" need the native check.
+- **Links:** DL-344 (the Overview), DL-372, DL-373, DL-374.
+- **Decision date:** 2026-12-05.
 
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
 

@@ -15,9 +15,10 @@ with their value now, a bank account's lines not yet matched up to a month, the 
 the budgets and the write-offs.
 
 Changes (browser mutation checks): prepare, approve or refuse, and void an adjusting entry;
-start the ledger, type the opening balances and post them; run a month's month-end work; close a
-month; close a year. A month whose checks are not all green answers `closed: false` with the
-checks, and the try is kept. Change one item's years; mark a month's bank lines as matched to
+start the ledger, type the opening balances and the Assets list of items bought before it
+(DL-375) and post them; run a month's month-end work; close a month; close a year. A month whose
+checks are not all green answers `closed: false` with the checks, and the try is kept. Change one
+item's years, or mark it sold or thrown away (DL-376); mark a month's bank lines as matched to
 the statement; send a budget, and approve it or send it back with a reason. Write off an unpaid
 Invoice line or Late-payment charge after the Final Settlement is closed (Owner only, gap G6;
 part 3, migration `20270419_269`); written-off debts are listed too.
@@ -128,6 +129,48 @@ class OpeningLinesBody(Body):
     lines: Annotated[list[Line], Field(max_length=500)]
 
 
+class OpeningAsset(Body):
+    """An item bought before the ledger starts (DL-375): land has no years."""
+
+    item: Annotated[str, Field(min_length=1, max_length=200)]
+    account_code: Annotated[str, Field(pattern="^15[0-3]0$")]
+    unit_id: Id | None = None
+    cost_cents: Cents
+    bought_on: IsoDate
+    useful_life_years: Annotated[int, Field(ge=1, le=100)] | None = None
+    depreciation_before_cents: LineCents = 0
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "item": self.item,
+            "account": self.account_code,
+            "unit_id": None if self.unit_id is None else str(self.unit_id),
+            "cost_cents": self.cost_cents,
+            "bought_on": self.bought_on.isoformat(),
+            "useful_life_years": self.useful_life_years,
+            "depreciation_before_cents": self.depreciation_before_cents,
+        }
+
+
+class OpeningAssetsBody(Body):
+    assets: Annotated[list[OpeningAsset], Field(max_length=500)]
+
+
+class DisposeBody(Body):
+    """Sold (money received into a dollar cash or bank account) or thrown away (DL-376)."""
+
+    disposed_on: IsoDate
+    received_cents: LineCents = 0
+    received_into: Code | None = None
+    reason: Words
+
+    @model_validator(mode="after")
+    def money_has_an_account(self) -> DisposeBody:
+        if (self.received_cents > 0) != (self.received_into is not None):
+            raise ValueError("Money received goes into one account")
+        return self
+
+
 class NoBody(Body):
     pass
 
@@ -221,7 +264,7 @@ class Action:
     smallint_field: str | None = None
 
 
-JSON_FIELDS = frozenset({"lines", "items", "target"})
+JSON_FIELDS = frozenset({"lines", "items", "target", "assets"})
 
 
 ACTIONS: dict[str, Action] = {
@@ -234,12 +277,18 @@ ACTIONS: dict[str, Action] = {
     "void_adjustment": Action("gl_void_adjusting_entry", "gl_adjusting_entries", ("reason",)),
     "begin_ledger": Action("gl_begin_ledger", None, ("first_year",), smallint_field="first_year"),
     "set_opening_lines": Action("gl_set_opening_lines", None, ("lines",)),
+    "set_opening_assets": Action("gl_set_opening_assets", None, ("assets",)),
     "post_opening": Action("gl_post_opening_balances", None, ()),
     "close_month": Action("gl_close_month", "gl_periods", ()),
     "close_year": Action("gl_close_fiscal_year", "gl_fiscal_years", ()),
     "run_month_end": Action("gl_run_month_end", "gl_periods", ()),
     "change_asset_life": Action(
         "gl_change_asset_life", "gl_fixed_assets", ("years", "reason"), smallint_field="years"
+    ),
+    "dispose_asset": Action(
+        "gl_dispose_asset",
+        "gl_fixed_assets",
+        ("disposed_on", "received_cents", "received_into", "reason"),
     ),
     "match_bank": Action(
         "gl_match_bank",
@@ -344,7 +393,16 @@ VIEWS = {
                     'created_by', change.created_by, 'created_at', change.created_at)
                     ORDER BY change.created_at)
              FROM app.gl_fixed_asset_life_changes AS change
-             WHERE change.fixed_asset_id = asset.id) AS life_changes
+             WHERE change.fixed_asset_id = asset.id) AS life_changes,
+            (SELECT json_build_object('disposed_on', disposal.disposed_on,
+                    'received_cents', disposal.received_cents,
+                    'received_into', received.code, 'gain_cents', disposal.gain_cents,
+                    'depreciation_cents', disposal.depreciation_cents,
+                    'reason', disposal.reason, 'entry_id', disposal.entry_id,
+                    'created_by', disposal.created_by, 'created_at', disposal.created_at)
+             FROM app.gl_asset_disposals AS disposal
+             LEFT JOIN app.gl_accounts AS received ON received.id = disposal.received_account_id
+             WHERE disposal.fixed_asset_id = asset.id) AS disposal
         FROM app.gl_asset_values(%(prop)s) AS asset
         ORDER BY asset.asset_number
     """,
@@ -576,6 +634,14 @@ def create_ledger_close_router(
         change(request, property_id, (OPENING,), "set_opening_lines", values)
         return answer(request, {"lines": len(body.lines)})
 
+    @router.put("/opening-balances/assets")
+    def set_opening_assets(
+        property_id: UUID, body: OpeningAssetsBody, request: Request
+    ) -> dict[str, object]:
+        values = {"assets": [asset.as_json() for asset in body.assets]}
+        change(request, property_id, (OPENING,), "set_opening_assets", values)
+        return answer(request, {"assets": len(body.assets)})
+
     @router.post("/opening-balances/post", status_code=status.HTTP_201_CREATED)
     def post_opening_balances(
         property_id: UUID, body: NoBody, request: Request
@@ -640,6 +706,16 @@ def create_ledger_close_router(
             request, property_id, (FIXED_ASSETS,), "change_asset_life", body.model_dump(), asset_id
         )
         return answer(request, {"id": str(made)})
+
+    @router.post("/fixed-assets/{asset_id}/dispose", status_code=status.HTTP_201_CREATED)
+    def dispose_asset(
+        property_id: UUID, asset_id: UUID, body: DisposeBody, request: Request
+    ) -> dict[str, object]:
+        # Sold or thrown away (DL-376): Owner only, as for other changes to an item.
+        entry = change(
+            request, property_id, (FIXED_ASSETS,), "dispose_asset", body.model_dump(), asset_id
+        )
+        return answer(request, {"entry_id": str(entry)})
 
     @router.get("/periods/{period_id}/bank-lines/{account_code}")
     def bank_lines(

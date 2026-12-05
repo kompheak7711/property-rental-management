@@ -416,6 +416,34 @@ export function todoLines(
     const href = hashForPage(item.link);
     if (item.key === "new_suppliers" && overview !== null)
       lines.push(newSupplierLines(language, overview, item, href));
+    // DL-377: records waiting for a decision (DL-372 to DL-374).
+    else if (item.key === "expenses_waiting")
+      lines.push({
+        key: item.key,
+        count: item.count,
+        title: lt(language, "ov_td_exp_wait"),
+        detail: lt(language, "ov_td_exp_wait_d", money(item.total_cents)),
+        href,
+        tone: "warn",
+      });
+    else if (item.key === "drafts_to_confirm")
+      lines.push({
+        key: item.key,
+        count: item.count,
+        title: lt(language, "ov_td_drafts"),
+        detail: lt(language, "ov_td_drafts_d"),
+        href,
+        tone: "warn",
+      });
+    else if (item.key === "cash_counts_waiting")
+      lines.push({
+        key: item.key,
+        count: item.count,
+        title: lt(language, "ov_td_counts"),
+        detail: lt(language, "ov_td_counts_d", money(item.total_cents)),
+        href,
+        tone: "warn",
+      });
   }
   return lines;
 }

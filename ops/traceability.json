@@ -81720,7 +81720,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
       "status": "implemented",
-      "notes": "Needs you shows at most 5 cards with a why line, then See all; no card is alone in a row on a desktop."
+      "notes": "Needs you shows at most 5 cards with a why line, then See all; no card is alone in a row on a desktop. A suggestion or FAQ card names its kind once, in its top line, with no tag repeating it (owner, 5 Dec 2026)."
     },
     {
       "test_id": "TEST-FE-2680",
@@ -81764,7 +81764,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/aioffice/AiTeam.test.tsx",
       "status": "implemented",
-      "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team."
+      "notes": "All work today keeps the five lists, New task and Reports; the menu calls the page AI team. An earlier day is named by its date, not \"this day\" (owner, 5 Dec 2026)."
     },
     {
       "test_id": "TEST-FE-2684",
@@ -82369,6 +82369,148 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "After a refusal the count form says who refused and why."
+    },
+    {
+      "test_id": "test_the_assets_list_puts_each_old_item_in_the_register",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "The Assets list of the Opening balances puts each old item in the Fixed asset register with its depreciation before the start."
+    },
+    {
+      "test_id": "test_an_item_sold_or_thrown_away_leaves_the_books",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Sold or thrown away catches up depreciation to the month before, takes the item off the books and puts the gain or loss on account 4120."
+    },
+    {
+      "test_id": "test_account_4120_is_in_the_chart_template",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Account 4120 Gain or loss on assets sold is in the chart template and every started chart."
+    },
+    {
+      "test_id": "test_migration_497_follows_493_and_is_the_head",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_assets_opening_sold_migration.py",
+      "status": "implemented",
+      "notes": "Migration 497 follows 493 and is the only head."
+    },
+    {
+      "test_id": "test_old_assets_and_assets_sold_are_owner_changes_in_the_database_shape",
+      "upstream_ids": [
+        "DL-375",
+        "DL-376"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_close_api.py",
+      "status": "implemented",
+      "notes": "The Assets list and Sold or thrown away go through the Owner-only database functions."
+    },
+    {
+      "test_id": "TEST-FE-2709",
+      "upstream_ids": [
+        "DL-377"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OverviewPage.test.tsx",
+      "status": "implemented",
+      "notes": "Big expenses, money drafts and cash counts that wait are To do lines on the Ledger Overview, each linking to its page."
+    },
+    {
+      "test_id": "test_migration_498_follows_497_and_is_the_head",
+      "upstream_ids": [
+        "DL-377"
+      ],
+      "test_level": "migration",
+      "test_path": "backend/tests/test_gl_reports_migration.py",
+      "status": "implemented",
+      "notes": "Migration 498 (the count of drafts to confirm for the Overview) follows 497 and is the only head."
+    },
+    {
+      "test_id": "test_records_waiting_for_a_decision_are_to_do_items_and_none_waiting_is_left_out",
+      "upstream_ids": [
+        "DL-377"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_ledger_overview.py",
+      "status": "implemented",
+      "notes": "The Overview To do card lists big expenses waiting, drafts to confirm and cash counts waiting, and leaves each out when nothing waits."
+    },
+    {
+      "test_id": "TEST-FE-2703",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner types old items in the Opening balances: land has no years, 1590 is not offered, the list is sent whole."
+    },
+    {
+      "test_id": "TEST-FE-2704",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "An old item bought on the start day or without years is refused before sending."
+    },
+    {
+      "test_id": "TEST-FE-2705",
+      "upstream_ids": [
+        "DL-375"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "With items, 1500 to 1590 are not offered as typed lines; once posted each item links to its Fixed asset."
+    },
+    {
+      "test_id": "TEST-FE-2706",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner sells an item: money into a chosen account, the gain to 4120 shown, depreciation stop month shown, a reason needed."
+    },
+    {
+      "test_id": "TEST-FE-2707",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Thrown away is a loss with no money account; a day before the purchase is refused."
+    },
+    {
+      "test_id": "TEST-FE-2708",
+      "upstream_ids": [
+        "DL-376"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A sold item shows its day and money and leaves the total cost; only the Owner sees Sold or thrown away."
     }
   ]
 }

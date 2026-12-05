@@ -20,7 +20,12 @@ from alembic.script import ScriptDirectory
 from psycopg.types.json import Jsonb
 
 from property_rental.ledger_money_api import LedgerMoneyNotFound, LedgerMoneyRefused
-from property_rental.ledger_overview import NEW_SUPPLIERS, LedgerOverview, PostgresLedgerOverview
+from property_rental.ledger_overview import (
+    NEW_SUPPLIERS,
+    WAITING,
+    LedgerOverview,
+    PostgresLedgerOverview,
+)
 from property_rental.ledger_reports import (
     REPORT_NAMES,
     RIEL_HELD_ON,
@@ -313,6 +318,13 @@ def test_the_runtime_login_reads_the_overview(migrated_database_url: str) -> Non
             "SELECT amount_cents FROM app.gl_cash_flow(%s, %s, %s)",
             (uuid4(), date(2027, 9, 1), date(2027, 9, 24)),
         )
+        # DL-377: what waits for a decision, the money drafts counted through a function.
+        waiting = runtime.execute(WAITING, {"prop": uuid4()}).fetchall()
+        assert [(key, count, total) for key, count, total, _ in waiting] == [
+            ("expenses_waiting", 0, 0),
+            ("drafts_to_confirm", 0, 0),
+            ("cash_counts_waiting", 0, 0),
+        ]
         runtime.rollback()
 
 
@@ -320,3 +332,12 @@ def test_the_migration_follows_write_offs() -> None:
     script = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
     found = script.get_revision("20270420_270")
     assert found is not None and found.down_revision == "20270419_269"
+
+
+def test_migration_498_follows_497_and_is_the_head() -> None:
+    script = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
+    found = script.get_revision("20271011_498")
+    assert found is not None and found.down_revision == "20271011_497"
+    assert script.get_heads() == ["20271011_498"]
+    source = Path(str(found.path)).read_text(encoding="utf-8")
+    assert "gl_drafts_to_confirm" in source

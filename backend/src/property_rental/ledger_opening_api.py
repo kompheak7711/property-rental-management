@@ -8,13 +8,15 @@ Credit, money not used yet and Rent billed in advance from its own lists).
 
 - `GET /api/v1/properties/{property_id}/ledger/opening-sheet` (`ledger.read`) answers today, the
   ledger's first year, the opening balances (day, status, who posted and when, the entry), the
-  accounts the Owner may type, the typed lines with their notes, the control-account lines the
-  app works out now, the posted entry's lines, and how many records wait in Needs check (posting
-  is refused until that list is clear).
+  accounts the Owner may type, the typed lines with their notes, the Assets list (DL-375: items
+  bought before the ledger starts, with the Fixed asset number each became), the control-account
+  lines the app works out now, the posted entry's lines, and how many records wait in Needs
+  check (posting is refused until that list is clear).
 
 Read-only and `private, no-store`. Starting the books, typing the lines and posting them are
-`POST .../ledger/opening-balances`, `PUT .../ledger/opening-balances/lines` and
-`POST .../ledger/opening-balances/post` (`ledger.opening_balances`).
+`POST .../ledger/opening-balances`, `PUT .../ledger/opening-balances/lines`,
+`PUT .../ledger/opening-balances/assets` and `POST .../ledger/opening-balances/post`
+(`ledger.opening_balances`).
 """
 
 from __future__ import annotations
@@ -84,6 +86,19 @@ POSTED: Final = """
     WHERE line.entry_id = %(entry)s
     ORDER BY line.line_no
 """
+# The Assets list (DL-375): items bought before the ledger starts, with the Fixed asset each
+# became once the opening is posted.
+ASSETS: Final = """
+    SELECT asset.line_no, asset.item, account.code, account.name_en, account.name_km,
+        asset.unit_id, unit.unit_number, asset.cost_cents, asset.bought_on,
+        asset.useful_life_years, asset.depreciation_before_cents, fixed.asset_number
+    FROM app.gl_opening_assets AS asset
+    JOIN app.gl_accounts AS account ON account.id = asset.account_id
+    LEFT JOIN app.units AS unit ON unit.id = asset.unit_id
+    LEFT JOIN app.gl_fixed_assets AS fixed ON fixed.opening_asset_id = asset.id
+    WHERE asset.opening_balance_id = %(opening)s
+    ORDER BY asset.line_no
+"""
 # The same records `app.gl_post_opening_balances` refuses for: the kept Needs check list and the
 # app records with a problem the posting job has not met yet (migration 20270427_277).
 NEEDS_CHECK: Final = """
@@ -98,6 +113,23 @@ class LedgerOpeningFlow(Protocol):
 class UnavailableLedgerOpening:
     def sheet(self, property_id: UUID) -> dict[str, Any]:
         raise LedgerMoneyUnavailable
+
+
+def _asset(row: Any) -> dict[str, Any]:
+    return {
+        "line_no": int(row[0]),
+        "item": row[1],
+        "account_code": str(row[2]),
+        "account_name": row[3],
+        "account_name_km": row[4],
+        "unit_id": None if row[5] is None else str(row[5]),
+        "unit_number": row[6],
+        "cost_cents": int(row[7]),
+        "bought_on": row[8].isoformat(),
+        "useful_life_years": None if row[9] is None else int(row[9]),
+        "depreciation_before_cents": int(row[10]),
+        "asset_number": row[11],
+    }
 
 
 def _line(row: Any, memo: bool) -> dict[str, Any]:
@@ -151,6 +183,7 @@ class PostgresLedgerOpening:
                 for r in connection.execute(ACCOUNTS, key)
             ],
             "typed": [],
+            "assets": [],
             "worked_out": [],
             "posted": [],
             "needs_check": 0 if waiting is None else int(waiting[0]),
@@ -166,6 +199,7 @@ class PostgresLedgerOpening:
             "posted_by_name": opening[4],
             "posted_at": None if opening[5] is None else opening[5].isoformat(),
         }
+        answer["assets"] = [_asset(r) for r in connection.execute(ASSETS, {"opening": opening[0]})]
         if opening[2] == "POSTED":
             answer["posted"] = [
                 _line(r, True) for r in connection.execute(POSTED, {"entry": opening[6]})

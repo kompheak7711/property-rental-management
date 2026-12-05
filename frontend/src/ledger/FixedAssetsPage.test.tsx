@@ -36,6 +36,8 @@ const SOFA: FixedAsset = {
   expense_number: "EX260004",
   request_number: "ER260002",
   expense_id: "x-1",
+  from_opening: false,
+  disposal: null,
 };
 
 const DATA: AssetRegister = {
@@ -120,6 +122,8 @@ const LAPTOP: FixedAsset = {
   expense_number: "EX260010",
   request_number: null,
   expense_id: "x-2",
+  from_opening: false,
+  disposal: null,
 };
 
 const EXPENSE = {
@@ -131,6 +135,7 @@ function fakeAssets(extra: Partial<AssetsApi> = {}): AssetsApi {
   return {
     read: vi.fn(() => Promise.resolve(DATA)),
     changeLife: vi.fn(() => Promise.resolve()),
+    dispose: vi.fn(() => Promise.resolve()),
     ...extra,
   };
 }
@@ -388,5 +393,140 @@ describe("Fixed assets", () => {
       expect.objectContaining({ amount_cents: 90_000, note: null }),
     );
     expect(assets.changeLife).not.toHaveBeenCalled();
+  });
+});
+
+describe("Fixed assets: sold or thrown away (DL-376)", () => {
+  async function openDispose(name: string): Promise<HTMLElement> {
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: `Sold or thrown away: ${name}`,
+      }),
+    );
+    return screen.findByRole("dialog");
+  }
+
+  it("TEST-FE-2706 the Owner sells an item: money into an account, the gain shown and sent", async () => {
+    const assets = fakeAssets();
+    show(assets);
+    const dialog = await openDispose("Sofa, Unit 205");
+    expect(
+      within(dialog).getByRole("button", { name: "Confirm: thrown away" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Money went to")).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText(/^Money received/), {
+      target: { value: "600" },
+    });
+    expect(within(dialog).getByLabelText("Money went to")).toHaveValue("1010");
+    // Value left $510.00, received $600.00.
+    expect(
+      within(dialog).getByText(/About \$90\.00 gain to 4120/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Depreciation stops at the end of October 2026/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm: sold" }),
+    );
+    expect(await within(dialog).findByText("Write why.")).toBeInTheDocument();
+    expect(assets.dispose).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+      target: { value: "Sold to the new tenant" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Money went to"), {
+      target: { value: "1020" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm: sold" }),
+    );
+    expect(
+      await screen.findByText("FA260001 is out of the books."),
+    ).toBeInTheDocument();
+    expect(assets.dispose).toHaveBeenCalledWith("prop-1", "fa-1", {
+      disposed_on: "2026-11-04",
+      received_cents: 60_000,
+      received_into: "1020",
+      reason: "Sold to the new tenant",
+    });
+  });
+
+  it("TEST-FE-2707 thrown away is a loss with no account; a day before purchase is refused", async () => {
+    const assets = fakeAssets();
+    show(assets);
+    const dialog = await openDispose("Sofa, Unit 205");
+    expect(
+      within(dialog).getByText(/About \$510\.00 loss to 4120/),
+    ).toBeInTheDocument();
+    fireEvent.change(
+      within(dialog).getByLabelText(/^Date/, { selector: "input" }),
+      { target: { value: "01/01/2026" } },
+    );
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+      target: { value: "Broken" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm: thrown away" }),
+    );
+    expect(
+      await within(dialog).findByText(
+        "Type a date between the day bought and today.",
+      ),
+    ).toBeInTheDocument();
+    expect(assets.dispose).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(dialog).getByLabelText(/^Date/, { selector: "input" }),
+      { target: { value: "02/11/2026" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm: thrown away" }),
+    );
+    await waitFor(() => {
+      expect(assets.dispose).toHaveBeenCalledWith("prop-1", "fa-1", {
+        disposed_on: "2026-11-02",
+        received_cents: 0,
+        received_into: null,
+        reason: "Broken",
+      });
+    });
+  });
+
+  it("TEST-FE-2708 a sold item shows its day and money, leaves the totals, and only the Owner sees the button", async () => {
+    const sold: FixedAsset = {
+      ...LAPTOP,
+      status: "DISPOSED",
+      value_cents: 0,
+      depreciation_cents: 0,
+      from_opening: true,
+      disposal: {
+        disposed_on: "2026-10-15",
+        received_cents: 20_000,
+        gain_cents: -5_000,
+        reason: "Sold",
+      },
+    };
+    show(
+      fakeAssets({
+        read: () => Promise.resolve({ ...DATA, assets: [SOFA, sold] }),
+      }),
+    );
+    expect(
+      await screen.findByText("Sold on 15/10/2026 for $200.00"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("From the opening balances")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sold or thrown away: Laptop" }),
+    ).toBeNull();
+    // The total cost counts only the sofa still in use.
+    expect(screen.getAllByText("$600.00").length).toBeGreaterThan(1);
+    cleanup();
+    show(
+      fakeAssets(),
+      fakeSpending(),
+      new Set(["ledger.read", "expenses.record"]),
+    );
+    expect(await screen.findByText("Sofa, Unit 205")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Sold or thrown away/ }),
+    ).toBeNull();
   });
 });
