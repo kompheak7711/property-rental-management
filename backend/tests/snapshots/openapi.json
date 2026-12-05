@@ -3532,6 +3532,48 @@
     "title": "Discount",
     "type": "object"
    },
+   "DisposeBody": {
+    "additionalProperties": false,
+    "description": "Sold (money received into a dollar cash or bank account) or thrown away (DL-376).",
+    "properties": {
+     "disposed_on": {
+      "format": "date",
+      "title": "Disposed On",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+     },
+     "received_cents": {
+      "default": 0,
+      "maximum": 9000000000000000.0,
+      "minimum": 0.0,
+      "title": "Received Cents",
+      "type": "integer"
+     },
+     "received_into": {
+      "anyOf": [
+       {
+        "pattern": "^[0-9]{4}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Received Into"
+     }
+    },
+    "required": [
+     "disposed_on",
+     "reason"
+    ],
+    "title": "DisposeBody",
+    "type": "object"
+   },
    "DispositionCorrectionCreate": {
     "additionalProperties": false,
     "properties": {
@@ -9456,6 +9498,92 @@
      "expires_at"
     ],
     "title": "OneTimePasswordData",
+    "type": "object"
+   },
+   "OpeningAsset": {
+    "additionalProperties": false,
+    "description": "An item bought before the ledger starts (DL-375): land has no years.",
+    "properties": {
+     "account_code": {
+      "pattern": "^15[0-3]0$",
+      "title": "Account Code",
+      "type": "string"
+     },
+     "bought_on": {
+      "format": "date",
+      "title": "Bought On",
+      "type": "string"
+     },
+     "cost_cents": {
+      "maximum": 10000000000000.0,
+      "minimum": 1.0,
+      "title": "Cost Cents",
+      "type": "integer"
+     },
+     "depreciation_before_cents": {
+      "default": 0,
+      "maximum": 9000000000000000.0,
+      "minimum": 0.0,
+      "title": "Depreciation Before Cents",
+      "type": "integer"
+     },
+     "item": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Item",
+      "type": "string"
+     },
+     "unit_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit Id"
+     },
+     "useful_life_years": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Useful Life Years"
+     }
+    },
+    "required": [
+     "item",
+     "account_code",
+     "cost_cents",
+     "bought_on"
+    ],
+    "title": "OpeningAsset",
+    "type": "object"
+   },
+   "OpeningAssetsBody": {
+    "additionalProperties": false,
+    "properties": {
+     "assets": {
+      "items": {
+       "$ref": "#/components/schemas/OpeningAsset"
+      },
+      "maxItems": 500,
+      "title": "Assets",
+      "type": "array"
+     }
+    },
+    "required": [
+     "assets"
+    ],
+    "title": "OpeningAssetsBody",
     "type": "object"
    },
    "OpeningLinesBody": {
@@ -33242,6 +33370,71 @@
     ]
    }
   },
+  "/api/v1/properties/{property_id}/ledger/fixed-assets/{asset_id}/dispose": {
+   "post": {
+    "operationId": "dispose_asset_api_v1_properties__property_id__ledger_fixed_assets__asset_id__dispose_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Asset Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DisposeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dispose Asset Api V1 Properties  Property Id  Ledger Fixed Assets  Asset Id  Dispose Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dispose Asset",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
   "/api/v1/properties/{property_id}/ledger/fixed-assets/{asset_id}/life": {
    "post": {
     "operationId": "change_asset_life_api_v1_properties__property_id__ledger_fixed_assets__asset_id__life_post",
@@ -33834,6 +34027,61 @@
      }
     },
     "summary": "Start Ledger",
+    "tags": [
+     "ledger"
+    ]
+   }
+  },
+  "/api/v1/properties/{property_id}/ledger/opening-balances/assets": {
+   "put": {
+    "operationId": "set_opening_assets_api_v1_properties__property_id__ledger_opening_balances_assets_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "property_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Property Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpeningAssetsBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set Opening Assets Api V1 Properties  Property Id  Ledger Opening Balances Assets Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Opening Assets",
     "tags": [
      "ledger"
     ]

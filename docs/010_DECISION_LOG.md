@@ -4867,6 +4867,28 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-373, finance review of 4 Dec 2026.
 - **Decision date:** 2026-12-04.
 
+## DL-375 — Equipment and buildings bought before the ledger starts are an Assets list in the Opening balances (finance fix 6, part 1)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026: finance review fix 6 "Yes, all 7 as recommended" 14:43; thread "Tighten ledger money controls": users and steps OK 15:18, mock-up OK 16:29, tech plan OK 16:31).
+- **Before.** Old equipment and buildings could only be typed as one total on 1500 to 1590 in the Opening balances. They were not in the Fixed asset register, so they took no depreciation and could not be sold.
+- **Rule.** The Owner types each item bought before the ledger's first day in an Assets list: item, account (1500 Land, 1510 Building, 1520 Furniture and appliances in Units, 1530 Office equipment), Unit (1520 only), cost, day bought, years and depreciation before the start. Land has no years and no depreciation. When the opening balances are posted, each item becomes a Fixed asset with its own lines (the asset account with its cost, 1590 with its depreciation before), so the register and account 1590 stay equal. The value left is spread, the same each month, over the months left of its years from the first day of the ledger. An item whose years are used up must have lost all its value. While the list has items, 1500 to 1590 cannot also be typed as lines (they would count twice).
+- **Built.** Migration `20271011_497`: table `app.gl_opening_assets` (replaced whole while the opening is a draft, never changed); `app.gl_set_opening_assets`; `app.gl_opening_preview` shows the list as worked-out lines; `app.gl_post_opening_balances` makes the Fixed assets (`opening_asset_id`) and their life plans; `app.gl_change_asset_life` counts an opening item's months from the ledger's first day. API: `PUT .../ledger/opening-balances/assets` (`ledger.opening_balances`, Owner only); the opening sheet answers `assets`.
+- **Tests:** `test_assets_opening_sold_migration.py` (each wrong row refused; preview lines; typed lines on 1520 refused while the list has items; each item in the register with its value and month amount; register equals 1590; a change of years counts from the first day), `test_ledger_close_api.py`.
+- **Links:** DL-376, DL-117 (Opening balances), finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
+## DL-376 — The Owner marks an item "Sold or thrown away" (finance fix 6, part 2)
+
+- **Type:** `MONEY RULE` (owner, 4 Dec 2026, as DL-375).
+- **Before.** An item stayed in the register and took depreciation for ever; there was no way to sell it or throw it away.
+- **Rule.** Only the Owner (`ledger.fixed_assets`) marks an item in use as sold or thrown away, with the day (between the day bought and today), the money received and the dollar cash or bank account it went into (none when thrown away) and a reason. Depreciation runs to the end of the month before the sale; if that is not posted yet, it is posted with the sale (6140 and 1590). The item then leaves the books: 1590 for all its depreciation and the money received on the debit side, its cost on the credit side, and the difference to the new income account **4120 "Gain or loss on assets sold"** (a gain on the credit side, a loss on the debit side). It shows as sold with no value left and takes no more depreciation. Refused when depreciation of the sale month or later is already posted for the item (choose a later day).
+- **Account number.** The owner agreed account 4110 for this; 4110 is already "Parking" (DL-256), so the new account is 4120, next to it.
+- **Built.** Migration `20271011_497`: account 4120 in the chart template and every chart already started; append-only table `app.gl_asset_disposals`; `app.gl_dispose_asset`; `app.gl_asset_values` gives a sold item no value. API: `POST .../ledger/fixed-assets/{asset_id}/dispose` (`ledger.fixed_assets`, body `disposed_on`, `received_cents`, `received_into`, `reason`); the fixed-assets read answers `disposal`.
+- **Tests:** `test_assets_opening_sold_migration.py` (Manager refused; no reason, a future day and a non-cash account refused; sold in March posts February's depreciation, a gain to 4120 and the right lines; never twice; no more depreciation; a month already posted is refused; thrown away is a loss), `test_ledger_close_api.py`.
+- **Khmer:** the account name "ចំណេញ ឬខាតពីការលក់ទ្រព្យសកម្ម" needs the native check.
+- **Links:** DL-375, DL-256 (4110 Parking), finance review of 4 Dec 2026.
+- **Decision date:** 2026-12-04.
+
 ## DL-346 — Ledger design, pull request 6: the Ledger menu by job
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 idea LD-2 "menu by job" OK 14:10, mock-up OK 14:40, tech plan OK 14:51; the details below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change.

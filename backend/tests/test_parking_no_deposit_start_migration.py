@@ -117,7 +117,7 @@ def _sign(case: dict[str, Any], amount: int) -> dict[str, Any]:
 
 def test_migration_is_the_single_head_and_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271006_493"]  # AI Manager step 5 follows 451
+    assert scripts.get_heads() == ["20271011_497"]  # AI Manager step 5 follows 451
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270821_446"
     with pytest.raises(RuntimeError, match="forward-only"):
