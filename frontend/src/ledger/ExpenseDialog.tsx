@@ -29,6 +29,7 @@ import {
   useBusy,
 } from "./parts";
 import { type SpendingApi, type SpendingForm } from "./spendingClient";
+import { aboveLimit, BigExpenseNote, bigExpenseLabel } from "./spendingParts";
 import { lt } from "./text";
 
 /** Record a bill (Expenses) or Add supplier bill (Supplier bills, paid later). */
@@ -37,6 +38,7 @@ export function ExpenseDialog({
   propertyId,
   form,
   pay,
+  overLimit,
   api,
   onClose,
   onSaved,
@@ -45,6 +47,8 @@ export function ExpenseDialog({
   propertyId: string;
   form: SpendingForm;
   pay: "now" | "later";
+  /** Holds `expenses.approve_over_limit` (the Owner): above the limit, posts with a note. */
+  overLimit: boolean;
   api: SpendingApi;
   onClose: () => void;
   onSaved: (text: string) => void;
@@ -66,6 +70,10 @@ export function ExpenseDialog({
   const [reference, setReference] = useState("");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const cents = centsFromText(amount);
+  // DL-373: above the Expense limit it waits for the Owner; the Owner's own needs a note.
+  const [note, setNote] = useState("");
+  const limit = form.expense_limit_cents;
+  const big = aboveLimit(cents, limit);
   // Accountant AI (DL-281): the expense keeps its bill; the AI may read it.
   const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const marks = useAiMarks();
@@ -120,6 +128,8 @@ export function ExpenseDialog({
     const later = pay === "later" || from === "LATER";
     if (later && (due === "" || due < day))
       found.due = lt(language, "sb_e_due");
+    if (big && overLimit && note.trim() === "")
+      found.note = lt(language, "hx_note_e");
     const problem = billProblem(language, bill);
     if (problem !== null) found.bill = problem;
     setErrors(found);
@@ -145,9 +155,11 @@ export function ExpenseDialog({
             due_date: later && pay === "later" ? due : null,
             unit_id: null,
             bill: billSent(bill),
+            note: big && overLimit ? note.trim() : null,
           });
+          if (made.waiting) return lt(language, "hx_sent");
           const row = (await api.expenses(propertyId)).find(
-            (item) => item.id === made,
+            (item) => item.id === made.id,
           );
           return pay === "later"
             ? lt(
@@ -200,7 +212,7 @@ export function ExpenseDialog({
       closeLabel={lt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={lt(language, "save")}
+      submitLabel={bigExpenseLabel(language, cents, limit, overLimit)}
       title={lt(language, pay === "now" ? "x_new" : "sb_new")}
     >
       <BillField
@@ -404,6 +416,15 @@ export function ExpenseDialog({
           </div>
         </div>
       )}
+      <BigExpenseNote
+        cents={cents}
+        error={errors.note ?? null}
+        language={language}
+        limit={limit}
+        note={note}
+        onChange={setNote}
+        owner={overLimit}
+      />
       <p className="ui-muted">
         <Icon name="info" small />{" "}
         {pay === "now"
