@@ -20,7 +20,12 @@ from alembic.script import ScriptDirectory
 from psycopg.types.json import Jsonb
 
 from property_rental.ledger_money_api import LedgerMoneyNotFound, LedgerMoneyRefused
-from property_rental.ledger_overview import NEW_SUPPLIERS, LedgerOverview, PostgresLedgerOverview
+from property_rental.ledger_overview import (
+    NEW_SUPPLIERS,
+    WAITING,
+    LedgerOverview,
+    PostgresLedgerOverview,
+)
 from property_rental.ledger_reports import (
     REPORT_NAMES,
     RIEL_HELD_ON,
@@ -313,6 +318,13 @@ def test_the_runtime_login_reads_the_overview(migrated_database_url: str) -> Non
             "SELECT amount_cents FROM app.gl_cash_flow(%s, %s, %s)",
             (uuid4(), date(2027, 9, 1), date(2027, 9, 24)),
         )
+        # DL-377: what waits for a decision, the money drafts counted through a function.
+        waiting = runtime.execute(WAITING, {"prop": uuid4()}).fetchall()
+        assert [(key, count, total) for key, count, total, _ in waiting] == [
+            ("expenses_waiting", 0, 0),
+            ("drafts_to_confirm", 0, 0),
+            ("cash_counts_waiting", 0, 0),
+        ]
         runtime.rollback()
 
 

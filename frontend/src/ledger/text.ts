@@ -485,6 +485,27 @@ const TEXT = {
   ov_td_bills: ["Supplier bills overdue", "វិក្កយបត្រអ្នកផ្គត់ផ្គង់ហួសកំណត់"],
   ov_td_due: ["{0} · {1} · due {2}", "{0} · {1} · ដល់ថ្ងៃ {2}"],
   ov_td_new_sup: ["New suppliers this month", "អ្នកផ្គត់ផ្គង់ថ្មីខែនេះ"],
+  ov_td_exp_wait: [
+    "Big expenses waiting for the Owner",
+    "ការចំណាយធំៗរង់ចាំម្ចាស់",
+  ],
+  ov_td_exp_wait_d: [
+    "Above the Expense limit. Nothing is in the books until the Owner approves. Total: {0}",
+    "លើសកម្រិតចំណាយ។ មិនទាន់កត់ក្នុងសៀវភៅរហូតដល់ម្ចាស់អនុម័ត។ សរុប៖ {0}",
+  ],
+  ov_td_drafts: ["Money drafts to confirm", "សេចក្ដីព្រាងប្រាក់ត្រូវបញ្ជាក់"],
+  ov_td_drafts_d: [
+    "Someone other than the person who prepared each one confirms or refuses it.",
+    "អ្នកផ្សេងក្រៅពីអ្នករៀបចំ ជាអ្នកបញ្ជាក់ ឬបដិសេធ។",
+  ],
+  ov_td_counts: [
+    "Cash counts waiting for the Owner",
+    "ការរាប់សាច់ប្រាក់រង់ចាំម្ចាស់",
+  ],
+  ov_td_counts_d: [
+    "The difference is above the cash count limit. Total difference: {0}",
+    "ភាពខុសគ្នាលើសកម្រិតរាប់សាច់ប្រាក់។ ភាពខុសគ្នាសរុប៖ {0}",
+  ],
   ov_td_new_sup_d: [
     "Check each one is a real supplier. Spent with them this month: {0}",
     "ពិនិត្យថាម្នាក់ៗជាអ្នកផ្គត់ផ្គង់ពិតប្រាកដ។ បានចំណាយជាមួយពួកគេខែនេះ៖ {0}",

@@ -20,6 +20,7 @@ from property_rental.ledger_overview import (
     NEW_SUPPLIERS_SHOWN,
     LedgerOverview,
     NewSupplier,
+    Waiting,
     cash_month,
     overview,
     shown_months,
@@ -72,6 +73,20 @@ def test_the_new_suppliers_make_one_to_do_item_with_what_was_spent_with_them() -
     ]
     # Nothing waiting: no To-do item.
     assert overview(date(2027, 9, 24), [], []).as_json()["todo"] == []
+
+
+def test_records_waiting_for_a_decision_are_to_do_items_and_none_waiting_is_left_out() -> None:
+    """DL-377: big expenses, money drafts and cash counts that wait (DL-372 to DL-374)."""
+    waiting = [
+        Waiting("expenses_waiting", 2, 45_000, "expenses"),
+        Waiting("drafts_to_confirm", 0, 0, "approvals"),
+        Waiting("cash_counts_waiting", 1, 1_400, "bankcash"),
+    ]
+    answer = overview(date(2027, 9, 24), [], [], waiting).as_json()
+    assert answer["todo"] == [
+        {"key": "expenses_waiting", "count": 2, "total_cents": 45_000, "link": "expenses"},
+        {"key": "cash_counts_waiting", "count": 1, "total_cents": 1_400, "link": "bankcash"},
+    ]
 
 
 def test_a_long_list_of_new_suppliers_is_cut_but_the_count_is_whole() -> None:
