@@ -82007,6 +82007,56 @@
       "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
       "status": "implemented",
       "notes": "The Manager's asset purchase above the Expense limit is sent to the Owner and is not in the register yet."
+    },
+    {
+      "test_id": "TEST-FE-2698",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Above the $5.00 limit the Manager's count says the difference waits, and the save says which account waits."
+    },
+    {
+      "test_id": "TEST-FE-2699",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner's own count above the limit shows no waiting note."
+    },
+    {
+      "test_id": "TEST-FE-2700",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "A waiting count shows on the page and in the count table, cannot be counted again, and the Manager cannot decide it."
+    },
+    {
+      "test_id": "TEST-FE-2701",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Owner approves a waiting count, or refuses it only with a reason so it is counted again."
+    },
+    {
+      "test_id": "TEST-FE-2702",
+      "upstream_ids": [
+        "DL-374"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "After a refusal the count form says who refused and why."
     }
   ]
 }
