@@ -5,12 +5,6 @@ import type { Language } from "../signInText";
 
 const TEXT = {
   ai_tab: ["AI Manager", "អ្នកគ្រប់គ្រង AI"],
-  ai_card_title: ["AI Manager settings", "ការកំណត់អ្នកគ្រប់គ្រង AI"],
-  ai_card_sub: [
-    "Only the Owner sees this card. Changes take effect at once.",
-    "មានតែម្ចាស់ទេដែលឃើញកាតនេះ។ ការផ្លាស់ប្ដូរមានប្រសិទ្ធភាពភ្លាមៗ។",
-  ],
-  ai_on: ["AI Manager on", "បើកអ្នកគ្រប់គ្រង AI"],
   ai_account: [
     "Owner's Telegram account number",
     "លេខគណនី Telegram របស់ម្ចាស់",
@@ -24,39 +18,18 @@ const TEXT = {
     "ម៉ោងរបាយការណ៍ពេលព្រឹក (រៀងរាល់ថ្ងៃ)",
   ],
   ai_big: ["Big payment warning from", "ព្រមានការបង់ប្រាក់ធំចាប់ពី"],
-  ai_quiet: [
-    "Quiet hours (urgent problems still sent)",
-    "ម៉ោងស្ងាត់ (បញ្ហាបន្ទាន់នៅតែផ្ញើ)",
-  ],
   ai_quiet_from: ["From", "ពី"],
   ai_quiet_until: ["Until", "ដល់"],
   ai_limit: ["Monthly AI cost limit", "កម្រិតថ្លៃ AI ប្រចាំខែ"],
   ai_used: ["Used {0} this month ({1}%)", "ប្រើ {0} ខែនេះ ({1}%)"],
-  ai_reason: ["Reason for the change", "មូលហេតុនៃការផ្លាស់ប្ដូរ"],
   ai_on_help: [
     "On: the bot answers your questions, sends the morning report and warns you.",
     "បើក៖ បូតឆ្លើយសំណួររបស់អ្នក ផ្ញើរបាយការណ៍ពេលព្រឹក និងព្រមានអ្នក។",
-  ],
-  ai_off_help: [
-    'Off: the bot answers "This bot is private." to everyone, you too. Tick it, write a reason and save to turn it on.',
-    'បិទ៖ បូតឆ្លើយ "This bot is private." ទៅគ្រប់គ្នា រួមទាំងអ្នក។ សូមធីក សរសេរមូលហេតុ ហើយរក្សាទុក ដើម្បីបើក។',
-  ],
-  ai_required: ["Required", "ត្រូវការ"],
-  ai_save: ["Save", "រក្សាទុក"],
-  ai_saving: ["Saving…", "កំពុងរក្សាទុក…"],
-  ai_saved_on: [
-    "Saved. The AI Manager is on: send it a question in Telegram.",
-    "បានរក្សាទុក។ អ្នកគ្រប់គ្រង AI បានបើក៖ សូមផ្ញើសំណួរក្នុង Telegram។",
-  ],
-  ai_saved_off: [
-    "Saved. The AI Manager is off and answers nobody.",
-    "បានរក្សាទុក។ អ្នកគ្រប់គ្រង AI បានបិទ ហើយមិនឆ្លើយនរណាទេ។",
   ],
   ai_need_account: [
     "To turn the AI Manager on, type the Owner's Telegram account number.",
     "ដើម្បីបើក សូមវាយលេខគណនី Telegram របស់ម្ចាស់។",
   ],
-  ai_need_reason: ["Write a reason.", "សូមសរសេរមូលហេតុ។"],
   ai_bad_money: ["Type an amount like 500.00.", "សូមវាយចំនួនដូចជា 500.00។"],
   ai_invalid: [
     "Check the values: one is outside what the app allows.",
@@ -148,11 +121,6 @@ const TEXT = {
     "The AI Manager is off, so the Manager gets nothing until you turn it on.",
     "អ្នកគ្រប់គ្រង AI បានបិទ ដូច្នេះអ្នកគ្រប់គ្រងមិនទទួលអ្វីទេ រហូតដល់អ្នកបើកវា។",
   ],
-  am_reason: [
-    "Reason for the Manager change",
-    "មូលហេតុនៃការផ្លាស់ប្ដូរអ្នកគ្រប់គ្រង",
-  ],
-  am_save: ["Save Manager", "រក្សាទុកអ្នកគ្រប់គ្រង"],
   am_saved: [
     "Saved. The bot says hello to the Manager within a minute.",
     "បានរក្សាទុក។ បូតនឹងផ្ញើសារស្វាគមន៍ទៅអ្នកគ្រប់គ្រង ក្នុងរយៈពេលមួយនាទី។",
@@ -219,11 +187,6 @@ const TEXT = {
     "Type a whole number from {0} to {1}.",
     "សូមវាយលេខគត់ពី {0} ដល់ {1}។",
   ],
-  rv_reason: [
-    "Reason for the review lines change",
-    "មូលហេតុនៃការផ្លាស់ប្ដូរបន្ទាត់ពិនិត្យ",
-  ],
-  rv_save: ["Save review lines", "រក្សាទុកបន្ទាត់ពិនិត្យ"],
   rv_saved: [
     "Saved. The next review uses the new values.",
     "បានរក្សាទុក។ ការពិនិត្យបន្ទាប់ប្រើតម្លៃថ្មី។",

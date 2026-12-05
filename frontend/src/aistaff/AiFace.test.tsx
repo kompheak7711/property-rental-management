@@ -152,7 +152,7 @@ describe("AI face and status", () => {
     }
   });
 
-  it("TEST-FE-2677 the screen check opens the four AI histories (each AI page's Chats tab since DL-367), the AI settings, the Today tabs (DL-368) and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
+  it("TEST-FE-2677 the screen check opens the four AI histories (each AI page's Chats tab since DL-367), the AI settings (three Settings tabs since DL-370), the Today tabs (DL-368) and the AI office in Khmer, from made-up answers of 29 Nov 2026", () => {
     // e2e/screens.ts belongs to the screen check's own project, so it is read as text here.
     const list = readFileSync("e2e/screens.ts", "utf8");
     const ai = [
@@ -167,6 +167,9 @@ describe("AI face and status", () => {
       ["front-desk-history", "#/deskhistory?tab=chats"],
       ["accountant-history", "#/accountanthistory?tab=chats"],
       ["settings-ai-staff", "#/helperhistory?tab=settings"],
+      // DL-370: the AI Manager's and the Front desk AI's Settings tabs, in short sections.
+      ["settings-ai-manager", "#/aihistory?tab=settings"],
+      ["settings-front-desk", "#/deskhistory?tab=settings"],
       ["ai-manager-today", "#/aihistory"],
       ["ai-manager-today-khmer", "#/aihistory"],
       ["tenant-helper-today", "#/helperhistory"],

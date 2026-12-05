@@ -422,6 +422,20 @@ export const SCREENS: readonly Screen[] = [
     fixture: "aistaff",
     ready: "AI answers per tenant per day",
   },
+  // DL-370: the settings in short sections, each with its own Save bar: the AI Manager's (the
+  // longest) and the Front desk AI's (with the office days and the photos).
+  {
+    name: "settings-ai-manager",
+    hash: "#/aihistory?tab=settings",
+    fixture: "aistaff",
+    ready: "Reports and warnings",
+  },
+  {
+    name: "settings-front-desk",
+    hash: "#/deskhistory?tab=settings",
+    fixture: "aistaff",
+    ready: "Memory and keeping",
+  },
   {
     name: "ai-manager-today",
     hash: "#/aihistory",
