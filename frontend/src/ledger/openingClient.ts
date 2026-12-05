@@ -40,6 +40,30 @@ export interface Opening {
   posted_at: string | null;
 }
 
+/** DL-375: an item bought before the ledger starts; land (1500) has no years. */
+export interface OpeningAsset {
+  item: string;
+  account_code: string;
+  name_en: string;
+  name_km: string | null;
+  cost_cents: number;
+  bought_on: string;
+  useful_life_years: number | null;
+  depreciation_before_cents: number;
+  /** The Fixed asset it became, once posted. */
+  asset_number: string | null;
+}
+
+export type NewOpeningAsset = Pick<
+  OpeningAsset,
+  | "item"
+  | "account_code"
+  | "cost_cents"
+  | "bought_on"
+  | "useful_life_years"
+  | "depreciation_before_cents"
+>;
+
 export interface OpeningSheet {
   today: string;
   first_year: number | null;
@@ -47,6 +71,8 @@ export interface OpeningSheet {
   /** The accounts the Owner may type: not control accounts, not tax accounts. */
   accounts: OpeningAccount[];
   typed: OpeningLine[];
+  /** DL-375: the Assets list. */
+  assets: OpeningAsset[];
   /** The control accounts the app works out now from its own lists. */
   worked_out: OpeningLine[];
   /** The posted entry's lines, once posted. */
@@ -66,6 +92,7 @@ export interface OpeningApi {
   read: (propertyId: string) => Promise<OpeningSheet>;
   begin: (propertyId: string, firstYear: number) => Promise<void>;
   setLines: (propertyId: string, lines: TypedLine[]) => Promise<void>;
+  setAssets: (propertyId: string, assets: NewOpeningAsset[]) => Promise<void>;
   post: (propertyId: string) => Promise<void>;
 }
 
@@ -131,6 +158,24 @@ export const openingApi: OpeningApi = {
         };
       }),
       typed: list(data.typed).map(lineOf),
+      assets: list(data.assets).map((item) => {
+        const row = record(item);
+        return {
+          item: text(row.item),
+          account_code: text(row.account_code),
+          name_en: text(row.account_name),
+          name_km: maybeText(row.account_name_km),
+          cost_cents: whole(row.cost_cents),
+          bought_on: text(row.bought_on),
+          useful_life_years:
+            row.useful_life_years === null ||
+            row.useful_life_years === undefined
+              ? null
+              : whole(row.useful_life_years),
+          depreciation_before_cents: whole(row.depreciation_before_cents),
+          asset_number: maybeText(row.asset_number),
+        };
+      }),
       worked_out: list(data.worked_out).map(lineOf),
       posted: list(data.posted).map(lineOf),
       needs_check: whole(data.needs_check),
@@ -148,6 +193,20 @@ export const openingApi: OpeningApi = {
         ...(line.debit_cents > 0 ? { debit_cents: line.debit_cents } : {}),
         ...(line.credit_cents > 0 ? { credit_cents: line.credit_cents } : {}),
         ...(line.memo === null ? {} : { memo: line.memo }),
+      })),
+    });
+  },
+  async setAssets(propertyId, assets) {
+    await change(`${root(propertyId)}/opening-balances/assets`, "PUT", {
+      assets: assets.map((asset) => ({
+        item: asset.item,
+        account_code: asset.account_code,
+        cost_cents: asset.cost_cents,
+        bought_on: asset.bought_on,
+        ...(asset.useful_life_years === null
+          ? {}
+          : { useful_life_years: asset.useful_life_years }),
+        depreciation_before_cents: asset.depreciation_before_cents,
       })),
     });
   },

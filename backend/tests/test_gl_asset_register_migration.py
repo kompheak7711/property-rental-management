@@ -68,6 +68,8 @@ def test_the_register_lists_each_item_with_its_value_and_the_1590_balance(ledger
     number = ledger.scalar("SELECT expense_number FROM app.gl_expenses WHERE id = %s", (expense,))
     assert laptop["expense_number"] == number and laptop["request_number"] is None
     assert laptop["expense_id"] == str(expense)
+    # DL-375 and DL-376: an item bought as an Expense, still in use.
+    assert laptop["from_opening"] is False and laptop["disposal"] is None
 
     february = period(ledger, ledger.today.year - 1, 2)
     ledger.call("gl_run_month_end", february, ledger.owner)
