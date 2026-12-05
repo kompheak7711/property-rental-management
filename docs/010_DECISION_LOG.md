@@ -4720,6 +4720,34 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-306 (red buttons), DL-309 (one filled button), DL-313 (text sizes), DL-317 (error summary), DL-341 (the same page head on the Ledger pages).
 - **Decision date:** 2026-12-04.
 
+## DL-356 — HR design, pull request 2: six new employee items (sex, nationality, emergency contact, contract, why they left, ID end date)
+
+- **Type:** `BUSINESS RULE` and `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Human Resource design": the 6 employee items OK 14:40 "Yes, all 6 changes", pictures OK 14:44, tech plan OK 16:33 "Yes, start coding"). The table and API shapes are Claude's under the owner's 2026-10-23 rule for non-money questions. No money rule changes.
+- **Before.** An employee record had the names, phone, ID details, job, shift, start and end dates and pay, but no sex, no nationality, no one to call in an emergency and no contract. The Labour Ministry's overtime and holiday reports count women (Prakas 112/25), a foreigner needs a work permit, and the Labour Law treats a fixed-term contract (FDC) and a contract with no end date (UDC) differently. Set end date only asked for a free reason, and the ID end date was asked only for files added later.
+- **Rule.**
+  1. **Sex:** Male or Female. Add employee needs it.
+  2. **Nationality:** a country (2-letter ISO code, Cambodia first and chosen at the start). Add employee needs it; the screen shows the country's name in English or Khmer.
+  3. **Emergency contact:** one person with a name, how they are related (father, mother, husband, wife, brother, sister, son, daughter, other relative, friend, other) and a phone of 6 to 30 letters. Add employee needs it. A change is a new line; the newest counts.
+  4. **Contract:** No end date (UDC), or Fixed end date (FDC) with an end date after its start; an optional probation end after the start and at most 3 months after it (the note says 1 month for unskilled work), and not after an FDC's end. Add employee needs the type; the first contract starts on the start date. "Add contract" (no contract yet) or "New contract" on the employee page adds a new line from a date inside the employment; the old line stays in Employment history.
+  5. **Why they left:** Set end date needs one of Resigned, Contract ended, Dismissed, Serious misconduct, Death, Other. The note is now optional; with no note the history shows the reason once.
+  6. **ID end date:** Add employee can save the ID card or passport end date on the ID photo (optional).
+  - Staff added before 4 Dec 2026 keep empty values. Their page shows "Missing" beside each missing item, and Change details or Add contract completes them. Nothing blocks their pay, attendance or the Staff bot.
+  - Everyone who can open Employees sees the items; Owner and Manager (Manage employees) change them. The new tables are append-only like the other HR records.
+- **Built.** Migration `20271005_492` adds `app.employees.sex` and `nationality`, the append-only `app.employee_emergency_contacts` and `app.employee_contracts`, and `app.employment_events.leave_type` (only on a LEFT line); `app.hr_add_employee`, `app.hr_employee_step` (Change details, Set end date and the new step `CONTRACT`), `app.hr_employee_json` (`sex`, `nationality`, `contract`, `missing`) and `app.hr_employee_read` (`emergency_contact`, `contracts`, `leave_type` on history lines). `hr_api.py`: `NewEmployee` needs `sex`, `nationality`, `emergency_contact` and `contract` and takes `id_expires_on`; `EmployeeStep` takes the new fields and the `CONTRACT` step. Screens: `hr/EmployeesPage.tsx` (Add employee in the approved picture's groups: Who they are, ID details, How to reach them, Job and contract, Pay and app sign-in; the new Details rows; the contract window; Set end date asks why they left), `hr/countries.ts` (the 249 ISO countries, names from the browser), `hr/hrClient.ts`, `hr/text.ts`, `hr/hr.css` (an empty choice marks its option boxes red). The screen check's made-up staff have the new items (`e2e/make_hr_fixture.ts`).
+- **Tests:** TEST-FE-2646 to TEST-FE-2651 (Add employee with an FDC, probation and the ID end date; the employee page and "Missing"; Add contract; Change details; why they left in the history; the 3-month probation date and Cambodia first). Database: `test_add_employee_needs_the_new_items`, `test_old_staff_show_what_is_missing_and_can_be_completed`, `test_set_end_date_needs_why_they_left`, `test_new_tables_are_append_only_and_hidden_from_runtime`, `test_the_migration_follows_495_and_is_forward_only`. API: `test_the_new_employee_items_go_through_the_steps`. TEST-FE-1300, TEST-FE-1301, TEST-FE-1400, TEST-FE-1402, TEST-FE-1403 and TEST-FE-2643 now fill the new items.
+- **Khmer:** about 60 new lines (the group names, the items, the 11 relations, the contract words, the 6 leaving types and their messages); they need the native check.
+- **Links:** DL-317 (error summary), DL-357 (night shift), DL-359 (pull request 1).
+- **Decision date:** 2026-12-04.
+
+## DL-357 — Nobody under 18 works the night shift
+
+- **Type:** `BUSINESS RULE` (owner, 4 Dec 2026, one of the 6 employee changes OK 14:40; Labour Law Art. 175).
+- **Rule.** A Property caretaker under 18 on a day does not work the night shift that day. The app refuses a job or shift change to the night shift, and a Weekly plan night shift, for someone under 18 on that day ("Someone under 18 does not work the night shift"). It reads the newest date of birth on file; someone with no date of birth on file is not blocked. The shift box shows "Night shift is only for staff aged 18 or older."
+- **Built.** Migration `20271005_492`: `app.hr_refuse_young_night()` and the constraint triggers `employment_events_night_age` and `shift_plan_entries_night_age`, checked at the end of the transaction (so Add employee's date of birth, saved after the job, is on file). Rows saved before the migration are not refused (all app data is sample data); the migration lists any it finds in its log (tech plan risk 4).
+- **Tests:** `test_nobody_under_18_works_the_night_shift`, `test_the_migration_lists_earlier_night_shifts_under_18`; TEST-FE-2646 (the note under the shift box).
+- **Links:** DL-356.
+- **Decision date:** 2026-12-04.
+
 ## DL-345 — Ledger design, pull request 5: the Ledger Overview and Getting started
 
 - **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Improve Ledger design": phase 1 ideas LD-1 and LD-7 OK 14:10, PRD answers OK 14:16 (red minus outside the 8 reports, riel shown, 6-month chart, the Manager sees the Overview), mock-up OK 14:40, finance review fix 4 OK 14:43, tech plan OK 14:51; the layout and wording below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, database, money rule or permission change. It reads the Overview read of DL-344 and the reads the Ledger pages already use.
@@ -4842,4 +4870,28 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** TEST-FE-2720 (the numbers), TEST-FE-2721 (Waiting for you and the decisions), TEST-FE-2722 (Reports today and Questions to staff), TEST-FE-2723 (hand-overs), TEST-FE-2724 (Books check and today's work), TEST-FE-2725 (This month's main setting and the Manager). Changed on purpose: TEST-FE-2688 (Today shows the numbers) and TEST-FE-2677 (the new screens). Trace entries in `ops/traceability.json`.
 - **Khmer:** the number words, the section headings and the hand-over and setting lines are new and need the native check (PR 6 lists them).
 - **Links:** DL-366, DL-367, DL-291 (AI office), DL-292 (Reports list), DL-281 (Accountant AI history), UI-007.
+- **Decision date:** 2026-12-04.
+
+## DL-369 — AI staff design, pull request 5: the chats like Telegram, and the Work log as cards
+
+- **Type:** `UI DESIGN DECISION` (owner, 4 Dec 2026, thread "Make the AI staff screens look professional": mock-up OK 17:08 (boards "Front desk AI: Chats" on a phone and "Accountant AI: Work log" on an iPad), tech plan OK 17:12 "start coding"; the layout choices below are Claude's under the owner's 2026-10-23 rule for non-money questions). Screens only: no route, answer, database, money rule or permission on the server changes.
+- **Before.** The Chats tab of the AI Manager, the Tenant helper and the Front desk AI, and the Accountant AI's Work log tab, were tables (DL-263, DL-274, DL-280, DL-281; DL-365 made their columns wrap). Messages were cut at 160 letters.
+- **Rule (tech plan "PR 5").**
+  - No table at any screen width. Under a heading for each day ("Today, Friday 04/12/2026" or "Saturday 28/11/2026"), one card for each chat: a tenant in a Unit (Tenant helper), a person in a language (Front desk AI), or the Owner's or the Manager's Telegram chat (AI Manager), on that day. Cards come newest first, as the history does; inside a card the messages are in the order they were sent.
+  - The person's messages are on the left, the AI's on the right, each with a small line: who (Tenant, Customer, Owner, Manager), the time, and for the AI its mark and the cost. The cost shows to the same people as before (those who may open the chats).
+  - The chip at the top of a card says how the chat ended: "Passed to the office" or "Passed to the front desk", "Limit reached", or "Answered by the AI" when every question has its reply; a question with no reply says "No answer yet" under it.
+  - A hand-over is a dashed box under the AI's reply: "Passed to the office at 14:21. Why: AI did not know. Summary for staff: …" (the Front desk AI has no summary). The history reads do not say who answered a hand-over, so the box names the office; the names stay on AI team and the Today tab (DL-368).
+  - The Problem report, visit request and photo marks are chips on the AI's reply (on the question before a reply).
+  - The AI Manager's own messages (morning report, day review, suggestion cards, task notes, hand-overs, FAQ suggestions, warnings, hello) are on the right with what they are and "Sent by the app"; a blocked message is the app's note, with no AI mark and no cost.
+  - A message over 280 letters or 6 lines shows 6 lines and "Show all"; "Show less" folds it again.
+  - The Work log is one card for each reading, night check and note under its day: the job, the time and for whom ("for Dara" or "App"), the cost, what the AI did, and the result as a coloured chip (done, still running, not on a record yet, needs a look, failed); a night check also has "Open Books check".
+  - The filters (Unit, language, job) and "Show older" stay as they were.
+- **Built.**
+  - `frontend/src/aistaff/ChatCards.tsx`: the bubbles, the chat card, the day headings, Show all, and the card of a chat of questions and replies shared by the Tenant helper and the Front desk AI.
+  - `tenanthelper/TenantHelperHistoryPage.tsx`, `frontdeskai/FrontDeskAiHistoryPage.tsx`, `aimanager/AiManagerHistoryPage.tsx` and `accountantai/AccountantAiHistoryPage.tsx` build their cards from the same history reads; the hand-over moved from the marks to its box. The DL-365 table styles of these pages, and the table's column words in each AI's text file, are removed.
+  - `e2e/make_ai_fixture.mjs` puts the filled Problem report on the question, where the server puts it, and adds a chat of the day before with a long answer, so the screen check sees Show all. The screen check takes a message folded at 6 lines with its Show all button as folded on purpose, not cut off.
+- **Screen check.** The four Chats (Work log) tabs pass at the 8 sizes.
+- **Tests:** TEST-FE-2726 (6 lines and Show all), TEST-FE-2727 (one card for a chat of a day, in order, under its day), TEST-FE-2728 (how a chat ended, No answer yet, the marks), TEST-FE-2729 (the AI Manager's chats and the app's messages), TEST-FE-2730 (Front desk AI chats and the hand-over box), TEST-FE-2731 (the Work log cards), TEST-FE-2732 (Khmer). Changed on purpose: TEST-FE-2385, TEST-FE-2392, TEST-FE-2670 (AI Manager), TEST-FE-2411, TEST-FE-2671 (Tenant helper), TEST-FE-2443, TEST-FE-2672 (Front desk AI), TEST-FE-2482, TEST-FE-2484, TEST-FE-2485, TEST-FE-2673 (Accountant AI). Trace entries in `ops/traceability.json`.
+- **Khmer:** the person words, the chat names, the chips, the hand-over box, Show all and Show less, and "for" are new and need the native check (PR 6 lists them).
+- **Links:** DL-366 to DL-368, DL-263, DL-274, DL-280, DL-281, DL-365, UI-007.
 - **Decision date:** 2026-12-04.

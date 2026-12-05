@@ -1044,35 +1044,6 @@ table.ui-table td.wrap {
   min-width: 9rem;
 }
 
-/* DL-365: in the Tenant helper and Front desk AI history a long mark ("Passed to front desk:
-   Asked for a lower price") may take two lines, so the Cost column stays in view on an iPad. */
-table.ui-table td.ui-marks {
-  white-space: normal;
-  min-width: 8rem;
-}
-
-table.ui-table td.ui-marks .ui-chip {
-  margin: 2px 4px 2px 0;
-  border-radius: var(--radius-l);
-  white-space: normal;
-}
-
-/* DL-365: on an iPad the Tenant helper history shows the tenant under the Unit, not in a column
-   of its own, so the Cost column stays in view. */
-table.ui-table.ui-helperlist .ui-phone {
-  display: none;
-}
-
-@media (max-width: 1023px) {
-  table.ui-table.ui-helperlist .ui-wide {
-    display: none;
-  }
-
-  table.ui-table.ui-helperlist .ui-phone {
-    display: block;
-    white-space: normal;
-  }
-}
 table.ui-table td {
   padding: 12px 14px;
   white-space: nowrap;

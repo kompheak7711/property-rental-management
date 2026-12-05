@@ -53,10 +53,65 @@ export interface TelegramLink {
   unlink_reason?: string | null;
 }
 
+// HR design (DL-356, owner 04/12/2026): the six new employee items.
+export type Sex = "MALE" | "FEMALE";
+export const RELATIONS = [
+  "FATHER",
+  "MOTHER",
+  "HUSBAND",
+  "WIFE",
+  "BROTHER",
+  "SISTER",
+  "SON",
+  "DAUGHTER",
+  "OTHER_RELATIVE",
+  "FRIEND",
+  "OTHER",
+] as const;
+export type Relation = (typeof RELATIONS)[number];
+export const LEAVE_TYPES = [
+  "RESIGNED",
+  "CONTRACT_ENDED",
+  "DISMISSED",
+  "SERIOUS_MISCONDUCT",
+  "DEATH",
+  "OTHER",
+] as const;
+export type LeaveType = (typeof LEAVE_TYPES)[number];
+export type ContractType = "UDC" | "FDC";
+/** What an employee saved before 04/12/2026 may still miss. */
+export type MissingItem =
+  | "SEX"
+  | "NATIONALITY"
+  | "EMERGENCY_CONTACT"
+  | "CONTRACT";
+
+export interface Contract {
+  contract_id: string;
+  contract_type: ContractType;
+  starts_on: string;
+  ends_on: string | null;
+  probation_ends_on: string | null;
+  at: string;
+}
+
+export interface EmergencyContact {
+  name: string;
+  relation: Relation;
+  phone: string;
+  at?: string;
+}
+
 export interface Employee extends Named {
   employee_id: string;
   employee_code: string;
   phone: string | null;
+  sex?: Sex | null;
+  /** A 2-letter ISO 3166 country code; KH is Cambodia. */
+  nationality?: string | null;
+  /** The newest contract (the newest start date). */
+  contract?: Contract | null;
+  missing?: MissingItem[];
   version: number;
   user: {
     actor_id: string;
@@ -85,6 +140,8 @@ export interface HistoryLine {
   shift_code: ShiftCode | null;
   usual_day_off: number | null;
   reason: string | null;
+  /** Why they left, on the LEFT line (end dates set after 04/12/2026). */
+  leave_type?: LeaveType | null;
   at: string;
   by: string | null;
 }
@@ -103,6 +160,9 @@ export interface EmployeeDocument {
 export interface EmployeeDetail extends Employee {
   can_see_salaries: boolean;
   history: HistoryLine[];
+  emergency_contact?: EmergencyContact | null;
+  /** Every contract, the newest start first. */
+  contracts?: (Contract & { reason: string; by: string | null })[];
   pay_history?:
     | (PayTerms & {
         pay_term_id: string;

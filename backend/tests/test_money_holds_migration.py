@@ -114,10 +114,10 @@ def _waiting(books: Books) -> int:
     )
 
 
-def test_migration_496_follows_495_and_is_the_head() -> None:
+def test_migration_496_follows_492_and_is_the_head() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     migration = scripts.get_revision(REVISION)
-    assert migration is not None and migration.down_revision == "20271010_495"
+    assert migration is not None and migration.down_revision == "20271005_492"
     assert scripts.get_heads() == [REVISION]
 
 

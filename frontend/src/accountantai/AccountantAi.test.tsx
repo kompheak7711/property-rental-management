@@ -220,7 +220,7 @@ describe("Accountant AI settings tab", () => {
 });
 
 describe("Accountant AI history", () => {
-  it("TEST-FE-2482 (DL-281, mock-up phase 4) lists each reading, night check and note with the time, job, who, what the AI did, the result and the cost", async () => {
+  it("TEST-FE-2482 (DL-281, DL-369) shows each reading, night check and note as a card under its day, with the job, the time, for whom, the cost, what the AI did and the result", async () => {
     const api = fakeApi();
     showHistory(api);
     expect(
@@ -228,43 +228,56 @@ describe("Accountant AI history", () => {
         "Every reading, check and note, newest first. Owner only. Read only. Kept 12 months.",
       ),
     ).toBeTruthy();
-    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    // DL-369: no table; a heading for each day, then one card for each job.
+    expect(screen.queryByRole("table")).toBeNull();
     expect(
-      rows.slice(1).map((row) =>
-        within(row)
-          .getAllByRole("cell")
-          .map((cell) => cell.textContent),
+      [...document.querySelectorAll(".ais-day-head")].map(
+        (head) => head.textContent,
       ),
+    ).toEqual(["Wednesday 25/11/2026", "Tuesday 03/11/2026"]);
+    expect(
+      screen
+        .getAllByRole("article")
+        .map((card) =>
+          [...card.querySelectorAll(".ui-chip, span, p")]
+            .filter((part) => part.children.length === 0)
+            .map((part) => part.textContent),
+        ),
     ).toEqual([
       [
-        "25 Nov, 10:41",
         "Read the bill",
-        "Dara",
+        "10:41 · for Dara",
+        "$0.03",
         "Read 8 fields from a Sok Heng Hardware bill, $2.50",
         "Sent with ER-0063",
-        "$0.03",
       ],
       [
-        "25 Nov, 02:00",
         "Books check",
-        "App",
+        "02:00 · App",
+        "$0.02",
         "Night check: 2 to fix, 3 to check, 1 for your information",
         "The AI wrote 1 of 1 reasons for unusual amounts",
-        "$0.02",
       ],
       [
-        "3 Nov, 16:12",
         "Month note",
-        "App",
+        "16:12 · App",
+        "$0.05",
         "Note for October 2026, try 1, 186 words",
         "Shown; all 14 numbers match",
-        "$0.05",
       ],
     ]);
+    const night = within(
+      screen.getByRole("article", { name: "Books check, 02:00" }),
+    );
+    expect(
+      night
+        .getByRole("link", { name: "Open Books check" })
+        .getAttribute("href"),
+    ).toBe("#/bookscheck");
     expect(api.history).toHaveBeenCalledWith("p1", null, null);
   });
 
-  it("TEST-FE-2673 (DL-365) wraps what the AI did and the result, so the cost stays in view", async () => {
+  it("TEST-FE-2673 (DL-365, DL-369) shows what the AI did and the result whole in the job's card, with the cost at its top", async () => {
     showHistory(fakeApi());
     const did = await screen.findByText(
       "Night check: 2 to fix, 3 to check, 1 for your information",
@@ -272,11 +285,13 @@ describe("Accountant AI history", () => {
     const result = screen.getByText(
       "The AI wrote 1 of 1 reasons for unusual amounts",
     );
-    expect(did.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(result.closest("td")?.classList.contains("wrap")).toBe(true);
+    const card = did.closest("article");
+    expect(card?.classList.contains("ais-job")).toBe(true);
+    expect(result.closest("article")).toBe(card);
+    expect(result.classList.contains("ok")).toBe(true);
     expect(
-      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
-    ).toBe(false);
+      screen.getByText("$0.02").closest(".ais-job-top")?.parentElement,
+    ).toBe(card);
   });
 
   it("TEST-FE-2483 (DL-281) says in plain words what became of each try: not read, off, the limit, failed, stopped and waiting", () => {
@@ -361,7 +376,7 @@ describe("Accountant AI history", () => {
     );
   });
 
-  it("TEST-FE-2484 (DL-281) filters by job, pages older rows and says when a job has nothing", async () => {
+  it("TEST-FE-2484 (DL-281, DL-369) filters by job, pages older cards and says when a job has nothing", async () => {
     const history = vi
       .fn()
       .mockResolvedValueOnce({ items: [READ], next_before: READ.occurred_at })
@@ -370,9 +385,9 @@ describe("Accountant AI history", () => {
     showHistory(fakeApi({ history }));
     fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
     expect(
-      await screen.findByText("Books check", { selector: "td" }),
+      await screen.findByRole("article", { name: "Books check, 02:00" }),
     ).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(history).toHaveBeenLastCalledWith("p1", null, READ.occurred_at);
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Job"), {
@@ -415,9 +430,9 @@ describe("Accountant AI history", () => {
       await screen.findByRole("button", { name: "ព្យាយាមម្ដងទៀត" }),
     );
     expect(
-      await screen.findByText("កំណត់ចំណាំប្រចាំខែ", { selector: "td" }),
+      await screen.findByText("កំណត់ចំណាំប្រចាំខែ", { selector: ".ui-chip" }),
     ).toBeTruthy();
-    expect(screen.getByText("កម្មវិធី")).toBeTruthy();
+    expect(screen.getByText("16:12 · កម្មវិធី")).toBeTruthy();
   });
 });
 

@@ -269,12 +269,33 @@ const PEOPLE: Person[] = [
 
 const code = (n: number) => `E-${String(n).padStart(3, "0")}`;
 
+// HR design PR 2 (DL-356): sex, nationality and a contract for everyone; Heng Bopha (9) was
+// added before 04/12/2026 and still misses her emergency contact and contract.
+const FEMALE = new Set([3, 4, 7, 8, 9]);
+const OLD_RECORD = 9;
+
+function contractOf(person: Person): Employee["contract"] {
+  if (person.n === OLD_RECORD) return null;
+  return {
+    contract_id: made("a", person.n),
+    contract_type: "UDC",
+    starts_on: person.hired,
+    ends_on: null,
+    probation_ends_on: null,
+    at: at(person.hired, "09:00"),
+  };
+}
+
 function employee(person: Person): Employee {
   return {
     employee_id: made("e", person.n),
     employee_code: code(person.n),
     name_en: person.en,
     name_km: person.km,
+    sex: FEMALE.has(person.n) ? "FEMALE" : "MALE",
+    nationality: "KH",
+    contract: contractOf(person),
+    missing: person.n === OLD_RECORD ? ["EMERGENCY_CONTACT", "CONTRACT"] : [],
     phone: person.phone,
     version: 3,
     user: null,
@@ -324,8 +345,39 @@ const named = (n: number) => {
 };
 
 /** Sok Vanna's page: a caretaker on the morning shift, with Telegram, ID, files and history. */
+const VANNA_CONTRACTS: NonNullable<EmployeeDetail["contracts"]> = [
+  {
+    contract_id: made("a", 22),
+    contract_type: "FDC",
+    starts_on: "2026-01-04",
+    ends_on: "2028-01-03",
+    probation_ends_on: null,
+    reason: "Second contract, 2 years",
+    at: at("2026-01-02", "10:15"),
+    by: "Owner",
+  },
+  {
+    contract_id: made("a", 21),
+    contract_type: "FDC",
+    starts_on: "2025-03-03",
+    ends_on: "2026-01-03",
+    probation_ends_on: "2025-05-02",
+    reason: "New employee",
+    at: at("2025-02-24", "09:30"),
+    by: "Owner",
+  },
+];
+
 const VANNA: EmployeeDetail = {
   ...employee(byNumber(2)),
+  contract: VANNA_CONTRACTS[0] ?? null,
+  contracts: VANNA_CONTRACTS,
+  emergency_contact: {
+    name: "Sok Chenda",
+    relation: "WIFE",
+    phone: "017 555 214",
+    at: at("2025-02-24", "09:30"),
+  },
   can_see_salaries: true,
   history: [
     {

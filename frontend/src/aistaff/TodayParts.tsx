@@ -38,12 +38,13 @@ import {
 } from "../aioffice/officeParts";
 import { Report } from "../aioffice/ReportsList";
 import { type AoTextKey, aot } from "../aioffice/text";
-import { momentText, todayInPhnomPenh } from "../shell/format";
+import { todayInPhnomPenh } from "../shell/format";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
 import type { AiStaffId } from "./AiFace";
 import { aiPageHash } from "./aiPages";
+import { timeOf } from "./ChatCards";
 import { ast } from "./text";
 
 function Section({
@@ -63,12 +64,6 @@ function Section({
       {children}
     </section>
   );
-}
-
-/** "07:42" in Phnom Penh. */
-function timeOf(iso: string): string {
-  const text = momentText(iso);
-  return text.split(" ")[1] ?? text;
 }
 
 function QuestionChip({

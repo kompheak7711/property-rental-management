@@ -81,14 +81,8 @@ const TEXT = {
     "Every message to and from the bot, newest first. Owner only. Read only.",
     "សារទាំងអស់ទៅ និងពីបូត ថ្មីបំផុតមុន។ សម្រាប់ម្ចាស់តែប៉ុណ្ណោះ។ អានបានតែប៉ុណ្ណោះ។",
   ],
-  ah_when: ["Date and time", "កាលបរិច្ឆេទ និងម៉ោង"],
-  ah_type: ["Type", "ប្រភេទ"],
-  ah_message: ["Message", "សារ"],
-  ah_answer: ["AI answer", "ចម្លើយ AI"],
-  ah_cost: ["Cost", "ថ្លៃ"],
   ah_none: ["No messages yet.", "មិនទាន់មានសារទេ។"],
   ah_more: ["Show older", "បង្ហាញចាស់ជាងនេះ"],
-  ah_sent_by_app: ["Sent by the app", "ផ្ញើដោយកម្មវិធី"],
   k_QUESTION: ["Question", "សំណួរ"],
   k_ANSWER: ["Answer", "ចម្លើយ"],
   k_MORNING_REPORT: ["Morning report", "របាយការណ៍ពេលព្រឹក"],
@@ -102,7 +96,6 @@ const TEXT = {
   k_TASK_NOTE: ["Task note: cannot do", "កំណត់ចំណាំការងារ៖ មិនអាចធ្វើបាន"],
   k_HANDOVER: ["Hand-over to the Manager", "ការបញ្ជូនទៅអ្នកគ្រប់គ្រង"],
   k_FAQ_SUGGESTION: ["FAQ suggestion", "សំណើ FAQ"],
-  ah_manager_chat: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
   // DL-288: the Manager in the AI Manager bot.
   am_title: ["Manager's Telegram", "Telegram របស់អ្នកគ្រប់គ្រង"],
   am_sub: [

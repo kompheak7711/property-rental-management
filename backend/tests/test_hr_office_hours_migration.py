@@ -20,6 +20,7 @@ import pytest
 from test_hr_employees_migration import (
     ADD,
     IDENTITY,
+    NEW_ITEMS,
     HrDatabase,
     add_employee,
     id_document,
@@ -54,6 +55,7 @@ def form(db: HrDatabase, **change: Any) -> str:
         "start_date": str(db.today),
         "identity": IDENTITY,
         "id_document": id_document(),
+        **NEW_ITEMS,
     } | change
     return json.dumps({key: value for key, value in body.items() if value is not None})
 
@@ -249,7 +251,7 @@ def test_add_employee_checks_the_same_id_number(hr_database: HrDatabase) -> None
     )
     assert f"This ID number belongs to {code} Sok Mara, who still works here" in message
     left = db.today - timedelta(days=1)
-    step(db, first, "LEAVE", effective_date=str(left), reason="Moved away")
+    step(db, first, "LEAVE", effective_date=str(left), reason="Moved away", leave_type="RESIGNED")
     message = refused(
         db.runtime_url, "22023", ADD, db.property_id, form(db, identity=same), db.manager
     )

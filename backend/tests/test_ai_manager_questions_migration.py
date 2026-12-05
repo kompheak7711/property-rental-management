@@ -29,7 +29,7 @@ from test_ai_manager_manager_migration import (
 )
 from test_ai_manager_reviews_migration import _link, _now, _today, _unit
 from test_default_role_bundles_migration import SEED_QUERY
-from test_hr_employees_migration import ADD, id_document
+from test_hr_employees_migration import ADD, NEW_ITEMS, id_document
 from test_parking_spaces_migration import Db, connection, migrated_database_url, refusal, setup
 from test_role_bundle_migration import add_account, assign
 
@@ -127,6 +127,8 @@ def _worker(
             "place_of_birth": "Kandal",
         },
         "id_document": id_document(),
+        # DL-356: Add employee also needs these (migration 20271005_492).
+        **NEW_ITEMS,
     }
     employee = UUID(str(_one(connection, ADD, (prop, json.dumps(form), owner))))
     if chat is not None:

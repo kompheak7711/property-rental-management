@@ -356,3 +356,141 @@
   color: var(--link);
   font-weight: 600;
 }
+
+/* PR 5 (DL-369): the chats like Telegram (mock-up "Front desk AI: Chats"). One card for a chat
+   under a heading for its day; the person's messages on the left, the AI's on the right, each
+   with a small line of who, the time and the cost; a hand-over as a dashed box. A long message
+   shows 6 lines and Show all. The Accountant AI's Work log is one card for each job. */
+.ais-days {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ais-day-head {
+  margin: 0 0 10px;
+  font-size: var(--fs-l);
+}
+
+.ais-chat,
+.ais-job {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ais-chat-top,
+.ais-job-top,
+.ais-job-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.ais-chat-top h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.ais-chat-top .ui-chip,
+.ais-job-top .ais-cost {
+  margin-left: auto;
+}
+
+.ais-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ais-turn[data-side="ai"] {
+  align-items: flex-end;
+}
+
+.ais-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: min(86%, 640px);
+  padding: 10px 12px;
+  font-size: var(--fs-m);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ais-person {
+  border-radius: var(--radius-l) var(--radius-l) var(--radius-l) var(--radius-s);
+  background: var(--sunken);
+}
+
+.ais-ai {
+  border-radius: var(--radius-l) var(--radius-l) var(--radius-s) var(--radius-l);
+  background: var(--warn-bg);
+}
+
+.ais-text {
+  white-space: pre-line;
+}
+
+.ais-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
+.ais-label {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.ais-note {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+.ais-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ais-marks .ui-chip,
+.ais-job-foot .ui-chip {
+  white-space: normal;
+}
+
+.ais-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.ais-hand {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  font-size: var(--fs-s);
+  line-height: 1.45;
+}
+
+.ais-hand .shell-icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.ais-job p {
+  margin: 0;
+}

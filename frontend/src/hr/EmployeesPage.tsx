@@ -29,19 +29,27 @@ import {
 } from "./common";
 import {
   type Body,
+  type Contract,
+  type ContractType,
   type Employee,
   type EmployeeCard,
   type EmployeeDetail,
   type HrApi,
   hrApi as defaultHrApi,
   type HrChoices,
+  LEAVE_TYPES,
+  type LeaveType,
   type NewCardCode,
   type PayMethod,
+  RELATIONS,
+  type Relation,
   type ReportRole,
   type CaretakerShift,
+  type Sex,
   type ShiftCode,
   type StaffRequest,
 } from "./hrClient";
+import { CAMBODIA, countryChoices, countryName } from "./countries";
 import { PrintCardDialog } from "./StaffCardPrint";
 import { codeText, ht, type HrTextKey } from "./text";
 import { PageHeader } from "../shell/layouts";
@@ -388,7 +396,18 @@ function EmployeeList({
 /* ---------- Add employee ---------- */
 
 /** The Add employee boxes that can be marked wrong (HR design fix 4, DL-359). */
-type AddBox = "en" | "km" | "start" | "idn" | "dob" | "pob" | "addr" | "photo";
+type AddBox =
+  | "en"
+  | "km"
+  | "sex"
+  | "start"
+  | "idn"
+  | "dob"
+  | "pob"
+  | "addr"
+  | "photo"
+  | ContactBox
+  | ContractBox;
 
 function AddEmployeeDialog({
   language,
@@ -407,6 +426,8 @@ function AddEmployeeDialog({
 }) {
   const [nameEn, setNameEn] = useState("");
   const [nameKm, setNameKm] = useState("");
+  const [sex, setSex] = useState<Sex | "">("");
+  const [nationality, setNationality] = useState(CAMBODIA);
   const [phone, setPhone] = useState("");
   const [job, setJob] = useState(choices.job_titles[0]?.id ?? "");
   const [shift, setShift] = useState<CaretakerShift>("MORNING");
@@ -415,11 +436,14 @@ function AddEmployeeDialog({
   const [idType, setIdType] =
     useState<(typeof ID_TYPES)[number]>("NATIONAL_ID");
   const [idNumber, setIdNumber] = useState("");
+  const [idEnd, setIdEnd] = useState("");
   const [birth, setBirth] = useState("");
   const [birthPlace, setBirthPlace] = useState("");
   const [nssf, setNssf] = useState("");
   const [address, setAddress] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
+  const [contact, setContact] = useState<ContactDraft>(NO_CONTACT);
+  const [contract, setContract] = useState<ContractDraft>(NO_CONTRACT);
   const [hireAgain, setHireAgain] = useState(false);
   const [user, setUser] = useState("");
   const [salary, setSalary] = useState("");
@@ -442,9 +466,13 @@ function AddEmployeeDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    const found: Partial<Record<AddBox, HrTextKey>> = {};
+    const found: Partial<Record<AddBox, HrTextKey>> = {
+      ...contactProblems(contact),
+      ...contractProblems(contract, start),
+    };
     if (nameEn.trim() === "") found.en = "ae_miss_name_en";
     if (nameKm.trim() === "") found.km = "ae_miss_name_km";
+    if (sex === "") found.sex = "ae_miss_sex";
     if (start === "") found.start = "ae_miss_start";
     if (idNumber.trim() === "") found.idn = "ae_miss_id_number";
     if (birth === "") found.dob = "ae_miss_birth";
@@ -459,11 +487,13 @@ function AddEmployeeDialog({
       setError(ht(language, "e_no_jobs"));
       return;
     }
-    if (Object.keys(found).length > 0 || photo === null) return;
+    if (Object.keys(found).length > 0 || photo === null || sex === "") return;
     const idPhoto = photo;
     const body: Body = {
       name_en: nameEn.trim(),
       name_km: nameKm.trim(),
+      sex,
+      nationality,
       ...jobBody(choices.job_titles, job, shift, dayOff),
       start_date: start,
       identity: {
@@ -474,7 +504,10 @@ function AddEmployeeDialog({
         home_address: address.trim(),
         ...(nssf.trim() === "" ? {} : { nssf_number: nssf.trim() }),
       },
+      emergency_contact: contactBody(contact),
+      contract: contractBody(contract),
     };
+    if (idEnd !== "") body.id_expires_on = idEnd;
     if (hireAgain) body.hire_again = true;
     if (phone.trim() !== "") body.phone = phone.trim();
     if (user !== "") body.user_actor_id = user;
@@ -516,6 +549,8 @@ function AddEmployeeDialog({
       {choices.job_titles.length === 0 && (
         <p className="ui-notice warn">{ht(language, "e_no_jobs")}</p>
       )}
+      {/* HR design PR 2 (DL-356, picture OK 04/12/2026): the boxes in the picture's groups. */}
+      <h4>{ht(language, "e_who_head")}</h4>
       <Field
         error={boxError("en")}
         id="hr-ae-en"
@@ -549,45 +584,52 @@ function AddEmployeeDialog({
           value={nameKm}
         />
       </Field>
-      <Field
-        id="hr-ae-ph"
-        label={ht(language, "e_phone")}
-        note={ht(language, "optional")}
-      >
-        <input
-          id="hr-ae-ph"
-          inputMode="tel"
-          maxLength={30}
-          onChange={(event) => {
-            setPhone(event.target.value);
-          }}
-          value={phone}
-        />
-      </Field>
-      <JobFields
-        dayOff={dayOff}
-        job={job}
-        jobs={choices.job_titles}
+      <Choice
+        error={boxError("sex")}
+        id="hr-ae-sex"
+        label={(code) => codeText(language, "sex_", code)}
+        legend={ht(language, "e_sex")}
+        note={ht(language, "required")}
+        onChange={setSex}
+        options={SEXES}
+        value={sex}
+      />
+      <NationalityField
+        id="hr-ae-nat"
         language={language}
-        prefix="hr-ae"
-        setDayOff={setDayOff}
-        setJob={setJob}
-        setShift={setShift}
-        shift={shift}
+        onChange={setNationality}
+        required
+        value={nationality}
       />
       <Field
-        error={boxError("start")}
-        id="hr-ae-start"
-        label={ht(language, "e_start")}
+        error={boxError("dob")}
+        id="hr-ae-dob"
+        label={ht(language, "e_birth")}
         note={ht(language, "required")}
       >
         <DateInput
-          describedBy={wrong.start === undefined ? undefined : "hr-ae-start-e"}
-          id="hr-ae-start"
-          invalid={wrong.start !== undefined}
+          describedBy={wrong.dob === undefined ? undefined : "hr-ae-dob-e"}
+          id="hr-ae-dob"
+          invalid={wrong.dob !== undefined}
           language={language}
-          onChange={setStart}
-          value={start}
+          onChange={setBirth}
+          value={birth}
+        />
+      </Field>
+      <Field
+        error={boxError("pob")}
+        id="hr-ae-pob"
+        label={ht(language, "e_birth_place")}
+        note={ht(language, "required")}
+      >
+        <input
+          {...marked("pob", "hr-ae-pob")}
+          id="hr-ae-pob"
+          maxLength={200}
+          onChange={(event) => {
+            setBirthPlace(event.target.value);
+          }}
+          value={birthPlace}
         />
       </Field>
       <h4>{ht(language, "e_id_head")}</h4>
@@ -628,34 +670,15 @@ function AddEmployeeDialog({
         />
       </Field>
       <Field
-        error={boxError("dob")}
-        id="hr-ae-dob"
-        label={ht(language, "e_birth")}
-        note={ht(language, "required")}
+        id="hr-ae-idend"
+        label={ht(language, "e_id_end")}
+        note={ht(language, "optional")}
       >
         <DateInput
-          describedBy={wrong.dob === undefined ? undefined : "hr-ae-dob-e"}
-          id="hr-ae-dob"
-          invalid={wrong.dob !== undefined}
+          id="hr-ae-idend"
           language={language}
-          onChange={setBirth}
-          value={birth}
-        />
-      </Field>
-      <Field
-        error={boxError("pob")}
-        id="hr-ae-pob"
-        label={ht(language, "e_birth_place")}
-        note={ht(language, "required")}
-      >
-        <input
-          {...marked("pob", "hr-ae-pob")}
-          id="hr-ae-pob"
-          maxLength={200}
-          onChange={(event) => {
-            setBirthPlace(event.target.value);
-          }}
-          value={birthPlace}
+          onChange={setIdEnd}
+          value={idEnd}
         />
       </Field>
       <Field
@@ -670,23 +693,6 @@ function AddEmployeeDialog({
             setNssf(event.target.value);
           }}
           value={nssf}
-        />
-      </Field>
-      <Field
-        error={boxError("addr")}
-        id="hr-ae-addr"
-        label={ht(language, "e_address")}
-        note={ht(language, "required")}
-      >
-        <textarea
-          {...marked("addr", "hr-ae-addr")}
-          id="hr-ae-addr"
-          maxLength={300}
-          onChange={(event) => {
-            setAddress(event.target.value);
-          }}
-          rows={2}
-          value={address}
         />
       </Field>
       <Field
@@ -707,6 +713,82 @@ function AddEmployeeDialog({
           type="file"
         />
       </Field>
+      <h4>{ht(language, "e_reach_head")}</h4>
+      <Field
+        id="hr-ae-ph"
+        label={ht(language, "e_phone")}
+        note={ht(language, "optional")}
+      >
+        <input
+          id="hr-ae-ph"
+          inputMode="tel"
+          maxLength={30}
+          onChange={(event) => {
+            setPhone(event.target.value);
+          }}
+          value={phone}
+        />
+      </Field>
+      <Field
+        error={boxError("addr")}
+        id="hr-ae-addr"
+        label={ht(language, "e_address")}
+        note={ht(language, "required")}
+      >
+        <textarea
+          {...marked("addr", "hr-ae-addr")}
+          id="hr-ae-addr"
+          maxLength={300}
+          onChange={(event) => {
+            setAddress(event.target.value);
+          }}
+          rows={2}
+          value={address}
+        />
+      </Field>
+      <ContactFields
+        language={language}
+        onChange={setContact}
+        prefix="hr-ae"
+        required
+        value={contact}
+        wrong={wrong}
+      />
+      <h4>{ht(language, "e_job_head")}</h4>
+      <JobFields
+        dayOff={dayOff}
+        job={job}
+        jobs={choices.job_titles}
+        language={language}
+        prefix="hr-ae"
+        setDayOff={setDayOff}
+        setJob={setJob}
+        setShift={setShift}
+        shift={shift}
+      />
+      <Field
+        error={boxError("start")}
+        id="hr-ae-start"
+        label={ht(language, "e_start")}
+        note={ht(language, "required")}
+      >
+        <DateInput
+          describedBy={wrong.start === undefined ? undefined : "hr-ae-start-e"}
+          id="hr-ae-start"
+          invalid={wrong.start !== undefined}
+          language={language}
+          onChange={setStart}
+          value={start}
+        />
+      </Field>
+      <ContractFields
+        language={language}
+        onChange={setContract}
+        prefix="hr-ae"
+        value={contract}
+        wrong={wrong}
+      />
+      <h4>{ht(language, "e_pay_signin_head")}</h4>
       <Field
         id="hr-ae-user"
         label={ht(language, "e_signin")}
@@ -731,7 +813,6 @@ function AddEmployeeDialog({
       </Field>
       {choices.can_change_salaries ? (
         <>
-          <h4>{ht(language, "e_pay")}</h4>
           <p className="ui-muted ui-small">{ht(language, "e_pay_first")}</p>
           <PayFields
             abaName={abaName}
@@ -764,6 +845,360 @@ function AddEmployeeDialog({
       )}
       <Failure text={error ?? failure} />
     </Dialog>
+  );
+}
+
+// HR design PR 2 (DL-356, owner 04/12/2026): the boxes of the six new employee items, shared by
+// Add employee, Change details, Add contract and Set end date.
+
+const SEXES: readonly Sex[] = ["MALE", "FEMALE"];
+const CONTRACT_TYPES: readonly ContractType[] = ["UDC", "FDC"];
+
+/** The ISO day n months after the day (the last day of a shorter month). */
+export function monthsAfter(day: string, months: number): string {
+  const year = Number(day.slice(0, 4));
+  const month = Number(day.slice(5, 7));
+  const date = Number(day.slice(8, 10));
+  const first = new Date(Date.UTC(year, month - 1 + months, 1));
+  const last = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  first.setUTCDate(Math.min(date, last));
+  return first.toISOString().slice(0, 10);
+}
+
+/** Option buttons in one row, with the box's own red message (DL-317). */
+function Choice<T extends string>({
+  id,
+  legend,
+  note,
+  options,
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  legend: string;
+  note: string;
+  options: readonly T[];
+  label: (code: T) => string;
+  value: T | "";
+  onChange: (code: T) => void;
+  error: string | null;
+}) {
+  return (
+    <div className="ui-field">
+      <fieldset
+        {...(error === null
+          ? {}
+          : { "aria-invalid": true, "aria-describedby": `${id}-e` })}
+        className="ui-radios ui-radios-row"
+        id={id}
+        role="radiogroup"
+      >
+        <legend>
+          {legend}
+          <span className="req">{note}</span>
+        </legend>
+        {options.map((code) => (
+          <label className="ui-chk" key={code}>
+            <input
+              checked={value === code}
+              name={id}
+              onChange={() => {
+                onChange(code);
+              }}
+              type="radio"
+              value={code}
+            />
+            {label(code)}
+          </label>
+        ))}
+      </fieldset>
+      {error !== null && (
+        <p className="ui-error" id={`${id}-e`}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function NationalityField({
+  id,
+  language,
+  value,
+  onChange,
+  required = false,
+}: {
+  id: string;
+  language: Language;
+  value: string;
+  onChange: (code: string) => void;
+  required?: boolean;
+}) {
+  const countries = useMemo(() => countryChoices(language), [language]);
+  return (
+    <Field
+      id={id}
+      label={ht(language, "e_nationality")}
+      note={ht(language, required ? "required" : "optional")}
+    >
+      <select
+        id={id}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        value={value}
+      >
+        {value === "" && <option value="">{ht(language, "e_choose")}</option>}
+        {countries.map((one) => (
+          <option key={one.code} value={one.code}>
+            {one.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+type ContactBox = "ecn" | "ecr" | "ecp";
+
+interface ContactDraft {
+  name: string;
+  relation: Relation | "";
+  phone: string;
+}
+
+const NO_CONTACT: ContactDraft = { name: "", relation: "", phone: "" };
+
+function contactProblems(
+  contact: ContactDraft,
+): Partial<Record<ContactBox, HrTextKey>> {
+  const found: Partial<Record<ContactBox, HrTextKey>> = {};
+  if (contact.name.trim() === "") found.ecn = "ae_miss_ec_name";
+  if (contact.relation === "") found.ecr = "ae_miss_ec_relation";
+  if (contact.phone.trim().length < 6) found.ecp = "ae_miss_ec_phone";
+  return found;
+}
+
+function contactBody(contact: ContactDraft): Body {
+  return {
+    name: contact.name.trim(),
+    relation: contact.relation,
+    phone: contact.phone.trim(),
+  };
+}
+
+function ContactFields({
+  language,
+  prefix,
+  value,
+  onChange,
+  wrong,
+  required = false,
+}: {
+  language: Language;
+  prefix: string;
+  value: ContactDraft;
+  onChange: (value: ContactDraft) => void;
+  wrong: Partial<Record<string, HrTextKey>>;
+  required?: boolean;
+}) {
+  const note = ht(language, required ? "required" : "optional");
+  const error = (box: ContactBox) => {
+    const key = wrong[box];
+    return key === undefined ? null : ht(language, key);
+  };
+  const marked = (box: ContactBox, id: string) =>
+    wrong[box] === undefined
+      ? {}
+      : { "aria-invalid": true, "aria-describedby": `${id}-e` };
+  return (
+    <>
+      <Field
+        error={error("ecn")}
+        id={`${prefix}-ecn`}
+        label={ht(language, "e_ec_name")}
+        note={note}
+      >
+        <input
+          {...marked("ecn", `${prefix}-ecn`)}
+          id={`${prefix}-ecn`}
+          maxLength={120}
+          onChange={(event) => {
+            onChange({ ...value, name: event.target.value });
+          }}
+          value={value.name}
+        />
+      </Field>
+      <Field
+        error={error("ecr")}
+        id={`${prefix}-ecr`}
+        label={ht(language, "e_ec_relation")}
+        note={note}
+      >
+        <select
+          {...marked("ecr", `${prefix}-ecr`)}
+          id={`${prefix}-ecr`}
+          onChange={(event) => {
+            onChange({ ...value, relation: event.target.value as Relation });
+          }}
+          value={value.relation}
+        >
+          <option value="">{ht(language, "e_choose")}</option>
+          {RELATIONS.map((code) => (
+            <option key={code} value={code}>
+              {codeText(language, "rel_", code)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field
+        error={error("ecp")}
+        id={`${prefix}-ecp`}
+        label={ht(language, "e_ec_phone")}
+        note={note}
+      >
+        <input
+          {...marked("ecp", `${prefix}-ecp`)}
+          id={`${prefix}-ecp`}
+          inputMode="tel"
+          maxLength={30}
+          onChange={(event) => {
+            onChange({ ...value, phone: event.target.value });
+          }}
+          value={value.phone}
+        />
+      </Field>
+    </>
+  );
+}
+
+type ContractBox = "ct" | "cte" | "prob";
+
+interface ContractDraft {
+  type: ContractType | "";
+  end: string;
+  probation: string;
+}
+
+const NO_CONTRACT: ContractDraft = { type: "", end: "", probation: "" };
+
+/** The contract rules the server checks too: FDC ends after its start; probation within 3 months. */
+function contractProblems(
+  contract: ContractDraft,
+  start: string,
+): Partial<Record<ContractBox, HrTextKey>> {
+  const found: Partial<Record<ContractBox, HrTextKey>> = {};
+  if (contract.type === "") found.ct = "ae_miss_contract";
+  if (contract.type === "FDC") {
+    if (contract.end === "") found.cte = "ae_miss_contract_end";
+    else if (start !== "" && contract.end <= start)
+      found.cte = "ae_contract_end_after";
+  }
+  if (contract.probation !== "" && start !== "") {
+    if (
+      contract.probation <= start ||
+      contract.probation > monthsAfter(start, 3)
+    )
+      found.prob = "ae_probation_bad";
+    else if (
+      contract.type === "FDC" &&
+      contract.end !== "" &&
+      contract.probation > contract.end
+    )
+      found.prob = "ae_probation_after_end";
+  }
+  return found;
+}
+
+function contractBody(contract: ContractDraft): Body {
+  return {
+    contract_type: contract.type,
+    ...(contract.type === "FDC" && contract.end !== ""
+      ? { ends_on: contract.end }
+      : {}),
+    ...(contract.probation === ""
+      ? {}
+      : { probation_ends_on: contract.probation }),
+  };
+}
+
+function ContractFields({
+  language,
+  prefix,
+  value,
+  onChange,
+  wrong,
+}: {
+  language: Language;
+  prefix: string;
+  value: ContractDraft;
+  onChange: (value: ContractDraft) => void;
+  wrong: Partial<Record<string, HrTextKey>>;
+}) {
+  const error = (box: ContractBox) => {
+    const key = wrong[box];
+    return key === undefined ? null : ht(language, key);
+  };
+  return (
+    <>
+      <Choice
+        error={error("ct")}
+        id={`${prefix}-ct`}
+        label={(code) => codeText(language, "ct_", code)}
+        legend={ht(language, "e_contract_type")}
+        note={ht(language, "required")}
+        onChange={(type) => {
+          onChange({ ...value, type });
+        }}
+        options={CONTRACT_TYPES}
+        value={value.type}
+      />
+      {value.type === "FDC" && (
+        <Field
+          error={error("cte")}
+          id={`${prefix}-cte`}
+          label={ht(language, "e_contract_end")}
+          note={ht(language, "required")}
+        >
+          <DateInput
+            describedBy={
+              wrong.cte === undefined ? undefined : `${prefix}-cte-e`
+            }
+            id={`${prefix}-cte`}
+            invalid={wrong.cte !== undefined}
+            language={language}
+            onChange={(end) => {
+              onChange({ ...value, end });
+            }}
+            value={value.end}
+          />
+        </Field>
+      )}
+      <Field
+        error={error("prob")}
+        help={ht(language, "e_probation_note")}
+        id={`${prefix}-prob`}
+        label={ht(language, "e_probation")}
+        note={ht(language, "optional")}
+      >
+        <DateInput
+          describedBy={
+            wrong.prob === undefined ? `${prefix}-prob-h` : `${prefix}-prob-e`
+          }
+          id={`${prefix}-prob`}
+          invalid={wrong.prob !== undefined}
+          language={language}
+          onChange={(probation) => {
+            onChange({ ...value, probation });
+          }}
+          value={value.probation}
+        />
+      </Field>
+    </>
   );
 }
 
@@ -813,6 +1248,7 @@ function JobFields({
       </Field>
       {shifts ? (
         <Field
+          help={ht(language, "e_night_note")}
           id={`${prefix}-shift`}
           label={ht(language, "e_shift")}
           note={ht(language, "required")}
@@ -1224,6 +1660,7 @@ type Opened =
   | "pay"
   | "identity"
   | "leave"
+  | "contract"
   | "file"
   | "card"
   | { unlink: string }
@@ -1302,6 +1739,9 @@ function EmployeeView({
   };
   const step = (body: Body) => api.employeeStep(propertyId, person, body);
   const first = card.data?.cards.length === 0;
+  const contact = person.emergency_contact ?? null;
+  const contract = person.contract ?? null;
+  const missing = <Chip tone="warn">{ht(language, "e_missing")}</Chip>;
   const job =
     person.job_title === null ? "" : nameOf(language, person.job_title);
   return (
@@ -1394,8 +1834,27 @@ function EmployeeView({
               <dd>{person.name_en}</dd>
               <dt>{ht(language, "e_name_km")}</dt>
               <dd lang="km">{person.name_km}</dd>
+              {/* DL-356: the new items; staff added before 04/12/2026 show "Missing". */}
+              <dt>{ht(language, "e_sex")}</dt>
+              <dd>
+                {person.sex === undefined || person.sex === null
+                  ? missing
+                  : codeText(language, "sex_", person.sex)}
+              </dd>
+              <dt>{ht(language, "e_nationality")}</dt>
+              <dd>
+                {person.nationality === undefined || person.nationality === null
+                  ? missing
+                  : countryName(language, person.nationality)}
+              </dd>
               <dt>{ht(language, "e_phone")}</dt>
               <dd>{orDash(person.phone)}</dd>
+              <dt>{ht(language, "e_ec")}</dt>
+              <dd>
+                {contact === null
+                  ? missing
+                  : `${contact.name} (${codeText(language, "rel_", contact.relation)}) · ${contact.phone}`}
+              </dd>
               <dt>{ht(language, "e_job")}</dt>
               <dd>
                 {person.job_title === null
@@ -1408,6 +1867,32 @@ function EmployeeView({
               <dd>{weekdayName(language, person.usual_day_off)}</dd>
               <dt>{ht(language, "e_start")}</dt>
               <dd className="ui-num">{dayText(person.hired_on)}</dd>
+              <dt>{ht(language, "e_contract")}</dt>
+              <dd>
+                {contract === null ? missing : contractText(language, contract)}
+                {canManage && working && (
+                  <button
+                    className="ui-btn link hr-kv-act"
+                    onClick={() => {
+                      setOpened("contract");
+                    }}
+                    type="button"
+                  >
+                    {ht(
+                      language,
+                      contract === null ? "e_add_contract" : "e_new_contract",
+                    )}
+                  </button>
+                )}
+              </dd>
+              {contract !== null && (
+                <>
+                  <dt>{ht(language, "e_probation_row")}</dt>
+                  <dd className="ui-num">
+                    {probationText(language, contract, choices?.today ?? "")}
+                  </dd>
+                </>
+              )}
               {person.left_on !== null && (
                 <>
                   <dt>{ht(language, "e_end")}</dt>
@@ -1525,6 +2010,18 @@ function EmployeeView({
           today={choices?.today ?? person.hired_on}
         />
       )}
+      {opened === "contract" && (
+        <ContractDialog
+          language={language}
+          onClose={() => {
+            setOpened(null);
+          }}
+          onSave={step}
+          onSaved={saved(ht(language, "e_saved", "{name}"))}
+          person={person}
+          today={choices?.today ?? person.hired_on}
+        />
+      )}
       {opened === "file" && (
         <FileDialog
           api={api}
@@ -1621,6 +2118,28 @@ function EmployeeView({
         />
       )}
     </>
+  );
+}
+
+/** "Fixed end date (FDC) · ends 03/01/2028" (DL-356). */
+function contractText(language: Language, contract: Contract): string {
+  const type = codeText(language, "ct_", contract.contract_type);
+  return contract.ends_on === null
+    ? type
+    : `${type} · ${ht(language, "e_contract_ends", dayText(contract.ends_on))}`;
+}
+
+function probationText(
+  language: Language,
+  contract: Contract,
+  today: string,
+): string {
+  const until = contract.probation_ends_on;
+  if (until === null) return ht(language, "e_probation_none");
+  return ht(
+    language,
+    today !== "" && until < today ? "e_probation_ended" : "e_probation_until",
+    dayText(until),
   );
 }
 
@@ -1804,7 +2323,9 @@ function HistoryCard({
       what: codeText(language, "ev_", line.event_type),
       detail:
         line.event_type === "LEFT"
-          ? ""
+          ? line.leave_type === undefined || line.leave_type === null
+            ? ""
+            : codeText(language, "lt_", line.leave_type)
           : [
               language === "km" && line.job_title_km !== null
                 ? line.job_title_km
@@ -1813,9 +2334,25 @@ function HistoryCard({
             ]
               .filter(Boolean)
               .join(" · "),
-      why: line.reason ?? "",
+      // DL-356: with no note the server keeps the leaving type as the reason; it is said once.
+      why:
+        line.leave_type !== undefined &&
+        line.leave_type !== null &&
+        line.reason === codeText("en", "lt_", line.leave_type)
+          ? ""
+          : (line.reason ?? ""),
       by: ht(language, "by", line.by ?? "", momentText(line.at)),
     }));
+    for (const one of person.contracts ?? []) {
+      rows.push({
+        key: one.contract_id,
+        day: one.starts_on,
+        what: ht(language, "e_contract"),
+        detail: contractText(language, one),
+        why: one.reason,
+        by: ht(language, "by", one.by ?? "", momentText(one.at)),
+      });
+    }
     for (const pay of person.pay_history ?? []) {
       rows.push({
         key: pay.pay_term_id,
@@ -2010,6 +2547,18 @@ function DetailsDialog({
   const [phone, setPhone] = useState(person.phone ?? "");
   const [user, setUser] = useState(person.user?.actor_id ?? "");
   const [reason, setReason] = useState("");
+  // DL-356: staff added before 04/12/2026 may still miss these; Change details completes them.
+  const [sex, setSex] = useState<Sex | "">(person.sex ?? "");
+  const [nationality, setNationality] = useState(person.nationality ?? "");
+  const known = person.emergency_contact ?? null;
+  const [contact, setContact] = useState<ContactDraft>(
+    known === null
+      ? NO_CONTACT
+      : { name: known.name, relation: known.relation, phone: known.phone },
+  );
+  const [wrong, setWrong] = useState<Partial<Record<ContactBox, HrTextKey>>>(
+    {},
+  );
   const { busy, failure, run } = useHrBusy(language);
   const users = [
     ...(person.user === null
@@ -2038,6 +2587,22 @@ function DetailsDialog({
         if (phone.trim() !== "") body.phone = phone.trim();
         if (user !== "" && user !== person.user?.actor_id)
           body.user_actor_id = user;
+        if (sex !== "") body.sex = sex;
+        if (nationality !== "") body.nationality = nationality;
+        // A contact is sent whole, and only when it changed; an empty one is left as it is.
+        const typed =
+          contact.name.trim() !== "" ||
+          contact.relation !== "" ||
+          contact.phone.trim() !== "";
+        const found = typed ? contactProblems(contact) : {};
+        setWrong(found);
+        if (Object.keys(found).length > 0) return;
+        const changed =
+          known === null ||
+          known.name !== contact.name.trim() ||
+          known.relation !== contact.relation ||
+          known.phone !== contact.phone.trim();
+        if (typed && changed) body.emergency_contact = contactBody(contact);
         if (reason.trim() !== "") body.reason = reason.trim();
         run(() => onSave(body), onSaved);
       }}
@@ -2067,6 +2632,23 @@ function DetailsDialog({
           value={nameKm}
         />
       </Field>
+      <Choice
+        error={null}
+        id="hr-dd-sex"
+        label={(code) => codeText(language, "sex_", code)}
+        legend={ht(language, "e_sex")}
+        note={ht(language, sex === "" ? "optional" : "required")}
+        onChange={setSex}
+        options={SEXES}
+        value={sex}
+      />
+      <NationalityField
+        id="hr-dd-nat"
+        language={language}
+        onChange={setNationality}
+        required={nationality !== ""}
+        value={nationality}
+      />
       <Field id="hr-dd-ph" label={ht(language, "e_phone")}>
         <input
           id="hr-dd-ph"
@@ -2078,6 +2660,14 @@ function DetailsDialog({
           value={phone}
         />
       </Field>
+      <ContactFields
+        language={language}
+        onChange={setContact}
+        prefix="hr-dd"
+        required={known !== null}
+        value={contact}
+        wrong={wrong}
+      />
       <Field id="hr-dd-user" label={ht(language, "e_signin")}>
         <select
           disabled={person.user !== null}
@@ -2468,6 +3058,9 @@ function LeaveDialog({
   onClose: () => void;
 }) {
   const [day, setDay] = useState(today);
+  // DL-356 (picture OK 04/12/2026): why they left is required; the note is optional.
+  const [leaveType, setLeaveType] = useState<LeaveType | "">("");
+  const [typeMissing, setTypeMissing] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { busy, failure, run } = useHrBusy(language);
@@ -2478,21 +3071,20 @@ function LeaveDialog({
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
+        setTypeMissing(leaveType === "");
         if (day === "") {
           setError(ht(language, "day_bad"));
           return;
         }
-        if (reason.trim() === "") {
-          setError(ht(language, "say_why"));
-          return;
-        }
         setError(null);
+        if (leaveType === "") return;
         run(
           () =>
             onSave({
               step: "LEAVE",
               effective_date: day,
-              reason: reason.trim(),
+              leave_type: leaveType,
+              ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
             }),
           (value) => {
             onSaved(value, day);
@@ -2525,13 +3117,128 @@ function LeaveDialog({
           )}
         </p>
       )}
+      <Choice
+        error={typeMissing ? ht(language, "lv_miss_type") : null}
+        id="hr-lv-type"
+        label={(code) => codeText(language, "lt_", code)}
+        legend={ht(language, "e_leave_type")}
+        note={ht(language, "required")}
+        onChange={(code) => {
+          setLeaveType(code);
+          setTypeMissing(false);
+        }}
+        options={LEAVE_TYPES}
+        value={leaveType}
+      />
       <ReasonField
         id="hr-lv-why"
+        label={ht(language, "e_note")}
         language={language}
         onChange={setReason}
+        optional
         value={reason}
       />
       <Failure text={error ?? failure} />
+    </Dialog>
+  );
+}
+
+function ContractDialog({
+  language,
+  person,
+  today,
+  onSave,
+  onSaved,
+  onClose,
+}: {
+  language: Language;
+  person: EmployeeDetail;
+  today: string;
+  onSave: Save;
+  onSaved: (value: EmployeeDetail) => void;
+  onClose: () => void;
+}) {
+  const current = person.contract ?? null;
+  // The first contract of someone added before 04/12/2026 starts on their start date.
+  const [start, setStart] = useState(
+    current === null ? person.hired_on : today,
+  );
+  const [contract, setContract] = useState<ContractDraft>(NO_CONTRACT);
+  const [reason, setReason] = useState("");
+  const [wrong, setWrong] = useState<
+    Partial<Record<ContractBox | "cts", HrTextKey>>
+  >({});
+  const { busy, failure, run } = useHrBusy(language);
+  const name = nameOf(language, person);
+  return (
+    <Dialog
+      busy={busy}
+      closeLabel={ht(language, "cancel")}
+      onClose={onClose}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const found: Partial<Record<ContractBox | "cts", HrTextKey>> =
+          contractProblems(contract, start);
+        if (start === "") found.cts = "ae_miss_start";
+        setWrong(found);
+        if (Object.keys(found).length > 0) return;
+        run(
+          () =>
+            onSave({
+              step: "CONTRACT",
+              effective_date: start,
+              ...contractBody(contract),
+              ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
+            }),
+          onSaved,
+        );
+      }}
+      submitLabel={ht(
+        language,
+        current === null ? "e_add_contract" : "e_new_contract",
+      )}
+      title={ht(
+        language,
+        current === null ? "e_add_contract_t" : "e_new_contract_t",
+        name,
+      )}
+    >
+      {current !== null && (
+        <p className="ui-muted">{ht(language, "e_new_contract_note")}</p>
+      )}
+      <Field
+        error={wrong.cts === undefined ? null : ht(language, wrong.cts)}
+        id="hr-co-start"
+        label={ht(language, "e_contract_start")}
+        note={ht(language, "required")}
+      >
+        <DateInput
+          describedBy={wrong.cts === undefined ? undefined : "hr-co-start-e"}
+          id="hr-co-start"
+          invalid={wrong.cts !== undefined}
+          language={language}
+          max={person.left_on ?? undefined}
+          min={person.hired_on}
+          onChange={setStart}
+          value={start}
+        />
+      </Field>
+      <ContractFields
+        language={language}
+        onChange={setContract}
+        prefix="hr-co"
+        value={contract}
+        wrong={wrong}
+      />
+      <ReasonField
+        id="hr-co-why"
+        label={ht(language, "e_note")}
+        language={language}
+        onChange={setReason}
+        optional
+        value={reason}
+      />
+      <Failure text={failure} />
     </Dialog>
   );
 }

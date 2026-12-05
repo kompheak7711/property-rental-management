@@ -62,6 +62,7 @@ def test_a_leaver_is_turned_off_the_day_after_the_last_working_day(
             db.manager,
             effective_date=str(db.today + timedelta(days=days)),
             reason="Moved away",
+            leave_type="RESIGNED",
         )
     step(
         db,
@@ -69,6 +70,7 @@ def test_a_leaver_is_turned_off_the_day_after_the_last_working_day(
         "LEAVE",
         effective_date=str(db.today - timedelta(days=5)),
         reason="Owner record",
+        leave_type="OTHER",
     )
     # A working employee with a user and a leaver without a user are not touched.
     linked_employee(db, boss, "E-905")

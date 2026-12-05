@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -626,7 +627,7 @@ describe("AI Manager FAQ suggestion", () => {
 });
 
 describe("AI Manager history", () => {
-  it("TEST-FE-2385 puts each answer beside its question and pages older messages", async () => {
+  it("TEST-FE-2385 (DL-369) puts each answer under its question in the chat's card and pages older messages", async () => {
     const history = vi
       .fn()
       .mockResolvedValueOnce({
@@ -653,7 +654,27 @@ describe("AI Manager history", () => {
     expect(screen.getByText("5 Units have not paid.")).toBeTruthy();
     expect(screen.getByText("$0.02")).toBeTruthy();
     expect(screen.getByText("Morning report")).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(3);
+    // DL-369: one card for the Owner's chat of the day, the question on the left, the answer
+    // under it on the right, and the app's morning report first, as it was sent first.
+    const chat = screen.getByRole("article", { name: "Owner's chat" });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    const question = within(chat).getByText("Who has not paid?");
+    const answer = within(chat).getByText("5 Units have not paid.");
+    expect(
+      question.closest(".ais-bubble")?.classList.contains("ais-person"),
+    ).toBe(true);
+    expect(answer.closest(".ais-bubble")?.classList.contains("ais-ai")).toBe(
+      true,
+    );
+    expect(
+      within(chat)
+        .getAllByText(/^(Good morning|Who has not|5 Units)/)
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Good morning. Daily report.",
+      "Who has not paid?",
+      "5 Units have not paid.",
+    ]);
     fireEvent.click(screen.getByRole("button", { name: "Show older" }));
     expect(
       await screen.findByText("Payment of $1,200.00 received"),
@@ -662,7 +683,7 @@ describe("AI Manager history", () => {
     expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
   });
 
-  it("TEST-FE-2392 shows a dash, not a blank, when a blocked message has no answer", async () => {
+  it("TEST-FE-2392 (DL-369) shows a blocked message as the app's note, with no blank answer and no cost", async () => {
     render(
       <AiManagerHistoryPage
         active
@@ -683,10 +704,15 @@ describe("AI Manager history", () => {
       />,
     );
     expect(await screen.findByText("Blocked")).toBeTruthy();
-    expect(screen.getByText("–")).toBeTruthy();
+    const note = screen.getByText(
+      "A message from Telegram account 1 was not answered.",
+    );
+    expect(note.closest(".ais-bubble")?.querySelector(".ais-mark")).toBeNull();
+    expect(screen.queryByText("–")).toBeNull();
+    expect(screen.queryByText("$0.00")).toBeNull();
   });
 
-  it("TEST-FE-2670 (DL-365) wraps the message and the answer, so the answer and the cost stay in view", async () => {
+  it("TEST-FE-2670 (DL-365, DL-369) shows the whole message and answer in their bubbles, the cost under the answer", async () => {
     render(
       <AiManagerHistoryPage
         active
@@ -717,11 +743,14 @@ describe("AI Manager history", () => {
       "Who has not paid this month, and how much does each of them owe?",
     );
     const answer = screen.getByText(/^5 Units have not paid/);
-    expect(question.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(answer.closest("td")?.classList.contains("wrap")).toBe(true);
-    expect(
-      screen.getByText("$0.02").closest("td")?.classList.contains("wrap"),
-    ).toBe(false);
+    expect(question.closest(".ais-person")).not.toBeNull();
+    expect(answer.closest(".ais-ai")).not.toBeNull();
+    // Not cut at 160 letters any more: a short message shows whole, with no Show all.
+    expect(answer.textContent).toContain("U208 $300.00.");
+    expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();
+    expect(screen.getByText("$0.02").closest(".ais-ai")).toBe(
+      answer.closest(".ais-ai"),
+    );
   });
 
   it("TEST-FE-2386 keeps an answer whose question is on an older page", () => {

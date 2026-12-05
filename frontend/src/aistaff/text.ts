@@ -174,6 +174,32 @@ const TEXT = {
     "These settings were in Administration, Settings before. They work the same.",
     "ការកំណត់ទាំងនេះពីមុននៅក្នុង រដ្ឋបាល ការកំណត់។ វាដំណើរការដូចមុន។",
   ],
+  // PR 5 (DL-369): the chats as cards with the person on the left and the AI on the right, and
+  // the Work log as cards.
+  who_tenant: ["Tenant", "អ្នកជួល"],
+  who_customer: ["Customer", "អតិថិជន"],
+  who_owner: ["Owner", "ម្ចាស់"],
+  who_manager: ["Manager", "អ្នកគ្រប់គ្រង"],
+  chat_owner: ["Owner's chat", "ការជជែករបស់ម្ចាស់"],
+  chat_manager: ["Manager's chat", "ការជជែករបស់អ្នកគ្រប់គ្រង"],
+  chat_answered: ["Answered by the AI", "ឆ្លើយដោយ AI"],
+  chat_passed_office: ["Passed to the office", "បានបញ្ជូនទៅការិយាល័យ"],
+  chat_passed_desk: ["Passed to the front desk", "បានបញ្ជូនទៅផ្នែកទទួលភ្ញៀវ"],
+  chat_no_answer: ["No answer yet", "មិនទាន់មានចម្លើយ"],
+  chat_app: ["Sent by the app", "ផ្ញើដោយកម្មវិធី"],
+  hand_office: [
+    "Passed to the office at {0}.",
+    "បានបញ្ជូនទៅការិយាល័យនៅម៉ោង {0}។",
+  ],
+  hand_desk: [
+    "Passed to the front desk at {0}.",
+    "បានបញ្ជូនទៅផ្នែកទទួលភ្ញៀវនៅម៉ោង {0}។",
+  ],
+  hand_why: ["Why: {0}.", "មូលហេតុ៖ {0}។"],
+  hand_summary: ["Summary for staff: {0}", "សេចក្ដីសង្ខេបសម្រាប់បុគ្គលិក៖ {0}"],
+  show_all: ["Show all", "បង្ហាញទាំងអស់"],
+  show_less: ["Show less", "បង្ហាញតិចវិញ"],
+  for_who: ["for {0}", "សម្រាប់ {0}"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type AiStaffTextKey = keyof typeof TEXT;

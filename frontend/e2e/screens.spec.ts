@@ -96,10 +96,18 @@ function audit(width: number): string[] {
       }
       continue;
     }
+    // AI staff design PR 5 (DL-369): a long chat message shows 6 lines on purpose while its
+    // Show all button, right after it, is there to open the rest.
+    const more = el.nextElementSibling;
+    const folded =
+      el.classList.contains("ais-clamp") &&
+      more instanceof HTMLButtonElement &&
+      more.getAttribute("aria-expanded") === "false" &&
+      visible(more);
     const clipped =
       (clips(style.overflowX) && el.scrollWidth > el.clientWidth + 1) ||
       (clips(style.overflowY) && el.scrollHeight > el.clientHeight + 1);
-    if (clipped && el.textContent.trim() !== "")
+    if (clipped && !folded && el.textContent.trim() !== "")
       problems.push(
         `cut-off text in ${describe(el)} (${String(el.scrollWidth)}×${String(el.scrollHeight)} in ${String(el.clientWidth)}×${String(el.clientHeight)})`,
       );
