@@ -82684,14 +82684,24 @@
       "notes": "A Manager who may not read Users and access sees each person by the name the server sends."
     },
     {
-      "test_id": "TEST-FE-2766",
+      "test_id": "test_the_khmer_monday_migration_follows_494_and_is_forward_only",
       "upstream_ids": [
-        "DL-385"
+        "DL-386"
       ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/home/HomeScreen.test.tsx",
+      "test_level": "DB",
+      "test_path": "backend/tests/test_khmer_monday_migration.py",
       "status": "implemented",
-      "notes": "The Khmer font test switch shows Siemreap letters on Home only and keeps the choice on the device."
+      "notes": "Migration 499 follows 494 and is forward-only."
+    },
+    {
+      "test_id": "test_the_database_writes_monday_as_chan",
+      "upstream_ids": [
+        "DL-386"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_khmer_monday_migration.py",
+      "status": "implemented",
+      "notes": "The viewing day and the starter FAQ write Monday in Khmer as the owner spells it."
     }
   ]
 }

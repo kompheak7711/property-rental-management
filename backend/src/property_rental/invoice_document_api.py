@@ -37,7 +37,7 @@ from property_rental.lease_api import LEASE_READ_CAPABILITY
 ASSET_BASE: Final = "/api/v1/invoice-document/assets"
 ASSET_TYPES: Final = {
     "Montserrat-Variable.ttf": "font/ttf",
-    "KantumruyPro-Variable.ttf": "font/ttf",
+    "Siemreap-Khmer-Regular.ttf": "font/ttf",
     "SpectralSC-Medium.ttf": "font/ttf",
     "CHETANA_Logo_Horizontal_FullColor.svg": "image/svg+xml",
 }

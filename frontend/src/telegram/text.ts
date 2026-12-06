@@ -278,7 +278,7 @@ const TEXT = {
   ],
   contact_n: [
     "Customer service replies Monday to Saturday, 07:00 to 17:00. A reply goes out through the same bot.",
-    "ផ្នែកបម្រើអតិថិជនឆ្លើយពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។ ការឆ្លើយតបផ្ញើតាមបូតដដែល។",
+    "ផ្នែកបម្រើអតិថិជនឆ្លើយពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។ ការឆ្លើយតបផ្ញើតាមបូតដដែល។",
   ],
   ib_NEW: ["Waiting", "កំពុងរង់ចាំ"],
   ib_DONE: ["Answered", "បានឆ្លើយ"],
@@ -493,7 +493,7 @@ const TEXT = {
     "Reminder: your viewing at CHETANA Residence is tomorrow, {0} at {1}. See you soon.",
     "រំលឹក៖ ការមកមើល CHETANA Residence របស់អ្នកគឺនៅថ្ងៃស្អែក {0} ម៉ោង {1}។ ជួបគ្នាឆាប់ៗ។",
   ],
-  wd_1: ["Monday", "ថ្ងៃច័ន្ទ"],
+  wd_1: ["Monday", "ថ្ងៃចន្ទ"],
   wd_2: ["Tuesday", "ថ្ងៃអង្គារ"],
   wd_3: ["Wednesday", "ថ្ងៃពុធ"],
   wd_4: ["Thursday", "ថ្ងៃព្រហស្បតិ៍"],
@@ -525,7 +525,7 @@ const TEXT = {
   d_move_btn: ["Reschedule", "ប្ដូរការមកមើល"],
   d_book_help: [
     "Monday to Saturday, 07:00 to 17:00.",
-    "ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។",
+    "ថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។",
   ],
   d_bot_sends: [
     "The customer gets the confirmation on Telegram, and a reminder at 08:00 the day before.",

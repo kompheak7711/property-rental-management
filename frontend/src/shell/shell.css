@@ -56,11 +56,9 @@
   --scrim: rgb(37 42 40 / 45%);
   --font-en: "Montserrat", "Segoe UI", Arial, sans-serif;
   --font-km:
-    "Kantumruy Pro", "Noto Sans Khmer", "Khmer OS Siemreap", "Khmer UI",
-    sans-serif;
+    "Siemreap", "Khmer OS Siemreap", "Noto Sans Khmer", "Khmer UI", sans-serif;
   --font-num:
-    "Montserrat", "Kantumruy Pro", "Noto Sans Khmer", "Segoe UI", Arial,
-    sans-serif;
+    "Montserrat", "Siemreap", "Noto Sans Khmer", "Segoe UI", Arial, sans-serif;
   /* U5 (DL-312; the owner's answer Q3 in DL-304): the corner sizes. Every corner on a
      screen is one of these or 0; only the printed sheets keep their mm corners. */
   --radius-s: 4px;

@@ -110,7 +110,7 @@ def years_before(day: date, years: int) -> date:
 
 def test_the_migration_follows_496_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271012_494"]  # the HR overview fix (DL-362) follows 498
+    assert scripts.get_heads() == ["20271013_499"]  # the HR overview fix (DL-362) follows 498
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271011_496"
     with pytest.raises(RuntimeError, match="forward-only"):

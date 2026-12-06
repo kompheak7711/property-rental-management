@@ -222,7 +222,7 @@ const FAQ: FaqPage = {
         question_en: "What are your office hours?",
         answer_en: "Monday to Saturday, 07:00 to 17:00.",
         question_km: "ការិយាល័យបើកម៉ោងប៉ុន្មាន?",
-        answer_km: "ពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។",
+        answer_km: "ពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។",
       },
       pending: {
         version_id: "v-2",
@@ -232,7 +232,7 @@ const FAQ: FaqPage = {
         question_en: "What are your office hours?",
         answer_en: "Monday to Saturday, 07:00 to 17:00. Closed on Sunday.",
         question_km: "ការិយាល័យបើកម៉ោងប៉ុន្មាន?",
-        answer_km: "ពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍។",
+        answer_km: "ពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍។",
       },
     },
   ],

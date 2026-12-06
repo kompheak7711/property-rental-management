@@ -2,7 +2,7 @@
    12 and 17 Oct 2026), for the PDF the Tenant bot sends. FONT_DIR is this folder. The grid
    layouts are tables and flex boxes here because WeasyPrint draws them the same way. */
 @font-face{font-family:"Montserrat";src:url("FONT_DIR/Montserrat-Variable.ttf") format("truetype");font-weight:100 900}
-@font-face{font-family:"Kantumruy Pro";src:url("FONT_DIR/KantumruyPro-Variable.ttf") format("truetype");font-weight:100 700}
+@font-face{font-family:"Siemreap";src:url("FONT_DIR/Siemreap-Khmer-Regular.ttf") format("truetype");font-weight:400}
 @font-face{font-family:"Spectral SC";src:url("FONT_DIR/SpectralSC-Medium.ttf") format("truetype");font-weight:500}
 @page{size:A4;margin:0} html,body{margin:0;background:#fff}
 .doc{--ink:#252A28;--ink2:#5C625E;--green:#4D6153;--bronze:#836547;--rule:#CEC7BA;--soft:#F4F1EA;--err:#9E3A2F;
@@ -11,7 +11,7 @@
 .doc *{box-sizing:border-box}
 .doc .push{flex:1 0 9mm}
 .doc.a4{width:210mm;height:297mm;padding:14mm 16mm 12mm}
-.doc .kh,.doc :lang(km){font-family:"Kantumruy Pro","Noto Sans Khmer",sans-serif;letter-spacing:0;text-transform:none}
+.doc .kh,.doc :lang(km){font-family:"Siemreap","Montserrat","Noto Sans Khmer",sans-serif;letter-spacing:0;text-transform:none}
 .doc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm}
 .doc .logo{height:17mm;width:auto;display:block}
 .doc .biz{margin-top:3mm;color:#5C625E;font-size:8pt;line-height:1.5}

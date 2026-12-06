@@ -1822,7 +1822,7 @@ const TEXT = {
   ],
   bkc_note_ph_BILL_DUE: [
     "For example: we pay it on Monday",
-    "ឧទាហរណ៍៖ យើងនឹងបង់នៅថ្ងៃច័ន្ទ",
+    "ឧទាហរណ៍៖ យើងនឹងបង់នៅថ្ងៃចន្ទ",
   ],
   bkc_note_ph_BILL_LATE: [
     "For example: the supplier agreed to wait until the 15th",

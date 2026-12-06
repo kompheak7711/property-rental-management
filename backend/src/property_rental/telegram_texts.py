@@ -432,7 +432,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     },
     # Step 2d part 2 (DL-170): Contact office and FAQ (tenant mock-up v15; app screens round 29).
     "tenant.contact_ask": {
-        "km": ("សូមសរសេរសាររបស់លោកអ្នក។ ក្រុមការងាររបស់យើងឆ្លើយតបពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"),
+        "km": ("សូមសរសេរសាររបស់លោកអ្នក។ ក្រុមការងាររបស់យើងឆ្លើយតបពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"),
         "en": ("Please write your message. Our team replies Monday to Saturday, 07:00 to 17:00."),
     },
     "tenant.contact_text_only": {
@@ -442,7 +442,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     "tenant.contact_saved": {
         "km": (
             "សូមអរគុណ។ យើងបានទទួលសាររបស់លោកអ្នក ហើយក្រុមការងារនឹងឆ្លើយតបនៅទីនេះ "
-            "ពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"
+            "ពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"
         ),
         "en": (
             "Thank you. We have received your message. Our team will reply here, "
@@ -687,7 +687,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     },
     "tenant.helper_passed_monday": {
         "km": (
-            "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅការិយាល័យរបស់យើងហើយ។ ការិយាល័យបើកនៅថ្ងៃច័ន្ទ ម៉ោង {opens}។ "
+            "ខ្ញុំបានបញ្ជូនសាររបស់លោកអ្នកទៅការិយាល័យរបស់យើងហើយ។ ការិយាល័យបើកនៅថ្ងៃចន្ទ ម៉ោង {opens}។ "
             "យើងនឹងឆ្លើយលោកអ្នកនៅពេលនោះ។"
         ),
         "en": (
@@ -779,7 +779,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "en": "Please write your message.",
     },
     "customer.contact_saved": {
-        "km": ("សូមអរគុណ។ ផ្នែកបម្រើអតិថិជនរបស់យើងនឹងឆ្លើយតបពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"),
+        "km": ("សូមអរគុណ។ ផ្នែកបម្រើអតិថិជនរបស់យើងនឹងឆ្លើយតបពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។"),
         "en": (
             "Thank you. Our customer service team will reply Monday to Saturday, 07:00 to 17:00."
         ),
@@ -828,7 +828,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
     "customer.day_again": {
         "km": (
             "សូមជ្រើសរើសថ្ងៃខាងក្រោម ឬសរសេរថ្ងៃ ឧទាហរណ៍ 12/11។ "
-            "ថ្ងៃមកមើលគឺពី ២ ដល់ ៣០ ថ្ងៃខាងមុខ ពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍។"
+            "ថ្ងៃមកមើលគឺពី ២ ដល់ ៣០ ថ្ងៃខាងមុខ ពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍។"
         ),
         "en": (
             "Please choose a day below or type one, for example 12/11 (day/month). "
@@ -865,7 +865,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": (
             "យើងបានទទួលសំណើរបស់អ្នក។ លេខ៖ {number}។\n"
             "បុគ្គលិកនឹងហៅទៅអ្នកក្នុងរយៈពេល 2 ម៉ោងធ្វើការ។\n"
-            "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
+            "ម៉ោងធ្វើការ៖ ថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
         ),
         "en": (
             "Thank you. We have received your request. Reference number: "
@@ -878,7 +878,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": (
             "យើងមានសំណើរបស់អ្នករួចហើយ ({main})។ យើងបានបន្ថែមព័ត៌មាននេះទៅវា (លេខ៖ {number})។\n"
             "បុគ្គលិកនឹងហៅទៅអ្នកក្នុងរយៈពេល 2 ម៉ោងធ្វើការ។\n"
-            "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
+            "ម៉ោងធ្វើការ៖ ថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
         ),
         "en": (
             "We already have your request ({main}). We have added these details to "
@@ -893,7 +893,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": (
             "សូមអរគុណ។ យើងបានទទួលសំណើរបស់អ្នក។ យើងនឹងផ្ញើលេខសំណើទៅអ្នកឆាប់ៗនេះ "
             "ហើយហៅទៅអ្នកក្នុងម៉ោងធ្វើការ។\n"
-            "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
+            "ម៉ោងធ្វើការ៖ ថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
         ),
         "en": (
             "Thank you. We received your request. We will send you the request number soon "
@@ -905,7 +905,7 @@ TEXTS: Final[dict[str, dict[str, str]]] = {
         "km": (
             "សូមអរគុណ។ យើងបានទទួលសំណើរបស់អ្នក។ ប្រព័ន្ធរបស់យើងកំពុងផ្អាកមួយរយៈខ្លី។ "
             "យើងនឹងផ្ញើលេខសំណើទៅអ្នក នៅពេលប្រព័ន្ធដំណើរការវិញ។\n"
-            "ម៉ោងធ្វើការ៖ ថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
+            "ម៉ោងធ្វើការ៖ ថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង 07:00 ដល់ 17:00។"
         ),
         "en": (
             "Thank you. We received your request. Our system is down for a short time. "

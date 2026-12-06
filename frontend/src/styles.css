@@ -1,8 +1,9 @@
 :root {
   color: var(--text);
   background: var(--bg);
-  font-family: "Montserrat", "Kantumruy Pro", "Segoe UI", Arial, sans-serif;
-  font-synthesis: none;
+  font-family: "Montserrat", "Siemreap", "Segoe UI", Arial, sans-serif;
+  /* DL-386: Siemreap, the Khmer font, has one weight, so the browser draws bold Khmer. */
+  font-synthesis: weight;
   text-rendering: optimizeLegibility;
 }
 
