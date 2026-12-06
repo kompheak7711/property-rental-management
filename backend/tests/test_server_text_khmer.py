@@ -13,6 +13,7 @@ from pathlib import Path
 
 import property_rental
 from property_rental.api_refusals import Refusal
+from property_rental.shown_refusals import REFUSED_CODE, SHOWN_REFUSAL_CODES
 
 SERVER_TEXT = Path(__file__).parents[2] / "frontend" / "src" / "shell" / "serverText.ts"
 
@@ -33,3 +34,11 @@ def test_every_server_refusal_code_has_khmer_words_on_the_screens() -> None:
     assert sorted(codes - khmer) == []
     # The general answers of every route too.
     assert {"FORBIDDEN", "NOT_FOUND", "CONFLICT", "VALIDATION_ERROR"} <= khmer
+
+
+def test_every_shown_refusal_code_has_khmer_words_but_refused_keeps_the_english() -> None:
+    """DL-381: an expected refusal has Khmer words; REFUSED shows the server's English reason."""
+    text = SERVER_TEXT.read_text(encoding="utf-8")
+    khmer = set(re.findall(r"^  ([A-Z][A-Z0-9_]+):", text, re.MULTILINE))
+    assert sorted(set(SHOWN_REFUSAL_CODES.values()) - khmer) == []
+    assert REFUSED_CODE not in khmer

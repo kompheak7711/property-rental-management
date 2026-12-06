@@ -366,6 +366,8 @@ def test_traceability_manifest_covers_executable_tests() -> None:
         "leases/leaseServices.test.ts",
         "shell/buttons.test.ts",
         "letters/lettersData.test.ts",
+        # DL-381 (a refusal names its reason).
+        "shell/namedRefusal.test.ts",
     ):
         executable_ids.update(
             identifier

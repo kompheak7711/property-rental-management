@@ -17,5 +17,10 @@
     "noUnusedParameters": true,
     "types": ["node"]
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts", "src/hr/hrClient.ts"]
+  "include": [
+    "e2e/**/*.ts",
+    "playwright.config.ts",
+    "src/hr/hrClient.ts",
+    "src/shell/namedRefusal.ts"
+  ]
 }

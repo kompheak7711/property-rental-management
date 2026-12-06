@@ -48,6 +48,7 @@ from property_rental.products_api import (
     _require,
 )
 from property_rental.settings import Settings
+from property_rental.shown_refusals import shown_refusal
 from property_rental.totp_qr import employee_card_qr_svg
 
 EMPLOYEES_READ = "hr.employees.read"
@@ -561,11 +562,11 @@ def create_hr_router(resolver: ActorResolver, flow: HrFlow, settings: Settings) 
         try:
             content = base64.b64decode(form.id_photo.content_base64, validate=True)
         except (binascii.Error, ValueError) as exc:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The ID photo could not be read"
+            raise shown_refusal(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "The ID photo could not be read"
             ) from exc
         if not content:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The file is empty")
+            raise shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, "The file is empty")
         if len(content) > MAX_FILE_BYTES:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE)
         key = f"hr/documents/new/{uuid4()}.{FILE_TYPES[form.id_photo.media_type]}"
@@ -623,7 +624,7 @@ def create_hr_router(resolver: ActorResolver, flow: HrFlow, settings: Settings) 
             )
         content = await request.body()
         if not content:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The file is empty")
+            raise shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, "The file is empty")
         key = f"hr/documents/{employee_id}/{uuid4()}.{FILE_TYPES[media_type]}"
         try:
             files.save(key, content)

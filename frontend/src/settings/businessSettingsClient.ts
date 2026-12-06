@@ -2,6 +2,8 @@
 // history), the document numbering and the Invoice types. The server keeps every change with a
 // reason; this client only reads and sends.
 
+import { namedRefusal } from "../shell/namedRefusal";
+
 export type RuleUnit =
   | "USD_CENTS"
   | "PERCENT"
@@ -140,6 +142,8 @@ export class BusinessSettingsError extends Error {
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
+    readonly code: string | null = null,
   ) {
     super("The business settings command was not completed.");
     this.name = "BusinessSettingsError";
@@ -179,11 +183,12 @@ async function request(
     payload = null;
   }
   if (!response.ok) {
-    const detail =
-      isObject(payload) && typeof payload.detail === "string"
-        ? payload.detail
-        : null;
-    throw new BusinessSettingsError(response.status, detail);
+    const named = namedRefusal(payload);
+    throw new BusinessSettingsError(
+      response.status,
+      named?.message ?? null,
+      named?.code ?? null,
+    );
   }
   if (!isObject(payload) || !Array.isArray(payload.data)) {
     throw new BusinessSettingsError();

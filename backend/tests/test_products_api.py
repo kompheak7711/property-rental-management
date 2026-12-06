@@ -166,7 +166,11 @@ def test_adding_and_changing_a_product_needs_products_manage_and_if_match() -> N
     assert manager.post(url, json=NEW).status_code == 403
     assert manager.post(url, json={**NEW, "price": 5}, headers=HEADERS).status_code == 422
     assert manager.post(url, json={**NEW, "name_en": " "}, headers=HEADERS).status_code == 422
-    assert manager.post(url, json={**NEW, "name_en": "Kettle"}, headers=HEADERS).status_code == 409
+    taken = manager.post(url, json={**NEW, "name_en": "Kettle"}, headers=HEADERS)
+    # DL-381 (app test 06/12/2026 bug 1): the reason reaches the screen with its own code.
+    assert taken.status_code == 409
+    assert taken.json()["error"]["code"] == "PRODUCT_NAME_IN_USE"
+    assert taken.json()["error"]["message"] == "Another product already has this name"
     added = manager.post(url, json={**NEW, "name_en": " Fan "}, headers=HEADERS)
     assert added.status_code == 201 and added.json()["data"]["products"]
     assert flow.calls[-1][1]["name_en"] == "Fan"  # type: ignore[index]

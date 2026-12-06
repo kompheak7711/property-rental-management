@@ -3,6 +3,8 @@
 // signs on the tablet first, then the staff member. The server checks every right and rule;
 // this client only reads and sends.
 
+import { namedRefusal } from "../shell/namedRefusal";
+
 export type JointKind = "MOVE_IN" | "MOVE_OUT";
 export type JointStatus = "DRAFT" | "DONE" | "REPLACED";
 export type JointResult = "GOOD" | "BROKEN" | "MISSING";
@@ -181,6 +183,8 @@ export class JointError extends Error {
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
+    readonly code: string | null = null,
   ) {
     super("The Joint Inspection command was not completed.");
     this.name = "JointError";
@@ -220,11 +224,12 @@ async function request(
     payload = null;
   }
   if (!response.ok) {
-    const detail =
-      isObject(payload) && typeof payload.detail === "string"
-        ? payload.detail
-        : null;
-    throw new JointError(response.status, detail);
+    const named = namedRefusal(payload);
+    throw new JointError(
+      response.status,
+      named?.message ?? null,
+      named?.code ?? null,
+    );
   }
   if (!isObject(payload) || !("data" in payload)) throw new JointError();
   return payload.data;

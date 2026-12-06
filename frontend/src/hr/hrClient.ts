@@ -2,6 +2,8 @@
 // The server checks every right, rule and amount again; this client reads and sends. Money is
 // whole US cents, days are yyyy-mm-dd and times are HH:MM in Phnom Penh.
 
+import { namedRefusal } from "../shell/namedRefusal";
+
 export type ShiftCode = "MORNING" | "AFTERNOON" | "NIGHT" | "OFFICE";
 /** The shifts only the Property caretaker works (owner 06/11/2026). */
 export type CaretakerShift = Exclude<ShiftCode, "OFFICE">;
@@ -726,6 +728,8 @@ export class HrError extends Error {
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
+    readonly code: string | null = null,
   ) {
     super(detail ?? "The command was not completed.");
     this.name = "HrError";
@@ -765,11 +769,12 @@ async function request(
     payload = null;
   }
   if (!response.ok) {
-    const detail =
-      isObject(payload) && typeof payload.detail === "string"
-        ? payload.detail
-        : null;
-    throw new HrError(response.status, detail);
+    const named = namedRefusal(payload);
+    throw new HrError(
+      response.status,
+      named?.message ?? null,
+      named?.code ?? null,
+    );
   }
   if (!isObject(payload) || !("data" in payload)) throw new HrError();
   return payload.data;

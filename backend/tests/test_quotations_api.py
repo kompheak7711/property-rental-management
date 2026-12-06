@@ -157,7 +157,11 @@ def test_customer_signed_needs_if_match_and_waits_for_stock() -> None:
     assert maker.post(url, json=body, headers=HEADERS).status_code == 428
     assert maker.post(url, json=body, headers={**HEADERS, "If-Match": '"7"'}).status_code == 412
     waits = maker.post(url, json=body, headers={**HEADERS, "If-Match": "1"})
-    assert waits.status_code == 409 and waits.json()["error"]["code"] == "CONFLICT"
+    # DL-381: the refusal names its reason.
+    assert waits.status_code == 409 and waits.json()["error"]["code"] == "REFUSED"
+    assert waits.json()["error"]["message"] == (
+        "An Item is not in stock at that place; the Quotation waits"
+    )
     flow.stock = 2
     signed = maker.post(url, json=body, headers={**HEADERS, "If-Match": '"1"'})
     assert signed.status_code == 200 and signed.json()["data"]["state"] == "SIGNED"

@@ -25,6 +25,7 @@ import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import { measurementUnitLabel } from "../utilities/measurementUnits";
 import {
   type FileRole,
@@ -130,7 +131,7 @@ function errorText(language: Language, error: unknown): string {
       (error.status === 409 || error.status === 422 || error.status === 404) &&
       error.detail !== null
     )
-      return error.detail;
+      return serverWords(language, { code: error.code, message: error.detail });
   }
   return jt(language, "e_other");
 }

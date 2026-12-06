@@ -37,6 +37,7 @@ from property_rental.identity import (
     is_authorized,
 )
 from property_rental.settings import Settings
+from property_rental.shown_refusals import shown_refusal
 
 PRODUCTS_READ = "products.read"
 PRODUCTS_MANAGE = "products.manage"
@@ -747,9 +748,10 @@ def _expected_version(request: Request) -> int:
     return int(normalized)
 
 
-def _http(exc: Exception) -> HTTPException:
+def _http(exc: Exception) -> Exception:
+    """The answer to a refused command; its reason reaches the screen (DL-381)."""
     if isinstance(exc, ProductNotFound):
-        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc) or None)
+        return shown_refusal(status.HTTP_404_NOT_FOUND, str(exc))
     if isinstance(exc, ProductForbidden):
         return HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     if isinstance(exc, ProductStale):
@@ -758,9 +760,9 @@ def _http(exc: Exception) -> HTTPException:
             detail="The product changed since it was read. Reload it.",
         )
     if isinstance(exc, ProductConflict):
-        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return shown_refusal(status.HTTP_409_CONFLICT, str(exc))
     if isinstance(exc, ProductRefused):
-        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+        return shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
     return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 

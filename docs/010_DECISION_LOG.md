@@ -5048,3 +5048,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** the section headings, the units, Was, the Save bar, the Settings tab line and "Urgent problems are still sent in these hours." are new. With pull requests 1 to 5 the AI staff design has 192 new or changed Khmer lines; the owner gets the whole list for the native check in the thread.
 - **Links:** DL-366 to DL-369, DL-263, DL-274, DL-280, DL-281, DL-288, DL-291, UI-007.
 - **Decision date:** 2026-12-04.
+
+## DL-381 — A refused command shows its reason, with its own code, in English and Khmer
+
+- **Type:** `BUG FIX` (Playwright full app test 06/12/2026, bug 1; owner OK 06/12 to the coordinator's recommendation "whole-app fix (b)"). No money rule, database or permission changes.
+- **Before.** The Products, HR, Settings (document letters, business rules), Joint Inspections and Short stays routes, and the routes that share their error helper, raised `HTTPException(detail=...)`. The app's error handler never sends an exception's detail (it may hold database words), so every refusal reached the screen as the general answer, and the five clients read only `detail`, which the server never sends. Adding a second product named "Mattress" said "This could not be saved just now. Try again.", and trying again failed again.
+- **Rule.**
+  - A refusal that has plain words for staff is answered in the API-013 envelope `{"error": {"code", "message"}}`. An expected refusal has its own code (for example `PRODUCT_NAME_IN_USE`, `STOCK_NOT_ENOUGH`, `DOCUMENT_LETTERS_IN_USE`, `JOINT_INSPECTION_STARTED`, `SHORT_STAY_NIGHTS_TAKEN`; the list is `SHOWN_REFUSAL_CODES` in `backend/src/property_rental/shown_refusals.py`). Any other plain message has the code `REFUSED` and its English words.
+  - Words that look like database text (a constraint, column or relation name, "duplicate key", SQL words) or longer than 300 letters are never sent: the answer stays the general one for its status, as before.
+  - The screens show the reason. English shows the server's words. Khmer shows the Khmer words for a known code (`frontend/src/shell/serverText.ts`); for `REFUSED` it shows the general Khmer line with the English reason after it, so staff still see what to fix.
+  - A general answer (CONFLICT, VALIDATION_ERROR and the others) still gives each screen its own words for the status (changed meanwhile, no right, try again).
+- **Built.** `shown_refusals.py` (`shown_refusal`), used by the error helpers of `products_api.py` (shared by HR, Joint Inspections, Short stays, Quotations, Problem reports, Telegram and staff meter readings), `business_settings_api.py`, `business_rules_api.py` and `ledger_posting_api.py`, and by the empty-file and form refusals of HR, Joint Inspections and Short stays. New `frontend/src/shell/namedRefusal.ts` reads the reason; the Products, HR, Business settings, Joint Inspections and Short stays clients keep its code and words; the Products, Unit inventory, HR, Inspections, Joint Inspection, New booking and Business settings screens show them through `serverWords`.
+- **Tests:** `test_shown_refusals.py` (a code, `REFUSED`, database words never sent), `test_products_api.py` (a name already used answers `PRODUCT_NAME_IN_USE` with its words), `test_server_text_khmer.py` (every code has Khmer words; `REFUSED` keeps the English), TEST-FE-2760 (the envelope), TEST-FE-2761 (the five clients), TEST-FE-2762 (Khmer words), TEST-FE-2763 (the Products screen names the clash).
+- **Khmer:** 26 new refusal lines in `serverText.ts` need the native check.
+- **Links:** API-013, DL-121, V1-061 Fix 4 (Khmer server words).
+- **Decision date:** 2026-12-06.

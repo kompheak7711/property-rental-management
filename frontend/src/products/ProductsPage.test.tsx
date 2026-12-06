@@ -344,6 +344,31 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     expect(within(khmer).getAllByText("ឧបករណ៍").length).toBeGreaterThan(0);
   });
 
+  it('TEST-FE-2763 (DL-381, app test 06/12/2026 bug 1) a name already used says so, not "try again"', async () => {
+    const api = apiOf({
+      addProduct: vi
+        .fn()
+        .mockRejectedValue(
+          new ProductsError(
+            409,
+            "Another product already has this name",
+            "PRODUCT_NAME_IN_USE",
+          ),
+        ),
+    });
+    show("products", api, OWNER);
+    const table = await screen.findByRole("region", { name: "Products" });
+    fireEvent.click(within(table).getByRole("button", { name: "Add product" }));
+    const dialog = screen.getByRole("dialog", { name: "Add product" });
+    change(/^Name in English/, "Room cleaning");
+    change("Category", "SERVICES");
+    change(/^Cost of one/, "3");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(
+      "Not saved: Another product already has this name",
+    );
+  });
+
   it("TEST-FE-1144 Add product needs a name and a Service's cost; Edit marks a product Discontinued at its version; the Owner's mark-up shows the new price and keeps it between the minimum and maximum", async () => {
     const api = apiOf();
     show("products", api, OWNER);

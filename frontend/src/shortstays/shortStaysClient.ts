@@ -3,6 +3,7 @@
 // client only reads and sends.
 
 import { choicesOf, type ProblemType } from "../problems/problemsClient";
+import { namedRefusal } from "../shell/namedRefusal";
 
 export type BookingStatus =
   | "BOOKED"
@@ -690,6 +691,8 @@ export class ShortStaysError extends Error {
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
+    readonly code: string | null = null,
   ) {
     super("The short-stay command was not completed.");
     this.name = "ShortStaysError";
@@ -729,11 +732,12 @@ async function request(
     payload = null;
   }
   if (!response.ok) {
-    const detail =
-      isObject(payload) && typeof payload.detail === "string"
-        ? payload.detail
-        : null;
-    throw new ShortStaysError(response.status, detail);
+    const named = namedRefusal(payload);
+    throw new ShortStaysError(
+      response.status,
+      named?.message ?? null,
+      named?.code ?? null,
+    );
   }
   if (!isObject(payload) || !("data" in payload)) throw new ShortStaysError();
   return payload.data;

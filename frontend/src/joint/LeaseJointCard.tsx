@@ -13,6 +13,7 @@ import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import { STATUS_TONE } from "./JointInspectionForm";
 import {
   type JointApi,
@@ -89,7 +90,10 @@ export function LeaseJointCard({
       .catch((caught: unknown) => {
         setError(
           caught instanceof JointError && caught.detail !== null
-            ? caught.detail
+            ? serverWords(language, {
+                code: caught.code,
+                message: caught.detail,
+              })
             : jt(language, "e_other"),
         );
       })
