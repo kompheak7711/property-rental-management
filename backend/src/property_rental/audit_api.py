@@ -8,7 +8,7 @@ import base64
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from types import MappingProxyType
 from typing import Final, Protocol, cast
@@ -105,7 +105,7 @@ class AuditEventPage:
     # App test 06/12/2026 bug 6 (DL-384): each event's person by name, so a Manager, who may not
     # read Users and access, still sees who did what. An actor with no user account (the app's
     # own jobs) has no name here.
-    actor_names: Mapping[UUID, str] = MappingProxyType({})
+    actor_names: Mapping[UUID, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True, slots=True)
