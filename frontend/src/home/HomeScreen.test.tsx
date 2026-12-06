@@ -16,7 +16,13 @@ import {
   type TodoItem,
 } from "../reportsClient";
 import { hashForPage } from "../shell/navigation";
-import { HomeScreen, partsText, readingsMissing } from "./HomeScreen";
+import {
+  HomeScreen,
+  KHMER_FONT_CLASS,
+  KHMER_FONT_KEY,
+  partsText,
+  readingsMissing,
+} from "./HomeScreen";
 
 afterEach(() => {
   cleanup();
@@ -955,5 +961,52 @@ describe("Home", () => {
     );
     expect(await screen.findByText("Vacant Units")).toBeInTheDocument();
     expect(screen.queryByText("Parking taken")).toBeNull();
+  });
+
+  it("TEST-FE-2766 (DL-385) the Khmer font test switch shows Siemreap letters on Home only, and keeps the choice on this device", async () => {
+    window.localStorage.removeItem(KHMER_FONT_KEY);
+    const root = document.documentElement;
+    const { api, view } = show(() => Promise.resolve(PAGE));
+    const group = await screen.findByRole("group", { name: "Khmer font test" });
+    const now = within(group).getByRole("button", {
+      name: "Kantumruy Pro (now)",
+    });
+    const siemreap = within(group).getByRole("button", {
+      name: "Khmer OS Siemreap",
+    });
+    expect(now.getAttribute("aria-pressed")).toBe("true");
+    expect(root.classList.contains(KHMER_FONT_CLASS)).toBe(false);
+
+    fireEvent.click(siemreap);
+    expect(siemreap.getAttribute("aria-pressed")).toBe("true");
+    expect(root.classList.contains(KHMER_FONT_CLASS)).toBe(true);
+    expect(window.localStorage.getItem(KHMER_FONT_KEY)).toBe("siemreap");
+
+    // Another page on screen: Home is hidden and the app keeps Kantumruy Pro.
+    view.rerender(
+      <HomeScreen
+        active={false}
+        capabilities={null}
+        homeApi={api}
+        language="en"
+        propertyId="property-1"
+      />,
+    );
+    expect(root.classList.contains(KHMER_FONT_CLASS)).toBe(false);
+
+    // Back on Home, the choice is remembered; leaving Home for good takes the letters away.
+    cleanup();
+    show(() => Promise.resolve(PAGE));
+    const again = await screen.findByRole("button", {
+      name: "Khmer OS Siemreap",
+    });
+    expect(again.getAttribute("aria-pressed")).toBe("true");
+    expect(root.classList.contains(KHMER_FONT_CLASS)).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Kantumruy Pro (now)" }),
+    );
+    expect(root.classList.contains(KHMER_FONT_CLASS)).toBe(false);
+    expect(window.localStorage.getItem(KHMER_FONT_KEY)).toBe("kantumruy");
+    window.localStorage.removeItem(KHMER_FONT_KEY);
   });
 });

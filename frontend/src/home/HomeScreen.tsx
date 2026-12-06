@@ -10,6 +10,7 @@
 // Missing readings); a card has a note only when it tells something the number does not.
 
 import "../shell/screens.css";
+import "./khmerFontTest.css";
 
 import {
   type ReactNode,
@@ -980,6 +981,60 @@ function JobsLine({
   );
 }
 
+// DL-385 (owner 06/12/2026): a test switch for the Khmer letters on Home only. The choice is
+// kept on this device, and the Siemreap letters show only while Home is on screen.
+export type KhmerFont = "kantumruy" | "siemreap";
+export const KHMER_FONT_KEY = "prm.home.khmerFontTest";
+export const KHMER_FONT_CLASS = "km-font-siemreap";
+
+function storedKhmerFont(): KhmerFont {
+  try {
+    return window.localStorage.getItem(KHMER_FONT_KEY) === "siemreap"
+      ? "siemreap"
+      : "kantumruy";
+  } catch {
+    return "kantumruy";
+  }
+}
+
+function KhmerFontTest({
+  language,
+  font,
+  onChange,
+}: {
+  language: Language;
+  font: KhmerFont;
+  onChange: (font: KhmerFont) => void;
+}) {
+  const choices: [KhmerFont, HomeTextKey][] = [
+    ["kantumruy", "font_now"],
+    ["siemreap", "font_siemreap"],
+  ];
+  return (
+    <div className="home-font-test">
+      <span className="ui-muted">{hmt(language, "font_test")}</span>
+      <div
+        aria-label={hmt(language, "font_test")}
+        className="ui-seg"
+        role="group"
+      >
+        {choices.map(([value, key]) => (
+          <button
+            aria-pressed={font === value}
+            key={value}
+            onClick={() => {
+              onChange(value);
+            }}
+            type="button"
+          >
+            {hmt(language, key)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function HomeScreen({
   language,
   propertyId,
@@ -1002,6 +1057,23 @@ export function HomeScreen({
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [lowStock, setLowStock] = useState<number | null>(null);
   const [attendance, setAttendance] = useState<AttendanceNow | null>(null);
+  const [khmerFont, setKhmerFont] = useState<KhmerFont>(storedKhmerFont);
+  // DL-385: the Siemreap letters while Home is shown; other pages keep Kantumruy Pro.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle(KHMER_FONT_CLASS, active && khmerFont === "siemreap");
+    return () => {
+      root.classList.remove(KHMER_FONT_CLASS);
+    };
+  }, [active, khmerFont]);
+  const chooseKhmerFont = useCallback((font: KhmerFont) => {
+    setKhmerFont(font);
+    try {
+      window.localStorage.setItem(KHMER_FONT_KEY, font);
+    } catch {
+      // A browser that keeps nothing still shows the choice until the page is closed.
+    }
+  }, []);
   const sequence = useRef(0);
   const seesVisits = capabilities?.has("visit_requests.read") === true;
   // Owner 12/11/2026: each of these cards is read only by a person known to hold its right.
@@ -1172,6 +1244,11 @@ export function HomeScreen({
   return (
     <>
       {head}
+      <KhmerFontTest
+        font={khmerFont}
+        language={language}
+        onChange={chooseKhmerFont}
+      />
       <AllBuildingsNote language={language} />
       <JobsLine language={language} page={page} place="top" />
       {seesOwnerMoney && (

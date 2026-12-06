@@ -82682,6 +82682,16 @@
       "test_path": "frontend/src/history/HistoryPage.test.tsx",
       "status": "implemented",
       "notes": "A Manager who may not read Users and access sees each person by the name the server sends."
+    },
+    {
+      "test_id": "TEST-FE-2766",
+      "upstream_ids": [
+        "DL-385"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/home/HomeScreen.test.tsx",
+      "status": "implemented",
+      "notes": "The Khmer font test switch shows Siemreap letters on Home only and keeps the choice on the device."
     }
   ]
 }
