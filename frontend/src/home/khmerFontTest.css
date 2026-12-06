@@ -1,0 +1,32 @@
+/* DL-385 (owner 06/12/2026): a test of the Khmer OS Siemreap letters on Home only. The owner
+   finds Kantumruy Pro hard to read and compares both on the iPad and the Mac before choosing
+   the Khmer font of the whole app. "Siemreap" is Danh Hong's Khmer OS Siemreap in its web
+   form (Google Fonts, SIL Open Font License; assets/fonts/OFL-siemreap.txt), Khmer letters
+   only, hosted with the app like the other fonts. Home turns the class on while it is shown. */
+
+@font-face {
+  font-family: "Siemreap";
+  src: url("../../assets/fonts/Siemreap-Khmer-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
+}
+
+html.km-font-siemreap {
+  --font-km: "Siemreap", "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
+  --font-num:
+    "Montserrat", "Siemreap", "Kantumruy Pro", "Noto Sans Khmer", "Segoe UI",
+    Arial, sans-serif;
+  /* The font has one weight: the browser draws the bold titles. */
+  font-synthesis: weight;
+}
+
+/* The small switch on Home. */
+.home-font-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}

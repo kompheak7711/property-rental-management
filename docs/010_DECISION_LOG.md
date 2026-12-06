@@ -5095,3 +5095,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** `test_audit_api.py::test_each_event_names_its_person_from_the_user_accounts`, TEST-FE-2765. Changed on purpose: TEST-FE-961 (an answer without a name reads as null), `test_property_search_passes_bounded_filters_and_returns_canonical_page`.
 - **Links:** DL-072, V1-058 R7c.
 - **Decision date:** 2026-12-06.
+
+## DL-385 — A test of the Khmer OS Siemreap letters on Home
+
+- **Type:** `UI TEST` (owner 06/12/2026: "Kantumruy Pro seems difficult to read. I want to test the Home page with the Khmer OS Siemreap font"; owner OK 06/12 to "a small test switch for the Home page only"). No money rule or permission changes.
+- **Rule.** Home shows a "Khmer font test" switch: "Kantumruy Pro (now)" or "Khmer OS Siemreap". With Siemreap, the Khmer letters of the whole screen use Siemreap while Home is on screen; every other page, the printed papers and the PDFs keep Kantumruy Pro. The choice is kept on that device only. The owner compares both on the iPad and the Mac, then decides the Khmer font of the whole app; this switch goes away with that decision.
+- **Font.** "Siemreap" by Danh Hong, the web form of Khmer OS Siemreap (Google Fonts, SIL Open Font License 1.1, `frontend/assets/fonts/OFL-siemreap.txt`), hosted with the app so the iPad and phones show it too. It has one weight; the browser draws the bold titles.
+- **Built.** `frontend/assets/fonts/Siemreap-Khmer-Regular.woff2`, `frontend/src/home/khmerFontTest.css`, `HomeScreen.tsx`, `text.ts`.
+- **Tests:** TEST-FE-2766.
+- **Decision date:** 2026-12-06.
