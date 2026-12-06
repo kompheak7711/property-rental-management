@@ -57,6 +57,8 @@ describe("History client", () => {
         {
           event_id: "e1",
           actor_id: "a1",
+          // DL-384: an answer without a name reads as null.
+          actor_name: null,
           action: "invoice.created",
           resource_type: "invoice",
           resource_id: "r1",

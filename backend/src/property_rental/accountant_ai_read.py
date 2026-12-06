@@ -235,8 +235,17 @@ def total_minor(text: object, currency: object) -> int | None:
     return value if value > 0 else None
 
 
+# Words the AI sometimes writes for "no answer" (app test 06/12/2026 bug 5, DL-383): a bill
+# with no shop name was saved with the supplier "None". They count as an empty field, which a
+# person then types.
+NO_ANSWER_WORDS: Final = frozenset({"none", "null", "n/a"})
+
+
 def _text(value: object, limit: int) -> str:
-    return value.strip()[:limit] if isinstance(value, str) else ""
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    return "" if text.casefold() in NO_ANSWER_WORDS else text[:limit]
 
 
 def shape(answer: Mapping[str, Any]) -> dict[str, Any]:

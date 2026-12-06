@@ -157,6 +157,22 @@ def test_totals_become_whole_cents_or_whole_riel_and_others_are_dropped() -> Non
     assert reader.shape({**READ, "total": "", "currency": "EUR"})["dropped"] == []
 
 
+def test_none_null_and_n_a_count_as_no_answer() -> None:
+    """DL-383 (app test 06/12/2026 bug 5): a bill with no shop name was saved with the supplier
+    "None". Such words leave the field empty for a person to type; a real name stays."""
+    for word in ("None", "none", " NULL ", "n/a", "N/A"):
+        shaped = reader.shape(
+            {**READ, "supplier_name": word, "supplier_match": word, "bill_number": word}
+        )
+        assert shaped["supplier_name"] == "", word
+        assert shaped["supplier_match"] == "", word
+        assert shaped["bill_number"] == "", word
+    assert reader.shape({**READ, "items": ["None", "Tape"]})["items"] == ["Tape"]
+    assert reader.shape({**READ, "supplier_name": "None Such Shop"})["supplier_name"] == (
+        "None Such Shop"
+    )
+
+
 def test_a_bill_that_cannot_be_read_or_a_refusal_finishes_at_once() -> None:
     store = FakeStore(waiting=4)
     client = FakeClient(

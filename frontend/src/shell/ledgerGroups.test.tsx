@@ -57,4 +57,20 @@ describe("Ledger tab groups (owner 16/11/2026)", () => {
     expect(allowedPagesOf(spending, staff)).toEqual(["exreqs"]);
     expect(subItemsOf(spending, "exreqs", null, staff, "en")).toEqual([]);
   });
+
+  it('TEST-FE-2764 (DL-382, app test 06/12/2026 bug 2) in Khmer the Financial reports item is "របាយការណ៍", so its first tab\'s name shows once', () => {
+    const reports = section?.items[2];
+    expect(reports).toBeDefined();
+    if (reports === undefined) return;
+    expect(menuItemName(reports, "en")).toBe("Financial reports");
+    expect(menuItemName(reports, "km")).toBe("របាយការណ៍");
+    const tabs = subItemsOf(reports, "statements", null, null, "km");
+    expect(tabs.map((tab) => tab.label)).toEqual([
+      "របាយការណ៍ហិរញ្ញវត្ថុ",
+      expect.any(String),
+    ]);
+    expect(tabs.map((tab) => tab.label)).not.toContain(
+      menuItemName(reports, "km"),
+    );
+  });
 });

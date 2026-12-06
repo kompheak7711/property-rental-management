@@ -768,6 +768,17 @@
       "title": "Actor Id",
       "type": "string"
      },
+     "actor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor Name"
+     },
      "business_date": {
       "format": "date",
       "title": "Business Date",

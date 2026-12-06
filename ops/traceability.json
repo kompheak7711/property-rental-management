@@ -82642,6 +82642,46 @@
       "test_path": "frontend/src/products/ProductsPage.test.tsx",
       "status": "implemented",
       "notes": "Adding a product with a name already used says so instead of try again."
+    },
+    {
+      "test_id": "TEST-FE-2764",
+      "upstream_ids": [
+        "DL-382"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/ledgerGroups.test.tsx",
+      "status": "implemented",
+      "notes": "In Khmer the Financial reports item has its own short name, so its first tab's name shows once."
+    },
+    {
+      "test_id": "test_none_null_and_n_a_count_as_no_answer",
+      "upstream_ids": [
+        "DL-383"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "None, null and N/A from the bill reader leave the field empty; a real name stays."
+    },
+    {
+      "test_id": "test_each_event_names_its_person_from_the_user_accounts",
+      "upstream_ids": [
+        "DL-384"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_audit_api.py",
+      "status": "implemented",
+      "notes": "Each audit event carries its person's display name from the user accounts; the app's jobs have none."
+    },
+    {
+      "test_id": "TEST-FE-2765",
+      "upstream_ids": [
+        "DL-384"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/history/HistoryPage.test.tsx",
+      "status": "implemented",
+      "notes": "A Manager who may not read Users and access sees each person by the name the server sends."
     }
   ]
 }

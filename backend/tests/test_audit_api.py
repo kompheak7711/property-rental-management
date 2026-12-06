@@ -2,8 +2,10 @@
 
 import asyncio
 import base64
+from dataclasses import replace
 from datetime import UTC, date, datetime
-from uuid import UUID
+from typing import cast
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -28,6 +30,7 @@ from property_rental.audit_api import (
     ResourceAuditQuery,
     _event_view,
     _freeze_loaded,
+    _page_response,
 )
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
 from property_rental.settings import Settings
@@ -335,6 +338,7 @@ def test_property_search_passes_bounded_filters_and_returns_canonical_page() -> 
             {
                 "event_id": str(EVENT_ID),
                 "actor_id": str(ACTOR_ID),
+                "actor_name": None,
                 "property_id": str(PROPERTY_ID),
                 "action": "lease.created",
                 "resource_type": "lease",
@@ -840,3 +844,38 @@ def test_unit_floor_compatibility_preserves_other_field_validation() -> None:
         PostgresAuditEventQueryRepository._event(
             unit_floor_audit_row({"floor": "1", "one_time_code": 123456})
         )
+
+
+class NamedCursor:
+    def __init__(self, rows: list[tuple[object, ...]]) -> None:
+        self._rows = rows
+
+    def fetchone(self) -> tuple[object, ...] | None:
+        return None
+
+    def fetchall(self) -> list[tuple[object, ...]]:
+        return self._rows
+
+
+def test_each_event_names_its_person_from_the_user_accounts() -> None:
+    """DL-384 (app test 06/12/2026 bug 6): a Manager, who may not read Users and access, sees
+    who did what. The page reads the names of its own people only; the app's jobs have none."""
+    event = _event()
+    other = replace(event, event_id=uuid4(), actor_id=uuid4())
+    calls: list[tuple[str, tuple[object, ...]]] = []
+
+    class Connection:
+        def execute(self, query: str, parameters: tuple[object, ...]) -> NamedCursor:
+            calls.append((query, parameters))
+            return NamedCursor([(ACTOR_ID, " Sokha "), (uuid4(), "   ")])
+
+    repository = PostgresAuditEventQueryRepository(Connection())
+    page = repository._named(AuditEventPage(events=(event, other), next_cursor="n"))
+    assert page.actor_names == {ACTOR_ID: "Sokha"}
+    assert page.next_cursor == "n" and page.events == (event, other)
+    query, parameters = calls[0]
+    assert "app.user_accounts" in query
+    assert sorted(cast(list[str], parameters[0])) == sorted([str(ACTOR_ID), str(other.actor_id)])
+
+    shown = _page_response(page, "r-1")
+    assert [row.actor_name for row in shown.data] == ["Sokha", None]

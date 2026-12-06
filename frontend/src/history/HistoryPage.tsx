@@ -289,8 +289,9 @@ export function HistoryPage({
 
   if (propertyId === "") return null;
 
-  const who = (actorId: string, source?: string) => {
-    const name = names.get(actorId);
+  const who = (actorId: string, source?: string, sentName?: string | null) => {
+    // DL-384: the name the server sends with the event, when Users and access gave none.
+    const name = names.get(actorId) ?? sentName ?? undefined;
     if (actorId === me.id) return hit(language, "me", name ?? me.name);
     // Browser test 25/11/2026: a scheduled job (the monthly billing run) is not a person, so
     // it is named as the app's own job, not "A user (825a765e)".
@@ -298,8 +299,13 @@ export function HistoryPage({
       return hit(language, "scheduled");
     return name ?? hit(language, "someone", actorId.slice(0, 8));
   };
-  const whoList = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  if (!names.has(me.id)) whoList.unshift([me.id, me.name]);
+  // DL-384: the people the server named on the events read so far join the Who list too.
+  const known = new Map(names);
+  for (const event of events ?? [])
+    if (event.actor_name !== null && !known.has(event.actor_id))
+      known.set(event.actor_id, event.actor_name);
+  const whoList = [...known.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  if (!known.has(me.id)) whoList.unshift([me.id, me.name]);
 
   const head = (
     <PageHead>
@@ -394,9 +400,9 @@ export function HistoryPage({
         value={form.actorId}
       >
         <option value="">{hit(language, "hi_anyone")}</option>
-        {whoList.map(([id]) => (
+        {whoList.map(([id, name]) => (
           <option key={id} value={id}>
-            {who(id)}
+            {who(id, undefined, name)}
           </option>
         ))}
       </select>
@@ -525,7 +531,9 @@ export function HistoryPage({
                         {when.slice(0, 10)}{" "}
                         <span className="ui-sub2">{when.slice(11)}</span>
                       </td>
-                      <td>{who(event.actor_id, event.source)}</td>
+                      <td>
+                        {who(event.actor_id, event.source, event.actor_name)}
+                      </td>
                       <td>
                         <Chip tone="neutral">{kind}</Chip>
                       </td>
