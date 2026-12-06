@@ -42,6 +42,7 @@ import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Chip, Dialog, SubTabPanel, SubTabs, useSubTab } from "../shell/ui";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import type { UnitApi } from "../unitClient";
 import { allPages } from "../units/unitsData";
 import {
@@ -359,6 +360,15 @@ export function BusinessTab({
           status === 403
         ) {
           setProblem(sst(language, "no_tab"));
+        } else if (
+          status === 422 &&
+          error instanceof BusinessSettingsError &&
+          error.detail !== null
+        ) {
+          // DL-381: the server's reason, such as "Use 2 to 5 capital letters".
+          setProblem(
+            serverWords(language, { code: error.code, message: error.detail }),
+          );
         } else if (status === 422) {
           setProblem(sst(language, "refused"));
         } else {

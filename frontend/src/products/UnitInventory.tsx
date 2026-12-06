@@ -16,6 +16,7 @@ import {
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import { productName } from "./ProductDialogs";
 import {
   type Catalogue,
@@ -79,7 +80,11 @@ function refusal(language: Language, error: unknown): string {
     if (error.status === 403) return pt(language, "f_right");
     if (error.status === 412) return pt(language, "f_stale");
     if ((error.status === 409 || error.status === 422) && error.detail !== null)
-      return pt(language, "f_refused", error.detail);
+      return pt(
+        language,
+        "f_refused",
+        serverWords(language, { code: error.code, message: error.detail }),
+      );
   }
   return pt(language, "f_failed");
 }

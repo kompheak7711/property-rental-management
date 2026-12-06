@@ -2,6 +2,8 @@
 // and Locations. The server sets every price, checks every right and keeps stock from going
 // below 0; this client only reads and sends.
 
+import { namedRefusal } from "../shell/namedRefusal";
+
 export type ProductKind = "ITEM" | "SERVICE";
 
 export type MovementKind =
@@ -237,6 +239,8 @@ export class ProductsError extends Error {
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
+    /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
+    readonly code: string | null = null,
   ) {
     super("The products command was not completed.");
     this.name = "ProductsError";
@@ -276,11 +280,12 @@ async function request(
     payload = null;
   }
   if (!response.ok) {
-    const detail =
-      isObject(payload) && typeof payload.detail === "string"
-        ? payload.detail
-        : null;
-    throw new ProductsError(response.status, detail);
+    const named = namedRefusal(payload);
+    throw new ProductsError(
+      response.status,
+      named?.message ?? null,
+      named?.code ?? null,
+    );
   }
   if (!isObject(payload) || !("data" in payload)) throw new ProductsError();
   return payload.data;

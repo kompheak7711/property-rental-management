@@ -31,6 +31,7 @@ from property_rental.identity import (
     is_authorized,
 )
 from property_rental.settings import Settings
+from property_rental.shown_refusals import shown_refusal
 
 CONFIGURATION_READ = "configuration.read"
 CODE = re.compile(r"^[A-Z][A-Z_]{1,40}$")
@@ -271,13 +272,13 @@ def _require(
     return actor
 
 
-def _http(exc: Exception) -> HTTPException:
+def _http(exc: Exception) -> Exception:
     if isinstance(exc, BusinessSettingNotFound):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     if isinstance(exc, BusinessSettingConflict):
-        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+        return shown_refusal(status.HTTP_409_CONFLICT, str(exc))
     if isinstance(exc, BusinessSettingInvalid):
-        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+        return shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
     return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 

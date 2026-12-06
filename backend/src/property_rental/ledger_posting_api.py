@@ -36,6 +36,7 @@ from property_rental.identity import (
 )
 from property_rental.ledger_books_api import link_sql, source_link, source_sql
 from property_rental.settings import Settings
+from property_rental.shown_refusals import shown_refusal
 
 LEDGER_READ = "ledger.read"
 LEDGER_ACCOUNTS_MANAGE = "ledger.accounts.manage"
@@ -291,11 +292,11 @@ def _require(
     return actor
 
 
-def _http(exc: Exception) -> HTTPException:
+def _http(exc: Exception) -> Exception:
     if isinstance(exc, LedgerPostingNotFound):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     if isinstance(exc, LedgerPostingInvalid):
-        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+        return shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
     return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 

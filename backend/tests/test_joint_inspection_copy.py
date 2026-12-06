@@ -276,7 +276,9 @@ def test_staff_print_the_same_copy_once_the_inspection_is_done(
     assert client(flow).get(url).status_code == 403
     reader = client(flow, READ, files=tmp_path)
     draft = reader.get(url)
-    assert draft.status_code == 409 and draft.json()["error"]["code"] == "CONFLICT"
+    # DL-381: the refusal names its reason.
+    assert draft.status_code == 409 and draft.json()["error"]["code"] == "REFUSED"
+    assert draft.json()["error"]["message"] == "A Draft has no copy yet: finish it first."
 
     # The tenant's signature is kept; the staff one is not (an older inspection may lack one).
     picture = b"\x89PNG\r\n\x1a\nsignature"

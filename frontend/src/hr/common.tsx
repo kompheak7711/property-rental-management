@@ -9,6 +9,7 @@ import { type ReactNode, useId, useState } from "react";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import { HrError, type Named, type ShiftCode } from "./hrClient";
 import { codeText, ht } from "./text";
 
@@ -49,7 +50,11 @@ export function failureText(language: Language, error: unknown): string {
     if ((error.status === 409 || error.status === 412) && error.detail === null)
       return ht(language, "f_stale");
     if (error.detail !== null && error.status !== null && error.status < 500)
-      return ht(language, "f_refused", error.detail);
+      return ht(
+        language,
+        "f_refused",
+        serverWords(language, { code: error.code, message: error.detail }),
+      );
   }
   return ht(language, "f_failed");
 }

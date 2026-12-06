@@ -49,6 +49,7 @@ from property_rental.products_api import (
     _require,
 )
 from property_rental.settings import Settings
+from property_rental.shown_refusals import shown_refusal
 
 JOINT_INSPECTIONS_READ = UNITS_READ_CAPABILITY
 JOINT_INSPECTIONS_RECORD = "joint_inspections.record"
@@ -396,7 +397,7 @@ def create_joint_inspections_router(
             )
         content = await request.body()
         if not content:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The file is empty")
+            raise shown_refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, "The file is empty")
         key = f"inspections/{inspection_id}/{uuid4()}.{FILE_TYPES[media_type]}"
         try:
             files.save(key, content)

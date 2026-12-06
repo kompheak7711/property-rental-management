@@ -82562,6 +82562,86 @@
       "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
       "status": "implemented",
       "notes": "A sold item shows its day and money and leaves the total cost; only the Owner sees Sold or thrown away."
+    },
+    {
+      "test_id": "test_an_expected_refusal_gets_its_own_code",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_shown_refusals.py",
+      "status": "implemented",
+      "notes": "An expected refusal's message gets its own code and keeps its words."
+    },
+    {
+      "test_id": "test_other_plain_words_keep_the_refused_code_and_the_first_line",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_shown_refusals.py",
+      "status": "implemented",
+      "notes": "Other plain words keep the code REFUSED and their first line."
+    },
+    {
+      "test_id": "test_database_words_are_never_sent",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_shown_refusals.py",
+      "status": "implemented",
+      "notes": "Database words, empty or too long messages are never sent; the general answer stays."
+    },
+    {
+      "test_id": "test_every_shown_refusal_code_has_khmer_words_but_refused_keeps_the_english",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_server_text_khmer.py",
+      "status": "implemented",
+      "notes": "Every shown refusal code has Khmer words; REFUSED has none so the English reason shows."
+    },
+    {
+      "test_id": "TEST-FE-2760",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/shell/namedRefusal.test.ts",
+      "status": "implemented",
+      "notes": "The reason is read from the error envelope; a general answer names no reason."
+    },
+    {
+      "test_id": "TEST-FE-2761",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/shell/namedRefusal.test.ts",
+      "status": "implemented",
+      "notes": "The Products, HR, Settings, Joint Inspections and Short stays clients keep the code and English words."
+    },
+    {
+      "test_id": "TEST-FE-2762",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/shell/namedRefusal.test.ts",
+      "status": "implemented",
+      "notes": "Khmer shows Khmer words for a known code and the English reason for any other."
+    },
+    {
+      "test_id": "TEST-FE-2763",
+      "upstream_ids": [
+        "DL-381"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/ProductsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Adding a product with a name already used says so instead of try again."
     }
   ]
 }

@@ -66,6 +66,7 @@ from property_rental.products_api import (
 )
 from property_rental.settings import Settings
 from property_rental.short_stay_ical import write_calendar
+from property_rental.shown_refusals import shown_refusal
 
 SHORT_STAYS_READ = "short_stays.read"
 SHORT_STAYS_DESK = "short_stays.desk"
@@ -720,9 +721,9 @@ def create_short_stays_router(
     ) -> Json:
         given = (body.description is not None, body.amount_usd_cents is not None)
         if given != ((True, True) if body.charge else (False, False)):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="A charge says what for and how much; No charge has no amount",
+            raise shown_refusal(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "A charge says what for and how much; No charge has no amount",
             )
         return act(request, property_id, DAMAGE_CHARGES_BILL, "damage", booking_id, body)
 
@@ -915,9 +916,9 @@ def create_short_stays_router(
         if (body.calendar_id is None) == (body.unit_id is None) or (
             body.calendar_id is not None and body.version is None
         ):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="A new link names its Unit; a change names the link and its version",
+            raise shown_refusal(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "A new link names its Unit; a change names the link and its version",
             )
         return act(request, property_id, SHORT_STAYS_APPROVE, "site_calendar", property_id, body)
 

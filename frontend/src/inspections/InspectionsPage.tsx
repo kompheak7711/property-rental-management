@@ -45,6 +45,7 @@ import {
 } from "../shell/ui";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import {
   type InspectionLeaseRow,
   type ProblemsApi,
@@ -87,7 +88,7 @@ function startErrorText(language: Language, error: unknown): string {
   if (error instanceof JointError) {
     if (error.status === 403) return jt(language, "e_forbidden");
     if ((error.status === 409 || error.status === 422) && error.detail !== null)
-      return error.detail;
+      return serverWords(language, { code: error.code, message: error.detail });
   }
   return jt(language, "start_failed");
 }

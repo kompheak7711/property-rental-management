@@ -18,6 +18,7 @@ import { dayText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
+import { serverWords } from "../shell/serverText";
 import { freeForStay } from "./nights";
 import { quoteMessage } from "./Quotes";
 import { nightsText, unitTypeText } from "./parts";
@@ -99,8 +100,19 @@ export function bookingRefusal(language: Language, error: unknown): string {
         /already booked|Lease on one of these nights/.test(detail)
       )
         return st(language, "f_taken");
-      return st(language, "f_why", detail);
+      return st(
+        language,
+        "f_why",
+        serverWords(language, { code: error.code, message: detail }),
+      );
     }
+    // DL-381: a refusal that names its reason shows it, so the desk knows what to fix.
+    if ((error.status === 422 || error.status === 404) && error.detail !== null)
+      return st(
+        language,
+        "f_why",
+        serverWords(language, { code: error.code, message: error.detail }),
+      );
     if (error.status === 422 || error.status === 404)
       return st(language, "f_refused");
   }
