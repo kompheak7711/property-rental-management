@@ -5063,3 +5063,35 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** 26 new refusal lines in `serverText.ts` need the native check.
 - **Links:** API-013, DL-121, V1-061 Fix 4 (Khmer server words).
 - **Decision date:** 2026-12-06.
+
+## DL-382 — In Khmer the Ledger's "Financial reports" item is "របាយការណ៍"
+
+- **Type:** `UI TEXT DECISION` (Playwright full app test 06/12/2026, bug 2; owner OK 06/12 to the report's suggestion). Words only.
+- **Before.** The Ledger menu item "Financial reports" and its first tab "Financial statements" were both "របាយការណ៍ហិរញ្ញវត្ថុ", so the Khmer title showed twice, on the computer and the phone, for the Owner and the Manager.
+- **Rule.** The menu item is "របាយការណ៍" (Reports). The tab "Financial statements" stays "របាយការណ៍ហិរញ្ញវត្ថុ". English is unchanged.
+- **Built.** `frontend/src/shell/navigation.ts`.
+- **Tests:** TEST-FE-2764.
+- **Khmer:** the native check of "របាយការណ៍" here (the Administration menu's Reports item uses the same word).
+- **Links:** DL-346 (the Ledger menu by job).
+- **Decision date:** 2026-12-06.
+
+## DL-383 — The bill reader takes "None", "null" and "N/A" as no answer
+
+- **Type:** `BUG FIX` (Playwright full app test 06/12/2026, bug 5; owner OK 06/12 to the report's suggestion). No money rule changes.
+- **Before.** For a bill with no shop name the Accountant AI's bill reader (DL-281) answered the word "None", which was kept as the supplier: a supplier "None" and journal entry JE260128 "Expense EX260004: None · Office supplies and printing".
+- **Rule.** A text field of the reading that is "None", "null" or "N/A" (any case, spaces around ignored) counts as empty, so a person types the supplier (and any other such field). A real name that only starts with such a word stays.
+- **Not changed.** The supplier "None" and JE260128 are fake test data and stay as they are, with no correction entry (owner 06/12).
+- **Built.** `backend/src/property_rental/accountant_ai_read.py` (`NO_ANSWER_WORDS`).
+- **Tests:** `test_accountant_ai_read.py::test_none_null_and_n_a_count_as_no_answer`.
+- **Links:** DL-281.
+- **Decision date:** 2026-12-06.
+
+## DL-384 — The Audit log names each event's person for a Manager too
+
+- **Type:** `BUG FIX` (Playwright full app test 06/12/2026, decision 6; owner OK 06/12 to "the server sends the person's name with each event"). No money rule or permission changes: nobody gets a new right.
+- **Before.** The History (Audit log) page took people's names from Users and access, which a Manager may not read, so a Manager saw everyone but themselves as "A user (2d5a5aa9)".
+- **Rule.** Each audit event the server sends carries `actor_name`, the person's display name from their user account; the app's own jobs have none (the page names them "Scheduled" as before). Everyone who may read the Audit log sees who did what. The "Who" filter also lists the people named on the events read so far.
+- **Built.** `backend/src/property_rental/audit_api.py`: one read of `app.user_accounts` for the people of a page, and `actor_name` on `AuditEventView` (OpenAPI snapshot updated). `frontend/src/history/historyClient.ts` and `HistoryPage.tsx`.
+- **Tests:** `test_audit_api.py::test_each_event_names_its_person_from_the_user_accounts`, TEST-FE-2765. Changed on purpose: TEST-FE-961 (an answer without a name reads as null), `test_property_search_passes_bounded_filters_and_returns_canonical_page`.
+- **Links:** DL-072, V1-058 R7c.
+- **Decision date:** 2026-12-06.

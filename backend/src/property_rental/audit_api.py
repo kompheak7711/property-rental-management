@@ -102,6 +102,10 @@ class AuditEventPage:
 
     events: Sequence[AuditEvent]
     next_cursor: str | None = None
+    # App test 06/12/2026 bug 6 (DL-384): each event's person by name, so a Manager, who may not
+    # read Users and access, still sees who did what. An actor with no user account (the app's
+    # own jobs) has no name here.
+    actor_names: Mapping[UUID, str] = MappingProxyType({})
 
 
 @dataclass(frozen=True, slots=True)
@@ -331,7 +335,7 @@ class PostgresAuditEventQueryRepository:
             "ORDER BY occurred_at DESC, id DESC LIMIT %s",
             tuple(parameters),
         ).fetchall()
-        return self._page(rows, query.page.limit)
+        return self._named(self._page(rows, query.page.limit))
 
     def resource_timeline(
         self,
@@ -363,7 +367,7 @@ class PostgresAuditEventQueryRepository:
             "ORDER BY occurred_at DESC, id DESC LIMIT %s",
             tuple(parameters),
         ).fetchall()
-        return self._page(rows, query.page.limit)
+        return self._named(self._page(rows, query.page.limit))
 
     @staticmethod
     def _apply_cursor(clauses: list[str], parameters: list[object], cursor: str | None) -> None:
@@ -390,6 +394,24 @@ class PostgresAuditEventQueryRepository:
             raw = f"{last.occurred_at.isoformat()}|{last.event_id}".encode()
             cursor = base64.urlsafe_b64encode(raw).decode().rstrip("=")
         return AuditEventPage(events=events, next_cursor=cursor)
+
+    def _named(self, page: AuditEventPage) -> AuditEventPage:
+        """The page with its people's display names (DL-384): one read of the user accounts."""
+        actors = sorted({event.actor_id for event in page.events}, key=str)
+        if not actors:
+            return page
+        rows = self._connection.execute(
+            "SELECT actor_id, display_name FROM app.user_accounts WHERE actor_id = ANY(%s::uuid[])",
+            ([str(actor) for actor in actors],),
+        ).fetchall()
+        names = {
+            UUID(str(actor)): name.strip()[:200]
+            for actor, name in rows
+            if isinstance(name, str) and name.strip()
+        }
+        return AuditEventPage(
+            events=page.events, next_cursor=page.next_cursor, actor_names=MappingProxyType(names)
+        )
 
     @classmethod
     def _shown_event(cls, row: tuple[object, ...]) -> AuditEvent:
@@ -634,6 +656,8 @@ class AuditEventView(BaseModel):
 
     event_id: UUID
     actor_id: UUID
+    # DL-384: the person's display name, or null for the app's own jobs.
+    actor_name: str | None = None
     property_id: UUID
     action: str
     resource_type: str
@@ -768,15 +792,16 @@ def _require_actor(request: Request, actor_resolver: ActorResolver) -> Authentic
 
 def _page_response(page: AuditEventPage, request_id: str) -> AuditEventPageResponse:
     return AuditEventPageResponse(
-        data=[_event_view(event) for event in page.events],
+        data=[_event_view(event, page.actor_names.get(event.actor_id)) for event in page.events],
         meta=AuditPageMeta(request_id=request_id, next_cursor=page.next_cursor),
     )
 
 
-def _event_view(event: AuditEvent) -> AuditEventView:
+def _event_view(event: AuditEvent, actor_name: str | None = None) -> AuditEventView:
     return AuditEventView(
         event_id=event.event_id,
         actor_id=event.actor_id,
+        actor_name=actor_name,
         property_id=event.property_id,
         action=_loaded_code(event.action, "action"),
         resource_type=_loaded_code(event.target_type, "entity_type"),

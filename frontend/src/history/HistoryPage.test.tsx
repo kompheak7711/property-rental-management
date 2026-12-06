@@ -33,6 +33,7 @@ function event(extra: Partial<HistoryEvent>): HistoryEvent {
   return {
     event_id: "e1",
     actor_id: DARA,
+    actor_name: null,
     action: "invoice.created",
     resource_type: "invoice",
     resource_id: "55555555-eeee-4eee-8eee-555555555555",
@@ -133,6 +134,30 @@ const rows = () =>
     );
 
 describe("History", () => {
+  it("TEST-FE-2765 (DL-384, app test 06/12/2026 bug 6) a Manager who may not read Users and access sees each person by the name the server sends", async () => {
+    const page: Page = {
+      events: [
+        event({ actor_name: "Chan Dara" }),
+        event({ event_id: "e2", actor_id: ME, actor_name: "Kompheak" }),
+        event({ event_id: "e3", actor_id: GONE, actor_name: null }),
+      ],
+      nextCursor: null,
+    };
+    setup(() => Promise.resolve(page), null, false);
+    await waitFor(() => {
+      expect(rows().map((row) => row[1])).toEqual([
+        "Chan Dara",
+        expect.stringContaining("Kompheak"),
+        expect.stringContaining(GONE.slice(0, 8)),
+      ]);
+    });
+    // The people named on the events join the Who list.
+    const options = within(screen.getByLabelText(/^Who/))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toContain("Chan Dara");
+  });
+
   it("TEST-FE-2235 Staff review fixes 10-12: plain step words, Staff, Ledger and Telegram tags, no decision code in a reason, the page's own searches hidden until asked for, a dash for a record that opens no page", async () => {
     const page: Page = {
       events: [

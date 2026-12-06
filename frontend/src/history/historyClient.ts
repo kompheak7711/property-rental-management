@@ -5,6 +5,9 @@
 export interface HistoryEvent {
   event_id: string;
   actor_id: string;
+  /** The person's name as the server sends it (DL-384), so a Manager, who may not read Users
+   * and access, sees who did what; null for the app's own jobs. */
+  actor_name: string | null;
   action: string;
   resource_type: string;
   resource_id: string;
@@ -60,9 +63,12 @@ function text(value: unknown): string {
 function event(value: unknown): HistoryEvent {
   if (!isObject(value)) throw new HistoryUnavailableError();
   const linked = value.linked_source_event_id;
+  const name = value.actor_name;
   return {
     event_id: text(value.event_id),
     actor_id: text(value.actor_id),
+    actor_name:
+      typeof name === "string" && name.trim() !== "" ? name.trim() : null,
     action: text(value.action),
     resource_type: text(value.resource_type),
     resource_id: text(value.resource_id),

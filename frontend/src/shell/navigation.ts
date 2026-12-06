@@ -204,7 +204,9 @@ export const MENU: readonly MenuGroup[] = [
       {
         page: "statements",
         icon: "reports",
-        label: ["Financial reports", "របាយការណ៍ហិរញ្ញវត្ថុ"],
+        // App test 06/12/2026 bug 2 (DL-382): the group is "របាយការណ៍" so its first tab,
+        // "Financial statements" (របាយការណ៍ហិរញ្ញវត្ថុ), does not repeat it.
+        label: ["Financial reports", "របាយការណ៍"],
         tabs: ["statements", "budget"],
       },
       {
