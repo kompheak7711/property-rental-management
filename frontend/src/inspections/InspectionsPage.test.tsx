@@ -382,7 +382,7 @@ describe("Inspections", () => {
     expect(dueList([lease({ start_date: "2026-11-26" })], TODAY)).toEqual([]);
     expect(dueList([lease({ start_date: "2026-12-12" })], TODAY)).toEqual([]);
     expect(shortDay("en", "2026-12-02")).toBe("Wed 02/12");
-    expect(shortDay("km", "2026-12-07")).toBe("ច័ន្ទ 07/12");
+    expect(shortDay("km", "2026-12-07")).toBe("ចន្ទ 07/12");
   });
 
   it("TEST-FE-2601 (DL-340) opens on To do: the summary, the Draft to continue with its progress, and the due Leases with Start, which opens the new inspection", async () => {

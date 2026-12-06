@@ -87,7 +87,7 @@ const TEXT = {
   pm_CASH_USD: ["Cash", "សាច់ប្រាក់"],
   pm_ABA: ["ABA account", "គណនី ABA"],
   pm_ABA_JOINT: ["1020 · Joint ABA account", "1020 · គណនី ABA រួម"],
-  wd_1: ["Monday", "ថ្ងៃច័ន្ទ"],
+  wd_1: ["Monday", "ថ្ងៃចន្ទ"],
   wd_2: ["Tuesday", "ថ្ងៃអង្គារ"],
   wd_3: ["Wednesday", "ថ្ងៃពុធ"],
   wd_4: ["Thursday", "ថ្ងៃព្រហស្បតិ៍"],

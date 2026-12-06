@@ -1,7 +1,7 @@
 /* The Joint Inspection copy (DL-244): the Invoice's fonts, colours and labels on an A4 page
    that may run to more pages. FONT_DIR is this folder. */
 @font-face{font-family:"Montserrat";src:url("FONT_DIR/Montserrat-Variable.ttf") format("truetype");font-weight:100 900}
-@font-face{font-family:"Kantumruy Pro";src:url("FONT_DIR/KantumruyPro-Variable.ttf") format("truetype");font-weight:100 700}
+@font-face{font-family:"Siemreap";src:url("FONT_DIR/Siemreap-Khmer-Regular.ttf") format("truetype");font-weight:400}
 @font-face{font-family:"Spectral SC";src:url("FONT_DIR/SpectralSC-Medium.ttf") format("truetype");font-weight:500}
 @page{size:A4;margin:14mm 16mm 16mm;
   @bottom-left{content:string(number) " · Page " counter(page) " of " counter(pages);font-family:"Montserrat",Arial,sans-serif;font-size:7.5pt;color:#5C625E}
@@ -9,7 +9,7 @@
 html,body{margin:0;background:#fff}
 .doc{color:#252A28;font-family:"Montserrat",Arial,sans-serif;font-size:9pt;line-height:1.45;font-feature-settings:"tnum" 1,"lnum" 1}
 .doc *{box-sizing:border-box}
-.doc .kh,.doc :lang(km){font-family:"Kantumruy Pro","Noto Sans Khmer",sans-serif;letter-spacing:0;text-transform:none}
+.doc .kh,.doc :lang(km){font-family:"Siemreap","Montserrat","Noto Sans Khmer",sans-serif;letter-spacing:0;text-transform:none}
 .doc .number{string-set:number content()}
 .doc .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8mm}
 .doc .logo{height:15mm;width:auto;display:block}

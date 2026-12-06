@@ -358,4 +358,4 @@ def test_migration_497_follows_493_and_is_the_head() -> None:
     script = ScriptDirectory.from_config(config)
     revision = script.get_revision("20271011_497")
     assert revision is not None and revision.down_revision == "20271006_493"
-    assert script.get_heads() == ["20271012_494"]  # the Overview read 498 and the HR fix 494 follow
+    assert script.get_heads() == ["20271013_499"]  # the Overview read 498 and the HR fix 494 follow

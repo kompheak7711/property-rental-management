@@ -29,7 +29,7 @@ const ASSET_DIR = join(
 );
 const ASSET_TYPES: Record<string, string> = {
   "Montserrat-Variable.ttf": "font/ttf",
-  "KantumruyPro-Variable.ttf": "font/ttf",
+  "Siemreap-Khmer-Regular.ttf": "font/ttf",
   "SpectralSC-Medium.ttf": "font/ttf",
   "CHETANA_Logo_Horizontal_FullColor.svg": "image/svg+xml",
 };

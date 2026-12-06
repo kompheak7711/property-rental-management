@@ -420,7 +420,7 @@ def test_faq_shows_the_approved_questions_as_buttons_and_answers_the_one_tapped(
             "question_en": "What are your office hours?",
             "answer_en": "Monday to Saturday, 07:00 to 17:00.",
             "question_km": "ការិយាល័យបើកម៉ោងប៉ុន្មាន?",
-            "answer_km": "ពីថ្ងៃច័ន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។",
+            "answer_km": "ពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។",
         },
         {
             "number": 5,

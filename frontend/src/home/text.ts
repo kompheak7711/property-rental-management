@@ -24,10 +24,6 @@ const TEXT = {
     "គណនីរបស់អ្នកមិនអាចមើលលេខទំព័រដើមបានទេ។ សូមប្រើម៉ឺនុយ ដើម្បីបើកការងាររបស់អ្នក។",
   ],
   retry: ["Retry", "ព្យាយាមម្តងទៀត"],
-  // DL-385 (owner 06/12/2026): the Khmer font test on Home. new
-  font_test: ["Khmer font test", "សាកល្បងពុម្ពអក្សរខ្មែរ"],
-  font_now: ["Kantumruy Pro (now)", "Kantumruy Pro (បច្ចុប្បន្ន)"],
-  font_siemreap: ["Khmer OS Siemreap", "Khmer OS Siemreap"],
 
   // UI v81 round 2 (design v81 i18n25): the card names of the design.
   // Owner 12/11/2026: the Occupancy card is a Vacant card (vacant Units only).
@@ -217,7 +213,7 @@ const WEEKDAYS = {
   ],
   km: [
     "ថ្ងៃអាទិត្យ",
-    "ថ្ងៃច័ន្ទ",
+    "ថ្ងៃចន្ទ",
     "ថ្ងៃអង្គារ",
     "ថ្ងៃពុធ",
     "ថ្ងៃព្រហស្បតិ៍",

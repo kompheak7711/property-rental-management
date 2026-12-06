@@ -234,7 +234,7 @@ def _handover(
 
 def test_questions_migration_follows_475_and_is_forward_only(connection: Db) -> None:
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["20271012_494"]  # step 5 (DL-290) follows 476
+    assert scripts.get_heads() == ["20271013_499"]  # step 5 (DL-290) follows 476
     revision = scripts.get_revision(REVISION)
     assert revision is not None and revision.down_revision == "20270920_475"
     source = Path(str(revision.path)).read_text(encoding="utf-8")

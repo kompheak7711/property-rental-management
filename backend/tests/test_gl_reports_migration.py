@@ -338,6 +338,6 @@ def test_migration_498_follows_497_and_is_the_head() -> None:
     script = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
     found = script.get_revision("20271011_498")
     assert found is not None and found.down_revision == "20271011_497"
-    assert script.get_heads() == ["20271012_494"]
+    assert script.get_heads() == ["20271013_499"]
     source = Path(str(found.path)).read_text(encoding="utf-8")
     assert "gl_drafts_to_confirm" in source

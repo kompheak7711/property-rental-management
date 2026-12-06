@@ -4,18 +4,21 @@
 
 @font-face {
   font-family: "Montserrat";
-  src: url("../assets/fonts/Montserrat-Variable.ttf") format("truetype");
+  src: url("../../assets/fonts/Montserrat-Variable.ttf") format("truetype");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
+/* DL-386 (owner 06/12/2026): the app's Khmer letters are Khmer OS Siemreap, in its web form
+   "Siemreap" (Danh Hong, SIL OFL 1.1, OFL-siemreap.txt). Khmer letters only; one weight. */
 @font-face {
-  font-family: "Kantumruy Pro";
-  src: url("../assets/fonts/KantumruyPro-Variable.ttf") format("truetype");
-  font-weight: 100 700;
+  font-family: "Siemreap";
+  src: url("../../assets/fonts/Siemreap-Khmer-Regular.woff2") format("woff2");
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
 }
 
 .sign-in-layer {
@@ -50,7 +53,7 @@
   overflow: auto;
   background: var(--si-neutral);
   color: var(--si-text);
-  font-family: "Montserrat", "Kantumruy Pro", "Segoe UI", Arial, sans-serif;
+  font-family: "Montserrat", "Siemreap", "Segoe UI", Arial, sans-serif;
   font-size: var(--fs-body);
   line-height: 1.6;
 }
@@ -87,7 +90,7 @@
 
 html[lang="km"] .sign-in-layer {
   font-family:
-    "Kantumruy Pro", "Noto Sans Khmer", "Khmer OS Siemreap", "Khmer UI",
+    "Siemreap", "Khmer OS Siemreap", "Noto Sans Khmer", "Khmer UI",
     "Montserrat", sans-serif;
 }
 

@@ -94,7 +94,7 @@ const TEXT = {
     "Saved. The AI staff use the new office days.",
     "បានរក្សាទុក។ បុគ្គលិក AI ប្រើថ្ងៃធ្វើការថ្មី។",
   ],
-  day_1: ["Mon", "ច័ន្ទ"],
+  day_1: ["Mon", "ចន្ទ"],
   day_2: ["Tue", "អង្គារ"],
   day_3: ["Wed", "ពុធ"],
   day_4: ["Thu", "ព្រហស្បតិ៍"],

@@ -5104,3 +5104,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Built.** `frontend/assets/fonts/Siemreap-Khmer-Regular.woff2`, `frontend/src/home/khmerFontTest.css`, `HomeScreen.tsx`, `text.ts`.
 - **Tests:** TEST-FE-2766.
 - **Decision date:** 2026-12-06.
+
+## DL-386 — The app's Khmer font is Khmer OS Siemreap; Monday in Khmer is "ចន្ទ"
+
+- **Type:** `UI CHANGE` (owner 06/12/2026 after the DL-385 test: "Khmer OS Siemreap is better. Use this font whole application. Monday in Khmer is ចន្ទ not ច័ន្ទ"). No money rule or permission changes.
+- **Rule.** Every Khmer letter of the app uses "Siemreap", the web form of Khmer OS Siemreap (Danh Hong, SIL Open Font License 1.1): every screen, the sign-in page, the printed Employee card and paper sheets, and the Invoice and Joint Inspection PDFs. Latin letters and numbers stay Montserrat. The font has one weight; the browser (and the PDF maker) draw bold Khmer. The DL-385 test switch on Home is removed.
+- **Monday.** "ថ្ងៃចន្ទ" / "ចន្ទ" replaces "ថ្ងៃច័ន្ទ" / "ច័ន្ទ" in the app, the Telegram bot texts and the two database functions that write it (migration 20271013_499: the viewing day in the Customer bot and the starter FAQ). FAQ answers already loaded are the property's own words and stay as they are; staff change them on the Telegram FAQ page.
+- **Built.** `frontend/src/styles.css`, `shell/shell.css`, `shell/paperSheet.css`, `signin/signIn.css`, `hr/staffCard.css`; `backend/src/property_rental/invoice_pdf_assets/` (`Siemreap-Khmer-Regular.ttf`, `invoice.css`, `joint-inspection.css`), `invoice_document_api.py`; the Khmer day names in `frontend/src/**/text.ts`, `AppShell.tsx`, `inspections/due.ts`, `telegram_texts.py`, `telegram_customer_bot.py`. Kantumruy Pro files stay in the repo, unused.
+- **Tests:** `test_khmer_monday_migration.py`; TEST-FE-2766 is removed with the switch. Changed on purpose: the Khmer Monday in `InspectionsPage.test.tsx`, `TelegramPages.test.tsx`, `test_telegram_tenant_bot.py`; the migration head pins move to 499.
+- **Decision date:** 2026-12-06.

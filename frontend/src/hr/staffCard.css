@@ -16,12 +16,15 @@
   font-style: normal;
   font-display: swap;
 }
+/* DL-386 (owner 06/12/2026): the app's Khmer letters are Khmer OS Siemreap, in its web form
+   "Siemreap" (Danh Hong, SIL OFL 1.1, OFL-siemreap.txt). Khmer letters only; one weight. */
 @font-face {
-  font-family: "Kantumruy Pro";
-  src: url("../../assets/fonts/KantumruyPro-Variable.ttf") format("truetype");
-  font-weight: 100 700;
+  font-family: "Siemreap";
+  src: url("../../assets/fonts/Siemreap-Khmer-Regular.woff2") format("woff2");
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
 }
 
 .sc-card {
@@ -32,7 +35,7 @@
   box-sizing: border-box;
   background: #f2eee5;
   color: #252a28;
-  font-family: "Montserrat", "Kantumruy Pro", sans-serif;
+  font-family: "Montserrat", "Siemreap", sans-serif;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -41,7 +44,7 @@
 }
 .sc-card [lang="km"],
 .sc-card .sc-k {
-  font-family: "Kantumruy Pro", sans-serif;
+  font-family: "Siemreap", "Montserrat", sans-serif;
 }
 .sc-hdr {
   position: absolute;
