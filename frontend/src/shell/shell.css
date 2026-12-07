@@ -298,7 +298,7 @@ html[lang="km"] {
 
 .shell-nav nav {
   display: grid;
-  gap: 24px;
+  gap: 16px;
 }
 
 .shell-group {
@@ -323,7 +323,9 @@ html[lang="km"] {
   align-items: center;
   width: 100%;
   min-height: 44px;
-  padding: 4px 10px;
+  /* The row is 44 px tall to press. Its words sit 4 px under the middle, so a group label is
+     nearer to its own items than to the group above, and the menu is no taller for it. */
+  padding: 8px 10px 0;
   border: 0;
   border-radius: var(--radius-m);
   background: transparent;
