@@ -179,6 +179,10 @@ describe("Bank and cash", () => {
     );
     for (const name of ["Top up petty cash", "Owner's capital and drawings"])
       expect(screen.getByRole("button", { name })).not.toHaveClass("primary");
+    // UI standard UX-10 (DL-388): the filled button is the rightmost of the page header.
+    const transfer = screen.getByRole("button", { name: "Fund transfer" });
+    expect(transfer.parentElement).toHaveClass("ui-pagehead-actions");
+    expect(transfer.parentElement?.lastElementChild).toBe(transfer);
     expect(
       screen.getByText(
         "The balance of each account, and how far it is matched with the bank statement or counted.",

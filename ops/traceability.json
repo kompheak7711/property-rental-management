@@ -82762,6 +82762,16 @@
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
       "notes": "The Invoices list on the one page header: the sub-line under the title line (UX-03), New Quotation as the head's filled button, and the month switch under the header, not in it (UX-06)."
+    },
+    {
+      "test_id": "TEST-FE-2773",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Money in and out on the one page header: one Expense request has the standard record head (Back, the number as the one heading, status, summary, the red Void leftmost), and the list's header sits outside its card with the filled button rightmost."
     }
   ]
 }
