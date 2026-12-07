@@ -9,6 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell, phnomPenhClock } from "./AppShell";
+import { currentPageLabel } from "./backNav";
+import { PageHeader } from "./layouts";
 import { MENU, pageFromHash, type PageId } from "./navigation";
 import { useHashPage } from "./useHashPage";
 import type { Language } from "../signInText";
@@ -43,7 +45,7 @@ function renderShell(
       capabilities={null}
       {...overrides}
     >
-      <p>Page body</p>
+      {overrides.children ?? <p>Page body</p>}
     </AppShell>,
   );
   return { onSignOut, onLanguageChange };
@@ -713,5 +715,53 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
       screen.getByRole("heading", { level: 1, name: "Ledger overview" }),
     ).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Overview" })).toBeNull();
+  });
+});
+
+describe("One page header (UI standard UX-01, DL-388)", () => {
+  it("TEST-FE-2769 a page's own PageHeader gets its title, its Back name and its menu item's tabs from the shell, and the shell then draws no head of its own", () => {
+    const withHeader = {
+      children: (
+        <div className="shell-page">
+          <PageHeader summary="Every Lease." />
+        </div>
+      ),
+    };
+    renderShell("leases", "en", withHeader);
+    const main = screen.getByRole("main");
+    // One title, drawn by the page's header: the menu item's name over its tab row.
+    const titles = within(main).getAllByRole("heading", { level: 1 });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toHaveTextContent("Long stays");
+    expect(titles[0]?.closest("header.ui-pagehead")).not.toBeNull();
+    expect(main.querySelector(".shell-head")).toBeNull();
+    // One tab row, in the header, with the open page marked.
+    const row = within(main).getByRole("navigation", { name: "Long stays" });
+    expect(row.closest("header.ui-pagehead")).not.toBeNull();
+    expect(within(row).getByRole("link", { name: "Leases" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(row).getByRole("link", { name: "Reservations" }),
+    ).toHaveAttribute("href", "#/reservations");
+    // A Back link calls this page by its own name, as before.
+    expect(currentPageLabel()).toBe("Leases");
+    cleanup();
+    // A Ledger page is called by its menu item, as before.
+    renderShell("lclose", "en", withHeader);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Month end" }),
+    ).toBeVisible();
+    expect(currentPageLabel()).toBe("Month end");
+    cleanup();
+    // A menu item with one page: the page's name, and no tab row.
+    renderShell("payments", "km", withHeader);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ការបង់ប្រាក់" }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole("main")).queryByRole("navigation"),
+    ).toBeNull();
   });
 });

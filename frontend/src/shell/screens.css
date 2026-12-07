@@ -4025,6 +4025,12 @@ html[lang="km"] .ui-pagehead-title {
   align-items: center;
 }
 
+/* UI standard UX-04 (DL-388): the header's tab row sits under the title line and the summary.
+   The header's own gap gives the space above it. */
+.ui-pagehead > .shell-tabs {
+  margin-top: 0;
+}
+
 /* "Manager only" as text beside a button, never inside it. */
 .ui-only {
   align-self: center;

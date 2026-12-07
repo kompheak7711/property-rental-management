@@ -11,12 +11,15 @@ import {
   type FormEvent,
   type ReactNode,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
-import { PageHeadContext } from "./pageHead";
+import { type HeaderTabs, PageHeadContext } from "./pageHead";
+
+export type { HeaderTab, HeaderTabs } from "./pageHead";
 
 /** Whether this element sits in a shell page box, and whether that box is on screen. */
 function boxState(node: HTMLElement | null): {
@@ -35,10 +38,13 @@ export function PageHeader({
   actions,
   numeric = false,
   lead,
+  tabs,
 }: {
   /** The "Back to X" link, on its own line above the title. */
   back?: ReactNode;
-  title: ReactNode;
+  /** A record, a form or Home names itself. A menu page leaves this out: the shell then gives
+   *  the title and the menu item's tabs (UI standard UX-05). */
+  title?: ReactNode;
   /** The status chip beside the title. */
   badge?: ReactNode;
   /** The one-line summary under the title. */
@@ -49,32 +55,65 @@ export function PageHeader({
   numeric?: boolean;
   /** A picture left of the title and summary, such as an AI's face (DL-367). */
   lead?: ReactNode;
+  /** The page's own sections as tabs, under the title line and the summary (UX-04). Left out,
+   *  a menu page shows the tabs of its menu item. */
+  tabs?: HeaderTabs;
 }) {
   const slots = useContext(PageHeadContext);
   const anchor = useRef<HTMLElement>(null);
+  const tabRow = useRef<HTMLElement>(null);
   const [owner, setOwner] = useState(false);
+  const [away, setAway] = useState(false);
   // While the page is on screen the shell draws no page title and no tab bar: this header is
   // the page's head. Looked at again after each page change (the shell's page box hides).
   useLayoutEffect(() => {
     const { inBox, shown } = boxState(anchor.current);
     const owns = inBox && shown;
     setOwner(owns);
+    setAway(inBox && !shown);
     if (!owns) return;
     slots.ownHead(true);
     return () => {
       slots.ownHead(false);
     };
   }, [slots, slots.page]);
+  const menuPage = title === undefined;
+  const heading = menuPage ? slots.title : title;
+  const row = tabs ?? (menuPage ? slots.tabs : null);
+  const openTab = row?.items.find((tab) => tab.current)?.key;
+  // UX-19: a long tab row slides sideways in its own box, and the open tab is brought into
+  // view when the page or the tab changes (the row scrolls; the page does not move).
+  useEffect(() => {
+    const strip = tabRow.current;
+    const open = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (strip === null || open === null || open === undefined) return;
+    if (strip.scrollWidth <= strip.clientWidth) return;
+    const at =
+      open.getBoundingClientRect().left -
+      strip.getBoundingClientRect().left +
+      strip.scrollLeft;
+    strip.scrollLeft = Math.max(
+      0,
+      at - (strip.clientWidth - open.offsetWidth) / 2,
+    );
+  }, [openTab, slots.page, away]);
+  // UX-08: a hidden page draws no head, so a screen has one title.
+  if (away) return <header className="ui-pagehead" hidden ref={anchor} />;
   const text = (
     <div className="ui-pagehead-text">
       <div className="ui-hrow">
-        <h1
-          className={numeric ? "ui-pagehead-title ui-num" : "ui-pagehead-title"}
-          data-record-title=""
-          id={owner ? "page-title" : undefined}
-        >
-          {title}
-        </h1>
+        {heading !== null && (
+          <h1
+            className={
+              numeric ? "ui-pagehead-title ui-num" : "ui-pagehead-title"
+            }
+            data-page-label={menuPage ? (slots.label ?? undefined) : undefined}
+            data-record-title={menuPage ? undefined : ""}
+            id={owner ? "page-title" : undefined}
+          >
+            {heading}
+          </h1>
+        )}
         {badge}
       </div>
       {summary !== undefined && summary !== null && summary !== false && (
@@ -98,6 +137,21 @@ export function PageHeader({
           <div className="ui-actions ui-pagehead-actions">{actions}</div>
         )}
       </div>
+      {row !== null && (
+        <nav aria-label={row.label} className="shell-tabs" ref={tabRow}>
+          {row.items.map((tab) => (
+            <a
+              aria-current={tab.current ? "page" : undefined}
+              className="shell-tab"
+              href={tab.href}
+              key={tab.key}
+              onClick={tab.onClick}
+            >
+              {tab.label}
+            </a>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

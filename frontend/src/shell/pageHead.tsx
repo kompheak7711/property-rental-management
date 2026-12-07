@@ -6,6 +6,7 @@
 
 import {
   Children,
+  type MouseEvent,
   type ReactNode,
   createContext,
   useContext,
@@ -15,9 +16,32 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+/** One tab of a page header's tab row (UI standard UX-04). */
+export interface HeaderTab {
+  key: string;
+  label: ReactNode;
+  href: string;
+  /** The open tab. */
+  current: boolean;
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}
+
+/** A page header's tab row: what a screen reader calls the row, and its tabs. */
+export interface HeaderTabs {
+  label: string;
+  items: readonly HeaderTab[];
+}
+
 export interface PageHeadSlots {
   /** The page on screen (AppShell's page id); a change makes every head look again. */
   page: string | null;
+  /** UI standard UX-05: the title of the page on screen, for a PageHeader with no title of its
+   *  own. It names the menu item when the item has tabs, else the page. Null without a shell. */
+  title: string | null;
+  /** What a Back link calls the page on screen ("Back to Leases"). */
+  label: string | null;
+  /** UI standard UX-04: the tabs of the open menu item; null when it has one page. */
+  tabs: HeaderTabs | null;
   sub: HTMLElement | null;
   actions: HTMLElement | null;
   /** UI v81 shared layouts: a page's own PageHeader takes the head; the shell then draws no
@@ -27,6 +51,9 @@ export interface PageHeadSlots {
 
 export const PageHeadContext = createContext<PageHeadSlots>({
   page: null,
+  title: null,
+  label: null,
+  tabs: null,
   sub: null,
   actions: null,
   ownHead: () => undefined,

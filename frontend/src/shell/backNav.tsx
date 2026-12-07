@@ -43,7 +43,9 @@ export function currentPageLabel(): string {
     view?.querySelectorAll<HTMLElement>("[data-record-title]") ?? [],
   ).find((element) => element.closest("[hidden]") === null);
   const title = record ?? document.getElementById("page-title");
-  return (title?.textContent ?? "").trim();
+  // A menu page's header says what Back calls the page: the open tab, where the title on show
+  // names the menu item (UI standard UX-05).
+  return (title?.dataset.pageLabel ?? title?.textContent ?? "").trim();
 }
 
 /** Keeps the scroll place and name of the page being left in its own history entry. */

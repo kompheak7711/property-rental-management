@@ -82702,6 +82702,46 @@
       "test_path": "backend/tests/test_khmer_monday_migration.py",
       "status": "implemented",
       "notes": "The viewing day and the starter FAQ write Monday in Khmer as the owner spells it."
+    },
+    {
+      "test_id": "TEST-FE-2767",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/layouts.test.tsx",
+      "status": "implemented",
+      "notes": "PageHeader's tabs part (UX-04, UX-16): the page's sections are a row of underline link tabs under the title line and the summary, named for a screen reader, with the open tab marked."
+    },
+    {
+      "test_id": "TEST-FE-2768",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/layouts.test.tsx",
+      "status": "implemented",
+      "notes": "A menu page's PageHeader takes its title and its menu item's tabs from the shell (UX-05); a header with its own title shows no menu tabs; the page's own tabs win; a hidden page draws no head (UX-08)."
+    },
+    {
+      "test_id": "TEST-FE-2769",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/AppShell.test.tsx",
+      "status": "implemented",
+      "notes": "The shell gives a page's own PageHeader the title, the name a Back link uses and the menu item's tabs, and then draws no head of its own."
+    },
+    {
+      "test_id": "TEST-FE-2770",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "P1 of the UI standard, the page-header part (UX-01): no screen file outside shell/ uses PageHead or TabHead or writes its own <h1> or head class, but for a list of files not moved yet that may only get shorter."
     }
   ]
 }

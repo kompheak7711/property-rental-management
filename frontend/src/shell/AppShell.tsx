@@ -262,10 +262,43 @@ export function AppShell({
   // UI v81 shared layouts: a page drawn with PageHeader (a record or a form) takes the head;
   // the shell then draws no page title and no tab bar while that page is on screen.
   const [ownHead, setOwnHead] = useState(false);
-  const slots: PageHeadSlots = useMemo(
-    () => ({ page, sub: headSub, actions: headActions, ownHead: setOwnHead }),
-    [page, headSub, headActions],
-  );
+  // UI standard UX-01 (DL-388): a page's own PageHeader draws the head. The shell tells it the
+  // title and the menu item's tabs. Where the item has tabs the title names the item and the
+  // tabs name its pages (DL-348).
+  const slots: PageHeadSlots = useMemo(() => {
+    const item = menuItemFor(page);
+    const pages = item === null ? [] : allowedPagesOf(item, capabilities);
+    const name = pageName(page, language);
+    const itemName = item === null ? name : menuItemName(item, language);
+    const tabbed = pages.length > 1;
+    return {
+      page,
+      sub: headSub,
+      actions: headActions,
+      ownHead: setOwnHead,
+      title: tabbed ? itemName : name,
+      // A Back link names the page as before: the open tab on the pages whose tab row was
+      // the head, the menu item on the other pages with tabs.
+      label: tabbed && !TABBED_HEAD.has(page) ? itemName : name,
+      tabs: tabbed
+        ? {
+            label: itemName,
+            items: pages.map((tab) => ({
+              key: tab,
+              label: pageName(tab, language),
+              href: hashForPage(tab),
+              current: tab === page,
+              onClick: (event) => {
+                // UI v81 (B3): changing a tab replaces the address, so Back skips it.
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                openPageInAddress(tab, true);
+              },
+            })),
+          }
+        : null,
+    };
+  }, [page, headSub, headActions, language, capabilities]);
 
   // UI v81 side menu: what the device remembers, and the address (for the current sub-tab).
   const [rail, setRail] = useState(() => readFlag(RAIL_KEY));
