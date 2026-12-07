@@ -77,6 +77,8 @@
   --fs-xl: 1.375rem;
   --fs-xxl: 1.75rem;
   --nav-width: 252px;
+  /* One curve for every movement; 160 ms for a small part, 220 ms for the menu drawer. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -290,8 +292,8 @@ html[lang="km"] {
   background: var(--accent-text);
   color: var(--on-primary);
   font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .shell-nav nav {
@@ -321,30 +323,23 @@ html[lang="km"] {
   align-items: center;
   width: 100%;
   min-height: 44px;
-  padding: 4px 10px;
+  /* The row is 44 px tall to press. Its words sit 4 px under the middle, so a group label is
+     nearer to its own items than to the group above, and the menu is no taller for it. */
+  padding: 8px 10px 0;
   border: 0;
   border-radius: var(--radius-m);
   background: transparent;
   color: var(--nav-muted);
   font: inherit;
   font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: 500;
   text-align: left;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
 .shell-grph > span:first-child {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-html[lang="km"] .shell-grph {
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .shell-grph:hover {
@@ -354,7 +349,7 @@ html[lang="km"] .shell-grph {
 
 .shell-grph .shell-icon {
   transform: rotate(90deg);
-  transition: transform 0.22s ease;
+  transition: transform 160ms var(--ease);
 }
 
 .shell-grph[aria-expanded="false"] .shell-icon {
@@ -365,7 +360,6 @@ html[lang="km"] .shell-grph {
   margin-right: 8px;
   font-size: var(--fs-xs);
   font-weight: 500;
-  letter-spacing: 0;
 }
 
 .shell-grph[aria-expanded="true"] .shell-cnt {
@@ -401,7 +395,6 @@ html[lang="km"] .shell-grph {
 .shell-item[aria-current="page"] {
   background: var(--nav-active-bg);
   color: var(--nav-active-text);
-  font-weight: 600;
 }
 
 /* "Collapse menu" under the brand (design .railbtn). Wide screens only. */
@@ -450,7 +443,6 @@ html[lang="km"] .shell-grph {
 /* The open page's item stays marked while one of its sub-items is the current one. */
 .shell-nitem.cur > .shell-item:not([aria-current]) {
   background: var(--nav-hover);
-  font-weight: 600;
 }
 
 .shell-subtog {
@@ -473,7 +465,7 @@ html[lang="km"] .shell-grph {
   width: 18px;
   height: 18px;
   transform: rotate(90deg);
-  transition: transform 0.22s ease;
+  transition: transform 160ms var(--ease);
 }
 
 .shell-subtog[aria-expanded="true"] .shell-icon {
@@ -528,7 +520,6 @@ html[lang="km"] .shell-grph {
 .shell-sub a[aria-current="page"] {
   background: var(--nav-active-bg);
   color: var(--nav-active-text);
-  font-weight: 600;
 }
 
 .shell-sub a[aria-current="page"]::before {
@@ -559,7 +550,7 @@ html[lang="km"] .shell-grph {
   padding: 6px 10px;
   border-radius: var(--radius-m);
   color: var(--nav-text);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -602,7 +593,6 @@ html[lang="km"] .shell-grph {
 .shell-fly-subs a[aria-current="page"] {
   background: var(--nav-active-bg);
   color: var(--nav-active-text);
-  font-weight: 600;
 }
 
 .shell-me {
@@ -612,7 +602,7 @@ html[lang="km"] .shell-grph {
   gap: 10px;
   margin-top: auto;
   padding: 10px;
-  border-top: 1px solid rgb(242 238 229 / 18%);
+  border-top: 1px solid var(--nav-hover);
 }
 
 .shell-avatar {
@@ -623,7 +613,7 @@ html[lang="km"] .shell-grph {
   border-radius: var(--radius-circle);
   background: var(--nav-hover);
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .shell-me-text {
@@ -635,7 +625,7 @@ html[lang="km"] .shell-grph {
   display: block;
   overflow: hidden;
   font-size: var(--fs-s);
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -646,7 +636,7 @@ html[lang="km"] .shell-grph {
   gap: 6px;
   min-height: 44px;
   padding: 6px 10px;
-  border: 1px solid rgb(242 238 229 / 40%);
+  border: 1px solid color-mix(in srgb, var(--nav-text) 40%, transparent);
   border-radius: var(--radius-m);
   background: transparent;
   color: var(--nav-text);
@@ -725,7 +715,7 @@ html[lang="km"] .shell-grph {
 
 .shell-clock b {
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .shell-lang {
@@ -1206,7 +1196,7 @@ html[lang="km"] .shell-head h1 {
     padding-top: calc(22px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-102%);
-    transition: transform 0.2s ease;
+    transition: transform 220ms var(--ease);
     visibility: hidden;
   }
 
@@ -1273,7 +1263,7 @@ html[lang="km"] .shell-head h1 {
   padding: 8px 14px;
   border-bottom: 3px solid transparent;
   color: var(--text-2);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -1309,7 +1299,7 @@ a.shell-me-text[aria-current="page"] b {
 /* The close button inside the open slide-in menu (narrow screens only). */
 .shell-nav-close {
   align-self: flex-end;
-  border-color: rgb(242 238 229 / 40%);
+  border-color: color-mix(in srgb, var(--nav-text) 40%, transparent);
   background: transparent;
   color: var(--nav-text);
 }
@@ -1325,7 +1315,7 @@ a.shell-me-text[aria-current="page"] b {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text-2);
 }
@@ -1357,7 +1347,7 @@ a.shell-me-text[aria-current="page"] b {
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  box-shadow: var(--shadow);
   list-style: none;
 }
 
@@ -1601,7 +1591,7 @@ a.shell-me-text[aria-current="page"] b {
   background: var(--selected);
   box-shadow: inset 0 -3px 0 var(--primary);
   color: var(--heading);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (max-width: 639px) {
