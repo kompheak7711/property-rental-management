@@ -1801,10 +1801,12 @@ table.ui-table a.ui-no {
   cursor: pointer;
 }
 
+/* The name of the folded part under a list: the heading colour marks it, at the middle weight,
+   so it does not weigh more than the list above it. */
 .ui-records-title {
   color: var(--heading);
   font-size: var(--fs-body);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .ui-records[open] summary {
