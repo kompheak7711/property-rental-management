@@ -2633,6 +2633,11 @@ a.ui-kpi.ui-home-kpi {
 .ui-home-kpi.err .ui-kpi-value {
   color: var(--err);
 }
+/* A Home card with nothing to do (0) lies flat on the page; a card with a number keeps the
+   Paper ground, so the cards that need someone stand out. */
+a.ui-home-kpi.none {
+  background: transparent;
+}
 .ui-home-meter {
   display: block;
   height: 8px;
@@ -2646,14 +2651,16 @@ a.ui-kpi.ui-home-kpi {
   border-radius: var(--radius-s);
   background: var(--primary);
 }
+/* The Tasks card has the padding of every card, so its title and its cards line up with the
+   Financial summary above; 12 px from the title to the cards, as in that card. */
 .ui-card.ui-todo-card {
   gap: 4px;
-  padding: 18px 18px 8px;
+  padding: 16px;
 }
 /* UI v81 round 3 (owner 07/11/2026 17:30): the Tasks are four cards (Overdue, Today, This week,
    Later); the chosen card's list opens under them. The Overdue count is red when above 0. */
 .ui-todo-card .ui-kpis.ui-tasks {
-  margin-top: 6px;
+  margin-top: 4px;
 }
 .ui-tasks .ui-kpi.err .ui-kpi-value {
   color: var(--err);
@@ -2662,7 +2669,7 @@ a.ui-kpi.ui-home-kpi {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 14px 0 6px;
+  margin: 16px 0 8px;
   color: var(--text);
   font-size: var(--fs-body);
   font-weight: 500;
@@ -2671,7 +2678,7 @@ a.ui-kpi.ui-home-kpi {
   margin: 8px 0 0;
 }
 .ui-todo-card > header {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .ui-todo-card > header p {
   margin: 2px 0 0;
