@@ -512,12 +512,10 @@ function ItemsForm({
   if (done !== null) {
     return (
       <>
-        <div className="ui-head">
-          <div className="ui-hrow">
-            <h2>{ivt(language, editing ? "ni_edit_done_t" : "ni_done_t")}</h2>
-            <Chip tone="info">{ivt(language, "st_draft")}</Chip>
-          </div>
-        </div>
+        <PageHeader
+          badge={<Chip tone="info">{ivt(language, "st_draft")}</Chip>}
+          title={ivt(language, editing ? "ni_edit_done_t" : "ni_done_t")}
+        />
         <section className="ui-card">
           <div className="ui-notice ok" role="status">
             <Icon name="check" />

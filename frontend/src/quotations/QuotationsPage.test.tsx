@@ -645,5 +645,9 @@ describe("Office › Invoices › Quotations (V1.1 part 6, DL-123)", () => {
         name: "Customer signed",
       }),
     ).toBeTruthy();
+    // UI standard UX-10 (DL-388): the filled main button is the rightmost of the head.
+    const last = row?.querySelector(".ui-pagehead-actions")?.lastElementChild;
+    expect(last).toHaveTextContent("Customer signed");
+    expect(last).toHaveClass("ui-btn", "primary");
   });
 });

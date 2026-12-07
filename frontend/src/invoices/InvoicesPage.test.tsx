@@ -1348,19 +1348,22 @@ describe("Invoices page (V1-058 R5)", () => {
     // Owner 23/11/2026 (phone button fixes): each button and its "Manager only" are one unit
     // that wraps together; on a phone Print, Adjust and Void sit in the "More" menu (CSS shows
     // the menu under 640 px and the buttons from 640 px).
+    // UI standard UX-10 and UX-12 (DL-388): the red button is the leftmost and the filled main
+    // button, Receive payment, the rightmost.
     expect(parts).toEqual([
-      "Receive payment",
+      "VoidManager only",
       "Print Invoice",
       "AdjustManager only",
-      "VoidManager only",
       "More",
+      "Receive payment",
     ]);
+    expect(actions.lastElementChild).toHaveClass("ui-btn", "primary");
     const units = [...actions.querySelectorAll(".ui-withnote")];
     expect(
       units.map((unit) => [...unit.children].map((c) => c.textContent)),
     ).toEqual([
-      ["Adjust", "Manager only"],
       ["Void", "Manager only"],
+      ["Adjust", "Manager only"],
     ]);
     // "Manager only" is text beside the button, never inside it.
     expect(screen.getByRole("button", { name: "Adjust" }).textContent).toBe(
@@ -1725,5 +1728,26 @@ describe("Invoices page (V1-058 R5)", () => {
       await screen.findByRole("heading", { name: "INV260003" }),
     ).toBeTruthy();
     expect(screen.queryByText(/Late-payment charge of Invoice/)).toBeNull();
+  });
+});
+
+describe("One page header (UI standard, DL-388)", () => {
+  it("TEST-FE-2772 (UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: the sub-line under the title line, New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
+    show();
+    await screen.findByRole("link", { name: "INV260001" });
+    const head = box(document.querySelector("header.ui-pagehead"));
+    expect(within(head).getByText("All Invoices")).toHaveClass(
+      "ui-pagehead-sub",
+    );
+    const actions = box(head.querySelector(".ui-pagehead-actions"));
+    expect(actions.children).toHaveLength(1);
+    expect(
+      within(actions).getByRole("link", { name: "New Quotation" }),
+    ).toHaveClass("ui-btn", "primary");
+    expect(head).not.toContainElement(
+      screen.getByRole("group", { name: "Month" }),
+    );
+    // No head of the old kind is left in the page.
+    expect(document.querySelector(".ui-head, .shell-head")).toBeNull();
   });
 });

@@ -36,7 +36,7 @@ import {
   ivt,
   type InvoicesTextKey,
 } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const STATE_CHIPS: Record<
   InvoiceState,
@@ -277,14 +277,9 @@ export function InvoicesList({
 
   return (
     <>
-      <PageHead>
-        <p>
-          {month === null
-            ? ivt(language, "inv_sub")
-            : ivt(language, "inv_sub_m", monthText(language, month))}
-        </p>
-        {canCreate && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          canCreate && (
             <a
               className="ui-btn primary"
               href={hashForPage("quotations", "new")}
@@ -292,9 +287,14 @@ export function InvoicesList({
               <Icon name="plus" />
               {ivt(language, "nq_btn")}
             </a>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+        summary={
+          month === null
+            ? ivt(language, "inv_sub")
+            : ivt(language, "inv_sub_m", monthText(language, month))
+        }
+      />
       <div className="ui-filters">
         <div
           aria-label={ivt(language, "pm_period")}

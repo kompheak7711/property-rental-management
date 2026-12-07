@@ -82752,6 +82752,16 @@
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
       "notes": "Payments on the one page header: the period switch is a row under the header, never in it (UX-06), and on a Receipt the red Reverse payment is the leftmost head button (UX-12)."
+    },
+    {
+      "test_id": "TEST-FE-2772",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Invoices list on the one page header: the sub-line under the title line (UX-03), New Quotation as the head's filled button, and the month switch under the header, not in it (UX-06)."
     }
   ]
 }
