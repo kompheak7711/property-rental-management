@@ -89,7 +89,8 @@ Small corrections such as spelling or formatting do not require a long plan.
 - Provide loading, empty, success and error states.
 - Validate forms before submission.
 - Maintain accessible labels and keyboard navigation.
-- Follow the existing design system.
+- Read `docs/UI_STANDARD.md` before any UI work. Use only the shared components
+  it names. Stop and ask when something is not covered.
 - Do not duplicate business logic that belongs on the backend.
 
 ## Verification
