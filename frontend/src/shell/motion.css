@@ -59,43 +59,43 @@
   /* 2. Hover fade on buttons. */
   .ui-btn {
     transition:
-      background-color 120ms ease,
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms var(--ease),
+      border-color 120ms var(--ease),
+      box-shadow 120ms var(--ease);
   }
 
   /* 3. Dialogs open softly; a form drawer slides in from the right. */
   .ui-dlg-back {
-    animation: ui-motion-fade 180ms ease-out;
+    animation: ui-motion-fade 180ms var(--ease);
   }
 
   .ui-dlg {
-    animation: ui-motion-rise 180ms ease-out;
+    animation: ui-motion-rise 180ms var(--ease);
   }
 
   .ui-dlg.ui-drawer {
-    animation: ui-motion-drawer 200ms ease-out;
+    animation: ui-motion-drawer 200ms var(--ease);
   }
 
   /* 5. A message that appears after an action or a load (a live region: role status or
      alert). Notices that are fixed page text (role note, or no role) do not move. */
   .ui-notice:is([role="status"], [role="alert"]) {
-    animation: ui-motion-fade 160ms ease-out;
+    animation: ui-motion-fade 160ms var(--ease);
   }
 
   /* 6. Row menu. */
   .ui-rowmenu-list {
-    animation: ui-motion-fade 100ms ease-out;
+    animation: ui-motion-fade 100ms var(--ease);
   }
 
   /* 4. Cards that are links: the lift moves 1 px. */
   a.ui-kpi,
   a.rp-card {
     transition:
-      background-color 120ms ease,
-      border-color 120ms ease,
-      box-shadow 120ms ease,
-      transform 120ms ease;
+      background-color 120ms var(--ease),
+      border-color 120ms var(--ease),
+      box-shadow 120ms var(--ease),
+      transform 120ms var(--ease);
   }
 
   @media (hover: hover) {
