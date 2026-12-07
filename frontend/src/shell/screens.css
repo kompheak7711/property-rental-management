@@ -2663,6 +2663,26 @@ a.ui-home-kpi.none {
   gap: 4px;
   padding: 16px;
 }
+
+/* No bordered card inside a bordered card (the look of ui/redesign-skill a4faefe2): the number
+   cards inside a Home section card (Financial summary, Tasks) are tiles with no edge and no
+   shadow of their own; the section card is the one frame. The edge is kept transparent, so a
+   tile is the same size as before, and the chosen Tasks card keeps its chosen look. Under the
+   pointer a tile gets its edge back.
+   The ground of a tile is the sunken colour, not the page colour of a4faefe2: on Home the page
+   colour already means "nothing to do" (a.ui-home-kpi.none above), so a tile that holds a
+   number must not have it. */
+.ui-card > .ui-home-kpis > .ui-kpi:not([aria-pressed="true"]),
+.ui-todo-card .ui-tasks > .ui-kpi:not([aria-pressed="true"]) {
+  border-color: transparent;
+  background: var(--sunken);
+  box-shadow: none;
+}
+
+.ui-card > .ui-home-kpis > .ui-kpi:not([aria-pressed="true"]):hover,
+.ui-todo-card .ui-tasks > .ui-kpi:not([aria-pressed="true"]):hover {
+  border-color: var(--border-strong);
+}
 /* UI v81 round 3 (owner 07/11/2026 17:30): the Tasks are four cards (Overdue, Today, This week,
    Later); the chosen card's list opens under them. The Overdue count is red when above 0. */
 .ui-todo-card .ui-kpis.ui-tasks {
