@@ -31,7 +31,7 @@ import {
   type PaymentsSummary,
 } from "./paymentsClient";
 import { pyt } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export type PayPeriod = "all" | "today" | "month" | "last" | "pick";
 
@@ -187,12 +187,13 @@ export function PaymentsList({
     openPageInAddress("payments", false, `receipt:${paymentId}`);
   };
 
-  // Owner 13/11/2026 (Operations screen): no date line under the title; the period switch sits
-  // beside the title instead (it wraps under it on a narrow screen).
+  // UI standard UX-06 (DL-388): the period switch is a filter, so it sits on its own row under
+  // the header, above the cards, never in the title line. Its buttons share its width equally
+  // (owner 13/11/2026).
   const periodSwitch = (
     <div
       aria-label={pyt(language, "pc_period")}
-      className="ui-seg ui-headseg"
+      className="ui-seg ui-seg-even"
       role="group"
     >
       {(
@@ -220,20 +221,22 @@ export function PaymentsList({
   );
 
   const head = (
-    <PageHead>
+    <>
+      <PageHeader
+        actions={
+          mayReceive && (
+            <a
+              className="ui-btn primary"
+              href={hashForPage("payments", "receive")}
+            >
+              <Icon name="payments" />
+              {pyt(language, "rp_title")}
+            </a>
+          )
+        }
+      />
       {periodSwitch}
-      {mayReceive && (
-        <div className="ui-actions">
-          <a
-            className="ui-btn primary"
-            href={hashForPage("payments", "receive")}
-          >
-            <Icon name="payments" />
-            {pyt(language, "rp_title")}
-          </a>
-        </div>
-      )}
-    </PageHead>
+    </>
   );
 
   const filters = period === "pick" && (

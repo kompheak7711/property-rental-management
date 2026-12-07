@@ -58,8 +58,6 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "letters/LettersPage.tsx",
   "moveout/MoveoutPage.tsx",
   "parking/ParkingPage.tsx",
-  "payments/PaymentsList.tsx",
-  "payments/PaymentsPage.tsx",
   "problems/MonthlyReport.tsx",
   "problems/ProblemReportsPage.tsx",
   "products/ProductsPage.tsx",
