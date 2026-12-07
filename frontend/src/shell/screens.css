@@ -666,6 +666,8 @@
   overflow: hidden;
   font-size: var(--fs-xxl);
   font-weight: 600;
+  /* Figures of one width, so amounts in a row of cards line up digit under digit. */
+  font-variant-numeric: tabular-nums lining-nums;
   line-height: 1.15;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1030,6 +1032,8 @@ table.ui-table {
   width: 100%;
   min-width: 640px;
   border-collapse: collapse;
+  /* Figures of one width: amounts, dates and record numbers line up down a column. */
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 table.ui-table.fit {
