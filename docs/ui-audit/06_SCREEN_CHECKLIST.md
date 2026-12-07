@@ -2,6 +2,8 @@
 
 Date: 16/11/2026. Branch `ui-v81`.
 
+The layout and look rules are in `docs/UI_STANDARD.md` (DL-388, 08/12/2026). This file stays the review form. Rules 15 and 18 are replaced by the standard.
+
 One list to check every screen against: new screens before they are merged, and
 existing screens during a review. 22 rules. Each rule is a yes/no question.
 
@@ -60,7 +62,7 @@ given. The UI specification wins if the two ever disagree.
 |---|---|---|
 | 13 | Does the screen handle every state in the list below that applies to it? | UI-012 to UI-017 · `AGENTS.md` |
 | 14 | Can it be used with the keyboard only, with visible focus and a label on every field (WCAG 2.2 AA)? | UI-007 · `AGENTS.md` |
-| 15 | Does it follow the existing design system (for example: only one filled green button per area)? | `05_RESPONSIVE_CHECKS.md` · `AGENTS.md` |
+| 15 | Replaced by DL-388. Does it follow `docs/UI_STANDARD.md`, rules UX-01 to UX-50, with shared components only? | `docs/UI_STANDARD.md` · `AGENTS.md` |
 
 ## F. Screen sizes
 
@@ -68,7 +70,7 @@ given. The UI specification wins if the two ever disagree.
 |---|---|---|
 | 16 | Does the page stay inside the screen width at every size? A wide table or tab strip scrolls sideways inside its own box, never the whole page. | `05_RESPONSIVE_CHECKS.md` §1 point 1, §2 "Other" |
 | 17 | Is no label, value, button, heading, tab or chip cut off or ended with "…"? Amounts are never cut. Text stays within 2 lines (a card note 3, or 4 on a phone; the sentence under a page title may wrap). When a button or tab caption wraps, every caption in that row starts at the top, not in the middle, and an icon sits left of the caption, centred on its first line. | `05_RESPONSIVE_CHECKS.md` §1 points 2–3 · Owner, 23/11/2026 (DL-277) |
-| 18 | Do number-card grids follow the set layout? Under 640 px: money cards 1 per row, other cards 2. From 640 to 1023 px: money cards 2, other cards 3. From 1024 px: 4 per row. Cards in one row have the same height, and a value never wraps. | `05_RESPONSIVE_CHECKS.md` §2 "Card grids" |
+| 18 | Replaced by DL-388. Is every row of number cards a `CardGrid`: 4 per row when the grid is at least 920 px wide and 2 when it is narrower, never 3, with every card the same width and height, and a number that never wraps and goes under its label only when it does not fit beside it? | `docs/UI_STANDARD.md` UX-20 to UX-27 |
 | 19 | On a list page at 1024 × 700 or larger, does the page fit the screen, with only the table scrolling, its headings stuck at the top and pagination at the bottom? On a smaller screen, does the page scroll normally, with the headings stuck under the top bar? The page and the table never both scroll. | `05_RESPONSIVE_CHECKS.md` §2 "List pages" |
 | 20 | On an iPad, upright and on its side, can all the work be done, not only viewed? On a phone, does the screen show in full, with viewing and confirming possible and the money facts still visible? | UI-101 (DL-074) |
 | 21 | After opening a record and pressing Back, does the list come back at the same scroll position, tab and selected card? | `05_RESPONSIVE_CHECKS.md` §2 "Home" and "List pages" |

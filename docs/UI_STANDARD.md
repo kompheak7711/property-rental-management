@@ -1,0 +1,248 @@
+# UI standard
+
+**Document Status:** Owner Review
+**Authority:** DL-388. Downstream of `006_UI_SPECIFICATION.md`.
+**Scope:** The layout and look of every screen of the signed-in app
+**Rule identifiers:** `UX-*`
+
+---
+
+# 1. Scope and precedence
+
+Read this file before any UI work. It says how a screen is laid out and how it looks.
+It does not say what a screen shows.
+
+| Question | Where the answer is |
+|---|---|
+| How is a screen laid out, and how does it look? | This file |
+| What does each screen show? Which screen states? Accessibility? | `docs/006_UI_SPECIFICATION.md` |
+| Brand: logo, colours, fonts, voice | `DESIGN.md` (private, not in the repository) |
+| Why and when was a rule made? | `docs/010_DECISION_LOG.md` |
+| What did the design look like before? | Design v81 mock-up and `docs/ui-audit/02_DESIGN_V81_CHANGES.md`. History only |
+| How do I review one screen? | `docs/ui-audit/06_SCREEN_CHECKLIST.md`, the review form |
+
+If two files disagree: `006` wins on what a screen shows and on accessibility. This
+file wins on layout and look. A later decision-log entry wins over both, and must
+change the file it overrides in the same commit (section 6).
+
+Not every screen follows these rules yet. `docs/ui-audit/10_UI_STANDARD_AUDIT.md` lists
+where the code differs on 08/12/2026. A screen moves onto the standard when it is next
+changed, or in its own pull request. New code follows the standard from the first day.
+
+# 2. Principles
+
+1. **Visual hierarchy and layout.** Main actions and key numbers stand out by size,
+   contrast and space. Flexbox lays out one-direction rows and toolbars. Grid lays out
+   multi-column layouts and dashboards. Both live inside the shared components, never in
+   page code.
+2. **Consistency.** Use familiar patterns. Navigation, buttons and states are the same
+   on every page.
+3. **Error prevention and feedback.** Check input. Confirm before a destructive action.
+   Show clear loading, empty, error and success states.
+4. **Accessibility and responsiveness.** Contrast, keyboard and focus, touch targets,
+   phone and computer widths.
+5. **Data display.** Money is right-aligned in tabular figures. Dates are dd/mm/yyyy.
+   Zeros are quiet. Colour appears only when a number needs attention. An empty value
+   shows "—".
+6. **Two languages and two themes.** Every label fits in Khmer. Colours come only from
+   the CSS settings, so light and dark both work.
+
+# 3. Rules
+
+Each rule is a yes or no question about a screen. "Component" is the shared part that
+carries the rule. "Enforced by" is a test, a screen check (`frontend/e2e/screens.spec.ts`,
+checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
+
+## 3.1 Page header
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. | `PageHeader` | DL-388 | P1; review until built |
+| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line. | `PageHeader` | DL-388, DL-359 | TEST-FE-1917 |
+| UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. | `PageHeader` `summary` | DL-388, DL-341 | P6 |
+| UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | P1, P7 |
+| UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630 |
+| UX-06 | Filters, switches, search boxes and pick lists sit below the header, never in the title line or the sub-line. | `FilterBar`, `ListLayout` bar | DL-388 | P1; review |
+| UX-07 | A record page has its Back link above the title, its status badge beside the title and its one-line summary under it. | `PageHeader` `back`, `badge`, `summary` | UI-011 | TEST-FE-1917 |
+| UX-08 | A screen has one `<h1>`, the title, and a hidden page draws no head. | `PageHeader` | UI-007 | TEST-FE-1918 |
+
+## 3.2 Buttons
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612; P2 |
+| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | P2 |
+| UX-11 | A button that deletes, ends or undoes a record is red, at every width. See UI-007. | `ui-btn danger` | UI-007 (DL-306) | TEST-FE-2562 |
+| UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | P2 |
+| UX-13 | A destructive action is confirmed in a dialog that names the record, before anything is saved. | `Dialog` | DL-388 | review |
+| UX-14 | A plain button is an outline button and never looks like a text box. | `ui-btn` | UI-007 (DL-107, DL-309) | TEST-FE-1076 |
+| UX-15 | "Manager only" is text beside its button, never inside it, and wraps with it. | `RightNote`, `WithNote` | DL-277 | Screen check 4, TEST-FE-1917 |
+
+`Dialog` already draws its buttons in this order: Cancel, then the buttons the page
+sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red button,
+11 are confirm dialogs (Cancel, red) and 1 has all three (Cancel, red, filled).
+
+## 3.3 Tabs and filters
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | P7 |
+| UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | P7 |
+| UX-18 | The open tab and the chosen part of a switch have the selected look, never a green fill. | `SubTabs`, `ui-seg` | UI-007 (DL-309) | TEST-FE-1076 |
+| UX-19 | A long tab row scrolls sideways in its own box, with the open tab in view. The page never scrolls sideways. | `PageHeader` `tabs` | DL-388 | Screen check 1 |
+
+## 3.4 Number cards
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-20 | Every row of number cards is a `CardGrid`. Page code has no card grid of its own. | `CardGrid` | DL-388 | P1 |
+| UX-21 | The grid has 4 columns when it is at least 920 px wide and 2 columns when it is narrower. Never 3, never 5. It measures its own width, not the window's. | `CardGrid` | DL-388 | P3 |
+| UX-22 | Every card has the same width. A last row that is not full is left-aligned, with empty places. No card stretches. | `CardGrid` | DL-388 | P3 |
+| UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | P3 |
+| UX-24 | The gap between cards is 12 px. | `CardGrid` | DL-388 | P3 |
+| UX-25 | There is one number-card look: icon and label at the left, the number at the top right, an optional note under them. | `CountCard` | DL-388 | P1, P9 |
+| UX-26 | A card has colour only when its number needs action and is above 0 (Late, Not in yet, Overdue). A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387 | P9 |
+| UX-27 | A label takes at most 2 lines and a note at most 3. A number, a count or an amount, is never cut and never wraps. It sits beside the label when it fits there. Only when it does not fit, it goes under the label, at the right. | `CountCard` | DL-388 | Screen check 3; P3 |
+| UX-28 | A card that opens or filters a list is a link or a button, and says so to a screen reader. | `CountCard` | UI-023, UI-007 | review |
+
+Why 920 px. The longest Khmer card label, "ប្រាក់បុរេប្រទានមិនទាន់ជម្រះ" (Outstanding
+advances), is 157 px wide at 14 px in Siemreap. A card must hold it on one line: 2 px
+edge + 32 px padding + 28 px icon and gap + 157 px label = 219 px. Four cards and three
+12 px gaps are 912 px, rounded up to 920. At 920 px a card has 159 px for its label
+line, so a two-digit count (10 px gap + 31 px) sits beside a label of up to 118 px and
+goes under a longer one (UX-27). From 1080 px every Khmer label has a two-digit count
+beside it. The 157 px was measured with HarfBuzz on the repository's font file, outside
+a browser. The pull request that builds `CardGrid` checks it in the browser, in Khmer,
+and changes the width here if the label does not fit.
+
+In windows. The content is the window less the menu (252 px open, 84 px folded, a
+drawer at 1080 px and under) and 48 px of page padding. 1440, 1366 and 1280 px with the
+menu open give 1140, 1066 and 980 px, so 4 columns. An iPad on its side at 1024 px gives
+976 px, so 4. A window of 1081 to 1219 px with the menu open (an iPad on its side at
+1180 or 1194 px) gives under 920 px, so 2; with the menu folded, 4. An iPad upright and
+a phone get 2.
+
+## 3.5 Page layouts
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-29 | A record page is a `DetailLayout`: main cards about 60%, side cards about 40%, one column under 1024 px. | `DetailLayout`, `FactList` | DL-388 | TEST-FE-1920 |
+| UX-30 | A form page is a `FormLayout`: the fields at the left, the summary at the right and in view while scrolling. Two short fields per row from 640 px, one on a phone. | `FormLayout`, `FieldGrid`, `FullRow` | DL-388 | TEST-FE-1920 |
+| UX-31 | A list page is a `ListLayout`: the bar with the count and filters, then the table. From 1024 × 700 px only the table scrolls. | `ListLayout`, `DataTable` | DL-388 | TEST-FE-1916 |
+| UX-32 | The fitted look of a list page changes spacing only. It never moves the head and never makes a control smaller than 44 px. | `ListLayout` | DL-388 | P6, Screen check 2 |
+| UX-33 | An overview page puts its section cards in two equal columns from 1024 px and one column under it. Cards in one row have the same height. | Overview grid (new shared part) | DL-388 | P1; review |
+| UX-34 | A card's top row has padding, its title at the left and at most one group of controls at the right. A second group goes on the next row. No title touches the card's edge. | `PanelHeader`, `ListLayout` bar | DL-388 | review |
+
+## 3.6 Settings: spacing, type, corners, widths, colour
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-35 | Every gap, padding and margin is 2, 4, 6, 8, 10, 12, 14, 16, 20 or 24 px. The page frame keeps its own larger values. | CSS settings | DL-388 | P4 |
+| UX-36 | Every text size is one of the seven settings: `--fs-xs` 12 px (13 px in Khmer), `--fs-s` 14, `--fs-m` 15, `--fs-body` 16, `--fs-l` 18, `--fs-xl` 22, `--fs-xxl` 28 px. | CSS settings | UI-007 (DL-313) | TEST-FE-2565, screen check 8 |
+| UX-37 | No label is set in capitals or with letter spacing. The one exception is the DEVELOPMENT mark beside the app name. | CSS | DL-388, DL-387 | P5 |
+| UX-38 | Every corner is 0 or one of the five corner settings. | CSS settings | DL-312 | TEST-FE-2564 |
+| UX-39 | A media rule uses only the widths of DL-311: phone under 640 px, tablet 640 to 1023 px, desktop from 1024 px, the menu drawer at 1080 px, and the listed part widths. The 700 px card width is gone. | CSS, `shell/screenWidths.ts` | DL-311, DL-388 | TEST-FE-2563 |
+| UX-40 | Every colour on a screen comes from a CSS setting. No colour is typed as a number outside the settings. | CSS settings | DL-388 | P5 |
+
+The spacing scale is the ten values the CSS uses most: of 1,065 gaps, paddings and
+margins counted on 08/12/2026, 1,005 (94%) are already on it. The other 60 move to the
+nearest value in a later code pull request. The seven text sizes are those of DL-313;
+all seven are in use (14 px most, on 110 rules).
+
+## 3.7 Accessibility, Khmer, themes, data
+
+These rules point to `006`. They do not repeat its text.
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-41 | Every button, link, tab, switch and number card is at least 44 × 44 px to press, at every size. | all | UI-101 (DL-074) | Screen check 2 |
+| UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | review |
+| UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
+| UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
+| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | review |
+| UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
+| UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
+| UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
+| UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | review |
+| UX-50 | Dates are dd/mm/yyyy. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013 | review |
+
+# 4. Components
+
+All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of its own.
+
+| Component | File | Carries |
+|---|---|---|
+| `PageHeader` (with `tabs`, to be added) | `layouts.tsx` | UX-01 to UX-10, UX-12, UX-16, UX-19 |
+| `RightNote`, `WithNote` | `layouts.tsx` | UX-15 |
+| `CardGrid` | `layouts.tsx` | UX-20 to UX-24 |
+| `CountCard` | `ui.tsx` | UX-25 to UX-28 |
+| `SubTabs`, `SubTabPanel` | `ui.tsx` | UX-16, UX-18 |
+| `FilterBar` | `ui.tsx` | UX-06, UX-17 |
+| `ListLayout`, `DataTable` | `layouts.tsx`, `ui.tsx` | UX-31, UX-32, UX-49 |
+| `DetailLayout`, `FactList` | `layouts.tsx` | UX-29 |
+| `FormLayout`, `FieldGrid`, `FullRow` | `layouts.tsx` | UX-30 |
+| Overview grid (to be added) | `layouts.tsx` | UX-33 |
+| `PanelHeader` | `ui.tsx` | UX-09, UX-10, UX-34 |
+| `Dialog` | `ui.tsx` | UX-09, UX-10, UX-12, UX-13 |
+| `Skeleton`, `EmptyState` | `ui.tsx` | UX-45 |
+| `StatusBadge`, `Chip` | `ui.tsx` | UX-44 |
+| `ErrorSummaries` | `errorSummary.tsx` | UX-46 |
+| CSS settings | `shell.css` `:root` | UX-35 to UX-40, UX-43, UX-48 |
+
+`PageHead`, `TabHead` and the shell's own head shapes are not on this list. They fold
+into `PageHeader` in a later pull request. Until then no new page uses them.
+
+# 5. Checks
+
+## Tests that enforce a rule today
+
+| Test | File | Rules |
+|---|---|---|
+| TEST-FE-1917, 1918 | `shell/layouts.test.tsx` | UX-02, UX-07, UX-08, UX-15 |
+| TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
+| TEST-FE-1916 | `shell/tableFit.test.ts` | UX-31 |
+| TEST-FE-1076 | `shell/buttons.test.ts` | UX-14, UX-18, UX-43 |
+| TEST-FE-2562 | `shell/destructiveButtons.test.tsx` | UX-11 |
+| TEST-FE-2563 | `shell/screenWidths.test.tsx` | UX-39 |
+| TEST-FE-2564 | `shell/corners.test.tsx` | UX-38 |
+| TEST-FE-2565 | `shell/textSizes.test.tsx` | UX-36 |
+| TEST-FE-2566 | `shell/textContrast.test.tsx` | UX-43, UX-48 |
+| TEST-FE-2569 | `shell/errorSummary.test.tsx` | UX-46 |
+| TEST-FE-2612 | `ledger/BankCashPage.test.tsx` | UX-09 |
+| TEST-FE-2630 | `shell/AppShell.test.tsx` | UX-05 |
+| Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
+
+Three checks hold a rule this standard replaces. They change in the pull request that
+builds the new rule, not before: TEST-FE-1940 (five cards per row), TEST-FE-1933 (boxed
+sub-tabs) and screen check 5 (no card alone in a row).
+
+## Proposed tests
+
+Proposed only. None is built by this standard.
+
+| Test | What fails it | Rules |
+|---|---|---|
+| P1 | A screen file outside `shell/` that uses `PageHead` or `TabHead`, writes an `<h1>`, or writes one of the classes `ui-kpis`, `ui-head`, `shell-head`, `ui-subtabs`, `hr-ov-tiles`. It starts with a list of today's files, and the list may only get shorter. | UX-01, UX-04, UX-06, UX-20, UX-25, UX-33 |
+| P2 | A `PageHeader`, `PanelHeader` or `Dialog` with two filled buttons; a filled button that is not the last; a red button that has a filled button in its row and anything but a dialog's Cancel to its left; or a dialog with a red last button and a first button that is not Cancel. | UX-09, UX-10, UX-12 |
+| P3 | A `CardGrid` that is not 4 columns from 920 px of its own width and 2 under it, that has a rule for 3 or 5, whose cards differ in width or height, or that puts a number under its label when it fits beside it. It runs in a browser, in Khmer. | UX-21 to UX-24, UX-27 |
+| P4 | A gap, padding or margin in the CSS that is off the scale. | UX-35 |
+| P5 | A colour typed as a number outside the settings, or `text-transform: uppercase` or letter spacing on a label other than the DEVELOPMENT mark. | UX-37, UX-40 |
+| P6 | A CSS rule under `body.ui-fit` that names the page head. | UX-03, UX-32 |
+| P7 | A boxed button row that holds links or tabs, or a `SubTabs` without the underline look. | UX-16, UX-17 |
+| P8 | The screen check run again in Khmer and in dark, for every screen. | UX-47, UX-48 |
+| P9 | A number card with a colour while its number is 0, or a colour on a card that is not a warning. | UX-25, UX-26 |
+
+Build P1 first. It is the one that stops a page from building its own header or card
+grid again.
+
+# 6. Changing the standard
+
+1. A rule changes only by a decision-log entry. The entry and the edit to this file are
+   in the same commit.
+2. A page that needs something this file does not cover stops. Ask the owner, add the
+   rule here with its entry, then build it in a shared component.
+3. Never a one-off. A layout that one page needs is a shared component with a rule, or
+   it is not built.
+4. A rule that replaces a rule in `006`, in the review form or in a test names what it
+   replaces, and that file changes in the same commit or in the pull request that
+   builds the rule.

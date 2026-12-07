@@ -17,6 +17,8 @@ editable fields.
 The backend remains authoritative for calculations, authorization, status
 transitions, concurrency, and financial integrity.
 
+Layout and look (page headers, buttons, tabs, number cards, spacing, text sizes) are in `docs/UI_STANDARD.md` (DL-388). This document says what each screen shows, its states and its accessibility.
+
 # 2. UX Principles
 
 ## UI-001 — Current, Historical, Calculated, and Editable Distinction
@@ -239,6 +241,8 @@ Each card links to its filtered source list and states the as-of time.
 Amended by DL-072 (owner, 2026-10-04): "Leases approaching End Date" means 60 days or less before the End Date, and "ACTIVE Reservations nearing expiration" means 14 days or less before the Expiration Date. The dashboard also shows: Rent nonpayment day-20 warnings and day-30 defaults that are due, overdue Initial Rent, financial drafts waiting for approval, Deposits waiting for a decision, and Final Settlements not yet closed. Not built yet (V1-057).
 
 Amended by DL-079 (owner, 2026-10-20): the Home page has eight cards in two rows with counts and totals (for example occupancy, outstanding Invoices, unallocated Payments, broken-meter charges, failed jobs). The dated items (expiring Reservations, Leases near their End Date, missing Readings, day-20 and day-30 letters, overdue Initial Rent, drafts waiting for approval, Deposits waiting for a decision, open Final Settlements, "Refund due by") go in a to-do list grouped Overdue, Today, This week, Later. Each card and to-do shows its as-of time and opens its page. Not built yet (V1-057).
+
+Amended by DL-388 (owner, 2026-12-08): the Home page has 16 cards, four per row, in the order recorded in DL-388. It replaces the eight cards of DL-079. The layout of the cards is in `docs/UI_STANDARD.md` (UX-20 to UX-28).
 
 ## UI-024 — Financial Dashboard Values
 

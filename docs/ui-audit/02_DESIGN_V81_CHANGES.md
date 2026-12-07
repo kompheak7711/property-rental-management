@@ -1,5 +1,7 @@
 # 02 Design v81 changes
 
+History only (DL-388, 08/12/2026): this file records how design v81 was built. The current layout and look rules are in `docs/UI_STANDARD.md`.
+
 Date 07/11/2026. Branch `ui-v81`.
 
 ## Where the design is
