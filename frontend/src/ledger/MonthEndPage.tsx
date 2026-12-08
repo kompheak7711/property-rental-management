@@ -23,7 +23,7 @@ import {
 } from "./monthEndClient";
 import { Done, Failure, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthLabel } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface MonthEndPageProps {
   language: Language;
@@ -153,8 +153,8 @@ export function MonthEndPage({
   };
   return (
     <>
+      <PageHeader summary={lt(language, "hd_lclose")} />
       <Done text={done} />
-      <PageHead sub={<p>{lt(language, "hd_lclose")}</p>} />
       {data === null ? (
         <Waiting
           failed={answer.failed}

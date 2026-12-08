@@ -36,13 +36,12 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "hr/HrOverviewPage.tsx",
   "hr/LoansPage.tsx",
   "hr/PayrollPage.tsx",
+  // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/BooksCheckPage.tsx",
+  // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/BudgetPage.tsx",
-  "ledger/FixedAssetsPage.tsx",
-  "ledger/LedgerPage.tsx",
+  // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/MonthEndPage.tsx",
-  "ledger/OpeningPage.tsx",
-  "ledger/OverviewPage.tsx",
   "reports/ReportsPage.tsx",
   "settings/SettingsPage.tsx",
   "telegram/ContactOfficePage.tsx",
