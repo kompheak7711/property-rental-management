@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage, queryFromHash } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -367,7 +367,7 @@ export function AiOfficePage({
     });
   }
 
-  const head = <PageHead active={active} sub={aot(language, "ao_sub")} />;
+  const head = <PageHeader summary={aot(language, "ao_sub")} />;
   if (state === "forbidden") {
     return (
       <>

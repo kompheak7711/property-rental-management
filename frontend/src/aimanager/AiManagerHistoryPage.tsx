@@ -17,7 +17,7 @@ import {
 } from "../aistaff/ChatCards";
 import { ast } from "../aistaff/text";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import type { Language } from "../signInText";
 import {
   type AiManagerApi,
@@ -164,7 +164,7 @@ export function AiManagerHistoryPage({
   const chats = managerChats(language, items);
   return (
     <>
-      <PageHead active={active} sub={ait(language, "ah_sub")} />
+      <PageHeader summary={ait(language, "ah_sub")} />
       {state === "forbidden" && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />

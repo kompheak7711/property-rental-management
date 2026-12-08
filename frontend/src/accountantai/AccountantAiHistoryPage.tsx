@@ -14,7 +14,7 @@ import { monthLabel } from "../ledger/text";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -239,7 +239,7 @@ export function AccountantAiHistoryPage({
 
   return (
     <>
-      <PageHead active={active} sub={aat(language, "ah_sub")} />
+      <PageHeader summary={aat(language, "ah_sub")} />
       {state === "forbidden" && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
