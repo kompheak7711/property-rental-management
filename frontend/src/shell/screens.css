@@ -940,19 +940,6 @@ body.ui-fit.ui-mid .ui-kpis:not(.ui-tasks) .ui-kpi .ui-kpi-note {
   align-self: start;
 }
 
-/* The middle look keeps the page title and its line of text on one line, level with the
-   page's button, so the table has that room. */
-body.ui-fit.ui-mid .shell-head {
-  align-items: center;
-}
-
-body.ui-fit.ui-mid .shell-head-text {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-
 /* A short desktop screen (under 1000px tall): the number cards take one line each, so at least
    eight table rows show. */
 body.ui-fit.ui-short .shell-view {
@@ -981,10 +968,6 @@ body.ui-fit.ui-short .ui-kpis {
   gap: 8px;
 }
 
-body.ui-fit.ui-short .shell-head h1 {
-  font-size: var(--fs-xl);
-}
-
 body.ui-fit.ui-short .ui-tablewrap.ui-tscroll table.ui-table th,
 body.ui-fit.ui-short .ui-tablewrap.ui-tscroll table.ui-table td {
   padding: 8px 14px;
@@ -1005,21 +988,6 @@ body.ui-fit.ui-short .shell-view .ui-btn {
 body.ui-fit.ui-short .shell-view {
   gap: 8px;
   padding: 10px 24px;
-}
-
-body.ui-fit.ui-short .shell-head {
-  align-items: center;
-}
-
-body.ui-fit.ui-short .shell-head-text {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-
-body.ui-fit.ui-short .shell-head h1 {
-  font-size: var(--fs-xl);
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi {
@@ -5310,17 +5278,6 @@ table.ui-table.ui-prodlist td.ui-lowstock {
   }
   .ui-movelist .ui-mplace-col {
     display: none;
-  }
-}
-
-/* Products review: the tab row keeps one height on every tab, with or without buttons. */
-@media (min-width: 640px) {
-  .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
-    > .shell-head-actions,
-  .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
-    > .shell-head-actions:empty {
-    display: flex;
-    min-height: 50px;
   }
 }
 

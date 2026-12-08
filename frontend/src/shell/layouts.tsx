@@ -39,6 +39,7 @@ export function PageHeader({
   numeric = false,
   lead,
   tabs,
+  shellHead = false,
 }: {
   /** The "Back to X" link, on its own line above the title. */
   back?: ReactNode;
@@ -58,6 +59,9 @@ export function PageHeader({
   /** The page's own sections as tabs, under the title line and the summary (UX-04). Left out,
    *  a menu page shows the tabs of its menu item. */
   tabs?: HeaderTabs;
+  /** Only the shell sets this, on the header it draws for a page that draws none (UX-01): that
+   *  header is the page title. */
+  shellHead?: boolean;
 }) {
   const slots = useContext(PageHeadContext);
   const anchor = useRef<HTMLElement>(null);
@@ -109,7 +113,7 @@ export function PageHeader({
             }
             data-page-label={menuPage ? (slots.label ?? undefined) : undefined}
             data-record-title={menuPage ? undefined : ""}
-            id={owner ? "page-title" : undefined}
+            id={owner || shellHead ? "page-title" : undefined}
           >
             {heading}
           </h1>
@@ -153,53 +157,6 @@ export function PageHeader({
         </nav>
       )}
     </header>
-  );
-}
-
-/**
- * A page whose in-page tabs are its head (owner 13/11/2026 23:44, Utilities): the title is for
- * screen readers only, no sub-line shows, and the buttons a tab sends with PageHead sit at the
- * right end of the tab row. The children are the tab's content.
- */
-export function TabHead({
-  title,
-  tabs,
-  children,
-}: {
-  title: string;
-  /** The tab links (a <nav>). */
-  tabs: ReactNode;
-  children: ReactNode;
-}) {
-  const slots = useContext(PageHeadContext);
-  const anchor = useRef<HTMLDivElement>(null);
-  const [owner, setOwner] = useState(false);
-  const [actions, setActions] = useState<HTMLElement | null>(null);
-  const [sub, setSub] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const { inBox, shown } = boxState(anchor.current);
-    const owns = inBox && shown;
-    setOwner(owns);
-    if (!owns) return;
-    slots.ownHead(true);
-    return () => {
-      slots.ownHead(false);
-    };
-  }, [slots, slots.page]);
-  return (
-    <>
-      <div className="shell-head shell-head-tabbed" ref={anchor}>
-        <h1 className="ui-sr" id={owner ? "page-title" : undefined}>
-          {title}
-        </h1>
-        <div className="shell-head-sub" hidden ref={setSub} />
-        {tabs}
-        <div className="shell-head-actions" ref={setActions} />
-      </div>
-      <PageHeadContext value={{ ...slots, sub, actions }}>
-        {children}
-      </PageHeadContext>
-    </>
   );
 }
 

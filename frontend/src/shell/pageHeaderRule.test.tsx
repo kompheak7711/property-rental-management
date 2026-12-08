@@ -1,8 +1,9 @@
 // UI standard UX-01 (DL-388), proposed test P1, the page-header part. A screen's head is
 // drawn by PageHeader (shell/layouts.tsx) and by nothing else: a screen file outside shell/
 // uses no PageHead and no TabHead, writes no <h1> of its own and no head class. The files that
-// did on 08/12/2026 are listed below; each leaves the list when it moves onto PageHeader, and
-// the list may only get shorter. The card-grid classes of P1 (ui-kpis, ui-subtabs,
+// did on 08/12/2026 have all moved (PageHead and TabHead are gone; DL-389). Three Ledger
+// files stay on the list for one `ui-head` row each, which is a card's title row and moves in
+// the number-card pull request. The list may only get shorter. The card-grid classes of P1 (ui-kpis, ui-subtabs,
 // hr-ov-tiles) join in the pull request that builds CardGrid on every page.
 
 import { readdirSync, readFileSync } from "node:fs";

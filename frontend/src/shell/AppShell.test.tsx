@@ -299,8 +299,9 @@ describe("V1-058 R1 app shell", () => {
       "aria-current",
       "page",
     );
-    // UI v81 round 2: the title is the open tab's name; the tab bar is named after the menu item.
-    expect(screen.getByRole("main")).toHaveAccessibleName("Leases");
+    // UI standard UX-05 (DL-388): the title names the menu item above its tab row; the open tab
+    // names the page.
+    expect(screen.getByRole("main")).toHaveAccessibleName("Long stays");
     const tabs = screen.getByRole("navigation", { name: "Long stays" });
     expect(
       within(tabs)
@@ -653,7 +654,7 @@ describe("V1-058 R1 app shell", () => {
 });
 
 describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
-  it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, while Invoices keeps the tab row as its head", () => {
+  it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, and so does Invoices (UI standard UX-04, UX-05, DL-388)", () => {
     renderShell("lclose");
     // Ledger design 8 (DL-348): the title names the menu item; the open tab names the page.
     const title = screen.getByRole("heading", {
@@ -661,7 +662,9 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
       name: "Month end",
     });
     expect(title).not.toHaveClass("ui-sr");
-    expect(title.closest(".shell-head")).not.toHaveClass("shell-head-tabbed");
+    // UX-01 (DL-389): for a page that draws no header the shell draws one, the same PageHeader.
+    expect(title).toHaveAttribute("id", "page-title");
+    expect(title.closest("header")).toHaveClass("ui-pagehead");
     // Ledger design 6 (DL-346): the tab row is named after the menu item, "Month end".
     const tabs = screen.getByRole("navigation", { name: "Month end" });
     expect(
@@ -672,9 +675,16 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
     ).toBeInTheDocument();
     cleanup();
     renderShell("invoices");
+    // DL-388: the title shows above the tabs on Invoices too; no tab row is a head by itself.
     const invoices = screen.getByRole("heading", { level: 1 });
-    expect(invoices).toHaveClass("ui-sr");
-    expect(invoices.closest(".shell-head")).toHaveClass("shell-head-tabbed");
+    expect(invoices).toHaveTextContent("Invoices");
+    expect(invoices).not.toHaveClass("ui-sr");
+    expect(invoices.closest("header")).toHaveClass("ui-pagehead");
+    const row = screen.getByRole("navigation", { name: "Invoices" });
+    expect(row.closest("header")).toBe(invoices.closest("header"));
+    expect(
+      within(row).getByRole("link", { name: "Quotations" }),
+    ).toBeInTheDocument();
   });
 
   it("TEST-FE-2630 the open tab's name shows once: the title names the menu item over its tab row, in English and Khmer", () => {

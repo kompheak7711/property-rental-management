@@ -31,8 +31,6 @@ afterEach(() => {
 function slotsOf(ownHead: PageHeadSlots["ownHead"]): PageHeadSlots {
   return {
     page: "leases",
-    sub: null,
-    actions: null,
     title: null,
     label: null,
     tabs: null,
