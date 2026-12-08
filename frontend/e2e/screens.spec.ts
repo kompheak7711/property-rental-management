@@ -8,6 +8,8 @@
 // bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
 // page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
+// One title line (UX-01, DL-389): the title is as far under the top of its header on a page with
+// a button beside the title, with its buttons under the title and with no button.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -17,7 +19,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { replay } from "./replay";
-import { SCREENS, SIZES } from "./screens";
+import { SCREENS, SIZES, type Screen } from "./screens";
 
 const SHOTS = join(import.meta.dirname, "results", "shots");
 
@@ -363,22 +365,31 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+/** Opens a screen on the recorded server answers, with what the device remembers. */
+async function open(
+  page: Page,
+  screen: Screen,
+  storage: Readonly<Record<string, string>> | undefined = screen.storage,
+): Promise<void> {
+  await replay(page, screen.fixture, screen.clock);
+  // A screen whose made-up data is for one day opens on that day.
+  if (screen.clock !== undefined)
+    await page.clock.setFixedTime(new Date(screen.clock));
+  if (storage !== undefined)
+    await page.addInitScript((entries: Record<string, string>) => {
+      for (const [key, value] of Object.entries(entries))
+        window.localStorage.setItem(key, value);
+    }, storage);
+  await page.goto(`/${screen.hash}`);
+}
+
 for (const screen of SCREENS) {
   for (const [width, height] of SIZES) {
     test(`${screen.name} at ${String(width)}×${String(height)}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await replay(page, screen.fixture, screen.clock);
-      // A screen whose made-up data is for one day opens on that day.
-      if (screen.clock !== undefined)
-        await page.clock.setFixedTime(new Date(screen.clock));
-      if (screen.storage !== undefined)
-        await page.addInitScript((entries: Record<string, string>) => {
-          for (const [key, value] of Object.entries(entries))
-            window.localStorage.setItem(key, value);
-        }, screen.storage);
-      await page.goto(`/${screen.hash}`);
+      await open(page, screen);
       await expect(page.getByText(screen.ready).first()).toBeVisible({
         timeout: 30_000,
       });
@@ -416,3 +427,40 @@ for (const screen of SCREENS) {
     });
   }
 }
+
+// 10. One title line (UI standard UX-01, DL-389). The title row of a page header is as tall as
+//     a button even with no button in it, so the title is at one height on every page with no
+//     line under its title: Payments (a button beside the title), Home (on a phone its buttons
+//     go under the title) and Utilities (no button). A Khmer button is a part of a pixel taller
+//     than an English one, so 1 px is allowed.
+const TITLE_LINE = ["payments", "home", "utilities"];
+for (const language of ["en", "km"])
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    test(`title line, ${language} at ${String(width)}×${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const tops: number[] = [];
+      for (const name of TITLE_LINE) {
+        const screen = SCREENS.find((item) => item.name === name);
+        if (screen === undefined) throw new Error(`no screen ${name}`);
+        await open(page, screen, { "chetana.language": language });
+        const title = page.locator("header.ui-pagehead:visible #page-title");
+        await expect(title).toBeVisible({ timeout: 30_000 });
+        await page.waitForTimeout(600);
+        tops.push(
+          await title.evaluate(
+            (el) =>
+              el.getBoundingClientRect().top -
+              (el.closest("header")?.getBoundingClientRect().top ?? 0),
+          ),
+        );
+      }
+      expect(
+        Math.max(...tops) - Math.min(...tops),
+        `title under the top of its header: ${TITLE_LINE.map((name, at) => `${name} ${String(tops[at])} px`).join(", ")}`,
+      ).toBeLessThanOrEqual(1);
+    });
