@@ -6,8 +6,9 @@
 // Customer"...). Owner 12/11/2026 10:47: a five-in-a-row card grid (Home) holds five cards in
 // its first row from an iPad up, and on a wide screen the menu's colour fills its column to the
 // bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
-// page. The problems are listed in the failure message. A screenshot of each screen and size
-// goes to e2e/results/shots.
+// page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
+// one <h1>, and nothing of the page above it. The problems are listed in the failure message.
+// A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -20,8 +21,9 @@ import { SCREENS, SIZES } from "./screens";
 
 const SHOTS = join(import.meta.dirname, "results", "shots");
 
-/** Runs in the page: the layout checks that need the drawn boxes. */
-function audit(width: number): string[] {
+/** Runs in the page: the layout checks that need the drawn boxes. With `headOnly` (a page with
+ *  no fixture of its own) only the page-header problems of check 9 come back. */
+function audit([width, headOnly]: [number, boolean]): string[] {
   const desktop = width >= 1024;
   const problems: string[] = [];
   const view = document.getElementById("shell-view") ?? document.body;
@@ -293,7 +295,51 @@ function audit(width: number): string[] {
       problems.push(problem);
     }
   }
-  return problems;
+
+  // 9. One page header (UI standard UX-01 and UX-08, DL-389): the page draws one header, which
+  //    holds the screen's one <h1>, the page title. The header is the first thing in the page:
+  //    only the global notice and a Back link are above the title. A picture drawn beside the
+  //    title (the initials of an employee profile, DL-360) is not above it.
+  const headProblems: string[] = [];
+  if (view.id === "shell-view") {
+    const heads = [
+      ...view.querySelectorAll<HTMLElement>("header.ui-pagehead"),
+    ].filter(visible);
+    const titles = [...view.querySelectorAll<HTMLElement>("h1")].filter(
+      visible,
+    );
+    const head = heads[0];
+    const title = titles[0];
+    if (head === undefined || heads.length !== 1)
+      headProblems.push(`${String(heads.length)} page headers, not one`);
+    if (title === undefined || titles.length !== 1)
+      headProblems.push(
+        `${String(titles.length)} <h1>, not one: ${titles.map(describe).join(", ")}`,
+      );
+    else if (head?.contains(title) !== true || title.id !== "page-title")
+      headProblems.push(
+        `the <h1> is not the page header's title: ${describe(title)}`,
+      );
+    const top = head?.getBoundingClientRect().top ?? 0;
+    for (
+      let el: Element | null = head ?? null;
+      el !== null && el !== view;
+      el = el.parentElement
+    )
+      for (
+        let before = el.previousElementSibling;
+        before !== null;
+        before = before.previousElementSibling
+      )
+        if (
+          visible(before) &&
+          before.getBoundingClientRect().bottom <= top + 1 &&
+          !before.classList.contains("global-status") &&
+          !before.classList.contains("ui-crumb")
+        )
+          headProblems.push(`above the page header: ${describe(before)}`);
+  }
+  return headOnly ? headProblems : [...problems, ...headProblems];
 }
 
 async function contrast(page: Page): Promise<string[]> {
@@ -358,9 +404,10 @@ for (const screen of SCREENS) {
         ),
         fullPage: true,
       });
+      const headOnly = screen.only === "head";
       const problems = [
-        ...(await page.evaluate(audit, width)),
-        ...(await contrast(page)),
+        ...(await page.evaluate(audit, [width, headOnly] as [number, boolean])),
+        ...(headOnly ? [] : await contrast(page)),
       ];
       expect(
         problems,

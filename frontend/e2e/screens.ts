@@ -19,6 +19,9 @@ export interface Screen {
   open?: "menu";
   /** The moment the browser's clock shows, for a fixture made for one day. */
   clock?: string;
+  /** "head": only the page-header check runs (one header, one <h1>, nothing above it). For a
+   *  page with no fixture of its own, drawn with the recorded answers of another module. */
+  only?: "head";
 }
 
 /** Every menu group folded (the keys of AppShell's chetana-navgrp). */
@@ -485,6 +488,86 @@ export const SCREENS: readonly Screen[] = [
     fixture: "aistaff",
     ready: "U112៖",
     storage: { "chetana.language": "km" },
+  },
+  // One page header (DL-389): pages with no fixture of their own, drawn with the recorded
+  // answers of another module, for the page-header check only. Units and Move-outs draw with
+  // a load warning, which sits under the header.
+  {
+    name: "quotations",
+    hash: "#/quotations",
+    fixture: "invoices",
+    ready: "No Quotations here.",
+    only: "head",
+  },
+  {
+    name: "leases",
+    hash: "#/leases",
+    fixture: "invoices",
+    ready: "U302L0004",
+    only: "head",
+  },
+  {
+    name: "move-outs",
+    hash: "#/moveout",
+    fixture: "invoices",
+    ready: "Record the hand-back",
+    only: "head",
+  },
+  {
+    name: "customers",
+    hash: "#/customers",
+    fixture: "invoices",
+    ready: "Chan Sreypov",
+    only: "head",
+  },
+  {
+    name: "units",
+    hash: "#/units",
+    fixture: "administration",
+    ready: "23 Units at",
+    only: "head",
+  },
+  {
+    name: "products",
+    hash: "#/products",
+    fixture: "home",
+    ready: "LED bulb 9W",
+    only: "head",
+  },
+  {
+    name: "reports",
+    hash: "#/reports",
+    fixture: "administration",
+    ready: "Totals by Unit and month",
+    only: "head",
+  },
+  {
+    name: "telegram-linked",
+    hash: "#/tglinks",
+    fixture: "administration",
+    ready: "No tenant is linked yet.",
+    only: "head",
+  },
+  {
+    name: "telegram-sent",
+    hash: "#/tgsent",
+    fixture: "administration",
+    ready: "INV260018",
+    only: "head",
+  },
+  {
+    name: "my-account",
+    hash: "#/account",
+    fixture: "administration",
+    ready: "Current session",
+    only: "head",
+  },
+  {
+    name: "history",
+    hash: "#/history",
+    fixture: "administration",
+    ready: "What happened",
+    only: "head",
   },
 ];
 
