@@ -135,7 +135,6 @@ export function RequestsTab({
   if (detail !== null) {
     return (
       <>
-        <Done text={done} />
         <RequestDetailView
           actorId={actorId}
           active={active}
@@ -150,6 +149,7 @@ export function RequestsTab({
           }}
           propertyId={propertyId}
           rights={rights}
+          top={<Done text={done} />}
         />
         {dialogs}
       </>

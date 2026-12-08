@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
@@ -62,6 +62,7 @@ export function RequestDetailView({
   form,
   api,
   onAction,
+  top,
 }: {
   language: Language;
   propertyId: string;
@@ -72,6 +73,8 @@ export function RequestDetailView({
   form: SpendingForm | null;
   api: SpendingApi;
   onAction: (kind: RequestAction, request: ExpenseRequest) => void;
+  /** A saved message, shown under the header. */
+  top?: ReactNode;
 }) {
   const [error, setError] = useState<unknown>(null);
   const read = useCallback(
@@ -93,6 +96,7 @@ export function RequestDetailView({
       return (
         <>
           {bare}
+          {top}
           <p className="ui-muted">{lt(language, "er_not_found")}</p>
         </>
       );
@@ -100,6 +104,7 @@ export function RequestDetailView({
     return (
       <>
         {bare}
+        {top}
         <Waiting failed={failed} language={language} onRetry={reload} />
       </>
     );
@@ -197,6 +202,7 @@ export function RequestDetailView({
         }
         title={data.request_number}
       />
+      {top}
       <div className="ui-split">
         <section aria-labelledby="er-details" className="ui-card">
           <h2 id="er-details">{lt(language, "er_details")}</h2>
