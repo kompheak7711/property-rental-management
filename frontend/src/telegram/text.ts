@@ -24,10 +24,6 @@ const TEXT = {
     "មិនអាចរក្សាទុកបានទេឥឡូវនេះ។ សូមសាកម្តងទៀត។",
   ],
   // Linked tenants
-  links_sub: [
-    "Tenant bot accounts linked to a Lease. A link ends by itself when the Lease ends.",
-    "គណនីបូតអ្នកជួលដែលភ្ជាប់នឹងកិច្ចសន្យា។ ការភ្ជាប់បញ្ចប់ដោយខ្លួនឯង ពេលកិច្ចសន្យាបញ្ចប់។",
-  ],
   // Telegram review fix 2 (owner 17/11/2026): new Khmer, needs the native check.
   links_h: ["Links", "ការភ្ជាប់"],
   linked_now: ["Linked now", "កំពុងភ្ជាប់"],
@@ -134,10 +130,6 @@ const TEXT = {
     "ការភ្ជាប់នេះបានបញ្ចប់រួចហើយ។ បញ្ជីត្រូវបានអានម្ដងទៀត។",
   ],
   // Telegram health
-  h_sub: [
-    "Check that bot messages are being received and sent. The app checks for new messages every minute.",
-    "តើអ្វីៗចូល និងចេញបានល្អទេ? កម្មវិធីទាញពីរ៉េឡេរៀងរាល់មួយនាទី។",
-  ],
   h_lock: [
     "Only the Owner and the Manager see this page.",
     "មានតែម្ចាស់ និងអ្នកគ្រប់គ្រងទេដែលឃើញទំព័រនេះ។",
@@ -272,10 +264,6 @@ const TEXT = {
     "កម្មវិធីមិនទាន់បានទាញពីរ៉េឡេនៅឡើយទេ។",
   ],
   // Contact office (mock-up tg_inbox_*, tg_reply, tg_called)
-  contact_sub: [
-    "Messages from the Customer bot and the Tenant bot. Oldest first.",
-    "សារពីបូតអតិថិជន និងបូតអ្នកជួល។ ចាស់មុន។",
-  ],
   contact_n: [
     "Customer service replies Monday to Saturday, 07:00 to 17:00. A reply goes out through the same bot.",
     "ផ្នែកបម្រើអតិថិជនឆ្លើយពីថ្ងៃចន្ទ ដល់ថ្ងៃសៅរ៍ ម៉ោង ០៧:០០ ដល់ ១៧:០០។ ការឆ្លើយតបផ្ញើតាមបូតដដែល។",
@@ -323,10 +311,6 @@ const TEXT = {
     "មានគេបានឆ្លើយសារនេះរួចហើយ។ បញ្ជីត្រូវបានអានម្ដងទៀត។",
   ],
   // FAQ (mock-up tg_faq_*)
-  faq_sub: [
-    "Questions and answers the bots show, in Khmer and English.",
-    "សំណួរ និងចម្លើយដែលបូតបង្ហាញ ជាភាសាខ្មែរ និងអង់គ្លេស។",
-  ],
   faq_new: ["New question", "សំណួរថ្មី"],
   faq_pend: [
     "New version from {0} waits for the Owner",
@@ -621,10 +605,6 @@ const TEXT = {
   show_all: ["Show all {0}", "បង្ហាញទាំង {0}"],
   show_fewer: ["Show fewer", "បង្ហាញតិចជាងនេះ"],
   // Owner 17/11/2026: the Sent on Telegram tab. Khmer new, needs the native check.
-  sent_sub: [
-    "Invoices, Receipts and warnings sent to tenants on Telegram, and which need a paper copy.",
-    "វិក្កយបត្រ បង្កាន់ដៃ និងការព្រមាន ដែលបានផ្ញើទៅអ្នកជួលតាមតេឡេក្រាម និងអ្វីដែលត្រូវការច្បាប់ចម្លងក្រដាស។",
-  ],
   sent_show: ["Show", "បង្ហាញ"],
   sent_invoices: ["Invoices", "វិក្កយបត្រ"],
   sent_receipts: ["Receipts", "បង្កាន់ដៃ"],

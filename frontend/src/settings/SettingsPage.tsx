@@ -20,9 +20,9 @@ import {
   shortStaysApi,
 } from "../shortstays/shortStaysClient";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { hashForPage, pageName } from "../shell/navigation";
+import { hashForPage } from "../shell/navigation";
 import { useHashDetail } from "../shell/useHashPage";
-import { Chip, SubTabPanel, SubTabs, useSubTab } from "../shell/ui";
+import { Chip, useSubTab } from "../shell/ui";
 import type { ReauthenticationRequest } from "../authClient";
 import type { Language } from "../signInText";
 import {
@@ -41,7 +41,7 @@ import { type SetupApi, UnitSetupTab } from "./UnitSetupTab";
 import { AccessHistory } from "./AccessHistory";
 import { type StaffLookup, type UsersApi, UsersTab } from "./UsersTab";
 import type { RolesApi } from "../access/rolesClient";
-import { TabHead } from "../shell/layouts";
+import { type HeaderTabs, PageHeader } from "../shell/layouts";
 
 export type SettingsTab =
   | "business"
@@ -475,22 +475,23 @@ export function SettingsPage({
         <OwnHead
           own={mode === "settings"}
           tabs={
-            mainTabs.length > 1 && (
-              <nav aria-label={sst(language, "tabs")} className="ui-subtabs">
-                {mainTabs.map((item) => (
-                  <a
-                    aria-current={item.tab === tab ? "page" : undefined}
-                    href={hashForPage("settings", item.tab)}
-                    key={item.tab}
-                  >
-                    <Icon name={item.icon} small />
-                    {sst(language, item.label)}
-                  </a>
-                ))}
-              </nav>
-            )
+            mainTabs.length > 1
+              ? {
+                  label: sst(language, "tabs"),
+                  items: mainTabs.map((item) => ({
+                    key: item.tab,
+                    current: item.tab === tab,
+                    href: hashForPage("settings", item.tab),
+                    label: (
+                      <>
+                        <Icon name={item.icon} small />
+                        {sst(language, item.label)}
+                      </>
+                    ),
+                  })),
+                }
+              : undefined
           }
-          title={pageName("settings", language)}
         >
           {tab === undefined && (
             <div className="ui-notice warn" role="status">
@@ -599,27 +600,24 @@ export function SettingsPage({
 }
 
 /**
- * Administration review fix 1 (owner 13/11/2026): Settings and Users and access take the same
- * head as Invoices and Utilities: the tab row is the head, with no title line and no sub-line.
- * `own` is false for the copy of Settings that sits hidden on the Users and access page, so it
- * never takes that page's head.
+ * UI standard UX-01, UX-04 and UX-05 (DL-388): Settings draws one PageHeader, the title above
+ * its tabs. `own` is false for the copy of Settings that sits hidden on the Users and access
+ * page, so it never draws a second header there.
  */
 function OwnHead({
   own,
-  title,
   tabs,
   children,
 }: {
   own: boolean;
-  title: string;
-  tabs: ReactNode;
+  tabs: HeaderTabs | undefined;
   children: ReactNode;
 }) {
-  if (!own) return <>{children}</>;
   return (
-    <TabHead tabs={tabs} title={title}>
+    <>
+      {own && <PageHeader tabs={tabs} />}
       {children}
-    </TabHead>
+    </>
   );
 }
 
@@ -647,30 +645,39 @@ function AccessPage({
   // (Roles, Sign-in and security, History) switch the tab when this page is already open.
   const [tab, setTab] = useSubTab<AccessTab>(ACCESS_TAB_IDS, "users");
   return (
-    <TabHead
-      tabs={
-        <SubTabs
-          current={tab}
-          idPrefix="access"
-          label={sst(language, "ac_tabs")}
-          onChange={(id) => {
-            setTab(id as AccessTab);
-          }}
-          tabs={ACCESS_TABS.map((item) => ({
-            id: item.tab,
-            label: sst(language, item.label),
-          }))}
-        />
-      }
-      title={pageName("access", language)}
-    >
+    <>
+      {/* Owner, UI standard phase 1 (DL-389): on this page the sections are the header's tab
+          row, with a line under the open one. The open section stays in the address ("?tab="),
+          without a new history step, as the sub-tab row kept it. */}
+      <PageHeader
+        tabs={{
+          label: sst(language, "ac_tabs"),
+          items: ACCESS_TABS.map((item) => {
+            const href = `${hashForPage("access")}?tab=${item.tab}`;
+            return {
+              key: item.tab,
+              current: item.tab === tab,
+              href,
+              label: sst(language, item.label),
+              onClick: (event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                setTab(item.tab);
+                window.history.replaceState(window.history.state, "", href);
+                // The side menu's sub-items follow the address.
+                window.dispatchEvent(new HashChangeEvent("hashchange"));
+              },
+            };
+          }),
+        }}
+      />
       {propertyId === "" ? (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{sst(language, "no_property")}</p>
         </div>
       ) : (
-        <SubTabPanel id={tab} idPrefix="access">
+        <div className="ui-stack">
           {tab === "history" ? (
             <AccessHistory
               active={active}
@@ -692,8 +699,8 @@ function AccessPage({
               staff={staff}
             />
           )}
-        </SubTabPanel>
+        </div>
       )}
-    </TabHead>
+    </>
   );
 }

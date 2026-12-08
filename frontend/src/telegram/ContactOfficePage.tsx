@@ -7,7 +7,7 @@ import {
 import { fdt } from "../frontdeskai/text";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { helperReason } from "../tenanthelper/tenantHelperClient";
@@ -60,11 +60,7 @@ export function ContactOfficePage({
 
   if (propertyId === "") return <NoProperty language={language} />;
 
-  const head = (
-    <PageHead>
-      <p>{tt(language, "contact_sub")}</p>
-    </PageHead>
-  );
+  const head = <PageHeader />;
   if (page.data === null)
     return (
       <>

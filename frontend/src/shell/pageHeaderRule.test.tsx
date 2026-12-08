@@ -26,20 +26,12 @@ const SKIPPED = ["shell/", "signin/", "test/"];
 
 /** The files that still build their own head. Only ever remove a line. */
 const NOT_MOVED_YET: ReadonlySet<string> = new Set([
-  "history/HistoryPage.tsx",
   // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/BooksCheckPage.tsx",
   // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/BudgetPage.tsx",
   // A card's title row (`ui-head`), not a page head: it moves in the number-card pull request.
   "ledger/MonthEndPage.tsx",
-  "reports/ReportsPage.tsx",
-  "settings/SettingsPage.tsx",
-  "telegram/ContactOfficePage.tsx",
-  "telegram/FaqPageView.tsx",
-  "telegram/LinkedTenantsPage.tsx",
-  "telegram/SentOnTelegramPage.tsx",
-  "telegram/TelegramHealthPage.tsx",
 ]);
 
 /** Every screen file that breaks the rule, with what it does. */
