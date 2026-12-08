@@ -764,6 +764,30 @@ describe("Expense requests", () => {
       expect(button).toHaveClass("primary");
     cleanup();
 
+    // UX-09: one filled button, the rightmost. With Record bill and Reimburse staff both there,
+    // Record bill, the earlier step of the request, is the rightmost and the filled one.
+    show(
+      "exreqs",
+      fakeApi({
+        request: vi.fn(() =>
+          Promise.resolve({
+            ...DETAIL,
+            status: "PAID_OUT" as const,
+            owed_to_staff_cents: 2_500,
+          }),
+        ),
+      }),
+    );
+    const bill = await screen.findByRole("button", { name: "Record bill" });
+    const both = [...(bill.parentElement?.children ?? [])];
+    expect(both.map((button) => button.textContent)).toEqual([
+      "Reimburse staff",
+      "Record bill",
+    ]);
+    expect(bill).toHaveClass("primary");
+    expect(at(both, 0)).not.toHaveClass("primary");
+    cleanup();
+
     // The list: the header is not inside the list's card, and Request is its filled button.
     window.location.hash = "#/exreqs";
     show("exreqs", fakeApi());

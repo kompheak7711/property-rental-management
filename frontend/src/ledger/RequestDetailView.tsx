@@ -153,14 +153,20 @@ export function RequestDetailView({
       <PageHeader
         actions={
           actions.length > 0 &&
-          // Void, the red button, is the last of the list and so the leftmost here (UX-12).
+          // The list is in the order of the request's steps and is drawn in reverse. So Void,
+          // the red button and the last of the list, is the leftmost (UX-12), and the next
+          // step of the request is the rightmost and the one filled button (UX-09, UX-10).
           actions
             .slice()
             .reverse()
             .map((action) => (
               <button
                 className={
-                  action === "void" ? "ui-btn danger" : "ui-btn primary"
+                  action === "void"
+                    ? "ui-btn danger"
+                    : action === actions[0]
+                      ? "ui-btn primary"
+                      : "ui-btn"
                 }
                 disabled={form === null}
                 key={action}

@@ -355,7 +355,7 @@ function rows(): string[] {
 describe("Invoices page (V1-058 R5)", () => {
   it("TEST-FE-896 The list shows the four cards with their amounts, the add-up line and every Invoice with the Draft first, its Customer and Unit, Due Date, amount, balance and status", async () => {
     show();
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     const card = (name: RegExp) => screen.getByRole("button", { name });
     expect(card(/^Total Invoice amount: \$930\.00\.$/)).toBeTruthy();
     expect(card(/^Total unpaid: \$700\.00\./)).toBeTruthy();
@@ -389,7 +389,10 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(rows()).toHaveLength(5);
 
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
-    expect(screen.getByText("Invoices due in October 2026")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "This month" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     // Drafts have no Due Date, so a month leaves them out.
     expect(rows().map((row) => row.slice(0, 9))).toEqual([
       "INV260005",
@@ -533,7 +536,7 @@ describe("Invoices page (V1-058 R5)", () => {
       leases: refused,
       capabilities: new Set(["invoices.read"]),
     });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(screen.getAllByText("Customer not shown")).toHaveLength(5);
     cleanup();
 
@@ -547,7 +550,7 @@ describe("Invoices page (V1-058 R5)", () => {
       });
     show({ invoices: { ...invoiceApi(), list } });
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(list).toHaveBeenCalledTimes(2);
   });
 
@@ -582,7 +585,7 @@ describe("Invoices page (V1-058 R5)", () => {
         capabilities: [],
       });
     show({ invoices: { ...invoiceApi(), list } });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(list).toHaveBeenLastCalledWith("property-1", { cursor: "page-2" });
     // Overpaid counts as its total; due today is not overdue yet.
     expect(
@@ -689,7 +692,7 @@ describe("Invoices page (V1-058 R5)", () => {
     cleanup();
 
     show({ capabilities: new Set(["invoices.read", "invoices.create"]) });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "New Quotation" })).toBeNull();
     cleanup();
 
@@ -1307,7 +1310,6 @@ describe("Invoices page (V1-058 R5)", () => {
     window.location.hash = "#/invoices?show=paid&period=month";
     show({ invoices: invoiceApi(list) });
     expect(await screen.findByText("Showing: Total paid.")).toBeTruthy();
-    expect(screen.getByText("Invoices due in October 2026")).toBeTruthy();
     expect(
       screen
         .getByRole("button", { name: "This month" })
@@ -1732,13 +1734,11 @@ describe("Invoices page (V1-058 R5)", () => {
 });
 
 describe("One page header (UI standard, DL-388)", () => {
-  it("TEST-FE-2772 (UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: the sub-line under the title line, New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
+  it("TEST-FE-2772 (UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: no sub-line (it was hidden before, DL-389), New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
     show();
     await screen.findByRole("link", { name: "INV260001" });
     const head = box(document.querySelector("header.ui-pagehead"));
-    expect(within(head).getByText("All Invoices")).toHaveClass(
-      "ui-pagehead-sub",
-    );
+    expect(head.querySelector(".ui-pagehead-sub")).toBeNull();
     const actions = box(head.querySelector(".ui-pagehead-actions"));
     expect(actions.children).toHaveLength(1);
     expect(

@@ -277,9 +277,8 @@ export function AppShell({
       actions: headActions,
       ownHead: setOwnHead,
       title: tabbed ? itemName : name,
-      // A Back link names the page as before: the open tab on the pages whose tab row was
-      // the head, the menu item on the other pages with tabs.
-      label: tabbed && !TABBED_HEAD.has(page) ? itemName : name,
+      // A Back link names the open tab, never the menu item (owner, pilot stop; DL-389).
+      label: name,
       tabs: tabbed
         ? {
             label: itemName,

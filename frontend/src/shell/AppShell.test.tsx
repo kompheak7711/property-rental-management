@@ -748,12 +748,12 @@ describe("One page header (UI standard UX-01, DL-388)", () => {
     // A Back link calls this page by its own name, as before.
     expect(currentPageLabel()).toBe("Leases");
     cleanup();
-    // A Ledger page is called by its menu item, as before.
+    // A Ledger page too is called by its tab, not by its menu item (DL-389).
     renderShell("lclose", "en", withHeader);
     expect(
       screen.getByRole("heading", { level: 1, name: "Month end" }),
     ).toBeVisible();
-    expect(currentPageLabel()).toBe("Month end");
+    expect(currentPageLabel()).toBe("Month-end close");
     cleanup();
     // A menu item with one page: the page's name, and no tab row.
     renderShell("payments", "km", withHeader);

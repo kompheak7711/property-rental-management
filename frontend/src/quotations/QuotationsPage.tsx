@@ -201,7 +201,6 @@ export function QuotationsPage({
             </a>
           )
         }
-        summary={qt(language, "sub")}
       />
       {failure}
       <div className="ui-kpis">

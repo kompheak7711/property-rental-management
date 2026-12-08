@@ -289,11 +289,6 @@ export function InvoicesList({
             </a>
           )
         }
-        summary={
-          month === null
-            ? ivt(language, "inv_sub")
-            : ivt(language, "inv_sub_m", monthText(language, month))
-        }
       />
       <div className="ui-filters">
         <div
