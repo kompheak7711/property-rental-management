@@ -68,8 +68,6 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "telegram/VisitRequestsPageView.tsx",
   "tenanthelper/TenantHelperHistoryPage.tsx",
   "units/UnitsList.tsx",
-  "utilities/MetersTab.tsx",
-  "utilities/UtilitiesPage.tsx",
 ]);
 
 /** Every screen file that breaks the rule, with what it does. */

@@ -4067,6 +4067,11 @@ html[lang="km"] .ui-pagehead-title {
   margin-top: 0;
 }
 
+/* A page's own tabs can carry an icon (Utilities, Problem reports). */
+.ui-pagehead .shell-tab {
+  gap: 6px;
+}
+
 /* "Manager only" as text beside a button, never inside it. */
 .ui-only {
   align-self: center;

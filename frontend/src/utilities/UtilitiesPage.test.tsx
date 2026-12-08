@@ -2046,9 +2046,22 @@ describe("Utilities on design v81 (UI v81 module batch 4)", () => {
   it("TEST-FE-2139 Import is the page's button in the head on reading day, not in the filter row, and the progress line says how many are left", async () => {
     show();
     await screen.findAllByText(/meters read/);
-    const head = document.querySelector(".ui-head");
+    const head = document.querySelector("header.ui-pagehead");
     if (!(head instanceof HTMLElement)) throw new Error("no head");
-    expect(within(head).getByText("Meter readings and meters")).toBeTruthy();
+    // UI standard (DL-388, DL-389): the two tabs are the header's tab row, and the sub-line,
+    // hidden before, is gone.
+    const tabs = within(head).getByRole("navigation", {
+      name: "Meter readings and meters",
+    });
+    expect(tabs).toHaveClass("shell-tabs");
+    expect(
+      within(tabs).getByRole("link", { name: "Meter readings" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Meters" })).toHaveAttribute(
+      "href",
+      "#/utilities/meters",
+    );
+    expect(head.querySelector(".ui-pagehead-sub")).toBeNull();
     expect(within(head).getByRole("button", { name: "Import" })).toBeTruthy();
     const filters = document.querySelector(".ui-filters");
     if (!(filters instanceof HTMLElement)) throw new Error("no filters");
@@ -2066,7 +2079,7 @@ describe("Utilities on design v81 (UI v81 module batch 4)", () => {
     window.location.hash = "#/utilities/meters";
     show();
     await screen.findByText("7 meters");
-    const head = document.querySelector(".ui-head");
+    const head = document.querySelector("header.ui-pagehead");
     if (!(head instanceof HTMLElement)) throw new Error("no head");
     const add = within(head).getByRole("button", { name: "Add meter" });
     expect(add.textContent).not.toMatch(/Manager/);
