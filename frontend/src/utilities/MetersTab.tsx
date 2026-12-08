@@ -422,6 +422,7 @@ export function MeterDetail({
   canManage,
   loading,
   onReload,
+  top,
 }: {
   language: Language;
   api: UtilityApi;
@@ -432,6 +433,8 @@ export function MeterDetail({
   today: string;
   canManage: boolean;
   onReload: () => void;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [replacing, setReplacing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -453,6 +456,7 @@ export function MeterDetail({
       return (
         <>
           <PageHeader back={back} />
+          {top}
           <p className="ui-muted" role="status">
             {utt(language, "loading")}
           </p>
@@ -461,6 +465,7 @@ export function MeterDetail({
     return (
       <>
         <PageHeader back={back} />
+        {top}
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{utt(language, "mt_not_found")}</p>
@@ -558,6 +563,7 @@ export function MeterDetail({
         summary={`${utt(language, meter.utility_type)} · ${owner?.unit_number ?? "—"}${who !== null && !who.muted ? ` · ${who.text}` : ""}`}
         title={meter.serial_number}
       />
+      {top}
       {toast !== null && (
         <div className={`ui-notice ${toast.ok ? "ok" : "warn"}`} role="status">
           <Icon name={toast.ok ? "check" : "alert"} />

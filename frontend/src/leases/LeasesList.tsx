@@ -1,7 +1,7 @@
 // V1-058 R3: the Leases list (DESIGN.md "Leases (round 2)"): four count cards that filter the
 // table, and the table of Leases.
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { LeaseResource } from "../leaseClient";
 import { dayText, usdFromCents } from "../shell/format";
@@ -79,12 +79,15 @@ export function LeasesList({
   data,
   deposits,
   today,
+  top,
 }: {
   language: Language;
   canCreate: boolean;
   data: LeasesData;
   deposits: Map<string, DepositCell> | null;
   today: string;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [card, setCardState] = useState<LeaseCard | "all">("all");
   // UI v81 round 11: Home's "Leases ending soon" card opens "#/leases?show=ending"; a card
@@ -124,6 +127,7 @@ export function LeasesList({
           )
         }
       />
+      {top}
       <div className="ui-kpis">
         {CARDS.map(([value, icon, tone]) => (
           <CountCard

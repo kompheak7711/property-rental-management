@@ -1251,7 +1251,7 @@ a.shell-me-text[aria-current="page"] b {
 
 /* Administration review fix 2 (owner 13/11/2026): a row of page tabs is one line that slides
    sideways (the 11 Ledger tabs filled 2 rows on a laptop and 5 on a phone); the open tab is
-   scrolled into view (AppShell). The side menu lists the same tabs. */
+   scrolled into view (PageHeader). The side menu lists the same tabs. */
 .shell-tabs {
   flex-wrap: nowrap;
   min-width: 0;

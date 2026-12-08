@@ -82782,6 +82782,26 @@
       "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
       "status": "implemented",
       "notes": "Short stays on the one page header: its views are the header's tab row (UX-04), New booking is the head's filled button, and the sub-line that was hidden before is not shown (DL-389)."
+    },
+    {
+      "test_id": "TEST-FE-2775",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/letters/LettersPage.test.tsx",
+      "status": "implemented",
+      "notes": "Notices on the one page header: its three sections are the header's tab row (UX-04, UX-16), links with their own address and the open one marked; the page draws no sub-tab row of its own (DL-389)."
+    },
+    {
+      "test_id": "TEST-FE-2776",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "The header's tab row has one look (UX-19): no stylesheet outside shell/ has a rule on shell-tabs or shell-tab, so no page turns its tabs into a grid of boxes on a phone (DL-389)."
     }
   ]
 }

@@ -233,8 +233,8 @@ export function BudgetPage({
 
   return (
     <>
-      <Done text={done} />
       {header}
+      <Done text={done} />
       <section aria-labelledby="bu-for" className="ui-card">
         {data.years.length > 1 && (
           <div

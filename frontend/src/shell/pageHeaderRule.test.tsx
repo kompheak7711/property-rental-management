@@ -67,4 +67,14 @@ describe("One page header (UI standard UX-01, DL-388)", () => {
       "These files no longer build their own head: remove them from the list.",
     ).toEqual([]);
   });
+
+  it("TEST-FE-2776 (UX-19, DL-389) the header's tab row has one look: no stylesheet outside shell/ has a rule on shell-tabs or shell-tab, so no page turns its tabs into a grid of boxes", () => {
+    const found = readdirSync("src", { recursive: true })
+      .map((entry) => String(entry).replaceAll("\\", "/"))
+      .filter((file) => file.endsWith(".css") && !file.startsWith("shell/"))
+      .filter((file) =>
+        /\.shell-tabs?(?![\w-])/.test(readFileSync(join("src", file), "utf8")),
+      );
+    expect(found).toEqual([]);
+  });
 });

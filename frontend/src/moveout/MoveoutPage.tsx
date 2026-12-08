@@ -334,6 +334,7 @@ function MoveoutList({
 
   return (
     <>
+      <PageHeader />
       {failure}
       {settleFailed && (
         <div className="ui-notice warn" role="status">
@@ -341,7 +342,6 @@ function MoveoutList({
           <p>{mt(language, "settle_failed")}</p>
         </div>
       )}
-      <PageHeader />
       <div className="ui-kpis">
         {cards.map(([value, icon, tone]) => (
           <CountCard
@@ -1172,8 +1172,8 @@ function MoveoutDetail({
 
   return (
     <>
-      {/* UI standard UX-07 (DL-388): the standard record head. The summary line (the tenant
-          and the Lease's days) was hidden before and is not shown (DL-389). */}
+      {/* UI standard UX-07 (DL-388): the standard record head, with the tenant and the Lease's
+          days as the summary under the title (owner, DL-389). */}
       <PageHeader
         actions={
           <>
@@ -1190,6 +1190,14 @@ function MoveoutDetail({
         back={back}
         badge={step !== null && <MoveOutChip language={language} step={step} />}
         numeric
+        summary={
+          <>
+            {lease.primary_tenant_name} ·{" "}
+            <span className="ui-num">
+              {dayText(lease.start_date)} – {dayText(lease.end_date)}
+            </span>
+          </>
+        }
         title={mt(language, "moveout_of", lease.unit_number)}
       />
       {failure}

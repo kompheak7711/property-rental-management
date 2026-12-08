@@ -226,33 +226,35 @@ export function CustomersPage({
 
   return (
     <>
-      {failed && (
-        <div className="ui-notice warn" role="status">
-          <Icon name="alert" />
-          <p>{ct(language, "failed")}</p>
-          <button className="ui-btn" onClick={load} type="button">
-            {ct(language, "retry")}
-          </button>
-        </div>
-      )}
-      {searchFailed && (
-        <div className="ui-notice warn" role="status">
-          <Icon name="alert" />
-          <p>{ct(language, "search_failed")}</p>
-        </div>
-      )}
       <CustomersList
         above={
-          birthdays && (
-            <BirthdaysCard
-              api={birthdaysApi}
-              language={language}
-              onHide={() => {
-                openPageInAddress("customers", true);
-              }}
-              propertyId={propertyId}
-            />
-          )
+          <>
+            {failed && (
+              <div className="ui-notice warn" role="status">
+                <Icon name="alert" />
+                <p>{ct(language, "failed")}</p>
+                <button className="ui-btn" onClick={load} type="button">
+                  {ct(language, "retry")}
+                </button>
+              </div>
+            )}
+            {searchFailed && (
+              <div className="ui-notice warn" role="status">
+                <Icon name="alert" />
+                <p>{ct(language, "search_failed")}</p>
+              </div>
+            )}
+            {birthdays && (
+              <BirthdaysCard
+                api={birthdaysApi}
+                language={language}
+                onHide={() => {
+                  openPageInAddress("customers", true);
+                }}
+                propertyId={propertyId}
+              />
+            )}
+          </>
         }
         data={data}
         language={language}

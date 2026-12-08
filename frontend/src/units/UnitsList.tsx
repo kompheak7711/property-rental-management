@@ -4,7 +4,7 @@
 
 import { buildingName } from "../buildingClient";
 import { buildingColumnName, useBuildingChoice } from "../shell/buildingChoice";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { dayText, todayInPhnomPenh } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
@@ -65,11 +65,14 @@ export function UnitsList({
   language,
   data,
   onNewUnit,
+  top,
 }: {
   language: Language;
   data: UnitsData;
   /** Null when the person may not add Units or the Settings lists are missing. */
   onNewUnit: (() => void) | null;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const khmer = language === "km";
   // DL-250: with two or more buildings and All buildings chosen, a Building column shows.
@@ -141,6 +144,7 @@ export function UnitsList({
         }
         summary={ut(language, "sub", data.units.length)}
       />
+      {top}
       {/* Property fix 6 (owner 14/11/2026): on a phone the floor buttons share the width
           equally and the type list is full width. */}
       <div className="ui-filters ui-filters-even">

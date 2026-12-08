@@ -1962,22 +1962,6 @@ table.ui-table a.ui-no {
   border-bottom: 1px solid var(--border);
 }
 
-.ui-subtabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-bottom: 3px solid transparent;
-  color: var(--text-2);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.ui-subtabs a[aria-current="page"] {
-  border-bottom-color: var(--primary);
-  color: var(--heading);
-}
-
 /* One Rent letter in the Letters column: the day on the left, its state on the right. */
 table.ui-table td.ui-letters {
   min-width: 16rem;
@@ -2099,9 +2083,6 @@ table.ui-table.ui-grid th[scope="row"] {
   border-bottom: 1px solid var(--border);
 }
 
-.ui-subtabs a {
-  gap: 6px;
-}
 .ui-progline + p,
 .ui-progline + .ui-notice {
   margin: 0;

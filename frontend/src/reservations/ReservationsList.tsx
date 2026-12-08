@@ -73,12 +73,15 @@ export function ReservationsList({
   data,
   today,
   action,
+  top,
 }: {
   language: Language;
   data: ReservationsData;
   today: string;
   /** V1-060 B6: the Make Reservation button. */
   action?: ReactNode;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [card, setCard] = useState<ReservationCard | "all">("all");
   const inCard = (reservation: ReservationResource, value: ReservationCard) =>
@@ -95,6 +98,7 @@ export function ReservationsList({
   return (
     <>
       <PageHeader actions={action} />
+      {top}
       <div className="ui-kpis">
         {CARDS.map(([value, icon, tone]) => (
           <CountCard

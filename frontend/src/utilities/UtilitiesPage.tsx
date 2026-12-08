@@ -284,20 +284,18 @@ export function UtilitiesPage({
       today={today}
     />
   ) : (
-    <>
-      {notices}
-      <MeterDetail
-        api={utilityApi}
-        key={meterId}
-        loading={loading}
-        canManage={may("utility_meters.manage")}
-        data={data}
-        language={language}
-        meterId={meterId ?? ""}
-        onReload={load}
-        today={today}
-      />
-    </>
+    <MeterDetail
+      api={utilityApi}
+      key={meterId}
+      loading={loading}
+      canManage={may("utility_meters.manage")}
+      data={data}
+      language={language}
+      meterId={meterId ?? ""}
+      onReload={load}
+      today={today}
+      top={notices}
+    />
   );
 }
 

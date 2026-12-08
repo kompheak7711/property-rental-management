@@ -214,24 +214,22 @@ export function ReservationsPage({
       </button>
     </div>
   );
-  // The dialog keeps one place, so what was typed (and money already saved) stays while the
-  // list arrives (V1-060 B7).
+  // The dialog keeps one place, after the page, so what was typed (and money already saved)
+  // stays while the list arrives (V1-060 B7) and nothing is above the page header (UX-01).
   if (data === null) {
     return (
       <>
-        {dialog}
         {failure || (
           <p className="ui-muted" role="status">
             {rt(language, "loading")}
           </p>
         )}
+        {dialog}
       </>
     );
   }
   return (
     <>
-      {dialog}
-      {failure}
       <ReservationsList
         action={
           mayMake && (
@@ -250,7 +248,9 @@ export function ReservationsPage({
         data={data}
         language={language}
         today={todayInPhnomPenh()}
+        top={failure}
       />
+      {dialog}
     </>
   );
 }

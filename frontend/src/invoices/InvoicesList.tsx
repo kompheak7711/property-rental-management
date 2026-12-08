@@ -2,7 +2,7 @@
 // Meters)"): the period switch and Type select, four summary cards that filter the list, the
 // add-up line, and the list with the Drafts at the top.
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
   INVOICE_TYPE_CODES,
@@ -86,6 +86,7 @@ export function InvoicesList({
   customerId,
   onClearCustomer,
   canCreate,
+  top,
 }: {
   language: Language;
   data: InvoicesData;
@@ -95,6 +96,8 @@ export function InvoicesList({
   onClearCustomer: () => void;
   /** V1.1 part 6: New Quotation shows only to a person who may make one. */
   canCreate: boolean;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [period, setPeriodState] = useState<InvoicePeriod>("all");
   const [picked, setPicked] = useState(today.slice(0, 7));
@@ -290,6 +293,7 @@ export function InvoicesList({
           )
         }
       />
+      {top}
       <div className="ui-filters">
         <div
           aria-label={ivt(language, "pm_period")}

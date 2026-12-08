@@ -156,9 +156,28 @@ export function LettersPage({
     </div>
   );
 
+  // UI standard UX-04 and UX-16 (DL-389): the page's sections, each with its own address, are
+  // the header's tab row. A person who may see one section only gets no row.
+  const sections: [Tab, boolean, string][] = [
+    ["rent", mayRent, hashForPage("letters")],
+    ["warn", mayWarn, hashForPage("letters", "warnings")],
+    ["ss", mayShort, hashForPage("letters", "short-stays")],
+  ];
+  const items = sections
+    .filter(([, allowed]) => allowed)
+    .map(([key, , href]) => ({
+      key,
+      label: ltr(language, `tab_${key}`),
+      href,
+      current: tab === key,
+    }));
+
   return (
     <>
       <PageHeader
+        tabs={
+          items.length > 1 ? { label: ltr(language, "sub"), items } : undefined
+        }
         summary={
           <>
             {ltr(language, "sub")}
@@ -168,34 +187,6 @@ export function LettersPage({
           </>
         }
       />
-      {[mayRent, mayWarn, mayShort].filter(Boolean).length > 1 && (
-        <nav aria-label={ltr(language, "sub")} className="ui-subtabs">
-          {mayRent && (
-            <a
-              aria-current={tab === "rent" ? "page" : undefined}
-              href={hashForPage("letters")}
-            >
-              {ltr(language, "tab_rent")}
-            </a>
-          )}
-          {mayWarn && (
-            <a
-              aria-current={tab === "warn" ? "page" : undefined}
-              href={hashForPage("letters", "warnings")}
-            >
-              {ltr(language, "tab_warn")}
-            </a>
-          )}
-          {mayShort && (
-            <a
-              aria-current={tab === "ss" ? "page" : undefined}
-              href={hashForPage("letters", "short-stays")}
-            >
-              {ltr(language, "tab_ss")}
-            </a>
-          )}
-        </nav>
-      )}
       {tab === "ss" ? (
         <GuestNoticesTab
           active={active}

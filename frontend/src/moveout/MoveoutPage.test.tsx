@@ -926,7 +926,14 @@ describe("Move-out", () => {
           ? Promise.reject(new MoveOutUnavailableError())
           : Promise.resolve(record()),
     });
-    await screen.findByRole("heading", { name: "Move-out · U101" });
+    const title = await screen.findByRole("heading", {
+      name: "Move-out · U101",
+    });
+    // UX-07 (owner, DL-389): the tenant and the Lease's days are the summary under the title.
+    expect(
+      title.closest("header.ui-pagehead")?.querySelector(".ui-pagehead-sub")
+        ?.textContent,
+    ).toBe("Tenant U101 · 25/10/2025 – 24/10/2026");
     expect(screen.getByText(/Lease End Date 24\/10\/2026/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Record hand-back" }));
     const dialog = screen.getByRole("dialog");

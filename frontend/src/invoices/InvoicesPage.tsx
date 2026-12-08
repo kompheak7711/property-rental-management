@@ -197,22 +197,20 @@ export function InvoicesPage({
     );
   }
   return (
-    <>
-      {failure}
-      <InvoicesList
-        canCreate={may("quotations.make")}
-        customerId={customerId}
-        data={
-          choice.chosen === null
-            ? data
-            : invoicesInBuilding(data, choice.showsUnit)
-        }
-        language={language}
-        onClearCustomer={() => {
-          openPageInAddress("invoices");
-        }}
-        today={today}
-      />
-    </>
+    <InvoicesList
+      canCreate={may("quotations.make")}
+      customerId={customerId}
+      data={
+        choice.chosen === null
+          ? data
+          : invoicesInBuilding(data, choice.showsUnit)
+      }
+      language={language}
+      onClearCustomer={() => {
+        openPageInAddress("invoices");
+      }}
+      today={today}
+      top={failure}
+    />
   );
 }
