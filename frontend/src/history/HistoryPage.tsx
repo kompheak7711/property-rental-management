@@ -33,7 +33,7 @@ import {
   HistoryNotAllowedError,
 } from "./historyClient";
 import { actionText, hit, kindOf, kindText, reasonText } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface HistoryExportApi {
   exportAudit: (
@@ -308,23 +308,25 @@ export function HistoryPage({
   if (!known.has(me.id)) whoList.unshift([me.id, me.name]);
 
   const head = (
-    <PageHead>
-      <p>{hit(language, "hi_sub")}</p>
-      {mayExport && (
-        <div className="ui-actions">
-          <button
-            className="ui-btn"
-            disabled={exporting || failure !== null}
-            onClick={() => {
-              setChoosing(true);
-            }}
-            type="button"
-          >
-            <Icon name="upload" small />
-            {hit(language, "hi_export")}
-          </button>
-        </div>
-      )}
+    <>
+      <PageHeader
+        actions={
+          mayExport && (
+            <button
+              className="ui-btn"
+              disabled={exporting || failure !== null}
+              onClick={() => {
+                setChoosing(true);
+              }}
+              type="button"
+            >
+              <Icon name="upload" small />
+              {hit(language, "hi_export")}
+            </button>
+          )
+        }
+        summary={hit(language, "hi_sub")}
+      />
       {choosing && (
         <Dialog
           closeLabel={hit(language, "ex_close")}
@@ -358,7 +360,7 @@ export function HistoryPage({
           <p className="ui-small ui-muted">{hit(language, "ex_same")}</p>
         </Dialog>
       )}
-    </PageHead>
+    </>
   );
 
   const filters = (

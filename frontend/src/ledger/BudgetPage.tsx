@@ -24,7 +24,7 @@ import {
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import { Done, Failure, FieldError, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthName, monthShort } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface BudgetPageProps {
   language: Language;
@@ -111,7 +111,7 @@ export function BudgetPage({
     );
   }
   const data = answer.data;
-  const header = <PageHead sub={<p>{lt(language, "hd_budget")}</p>} />;
+  const header = <PageHeader summary={lt(language, "hd_budget")} />;
   if (data === null) {
     return (
       <>
@@ -233,8 +233,8 @@ export function BudgetPage({
 
   return (
     <>
-      <Done text={done} />
       {header}
+      <Done text={done} />
       <section aria-labelledby="bu-for" className="ui-card">
         {data.years.length > 1 && (
           <div

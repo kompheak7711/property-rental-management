@@ -1,7 +1,7 @@
 // V1-058 R3: the Leases list (DESIGN.md "Leases (round 2)"): four count cards that filter the
 // table, and the table of Leases.
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { LeaseResource } from "../leaseClient";
 import { dayText, usdFromCents } from "../shell/format";
@@ -22,7 +22,7 @@ import {
   sortLeases,
 } from "./leasesData";
 import { lt } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const KIND_CHIPS: Record<LeaseKind, [Tone, ShellIcon | undefined]> = {
   current: ["ok", "check"],
@@ -79,12 +79,15 @@ export function LeasesList({
   data,
   deposits,
   today,
+  top,
 }: {
   language: Language;
   canCreate: boolean;
   data: LeasesData;
   deposits: Map<string, DepositCell> | null;
   today: string;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [card, setCardState] = useState<LeaseCard | "all">("all");
   // UI v81 round 11: Home's "Leases ending soon" card opens "#/leases?show=ending"; a card
@@ -114,17 +117,17 @@ export function LeasesList({
 
   return (
     <>
-      <PageHead>
-        <p>{lt(language, "sub")}</p>
-        {canCreate && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          canCreate && (
             <a className="ui-btn primary" href={hashForPage("leases", "new")}>
               <Icon name="lease" />
               {lt(language, "new_lease")}
             </a>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+      />
+      {top}
       <div className="ui-kpis">
         {CARDS.map(([value, icon, tone]) => (
           <CountCard

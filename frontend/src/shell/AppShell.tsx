@@ -23,12 +23,12 @@ import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_Reverse.svg";
 import { BuildingSwitch } from "./buildingChoice";
 import type { Language } from "../signInText";
 import { Icon } from "./icons";
+import { PageHeader } from "./layouts";
 import { PageHeadContext, type PageHeadSlots } from "./pageHead";
 import { installTableFit } from "./tableFit";
 import { openPageInAddress } from "./useHashPage";
 import {
   MENU,
-  allowedGroupsOf,
   allowedPagesOf,
   detailFromHash,
   groupLabel,
@@ -39,7 +39,6 @@ import {
   pageName,
   subItemsOf,
   subTabFromHash,
-  switchName,
   type MenuItem,
   type PageId,
   type SubItem,
@@ -68,33 +67,6 @@ const TEXT = {
 type TextKey = keyof typeof TEXT;
 
 // What the device remembers about the menu (the same keys as the design, app23.js).
-/** Pages whose tab row is their head (owner 13/11/2026 23:44): no title or sub-line on show. */
-// Property fix 2 (owner 14/11/2026): Products, Stock movements and Storage locations too.
-// Administration review fix 1 (owner 13/11/2026): the Staff and Telegram tabs too. Ledger
-// design (DL-341, mock-up OK 04/12/2026): the Ledger pages are not here any more; each shows
-// its title, one sub-line and its buttons, with the tab row under them. HR design (DL-359):
-// the Human resources pages left too; they are menu items without tabs since 28/11/2026.
-const TABBED_HEAD: ReadonlySet<string> = new Set([
-  "invoices",
-  "quotations",
-  "products",
-  "stock",
-  "locations",
-  "tglinks",
-  "tgsent",
-  "tgcontact",
-  "tgfaq",
-  "tgnotices",
-  "tghealth",
-  // UI v81 batch 6 (Reservations): the Long stays tabs too.
-  "reservations",
-  "leases",
-  "moveout",
-]);
-
-/** More tabs than this and the page's buttons move under the tab row. */
-const MANY_TABS = 6;
-
 const RAIL_KEY = "chetana-rail";
 const GROUPS_KEY = "chetana-navgrp";
 const SUBS_KEY = "chetana-navopen";
@@ -256,16 +228,43 @@ export function AppShell({
     t(key).replace("{0}", String(value));
   const [menuOpen, setMenuOpen] = useState(false);
   const [instant, setInstant] = useState(now);
-  // UI v81 round 2: the page's sub-line and buttons sit in the head row, as in the design.
-  const [headSub, setHeadSub] = useState<HTMLElement | null>(null);
-  const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
-  // UI v81 shared layouts: a page drawn with PageHeader (a record or a form) takes the head;
-  // the shell then draws no page title and no tab bar while that page is on screen.
+  // UI standard UX-01: a page's own PageHeader is its head. The shell draws one only for a page
+  // that draws none (DL-389).
   const [ownHead, setOwnHead] = useState(false);
-  const slots: PageHeadSlots = useMemo(
-    () => ({ page, sub: headSub, actions: headActions, ownHead: setOwnHead }),
-    [page, headSub, headActions],
-  );
+  // UI standard UX-01 (DL-388): a page's own PageHeader draws the head. The shell tells it the
+  // title and the menu item's tabs. Where the item has tabs the title names the item and the
+  // tabs name its pages (DL-348).
+  const slots: PageHeadSlots = useMemo(() => {
+    const item = menuItemFor(page);
+    const pages = item === null ? [] : allowedPagesOf(item, capabilities);
+    const name = pageName(page, language);
+    const itemName = item === null ? name : menuItemName(item, language);
+    const tabbed = pages.length > 1;
+    return {
+      page,
+      ownHead: setOwnHead,
+      title: tabbed ? itemName : name,
+      // A Back link names the open tab, never the menu item (owner, pilot stop; DL-389).
+      label: name,
+      tabs: tabbed
+        ? {
+            label: itemName,
+            items: pages.map((tab) => ({
+              key: tab,
+              label: pageName(tab, language),
+              href: hashForPage(tab),
+              current: tab === page,
+              onClick: (event) => {
+                // UI v81 (B3): changing a tab replaces the address, so Back skips it.
+                if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                openPageInAddress(tab, true);
+              },
+            })),
+          }
+        : null,
+    };
+  }, [page, language, capabilities]);
 
   // UI v81 side menu: what the device remembers, and the address (for the current sub-tab).
   const [rail, setRail] = useState(() => readFlag(RAIL_KEY));
@@ -442,63 +441,7 @@ export function AppShell({
   }
 
   const clock = phnomPenhClock(instant, language);
-  const tabs = openItem === null ? [] : allowedPagesOf(openItem, capabilities);
-  // Owner 16/11/2026: a menu item with tab groups (Ledger) shows one tab per group; the open
-  // group's pages are picked with a switch under the head.
-  const groups =
-    openItem === null ? [] : allowedGroupsOf(openItem, capabilities, language);
-  const openGroup = groups.find((group) => group.pages.includes(page)) ?? null;
-  const tabEntries: {
-    key: string;
-    target: PageId;
-    label: string;
-    current: boolean;
-  }[] =
-    groups.length > 0
-      ? groups.map((group) => ({
-          key: group.id,
-          target: group.pages[0] ?? page,
-          label: group.label,
-          current: group === openGroup,
-        }))
-      : tabs.map((tab) => ({
-          key: tab,
-          target: tab,
-          label: pageName(tab, language),
-          current: tab === page,
-        }));
-  const groupSwitch =
-    openGroup !== null && openGroup.pages.length > 1 ? openGroup.pages : [];
-  const tabbedHead =
-    (tabEntries.length > 1 || groupSwitch.length > 1) && TABBED_HEAD.has(page);
-  // Administration review fix 2: the tab row slides sideways, so the open tab is brought into
-  // view when the page opens (the row itself scrolls; the page does not move).
-  useEffect(() => {
-    const row = view.current?.querySelector<HTMLElement>(".shell-tabs");
-    const open = row?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (
-      row === undefined ||
-      row === null ||
-      open === null ||
-      open === undefined
-    )
-      return;
-    if (row.scrollWidth <= row.clientWidth) return;
-    const at =
-      open.getBoundingClientRect().left -
-      row.getBoundingClientRect().left +
-      row.scrollLeft;
-    row.scrollLeft = Math.max(0, at - (row.clientWidth - open.offsetWidth) / 2);
-  }, [page]);
-  // UI v81 round 2: the title is the open page's name (the tab's), as in design v81; the tab
-  // bar is named after the menu item.
   const title = pageName(page, language);
-  const tabsName = openItem === null ? title : menuItemName(openItem, language);
-  // Ledger design 8 (DL-348, owner 05/12/2026 "every page and tab has double title"): where a
-  // tab row shows under the title, the title names the menu item ("Accounting") and the tabs
-  // name its pages, so the open tab's name is not shown twice. The browser tab keeps the page.
-  const tabRow = !ownHead && !tabbedHead && tabs.length > 1;
-  const headTitle = tabRow ? tabsName : title;
   // U1 (DL-305): the browser tab names the open page and the app.
   usePageTitle(title);
   const subTab = subTabFromHash(hash);
@@ -814,94 +757,11 @@ export function AppShell({
           ref={view}
           tabIndex={-1}
         >
-          {!ownHead && tabbedHead && (
-            // Owner 13/11/2026 23:44 (iPad): on Invoices and Quotations the tabs already name
-            // the page, so the title is for screen readers only, the sub-line is left out and
-            // the page's buttons sit at the right end of the tab row.
-            // Owner 16/11/2026: with many tabs (Ledger has 11) the page's buttons sit on their
-            // own row under the tab row, so the tabs keep the whole width.
-            <div
-              className={`shell-head shell-head-tabbed${tabEntries.length > MANY_TABS ? " shell-head-many" : ""}${groupSwitch.length > 1 ? " shell-head-grouped" : ""}`}
-            >
-              <h1 className="ui-sr" id="page-title">
-                {title}
-              </h1>
-              <div className="shell-head-sub" hidden ref={setHeadSub} />
-              <nav aria-label={tabsName} className="shell-tabs">
-                {tabEntries.map((tab) => (
-                  <a
-                    aria-current={tab.current ? "page" : undefined}
-                    className="shell-tab"
-                    href={hashForPage(tab.target)}
-                    key={tab.key}
-                    onClick={(event) => {
-                      if (event.metaKey || event.ctrlKey || event.shiftKey)
-                        return;
-                      event.preventDefault();
-                      openPageInAddress(tab.target, true);
-                    }}
-                  >
-                    {tab.label}
-                  </a>
-                ))}
-              </nav>
-              {groupSwitch.length > 1 && (
-                <nav
-                  aria-label={openGroup?.label ?? title}
-                  className="shell-groupsw"
-                >
-                  {groupSwitch.map((target) => (
-                    <a
-                      aria-current={target === page ? "page" : undefined}
-                      href={hashForPage(target)}
-                      key={target}
-                      onClick={(event) => {
-                        if (event.metaKey || event.ctrlKey || event.shiftKey)
-                          return;
-                        event.preventDefault();
-                        openPageInAddress(target, true);
-                      }}
-                    >
-                      {switchName(target, language)}
-                    </a>
-                  ))}
-                </nav>
-              )}
-              <div className="shell-head-actions" ref={setHeadActions} />
-            </div>
-          )}
-          {!ownHead && !tabbedHead && (
-            <div className="shell-head">
-              <div className="shell-head-text">
-                <h1 id="page-title">{headTitle}</h1>
-                <div className="shell-head-sub" ref={setHeadSub} />
-              </div>
-              <div className="shell-head-actions" ref={setHeadActions} />
-            </div>
-          )}
-          {tabRow && (
-            <nav aria-label={tabsName} className="shell-tabs">
-              {tabs.map((tab) => (
-                <a
-                  aria-current={tab === page ? "page" : undefined}
-                  className="shell-tab"
-                  href={hashForPage(tab)}
-                  key={tab}
-                  onClick={(event) => {
-                    // UI v81 (B3): changing a tab replaces the address, so Back skips it.
-                    if (event.metaKey || event.ctrlKey || event.shiftKey)
-                      return;
-                    event.preventDefault();
-                    openPageInAddress(tab, true);
-                  }}
-                >
-                  {pageName(tab, language)}
-                </a>
-              ))}
-            </nav>
-          )}
           {notice}
-          <PageHeadContext value={slots}>{children}</PageHeadContext>
+          <PageHeadContext value={slots}>
+            {!ownHead && <PageHeader shellHead />}
+            {children}
+          </PageHeadContext>
         </main>
       </div>
     </div>

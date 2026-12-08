@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import {
   Done,
@@ -37,11 +37,7 @@ export function TelegramHealthPage({
 
   if (propertyId === "") return <NoProperty language={language} />;
 
-  const head = (
-    <PageHead>
-      <p>{tt(language, "h_sub")}</p>
-    </PageHead>
-  );
+  const head = <PageHeader />;
   // Telegram review fix 6 (owner 17/11/2026): who sees this page is a small line at its foot,
   // not beside the tabs.
   const lock = (

@@ -62,7 +62,7 @@ import {
   type MonthNoteApi,
   monthNoteApi as defaultMonthNoteApi,
 } from "./monthNoteClient";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export type LedgerTab =
   | "journal"
@@ -296,7 +296,7 @@ function JournalTab({
       />
     );
   }
-  const head = <PageHead sub={<p>{lt(language, "hd_journal")}</p>} />;
+  const head = <PageHeader summary={lt(language, "hd_journal")} />;
   if (data === null)
     return (
       <>
@@ -305,95 +305,97 @@ function JournalTab({
       </>
     );
   return (
-    <section aria-labelledby="journal-title" className="ui-card pad0">
-      {/* Owner 16/11/2026: the page head names the page, so the card title is for screen
-          readers only, and the month box looks like the app's other choice boxes. */}
+    <>
       {head}
-      <h2 className="ui-sr" id="journal-title">
-        {lt(language, "j_title")}
-      </h2>
-      <div className="ui-qa pad">
-        <div className="ui-field">
-          <label htmlFor="journal-month">{lt(language, "month")}</label>
-          <select
-            className="ui-sel"
-            id="journal-month"
-            onChange={(event) => {
-              setMonth(event.target.value);
-            }}
-            value={month}
-          >
-            <option value="">{lt(language, "all_months")}</option>
-            {data.months.map((value) => (
-              <option key={value} value={value}>
-                {monthLabel(language, value)}
-              </option>
-            ))}
-          </select>
+      <section aria-labelledby="journal-title" className="ui-card pad0">
+        {/* Owner 16/11/2026: the page head names the page, so the card title is for screen
+          readers only, and the month box looks like the app's other choice boxes. */}
+        <h2 className="ui-sr" id="journal-title">
+          {lt(language, "j_title")}
+        </h2>
+        <div className="ui-qa pad">
+          <div className="ui-field">
+            <label htmlFor="journal-month">{lt(language, "month")}</label>
+            <select
+              className="ui-sel"
+              id="journal-month"
+              onChange={(event) => {
+                setMonth(event.target.value);
+              }}
+              value={month}
+            >
+              <option value="">{lt(language, "all_months")}</option>
+              {data.months.map((value) => (
+                <option key={value} value={value}>
+                  {monthLabel(language, value)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </div>
-      {data.entries.length === 0 ? (
-        <p className="ui-muted pad">{lt(language, "j_none")}</p>
-      ) : (
-        <div className="ui-tablewrap">
-          <table className="ui-table">
-            <thead>
-              <tr>
-                <th scope="col">{lt(language, "no")}</th>
-                <th scope="col">{lt(language, "date")}</th>
-                <th scope="col">{lt(language, "what")}</th>
-                <th scope="col">{lt(language, "source")}</th>
-                <th className="r" scope="col">
-                  {lt(language, "amount")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.entries.map((entry) => (
-                <tr key={entry.entry_number}>
-                  <td>
-                    <a
-                      className="ui-num"
-                      href={hashForPage("journal", entry.entry_number)}
-                    >
-                      {entry.entry_number}
-                    </a>
-                  </td>
-                  <td className="ui-num">{dayText(entry.entry_date)}</td>
-                  <td>
-                    {kindText(language, entry.entry_kind, entry.source_type)}
-                    <span className="ui-muted ui-sub2">
-                      {entry.description}
-                    </span>
-                  </td>
-                  <td>
-                    {entry.reverses !== null ? (
+        {data.entries.length === 0 ? (
+          <p className="ui-muted pad">{lt(language, "j_none")}</p>
+        ) : (
+          <div className="ui-tablewrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th scope="col">{lt(language, "no")}</th>
+                  <th scope="col">{lt(language, "date")}</th>
+                  <th scope="col">{lt(language, "what")}</th>
+                  <th scope="col">{lt(language, "source")}</th>
+                  <th className="r" scope="col">
+                    {lt(language, "amount")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.entries.map((entry) => (
+                  <tr key={entry.entry_number}>
+                    <td>
                       <a
                         className="ui-num"
-                        href={hashForPage("journal", entry.reverses)}
+                        href={hashForPage("journal", entry.entry_number)}
                       >
-                        {entry.reverses}
+                        {entry.entry_number}
                       </a>
-                    ) : (
-                      <SourceCell
-                        link={entry.source_link}
-                        number={entry.source_number}
-                      />
-                    )}
-                  </td>
-                  <td className="r ui-num">{money(entry.amount_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data.newest_only && data.entries.length > 0 && (
-        <p className="ui-muted pad">
-          {lt(language, "newest", String(data.entries.length))}
-        </p>
-      )}
-    </section>
+                    </td>
+                    <td className="ui-num">{dayText(entry.entry_date)}</td>
+                    <td>
+                      {kindText(language, entry.entry_kind, entry.source_type)}
+                      <span className="ui-muted ui-sub2">
+                        {entry.description}
+                      </span>
+                    </td>
+                    <td>
+                      {entry.reverses !== null ? (
+                        <a
+                          className="ui-num"
+                          href={hashForPage("journal", entry.reverses)}
+                        >
+                          {entry.reverses}
+                        </a>
+                      ) : (
+                        <SourceCell
+                          link={entry.source_link}
+                          number={entry.source_number}
+                        />
+                      )}
+                    </td>
+                    <td className="r ui-num">{money(entry.amount_cents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data.newest_only && data.entries.length > 0 && (
+          <p className="ui-muted pad">
+            {lt(language, "newest", String(data.entries.length))}
+          </p>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -661,7 +663,7 @@ function NeedsCheckTab({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const head = <PageHead sub={<p>{lt(language, "hd_needscheck")}</p>} />;
+  const head = <PageHeader summary={lt(language, "hd_needscheck")} />;
   if (data === null)
     return (
       <>
@@ -1239,7 +1241,7 @@ function ChartTab({
   const { data, failed, reload } = useRead<Chart>(active, read);
   // Ledger design 6 (DL-346): Opening balances is a tab beside the Chart, so the Chart has no
   // button for it.
-  const head = <PageHead sub={<p>{lt(language, "hd_chart")}</p>} />;
+  const head = <PageHeader summary={lt(language, "hd_chart")} />;
   if (data === null && detail === null)
     return (
       <>
@@ -1767,17 +1769,16 @@ function StatementsTab({
   if (chosen === null)
     return (
       <>
-        <PageHead sub={<p>{lt(language, "hd_statements")}</p>} />
+        <PageHeader summary={lt(language, "hd_statements")} />
         <ReportList language={language} />
       </>
     );
 
   return (
     <>
-      <section aria-label={lt(language, "r_title")} className="ui-card">
-        <PageHead>
-          <p>{lt(language, "hd_statements")}</p>
-          <span className="ui-actions">
+      <PageHeader
+        actions={
+          <>
             {/* Ledger design 3 (DL-343): back to the list of reports. */}
             <a className="ui-btn" href={hashForPage("statements")}>
               <Icon name="back" small />
@@ -1809,8 +1810,11 @@ function StatementsTab({
               <Icon name="download" small />
               {lt(language, "b_pdf")}
             </button>
-          </span>
-        </PageHead>
+          </>
+        }
+        summary={lt(language, "hd_statements")}
+      />
+      <section aria-label={lt(language, "r_title")} className="ui-card">
         <div className="ui-qa">
           {"month" in values && (
             <div className="ui-field">
@@ -1966,7 +1970,7 @@ function BooksRecTab({
   const { data, failed, reload } = useRead<BooksCheckRow[]>(active, read);
   return (
     <>
-      <PageHead sub={<p>{lt(language, "hd_booksrec")}</p>} />
+      <PageHeader summary={lt(language, "hd_booksrec")} />
       {data === null ? (
         <Waiting failed={failed} language={language} onRetry={reload} />
       ) : (

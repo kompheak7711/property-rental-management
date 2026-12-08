@@ -530,19 +530,6 @@ export function allowedGroupsOf(
   });
 }
 
-// Owner 16/11/2026: inside the Spending group the first page is just "Requests".
-const SWITCH_NAMES: Partial<Record<PageId, readonly [string, string]>> = {
-  exreqs: ["Requests", "សំណើ"],
-};
-
-/** A page's name on the switch inside a tab group. */
-export function switchName(page: PageId, language: Language): string {
-  const short = SWITCH_NAMES[page];
-  return short === undefined
-    ? pageName(page, language)
-    : short[language === "en" ? 0 : 1];
-}
-
 export const PAGE_IDS = Object.keys(PAGE_NAMES) as PageId[];
 
 export function pageName(page: PageId, language: Language): string {

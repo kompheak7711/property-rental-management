@@ -11,7 +11,7 @@ import { useCallback, useRef, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -260,8 +260,8 @@ export function BooksCheckPage({
   };
   return (
     <>
+      <PageHeader summary={lt(language, "hd_bookscheck")} />
       <Done text={done} />
-      <PageHead sub={<p>{lt(language, "hd_bookscheck")}</p>} />
       {data !== null && (
         <section aria-label={lt(language, "bkc_t")} className="ui-card">
           <Counts data={data} language={language} />

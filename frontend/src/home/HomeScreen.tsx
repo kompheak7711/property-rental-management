@@ -1113,6 +1113,13 @@ export function HomeScreen({
   const actions = (may("payments.record") ||
     may("utility_readings.record")) && (
     <>
+      {may("utility_readings.record") && (
+        <a className="ui-btn ui-homeact" href={hashForPage("utilities")}>
+          <Icon name="meter" />
+          {hmt(language, "qa_readings")}
+        </a>
+      )}
+      {/* UI standard UX-10 (DL-388): the filled main button is the rightmost. */}
       {may("payments.record") && (
         <a
           className="ui-btn primary ui-homeact"
@@ -1120,12 +1127,6 @@ export function HomeScreen({
         >
           <Icon name="payments" />
           {hmt(language, "qa_record")}
-        </a>
-      )}
-      {may("utility_readings.record") && (
-        <a className="ui-btn ui-homeact" href={hashForPage("utilities")}>
-          <Icon name="meter" />
-          {hmt(language, "qa_readings")}
         </a>
       )}
     </>

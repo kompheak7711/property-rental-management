@@ -7,10 +7,6 @@ import { singular } from "../shell/plural";
 
 const TEXT = {
   title: ["Move-outs", "ការចាកចេញ"],
-  sub: [
-    "Leases ending, Units handed back and Final Settlements",
-    "កិច្ចសន្យាជិតបញ្ចប់ បន្ទប់បានប្រគល់ និងការទូទាត់ចុងក្រោយ",
-  ],
   moveout_of: ["Move-out · {0}", "ការចាកចេញ · {0}"],
   c_soon: ["Leaving soon", "ជិតចាកចេញ"],
   c_soon_s: [

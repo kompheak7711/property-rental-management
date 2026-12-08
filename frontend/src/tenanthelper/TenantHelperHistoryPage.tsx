@@ -20,7 +20,6 @@ import {
 } from "../aistaff/ChatCards";
 import { ast } from "../aistaff/text";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
 import type { Language } from "../signInText";
 import {
   type HelperMessage,
@@ -175,7 +174,8 @@ export function TenantHelperHistoryPage({
   const chats = helperChats(language, items);
   return (
     <>
-      <PageHead active={active} sub={tht(language, "hh_sub")} />
+      {/* The one line of the Chats tab. The page header is the AI staff page's (AiStaffPage). */}
+      <div>{tht(language, "hh_sub")}</div>
       {state === "forbidden" && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />

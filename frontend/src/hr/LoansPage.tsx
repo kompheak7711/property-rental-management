@@ -38,7 +38,7 @@ import {
   type LoanState,
 } from "./hrClient";
 import { codeText, ht } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface LoansPageProps {
   language: Language;
@@ -101,9 +101,8 @@ export function LoansPage({
   };
   return (
     <>
-      <Done text={done} />
       {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
-      <PageHead
+      <PageHeader
         actions={
           data?.can_prepare === true && (
             <button
@@ -120,8 +119,9 @@ export function LoansPage({
             </button>
           )
         }
-        sub={<p>{ht(language, "l_sub")}</p>}
+        summary={ht(language, "l_sub")}
       />
+      <Done text={done} />
       {/* HR design 5 (DL-361): the rule is one short line; More shows the full words. */}
       {data !== null && (
         <RuleLine

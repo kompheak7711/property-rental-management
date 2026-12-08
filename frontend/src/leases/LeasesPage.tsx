@@ -223,27 +223,25 @@ export function LeasesPage({
     );
   }
   return (
-    <>
-      {failure}
-      <LeasesList
-        canCreate={
-          data.canCreate &&
-          (capabilities === null || capabilities.has("leases.draft"))
-        }
-        data={
-          choice.chosen === null
-            ? data
-            : {
-                ...data,
-                leases: data.leases.filter((lease) =>
-                  choice.showsUnit(lease.unit_id),
-                ),
-              }
-        }
-        deposits={deposits}
-        language={language}
-        today={todayInPhnomPenh()}
-      />
-    </>
+    <LeasesList
+      canCreate={
+        data.canCreate &&
+        (capabilities === null || capabilities.has("leases.draft"))
+      }
+      data={
+        choice.chosen === null
+          ? data
+          : {
+              ...data,
+              leases: data.leases.filter((lease) =>
+                choice.showsUnit(lease.unit_id),
+              ),
+            }
+      }
+      deposits={deposits}
+      language={language}
+      today={todayInPhnomPenh()}
+      top={failure}
+    />
   );
 }

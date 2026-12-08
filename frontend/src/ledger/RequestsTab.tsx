@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { CountCard } from "../shell/ui";
 import { useHashDetail } from "../shell/useHashPage";
 import { type Language } from "../signInText";
@@ -135,7 +135,6 @@ export function RequestsTab({
   if (detail !== null) {
     return (
       <>
-        <Done text={done} />
         <RequestDetailView
           actorId={actorId}
           active={active}
@@ -150,6 +149,7 @@ export function RequestsTab({
           }}
           propertyId={propertyId}
           rights={rights}
+          top={<Done text={done} />}
         />
         {dialogs}
       </>
@@ -160,41 +160,43 @@ export function RequestsTab({
   const days = formData?.report_days ?? 3;
   const rows = list.data;
   const header = (
-    <PageHead>
-      <p>{lt(language, "hd_exreqs")}</p>
-      {rights.send && (
-        <span className="ui-actions">
-          <button
-            className="ui-btn"
-            disabled={formData === null}
-            onClick={() => {
-              setDone(null);
-              setDialog({ kind: "new", urgent: true });
-            }}
-            aria-label={lt(language, "er_new_rep")}
-            title={lt(language, "er_new_rep")}
-            type="button"
-          >
-            <Icon name="plus" small />
-            {lt(language, "b_report")}
-          </button>
-          <button
-            className="ui-btn primary"
-            disabled={formData === null}
-            onClick={() => {
-              setDone(null);
-              setDialog({ kind: "new", urgent: false });
-            }}
-            aria-label={lt(language, "er_new")}
-            title={lt(language, "er_new")}
-            type="button"
-          >
-            <Icon name="plus" small />
-            {lt(language, "b_request")}
-          </button>
-        </span>
-      )}
-    </PageHead>
+    <PageHeader
+      actions={
+        rights.send && (
+          <>
+            <button
+              className="ui-btn"
+              disabled={formData === null}
+              onClick={() => {
+                setDone(null);
+                setDialog({ kind: "new", urgent: true });
+              }}
+              aria-label={lt(language, "er_new_rep")}
+              title={lt(language, "er_new_rep")}
+              type="button"
+            >
+              <Icon name="plus" small />
+              {lt(language, "b_report")}
+            </button>
+            <button
+              className="ui-btn primary"
+              disabled={formData === null}
+              onClick={() => {
+                setDone(null);
+                setDialog({ kind: "new", urgent: false });
+              }}
+              aria-label={lt(language, "er_new")}
+              title={lt(language, "er_new")}
+              type="button"
+            >
+              <Icon name="plus" small />
+              {lt(language, "b_request")}
+            </button>
+          </>
+        )
+      }
+      summary={lt(language, "hd_exreqs")}
+    />
   );
   const abilities: string[] = [];
   if (rights.overLimit) abilities.push(lt(language, "er_can_all"));
@@ -206,14 +208,16 @@ export function RequestsTab({
 
   if (rows === null) {
     return (
-      <section aria-label={lt(language, "er_t")} className="ui-card">
+      <>
         {header}
-        <Waiting
-          failed={list.failed}
-          language={language}
-          onRetry={list.reload}
-        />
-      </section>
+        <section aria-label={lt(language, "er_t")} className="ui-card">
+          <Waiting
+            failed={list.failed}
+            language={language}
+            onRetry={list.reload}
+          />
+        </section>
+      </>
     );
   }
   const sets: Record<RequestFilter, ExpenseRequest[]> = {
@@ -251,9 +255,9 @@ export function RequestsTab({
   };
   return (
     <>
+      {header}
       <Done text={done} />
       <section aria-label={lt(language, "er_t")} className="ui-card">
-        {header}
         <div className="ui-notice info" role="status">
           <Icon name="customers" />
           <p>

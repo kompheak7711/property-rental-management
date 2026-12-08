@@ -6,14 +6,20 @@
 import { useBuildingChoice } from "../shell/buildingChoice";
 import "../shell/screens.css";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { ProblemsApi } from "../problems/problemsClient";
 import type { LeaseApi } from "../leaseClient";
 import { measurementUnitLabel } from "./measurementUnits";
 import { dayText, todayInPhnomPenh } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { hashForPage, pageName } from "../shell/navigation";
+import { hashForPage } from "../shell/navigation";
 import { useHashDetail, useShowFromAddress } from "../shell/useHashPage";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -48,8 +54,7 @@ import {
   readingDayOf,
   withReading,
 } from "./utilitiesData";
-import { TabHead } from "../shell/layouts";
-import { PageHead } from "../shell/pageHead";
+import { type HeaderTabs, PageHeader } from "../shell/layouts";
 
 export interface UtilitiesPageProps {
   language: Language;
@@ -161,7 +166,37 @@ export function UtilitiesPage({
           };
         })();
 
-  const content = (
+  // UI standard UX-04 (DL-388): the page's two tabs are the tab row of its header.
+  const tabs: HeaderTabs = {
+    label: utt(language, "sub"),
+    items: [
+      {
+        key: "read",
+        current: tab === "read",
+        href: hashForPage("utilities"),
+        label: (
+          <>
+            <Icon name="list" small />
+            {utt(language, "tab_read")}
+          </>
+        ),
+      },
+      {
+        key: "meters",
+        current: tab === "meters",
+        href: hashForPage("utilities", "meters"),
+        label: (
+          <>
+            <Icon name="meter" small />
+            {utt(language, "tab_meters")}
+          </>
+        ),
+      },
+    ],
+  };
+
+  // What went wrong while reading; it shows under the page header.
+  const notices = (
     <>
       {failed && (
         <div className="ui-notice warn" role="status">
@@ -190,14 +225,29 @@ export function UtilitiesPage({
           </button>
         </div>
       )}
-      {data === null ? (
-        !failed && (
-          <p className="ui-muted" role="status">
-            {utt(language, "loading")}
-          </p>
-        )
-      ) : tab === "read" ? (
+    </>
+  );
+
+  // UI standard UX-01 (DL-388): one PageHeader. The readings and Meters tabs draw it, with
+  // their button on the right; a meter page has its own record head.
+  return data === null ? (
+    <>
+      <PageHeader tabs={tab === "meter" ? undefined : tabs} />
+      {notices}
+      {!failed && (
+        <p className="ui-muted" role="status">
+          {utt(language, "loading")}
+        </p>
+      )}
+    </>
+  ) : tab === "read" ? (
+    <ReadingsTab
+      api={utilityApi}
+      propertyId={propertyId}
+      tabs={tabs}
+      top={
         <>
+          {notices}
           {staffReadingsApi !== undefined && may("utility_readings.record") && (
             <StaffReadings
               active={active}
@@ -207,87 +257,45 @@ export function UtilitiesPage({
               propertyId={propertyId}
             />
           )}
-          <ReadingsTab
-            api={utilityApi}
-            propertyId={propertyId}
-            canSave={may("utility_readings.record")}
-            data={shown ?? data}
-            language={language}
-            onChange={(update) => {
-              setData((previous) =>
-                previous === null ? previous : update(previous),
-              );
-            }}
-            onReload={load}
-            problemsApi={problemsApi}
-            testApp={testApp}
-            today={today}
-          />
         </>
-      ) : tab === "meters" ? (
-        <MetersTab
-          api={utilityApi}
-          canManage={may("utility_meters.manage")}
-          data={shown ?? data}
-          language={language}
-          onReload={load}
-          today={today}
-        />
-      ) : (
-        <MeterDetail
-          api={utilityApi}
-          key={meterId}
-          loading={loading}
-          canManage={may("utility_meters.manage")}
-          data={data}
-          language={language}
-          meterId={meterId ?? ""}
-          onReload={load}
-          today={today}
-        />
-      )}
-    </>
-  );
-
-  return (
-    <>
-      {/* The readings and Meters tabs draw the head themselves, with their button on the
-          right, and a meter page has its own record head (UI v81 Utilities batch). */}
-      {data === null && (
-        <PageHead>
-          <p>{utt(language, "sub")}</p>
-        </PageHead>
-      )}
-
-      {tab === "meter" ? (
-        content
-      ) : (
-        // Owner 13/11/2026 23:44 (iPad): the tab row is the page's head; no title or sub-line.
-        <TabHead
-          tabs={
-            <nav aria-label={utt(language, "sub")} className="ui-subtabs">
-              <a
-                aria-current={tab === "read" ? "page" : undefined}
-                href={hashForPage("utilities")}
-              >
-                <Icon name="list" small />
-                {utt(language, "tab_read")}
-              </a>
-              <a
-                aria-current={tab === "meters" ? "page" : undefined}
-                href={hashForPage("utilities", "meters")}
-              >
-                <Icon name="meter" small />
-                {utt(language, "tab_meters")}
-              </a>
-            </nav>
-          }
-          title={pageName("utilities", language)}
-        >
-          {content}
-        </TabHead>
-      )}
-    </>
+      }
+      canSave={may("utility_readings.record")}
+      data={shown ?? data}
+      language={language}
+      onChange={(update) => {
+        setData((previous) =>
+          previous === null ? previous : update(previous),
+        );
+      }}
+      onReload={load}
+      problemsApi={problemsApi}
+      testApp={testApp}
+      today={today}
+    />
+  ) : tab === "meters" ? (
+    <MetersTab
+      api={utilityApi}
+      tabs={tabs}
+      top={notices}
+      canManage={may("utility_meters.manage")}
+      data={shown ?? data}
+      language={language}
+      onReload={load}
+      today={today}
+    />
+  ) : (
+    <MeterDetail
+      api={utilityApi}
+      key={meterId}
+      loading={loading}
+      canManage={may("utility_meters.manage")}
+      data={data}
+      language={language}
+      meterId={meterId ?? ""}
+      onReload={load}
+      today={today}
+      top={notices}
+    />
   );
 }
 
@@ -302,7 +310,13 @@ function ReadingsTab({
   onReload,
   problemsApi,
   testApp,
+  tabs,
+  top,
 }: {
+  /** The page's tab row, for the header. */
+  tabs: HeaderTabs;
+  /** What shows right under the header: the page's notices. */
+  top: ReactNode;
   language: Language;
   api: UtilityApi;
   propertyId: string;
@@ -381,7 +395,7 @@ function ReadingsTab({
   return (
     <>
       {/* UI v81 Utilities batch: Import is the page's button, on the right of the head. */}
-      <PageHead
+      <PageHeader
         actions={
           (entry && canSave) || earlyImport ? (
             <button
@@ -396,8 +410,9 @@ function ReadingsTab({
             </button>
           ) : undefined
         }
-        sub={<p>{utt(language, "sub")}</p>}
+        tabs={tabs}
       />
+      {top}
       <div className="ui-filters">
         <UnitBox
           customers={data.customers}

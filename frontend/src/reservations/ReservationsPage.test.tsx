@@ -171,9 +171,8 @@ describe("Reservations list", () => {
   it("TEST-FE-837 shows each Reservation with its dates, days left, deposit, status and result", async () => {
     show(api());
 
-    expect(
-      await screen.findByText(/^5 Reservations · a Unit held/),
-    ).toBeInTheDocument();
+    // The list's sub-line, hidden before, is gone (DL-389); the table shows once it is read.
+    await screen.findByRole("table");
     expect(
       within(screen.getByRole("table"))
         .getAllByRole("columnheader")

@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useCardLabels } from "../shell/cardLabels";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import {
@@ -44,11 +44,7 @@ export function LinkedTenantsPage({
 
   if (propertyId === "") return <NoProperty language={language} />;
 
-  const head = (
-    <PageHead>
-      <p>{tt(language, "links_sub")}</p>
-    </PageHead>
-  );
+  const head = <PageHeader />;
   if (page.data === null)
     return (
       <>

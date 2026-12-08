@@ -499,30 +499,8 @@ export function InvoiceDetail({
       <PageHeader
         actions={
           <>
-            {state === "draft" && may("invoices.issue") && (
-              <button
-                className="ui-btn primary"
-                onClick={() => {
-                  setNotice(null);
-                  setDialog("issue");
-                }}
-                type="button"
-              >
-                <Icon name="check" />
-                {ivt(language, "act_issue")}
-              </button>
-            )}
-            {state === "draft" &&
-              may("invoices.create") &&
-              editableItems(invoice) !== null && (
-                <a
-                  className="ui-btn"
-                  href={hashForPage("invoices", `edit:${invoice.id}`)}
-                >
-                  <Icon name="lease" />
-                  {ivt(language, "act_edit_items")}
-                </a>
-              )}
+            {/* UI standard UX-10 and UX-12 (DL-388): a red button is the leftmost of the head and
+                the filled main button the rightmost; the plain buttons sit between them. */}
             {state === "draft" && may("invoices.create") && (
               <button
                 className="ui-btn danger"
@@ -535,19 +513,29 @@ export function InvoiceDetail({
                 {ivt(language, "act_delete_draft")}
               </button>
             )}
-            {state !== "draft" &&
-              state !== "void" &&
-              cents(invoice.outstanding_balance) > 0 &&
-              may("payments.record") && (
-                <a
-                  className="ui-btn primary"
-                  href={hashForPage(
-                    "payments",
-                    `receive:${invoice.customer_id}`,
-                  )}
+            {mayVoid && (
+              <WithNote
+                className={moreMenu ? "ui-nophone" : undefined}
+                note={ivt(language, "mgr_badge")}
+              >
+                <button
+                  className="ui-btn danger"
+                  onClick={openVoid}
+                  type="button"
                 >
-                  <Icon name="payments" />
-                  {ivt(language, "act_receive")}
+                  {ivt(language, "act_void")}
+                </button>
+              </WithNote>
+            )}
+            {state === "draft" &&
+              may("invoices.create") &&
+              editableItems(invoice) !== null && (
+                <a
+                  className="ui-btn"
+                  href={hashForPage("invoices", `edit:${invoice.id}`)}
+                >
+                  <Icon name="lease" />
+                  {ivt(language, "act_edit_items")}
                 </a>
               )}
             {/* Owner 23/11/2026 (phone button fixes, items 1, 2 and 5): each button keeps its
@@ -568,20 +556,6 @@ export function InvoiceDetail({
               >
                 <button className="ui-btn" onClick={openAdjust} type="button">
                   {ivt(language, "act_adjust")}
-                </button>
-              </WithNote>
-            )}
-            {mayVoid && (
-              <WithNote
-                className={moreMenu ? "ui-nophone" : undefined}
-                note={ivt(language, "mgr_badge")}
-              >
-                <button
-                  className="ui-btn danger"
-                  onClick={openVoid}
-                  type="button"
-                >
-                  {ivt(language, "act_void")}
                 </button>
               </WithNote>
             )}
@@ -616,6 +590,34 @@ export function InvoiceDetail({
                 </RowMenu>
               </span>
             )}
+            {state === "draft" && may("invoices.issue") && (
+              <button
+                className="ui-btn primary"
+                onClick={() => {
+                  setNotice(null);
+                  setDialog("issue");
+                }}
+                type="button"
+              >
+                <Icon name="check" />
+                {ivt(language, "act_issue")}
+              </button>
+            )}
+            {state !== "draft" &&
+              state !== "void" &&
+              cents(invoice.outstanding_balance) > 0 &&
+              may("payments.record") && (
+                <a
+                  className="ui-btn primary"
+                  href={hashForPage(
+                    "payments",
+                    `receive:${invoice.customer_id}`,
+                  )}
+                >
+                  <Icon name="payments" />
+                  {ivt(language, "act_receive")}
+                </a>
+              )}
           </>
         }
         back={back}

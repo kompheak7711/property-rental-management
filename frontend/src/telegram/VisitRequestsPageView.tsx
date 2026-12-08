@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fdt } from "../frontdeskai/text";
 import { momentText } from "../shell/format";
 import { type ShellIcon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, CountCard, type Tone } from "../shell/ui";
 import { useShowFromAddress } from "../shell/useHashPage";
 import { type Language } from "../signInText";
@@ -286,11 +286,7 @@ export function VisitRequestsPageView({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   if (propertyId === "") return <NoProperty language={language} />;
-  const head = (
-    <PageHead>
-      <p>{tt(language, "vr_sub")}</p>
-    </PageHead>
-  );
+  const head = <PageHeader summary={tt(language, "vr_sub")} />;
   if (page.data === null)
     return (
       <>

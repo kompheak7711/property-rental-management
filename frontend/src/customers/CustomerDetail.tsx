@@ -45,7 +45,7 @@ import {
   roleOn,
   standingOf,
 } from "./customersData";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 type LeaseKind = "current" | "draft" | "ended" | "terminated" | "cancelled";
 
@@ -233,7 +233,7 @@ export function CustomerDetail({
   if (missing) {
     return (
       <>
-        {back}
+        <PageHeader back={back} />
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{ct(language, "missing")}</p>
@@ -244,7 +244,7 @@ export function CustomerDetail({
   if (customer === null) {
     return (
       <>
-        {back}
+        <PageHeader back={back} />
         <p className="ui-muted" role="status">
           {ct(language, "loading")}
         </p>
@@ -335,61 +335,65 @@ export function CustomerDetail({
 
   return (
     <>
-      {back}
-      <PageHead>
-        <div>
-          <div className="ui-hrow">
-            <h2 data-record-title="">{customer.legal_name}</h2>
+      <PageHeader
+        actions={
+          <>
+            {/* UI standard UX-09, UX-10 and UX-12 (DL-388): the red button is the leftmost
+                and the one filled button the rightmost. */}
+            {customer.active && customer.can_deactivate && (
+              <button
+                className="ui-btn danger"
+                onClick={() => {
+                  setNotice(null);
+                  setWarning(null);
+                  setDialog("deactivate");
+                }}
+                type="button"
+              >
+                <Icon name="x" />
+                {ct(language, "deactivate")}
+              </button>
+            )}
+            {onOpenLedger !== null && position !== null && (
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  onOpenLedger(customerId);
+                }}
+                type="button"
+              >
+                <Icon name="invoice" />
+                {ct(language, "open_ledger")}
+              </button>
+            )}
+            {customer.active && customer.can_manage && (
+              <button
+                className="ui-btn primary"
+                onClick={() => {
+                  setNotice(null);
+                  setWarning(null);
+                  setDialog("edit");
+                }}
+                type="button"
+              >
+                <Icon name="customers" />
+                {ct(language, "edit")}
+              </button>
+            )}
+          </>
+        }
+        back={back}
+        badge={
+          <>
             {known && <KindChip kind={standing.kind} language={language} />}
             {!customer.active && (
               <Chip tone="err">{ct(language, "deactivated")}</Chip>
             )}
-          </div>
-          {sub !== "" && <p>{sub}</p>}
-        </div>
-        <div className="ui-actions">
-          {customer.active && customer.can_manage && (
-            <button
-              className="ui-btn primary"
-              onClick={() => {
-                setNotice(null);
-                setWarning(null);
-                setDialog("edit");
-              }}
-              type="button"
-            >
-              <Icon name="customers" />
-              {ct(language, "edit")}
-            </button>
-          )}
-          {onOpenLedger !== null && position !== null && (
-            <button
-              className="ui-btn"
-              onClick={() => {
-                onOpenLedger(customerId);
-              }}
-              type="button"
-            >
-              <Icon name="invoice" />
-              {ct(language, "open_ledger")}
-            </button>
-          )}
-          {customer.active && customer.can_deactivate && (
-            <button
-              className="ui-btn danger"
-              onClick={() => {
-                setNotice(null);
-                setWarning(null);
-                setDialog("deactivate");
-              }}
-              type="button"
-            >
-              <Icon name="x" />
-              {ct(language, "deactivate")}
-            </button>
-          )}
-        </div>
-      </PageHead>
+          </>
+        }
+        summary={sub !== "" && sub}
+        title={customer.legal_name}
+      />
       {(customer.can_manage || customer.can_deactivate) &&
         customer.active &&
         !gate.open && (

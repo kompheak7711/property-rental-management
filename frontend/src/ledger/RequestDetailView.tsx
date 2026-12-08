@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { BackLink } from "../shell/backNav";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import { type Language } from "../signInText";
 import { BillView } from "./BillField";
@@ -61,6 +62,7 @@ export function RequestDetailView({
   form,
   api,
   onAction,
+  top,
 }: {
   language: Language;
   propertyId: string;
@@ -71,6 +73,8 @@ export function RequestDetailView({
   form: SpendingForm | null;
   api: SpendingApi;
   onAction: (kind: RequestAction, request: ExpenseRequest) => void;
+  /** A saved message, shown under the header. */
+  top?: ReactNode;
 }) {
   const [error, setError] = useState<unknown>(null);
   const read = useCallback(
@@ -82,24 +86,25 @@ export function RequestDetailView({
     [api, propertyId, number],
   );
   const { data, failed, reload } = useRead<RequestDetail>(active, read);
-  const back = (
-    <a className="ui-crumb" href={hashForPage("exreqs")}>
-      <Icon name="back" small />
-      {lt(language, "er_t")}
-    </a>
-  );
+  // UI standard UX-07 (DL-388): the standard record head. Back names the page the person came
+  // from, or Expense requests on a direct open.
+  const back = <BackLink language={language} parent="exreqs" />;
+  // The head while the request is read or when it is not found: Back and the number asked for.
+  const bare = <PageHeader back={back} numeric title={number} />;
   if (data === null || data.request_number !== number) {
     if (failed && error instanceof LedgerError && error.status === 404) {
       return (
         <>
-          {back}
+          {bare}
+          {top}
           <p className="ui-muted">{lt(language, "er_not_found")}</p>
         </>
       );
     }
     return (
       <>
-        {back}
+        {bare}
+        {top}
         <Waiting failed={failed} language={language} onRetry={reload} />
       </>
     );
@@ -150,46 +155,54 @@ export function RequestDetailView({
   };
   return (
     <>
-      {back}
-      <PageHead>
-        <div>
-          <div className="ui-hrow">
-            <h2 className="ui-num" data-record-title="">
-              {data.request_number}
-            </h2>
+      <PageHeader
+        actions={
+          actions.length > 0 &&
+          // The list is in the order of the request's steps and is drawn in reverse. So Void,
+          // the red button and the last of the list, is the leftmost (UX-12), and the next
+          // step of the request is the rightmost and the one filled button (UX-09, UX-10).
+          actions
+            .slice()
+            .reverse()
+            .map((action) => (
+              <button
+                className={
+                  action === "void"
+                    ? "ui-btn danger"
+                    : action === actions[0]
+                      ? "ui-btn primary"
+                      : "ui-btn"
+                }
+                disabled={form === null}
+                key={action}
+                onClick={() => {
+                  onAction(action, data);
+                }}
+                type="button"
+              >
+                <Icon name={ACTION_ICON[action]} small />
+                {lt(language, ACTION_TEXT[action])}
+              </button>
+            ))
+        }
+        back={back}
+        badge={
+          <>
             <StatusChip language={language} request={data} />
             <MoreChips language={language} request={data} />
-          </div>
-          <p>
+          </>
+        }
+        numeric
+        summary={
+          <>
             {lt(language, data.kind === "URGENT_REPORT" ? "er_rep" : "er_req")}{" "}
             · <span className="ui-num">{dayText(requestDay(data))}</span> ·{" "}
             {data.requested_by_name ?? lt(language, "by_unknown")}
-          </p>
-        </div>
-        {actions.length > 0 && (
-          <span className="ui-actions">
-            {actions
-              .slice()
-              .reverse()
-              .map((action) => (
-                <button
-                  className={
-                    action === "void" ? "ui-btn danger" : "ui-btn primary"
-                  }
-                  disabled={form === null}
-                  key={action}
-                  onClick={() => {
-                    onAction(action, data);
-                  }}
-                  type="button"
-                >
-                  <Icon name={ACTION_ICON[action]} small />
-                  {lt(language, ACTION_TEXT[action])}
-                </button>
-              ))}
-          </span>
-        )}
-      </PageHead>
+          </>
+        }
+        title={data.request_number}
+      />
+      {top}
       <div className="ui-split">
         <section aria-labelledby="er-details" className="ui-card">
           <h2 id="er-details">{lt(language, "er_details")}</h2>

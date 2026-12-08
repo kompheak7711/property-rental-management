@@ -242,6 +242,38 @@ export function QuotationDetail({
       <PageHeader
         actions={
           <>
+            {(state === "WAITING" || state === "SIGNED") && (
+              <button className="ui-btn" onClick={printSheet} type="button">
+                <Icon name="print" />
+                {qt(language, "print")}
+              </button>
+            )}
+            {state === "WAITING" && make && may("quotations.lower_price") && (
+              <a
+                className="ui-btn"
+                href={hashForPage(
+                  "quotations",
+                  `new:${quotation.quotation_id}`,
+                )}
+              >
+                <Icon name="swap" />
+                {qt(language, "lower")}
+              </a>
+            )}
+            {state === "WAITING" && make && (
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setNotice(null);
+                  setDialog("refuse");
+                }}
+                type="button"
+              >
+                <Icon name="x" />
+                {qt(language, "refuse")}
+              </button>
+            )}
+            {/* UI standard UX-10 (DL-388): the filled main button is the rightmost. */}
             {state === "WAITING" && make && (
               <button
                 className="ui-btn primary"
@@ -275,37 +307,6 @@ export function QuotationDetail({
                 <Icon name="list" />
                 {qt(language, "open_next", quotation.replaced_by_number ?? "")}
               </a>
-            )}
-            {(state === "WAITING" || state === "SIGNED") && (
-              <button className="ui-btn" onClick={printSheet} type="button">
-                <Icon name="print" />
-                {qt(language, "print")}
-              </button>
-            )}
-            {state === "WAITING" && make && may("quotations.lower_price") && (
-              <a
-                className="ui-btn"
-                href={hashForPage(
-                  "quotations",
-                  `new:${quotation.quotation_id}`,
-                )}
-              >
-                <Icon name="swap" />
-                {qt(language, "lower")}
-              </a>
-            )}
-            {state === "WAITING" && make && (
-              <button
-                className="ui-btn"
-                onClick={() => {
-                  setNotice(null);
-                  setDialog("refuse");
-                }}
-                type="button"
-              >
-                <Icon name="x" />
-                {qt(language, "refuse")}
-              </button>
             )}
             {(state === "EXPIRED" || state === "REFUSED") && make && (
               <a

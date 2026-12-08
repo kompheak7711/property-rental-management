@@ -1232,3 +1232,55 @@ describe("Reverse payment on the Receipt page", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 });
+
+describe("One page header (UI standard, DL-388)", () => {
+  it("TEST-FE-2771 (UX-06, UX-12) Payments: the period switch is a row under the page header, never in it, and Receive payment is the head's button; on a Receipt the red Reverse payment is the leftmost head button", async () => {
+    showList();
+    await screen.findByText("RCP260045");
+    const head = document.querySelector("header.ui-pagehead");
+    if (!(head instanceof HTMLElement)) throw new Error("no page header");
+    const period = screen.getByRole("group", { name: "Period" });
+    expect(head).not.toContainElement(period);
+    // The switch is the next thing after the header.
+    expect(head.nextElementSibling).toBe(period);
+    expect(
+      within(period)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["All", "Today", "This month", "Last month", "Custom range"]);
+    expect(
+      within(head).getByRole("link", { name: "Receive payment" }),
+    ).toHaveClass("ui-btn", "primary");
+    // The page writes no title of its own: the shell names the page.
+    expect(screen.queryByRole("heading", { name: "Payments" })).toBeNull();
+    cleanup();
+
+    render(
+      <ReceiptPage
+        api={{
+          ...receiptApi(RECEIPT),
+          reversePayment: vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(
+            () => Promise.resolve(),
+          ),
+        }}
+        data={DATA}
+        language="en"
+        mayReprint
+        mayReverse
+        namesFailed={false}
+        onRetryNames={() => undefined}
+        paymentId="p-1"
+        propertyId="property-1"
+      />,
+    );
+    const reverse = await screen.findByRole("button", {
+      name: "Reverse payment",
+    });
+    expect(reverse).toHaveClass("danger");
+    const row = reverse.parentElement;
+    expect(row).toHaveClass("ui-pagehead-actions");
+    expect(
+      [...(row?.children ?? [])].map((button) => button.textContent),
+    ).toEqual(["Reverse payment", "Print Receipt", "Reprint"]);
+  });
+});

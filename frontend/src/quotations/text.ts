@@ -17,10 +17,6 @@ const TEXT = {
   ],
   not_found: ["This Quotation was not found.", "រកមិនឃើញសម្រង់តម្លៃនេះទេ។"],
   // List
-  sub: [
-    "The Customer reads and signs the Quotation. Signing issues the Invoice at once.",
-    "អតិថិជនអាន និងចុះហត្ថលេខាលើសម្រង់តម្លៃ។ ការចុះហត្ថលេខាចេញវិក្កយបត្រភ្លាម។",
-  ],
   new_btn: ["New Quotation", "សម្រង់តម្លៃថ្មី"],
   c_all: ["Quotations", "សម្រង់តម្លៃ"],
   c_wait: ["Signature", "ហត្ថលេខា"],

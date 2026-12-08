@@ -28,7 +28,7 @@ import {
   quotationsApi as defaultQuotationsApi,
 } from "./quotationsClient";
 import { qt, type QuotationsTextKey } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface QuotationsPageProps {
   language: Language;
@@ -189,11 +189,9 @@ export function QuotationsPage({
   };
   return (
     <>
-      {failure}
-      <PageHead>
-        <p>{qt(language, "sub")}</p>
-        {may("quotations.make") && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          may("quotations.make") && (
             <a
               className="ui-btn primary"
               href={hashForPage("quotations", "new")}
@@ -201,9 +199,10 @@ export function QuotationsPage({
               <Icon name="plus" />
               {qt(language, "new_btn")}
             </a>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+      />
+      {failure}
       <div className="ui-kpis">
         {CARDS.map(([value, icon, tone, key]) => {
           const count = quotations.filter((quotation) =>

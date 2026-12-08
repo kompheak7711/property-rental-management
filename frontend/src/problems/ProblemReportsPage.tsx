@@ -10,8 +10,8 @@ import "../shell/screens.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "../shell/icons";
-import { TabHead } from "../shell/layouts";
-import { hashForPage, pageName } from "../shell/navigation";
+import { type HeaderTabs, PageHeader } from "../shell/layouts";
+import { hashForPage } from "../shell/navigation";
 import {
   openPageInAddress,
   useHashDetail,
@@ -41,7 +41,6 @@ import {
   problemsApi as defaultProblemsApi,
 } from "./problemsClient";
 import { pt } from "./text";
-import { PageHead } from "../shell/pageHead";
 
 export interface ProblemReportsPageProps {
   language: Language;
@@ -170,36 +169,37 @@ export function ProblemReportsPage({
       />
     );
   }
-  // UI v81 (B4): the list and the Monthly report are two tabs of one page. Property fix 4
-  // (owner 14/11/2026): the tab row is the page's head, as on Utilities: no title or sub-line
-  // above it, and the page's buttons at its right end.
-  const views = may("problem_reports.plan") && (
-    <nav aria-label={pt(language, "views")} className="ui-subtabs">
-      <a
-        aria-current={detail === "month" ? undefined : "page"}
-        href={hashForPage("problems")}
-      >
-        {pt(language, "v_list")}
-      </a>
-      <a
-        aria-current={detail === "month" ? "page" : undefined}
-        href={hashForPage("problems", "month")}
-      >
-        {pt(language, "m_title")}
-      </a>
-    </nav>
-  );
+  // UI v81 (B4): the list and the Monthly report are two tabs of one page. UI standard UX-04
+  // (DL-388): they are the tab row of the page header, under the title.
+  const views: HeaderTabs | undefined = may("problem_reports.plan")
+    ? {
+        label: pt(language, "views"),
+        items: [
+          {
+            key: "list",
+            current: detail !== "month",
+            href: hashForPage("problems"),
+            label: pt(language, "v_list"),
+          },
+          {
+            key: "month",
+            current: detail === "month",
+            href: hashForPage("problems", "month"),
+            label: pt(language, "m_title"),
+          },
+        ],
+      }
+    : undefined;
   if (detail === "month" && may("problem_reports.plan")) {
     return (
-      <TabHead tabs={views} title={pageName("problems", language)}>
-        <MonthlyReport
-          api={api}
-          key={propertyId}
-          language={language}
-          now={now}
-          propertyId={propertyId}
-        />
-      </TabHead>
+      <MonthlyReport
+        api={api}
+        key={propertyId}
+        language={language}
+        now={now}
+        propertyId={propertyId}
+        tabs={views}
+      />
     );
   }
   const saved = (made: ProblemReport) => {
@@ -300,23 +300,18 @@ export function ProblemReportsPage({
 
   const list = (
     <>
+      <PageHeader
+        actions={
+          may("problem_reports.add") && (
+            <a className="ui-btn primary" href={hashForPage("problems", "new")}>
+              <Icon name="plus" />
+              {pt(language, "add")}
+            </a>
+          )
+        }
+        tabs={views}
+      />
       {failure}
-      <PageHead>
-        <p>{pt(language, "sub")}</p>
-        {may("problem_reports.add") && (
-          <div className="ui-actions">
-            {may("problem_reports.add") && (
-              <a
-                className="ui-btn primary"
-                href={hashForPage("problems", "new")}
-              >
-                <Icon name="plus" />
-                {pt(language, "add")}
-              </a>
-            )}
-          </div>
-        )}
-      </PageHead>
       <div className="ui-filters ui-filters-even">
         <div aria-label={pt(language, "tabs")} className="ui-seg" role="group">
           {(["open", "urgent", "late", "done"] as const).map((value) => (
@@ -543,11 +538,5 @@ export function ProblemReportsPage({
       </div>
     </>
   );
-  return views === false ? (
-    list
-  ) : (
-    <TabHead tabs={views} title={pageName("problems", language)}>
-      {list}
-    </TabHead>
-  );
+  return list;
 }

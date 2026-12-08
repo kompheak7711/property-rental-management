@@ -299,9 +299,7 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     expect(service?.textContent).toContain("Service");
     // Staff see the products and their prices, but add and change nothing.
     await openEdit(table, "Fan");
-    expect(
-      within(table).queryByRole("button", { name: "Add product" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add product" })).toBeNull();
     expect(
       within(table).queryByRole("button", { name: "Details: Fan" }),
     ).toBeNull();
@@ -320,9 +318,7 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     show("products", apiOf(), MANAGER);
     const managed = await screen.findByRole("region", { name: "Products" });
     await openEdit(managed, "Fan");
-    expect(
-      within(managed).getByRole("button", { name: "Add product" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add product" })).toBeTruthy();
     expect(
       within(managed).getByRole("button", { name: "Details: Fan" }),
     ).toBeTruthy();
@@ -357,8 +353,8 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
         ),
     });
     show("products", api, OWNER);
-    const table = await screen.findByRole("region", { name: "Products" });
-    fireEvent.click(within(table).getByRole("button", { name: "Add product" }));
+    await screen.findByRole("region", { name: "Products" });
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
     const dialog = screen.getByRole("dialog", { name: "Add product" });
     change(/^Name in English/, "Room cleaning");
     change("Category", "SERVICES");
@@ -373,7 +369,7 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     const api = apiOf();
     show("products", api, OWNER);
     const table = await screen.findByRole("region", { name: "Products" });
-    fireEvent.click(within(table).getByRole("button", { name: "Add product" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
     let dialog = screen.getByRole("dialog", { name: "Add product" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(within(dialog).getByRole("alert").textContent).toContain(
@@ -520,11 +516,9 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     expect(row?.textContent).toContain("+3 Piece");
     expect(row?.textContent).toContain("W01 · Cabinet 1");
     expect(row?.textContent).toContain("$10.00 · Market · R-1");
-    expect(
-      within(card).queryByRole("button", { name: "Adjust stock" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Adjust stock" })).toBeNull();
 
-    fireEvent.click(within(card).getByRole("button", { name: "New purchase" }));
+    fireEvent.click(screen.getByRole("button", { name: "New purchase" }));
     let dialog = screen.getByRole("dialog", { name: "New purchase" });
     // A discontinued product cannot be bought again; a Service has no stock.
     const choices = within(screen.getByLabelText(/^Product/))
@@ -564,6 +558,15 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
       "SM260002 saved.",
     );
 
+    // UI standard UX-01 and UX-10 (DL-388): the buttons are in the page header, outside the
+    // card, and New purchase, the filled one, is the rightmost.
+    const stockActions = screen.getByRole("button", {
+      name: "Move stock",
+    }).parentElement;
+    expect(stockActions).toHaveClass("ui-pagehead-actions");
+    expect(stockActions?.closest(".ui-card")).toBeNull();
+    expect(stockActions?.lastElementChild).toHaveTextContent("New purchase");
+    expect(stockActions?.lastElementChild).toHaveClass("primary");
     fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
     dialog = screen.getByRole("dialog", { name: "Move stock" });
     change(/^Product/, "p-fan");
@@ -628,8 +631,8 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
 
   it("TEST-FE-2690 (DL-371, finance fix 7) a New purchase says it adds to stock only and the money is recorded in Spending on 5010 Products bought", async () => {
     show("stock", apiOf({}), STAFF);
-    const card = await screen.findByRole("region", { name: "Stock movements" });
-    fireEvent.click(within(card).getByRole("button", { name: "New purchase" }));
+    await screen.findByRole("region", { name: "Stock movements" });
+    fireEvent.click(screen.getByRole("button", { name: "New purchase" }));
     const dialog = screen.getByRole("dialog", { name: "New purchase" });
     expect(dialog.textContent).toContain(
       "This adds to stock only. Record the money in Spending, account 5010 Products bought.",

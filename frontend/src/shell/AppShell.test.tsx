@@ -9,6 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell, phnomPenhClock } from "./AppShell";
+import { currentPageLabel } from "./backNav";
+import { PageHeader } from "./layouts";
 import { MENU, pageFromHash, type PageId } from "./navigation";
 import { useHashPage } from "./useHashPage";
 import type { Language } from "../signInText";
@@ -43,7 +45,7 @@ function renderShell(
       capabilities={null}
       {...overrides}
     >
-      <p>Page body</p>
+      {overrides.children ?? <p>Page body</p>}
     </AppShell>,
   );
   return { onSignOut, onLanguageChange };
@@ -297,8 +299,9 @@ describe("V1-058 R1 app shell", () => {
       "aria-current",
       "page",
     );
-    // UI v81 round 2: the title is the open tab's name; the tab bar is named after the menu item.
-    expect(screen.getByRole("main")).toHaveAccessibleName("Leases");
+    // UI standard UX-05 (DL-388): the title names the menu item above its tab row; the open tab
+    // names the page.
+    expect(screen.getByRole("main")).toHaveAccessibleName("Long stays");
     const tabs = screen.getByRole("navigation", { name: "Long stays" });
     expect(
       within(tabs)
@@ -651,7 +654,7 @@ describe("V1-058 R1 app shell", () => {
 });
 
 describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
-  it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, while Invoices keeps the tab row as its head", () => {
+  it("TEST-FE-2610 a Ledger page shows its title with the tab row under it, and so does Invoices (UI standard UX-04, UX-05, DL-388)", () => {
     renderShell("lclose");
     // Ledger design 8 (DL-348): the title names the menu item; the open tab names the page.
     const title = screen.getByRole("heading", {
@@ -659,7 +662,9 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
       name: "Month end",
     });
     expect(title).not.toHaveClass("ui-sr");
-    expect(title.closest(".shell-head")).not.toHaveClass("shell-head-tabbed");
+    // UX-01 (DL-389): for a page that draws no header the shell draws one, the same PageHeader.
+    expect(title).toHaveAttribute("id", "page-title");
+    expect(title.closest("header")).toHaveClass("ui-pagehead");
     // Ledger design 6 (DL-346): the tab row is named after the menu item, "Month end".
     const tabs = screen.getByRole("navigation", { name: "Month end" });
     expect(
@@ -670,9 +675,16 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
     ).toBeInTheDocument();
     cleanup();
     renderShell("invoices");
+    // DL-388: the title shows above the tabs on Invoices too; no tab row is a head by itself.
     const invoices = screen.getByRole("heading", { level: 1 });
-    expect(invoices).toHaveClass("ui-sr");
-    expect(invoices.closest(".shell-head")).toHaveClass("shell-head-tabbed");
+    expect(invoices).toHaveTextContent("Invoices");
+    expect(invoices).not.toHaveClass("ui-sr");
+    expect(invoices.closest("header")).toHaveClass("ui-pagehead");
+    const row = screen.getByRole("navigation", { name: "Invoices" });
+    expect(row.closest("header")).toBe(invoices.closest("header"));
+    expect(
+      within(row).getByRole("link", { name: "Quotations" }),
+    ).toBeInTheDocument();
   });
 
   it("TEST-FE-2630 the open tab's name shows once: the title names the menu item over its tab row, in English and Khmer", () => {
@@ -713,5 +725,53 @@ describe("Ledger design (DL-341, mock-up of 04/12/2026)", () => {
       screen.getByRole("heading", { level: 1, name: "Ledger overview" }),
     ).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Overview" })).toBeNull();
+  });
+});
+
+describe("One page header (UI standard UX-01, DL-388)", () => {
+  it("TEST-FE-2769 a page's own PageHeader gets its title, its Back name and its menu item's tabs from the shell, and the shell then draws no head of its own", () => {
+    const withHeader = {
+      children: (
+        <div className="shell-page">
+          <PageHeader summary="Every Lease." />
+        </div>
+      ),
+    };
+    renderShell("leases", "en", withHeader);
+    const main = screen.getByRole("main");
+    // One title, drawn by the page's header: the menu item's name over its tab row.
+    const titles = within(main).getAllByRole("heading", { level: 1 });
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toHaveTextContent("Long stays");
+    expect(titles[0]?.closest("header.ui-pagehead")).not.toBeNull();
+    expect(main.querySelector(".shell-head")).toBeNull();
+    // One tab row, in the header, with the open page marked.
+    const row = within(main).getByRole("navigation", { name: "Long stays" });
+    expect(row.closest("header.ui-pagehead")).not.toBeNull();
+    expect(within(row).getByRole("link", { name: "Leases" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(row).getByRole("link", { name: "Reservations" }),
+    ).toHaveAttribute("href", "#/reservations");
+    // A Back link calls this page by its own name, as before.
+    expect(currentPageLabel()).toBe("Leases");
+    cleanup();
+    // A Ledger page too is called by its tab, not by its menu item (DL-389).
+    renderShell("lclose", "en", withHeader);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Month end" }),
+    ).toBeVisible();
+    expect(currentPageLabel()).toBe("Month-end close");
+    cleanup();
+    // A menu item with one page: the page's name, and no tab row.
+    renderShell("payments", "km", withHeader);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ការបង់ប្រាក់" }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole("main")).queryByRole("navigation"),
+    ).toBeNull();
   });
 });

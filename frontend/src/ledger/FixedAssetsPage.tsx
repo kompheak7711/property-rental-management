@@ -50,7 +50,7 @@ import {
   useBusy,
 } from "./parts";
 import { lt, monthLabel } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface FixedAssetsPageProps {
   language: Language;
@@ -108,26 +108,28 @@ export function FixedAssetsPage({
   const data = answer.data;
   return (
     <>
+      <PageHeader
+        actions={
+          canAdd && (
+            <button
+              className="ui-btn primary"
+              disabled={form.data === null || data === null}
+              onClick={() => {
+                setDone(null);
+                setOpen(true);
+              }}
+              aria-label={lt(language, "fa_new")}
+              title={lt(language, "fa_new")}
+              type="button"
+            >
+              <Icon name="plus" small />
+              {lt(language, "b_asset")}
+            </button>
+          )
+        }
+        summary={lt(language, "hd_fassets")}
+      />
       <Done text={done} />
-      <PageHead>
-        <p>{lt(language, "hd_fassets")}</p>
-        {canAdd && (
-          <button
-            className="ui-btn primary"
-            disabled={form.data === null || data === null}
-            onClick={() => {
-              setDone(null);
-              setOpen(true);
-            }}
-            aria-label={lt(language, "fa_new")}
-            title={lt(language, "fa_new")}
-            type="button"
-          >
-            <Icon name="plus" small />
-            {lt(language, "b_asset")}
-          </button>
-        )}
-      </PageHead>
       {data === null ? (
         <Waiting
           failed={answer.failed}

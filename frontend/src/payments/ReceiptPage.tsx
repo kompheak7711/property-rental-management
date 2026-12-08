@@ -515,6 +515,21 @@ export function ReceiptPage({
       <PageHeader
         actions={
           <>
+            {/* UI standard UX-12 (DL-388): the red button is the leftmost of the head. */}
+            {mayReverse &&
+              api.reversePayment !== undefined &&
+              receipt.status === "RECEIVED" && (
+                <button
+                  className="ui-btn danger"
+                  onClick={() => {
+                    setReversing(true);
+                  }}
+                  type="button"
+                >
+                  <Icon name="alert" />
+                  {pyt(language, "rc_reverse")}
+                </button>
+              )}
             <button
               className="ui-btn"
               disabled={!ready}
@@ -537,20 +552,6 @@ export function ReceiptPage({
                 {pyt(language, "rc_reprint")}
               </button>
             )}
-            {mayReverse &&
-              api.reversePayment !== undefined &&
-              receipt.status === "RECEIVED" && (
-                <button
-                  className="ui-btn danger"
-                  onClick={() => {
-                    setReversing(true);
-                  }}
-                  type="button"
-                >
-                  <Icon name="alert" />
-                  {pyt(language, "rc_reverse")}
-                </button>
-              )}
           </>
         }
         back={back}

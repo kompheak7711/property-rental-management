@@ -21,10 +21,6 @@ const TEXT = {
   yes: ["Yes", "បាទ/ចាស"],
   no: ["No", "ទេ"],
   // List
-  sub: [
-    "One list for every problem in a Unit or in the building. Oldest first.",
-    "បញ្ជីតែមួយសម្រាប់បញ្ហាទាំងអស់ក្នុងបន្ទប់ ឬក្នុងអគារ។ ចាស់មុន។",
-  ],
   add: ["New Problem report", "របាយការណ៍បញ្ហាថ្មី"],
   tab_open: ["Open", "កំពុងបើក"],
   tab_urgent: ["Urgent", "បន្ទាន់"],

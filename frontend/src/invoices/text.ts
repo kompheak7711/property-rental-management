@@ -11,8 +11,6 @@ import type { Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
-  inv_sub: ["All Invoices", "វិក្កយបត្រទាំងអស់"],
-  inv_sub_m: ["Invoices due in {0}", "វិក្កយបត្រដល់កំណត់ក្នុងខែ{0}"],
   // new
   loading: ["Loading the Invoices…", "កំពុងផ្ទុកវិក្កយបត្រ…"],
   // new

@@ -355,7 +355,7 @@ function rows(): string[] {
 describe("Invoices page (V1-058 R5)", () => {
   it("TEST-FE-896 The list shows the four cards with their amounts, the add-up line and every Invoice with the Draft first, its Customer and Unit, Due Date, amount, balance and status", async () => {
     show();
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     const card = (name: RegExp) => screen.getByRole("button", { name });
     expect(card(/^Total Invoice amount: \$930\.00\.$/)).toBeTruthy();
     expect(card(/^Total unpaid: \$700\.00\./)).toBeTruthy();
@@ -389,7 +389,10 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(rows()).toHaveLength(5);
 
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
-    expect(screen.getByText("Invoices due in October 2026")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "This month" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     // Drafts have no Due Date, so a month leaves them out.
     expect(rows().map((row) => row.slice(0, 9))).toEqual([
       "INV260005",
@@ -533,7 +536,7 @@ describe("Invoices page (V1-058 R5)", () => {
       leases: refused,
       capabilities: new Set(["invoices.read"]),
     });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(screen.getAllByText("Customer not shown")).toHaveLength(5);
     cleanup();
 
@@ -547,7 +550,7 @@ describe("Invoices page (V1-058 R5)", () => {
       });
     show({ invoices: { ...invoiceApi(), list } });
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(list).toHaveBeenCalledTimes(2);
   });
 
@@ -582,7 +585,7 @@ describe("Invoices page (V1-058 R5)", () => {
         capabilities: [],
       });
     show({ invoices: { ...invoiceApi(), list } });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(list).toHaveBeenLastCalledWith("property-1", { cursor: "page-2" });
     // Overpaid counts as its total; due today is not overdue yet.
     expect(
@@ -689,7 +692,7 @@ describe("Invoices page (V1-058 R5)", () => {
     cleanup();
 
     show({ capabilities: new Set(["invoices.read", "invoices.create"]) });
-    expect(await screen.findByText("All Invoices")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Month" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "New Quotation" })).toBeNull();
     cleanup();
 
@@ -1307,7 +1310,6 @@ describe("Invoices page (V1-058 R5)", () => {
     window.location.hash = "#/invoices?show=paid&period=month";
     show({ invoices: invoiceApi(list) });
     expect(await screen.findByText("Showing: Total paid.")).toBeTruthy();
-    expect(screen.getByText("Invoices due in October 2026")).toBeTruthy();
     expect(
       screen
         .getByRole("button", { name: "This month" })
@@ -1348,19 +1350,22 @@ describe("Invoices page (V1-058 R5)", () => {
     // Owner 23/11/2026 (phone button fixes): each button and its "Manager only" are one unit
     // that wraps together; on a phone Print, Adjust and Void sit in the "More" menu (CSS shows
     // the menu under 640 px and the buttons from 640 px).
+    // UI standard UX-10 and UX-12 (DL-388): the red button is the leftmost and the filled main
+    // button, Receive payment, the rightmost.
     expect(parts).toEqual([
-      "Receive payment",
+      "VoidManager only",
       "Print Invoice",
       "AdjustManager only",
-      "VoidManager only",
       "More",
+      "Receive payment",
     ]);
+    expect(actions.lastElementChild).toHaveClass("ui-btn", "primary");
     const units = [...actions.querySelectorAll(".ui-withnote")];
     expect(
       units.map((unit) => [...unit.children].map((c) => c.textContent)),
     ).toEqual([
-      ["Adjust", "Manager only"],
       ["Void", "Manager only"],
+      ["Adjust", "Manager only"],
     ]);
     // "Manager only" is text beside the button, never inside it.
     expect(screen.getByRole("button", { name: "Adjust" }).textContent).toBe(
@@ -1725,5 +1730,24 @@ describe("Invoices page (V1-058 R5)", () => {
       await screen.findByRole("heading", { name: "INV260003" }),
     ).toBeTruthy();
     expect(screen.queryByText(/Late-payment charge of Invoice/)).toBeNull();
+  });
+});
+
+describe("One page header (UI standard, DL-388)", () => {
+  it("TEST-FE-2772 (UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: no sub-line (it was hidden before, DL-389), New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
+    show();
+    await screen.findByRole("link", { name: "INV260001" });
+    const head = box(document.querySelector("header.ui-pagehead"));
+    expect(head.querySelector(".ui-pagehead-sub")).toBeNull();
+    const actions = box(head.querySelector(".ui-pagehead-actions"));
+    expect(actions.children).toHaveLength(1);
+    expect(
+      within(actions).getByRole("link", { name: "New Quotation" }),
+    ).toHaveClass("ui-btn", "primary");
+    expect(head).not.toContainElement(
+      screen.getByRole("group", { name: "Month" }),
+    );
+    // No head of the old kind is left in the page.
+    expect(document.querySelector(".ui-head, .shell-head")).toBeNull();
   });
 });

@@ -582,7 +582,9 @@ describe("Home", () => {
       within(head)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Receive payment", "Enter meter readings"]);
+    )
+      // UI standard UX-10 (DL-388): the filled main button is the rightmost.
+      .toEqual(["Enter meter readings", "Receive payment"]);
     const cards = document.querySelector(".ui-kpis.ui-home-kpis");
     expect(cards?.querySelectorAll(".ui-home-kpi")).toHaveLength(9);
     // Owner 12/11/2026 10:47: the Home cards are five in a row; the Tasks cards stay four.
@@ -910,6 +912,9 @@ describe("Home", () => {
     for (const button of buttons) expect(button).toHaveClass("ui-homeact");
     expect(buttons[0]?.parentElement).toBe(buttons[1]?.parentElement);
     expect(buttons[0]?.parentElement).toHaveClass("ui-pagehead-actions");
+    // UI standard UX-10 (DL-388): the filled main button, Receive payment, is the rightmost.
+    expect(buttons[0]).toHaveClass("primary");
+    expect(buttons[0]?.parentElement?.lastElementChild).toBe(buttons[0]);
     expect(document.querySelector(".ui-home-jobs")).toBeNull();
     const calm = screen.getByText(/Rent and Utility Invoices made on/)
       .parentElement as Node;

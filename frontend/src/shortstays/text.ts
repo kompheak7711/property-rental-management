@@ -17,11 +17,6 @@ const TEXT = {
   required: ["required", "ចាំបាច់"],
   cancel: ["Cancel", "បោះបង់"],
   // Page
-  sub: [
-    "Daily and weekly guests in vacant Units. Full payment before check-in.",
-    // new
-    "ភ្ញៀវប្រចាំថ្ងៃ និងប្រចាំសប្ដាហ៍ក្នុងបន្ទប់ទំនេរ។ បង់ពេញមុនពេលចូល។",
-  ],
   add: ["New booking", "ការកក់ថ្មី"],
   tabs: ["Views", "ទិដ្ឋភាព"],
   tab_cal: ["Calendar", "ប្រតិទិន"],

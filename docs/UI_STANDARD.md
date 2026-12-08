@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -57,23 +57,23 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. | `PageHeader` | DL-388 | P1; review until built |
-| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line. | `PageHeader` | DL-388, DL-359 | TEST-FE-1917 |
-| UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. | `PageHeader` `summary` | DL-388, DL-341 | P6 |
-| UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | P1, P7 |
-| UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630 |
-| UX-06 | Filters, switches, search boxes and pick lists sit below the header, never in the title line or the sub-line. | `FilterBar`, `ListLayout` bar | DL-388 | P1; review |
-| UX-07 | A record page has its Back link above the title, its status badge beside the title and its one-line summary under it. | `PageHeader` `back`, `badge`, `summary` | UI-011 | TEST-FE-1917 |
-| UX-08 | A screen has one `<h1>`, the title, and a hidden page draws no head. | `PageHeader` | UI-007 | TEST-FE-1918 |
+| UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. The header is the first thing in the page: only the Back link and the notice for the whole app are above the title, and a page's own warning or saved message is under the header (DL-389). The title is on the first line of the header at one height on every page, with or without a line under it and with or without buttons (DL-389). | `PageHeader` | DL-388, DL-389 | TEST-FE-2770 (P1), screen checks 9 and 10 |
+| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line, centred on it; the line under the title moves neither the title nor the buttons (DL-389). | `PageHeader` | DL-388, DL-359, DL-389 | TEST-FE-1917, TEST-FE-2771, screen check 10 |
+| UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. A page whose sub-line was hidden when `PageHeader` was built on every page has none (DL-389). | `PageHeader` `summary` | DL-388, DL-389, DL-341 | TEST-FE-2767, TEST-FE-2772; P6 |
+| UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | TEST-FE-2767, TEST-FE-2774, TEST-FE-2775; P7 |
+| UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630, TEST-FE-2610, TEST-FE-2768 |
+| UX-06 | Filters, switches, search boxes and pick lists sit below the header, never in the title line or the sub-line. | `FilterBar`, `ListLayout` bar | DL-388 | TEST-FE-2771, TEST-FE-2772, TEST-FE-1293; review |
+| UX-07 | A record page has its Back link above the title, its status badge beside the title and its one-line summary under it. The Back link names the page the person came from (the open tab), never the menu item. | `PageHeader` `back`, `badge`, `summary` | UI-011, DL-389 | TEST-FE-1917, TEST-FE-2769, TEST-FE-2773 |
+| UX-08 | A screen has one `<h1>`, the title, and a hidden page draws no head. | `PageHeader` | UI-007 | TEST-FE-1918, TEST-FE-2768, TEST-FE-2482, screen check 9 |
 
 ## 3.2 Buttons
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612; P2 |
-| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | P2 |
+| UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612, TEST-FE-2773 (page heads); P2 |
+| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | TEST-FE-2773, TEST-FE-1145 (page heads); P2 |
 | UX-11 | A button that deletes, ends or undoes a record is red, at every width. See UI-007. | `ui-btn danger` | UI-007 (DL-306) | TEST-FE-2562 |
-| UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | P2 |
+| UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | TEST-FE-2771, TEST-FE-2773 (page heads); P2 |
 | UX-13 | A destructive action is confirmed in a dialog that names the record, before anything is saved. | `Dialog` | DL-388 | review |
 | UX-14 | A plain button is an outline button and never looks like a text box. | `ui-btn` | UI-007 (DL-107, DL-309) | TEST-FE-1076 |
 | UX-15 | "Manager only" is text beside its button, never inside it, and wraps with it. | `RightNote`, `WithNote` | DL-277 | Screen check 4, TEST-FE-1917 |
@@ -89,7 +89,7 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 | UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | P7 |
 | UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | P7 |
 | UX-18 | The open tab and the chosen part of a switch have the selected look, never a green fill. | `SubTabs`, `ui-seg` | UI-007 (DL-309) | TEST-FE-1076 |
-| UX-19 | A long tab row scrolls sideways in its own box, with the open tab in view. The page never scrolls sideways. | `PageHeader` `tabs` | DL-388 | Screen check 1 |
+| UX-19 | A long tab row scrolls sideways in its own box, with the open tab in view. The page never scrolls sideways. | `PageHeader` `tabs` | DL-388, DL-389 | Screen check 1, TEST-FE-2776 |
 
 ## 3.4 Number cards
 
@@ -172,7 +172,7 @@ All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of 
 
 | Component | File | Carries |
 |---|---|---|
-| `PageHeader` (with `tabs`, to be added) | `layouts.tsx` | UX-01 to UX-10, UX-12, UX-16, UX-19 |
+| `PageHeader` (with `tabs`) | `layouts.tsx` | UX-01 to UX-10, UX-12, UX-16, UX-19 |
 | `RightNote`, `WithNote` | `layouts.tsx` | UX-15 |
 | `CardGrid` | `layouts.tsx` | UX-20 to UX-24 |
 | `CountCard` | `ui.tsx` | UX-25 to UX-28 |
@@ -189,8 +189,8 @@ All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of 
 | `ErrorSummaries` | `errorSummary.tsx` | UX-46 |
 | CSS settings | `shell.css` `:root` | UX-35 to UX-40, UX-43, UX-48 |
 
-`PageHead`, `TabHead` and the shell's own head shapes are not on this list. They fold
-into `PageHeader` in a later pull request. Until then no new page uses them.
+`PageHead`, `TabHead` and the shell's own head shapes are removed (DL-389). For a page
+that draws no header the shell draws a `PageHeader` itself.
 
 # 5. Checks
 
@@ -199,6 +199,15 @@ into `PageHeader` in a later pull request. Until then no new page uses them.
 | Test | File | Rules |
 |---|---|---|
 | TEST-FE-1917, 1918 | `shell/layouts.test.tsx` | UX-02, UX-07, UX-08, UX-15 |
+| TEST-FE-2767, 2768 | `shell/layouts.test.tsx` | UX-03, UX-04, UX-05, UX-08, UX-16 |
+| TEST-FE-2769 | `shell/AppShell.test.tsx` | UX-01, UX-07 |
+| TEST-FE-2770 (P1, the page-header part) | `shell/pageHeaderRule.test.tsx` | UX-01 |
+| TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
+| TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
+| TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
+| TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
+| TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
+| TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
 | TEST-FE-1916 | `shell/tableFit.test.ts` | UX-31 |
 | TEST-FE-1076 | `shell/buttons.test.ts` | UX-14, UX-18, UX-43 |
@@ -209,8 +218,10 @@ into `PageHeader` in a later pull request. Until then no new page uses them.
 | TEST-FE-2566 | `shell/textContrast.test.tsx` | UX-43, UX-48 |
 | TEST-FE-2569 | `shell/errorSummary.test.tsx` | UX-46 |
 | TEST-FE-2612 | `ledger/BankCashPage.test.tsx` | UX-09 |
-| TEST-FE-2630 | `shell/AppShell.test.tsx` | UX-05 |
+| TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
+| Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
+| Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 
 Three checks hold a rule this standard replaces. They change in the pull request that
 builds the new rule, not before: TEST-FE-1940 (five cards per row), TEST-FE-1933 (boxed
@@ -218,7 +229,9 @@ sub-tabs) and screen check 5 (no card alone in a row).
 
 ## Proposed tests
 
-Proposed only. None is built by this standard.
+Proposed only, but for the page-header part of P1, which is TEST-FE-2770 (DL-389). Its
+list holds three Ledger files, each for one `ui-head` row that is a card's title row and
+moves with the number cards. The card-grid classes of P1 are not checked yet.
 
 | Test | What fails it | Rules |
 |---|---|---|
@@ -232,8 +245,8 @@ Proposed only. None is built by this standard.
 | P8 | The screen check run again in Khmer and in dark, for every screen. | UX-47, UX-48 |
 | P9 | A number card with a colour while its number is 0, or a colour on a card that is not a warning. | UX-25, UX-26 |
 
-Build P1 first. It is the one that stops a page from building its own header or card
-grid again.
+The page-header part of P1 is built. Build its card-grid part with `CardGrid`: it is
+the one that stops a page from building its own card grid again.
 
 # 6. Changing the standard
 

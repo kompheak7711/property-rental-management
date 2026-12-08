@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useCardLabels } from "../shell/cardLabels";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import { type Language } from "../signInText";
 import { NoProperty, type TelegramPageProps, usePage, Waiting } from "./parts";
@@ -30,9 +30,7 @@ export function SentOnTelegramPage({
   const shared = { active, api, language, propertyId };
   return (
     <>
-      <PageHead>
-        <p>{tt(language, "sent_sub")}</p>
-      </PageHead>
+      <PageHeader />
       <div
         aria-label={tt(language, "sent_show")}
         className="ui-seg tg-sent-switch"

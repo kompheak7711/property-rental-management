@@ -6,8 +6,12 @@
 // Customer"...). Owner 12/11/2026 10:47: a five-in-a-row card grid (Home) holds five cards in
 // its first row from an iPad up, and on a wide screen the menu's colour fills its column to the
 // bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
-// page. The problems are listed in the failure message. A screenshot of each screen and size
-// goes to e2e/results/shots.
+// page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
+// one <h1>, and nothing of the page above it. The problems are listed in the failure message.
+// One title line (UX-01, UX-02, DL-389): the title is at one height in its header on every page,
+// with or without a line under it and with or without buttons, and a button beside the title
+// is centred on the title's line.
+// A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,12 +20,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { replay } from "./replay";
-import { SCREENS, SIZES } from "./screens";
+import { SCREENS, SIZES, type Screen } from "./screens";
 
 const SHOTS = join(import.meta.dirname, "results", "shots");
 
-/** Runs in the page: the layout checks that need the drawn boxes. */
-function audit(width: number): string[] {
+/** Runs in the page: the layout checks that need the drawn boxes. With `headOnly` (a page with
+ *  no fixture of its own) only the page-header problems of check 9 come back. */
+function audit([width, headOnly]: [number, boolean]): string[] {
   const desktop = width >= 1024;
   const problems: string[] = [];
   const view = document.getElementById("shell-view") ?? document.body;
@@ -293,7 +298,51 @@ function audit(width: number): string[] {
       problems.push(problem);
     }
   }
-  return problems;
+
+  // 9. One page header (UI standard UX-01 and UX-08, DL-389): the page draws one header, which
+  //    holds the screen's one <h1>, the page title. The header is the first thing in the page:
+  //    only the global notice and a Back link are above the title. A picture drawn beside the
+  //    title (the initials of an employee profile, DL-360) is not above it.
+  const headProblems: string[] = [];
+  if (view.id === "shell-view") {
+    const heads = [
+      ...view.querySelectorAll<HTMLElement>("header.ui-pagehead"),
+    ].filter(visible);
+    const titles = [...view.querySelectorAll<HTMLElement>("h1")].filter(
+      visible,
+    );
+    const head = heads[0];
+    const title = titles[0];
+    if (head === undefined || heads.length !== 1)
+      headProblems.push(`${String(heads.length)} page headers, not one`);
+    if (title === undefined || titles.length !== 1)
+      headProblems.push(
+        `${String(titles.length)} <h1>, not one: ${titles.map(describe).join(", ")}`,
+      );
+    else if (head?.contains(title) !== true || title.id !== "page-title")
+      headProblems.push(
+        `the <h1> is not the page header's title: ${describe(title)}`,
+      );
+    const top = head?.getBoundingClientRect().top ?? 0;
+    for (
+      let el: Element | null = head ?? null;
+      el !== null && el !== view;
+      el = el.parentElement
+    )
+      for (
+        let before = el.previousElementSibling;
+        before !== null;
+        before = before.previousElementSibling
+      )
+        if (
+          visible(before) &&
+          before.getBoundingClientRect().bottom <= top + 1 &&
+          !before.classList.contains("global-status") &&
+          !before.classList.contains("ui-crumb")
+        )
+          headProblems.push(`above the page header: ${describe(before)}`);
+  }
+  return headOnly ? headProblems : [...problems, ...headProblems];
 }
 
 async function contrast(page: Page): Promise<string[]> {
@@ -317,22 +366,31 @@ test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true });
 });
 
+/** Opens a screen on the recorded server answers, with what the device remembers. */
+async function open(
+  page: Page,
+  screen: Screen,
+  storage: Readonly<Record<string, string>> | undefined = screen.storage,
+): Promise<void> {
+  await replay(page, screen.fixture, screen.clock);
+  // A screen whose made-up data is for one day opens on that day.
+  if (screen.clock !== undefined)
+    await page.clock.setFixedTime(new Date(screen.clock));
+  if (storage !== undefined)
+    await page.addInitScript((entries: Record<string, string>) => {
+      for (const [key, value] of Object.entries(entries))
+        window.localStorage.setItem(key, value);
+    }, storage);
+  await page.goto(`/${screen.hash}`);
+}
+
 for (const screen of SCREENS) {
   for (const [width, height] of SIZES) {
     test(`${screen.name} at ${String(width)}×${String(height)}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await replay(page, screen.fixture, screen.clock);
-      // A screen whose made-up data is for one day opens on that day.
-      if (screen.clock !== undefined)
-        await page.clock.setFixedTime(new Date(screen.clock));
-      if (screen.storage !== undefined)
-        await page.addInitScript((entries: Record<string, string>) => {
-          for (const [key, value] of Object.entries(entries))
-            window.localStorage.setItem(key, value);
-        }, screen.storage);
-      await page.goto(`/${screen.hash}`);
+      await open(page, screen);
       await expect(page.getByText(screen.ready).first()).toBeVisible({
         timeout: 30_000,
       });
@@ -358,9 +416,10 @@ for (const screen of SCREENS) {
         ),
         fullPage: true,
       });
+      const headOnly = screen.only === "head";
       const problems = [
-        ...(await page.evaluate(audit, width)),
-        ...(await contrast(page)),
+        ...(await page.evaluate(audit, [width, headOnly] as [number, boolean])),
+        ...(headOnly ? [] : await contrast(page)),
       ];
       expect(
         problems,
@@ -369,3 +428,87 @@ for (const screen of SCREENS) {
     });
   }
 }
+
+// 10. One title line (UI standard UX-01 and UX-02, DL-389). The title is on the first line of
+//     its header at one height on every page, and a button beside it is centred on that line:
+//     Payments (a button beside the title), Home (on a phone its buttons go under the title),
+//     Utilities (no button), Expense requests (a line under the title) and one Lease (a record:
+//     Back above the title, a badge beside it). A Khmer button is a part of a pixel taller than
+//     an English one, so 1 px is allowed.
+const TITLE_LINE = [
+  "payments",
+  "home",
+  "utilities",
+  "ledger-expense-requests",
+  "lease-details",
+];
+for (const language of ["en", "km"])
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const)
+    test(`title line, ${language} at ${String(width)}×${String(height)}`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const tops: number[] = [];
+      const problems: string[] = [];
+      for (const name of TITLE_LINE) {
+        const screen = SCREENS.find((item) => item.name === name);
+        if (screen === undefined) throw new Error(`no screen ${name}`);
+        // A browser of its own for each screen: what one screen leaves on the device (the time
+        // of the last use, by its own clock) would sign the next one out.
+        const context = await browser.newContext({
+          baseURL,
+          ignoreHTTPSErrors: true,
+          viewport: { width, height },
+        });
+        const page = await context.newPage();
+        await open(page, screen, { "chetana.language": language });
+        const title = page.locator("header.ui-pagehead:visible #page-title");
+        await expect(title).toBeVisible({ timeout: 30_000 });
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(600);
+        const found = await title.evaluate((el) => {
+          const head = el.closest("header");
+          const row = head?.querySelector(".ui-pagehead-row");
+          // The first line of the title: the top of its box without the space the box keeps
+          // above the text, and one line high. The box of the letters themselves differs
+          // between Khmer and Latin letters, so it is not used.
+          const style = getComputedStyle(el);
+          const top =
+            el.getBoundingClientRect().top + parseFloat(style.paddingTop);
+          const line = { top, bottom: top + parseFloat(style.lineHeight) };
+          const middle = (box: { top: number; bottom: number }) =>
+            (box.top + box.bottom) / 2;
+          const button = [
+            ...(head?.querySelectorAll(".ui-pagehead-actions .ui-btn") ?? []),
+          ]
+            .map((item) => item.getBoundingClientRect())
+            .find((box) => box.height > 0 && box.top < line.bottom);
+          const back = head?.querySelector(".ui-crumb");
+          return {
+            top: line.top - (row?.getBoundingClientRect().top ?? 0),
+            // A button on the title's line: how far its middle is from the middle of the line.
+            button: button === undefined ? 0 : middle(button) - middle(line),
+            backUnder:
+              back !== null &&
+              back !== undefined &&
+              back.getBoundingClientRect().bottom > line.top + 1,
+          };
+        });
+        tops.push(found.top);
+        if (Math.abs(found.button) > 1)
+          problems.push(
+            `${name}: the button is ${String(found.button)} px off the middle of the title line`,
+          );
+        if (found.backUnder)
+          problems.push(`${name}: the Back link is not above the title`);
+        await context.close();
+      }
+      if (Math.max(...tops) - Math.min(...tops) > 1)
+        problems.push(
+          `title under the top of its row: ${TITLE_LINE.map((name, at) => `${name} ${String(tops[at])} px`).join(", ")}`,
+        );
+      expect(problems, problems.join("\n")).toEqual([]);
+    });

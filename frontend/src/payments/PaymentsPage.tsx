@@ -28,7 +28,7 @@ import { PaymentsList } from "./PaymentsList";
 import { ReceiptPage } from "./ReceiptPage";
 import { ReceivePayment } from "./ReceivePayment";
 import { pyt } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface PaymentsPageProps {
   language: Language;
@@ -189,12 +189,9 @@ export function PaymentsPage({
     );
 
   return (
-    <PageHead>
-      <div>
-        <h2>{pyt(language, "pay_title")}</h2>
-      </div>
-      {mayReceive && (
-        <div className="ui-actions">
+    <PageHeader
+      actions={
+        mayReceive && (
           <a
             className="ui-btn primary"
             href={hashForPage("payments", "receive")}
@@ -202,8 +199,8 @@ export function PaymentsPage({
             <Icon name="payments" />
             {pyt(language, "rp_title")}
           </a>
-        </div>
-      )}
-    </PageHead>
+        )
+      }
+    />
   );
 }

@@ -30,7 +30,7 @@ import {
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import { AmountField, Done, Failure, FieldError, useBusy } from "./parts";
 import { lt, monthLabel } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface BankCashPageProps {
   language: Language;
@@ -138,58 +138,61 @@ export function BankCashPage({
   };
   return (
     <>
+      <PageHeader
+        actions={
+          <>
+            {may("ledger.petty_cash") && data?.petty !== null && (
+              <button
+                className="ui-btn"
+                disabled={data === null}
+                onClick={() => {
+                  open("topup");
+                }}
+                aria-label={lt(language, "pt_t")}
+                title={lt(language, "pt_t")}
+                type="button"
+              >
+                <Icon name="plus" small />
+                {lt(language, "b_topup")}
+              </button>
+            )}
+            {may("ledger.owner_money") && (
+              <button
+                className="ui-btn"
+                disabled={data === null}
+                onClick={() => {
+                  open("owner");
+                }}
+                aria-label={lt(language, "ow_t")}
+                title={lt(language, "ow_t")}
+                type="button"
+              >
+                <Icon name="customers" small />
+                {lt(language, "b_capital")}
+              </button>
+            )}
+            {/* DL-341: Transfer is the page's one filled button (owner rule DL-309). UI standard
+                UX-10 (DL-388): the filled main button is the rightmost of the head. */}
+            {may("ledger.money_move") && (
+              <button
+                className="ui-btn primary"
+                disabled={data === null}
+                onClick={() => {
+                  open("move");
+                }}
+                aria-label={lt(language, "mm_t")}
+                title={lt(language, "mm_t")}
+                type="button"
+              >
+                <Icon name="swap" small />
+                {lt(language, "b_transfer")}
+              </button>
+            )}
+          </>
+        }
+        summary={lt(language, "hd_bankcash")}
+      />
       <Done text={done} />
-      <PageHead>
-        <p>{lt(language, "hd_bankcash")}</p>
-        <span className="ui-actions">
-          {/* DL-341: Transfer is the page's one filled button (owner rule DL-309). */}
-          {may("ledger.money_move") && (
-            <button
-              className="ui-btn primary"
-              disabled={data === null}
-              onClick={() => {
-                open("move");
-              }}
-              aria-label={lt(language, "mm_t")}
-              title={lt(language, "mm_t")}
-              type="button"
-            >
-              <Icon name="swap" small />
-              {lt(language, "b_transfer")}
-            </button>
-          )}
-          {may("ledger.petty_cash") && data?.petty !== null && (
-            <button
-              className="ui-btn"
-              disabled={data === null}
-              onClick={() => {
-                open("topup");
-              }}
-              aria-label={lt(language, "pt_t")}
-              title={lt(language, "pt_t")}
-              type="button"
-            >
-              <Icon name="plus" small />
-              {lt(language, "b_topup")}
-            </button>
-          )}
-          {may("ledger.owner_money") && (
-            <button
-              className="ui-btn"
-              disabled={data === null}
-              onClick={() => {
-                open("owner");
-              }}
-              aria-label={lt(language, "ow_t")}
-              title={lt(language, "ow_t")}
-              type="button"
-            >
-              <Icon name="customers" small />
-              {lt(language, "b_capital")}
-            </button>
-          )}
-        </span>
-      </PageHead>
       {data === null ? (
         <Waiting
           failed={answer.failed}

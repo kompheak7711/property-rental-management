@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import {
@@ -64,22 +64,23 @@ export function FaqPageView({
   if (propertyId === "") return <NoProperty language={language} />;
   const edit = holds(capabilities, FAQ) && page.data?.can_edit === true;
   const head = (
-    <PageHead>
-      <p>{tt(language, "faq_sub")}</p>
-      {edit && (
-        <button
-          className="ui-btn primary"
-          onClick={() => {
-            setDone(null);
-            setFailure(null);
-            setEditing("new");
-          }}
-          type="button"
-        >
-          <Icon name="plus" small /> {tt(language, "faq_new")}
-        </button>
-      )}
-    </PageHead>
+    <PageHeader
+      actions={
+        edit && (
+          <button
+            className="ui-btn primary"
+            onClick={() => {
+              setDone(null);
+              setFailure(null);
+              setEditing("new");
+            }}
+            type="button"
+          >
+            <Icon name="plus" small /> {tt(language, "faq_new")}
+          </button>
+        )
+      }
+    />
   );
   if (page.data === null)
     return (

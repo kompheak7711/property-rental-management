@@ -4,7 +4,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
@@ -154,10 +154,9 @@ export function BillsTab({
   const lateDays = (bill: SupplierBill) =>
     today === "" ? 0 : daysBetween(bill.due_date, today);
   const header = (
-    <PageHead>
-      <p>{lt(language, "hd_bills")}</p>
-      {rights.pay && (
-        <span className="ui-actions">
+    <PageHeader
+      actions={
+        rights.pay && (
           <button
             className="ui-btn primary"
             disabled={formData === null}
@@ -172,9 +171,10 @@ export function BillsTab({
             <Icon name="plus" small />
             {lt(language, "b_bill")}
           </button>
-        </span>
-      )}
-    </PageHead>
+        )
+      }
+      summary={lt(language, "hd_bills")}
+    />
   );
   const reloadAll = (text: string) => {
     setAdding(false);
@@ -230,14 +230,16 @@ export function BillsTab({
   );
   if (rows === null) {
     return (
-      <section aria-label={lt(language, "sb_t")} className="ui-card">
+      <>
         {header}
-        <Waiting
-          failed={list.failed}
-          language={language}
-          onRetry={list.reload}
-        />
-      </section>
+        <section aria-label={lt(language, "sb_t")} className="ui-card">
+          <Waiting
+            failed={list.failed}
+            language={language}
+            onRetry={list.reload}
+          />
+        </section>
+      </>
     );
   }
   const live = rows.filter((bill) => bill.status !== "VOID");
@@ -264,9 +266,9 @@ export function BillsTab({
   };
   return (
     <>
+      {header}
       <Done text={done} />
       <section aria-label={lt(language, "sb_t")} className="ui-card">
-        {header}
         <div className="ui-kpis">
           <CountCard
             icon="invoice"

@@ -437,18 +437,27 @@ describe("Settings", () => {
       capabilities: new Set(["identity.manage_access"]),
       mode: "access",
     });
-    const tabs = within(
-      screen.getByRole("tablist", { name: "Users and access sections" }),
-    )
-      .getAllByRole("tab")
+    // Owner, UI standard (DL-388, DL-389): on this page the sections are the page header's
+    // tab row, links with a line under the open one.
+    const sections = screen.getByRole("navigation", {
+      name: "Users and access sections",
+    });
+    expect(sections).toHaveClass("shell-tabs");
+    expect(sections.closest("header")).toHaveClass("ui-pagehead");
+    const tabs = within(sections)
+      .getAllByRole("link")
       .map((tab) => tab.textContent);
     expect(tabs).toEqual(["Users", "Roles", "Sign-in and security", "History"]);
     // The Settings forms stay hidden here.
     expect(
       screen.getByText("Old business form").closest("[hidden]"),
     ).not.toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
     expect(window.location.hash).toBe("#/access?tab=history");
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     // Access review fix 13 (owner 17/11/2026): the earlier English account forms are gone.
     expect(
       screen
@@ -518,17 +527,17 @@ describe("Settings", () => {
       capabilities: new Set(["identity.manage_access"]),
       mode: "access",
     });
-    expect(screen.getByRole("tab", { name: "Users" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    expect(screen.getByRole("link", { name: "Users" })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
     act(() => {
       window.location.hash = "#/access?tab=roles";
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
-    expect(screen.getByRole("tab", { name: "Roles" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    expect(screen.getByRole("link", { name: "Roles" })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
   });
 

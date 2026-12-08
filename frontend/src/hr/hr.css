@@ -717,7 +717,8 @@ table.ui-table :is(td, th).hr-code {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  margin-top: 6px;
+  /* 6 px under the title's text: the title keeps --title-inset under it (shell/screens.css). */
+  margin-top: calc(6px - var(--title-inset));
 }
 
 .hr-profile .ui-pagehead-sub b {

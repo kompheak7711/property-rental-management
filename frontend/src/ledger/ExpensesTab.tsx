@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
@@ -57,12 +57,9 @@ export function ExpensesTab({
   const rows = list.data;
   return (
     <>
-      <Done text={done} />
-      {/* Owner 16/11/2026: the button sits under the tab row like the other Ledger tabs. */}
-      <PageHead active={active}>
-        <p>{lt(language, "hd_expenses")}</p>
-        {rights.pay && (
-          <span className="ui-actions">
+      <PageHeader
+        actions={
+          rights.pay && (
             <button
               className="ui-btn primary"
               disabled={formData === null}
@@ -77,9 +74,11 @@ export function ExpensesTab({
               <Icon name="plus" small />
               {lt(language, "b_expense")}
             </button>
-          </span>
-        )}
-      </PageHead>
+          )
+        }
+        summary={lt(language, "hd_expenses")}
+      />
+      <Done text={done} />
       <section aria-label={lt(language, "x_title")} className="ui-card pad0">
         {rows === null ? (
           <div className="pad">

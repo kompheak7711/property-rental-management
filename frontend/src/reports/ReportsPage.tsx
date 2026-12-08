@@ -73,7 +73,6 @@ import {
 } from "../shortstays/shortStaysClient";
 import { WeekReport } from "../shortstays/WeekReport";
 import { PageHeader } from "../shell/layouts";
-import { PageHead } from "../shell/pageHead";
 
 export interface ReportApi {
   totals: (
@@ -296,9 +295,7 @@ function ReportsList({
   ] as const;
   return (
     <>
-      <PageHead>
-        <p>{rpt(language, "rp_sub")}</p>
-      </PageHead>
+      <PageHeader summary={rpt(language, "rp_sub")} />
       {allowed.length === 0 && (
         <div className="ui-notice warn" role="note">
           <Icon name="lock" />

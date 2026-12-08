@@ -729,6 +729,78 @@ describe("Expense requests", () => {
     ).toBeInTheDocument();
   });
 
+  it("TEST-FE-2773 (UX-01, UX-07, UX-12) one Expense request has the standard record head: Back on top, the number as the page's one heading with its status and summary, and the red Void leftmost of the buttons; the lists draw their head with PageHeader outside the card", async () => {
+    window.location.hash = "#/exreqs/ER270003";
+    show(
+      "exreqs",
+      fakeApi({
+        request: vi.fn(() =>
+          Promise.resolve({ ...DETAIL, status: "APPROVED" as const }),
+        ),
+      }),
+    );
+    const title = await screen.findByRole("heading", {
+      level: 1,
+      name: "ER270003",
+    });
+    expect(title).toHaveClass("ui-num");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const head = title.closest("header");
+    if (head === null) throw new Error("no page header");
+    expect(head).toHaveClass("ui-pagehead");
+    expect(head.firstElementChild).toBe(
+      screen.getByRole("button", { name: "Back to Expense requests" }),
+    );
+    expect(head.querySelector(".ui-pagehead-sub")).toHaveTextContent(
+      "Chan Sophea",
+    );
+    const buttons = [
+      ...(head.querySelector(".ui-pagehead-actions")?.children ?? []),
+    ];
+    expect(buttons.length).toBeGreaterThan(1);
+    expect(at(buttons, 0)).toHaveClass("danger");
+    expect(at(buttons, 0)).toHaveTextContent("Void");
+    for (const button of buttons.slice(1))
+      expect(button).toHaveClass("primary");
+    cleanup();
+
+    // UX-09: one filled button, the rightmost. With Record bill and Reimburse staff both there,
+    // Record bill, the earlier step of the request, is the rightmost and the filled one.
+    show(
+      "exreqs",
+      fakeApi({
+        request: vi.fn(() =>
+          Promise.resolve({
+            ...DETAIL,
+            status: "PAID_OUT" as const,
+            owed_to_staff_cents: 2_500,
+          }),
+        ),
+      }),
+    );
+    const bill = await screen.findByRole("button", { name: "Record bill" });
+    const both = [...(bill.parentElement?.children ?? [])];
+    expect(both.map((button) => button.textContent)).toEqual([
+      "Reimburse staff",
+      "Record bill",
+    ]);
+    expect(bill).toHaveClass("primary");
+    expect(at(both, 0)).not.toHaveClass("primary");
+    cleanup();
+
+    // The list: the header is not inside the list's card, and Request is its filled button.
+    window.location.hash = "#/exreqs";
+    show("exreqs", fakeApi());
+    const request = await screen.findByRole("button", {
+      name: "New Expense request",
+    });
+    const listHead = request.closest("header");
+    expect(listHead).toHaveClass("ui-pagehead");
+    expect(listHead?.closest(".ui-card")).toBeNull();
+    expect(request.parentElement?.lastElementChild).toBe(request);
+    expect(request).toHaveClass("primary");
+  });
+
   it("TEST-FE-1174 void shows a server refusal and keeps the dialog open", async () => {
     window.location.hash = "#/exreqs/ER270001";
     const api = fakeApi({

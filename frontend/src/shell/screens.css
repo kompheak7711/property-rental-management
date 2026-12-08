@@ -345,6 +345,42 @@
   color: var(--heading);
 }
 
+/* Owner 13/11/2026 (Payments period switch; UI standard UX-06, DL-388: on its own row under
+   the page header): a switch whose buttons share its width equally. From 640 to 1399 px it
+   fills the row. On a phone it fills the width too, three buttons on the first row and two on
+   the second, each row split equally. */
+.ui-seg.ui-seg-even {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  justify-self: start;
+}
+
+@media (min-width: 640px) and (max-width: 1399px) {
+  .ui-seg.ui-seg-even {
+    display: grid;
+    justify-self: stretch;
+  }
+}
+
+@media (max-width: 639px) {
+  .ui-seg.ui-seg-even {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: row;
+    justify-self: stretch;
+  }
+
+  .ui-seg.ui-seg-even button {
+    grid-column: span 2;
+    padding: 0 8px;
+  }
+
+  .ui-seg.ui-seg-even button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
 .shell-view input.ui-search {
   flex: 1 1 280px;
   min-width: 0;
@@ -904,19 +940,6 @@ body.ui-fit.ui-mid .ui-kpis:not(.ui-tasks) .ui-kpi .ui-kpi-note {
   align-self: start;
 }
 
-/* The middle look keeps the page title and its line of text on one line, level with the
-   page's button, so the table has that room. */
-body.ui-fit.ui-mid .shell-head {
-  align-items: center;
-}
-
-body.ui-fit.ui-mid .shell-head-text {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-
 /* A short desktop screen (under 1000px tall): the number cards take one line each, so at least
    eight table rows show. */
 body.ui-fit.ui-short .shell-view {
@@ -945,10 +968,6 @@ body.ui-fit.ui-short .ui-kpis {
   gap: 8px;
 }
 
-body.ui-fit.ui-short .shell-head h1 {
-  font-size: var(--fs-xl);
-}
-
 body.ui-fit.ui-short .ui-tablewrap.ui-tscroll table.ui-table th,
 body.ui-fit.ui-short .ui-tablewrap.ui-tscroll table.ui-table td {
   padding: 8px 14px;
@@ -969,21 +988,6 @@ body.ui-fit.ui-short .shell-view .ui-btn {
 body.ui-fit.ui-short .shell-view {
   gap: 8px;
   padding: 10px 24px;
-}
-
-body.ui-fit.ui-short .shell-head {
-  align-items: center;
-}
-
-body.ui-fit.ui-short .shell-head-text {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-
-body.ui-fit.ui-short .shell-head h1 {
-  font-size: var(--fs-xl);
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi {
@@ -1958,22 +1962,6 @@ table.ui-table a.ui-no {
   border-bottom: 1px solid var(--border);
 }
 
-.ui-subtabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-bottom: 3px solid transparent;
-  color: var(--text-2);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.ui-subtabs a[aria-current="page"] {
-  border-bottom-color: var(--primary);
-  color: var(--heading);
-}
-
 /* One Rent letter in the Letters column: the day on the left, its state on the right. */
 table.ui-table td.ui-letters {
   min-width: 16rem;
@@ -2095,9 +2083,6 @@ table.ui-table.ui-grid th[scope="row"] {
   border-bottom: 1px solid var(--border);
 }
 
-.ui-subtabs a {
-  gap: 6px;
-}
 .ui-progline + p,
 .ui-progline + .ui-notice {
   margin: 0;
@@ -3965,16 +3950,29 @@ table.ui-numbering td.ui-num {
    summary on the left and the buttons on the right (design v81 .head). The buttons wrap under
    the title on a narrow screen. */
 .ui-pagehead {
+  /* One title line (UX-01, UX-02, DL-389, owner's live check). The first line of the header is
+     as tall as a button (44 px, .ui-btn): the title keeps half of what is left of that above
+     and below its text, so the title is at one height on every page, with or without a line
+     under it and with or without buttons, and a button beside it is centred on its line. The
+     line under the title comes up by that space, so it stays 2 px under the title's text and
+     moves neither the title nor the buttons. */
+  --title-line: 1.25;
+  --title-inset: calc((44px - var(--fs-xxl) * var(--title-line)) / 2);
+
   display: grid;
   gap: 10px;
   min-width: 0;
+}
+
+html[lang="km"] .ui-pagehead {
+  --title-line: 1.5;
 }
 
 .ui-pagehead-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 18px;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   min-width: 0;
 }
@@ -3984,12 +3982,12 @@ table.ui-numbering td.ui-num {
 }
 
 /* DL-367: a picture (an AI's face) left of the title and summary, which take the rest of the
-   line. */
+   line. It starts at the top of the header, so the title is on the first line here too. */
 .ui-pagehead-lead {
   display: flex;
   flex: 1 1 320px;
   gap: 14px;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
 }
 
@@ -3997,32 +3995,45 @@ table.ui-numbering td.ui-num {
   flex: 1 1 auto;
 }
 
-@media (max-width: 639px) {
-  .ui-pagehead-lead {
-    align-items: flex-start;
-  }
-}
-
 .ui-pagehead-title {
   margin: 0;
+  padding-block: var(--title-inset);
   color: var(--heading);
   font-size: var(--fs-xxl);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: var(--title-line);
   overflow-wrap: anywhere;
 }
 
-html[lang="km"] .ui-pagehead-title {
-  line-height: 1.5;
+.ui-pagehead-sub {
+  margin: calc(2px - var(--title-inset)) 0 0;
+  color: var(--text-2);
 }
 
-.ui-pagehead-sub {
-  margin: 2px 0 0;
-  color: var(--text-2);
+/* The title is smaller on a phone, so it keeps more space. */
+@media (max-width: 639px) {
+  .ui-pagehead {
+    --title-inset: calc((44px - var(--fs-xl) * var(--title-line)) / 2);
+  }
+
+  .ui-pagehead-title {
+    font-size: var(--fs-xl);
+  }
 }
 
 .ui-pagehead-actions {
   align-items: center;
+}
+
+/* UI standard UX-04 (DL-388): the header's tab row sits under the title line and the summary.
+   The header's own gap gives the space above it. */
+.ui-pagehead > .shell-tabs {
+  margin-top: 0;
+}
+
+/* A page's own tabs can carry an icon (Utilities, Problem reports). */
+.ui-pagehead .shell-tab {
+  gap: 6px;
 }
 
 /* "Manager only" as text beside a button, never inside it. */
@@ -4042,12 +4053,6 @@ html[lang="km"] .ui-pagehead-title {
   gap: 10px;
   align-items: center;
   max-width: 100%;
-}
-
-@media (max-width: 639px) {
-  .ui-pagehead-title {
-    font-size: var(--fs-xl);
-  }
 }
 
 /* DetailLayout: two columns, about 60 / 40 (design v81 .split), one column under 1024 px. */
@@ -5263,54 +5268,6 @@ table.ui-table.ui-prodlist td.ui-lowstock {
   }
   .ui-movelist .ui-mplace-col {
     display: none;
-  }
-}
-
-/* Stock movements: below a laptop the three buttons take their own row under the tab row, at
-   its right end; on a phone New purchase fills the row and the other two share the next. */
-@media (max-width: 1023px) {
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) {
-    flex-wrap: wrap;
-    row-gap: 12px;
-    border-bottom: 0;
-  }
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) > .shell-tabs {
-    flex: 1 1 100%;
-    border-bottom: 1px solid var(--border);
-  }
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) > .shell-head-actions {
-    display: flex;
-    flex: 1 1 100%;
-    justify-content: flex-end;
-    margin-left: 0;
-    padding-bottom: 0;
-  }
-}
-
-@media (max-width: 639px) {
-  .ui-stockacts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    width: 100%;
-  }
-  .ui-stockacts > :first-child {
-    grid-column: 1 / -1;
-  }
-  .ui-stockacts > .ui-btn {
-    justify-content: center;
-    width: 100%;
-  }
-}
-
-/* Products review: the tab row keeps one height on every tab, with or without buttons. */
-@media (min-width: 640px) {
-  .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
-    > .shell-head-actions,
-  .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)
-    > .shell-head-actions:empty {
-    display: flex;
-    min-height: 50px;
   }
 }
 

@@ -18,7 +18,7 @@ import {
   CustomersData,
   phoneKey,
 } from "./customersData";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const KIND_CHIPS: Record<CustomerKind, [Tone, ShellIcon | undefined]> = {
   tenant: ["ok", "check"],
@@ -125,17 +125,17 @@ export function CustomersList({
 
   return (
     <>
-      <PageHead>
-        <p>{ct(language, "sub", data.customers.length)}</p>
-        {onAdd !== null && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          onAdd !== null && (
             <button className="ui-btn primary" onClick={onAdd} type="button">
               <Icon name="plus" />
               {ct(language, "add")}
             </button>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+        summary={ct(language, "sub", data.customers.length)}
+      />
       {/* Right under the title, so it is on the first screen of a phone too. */}
       {above}
       <form className="ui-filters" onSubmit={submit} role="search">

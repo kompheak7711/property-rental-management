@@ -20,7 +20,7 @@ import {
   type PageId,
   pageAllowed,
 } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import { hashForShow } from "../shell/useHashPage";
 import type { Language } from "../signInText";
@@ -1047,9 +1047,7 @@ export function LedgerOverviewPage({
     sheet?.today ??
     close.data?.today ??
     "";
-  const head = (
-    <PageHead active={active} sub={<p>{lt(language, "hd_loverview")}</p>} />
-  );
+  const head = <PageHeader summary={lt(language, "hd_loverview")} />;
 
   const setupCard = setup && (
     <Card full={started} id="ld-ov-gs" title={lt(language, "gs_t")} wide>

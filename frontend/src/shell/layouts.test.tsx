@@ -1,8 +1,15 @@
-// UI v81 shared layouts (owner 08/11/2026 06:55, point 1). TEST-FE-1917 to TEST-FE-1920, and
+// UI v81 shared layouts (owner 08/11/2026 06:55, point 1). TEST-FE-1917 to TEST-FE-1920,
+// TEST-FE-2767 and TEST-FE-2768 (UI standard, DL-388: the header's tabs part), and
 // TEST-FE-1940 (owner 12/11/2026 10:47: five cards in a row, the menu colour to the bottom).
 import { readFileSync } from "node:fs";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -22,7 +29,13 @@ afterEach(() => {
 });
 
 function slotsOf(ownHead: PageHeadSlots["ownHead"]): PageHeadSlots {
-  return { page: "leases", sub: null, actions: null, ownHead };
+  return {
+    page: "leases",
+    title: null,
+    label: null,
+    tabs: null,
+    ownHead,
+  };
 }
 
 describe("UI v81 shared layouts", () => {
@@ -107,6 +120,138 @@ describe("UI v81 shared layouts", () => {
       screen.getByRole("heading", { level: 1, name: "New Lease" }),
     ).not.toHaveAttribute("id");
     expect(ownHead).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2767 (UX-04, UX-16) PageHeader tabs: the page's sections are a row of link tabs under the title line and the summary, named for a screen reader, with the open tab marked", () => {
+    const opened = vi.fn();
+    render(
+      <PageHeader
+        actions={<button type="button">Import</button>}
+        summary="Readings and meters."
+        tabs={{
+          label: "Utilities",
+          items: [
+            {
+              key: "read",
+              label: "Readings",
+              href: "#/utilities",
+              current: true,
+            },
+            {
+              key: "meters",
+              label: "Meters",
+              href: "#/utilities/meters",
+              current: false,
+              onClick: opened,
+            },
+          ],
+        }}
+        title="Utilities"
+      />,
+    );
+    const head = screen.getByRole("banner");
+    const row = within(head).getByRole("navigation", { name: "Utilities" });
+    // The tab row is the last part of the head: under the title line, which holds the title,
+    // the summary and the buttons.
+    expect(head.lastElementChild).toBe(row);
+    const line = head.querySelector(".ui-pagehead-row");
+    expect(line).toContainElement(
+      screen.getByRole("heading", { level: 1, name: "Utilities" }),
+    );
+    expect(line).toContainElement(screen.getByText("Readings and meters."));
+    expect(line).toContainElement(screen.getByRole("button"));
+    expect(line).not.toContainElement(row);
+    const tabs = within(row).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Readings", "Meters"]);
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+    expect(tabs[0]).toHaveAttribute("href", "#/utilities");
+    expect(tabs[1]).not.toHaveAttribute("aria-current");
+    // One look for every tab row: the underline tab, never a boxed button.
+    for (const tab of tabs) expect(tab).toHaveClass("shell-tab");
+    fireEvent.click(within(row).getByRole("link", { name: "Meters" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("TEST-FE-2768 (UX-05, UX-08) a menu page's PageHeader takes its title and its menu item's tabs from the shell; a header with its own title shows no menu tabs; the page's own tabs win; a hidden page draws no head", () => {
+    const shell: PageHeadSlots = {
+      ...slotsOf(vi.fn<PageHeadSlots["ownHead"]>()),
+      title: "Long stays",
+      label: "Leases",
+      tabs: {
+        label: "Long stays",
+        items: [
+          {
+            key: "reservations",
+            label: "Reservations",
+            href: "#/reservations",
+            current: false,
+          },
+          { key: "leases", label: "Leases", href: "#/leases", current: true },
+        ],
+      },
+    };
+    const view = render(
+      <PageHeadContext.Provider value={shell}>
+        <div className="shell-page">
+          <PageHeader summary="Every Lease." />
+        </div>
+        <div className="shell-page" hidden>
+          <PageHeader summary="Every Reservation." />
+        </div>
+      </PageHeadContext.Provider>,
+    );
+    // The title names the menu item and the tabs name its pages, so the open tab's name shows
+    // once. A Back link still calls the page by the open tab's name.
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(title).toHaveTextContent("Long stays");
+    expect(title).toHaveAttribute("id", "page-title");
+    expect(title).toHaveAttribute("data-page-label", "Leases");
+    expect(title).not.toHaveAttribute("data-record-title");
+    expect(
+      within(screen.getByRole("navigation", { name: "Long stays" })).getByRole(
+        "link",
+        { name: "Leases" },
+      ),
+    ).toHaveAttribute("aria-current", "page");
+    // The hidden page's header is empty: one title and one tab row in the whole screen.
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    expect(document.querySelectorAll("nav")).toHaveLength(1);
+    expect(screen.queryByText("Every Reservation.")).toBeNull();
+    view.unmount();
+
+    // A record names itself and is a level below the menu: no menu tabs.
+    const record = render(
+      <PageHeadContext.Provider value={shell}>
+        <div className="shell-page">
+          <PageHeader title="Lease · U206" />
+        </div>
+      </PageHeadContext.Provider>,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Lease · U206" }),
+    ).toHaveAttribute("data-record-title");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    record.unmount();
+
+    // A page with sections of its own sends them; they take the place of the menu's tabs.
+    render(
+      <PageHeadContext.Provider value={shell}>
+        <div className="shell-page">
+          <PageHeader
+            tabs={{
+              label: "Sections",
+              items: [
+                { key: "a", label: "Calendar", href: "#/a", current: true },
+              ],
+            }}
+          />
+        </div>
+      </PageHeadContext.Provider>,
+    );
+    expect(
+      screen.getByRole("navigation", { name: "Sections" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Long stays" })).toBeNull();
   });
 
   it("TEST-FE-1920 DetailLayout, FormLayout, FieldGrid and FactList give every part its place: main and side columns, one form around the fields, two-per-row fields with full rows, and labelled facts with their notes", () => {

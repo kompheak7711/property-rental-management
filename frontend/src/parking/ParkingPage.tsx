@@ -23,7 +23,7 @@ import { useBuildingChoice } from "../shell/buildingChoice";
 import { hashForPage } from "../shell/navigation";
 import { usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, CountCard, Dialog, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitSetupItem } from "../unitClient";
@@ -183,10 +183,9 @@ export function ParkingPage({
 
   return (
     <>
-      <PageHead active={active}>
-        <p>{pt(language, "sub", inBuilding.length)}</p>
-        {canEdit && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          canEdit && (
             <button
               className="ui-btn primary"
               onClick={() => {
@@ -198,9 +197,10 @@ export function ParkingPage({
               <Icon name="plus" />
               {pt(language, "new_space")}
             </button>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+        summary={pt(language, "sub", inBuilding.length)}
+      />
       {notice !== null && (
         <div className="ui-notice ok" role="status">
           <Icon name="check" />

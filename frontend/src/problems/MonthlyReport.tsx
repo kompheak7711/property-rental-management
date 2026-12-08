@@ -27,7 +27,7 @@ import {
 import { costText } from "./RepairCost";
 import { pt } from "./text";
 import type { Tone } from "../shell/ui";
-import { PageHead } from "../shell/pageHead";
+import { type HeaderTabs, PageHeader } from "../shell/layouts";
 
 /** The last 12 months, newest first, as "yyyy-mm". */
 export function lastMonths(today: string): string[] {
@@ -108,11 +108,14 @@ export function MonthlyReport({
   propertyId,
   api,
   now,
+  tabs,
 }: {
   language: Language;
   propertyId: string;
   api: ProblemsApi;
   now?: Date;
+  /** The page's two views, for the header's tab row. */
+  tabs?: HeaderTabs;
 }) {
   const today = todayInPhnomPenh(now ?? new Date());
   const months = lastMonths(today);
@@ -229,30 +232,29 @@ export function MonthlyReport({
 
   return (
     <>
-      {/* Property fix 4 (owner 14/11/2026): the tab row is the head; the month box sits at its
-          right end, and the Reports tab is the way back. */}
+      {/* UI standard UX-06 (DL-388): a pick list is never in the page header; the month box
+          is a row under it. The Reports tab is the way back. */}
+      <PageHeader tabs={tabs} />
       <h2 className="ui-sr">{pt(language, "m_title")}</h2>
-      <PageHead
-        actions={
-          <div className="ui-headfield">
-            <label htmlFor="pm-month">{pt(language, "m_month")}</label>
-            <select
-              className="ui-sel"
-              id="pm-month"
-              onChange={(event) => {
-                setMonth(event.currentTarget.value);
-              }}
-              value={month}
-            >
-              {months.map((value) => (
-                <option key={value} value={value}>
-                  {monthText(language, `${value}-01`)}
-                </option>
-              ))}
-            </select>
-          </div>
-        }
-      />
+      <div className="ui-filters">
+        <div className="ui-headfield">
+          <label htmlFor="pm-month">{pt(language, "m_month")}</label>
+          <select
+            className="ui-sel"
+            id="pm-month"
+            onChange={(event) => {
+              setMonth(event.currentTarget.value);
+            }}
+            value={month}
+          >
+            {months.map((value) => (
+              <option key={value} value={value}>
+                {monthText(language, `${value}-01`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {problem !== null && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />

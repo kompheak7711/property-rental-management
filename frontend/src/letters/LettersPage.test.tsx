@@ -312,6 +312,30 @@ function rowOf(unit: string): HTMLElement {
 }
 
 describe("Letters page (V1-058 R3)", () => {
+  it("TEST-FE-2775 (UX-04, UX-16; DL-389) the sections of Notices are the page header's tab row: links with their own address, the open one marked, and no sub-tab row under the header", async () => {
+    setup();
+    await screen.findByText("Unpaid Rent after day 10");
+    const header = document.querySelector("header.ui-pagehead");
+    const row = within(header as HTMLElement).getByRole("navigation");
+    expect(row).toHaveClass("shell-tabs");
+    const tabs = within(row).getAllByRole("link");
+    expect(
+      tabs.map((tab) => [tab.textContent, tab.getAttribute("href")]),
+    ).toEqual([
+      ["Rent arrears notices", "#/letters"],
+      ["Lease breach notices", "#/letters/warnings"],
+      ["Short-stay guest notices", "#/letters/short-stays"],
+    ]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual([
+      "page",
+      null,
+      null,
+    ]);
+    // The one tab row is the header's: the page draws no row of its own.
+    expect(document.querySelector(".ui-subtabs")).toBeNull();
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+  });
+
   it("TEST-FE-862 Rent letters show each unpaid Rent month with its four steps, the counts and the next step", async () => {
     setup();
     await screen.findByText("Unpaid Rent after day 10");

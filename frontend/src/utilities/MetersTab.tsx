@@ -14,9 +14,8 @@ import {
 import { DateInput, isDay } from "../shell/DateInput";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHeader, RightNote } from "../shell/layouts";
+import { type HeaderTabs, PageHeader, RightNote } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import type { UnitResource } from "../unitClient";
@@ -123,6 +122,8 @@ export function MetersTab({
   today,
   canManage,
   onReload,
+  tabs,
+  top,
 }: {
   language: Language;
   api: UtilityApi;
@@ -130,6 +131,10 @@ export function MetersTab({
   today: string;
   canManage: boolean;
   onReload: () => void;
+  /** The page's tab row, for the header. */
+  tabs: HeaderTabs;
+  /** What shows right under the header: the page's notices. */
+  top: ReactNode;
 }) {
   const [unit, setUnit] = useState<UnitResource | null>(null);
   const [card, setCard] = useState<Card>("all");
@@ -185,7 +190,7 @@ export function MetersTab({
   return (
     <>
       {/* UI v81 Utilities batch: Add meter is the page's button, on the right of the head. */}
-      <PageHead
+      <PageHeader
         actions={
           canManage ? (
             <ManagerButton
@@ -200,8 +205,9 @@ export function MetersTab({
             />
           ) : undefined
         }
-        sub={<p>{utt(language, "sub")}</p>}
+        tabs={tabs}
       />
+      {top}
       <div className="ui-filters">
         <UnitBox
           customers={data.customers}
@@ -416,6 +422,7 @@ export function MeterDetail({
   canManage,
   loading,
   onReload,
+  top,
 }: {
   language: Language;
   api: UtilityApi;
@@ -426,6 +433,8 @@ export function MeterDetail({
   today: string;
   canManage: boolean;
   onReload: () => void;
+  /** What shows right under the header: the page's notices (UX-01). */
+  top?: ReactNode;
 }) {
   const [replacing, setReplacing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -446,7 +455,8 @@ export function MeterDetail({
     if (loading)
       return (
         <>
-          {back}
+          <PageHeader back={back} />
+          {top}
           <p className="ui-muted" role="status">
             {utt(language, "loading")}
           </p>
@@ -454,7 +464,8 @@ export function MeterDetail({
       );
     return (
       <>
-        {back}
+        <PageHeader back={back} />
+        {top}
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{utt(language, "mt_not_found")}</p>
@@ -552,6 +563,7 @@ export function MeterDetail({
         summary={`${utt(language, meter.utility_type)} · ${owner?.unit_number ?? "—"}${who !== null && !who.muted ? ` · ${who.text}` : ""}`}
         title={meter.serial_number}
       />
+      {top}
       {toast !== null && (
         <div className={`ui-notice ${toast.ok ? "ok" : "warn"}`} role="status">
           <Icon name={toast.ok ? "check" : "alert"} />

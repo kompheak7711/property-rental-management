@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, RowMenu } from "../shell/ui";
 import { useShowFromAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
@@ -153,34 +153,89 @@ export function ProductsPage({
 
   if (propertyId === "") {
     return (
-      <div className="ui-notice warn" role="status">
-        <Icon name="alert" />
-        <p>{pt(language, "no_property")}</p>
-      </div>
+      <>
+        <PageHeader />
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{pt(language, "no_property")}</p>
+        </div>
+      </>
     );
   }
   if (failed && data === null) {
     return (
-      <div className="ui-notice warn" role="status">
-        <Icon name="alert" />
-        <p>{pt(language, "failed")}</p>
-        <button className="ui-btn" onClick={load} type="button">
-          {pt(language, "retry")}
-        </button>
-      </div>
+      <>
+        <PageHeader />
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{pt(language, "failed")}</p>
+          <button className="ui-btn" onClick={load} type="button">
+            {pt(language, "retry")}
+          </button>
+        </div>
+      </>
     );
   }
   if (data === null) {
     return (
-      <p className="ui-muted" role="status">
-        {pt(language, "loading")}
-      </p>
+      <>
+        <PageHeader />
+        <p className="ui-muted" role="status">
+          {pt(language, "loading")}
+        </p>
+      </>
     );
   }
 
   const { catalogue, locations, movements } = data;
+  // UI standard UX-01 and UX-10 (DL-388): the open tab's buttons are on the title line of the
+  // page header, the plain ones first and the filled one, Add product or New purchase, last.
+  const stockButtons: [
+    MovementMode,
+    boolean,
+    "sm_purchase" | "sm_transfer" | "sm_adjust",
+  ][] = [
+    ["TRANSFER", may("stock.transfer"), "sm_transfer"],
+    ["ADJUST", may("stock.adjust"), "sm_adjust"],
+    ["PURCHASE", may("stock.purchase"), "sm_purchase"],
+  ];
+  const actions =
+    tab === "products" && catalogue !== null && may("products.manage") ? (
+      <button
+        className="ui-btn primary"
+        onClick={() => {
+          setNotice(null);
+          setOpen({ kind: "add" });
+        }}
+        type="button"
+      >
+        <Icon name="plus" small />
+        {pt(language, "pr_add")}
+      </button>
+    ) : tab === "stock" &&
+      movements !== null &&
+      stockButtons.some(([, allowed]) => allowed) ? (
+      stockButtons
+        .filter(([, allowed]) => allowed)
+        .map(([mode, , key]) => (
+          <button
+            className={mode === "PURCHASE" ? "ui-btn primary" : "ui-btn"}
+            key={mode}
+            onClick={() => {
+              setNotice(null);
+              setOpen({ kind: "move", mode });
+            }}
+            type="button"
+          >
+            {mode === "PURCHASE" && <Icon name="plus" small />}
+            {mode === "TRANSFER" && <Icon name="swap" small />}
+            {pt(language, key)}
+          </button>
+        ))
+    ) : undefined;
   return (
     <>
+      <PageHeader actions={actions} />
       {notice !== null && (
         <div className="ui-notice ok" role="status">
           <Icon name="check" />
@@ -189,7 +244,6 @@ export function ProductsPage({
       )}
       {tab === "products" && catalogue !== null && (
         <ProductsTable
-          active={active}
           catalogue={catalogue}
           language={language}
           may={may}
@@ -200,18 +254,7 @@ export function ProductsPage({
         />
       )}
       {tab === "stock" && movements !== null && (
-        <MovementsTable
-          active={active}
-          canAdjust={may("stock.adjust")}
-          canMove={may("stock.transfer")}
-          canPurchase={may("stock.purchase")}
-          language={language}
-          movements={movements}
-          onOpen={(mode) => {
-            setNotice(null);
-            setOpen({ kind: "move", mode });
-          }}
-        />
+        <MovementsTable language={language} movements={movements} />
       )}
       {tab === "locations" && locations !== null && (
         <LocationsCards
@@ -339,13 +382,11 @@ export function ProductsPage({
 }
 
 function ProductsTable({
-  active,
   language,
   catalogue,
   may,
   onOpen,
 }: {
-  active: boolean;
   language: Language;
   catalogue: Catalogue;
   may: (capability: string) => boolean;
@@ -368,28 +409,10 @@ function ProductsTable({
   );
   return (
     <section aria-labelledby="products-title" className="ui-card pad0">
-      {/* Property fix 2 (owner 14/11/2026): the tab row is the page's head, so the card has no
-          title of its own and Add product sits at the right end of the tab row. */}
+      {/* The page header names the page, so the card has no title of its own. */}
       <h2 className="ui-sr" id="products-title">
         {pt(language, "pr_title")}
       </h2>
-      {may("products.manage") && (
-        <PageHead
-          active={active}
-          actions={
-            <button
-              className="ui-btn primary"
-              onClick={() => {
-                onOpen({ kind: "add" });
-              }}
-              type="button"
-            >
-              <Icon name="plus" small />
-              {pt(language, "pr_add")}
-            </button>
-          }
-        />
-      )}
       {/* Products review (owner 16/11/2026): no rule lines above or under the list; the
           mark-up rules are in Settings. */}
       {catalogue.products.length > 0 && (
@@ -607,62 +630,17 @@ function placeText(movement: Movement, language: Language): string {
 }
 
 function MovementsTable({
-  active,
   language,
   movements,
-  canPurchase,
-  canMove,
-  canAdjust,
-  onOpen,
 }: {
-  active: boolean;
   language: Language;
   movements: Movement[];
-  canPurchase: boolean;
-  canMove: boolean;
-  canAdjust: boolean;
-  onOpen: (mode: MovementMode) => void;
 }) {
-  const buttons: [
-    MovementMode,
-    boolean,
-    "sm_purchase" | "sm_transfer" | "sm_adjust",
-  ][] = [
-    ["PURCHASE", canPurchase, "sm_purchase"],
-    ["TRANSFER", canMove, "sm_transfer"],
-    ["ADJUST", canAdjust, "sm_adjust"],
-  ];
   return (
     <section aria-labelledby="stock-title" className="ui-card pad0">
-      {/* Property fix 2 (owner 14/11/2026): the buttons sit at the right end of the tab row. */}
       <h2 className="ui-sr" id="stock-title">
         {pt(language, "sm_title")}
       </h2>
-      {/* Products review (owner 16/11/2026): on an iPad or a phone the three buttons take
-          their own row under the tabs, so every tab stays in sight. */}
-      <PageHead
-        active={active}
-        actions={
-          <span className="ui-actions ui-stockacts">
-            {buttons
-              .filter(([, allowed]) => allowed)
-              .map(([mode, , key]) => (
-                <button
-                  className={mode === "PURCHASE" ? "ui-btn primary" : "ui-btn"}
-                  key={mode}
-                  onClick={() => {
-                    onOpen(mode);
-                  }}
-                  type="button"
-                >
-                  {mode === "PURCHASE" && <Icon name="plus" small />}
-                  {mode === "TRANSFER" && <Icon name="swap" small />}
-                  {pt(language, key)}
-                </button>
-              ))}
-          </span>
-        }
-      />
       {movements.length === 0 ? (
         <p className="ui-muted pad">{pt(language, "sm_none")}</p>
       ) : (

@@ -82702,6 +82702,106 @@
       "test_path": "backend/tests/test_khmer_monday_migration.py",
       "status": "implemented",
       "notes": "The viewing day and the starter FAQ write Monday in Khmer as the owner spells it."
+    },
+    {
+      "test_id": "TEST-FE-2767",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/layouts.test.tsx",
+      "status": "implemented",
+      "notes": "PageHeader's tabs part (UX-04, UX-16): the page's sections are a row of underline link tabs under the title line and the summary, named for a screen reader, with the open tab marked."
+    },
+    {
+      "test_id": "TEST-FE-2768",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/layouts.test.tsx",
+      "status": "implemented",
+      "notes": "A menu page's PageHeader takes its title and its menu item's tabs from the shell (UX-05); a header with its own title shows no menu tabs; the page's own tabs win; a hidden page draws no head (UX-08)."
+    },
+    {
+      "test_id": "TEST-FE-2769",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/AppShell.test.tsx",
+      "status": "implemented",
+      "notes": "The shell gives a page's own PageHeader the title, the name a Back link uses and the menu item's tabs, and then draws no head of its own."
+    },
+    {
+      "test_id": "TEST-FE-2770",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "P1 of the UI standard, the page-header part (UX-01): no screen file outside shell/ uses PageHead or TabHead or writes its own <h1> or head class, but for a list of files not moved yet that may only get shorter."
+    },
+    {
+      "test_id": "TEST-FE-2771",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "Payments on the one page header: the period switch is a row under the header, never in it (UX-06), and on a Receipt the red Reverse payment is the leftmost head button (UX-12)."
+    },
+    {
+      "test_id": "TEST-FE-2772",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Invoices list on the one page header: no sub-line, as it was hidden before (DL-389), New Quotation as the head's filled button, and the month switch under the header, not in it (UX-06)."
+    },
+    {
+      "test_id": "TEST-FE-2773",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Money in and out on the one page header: one Expense request has the standard record head (Back, the number as the one heading, status, summary, the red Void leftmost, one filled button and that the rightmost), and the list's header sits outside its card with the filled button rightmost."
+    },
+    {
+      "test_id": "TEST-FE-2774",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "Short stays on the one page header: its views are the header's tab row (UX-04), New booking is the head's filled button, and the sub-line that was hidden before is not shown (DL-389)."
+    },
+    {
+      "test_id": "TEST-FE-2775",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/letters/LettersPage.test.tsx",
+      "status": "implemented",
+      "notes": "Notices on the one page header: its three sections are the header's tab row (UX-04, UX-16), links with their own address and the open one marked; the page draws no sub-tab row of its own (DL-389)."
+    },
+    {
+      "test_id": "TEST-FE-2776",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "The header's tab row has one look (UX-19): no stylesheet outside shell/ has a rule on shell-tabs or shell-tab, so no page turns its tabs into a grid of boxes on a phone (DL-389)."
     }
   ]
 }

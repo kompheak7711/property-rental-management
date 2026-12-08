@@ -190,25 +190,6 @@ export function UnitsPage({
         };
   return (
     <>
-      {notice !== null && (
-        <div className="ui-notice ok" role="status">
-          <Icon name="check" />
-          <p>{notice}</p>
-        </div>
-      )}
-      {data.canManage && lists === null && (
-        <div className="ui-notice warn">
-          <Icon name="alert" />
-          <p>{ut(language, "lists_failed")}</p>
-        </div>
-      )}
-      <UtilityPricesStrip
-        allowed={capabilities === null || capabilities.has("utility.read")}
-        api={utilityApi}
-        language={language}
-        propertyId={propertyId}
-        today={todayInPhnomPenh()}
-      />
       <UnitsList
         data={shownData}
         language={language}
@@ -219,6 +200,31 @@ export function UnitsPage({
                 setAdding(true);
               }
             : null
+        }
+        top={
+          <>
+            {notice !== null && (
+              <div className="ui-notice ok" role="status">
+                <Icon name="check" />
+                <p>{notice}</p>
+              </div>
+            )}
+            {data.canManage && lists === null && (
+              <div className="ui-notice warn">
+                <Icon name="alert" />
+                <p>{ut(language, "lists_failed")}</p>
+              </div>
+            )}
+            <UtilityPricesStrip
+              allowed={
+                capabilities === null || capabilities.has("utility.read")
+              }
+              api={utilityApi}
+              language={language}
+              propertyId={propertyId}
+              today={todayInPhnomPenh()}
+            />
+          </>
         }
       />
       <NotForRentCard data={shownData} language={language} />

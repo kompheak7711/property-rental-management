@@ -13,7 +13,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
@@ -127,7 +127,7 @@ export function OpeningBalances({
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<OpeningSheet>(active, read);
   const [done, setDone] = useState<string | null>(null);
-  const head = <PageHead sub={<p>{lt(language, "ob_sub")}</p>} />;
+  const head = <PageHeader summary={lt(language, "ob_sub")} />;
   if (data === null) {
     return (
       <>
