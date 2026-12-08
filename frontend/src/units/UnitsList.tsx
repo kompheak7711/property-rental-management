@@ -22,7 +22,7 @@ import {
   reservationFor,
   typeName,
 } from "./unitsData";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const STATUS_CHIPS: Record<UnitStatus, [Tone, ShellIcon | undefined]> = {
   OCCUPIED: ["ok", "check"],
@@ -126,10 +126,9 @@ export function UnitsList({
 
   return (
     <>
-      <PageHead>
-        <p>{ut(language, "sub", data.units.length)}</p>
-        {onNewUnit !== null && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          onNewUnit !== null && (
             <button
               className="ui-btn primary"
               onClick={onNewUnit}
@@ -138,9 +137,10 @@ export function UnitsList({
               <Icon name="plus" />
               {ut(language, "new_unit")}
             </button>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+        summary={ut(language, "sub", data.units.length)}
+      />
       {/* Property fix 6 (owner 14/11/2026): on a phone the floor buttons share the width
           equally and the type list is full width. */}
       <div className="ui-filters ui-filters-even">

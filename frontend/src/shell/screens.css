@@ -5313,43 +5313,6 @@ table.ui-table.ui-prodlist td.ui-lowstock {
   }
 }
 
-/* Stock movements: below a laptop the three buttons take their own row under the tab row, at
-   its right end; on a phone New purchase fills the row and the other two share the next. */
-@media (max-width: 1023px) {
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) {
-    flex-wrap: wrap;
-    row-gap: 12px;
-    border-bottom: 0;
-  }
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) > .shell-tabs {
-    flex: 1 1 100%;
-    border-bottom: 1px solid var(--border);
-  }
-  .shell-head.shell-head-tabbed:has(.ui-stockacts) > .shell-head-actions {
-    display: flex;
-    flex: 1 1 100%;
-    justify-content: flex-end;
-    margin-left: 0;
-    padding-bottom: 0;
-  }
-}
-
-@media (max-width: 639px) {
-  .ui-stockacts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    width: 100%;
-  }
-  .ui-stockacts > :first-child {
-    grid-column: 1 / -1;
-  }
-  .ui-stockacts > .ui-btn {
-    justify-content: center;
-    width: 100%;
-  }
-}
-
 /* Products review: the tab row keeps one height on every tab, with or without buttons. */
 @media (min-width: 640px) {
   .shell-head.shell-head-tabbed:not(.shell-head-many):not(.shell-head-grouped)

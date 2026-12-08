@@ -36,7 +36,6 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "hr/HrOverviewPage.tsx",
   "hr/LoansPage.tsx",
   "hr/PayrollPage.tsx",
-  "inspections/InspectionsPage.tsx",
   "ledger/BooksCheckPage.tsx",
   "ledger/BudgetPage.tsx",
   "ledger/FixedAssetsPage.tsx",
@@ -44,10 +43,6 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "ledger/MonthEndPage.tsx",
   "ledger/OpeningPage.tsx",
   "ledger/OverviewPage.tsx",
-  "parking/ParkingPage.tsx",
-  "problems/MonthlyReport.tsx",
-  "problems/ProblemReportsPage.tsx",
-  "products/ProductsPage.tsx",
   "reports/ReportsPage.tsx",
   "settings/SettingsPage.tsx",
   "telegram/ContactOfficePage.tsx",
@@ -56,7 +51,6 @@ const NOT_MOVED_YET: ReadonlySet<string> = new Set([
   "telegram/SentOnTelegramPage.tsx",
   "telegram/TelegramHealthPage.tsx",
   "tenanthelper/TenantHelperHistoryPage.tsx",
-  "units/UnitsList.tsx",
 ]);
 
 /** Every screen file that breaks the rule, with what it does. */

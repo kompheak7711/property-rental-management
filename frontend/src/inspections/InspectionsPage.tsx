@@ -34,7 +34,7 @@ import { jt } from "../joint/text";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import {
   Chip,
   Dialog,
@@ -170,7 +170,7 @@ export function InspectionsPage({
   if (data === null)
     return (
       <>
-        <PageHead active={active} sub="" />
+        <PageHeader />
         {problem === null ? (
           <p className="ui-muted" role="status">
             {jt(language, "page_loading")}
@@ -231,8 +231,7 @@ export function InspectionsPage({
 
   return (
     <>
-      <PageHead
-        active={active}
+      <PageHeader
         actions={
           canRecord && (
             <button
@@ -247,7 +246,7 @@ export function InspectionsPage({
             </button>
           )
         }
-        sub={
+        summary={
           summary.length > 0 ? summary.join(" · ") : jt(language, "sum_clear")
         }
       />

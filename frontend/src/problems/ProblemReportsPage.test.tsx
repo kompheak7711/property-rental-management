@@ -1133,6 +1133,17 @@ describe("Building › Problem reports (V1.1 part 7, DL-124)", () => {
     show(apiOf({ month }), MANAGER);
     expect(await screen.findByText("Reports received")).toBeTruthy();
     expect(month).toHaveBeenCalledWith("property-1", "2026-11");
+    // UI standard UX-04 and UX-06 (DL-388): the two views are the page header's tab row, and
+    // the month box is a row under the header, never in it.
+    const views = screen.getByRole("navigation", {
+      name: "Problem reports views",
+    });
+    const header = views.closest("header");
+    expect(header).toHaveClass("ui-pagehead");
+    expect(
+      within(views).getByRole("link", { name: "Monthly report" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(header).not.toContainElement(screen.getByLabelText("Month"));
     expect(
       screen.getByText("3 Unit · 2 Building · 1 joined, not counted again"),
     ).toBeTruthy();
