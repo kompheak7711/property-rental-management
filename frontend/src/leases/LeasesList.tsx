@@ -22,7 +22,7 @@ import {
   sortLeases,
 } from "./leasesData";
 import { lt } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const KIND_CHIPS: Record<LeaseKind, [Tone, ShellIcon | undefined]> = {
   current: ["ok", "check"],
@@ -114,17 +114,16 @@ export function LeasesList({
 
   return (
     <>
-      <PageHead>
-        <p>{lt(language, "sub")}</p>
-        {canCreate && (
-          <div className="ui-actions">
+      <PageHeader
+        actions={
+          canCreate && (
             <a className="ui-btn primary" href={hashForPage("leases", "new")}>
               <Icon name="lease" />
               {lt(language, "new_lease")}
             </a>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+      />
       <div className="ui-kpis">
         {CARDS.map(([value, icon, tone]) => (
           <CountCard

@@ -454,6 +454,26 @@ describe("Customer page", () => {
       await screen.findByRole("heading", { name: "Sok Dara" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Primary Tenant · U101")).toBeInTheDocument();
+    // UI standard UX-07, UX-09, UX-10 and UX-12 (DL-388): the standard record head. The name
+    // is the page's one heading; the red button is the leftmost and the one filled button the
+    // rightmost.
+    const title = screen.getByRole("heading", { level: 1, name: "Sok Dara" });
+    const head = title.closest("header");
+    expect(head).toHaveClass("ui-pagehead");
+    expect(head?.firstElementChild).toBe(
+      screen.getByRole("button", { name: /^Back to/ }),
+    );
+    const buttons = [
+      ...(head?.querySelector(".ui-pagehead-actions")?.children ?? []),
+    ];
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Deactivate",
+      "Open the Account Ledger",
+      "Edit contact",
+    ]);
+    expect(buttons[0]).toHaveClass("danger");
+    expect(buttons[2]).toHaveClass("primary");
+    expect(head?.querySelectorAll(".ui-btn.primary")).toHaveLength(1);
     const contact = screen.getByRole("region", {
       name: "Contact and identity",
     });

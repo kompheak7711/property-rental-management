@@ -30,7 +30,7 @@ import {
 } from "../problems/problemsClient";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { hashForPage } from "../shell/navigation";
+import { hashForPage, pageName } from "../shell/navigation";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import { Chip, CountCard, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -91,7 +91,7 @@ import { Kv, type Mark, Step } from "./parts";
 import { type SettlementState, readSettlement } from "./settlement";
 import { SettlementStep } from "./SettlementStep";
 import { conditionText, mt } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 const STEP_CHIPS: Record<MoveOutStep, [Tone, ShellIcon]> = {
   soon: ["warn", "clock"],
@@ -341,9 +341,7 @@ function MoveoutList({
           <p>{mt(language, "settle_failed")}</p>
         </div>
       )}
-      <PageHead>
-        <p>{mt(language, "sub")}</p>
-      </PageHead>
+      <PageHeader />
       <div className="ui-kpis">
         {cards.map(([value, icon, tone]) => (
           <CountCard
@@ -824,6 +822,8 @@ function MoveoutDetail({
   }, [problemsApi, propertyId, seesProblems, loads]);
 
   const back = <BackLink language={language} parent="moveout" />;
+  // The head while the Lease is read or when it is missing: Back and the page's name.
+  const bare = <PageHeader back={back} title={pageName("moveout", language)} />;
   const failure = loadFailed && (
     <div className="ui-notice warn" role="status">
       <Icon name="alert" />
@@ -836,7 +836,7 @@ function MoveoutDetail({
   if (missing)
     return (
       <>
-        {back}
+        {bare}
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{mt(language, "missing")}</p>
@@ -849,7 +849,7 @@ function MoveoutDetail({
   if (lease === null || page === null)
     return (
       <>
-        {back}
+        {bare}
         {failure || (
           <p className="ui-muted" role="status">
             {mt(language, "loading")}
@@ -1172,7 +1172,26 @@ function MoveoutDetail({
 
   return (
     <>
-      {back}
+      {/* UI standard UX-07 (DL-388): the standard record head. The summary line (the tenant
+          and the Lease's days) was hidden before and is not shown (DL-389). */}
+      <PageHeader
+        actions={
+          <>
+            <a className="ui-btn" href={hashForPage("leases", lease.lease_id)}>
+              <Icon name="lease" />
+              {mt(language, "open_lease")}
+            </a>
+            <a className="ui-btn" href={hashForPage("units", lease.unit_id)}>
+              <Icon name="units" />
+              {mt(language, "open_unit")}
+            </a>
+          </>
+        }
+        back={back}
+        badge={step !== null && <MoveOutChip language={language} step={step} />}
+        numeric
+        title={mt(language, "moveout_of", lease.unit_number)}
+      />
       {failure}
       {notice !== null && (
         <div className="ui-notice ok" role="status">
@@ -1192,32 +1211,6 @@ function MoveoutDetail({
           <p>{mt(language, renewed ? "renewed_note" : "not_yet_note")}</p>
         </div>
       )}
-      <PageHead>
-        <div>
-          <div className="ui-hrow">
-            <h2 className="ui-num" data-record-title="">
-              {mt(language, "moveout_of", lease.unit_number)}
-            </h2>
-            {step !== null && <MoveOutChip language={language} step={step} />}
-          </div>
-          <p>
-            {lease.primary_tenant_name} ·{" "}
-            <span className="ui-num">
-              {dayText(lease.start_date)} – {dayText(lease.end_date)}
-            </span>
-          </p>
-        </div>
-        <div className="ui-actions">
-          <a className="ui-btn" href={hashForPage("leases", lease.lease_id)}>
-            <Icon name="lease" />
-            {mt(language, "open_lease")}
-          </a>
-          <a className="ui-btn" href={hashForPage("units", lease.unit_id)}>
-            <Icon name="units" />
-            {mt(language, "open_unit")}
-          </a>
-        </div>
-      </PageHead>
       <div className="ui-split">
         <div className="ui-stack">
           <section aria-labelledby="mo-steps" className="ui-card">

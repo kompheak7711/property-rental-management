@@ -2177,6 +2177,28 @@ describe("Daily and weekly rent: Short stays", () => {
     expect(screen.getAllByText("ទំនេរ").length).toBeGreaterThan(0);
   });
 
+  it("TEST-FE-2774 (UX-04, UX-05) Short stays draws its head with PageHeader: its views are the header's tab row, New booking is the head's filled button and no sub-line shows", async () => {
+    show();
+    await screen.findByRole("table");
+    const tabs = screen.getByRole("navigation", { name: "Views" });
+    expect(tabs).toHaveClass("shell-tabs");
+    const head = tabs.closest("header");
+    if (head === null) throw new Error("no page header");
+    expect(head).toHaveClass("ui-pagehead");
+    expect(
+      within(tabs).getByRole("link", { name: "Calendar" }),
+    ).toHaveAttribute("aria-current", "page");
+    fireEvent.click(within(tabs).getByRole("link", { name: "Bookings" }));
+    expect(
+      within(tabs).getByRole("link", { name: "Bookings" }),
+    ).toHaveAttribute("aria-current", "page");
+    const add = within(head).getByRole("link", { name: "New booking" });
+    expect(add).toHaveClass("ui-btn", "primary");
+    expect(add.parentElement).toHaveClass("ui-pagehead-actions");
+    // The sub-line was hidden before, so it is not shown (DL-389).
+    expect(head.querySelector(".ui-pagehead-sub")).toBeNull();
+  });
+
   it("TEST-FE-1629 shows the real reason when a booking is refused", () => {
     const refused = (detail: string) =>
       bookingRefusal("en", new ShortStaysError(409, detail));

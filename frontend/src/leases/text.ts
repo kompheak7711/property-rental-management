@@ -6,10 +6,6 @@ import type { Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
-  sub: [
-    "Every Lease, drafted, signed or ended",
-    "កិច្ចសន្យាទាំងអស់ ព្រាង បានចុះហត្ថលេខា ឬបានបញ្ចប់",
-  ],
   // new
   loading: ["Loading the Leases…", "កំពុងផ្ទុកកិច្ចសន្យា…"],
   // new

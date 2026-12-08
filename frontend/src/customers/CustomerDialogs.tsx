@@ -2,6 +2,7 @@
 // DESIGN.md "Customers (round 2)" (owner, 13/10/2026 18:27). The saves are in commands.ts.
 
 import { BackLink } from "../shell/backNav";
+import { PageHeader } from "../shell/layouts";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -380,15 +381,17 @@ export function AddCustomerPage({
   return (
     <>
       {!inDialog && (
-        <>
-          <BackLink language={language} onBack={onCancel} parent="customers" />
-          <div className="ui-head">
-            <div>
-              <h2>{ct(language, "add")}</h2>
-              <p>{ct(language, "add_sub")}</p>
-            </div>
-          </div>
-        </>
+        <PageHeader
+          back={
+            <BackLink
+              language={language}
+              onBack={onCancel}
+              parent="customers"
+            />
+          }
+          summary={ct(language, "add_sub")}
+          title={ct(language, "add")}
+        />
       )}
       <form
         aria-label={ct(language, "add")}

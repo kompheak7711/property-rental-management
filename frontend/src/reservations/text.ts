@@ -7,10 +7,6 @@ import type { Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
-  sub: [
-    "{0} Reservations · a Unit held for a Customer until the Lease is signed",
-    "ការកក់ {0} · បន្ទប់ដែលរក្សាទុកសម្រាប់អតិថិជន រហូតដល់ចុះហត្ថលេខាកិច្ចសន្យា",
-  ],
   make: ["New Reservation", "ធ្វើការកក់"],
   loading: ["Loading the Reservations…", "កំពុងផ្ទុកការកក់…"],
   // new

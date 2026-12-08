@@ -82772,6 +82772,16 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "Money in and out on the one page header: one Expense request has the standard record head (Back, the number as the one heading, status, summary, the red Void leftmost, one filled button and that the rightmost), and the list's header sits outside its card with the filled button rightmost."
+    },
+    {
+      "test_id": "TEST-FE-2774",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "Short stays on the one page header: its views are the header's tab row (UX-04), New booking is the head's filled button, and the sub-line that was hidden before is not shown (DL-389)."
     }
   ]
 }

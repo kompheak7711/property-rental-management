@@ -46,7 +46,7 @@ import {
   timeText,
 } from "./StaySteps";
 import { hasText, st, type StaysTextKey } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 /** The words for a refused step; 412 and 409 also show the booking as it is now. */
 export function stepProblem(error: unknown): StaysTextKey {
@@ -184,7 +184,7 @@ export function BookingDetail({
   if (booking === null)
     return (
       <>
-        {back}
+        <PageHeader back={back} />
         {problem === null ? (
           <p className="ui-muted" role="status">
             {st(language, "loading")}
@@ -241,21 +241,18 @@ export function BookingDetail({
 
   return (
     <>
-      {back}
-      <PageHead>
-        <div>
-          <div className="ui-hrow">
-            <h2 className="ui-num" data-record-title="">
-              {booking.booking_number}
-            </h2>
-            <BookingChip language={language} status={booking.status} />
-          </div>
-          <p>
+      <PageHeader
+        back={back}
+        badge={<BookingChip language={language} status={booking.status} />}
+        numeric
+        summary={
+          <>
             {booking.guest_name} · {booking.unit_number} ·{" "}
             {nightsText(language, booking.nights)}
-          </p>
-        </div>
-      </PageHead>
+          </>
+        }
+        title={booking.booking_number}
+      />
       {booking.problem_guest && (
         <div className="ui-notice warn" role="note">
           <Icon name="alert" />

@@ -39,7 +39,7 @@ import {
   type StayPrice,
 } from "./shortStaysClient";
 import { hasText, st } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export const SITES = ["Booking.com", "Agoda", "Airbnb"];
 
@@ -668,13 +668,11 @@ export function NewBookingForm({
 
   return (
     <>
-      {back}
-      <PageHead>
-        <div>
-          <h2>{st(language, "add")}</h2>
-          <p>{st(language, "new_sub")}</p>
-        </div>
-      </PageHead>
+      <PageHeader
+        back={back}
+        summary={st(language, "new_sub")}
+        title={st(language, "add")}
+      />
       {checked && wrong.length > 0 && (
         <div className="ui-notice err" role="alert">
           <Icon name="alert" />

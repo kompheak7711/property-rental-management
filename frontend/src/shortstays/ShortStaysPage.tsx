@@ -16,14 +16,14 @@ import {
 } from "../customerClient";
 import { dayText, todayInPhnomPenh, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { hashForPage, pageName } from "../shell/navigation";
+import { hashForPage } from "../shell/navigation";
 import {
   openPageInAddress,
   useHashDetail,
   useShowFromAddress,
 } from "../shell/useHashPage";
 import { useSubTab } from "../shell/ui";
-import { TabHead } from "../shell/layouts";
+import { PageHeader } from "../shell/layouts";
 import type { Language } from "../signInText";
 import { BookingDetail } from "./BookingDetail";
 import { CleaningList } from "./CleaningList";
@@ -43,7 +43,6 @@ import {
   shortStaysApi as defaultShortStaysApi,
 } from "./shortStaysClient";
 import { st } from "./text";
-import { PageHead } from "../shell/pageHead";
 
 export interface ShortStaysPageProps {
   language: Language;
@@ -549,33 +548,13 @@ export function ShortStaysPage({
       </>
     );
 
-  // Owner 14/11/2026 00:00: the tabs look like the Invoices tabs (a line under the chosen one)
-  // and are the page's head; New booking sits at the right end of the tab row.
+  // UI standard UX-04 and UX-05 (DL-388): the title, then the page's tabs as the header's tab
+  // row; New booking sits on the title line.
   return (
-    <TabHead
-      tabs={
-        <nav aria-label={st(language, "tabs")} className="ui-subtabs ss-tabs">
-          {tabs.map((value) => (
-            <a
-              aria-current={shownTab === value ? "page" : undefined}
-              href={`${hashForPage("shortstays")}?tab=${value}`}
-              key={value}
-              onClick={() => {
-                setTabState(value);
-                if (value === "list") setStatusState("all");
-              }}
-            >
-              {st(language, `tab_${value}`)}
-            </a>
-          ))}
-        </nav>
-      }
-      title={pageName("shortstays", language)}
-    >
-      <PageHead>
-        <p>{st(language, "sub")}</p>
-        {may("short_stays.desk") && (
-          <div className="ui-actions">
+    <>
+      <PageHeader
+        actions={
+          may("short_stays.desk") && (
             <a
               className="ui-btn primary"
               href={hashForPage("shortstays", "new")}
@@ -583,9 +562,22 @@ export function ShortStaysPage({
               <Icon name="plus" />
               {st(language, "add")}
             </a>
-          </div>
-        )}
-      </PageHead>
+          )
+        }
+        tabs={{
+          label: st(language, "tabs"),
+          items: tabs.map((value) => ({
+            key: value,
+            current: shownTab === value,
+            href: `${hashForPage("shortstays")}?tab=${value}`,
+            label: st(language, `tab_${value}`),
+            onClick: () => {
+              setTabState(value);
+              if (value === "list") setStatusState("all");
+            },
+          })),
+        }}
+      />
       {shownTab === "cal" ? (
         calendarView
       ) : shownTab === "list" ? (
@@ -600,6 +592,6 @@ export function ShortStaysPage({
           today={today}
         />
       )}
-    </TabHead>
+    </>
   );
 }

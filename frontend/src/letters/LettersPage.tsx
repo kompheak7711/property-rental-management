@@ -49,7 +49,7 @@ import {
   warnable,
 } from "./lettersData";
 import { ltr, monthText } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface LettersPageProps {
   language: Language;
@@ -158,14 +158,16 @@ export function LettersPage({
 
   return (
     <>
-      <PageHead>
-        <p>
-          {ltr(language, "sub")}
-          {tab === "rent" && rent !== null && (
-            <> · {ltr(language, "as_of", dayText(businessDate))}</>
-          )}
-        </p>
-      </PageHead>
+      <PageHeader
+        summary={
+          <>
+            {ltr(language, "sub")}
+            {tab === "rent" && rent !== null && (
+              <> · {ltr(language, "as_of", dayText(businessDate))}</>
+            )}
+          </>
+        }
+      />
       {[mayRent, mayWarn, mayShort].filter(Boolean).length > 1 && (
         <nav aria-label={ltr(language, "sub")} className="ui-subtabs">
           {mayRent && (
