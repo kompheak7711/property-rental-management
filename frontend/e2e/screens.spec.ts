@@ -8,8 +8,9 @@
 // bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
 // page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
-// One title line (UX-01, DL-389): the title is as far under the top of its header on a page with
-// a button beside the title, with its buttons under the title and with no button.
+// One title line (UX-01, UX-02, DL-389): the title is at one height in its header on every page,
+// with or without a line under it and with or without buttons, and a button beside the title
+// is centred on the title's line.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -428,39 +429,86 @@ for (const screen of SCREENS) {
   }
 }
 
-// 10. One title line (UI standard UX-01, DL-389). The title row of a page header is as tall as
-//     a button even with no button in it, so the title is at one height on every page with no
-//     line under its title: Payments (a button beside the title), Home (on a phone its buttons
-//     go under the title) and Utilities (no button). A Khmer button is a part of a pixel taller
-//     than an English one, so 1 px is allowed.
-const TITLE_LINE = ["payments", "home", "utilities"];
+// 10. One title line (UI standard UX-01 and UX-02, DL-389). The title is on the first line of
+//     its header at one height on every page, and a button beside it is centred on that line:
+//     Payments (a button beside the title), Home (on a phone its buttons go under the title),
+//     Utilities (no button), Expense requests (a line under the title) and one Lease (a record:
+//     Back above the title, a badge beside it). A Khmer button is a part of a pixel taller than
+//     an English one, so 1 px is allowed.
+const TITLE_LINE = [
+  "payments",
+  "home",
+  "utilities",
+  "ledger-expense-requests",
+  "lease-details",
+];
 for (const language of ["en", "km"])
   for (const [width, height] of [
     [1440, 900],
     [390, 844],
   ] as const)
     test(`title line, ${language} at ${String(width)}×${String(height)}`, async ({
-      page,
+      browser,
+      baseURL,
     }) => {
-      await page.setViewportSize({ width, height });
       const tops: number[] = [];
+      const problems: string[] = [];
       for (const name of TITLE_LINE) {
         const screen = SCREENS.find((item) => item.name === name);
         if (screen === undefined) throw new Error(`no screen ${name}`);
+        // A browser of its own for each screen: what one screen leaves on the device (the time
+        // of the last use, by its own clock) would sign the next one out.
+        const context = await browser.newContext({
+          baseURL,
+          ignoreHTTPSErrors: true,
+          viewport: { width, height },
+        });
+        const page = await context.newPage();
         await open(page, screen, { "chetana.language": language });
         const title = page.locator("header.ui-pagehead:visible #page-title");
         await expect(title).toBeVisible({ timeout: 30_000 });
+        await page.waitForLoadState("networkidle");
         await page.waitForTimeout(600);
-        tops.push(
-          await title.evaluate(
-            (el) =>
-              el.getBoundingClientRect().top -
-              (el.closest("header")?.getBoundingClientRect().top ?? 0),
-          ),
-        );
+        const found = await title.evaluate((el) => {
+          const head = el.closest("header");
+          const row = head?.querySelector(".ui-pagehead-row");
+          // The first line of the title: the top of its box without the space the box keeps
+          // above the text, and one line high. The box of the letters themselves differs
+          // between Khmer and Latin letters, so it is not used.
+          const style = getComputedStyle(el);
+          const top =
+            el.getBoundingClientRect().top + parseFloat(style.paddingTop);
+          const line = { top, bottom: top + parseFloat(style.lineHeight) };
+          const middle = (box: { top: number; bottom: number }) =>
+            (box.top + box.bottom) / 2;
+          const button = [
+            ...(head?.querySelectorAll(".ui-pagehead-actions .ui-btn") ?? []),
+          ]
+            .map((item) => item.getBoundingClientRect())
+            .find((box) => box.height > 0 && box.top < line.bottom);
+          const back = head?.querySelector(".ui-crumb");
+          return {
+            top: line.top - (row?.getBoundingClientRect().top ?? 0),
+            // A button on the title's line: how far its middle is from the middle of the line.
+            button: button === undefined ? 0 : middle(button) - middle(line),
+            backUnder:
+              back !== null &&
+              back !== undefined &&
+              back.getBoundingClientRect().bottom > line.top + 1,
+          };
+        });
+        tops.push(found.top);
+        if (Math.abs(found.button) > 1)
+          problems.push(
+            `${name}: the button is ${String(found.button)} px off the middle of the title line`,
+          );
+        if (found.backUnder)
+          problems.push(`${name}: the Back link is not above the title`);
+        await context.close();
       }
-      expect(
-        Math.max(...tops) - Math.min(...tops),
-        `title under the top of its header: ${TITLE_LINE.map((name, at) => `${name} ${String(tops[at])} px`).join(", ")}`,
-      ).toBeLessThanOrEqual(1);
+      if (Math.max(...tops) - Math.min(...tops) > 1)
+        problems.push(
+          `title under the top of its row: ${TITLE_LINE.map((name, at) => `${name} ${String(tops[at])} px`).join(", ")}`,
+        );
+      expect(problems, problems.join("\n")).toEqual([]);
     });

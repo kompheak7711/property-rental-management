@@ -57,8 +57,8 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. The header is the first thing in the page: only the Back link and the notice for the whole app are above the title, and a page's own warning or saved message is under the header (DL-389). The title row is as tall as a button even with no button in it, so the title is at one height on every page (DL-389). | `PageHeader` | DL-388, DL-389 | TEST-FE-2770 (P1), screen checks 9 and 10 |
-| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line. | `PageHeader` | DL-388, DL-359 | TEST-FE-1917, TEST-FE-2771 |
+| UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. The header is the first thing in the page: only the Back link and the notice for the whole app are above the title, and a page's own warning or saved message is under the header (DL-389). The title is on the first line of the header at one height on every page, with or without a line under it and with or without buttons (DL-389). | `PageHeader` | DL-388, DL-389 | TEST-FE-2770 (P1), screen checks 9 and 10 |
+| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line, centred on it; the line under the title moves neither the title nor the buttons (DL-389). | `PageHeader` | DL-388, DL-359, DL-389 | TEST-FE-1917, TEST-FE-2771, screen check 10 |
 | UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. A page whose sub-line was hidden when `PageHeader` was built on every page has none (DL-389). | `PageHeader` `summary` | DL-388, DL-389, DL-341 | TEST-FE-2767, TEST-FE-2772; P6 |
 | UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | TEST-FE-2767, TEST-FE-2774, TEST-FE-2775; P7 |
 | UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630, TEST-FE-2610, TEST-FE-2768 |
@@ -221,7 +221,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
-| Screen check 10 (one title line: the title at one height with a button, with wrapped buttons and with no button) | `e2e/screens.spec.ts` | UX-01 |
+| Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 
 Three checks hold a rule this standard replaces. They change in the pull request that
 builds the new rule, not before: TEST-FE-1940 (five cards per row), TEST-FE-1933 (boxed

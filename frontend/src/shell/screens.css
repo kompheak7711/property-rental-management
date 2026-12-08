@@ -3950,39 +3950,44 @@ table.ui-numbering td.ui-num {
    summary on the left and the buttons on the right (design v81 .head). The buttons wrap under
    the title on a narrow screen. */
 .ui-pagehead {
+  /* One title line (UX-01, UX-02, DL-389, owner's live check). The first line of the header is
+     as tall as a button (44 px, .ui-btn): the title keeps half of what is left of that above
+     and below its text, so the title is at one height on every page, with or without a line
+     under it and with or without buttons, and a button beside it is centred on its line. The
+     line under the title comes up by that space, so it stays 2 px under the title's text and
+     moves neither the title nor the buttons. */
+  --title-line: 1.25;
+  --title-inset: calc((44px - var(--fs-xxl) * var(--title-line)) / 2);
+
   display: grid;
   gap: 10px;
   min-width: 0;
+}
+
+html[lang="km"] .ui-pagehead {
+  --title-line: 1.5;
 }
 
 .ui-pagehead-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 18px;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   min-width: 0;
 }
 
-/* One title line (UX-01, DL-389, owner's live check): the title block is at least as tall as a
-   button (44 px, .ui-btn) and its text sits at the bottom, as beside a button. So the title is
-   at one height with a button beside it, with the buttons under it (a phone) and with no
-   button. A title with a line under it is taller than a button and stays as it is. */
 .ui-pagehead-text {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
   min-width: 0;
-  min-height: 44px;
 }
 
 /* DL-367: a picture (an AI's face) left of the title and summary, which take the rest of the
-   line. */
+   line. It starts at the top of the header, so the title is on the first line here too. */
 .ui-pagehead-lead {
   display: flex;
   flex: 1 1 320px;
   gap: 14px;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
 }
 
@@ -3990,28 +3995,30 @@ table.ui-numbering td.ui-num {
   flex: 1 1 auto;
 }
 
-@media (max-width: 639px) {
-  .ui-pagehead-lead {
-    align-items: flex-start;
-  }
-}
-
 .ui-pagehead-title {
   margin: 0;
+  padding-block: var(--title-inset);
   color: var(--heading);
   font-size: var(--fs-xxl);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: var(--title-line);
   overflow-wrap: anywhere;
 }
 
-html[lang="km"] .ui-pagehead-title {
-  line-height: 1.5;
+.ui-pagehead-sub {
+  margin: calc(2px - var(--title-inset)) 0 0;
+  color: var(--text-2);
 }
 
-.ui-pagehead-sub {
-  margin: 2px 0 0;
-  color: var(--text-2);
+/* The title is smaller on a phone, so it keeps more space. */
+@media (max-width: 639px) {
+  .ui-pagehead {
+    --title-inset: calc((44px - var(--fs-xl) * var(--title-line)) / 2);
+  }
+
+  .ui-pagehead-title {
+    font-size: var(--fs-xl);
+  }
 }
 
 .ui-pagehead-actions {
@@ -4046,12 +4053,6 @@ html[lang="km"] .ui-pagehead-title {
   gap: 10px;
   align-items: center;
   max-width: 100%;
-}
-
-@media (max-width: 639px) {
-  .ui-pagehead-title {
-    font-size: var(--fs-xl);
-  }
 }
 
 /* DetailLayout: two columns, about 60 / 40 (design v81 .split), one column under 1024 px. */
