@@ -10,7 +10,7 @@ import { useRead } from "../ledger/LedgerPage";
 import { monthLabel } from "../ledger/text";
 import { dayText } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
@@ -653,7 +653,7 @@ export function HrOverviewPage({
   const hasComing = data?.coming_up !== undefined;
   return (
     <>
-      <PageHead
+      <PageHeader
         actions={
           data?.can_add_employee === true && (
             <button
@@ -669,7 +669,7 @@ export function HrOverviewPage({
             </button>
           )
         }
-        sub={<p>{ht(language, "ov_sub")}</p>}
+        summary={ht(language, "ov_sub")}
       />
       {data === null ? (
         <Waiting

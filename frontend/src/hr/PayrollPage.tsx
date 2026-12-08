@@ -41,7 +41,6 @@ import {
 import { PayrollSteps } from "./PayrollSteps";
 import { codeText, ht } from "./text";
 import { PageHeader } from "../shell/layouts";
-import { PageHead } from "../shell/pageHead";
 
 export interface PayrollPageProps {
   language: Language;
@@ -116,9 +115,9 @@ export function PayrollPage({
   const earlier = (data?.runs ?? []).filter((run) => run !== current);
   return (
     <>
-      <Done text={done} />
       {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
-      <PageHead sub={<p>{ht(language, "p_sub")}</p>} />
+      <PageHeader summary={ht(language, "p_sub")} />
+      <Done text={done} />
       {data !== null && (
         <RuleLine
           full={[

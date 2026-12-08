@@ -36,7 +36,7 @@ import {
   type StaffRequest,
 } from "./hrClient";
 import { codeText, ht } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 import { AddEmployeeDialog } from "./AddEmployeeDialog";
 import { EmployeeView } from "./EmployeeView";
 import { ROLES, ReasonDialog } from "./employeeFields";
@@ -179,10 +179,9 @@ function EmployeeList({
   );
   return (
     <>
-      <Done text={done} />
       {/* HR design fix 1 (DL-359): the shell shows the page title once; the page sends only its
           short line and its button. */}
-      <PageHead
+      <PageHeader
         actions={
           canManage && (
             <button
@@ -198,8 +197,9 @@ function EmployeeList({
             </button>
           )
         }
-        sub={<p>{ht(language, "e_sub")}</p>}
+        summary={ht(language, "e_sub")}
       />
+      <Done text={done} />
       {canManage &&
         requests.data !== null &&
         requests.data.length > 0 &&

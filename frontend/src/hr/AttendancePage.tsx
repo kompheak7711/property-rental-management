@@ -52,7 +52,7 @@ import {
   type ShiftCode,
 } from "./hrClient";
 import { codeText, ht } from "./text";
-import { PageHead } from "../shell/pageHead";
+import { PageHeader } from "../shell/layouts";
 
 export interface AttendancePageProps {
   language: Language;
@@ -109,7 +109,7 @@ export function AttendancePage({
       {/* Staff review fix 6: the view switch fits its five choices and has no card of its
           own; two choices a row on a phone. */}
       {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
-      <PageHead sub={<p>{ht(language, "a_sub")}</p>} />
+      <PageHeader summary={ht(language, "a_sub")} />
       <div
         aria-label={ht(language, "a_title")}
         className="ui-seg hr-views"
