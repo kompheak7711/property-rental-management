@@ -21,7 +21,6 @@ import {
 } from "../aistaff/ChatCards";
 import { ast } from "../aistaff/text";
 import { Icon } from "../shell/icons";
-import { PageHeader } from "../shell/layouts";
 import type { Language } from "../signInText";
 import {
   DESK_LANGUAGES,
@@ -166,7 +165,8 @@ export function FrontDeskAiHistoryPage({
   const chats = deskChats(language, items);
   return (
     <>
-      <PageHeader summary={fdt(language, "dh_sub")} />
+      {/* The one line of the Chats tab. The page header is the AI staff page's (AiStaffPage). */}
+      <div>{fdt(language, "dh_sub")}</div>
       {state === "forbidden" && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />

@@ -14,7 +14,6 @@ import { monthLabel } from "../ledger/text";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHeader } from "../shell/layouts";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -239,7 +238,8 @@ export function AccountantAiHistoryPage({
 
   return (
     <>
-      <PageHeader summary={aat(language, "ah_sub")} />
+      {/* The one line of the Chats tab. The page header is the AI staff page's (AiStaffPage). */}
+      <div>{aat(language, "ah_sub")}</div>
       {state === "forbidden" && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />

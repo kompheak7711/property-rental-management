@@ -229,6 +229,9 @@ describe("Accountant AI history", () => {
         "Every reading, check and note, newest first. Owner only. Read only. Kept 12 months.",
       ),
     ).toBeTruthy();
+    // UI standard UX-01 and UX-08 (DL-388): the Chats tab draws no header of its own; the page
+    // header belongs to the AI staff page around it, so a screen has one title.
+    expect(document.querySelector("header, h1")).toBeNull();
     // DL-369: no table; a heading for each day, then one card for each job.
     expect(screen.queryByRole("table")).toBeNull();
     expect(
