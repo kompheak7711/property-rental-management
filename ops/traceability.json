@@ -82802,6 +82802,16 @@
       "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
       "status": "implemented",
       "notes": "The header's tab row has one look (UX-19): no stylesheet outside shell/ has a rule on shell-tabs or shell-tab, so no page turns its tabs into a grid of boxes on a phone (DL-389)."
+    },
+    {
+      "test_id": "TEST-FE-2777",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment puts the filled button rightmost in its row (UX-10), in English and Khmer: the form row is Clear, then Receive payment, and the saved row is View receipt, Back, then Receive another payment."
     }
   ]
 }
