@@ -29,6 +29,7 @@ import {
   receivedAt,
   rielFor,
 } from "./ReceivePayment";
+import { pyt } from "./text";
 
 afterEach(() => {
   cleanup();
@@ -560,5 +561,76 @@ describe("V1-058 R5d Receive payment from the late-payment card", () => {
     await choose();
     type("rp-amt", "400.00");
     expect(rows().map((row) => row.ticked)).toEqual([true, true, true]);
+  });
+});
+
+/** The buttons and links of one action row, in screen order, as "filled: <text>" or "plain: <text>". */
+function actionRow(row: Element | null): string[] {
+  if (row === null) throw new Error("no .ui-actions row found");
+  return [...row.children].map(
+    (element) =>
+      `${element.classList.contains("primary") ? "filled" : "plain"}: ${element.textContent.trim()}`,
+  );
+}
+
+describe("UX-10 Receive payment: the filled button is the last of its row", () => {
+  it("TEST-FE-2777 (UX-10) the form row and the saved row put the filled button rightmost, after the plain buttons, in English and Khmer", async () => {
+    for (const language of ["en", "km"] as const) {
+      cleanup();
+      render(
+        <ReceivePayment
+          api={api()}
+          data={DATA}
+          language={language}
+          onSaved={vi.fn()}
+          propertyId="property-1"
+        />,
+      );
+
+      // The form state.
+      const submit = document.querySelector('button[type="submit"]');
+      const formRow = actionRow(submit?.closest(".ui-actions") ?? null);
+      expect
+        .soft(
+          formRow,
+          `Receive payment form row (${language}): the filled button must be last; found ${formRow.join(" | ")}`,
+        )
+        .toEqual([
+          `plain: ${pyt(language, "clear")}`,
+          `filled: ${pyt(language, "rp_submit")}`,
+        ]);
+
+      // Save one payment to reach the saved state.
+      const customer = document.getElementById("rp-cust");
+      if (customer === null) throw new Error("no field rp-cust");
+      fireEvent.change(customer, { target: { value: LIM } });
+      await screen.findAllByText("INV260071");
+      type("rp-amt", "400.00");
+      type("rp-ref", "100245789");
+      if (!(submit instanceof HTMLButtonElement)) {
+        throw new Error("no submit button in the form");
+      }
+      fireEvent.click(submit);
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(
+        within(dialog).getByRole("button", {
+          name: pyt(language, "rp_submit"),
+        }),
+      );
+      const again = await screen.findByText(pyt(language, "done_again"));
+
+      // The saved state.
+      const savedRow = actionRow(again.closest(".ui-actions"));
+      expect
+        .soft(
+          savedRow,
+          `Receive payment saved row (${language}): the filled button must be last; found ${savedRow.join(" | ")}`,
+        )
+        .toEqual([
+          `plain: ${pyt(language, "view_receipt")}`,
+          `plain: ${pyt(language, "back")}`,
+          `filled: ${pyt(language, "done_again")}`,
+        ]);
+    }
   });
 });

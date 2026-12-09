@@ -477,6 +477,16 @@ export function ReceivePayment({
             </div>
           )}
           <div className="ui-actions">
+            <a
+              className="ui-btn"
+              href={hashForPage("payments", `receipt:${done.paymentId}`)}
+            >
+              <Icon name="invoice" />
+              {pyt(language, "view_receipt")}
+            </a>
+            <a className="ui-btn" href={hashForPage("payments")}>
+              {pyt(language, "back")}
+            </a>
             <button
               className="ui-btn primary"
               onClick={() => {
@@ -488,16 +498,6 @@ export function ReceivePayment({
               <Icon name="payments" />
               {pyt(language, "done_again")}
             </button>
-            <a
-              className="ui-btn"
-              href={hashForPage("payments", `receipt:${done.paymentId}`)}
-            >
-              <Icon name="invoice" />
-              {pyt(language, "view_receipt")}
-            </a>
-            <a className="ui-btn" href={hashForPage("payments")}>
-              {pyt(language, "back")}
-            </a>
           </div>
         </section>
       </>
@@ -917,12 +917,12 @@ export function ReceivePayment({
               </FullRow>
               <FullRow>
                 <div className="ui-actions">
+                  <button className="ui-btn" onClick={clear} type="button">
+                    {pyt(language, "clear")}
+                  </button>
                   <button className="ui-btn primary" type="submit">
                     <Icon name="check" />
                     {pyt(language, "rp_submit")}
-                  </button>
-                  <button className="ui-btn" onClick={clear} type="button">
-                    {pyt(language, "clear")}
                   </button>
                 </div>
               </FullRow>
