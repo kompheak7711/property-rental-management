@@ -1282,7 +1282,7 @@ describe("One page header (UI standard, DL-388)", () => {
     expect(row).toHaveClass("ui-pagehead-actions");
     expect(
       [...(row?.children ?? [])].map((button) => button.textContent),
-    ).toEqual(["Reverse payment", "Print Receipt", "Reprint"]);
+    ).toEqual(["Reverse payment", "Reprint", "Print Receipt"]);
   });
 });
 

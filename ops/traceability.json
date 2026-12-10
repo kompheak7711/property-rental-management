@@ -82812,6 +82812,16 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "Receive payment puts the filled button rightmost in its row (UX-10), in English and Khmer: the form row is Clear, then Receive payment, and the saved row is View receipt, Back, then Receive another payment."
+    },
+    {
+      "test_id": "TEST-FE-2778",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "The Receipt head makes Print Receipt the one filled button and puts it rightmost (UX-09, UX-10), with the red Reverse payment leftmost (UX-12) and Reprint between, in English and Khmer; Print Receipt alone is still filled."
     }
   ]
 }
