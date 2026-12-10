@@ -19,6 +19,7 @@ import {
 } from "./paymentsClient";
 import { isoDay, PaymentsList, periodRange } from "./PaymentsList";
 import { ReceiptPage } from "./ReceiptPage";
+import { pyt } from "./text";
 
 afterEach(() => {
   cleanup();
@@ -1282,5 +1283,88 @@ describe("One page header (UI standard, DL-388)", () => {
     expect(
       [...(row?.children ?? [])].map((button) => button.textContent),
     ).toEqual(["Reverse payment", "Print Receipt", "Reprint"]);
+  });
+});
+
+/** The buttons of the Receipt head, in screen order, as "filled: <text>", "red: <text>" or "plain: <text>". */
+function headRow(): string[] {
+  const row = document.querySelector(".ui-pagehead-actions");
+  if (row === null) throw new Error("no .ui-pagehead-actions row found");
+  return [...row.children].map((element) => {
+    const kind = element.classList.contains("primary")
+      ? "filled"
+      : element.classList.contains("danger")
+        ? "red"
+        : "plain";
+    return `${kind}: ${element.textContent.trim()}`;
+  });
+}
+
+describe("UX-10 Receipt: Print Receipt is the filled main action", () => {
+  it("TEST-FE-2778 (UX-09, UX-10, UX-12) the Receipt head puts the filled Print Receipt rightmost, the red Reverse payment leftmost and Reprint between, in English and Khmer", async () => {
+    for (const language of ["en", "km"] as const) {
+      // A person who may reverse and reprint.
+      cleanup();
+      render(
+        <ReceiptPage
+          api={{
+            ...receiptApi(RECEIPT),
+            reversePayment: vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(
+              () => Promise.resolve(),
+            ),
+          }}
+          data={DATA}
+          language={language}
+          mayReprint
+          mayReverse
+          namesFailed={false}
+          onRetryNames={() => undefined}
+          paymentId="p-1"
+          propertyId="property-1"
+        />,
+      );
+      await screen.findByRole("button", { name: pyt(language, "rc_reverse") });
+      const full = headRow();
+      expect
+        .soft(
+          full,
+          `Receipt head (${language}, manager): the filled Print Receipt must be last; found ${full.join(" | ")}`,
+        )
+        .toEqual([
+          `red: ${pyt(language, "rc_reverse")}`,
+          `plain: ${pyt(language, "rc_reprint")}`,
+          `filled: ${pyt(language, "rc_print")}`,
+        ]);
+      const filled = document.querySelectorAll(".ui-btn.primary").length;
+      expect
+        .soft(
+          filled,
+          `Receipt page (${language}): exactly one filled button expected; found ${String(filled)}`,
+        )
+        .toBe(1);
+
+      // A person who may neither reverse nor reprint.
+      cleanup();
+      render(
+        <ReceiptPage
+          api={receiptApi(RECEIPT)}
+          data={DATA}
+          language={language}
+          mayReprint={false}
+          namesFailed={false}
+          onRetryNames={() => undefined}
+          paymentId="p-1"
+          propertyId="property-1"
+        />,
+      );
+      await screen.findByRole("button", { name: pyt(language, "rc_print") });
+      const alone = headRow();
+      expect
+        .soft(
+          alone,
+          `Receipt head (${language}, no rights): Print Receipt alone must be filled; found ${alone.join(" | ")}`,
+        )
+        .toEqual([`filled: ${pyt(language, "rc_print")}`]);
+    }
   });
 });
