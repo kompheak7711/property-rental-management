@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +19,7 @@ import type { CustomerApi, CustomerDetail } from "../customerClient";
 import type { CustomerLedgerApi, LedgerReply } from "../customerLedgerClient";
 import type { InvoicesData } from "../invoices/invoicesData";
 import type { LeaseResource } from "../leaseClient";
+import { lt } from "../leases/text";
 import { FormLayout } from "../shell/layouts";
 import { PayerCard, type PayerCardReads } from "./PayerCard";
 import type { PayableItem } from "./payFor";
@@ -25,10 +27,12 @@ import {
   createPaymentsApi,
   type PaymentsApi,
   type ReceiptView,
+  type ReceiveResult,
 } from "./paymentsClient";
 import { ReceiptPage } from "./ReceiptPage";
 import { ReceivePayment, rielFor } from "./ReceivePayment";
 import { markedUp, percentOf, RielRateCard, rielProduct } from "./RielRateCard";
+import { pyt } from "./text";
 
 afterEach(() => {
   cleanup();
@@ -275,6 +279,156 @@ describe("UI v81 module batch 2: Receive payment on the shared page layout", () 
       screen.getByRole("heading", { name: "Exchange rate for riel" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Customer" })).toBeNull();
+  });
+
+  it("TEST-FE-2779 (UX-50) Receive payment in Khmer shows every number in Latin digits: the form with the payer's Customer card, a riel amount the app rate refuses, the confirm dialog and the saved page", async () => {
+    const saved: ReceiveResult = {
+      paymentId: "p-2",
+      receiptNumber: "RCP260046",
+      currency: "USD",
+      receivedMinor: 38_500,
+      usdCents: 38_500,
+      allocations: [
+        { kind: "INVOICE", invoiceNumber: "INV260006", amount: 35_000 },
+        {
+          kind: "LATE_PAYMENT_CHARGE",
+          invoiceNumber: "INV260006",
+          amount: 3_500,
+        },
+      ],
+      left: 0,
+      credit: 0,
+    };
+    render(
+      <ReceivePayment
+        api={paymentsApi({
+          khrRate: vi.fn<PaymentsApi["khrRate"]>(() =>
+            Promise.resolve({ rate: 4_083 }),
+          ),
+          receive: vi.fn<PaymentsApi["receive"]>(() => Promise.resolve(saved)),
+        })}
+        data={DATA}
+        language="km"
+        now={new Date("2026-11-12T03:00:00Z")}
+        onSaved={vi.fn()}
+        payerCard={reads().card}
+        propertyId="property-1"
+      />,
+    );
+
+    /** Every text node and every aria-label, title and placeholder on the page with a Khmer digit (០-៩). */
+    const khmerDigits = (): string[] => {
+      const digit = /[០-៩]/;
+      const where = (element: Element | null) =>
+        element === null
+          ? "(no element)"
+          : `${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join("")}`;
+      const found: string[] = [];
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      for (
+        let node = walker.nextNode();
+        node !== null;
+        node = walker.nextNode()
+      ) {
+        const text = node.nodeValue ?? "";
+        if (digit.test(text))
+          found.push(`${where(node.parentElement)} "${text.trim()}"`);
+      }
+      for (const element of document.body.querySelectorAll(
+        "[aria-label], [title], [placeholder]",
+      )) {
+        for (const name of ["aria-label", "title", "placeholder"]) {
+          const value = element.getAttribute(name);
+          if (value !== null && digit.test(value))
+            found.push(`${where(element)} [${name}] "${value}"`);
+        }
+      }
+      return found;
+    };
+    const check = (state: string) => {
+      const found = khmerDigits();
+      expect
+        .soft(
+          found,
+          `Receive payment (km), ${state}: UX-50 wants Latin digits (0-9); found Khmer digits in ${String(found.length)} text(s): ${found.join(" | ")}`,
+        )
+        .toEqual([]);
+    };
+    const field = (id: string): HTMLElement => {
+      const element = document.getElementById(id);
+      if (element === null) throw new Error(`no field ${id}`);
+      return element;
+    };
+    const currency = (index: number): HTMLElement => {
+      const button = document.querySelectorAll<HTMLElement>(
+        '[aria-labelledby="rp-cur"] button',
+      )[index];
+      if (button === undefined)
+        throw new Error(`no currency button ${String(index)}`);
+      return button;
+    };
+    const submit = (): HTMLElement => {
+      const button = document.querySelector<HTMLElement>(
+        'form button[type="submit"]',
+      );
+      if (button === null) throw new Error("no submit button in the form");
+      return button;
+    };
+
+    // 1. The form with the payer's Customer card, the pay-for list and the riel rate card.
+    fireEvent.change(field("rp-cust"), { target: { value: LIM } });
+    await screen.findAllByText("INV260006");
+    await waitFor(() => {
+      expect(document.getElementById("rp-cust-card")).not.toBeNull();
+    });
+    const cardBox = field("rp-cust-card").closest("section");
+    if (cardBox === null) throw new Error("no Customer card");
+    const inCard = within(cardBox);
+    expect(
+      await inCard.findByText(lt("km", "cu_ontime_v", "9", "11")),
+    ).toBeInTheDocument();
+    expect(await inCard.findByText("$385.00")).toBeInTheDocument();
+    check("the form with the Customer card");
+
+    // 2. Riel the app rate refuses: the error summary and the riel help line.
+    fireEvent.click(currency(1));
+    fireEvent.change(field("rp-amt"), { target: { value: "100000" } });
+    fireEvent.click(submit());
+    expect(
+      (
+        await screen.findAllByText(
+          pyt(
+            "km",
+            "err_riel_grid",
+            "100,000",
+            "99,993",
+            "$24.49",
+            "100,034",
+            "$24.50",
+          ),
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    check("a riel amount the app rate refuses");
+
+    // 3. US dollars that pay everything: the confirm dialog.
+    fireEvent.click(currency(0));
+    fireEvent.change(field("rp-amt"), { target: { value: "385.00" } });
+    fireEvent.click(submit());
+    const dialog = await screen.findByRole("dialog");
+    check("the confirm dialog");
+
+    // 4. The saved page.
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: pyt("km", "rp_submit") }),
+    );
+    expect(
+      await screen.findByText(pyt("km", "done_again")),
+    ).toBeInTheDocument();
+    check("the saved page");
   });
 });
 
