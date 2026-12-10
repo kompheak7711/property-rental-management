@@ -82822,6 +82822,16 @@
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
       "notes": "The Receipt head makes Print Receipt the one filled button and puts it rightmost (UX-09, UX-10), with the red Reverse payment leftmost (UX-12) and Reprint between, in English and Khmer; Print Receipt alone is still filled."
+    },
+    {
+      "test_id": "TEST-FE-2779",
+      "upstream_ids": [
+        "DL-390"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsBatch.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment in Khmer shows every number in Latin digits (UX-50): the form with the payer's Customer card, a riel amount the app rate refuses, the confirm dialog and the saved page show no Khmer digit."
     }
   ]
 }

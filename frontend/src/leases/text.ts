@@ -1248,7 +1248,7 @@ const TEXT = {
   cu_ontime_none: ["No Invoice due yet", "មិនទាន់មានវិក្កយបត្រដល់កំណត់"], // new
   cu_ontime_note: [
     "Invoices paid in full on or before the Due Date, in the last 12 months. Only Invoices whose Due Date has passed count. It changes no money.",
-    "វិក្កយបត្រដែលបង់គ្រប់ចំនួននៅ ឬមុនថ្ងៃផុតកំណត់ ក្នុង ១២ ខែចុងក្រោយ។ រាប់តែវិក្កយបត្រដែលថ្ងៃផុតកំណត់កន្លងផុតហើយ។ វាមិនប្តូរលុយទេ។",
+    "វិក្កយបត្រដែលបង់គ្រប់ចំនួននៅ ឬមុនថ្ងៃផុតកំណត់ ក្នុង 12 ខែចុងក្រោយ។ រាប់តែវិក្កយបត្រដែលថ្ងៃផុតកំណត់កន្លងផុតហើយ។ វាមិនប្តូរលុយទេ។",
   ], // new
   cu_credit: ["Customer Credit", "ឥណទានអតិថិជន"], // new
   cu_unpaid: ["Unpaid Invoices", "វិក្កយបត្រមិនទាន់បង់"], // new
