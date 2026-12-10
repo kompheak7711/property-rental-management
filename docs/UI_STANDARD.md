@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388, DL-389. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389, DL-390. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -29,6 +29,13 @@ Not every screen follows these rules yet. `docs/ui-audit/10_UI_STANDARD_AUDIT.md
 where the code differs on 08/12/2026. A screen moves onto the standard when it is next
 changed, or in its own pull request. New code follows the standard from the first day.
 
+One exception: the paper document sheets. The Receipt sheet (`payments/ReceiptDocument.tsx`)
+and the Quotation sheet (`quotations/QuotationDocument.tsx`), and any later sheet built the
+same way on `shell/paperSheet.css`, are exempt from UX-35 to UX-40, UX-47 and UX-48: a
+paper document follows its print template, and the sheet stays white with its own colours
+in the dark look (DL-390). Every other rule applies to the sheets, Latin digits (UX-50)
+included. The rest of the Receipt and Quotation pages follows every rule.
+
 # 2. Principles
 
 1. **Visual hierarchy and layout.** Main actions and key numbers stand out by size,
@@ -42,8 +49,8 @@ changed, or in its own pull request. New code follows the standard from the firs
 4. **Accessibility and responsiveness.** Contrast, keyboard and focus, touch targets,
    phone and computer widths.
 5. **Data display.** Money is right-aligned in tabular figures. Dates are dd/mm/yyyy.
-   Zeros are quiet. Colour appears only when a number needs attention. An empty value
-   shows "—".
+   Every number is in Latin digits (0 to 9), in Khmer too. Zeros are quiet. Colour
+   appears only when a number needs attention. An empty value shows "—".
 6. **Two languages and two themes.** Every label fits in Khmer. Colours come only from
    the CSS settings, so light and dark both work.
 
@@ -58,7 +65,7 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
 | UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. The header is the first thing in the page: only the Back link and the notice for the whole app are above the title, and a page's own warning or saved message is under the header (DL-389). The title is on the first line of the header at one height on every page, with or without a line under it and with or without buttons (DL-389). | `PageHeader` | DL-388, DL-389 | TEST-FE-2770 (P1), screen checks 9 and 10 |
-| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line, centred on it; the line under the title moves neither the title nor the buttons (DL-389). | `PageHeader` | DL-388, DL-359, DL-389 | TEST-FE-1917, TEST-FE-2771, screen check 10 |
+| UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line, centred on it; the line under the title moves neither the title nor the buttons (DL-389). On a phone (under 640 px) the buttons may wrap to a row under the title (DL-390). | `PageHeader` | DL-388, DL-359, DL-389, DL-390 | TEST-FE-1917, TEST-FE-2771, screen check 10 |
 | UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. A page whose sub-line was hidden when `PageHeader` was built on every page has none (DL-389). | `PageHeader` `summary` | DL-388, DL-389, DL-341 | TEST-FE-2767, TEST-FE-2772; P6 |
 | UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | TEST-FE-2767, TEST-FE-2774, TEST-FE-2775; P7 |
 | UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630, TEST-FE-2610, TEST-FE-2768 |
@@ -70,10 +77,10 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612, TEST-FE-2773 (page heads); P2 |
-| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | TEST-FE-2773, TEST-FE-1145 (page heads); P2 |
+| UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612, TEST-FE-2773, TEST-FE-2778 (page heads); P2 |
+| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | TEST-FE-2773, TEST-FE-1145, TEST-FE-2778 (page heads), TEST-FE-2777 (Receive payment form); P2 |
 | UX-11 | A button that deletes, ends or undoes a record is red, at every width. See UI-007. | `ui-btn danger` | UI-007 (DL-306) | TEST-FE-2562 |
-| UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | TEST-FE-2771, TEST-FE-2773 (page heads); P2 |
+| UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | TEST-FE-2771, TEST-FE-2773, TEST-FE-2778 (page heads); P2 |
 | UX-13 | A destructive action is confirmed in a dialog that names the record, before anything is saved. | `Dialog` | DL-388 | review |
 | UX-14 | A plain button is an outline button and never looks like a text box. | `ui-btn` | UI-007 (DL-107, DL-309) | TEST-FE-1076 |
 | UX-15 | "Manager only" is text beside its button, never inside it, and wraps with it. | `RightNote`, `WithNote` | DL-277 | Screen check 4, TEST-FE-1917 |
@@ -101,7 +108,7 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 | UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | P3 |
 | UX-24 | The gap between cards is 12 px. | `CardGrid` | DL-388 | P3 |
 | UX-25 | There is one number-card look: icon and label at the left, the number at the top right, an optional note under them. | `CountCard` | DL-388 | P1, P9 |
-| UX-26 | A card has colour only when its number needs action and is above 0 (Late, Not in yet, Overdue). A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387 | P9 |
+| UX-26 | Colour means "act now". A card has colour only when its number needs action and is above 0 (Late, Not in yet, Overdue). "Late" means late and unpaid: money already received, such as late-payment charges paid, needs no action and stays plain. A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387, DL-390 | P9 |
 | UX-27 | A label takes at most 2 lines and a note at most 3. A number, a count or an amount, is never cut and never wraps. It sits beside the label when it fits there. Only when it does not fit, it goes under the label, at the right. | `CountCard` | DL-388 | Screen check 3; P3 |
 | UX-28 | A card that opens or filters a list is a link or a button, and says so to a screen reader. | `CountCard` | UI-023, UI-007 | review |
 
@@ -141,7 +148,7 @@ a phone get 2.
 | UX-36 | Every text size is one of the seven settings: `--fs-xs` 12 px (13 px in Khmer), `--fs-s` 14, `--fs-m` 15, `--fs-body` 16, `--fs-l` 18, `--fs-xl` 22, `--fs-xxl` 28 px. | CSS settings | UI-007 (DL-313) | TEST-FE-2565, screen check 8 |
 | UX-37 | No label is set in capitals or with letter spacing. The one exception is the DEVELOPMENT mark beside the app name. | CSS | DL-388, DL-387 | P5 |
 | UX-38 | Every corner is 0 or one of the five corner settings. | CSS settings | DL-312 | TEST-FE-2564 |
-| UX-39 | A media rule uses only the widths of DL-311: phone under 640 px, tablet 640 to 1023 px, desktop from 1024 px, the menu drawer at 1080 px, and the listed part widths. The 700 px card width is gone. | CSS, `shell/screenWidths.ts` | DL-311, DL-388 | TEST-FE-2563 |
+| UX-39 | A media rule uses only the widths of DL-311: phone under 640 px, tablet 640 to 1023 px, desktop from 1024 px, the menu drawer at 1080 px, the large screen from 1600 px (owner 12/11/2026 and 16/11/2026), and the listed part widths. The 700 px card width is gone. | CSS, `shell/screenWidths.ts` | DL-311, DL-388, DL-390 | TEST-FE-2563 |
 | UX-40 | Every colour on a screen comes from a CSS setting. No colour is typed as a number outside the settings. | CSS settings | DL-388 | P5 |
 
 The spacing scale is the ten values the CSS uses most: of 1,065 gaps, paddings and
@@ -164,7 +171,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | review |
-| UX-50 | Dates are dd/mm/yyyy. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013 | review |
+| UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | review |
 
 # 4. Components
 
@@ -208,6 +215,8 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
+| TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
+| TEST-FE-2778 | `payments/PaymentsList.test.tsx` | UX-09, UX-10, UX-12 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
 | TEST-FE-1916 | `shell/tableFit.test.ts` | UX-31 |
 | TEST-FE-1076 | `shell/buttons.test.ts` | UX-14, UX-18, UX-43 |

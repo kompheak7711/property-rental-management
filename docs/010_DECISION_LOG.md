@@ -5193,3 +5193,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text; 13 unused sub-line texts removed in both languages.
 - **Links:** DL-309, DL-341, DL-348, DL-359, DL-388.
 - **Decision date:** 2026-12-08.
+
+## DL-390 — UI standard: the paper document sheets, the 1600 px width, header buttons on a phone, Latin digits, "Late" on a card
+
+- **Type:** `OWNER DECISION` (owner answers 1, 4, 5, 6 and 8 of the Payments audit, 9 Dec 2026; go.md answer 2 of the Receipt print-button task, 10 Dec 2026; the owner's answers to the plan of this task, 10 Dec 2026). Documents only: no code, test, route, database, money rule or permission change.
+- **Rule.**
+  - **Paper document sheets.** The Receipt sheet (`frontend/src/payments/ReceiptDocument.tsx`) and the Quotation sheet (`frontend/src/quotations/QuotationDocument.tsx`), and any later sheet built the same way on `shell/paperSheet.css`, are exempt from UX-35 to UX-40, UX-47 and UX-48: a paper document follows its print template, and the sheet stays white with its own colours in the dark look. Every other rule applies to the sheets, Latin digits (UX-50) included. The rest of the Receipt and Quotation pages follows every rule.
+  - **1600 px (UX-39).** The large screen from 1600 px (owner 12/11/2026 and 16/11/2026) is on the UX-39 list. It is not a fault.
+  - **Header buttons on a phone (UX-02).** On a phone (under 640 px) the buttons of a page header may wrap to a row under the title. It is allowed, not required: DL-389 keeps "Receive payment" on the title line on a phone.
+  - **Digits (UX-50, principle 5).** Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets.
+  - **Colour on a card (UX-26).** Colour means "act now". "Late" means late and unpaid; late-payment charges already received need no action, so their card stays plain.
+- **Built.** `docs/UI_STANDARD.md`: the exception in section 1, principle 5, UX-02, UX-26, UX-39 and UX-50; TEST-FE-2777 and TEST-FE-2778 in section 5 and in the "Enforced by" column of UX-09, UX-10 and UX-12.
+- **Not built by this entry.** Code that does not follow these rules yet changes in later pull requests.
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-311, DL-387, DL-388, DL-389.
+- **Decision date:** 2026-12-10.
