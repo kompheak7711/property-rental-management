@@ -907,9 +907,12 @@ body.ui-fit.ui-short .ui-card.ui-tscroll > * + * {
   z-index: 2;
 }
 
+/* UX-32: the fitted look changes the spacing only and never moves the head. The top and the
+   sides keep the normal 24 px of .shell-view (shell.css), so the page header starts at one
+   distance under the top bar on every page. */
 body.ui-fit .shell-view {
   gap: 14px;
-  padding: 16px 24px;
+  padding-bottom: 16px;
 }
 
 body.ui-fit .ui-kpis {
@@ -987,7 +990,7 @@ body.ui-fit.ui-short .shell-view .ui-btn {
 
 body.ui-fit.ui-short .shell-view {
   gap: 8px;
-  padding: 10px 24px;
+  padding-bottom: 10px;
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi {
