@@ -988,17 +988,17 @@ body.ui-fit.ui-short .shell-view .ui-btn {
   padding: 6px 14px;
 }
 
-/* K10 round 1 (owner 11/12/2026, UX-32): the head keeps its 24 px under the top bar, so the
-   short look takes those 14 px back under the head only. A list page's blocks stand 18 px apart
-   (22 px in .shell-page) and the work area ends 8 px under the last one: with the usual three
-   gaps under the head (Expense requests, Payments) that is 3 × 4 + 2 = 14 px. */
+/* K10 (owner 11/12/2026, UX-32, UX-35): the head keeps its 24 px under the top bar, so the
+   short look takes that room back under the head only, with values of the spacing scale. A list
+   page's blocks stand 16 px apart (22 px in .shell-page) and the work area ends 8 px under the
+   last one. */
 body.ui-fit.ui-short .shell-view {
   gap: 8px;
   padding-bottom: 8px;
 }
 
 body.ui-fit.ui-short .shell-page {
-  gap: 18px;
+  gap: 16px;
 }
 
 body.ui-fit.ui-short .ui-kpis:not(.ui-tasks) .ui-kpi {
