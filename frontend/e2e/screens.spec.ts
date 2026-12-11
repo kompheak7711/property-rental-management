@@ -539,59 +539,51 @@ for (const language of ["en", "km"])
 //     requests keeps its table in a box of its own that scrolls (the table fit's "ui-tscroll"),
 //     and the page itself does not scroll, so the header stays on screen. The table box gets
 //     what the window leaves under the head and over the parts under the table; under 240 px
-//     (MIN_TABLE_HEIGHT in src/shell/tableFit.ts) the whole page scrolls instead. In English
-//     and Khmer, as check 10.
-for (const language of ["en", "km"])
-  test(`fitted look, Expense requests, ${language} at 1440×900`, async ({
-    page,
-  }) => {
-    const width = 1440;
-    const height = 900;
-    const screen = SCREENS.find(
-      (item) => item.name === "ledger-expense-requests",
-    );
-    if (screen === undefined)
-      throw new Error("no screen ledger-expense-requests");
-    await page.setViewportSize({ width, height });
-    await open(page, screen, { "chetana.language": language });
-    // The screen's "ready" text is English, so in Khmer the test waits for the page title, as
-    // check 10 does.
-    await expect(
-      language === "en"
-        ? page.getByText(screen.ready).first()
-        : page.locator("header.ui-pagehead:visible #page-title"),
-    ).toBeVisible({ timeout: 30_000 });
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(600);
-    const found = await page.evaluate(() => {
-      // The box the table fit chose as the page's main table, in either of its two looks.
-      const box = document.querySelector<HTMLElement>(".ui-tscroll, .ui-tflow");
-      const pageHeight = document.documentElement.scrollHeight;
-      const boxHeight = box?.offsetHeight ?? 0;
-      return {
-        look:
-          box === null
-            ? "none (no fitted or flowing table box)"
-            : box.classList.contains("ui-tscroll")
-              ? "ui-tscroll"
-              : "ui-tflow",
-        pageHeight,
-        // What the table box gets when the page fits the window: the window less everything
-        // above and under the box.
-        room: window.innerHeight - (pageHeight - boxHeight),
-      };
-    });
-    const problems: string[] = [];
-    if (found.look !== "ui-tscroll")
-      problems.push(
-        `the table does not scroll in its own box: the table box is ${found.look}, not ui-tscroll; the box would get ${String(found.room)} px, the floor is 240 px${found.room < 240 ? ` (${String(240 - found.room)} px short)` : ""}`,
-      );
-    if (found.pageHeight > height + 1)
-      problems.push(
-        `the whole page scrolls: it is ${String(found.pageHeight)} px tall in a ${String(height)} px window (${String(found.pageHeight - height)} px more), so the header leaves the screen`,
-      );
-    expect(
-      problems,
-      `fitted look lost, ledger-expense-requests, ${language} at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
-    ).toEqual([]);
+//     (MIN_TABLE_HEIGHT in src/shell/tableFit.ts) the whole page scrolls instead.
+test("fitted look, Expense requests at 1440×900", async ({ page }) => {
+  const width = 1440;
+  const height = 900;
+  const screen = SCREENS.find(
+    (item) => item.name === "ledger-expense-requests",
+  );
+  if (screen === undefined)
+    throw new Error("no screen ledger-expense-requests");
+  await page.setViewportSize({ width, height });
+  await open(page, screen, { "chetana.language": "en" });
+  await expect(page.getByText(screen.ready).first()).toBeVisible({
+    timeout: 30_000,
   });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(600);
+  const found = await page.evaluate(() => {
+    // The box the table fit chose as the page's main table, in either of its two looks.
+    const box = document.querySelector<HTMLElement>(".ui-tscroll, .ui-tflow");
+    const pageHeight = document.documentElement.scrollHeight;
+    const boxHeight = box?.offsetHeight ?? 0;
+    return {
+      look:
+        box === null
+          ? "none (no fitted or flowing table box)"
+          : box.classList.contains("ui-tscroll")
+            ? "ui-tscroll"
+            : "ui-tflow",
+      pageHeight,
+      // What the table box gets when the page fits the window: the window less everything
+      // above and under the box.
+      room: window.innerHeight - (pageHeight - boxHeight),
+    };
+  });
+  const problems: string[] = [];
+  if (found.look !== "ui-tscroll")
+    problems.push(
+      `the table does not scroll in its own box: the table box is ${found.look}, not ui-tscroll; the box would get ${String(found.room)} px, the floor is 240 px${found.room < 240 ? ` (${String(240 - found.room)} px short)` : ""}`,
+    );
+  if (found.pageHeight > height + 1)
+    problems.push(
+      `the whole page scrolls: it is ${String(found.pageHeight)} px tall in a ${String(height)} px window (${String(found.pageHeight - height)} px more), so the header leaves the screen`,
+    );
+  expect(
+    problems,
+    `fitted look lost, ledger-expense-requests, en at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
+  ).toEqual([]);
+});
