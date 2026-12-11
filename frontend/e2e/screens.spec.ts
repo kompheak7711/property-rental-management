@@ -10,7 +10,8 @@
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
 // One title line (UX-01, UX-02, DL-389): the title is at one height in its header on every page,
 // with or without a line under it and with or without buttons, and a button beside the title
-// is centred on the title's line.
+// is centred on the title's line. The header starts at one distance under the top bar on every
+// page, with the fitted look or without it (UX-01, UX-32).
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -434,24 +435,30 @@ for (const screen of SCREENS) {
 //     Payments (a button beside the title), Home (on a phone its buttons go under the title),
 //     Utilities (no button), Expense requests (a line under the title) and one Lease (a record:
 //     Back above the title, a badge beside it). A Khmer button is a part of a pixel taller than
-//     an English one, so 1 px is allowed.
+//     an English one, so 1 px is allowed. K10 (UX-01, UX-32): the header starts at one distance
+//     under the top bar on every one of these pages and on Bank and cash, fitted look or not,
+//     also at 1920×1080 and 1440×1100, where the two Ledger tabs got 10 and 16 px; 1 px allowed.
 const TITLE_LINE = [
   "payments",
   "home",
   "utilities",
   "ledger-expense-requests",
   "lease-details",
+  "ledger-bank-cash",
 ];
 for (const language of ["en", "km"])
   for (const [width, height] of [
     [1440, 900],
     [390, 844],
+    [1920, 1080],
+    [1440, 1100],
   ] as const)
     test(`title line, ${language} at ${String(width)}×${String(height)}`, async ({
       browser,
       baseURL,
     }) => {
       const tops: number[] = [];
+      const heads: number[] = [];
       const problems: string[] = [];
       for (const name of TITLE_LINE) {
         const screen = SCREENS.find((item) => item.name === name);
@@ -487,8 +494,13 @@ for (const language of ["en", "km"])
             .map((item) => item.getBoundingClientRect())
             .find((box) => box.height > 0 && box.top < line.bottom);
           const back = head?.querySelector(".ui-crumb");
+          // K10: how far the header starts under the bottom of the top bar.
+          const bar = document.querySelector(".shell-topbar");
           return {
             top: line.top - (row?.getBoundingClientRect().top ?? 0),
+            head:
+              (head?.getBoundingClientRect().top ?? 0) -
+              (bar?.getBoundingClientRect().bottom ?? 0),
             // A button on the title's line: how far its middle is from the middle of the line.
             button: button === undefined ? 0 : middle(button) - middle(line),
             backUnder:
@@ -498,6 +510,7 @@ for (const language of ["en", "km"])
           };
         });
         tops.push(found.top);
+        heads.push(found.head);
         if (Math.abs(found.button) > 1)
           problems.push(
             `${name}: the button is ${String(found.button)} px off the middle of the title line`,
@@ -509,6 +522,14 @@ for (const language of ["en", "km"])
       if (Math.max(...tops) - Math.min(...tops) > 1)
         problems.push(
           `title under the top of its row: ${TITLE_LINE.map((name, at) => `${name} ${String(tops[at])} px`).join(", ")}`,
+        );
+      // K10: the header under the top bar. Screen A is the lowest, screen B the highest.
+      const tenth = (value: number) => String(Math.round(value * 10) / 10);
+      const lowest = Math.max(...heads);
+      const highest = Math.min(...heads);
+      if (lowest - highest > 1)
+        problems.push(
+          `header under the top bar, ${language} at ${String(width)}×${String(height)}: ${TITLE_LINE[heads.indexOf(lowest)] ?? "?"} ${tenth(lowest)} px, ${TITLE_LINE[heads.indexOf(highest)] ?? "?"} ${tenth(highest)} px, a difference of ${tenth(lowest - highest)} px (1 px allowed); all: ${TITLE_LINE.map((name, at) => `${name} ${tenth(heads[at] ?? 0)} px`).join(", ")}`,
         );
       expect(problems, problems.join("\n")).toEqual([]);
     });
