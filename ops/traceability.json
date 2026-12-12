@@ -69231,12 +69231,13 @@
     {
       "test_id": "TEST-FE-1940",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-388"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/shell/layouts.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 round 10 (owner 12/11/2026 10:47): CardGrid five puts five cards in a row from 700px with no card alone in the last row; a card's name is never broken beside its number; on a wide screen the menu's colour fills its column to the bottom of the page."
+      "notes": "UI standard UX-21 to UX-24 (DL-388): CardGrid has 4 columns from 920 px of its own width (a container query) and 2 under it, never 3 or 5, cards of one width and one height and a 12 px gap, with no rule for a count per row and no 700 px rule; a card's name is never broken beside its number; on a wide screen the menu's colour fills its column to the bottom of the page (owner 12/11/2026 10:47)."
     },
     {
       "test_id": "TEST-FE-1942",

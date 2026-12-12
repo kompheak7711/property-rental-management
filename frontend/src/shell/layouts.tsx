@@ -284,31 +284,26 @@ export function FactList({ facts }: { facts: readonly Fact[] }) {
 }
 
 /**
- * The number cards of a page (round 3): twelve columns balanced by the number of cards so no
- * card is alone in a row on a desktop; two by two on a phone. `tasks` is the Home Tasks row
- * (four in a row, two by two on a phone). `five` (owner 12/11/2026, Home) puts five cards in a
- * row from an iPad up; a narrower screen keeps the rules above. A `label` names the cards as one
- * group; `className` adds a page's own card rules (the Home cards, the Financial summary row).
+ * The number cards of a page (UI standard UX-20 to UX-24, DL-388). The grid measures its own
+ * width, not the window's: 4 cards a row when it is 920 px wide or more, 2 a row when it is
+ * narrower, never 3 and never 5. Every card has one width and one height; a last row that is
+ * not full is left-aligned, with empty places. The gap is 12 px. The rules are `.ui-kpis` in
+ * screens.css. `tasks` gives the Home Tasks cards their look, not a count per row. A `label`
+ * names the cards as one group; `className` adds a page's own card look (the Home cards, the
+ * Financial summary row, the Payments cards).
  */
 export function CardGrid({
   children,
   tasks = false,
-  five = false,
   label,
   className,
 }: {
   children: ReactNode;
   tasks?: boolean;
-  five?: boolean;
   label?: string;
   className?: string;
 }) {
-  const classes = [
-    "ui-kpis",
-    tasks ? "ui-tasks" : "",
-    five ? "ui-five" : "",
-    className ?? "",
-  ]
+  const classes = ["ui-kpis", tasks ? "ui-tasks" : "", className ?? ""]
     .filter((name) => name !== "")
     .join(" ");
   return (

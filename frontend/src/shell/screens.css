@@ -406,137 +406,33 @@
   font: inherit;
 }
 
-/* UI v81 round 3 (owner 07/11/2026 17:30, responsive rule): a card grid changes with the screen.
-   Phone (under 640px): two cards per row, Owner money one per row. Tablet (640 to 1023px): three
-   per row, Owner money two per row. Desktop (1024px and up): four per row, and the last rows are
-   balanced by the number of cards so no card is alone: 5 = 3 + 2, 7 = 4 + 3, 9 = 3 + 3 + 3,
-   10 = 4 + 3 + 3, 11 = 4 + 4 + 3, 13 = 4 + 3 + 3 + 3, 14 = 4 + 4 + 3 + 3, 15 = 4 + 4 + 4 + 3.
-   One to three cards stretch to fill the row. Twelve columns. A label or note never wraps past two lines; the cards of one row share
-   the row's height. The Home Tasks cards (.ui-tasks) are four in a row, two by two on a phone. */
+/* UI standard UX-20 to UX-24 (DL-388): every row of number cards is a CardGrid. The grid is its
+   own container, so the cards measure the grid's width and not the window's (UX-21): 4 cards a
+   row when the grid is 920 px wide or more, 2 a row when it is narrower, never 3 and never 5.
+   Four tracks of one width: every card has the same width, and a last row that is not full is
+   left-aligned with empty places at the right; no card stretches (UX-22). Every row has the
+   height of the tallest card, so all the cards of a grid have one height (UX-23). The gap is
+   12 px (UX-24). Why 920 px: docs/UI_STANDARD.md, section 3.4. */
 .ui-kpis {
+  container: cardgrid / inline-size;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
   align-items: stretch;
 }
 
 .ui-kpis > * {
-  grid-column: span 3;
+  grid-column: span 2;
 }
 
-@media (min-width: 1024px) {
-  .ui-kpis:has(> :nth-child(1):last-child) > * {
-    grid-column: span 12;
-  }
-
-  .ui-kpis:has(> :nth-child(2):last-child) > * {
-    grid-column: span 6;
-  }
-
-  .ui-kpis:has(> :nth-child(3):last-child) > *,
-  .ui-kpis:has(> :nth-child(6):last-child) > *,
-  .ui-kpis:has(> :nth-child(9):last-child) > *,
-  .ui-kpis:has(> :nth-child(5):last-child) > :nth-child(-n + 3),
-  .ui-kpis:has(> :nth-child(7):last-child) > :nth-child(n + 5),
-  .ui-kpis:has(> :nth-child(10):last-child) > :nth-child(n + 5),
-  .ui-kpis:has(> :nth-child(11):last-child) > :nth-child(n + 9),
-  .ui-kpis:has(> :nth-child(13):last-child) > :nth-child(n + 5),
-  .ui-kpis:has(> :nth-child(14):last-child) > :nth-child(n + 9),
-  .ui-kpis:has(> :nth-child(15):last-child) > :nth-child(n + 13) {
-    grid-column: span 4;
-  }
-
-  .ui-kpis:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
-    grid-column: span 6;
-  }
-
-  .ui-kpis.ui-tasks > * {
-    grid-column: span 3;
-  }
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
+@container cardgrid (min-width: 920px) {
   .ui-kpis > * {
-    grid-column: span 4;
-  }
-
-  /* 4 = 2 + 2, 7 = 3 + 2 + 2 (one left over: the last four share two rows);
-     5 = 3 + 2, 8 = 3 + 3 + 2 (two left over: the last two share a row). */
-  .ui-kpis:not(.ui-om):not(.ui-tasks):has(> :nth-child(3n + 1):last-child)
-    > :nth-last-child(-n + 4),
-  .ui-kpis:not(.ui-om):not(.ui-tasks):has(> :nth-child(3n + 2):last-child)
-    > :nth-last-child(-n + 2) {
-    grid-column: span 6;
-  }
-
-  .ui-kpis.ui-om > * {
-    grid-column: span 6;
-  }
-
-  .ui-kpis.ui-om > :nth-child(odd):last-child {
-    grid-column: span 12;
-  }
-
-  .ui-kpis.ui-tasks > * {
-    grid-column: span 3;
-  }
-}
-
-/* UI v81 round 10 (owner 12/11/2026 10:47, "5 columns per row"), and since 16/11/2026 for every
-   row of number cards in the app (owner: "make these card design and format as default design
-   for all cards"): the cards are five in a row on an iPad, a laptop and a large screen (700px
-   and up). Here the cards are a wrapping row, so the cards left over in the last row share its
-   width (8 = 5 + 3, 9 = 5 + 4). No card is alone: one left over makes the last six 3 + 3
-   (6 = 3 + 3, 11 = 5 + 3 + 3) and two left over make the last seven 4 + 3 (7 = 4 + 3,
-   12 = 5 + 4 + 3). Under 700px the rules above stay. The gap is the 14px of .ui-kpis; the 1px
-   taken off a card's width keeps five in a row when the widths are rounded. */
-@media (min-width: 700px) {
-  .ui-kpis:not(.ui-tasks) {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .ui-kpis:not(.ui-tasks) > * {
-    flex: 1 1 calc((100% - 4 * 14px) / 5 - 1px);
-    min-width: 0;
-  }
-
-  .ui-kpis:not(.ui-tasks):has(> :nth-child(5n + 2):last-child)
-    > :nth-last-child(-n + 7) {
-    flex-basis: calc((100% - 3 * 14px) / 4 - 1px);
-  }
-
-  .ui-kpis:not(.ui-tasks):has(> :nth-child(5n + 1):last-child)
-    > :nth-last-child(-n + 6),
-  .ui-kpis:not(.ui-tasks):has(> :nth-child(5n + 2):last-child)
-    > :nth-last-child(-n + 3) {
-    flex-basis: calc((100% - 2 * 14px) / 3 - 1px);
-  }
-}
-
-/* Five in a row where the menu is a drawer (an upright iPad): a little less space inside a card,
-   so its name and number have more room. */
-@media (min-width: 700px) and (max-width: 1080px) {
-  .shell-view .ui-kpis:not(.ui-tasks) > .ui-kpi {
-    padding: 12px;
+    grid-column: span 1;
   }
 }
 
 @media (max-width: 639px) {
-  .ui-kpis {
-    gap: 10px;
-  }
-
-  .ui-kpis > * {
-    grid-column: span 6;
-  }
-
-  /* Home screen review (owner 14/11/2026): the Financial summary is two in a row on a phone
-     too, like the other cards; a card left over fills the last row. */
-  .ui-kpis > :nth-child(odd):last-child {
-    grid-column: span 12;
-  }
-
   /* Home batch: written as .shell-view .ui-kpi so the base card rule further down does not
      win over it (the phone padding of design v81 .kpi is 12px). */
   .shell-view .ui-kpi {
@@ -4831,14 +4727,9 @@ ul.ui-unitinv li b {
   }
 }
 
-/* Property fix 7: an iPad keeps four small cards in one row (the laptop's short look). */
+/* Property fix 7: on an iPad the Units and Parking cards keep the laptop's short look. They are
+   2 a row there, as every card grid under 920 px (UX-21). */
 @media (min-width: 640px) and (max-width: 1023px) {
-  .ui-kpis.ui-kpis-row:not(.ui-om):not(.ui-tasks):has(
-      > :nth-child(n):last-child
-    )
-    > :nth-child(n) {
-    grid-column: span 3;
-  }
   .ui-kpis.ui-kpis-row .ui-kpi {
     grid-template-rows: auto;
     grid-template-columns: minmax(0, 1fr) auto;
