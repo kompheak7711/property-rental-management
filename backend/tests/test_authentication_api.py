@@ -8,7 +8,8 @@ from uuid import UUID
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import ValidationError
 
 from property_rental.app import NEW_PASSWORD_RULE_MESSAGE, create_app
 from property_rental.auth_api import (
@@ -31,6 +32,7 @@ from property_rental.auth_api import (
     RecoveryCodeSetSummary,
     SessionView,
 )
+from property_rental.browser_security import require_browser_mutation
 from property_rental.identity import AuthenticatedActor
 from property_rental.settings import Settings
 from property_rental.totp_qr import provisioning_qr_svg
@@ -1017,6 +1019,77 @@ def test_authentication_mutations_reject_wrong_origin_and_mismatched_csrf_eviden
 
     assert wrong_origin.status_code == 403
     assert mismatched_csrf.status_code == 403
+
+
+def test_the_outside_address_of_the_mac_test_app_is_one_more_exact_origin() -> None:
+    """DL-391: with the outside address set (the Mac test app opened from anywhere through a
+    Cloudflare tunnel), a sign-in from it is accepted like one from the app's own address.
+    Without it, or from any other address, the sign-in is refused (403)."""
+
+    def login(settings: Settings, origin: str) -> int:
+        app = create_app(
+            settings, authentication_flow=StubAuthenticationFlow(authenticated_result())
+        )
+        return request(
+            app,
+            "POST",
+            "/api/v1/auth/login",
+            json={"username": "operator", "password": "correct horse battery staple"},
+            headers={"Origin": origin, "X-Request-ID": "login-success"},
+        ).status_code
+
+    both = Settings(
+        allowed_browser_origin="https://property.test",
+        outside_browser_origin="https://test.chetana-residence.com",
+    )
+    own_only = Settings(allowed_browser_origin="https://property.test")
+
+    assert login(both, "https://property.test") == 200
+    assert login(both, "https://test.chetana-residence.com") == 200
+    assert login(both, "https://attacker.test") == 403
+    assert login(both, "https://test.chetana-residence.com:8443") == 403
+    assert login(own_only, "https://test.chetana-residence.com") == 403
+    assert not both.browser_origin_allowed(None)
+    assert not own_only.browser_origin_allowed(None)
+    for wrong in (
+        "http://test.chetana-residence.com",
+        "https://test.chetana-residence.com/",
+        "test.chetana-residence.com",
+    ):
+        with pytest.raises(ValidationError):
+            Settings(outside_browser_origin=wrong)
+
+
+def test_the_shared_change_check_takes_the_outside_address_with_its_csrf_pair() -> None:
+    """DL-391: every signed-in change (browser_security.require_browser_mutation) takes the
+    outside address only with the matching CSRF pair, and no third address."""
+
+    def change(origin: str, header_token: str) -> None:
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/anything",
+            "headers": [
+                (b"origin", origin.encode()),
+                (b"cookie", b"__Host-prm_csrf=csrf-token"),
+                (b"x-csrf-token", header_token.encode()),
+            ],
+        }
+        require_browser_mutation(Request(scope), settings)
+
+    settings = Settings(
+        allowed_browser_origin="https://property.test",
+        outside_browser_origin="https://test.chetana-residence.com",
+    )
+    change("https://property.test", "csrf-token")
+    change("https://test.chetana-residence.com", "csrf-token")
+    for origin, token in (
+        ("https://test.chetana-residence.com", "other-token"),
+        ("https://attacker.test", "csrf-token"),
+    ):
+        with pytest.raises(HTTPException) as refused:
+            change(origin, token)
+        assert refused.value.status_code == 403
 
 
 def test_sms_mfa_is_not_an_accepted_authentication_method() -> None:

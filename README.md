@@ -85,7 +85,9 @@ docker build --build-arg APP_BUILD_VERSION=<version-or-commit> -t property-renta
 ```
 
 Set `APP_ALLOWED_BROWSER_ORIGIN` to the exact HTTPS browser origin permitted to submit
-authentication mutations. It defaults to `https://localhost`. Authentication routes fail
+authentication mutations. It defaults to `https://localhost`. `APP_OUTSIDE_BROWSER_ORIGIN`
+(DL-391, unset by default) names one more exact HTTPS origin: the Mac test app's outside address
+behind Cloudflare Access (see "Open it from anywhere" below). Authentication routes fail
 closed with `503 Service Unavailable` until an atomic runtime authentication-flow adapter
 is configured; no in-memory or external-identity fallback is used.
 
@@ -322,6 +324,22 @@ app in the browser. Control-C or closing the window stops the screens, the billi
 API. Each year: step 6 again, then restart step 8. If the Mac's local network name
 changes (macOS may add "-2" after a name clash on the Wi-Fi), do step 6 again and restart steps 7
 and 8. Use Safari or Chrome; Firefox does not use the Mac's trusted certificates.
+
+**Open it from anywhere** (DL-391, optional, for testing): double-click `Set up outside
+access.command` (or run `sh scripts/local/outside-access-setup.sh`). It needs the domain of the
+address (for example `test.chetana-residence.com`) in your Cloudflare account. It installs
+Cloudflare's `cloudflared` with Homebrew, signs in to Cloudflare in the browser once, makes the
+tunnel `chetana-mac-test` and its address, and keeps its files in `.local/outside` (only your
+account can open the folder; never committed). Then, once, in the Cloudflare dashboard: Zero
+Trust, Access, Applications, a Self-hosted application for that address, with a policy that
+allows only the testers' emails (a one-time code is sent to the email). Run the set-up again: it
+checks that Cloudflare Access guards the address. From then on `Start test app.command` also
+starts the tunnel (log `.local/outside.log`), but only while Cloudflare Access guards the address,
+and the API accepts sign-ins from `https://ADDRESS` as well as from `https://NAME.local:5173`. The
+tunnel calls out to Cloudflare, so nothing on the router is opened; it reaches the screen server
+on this Mac only and checks its certificate against `.local/https/local-ca.pem`. The Mac must stay
+on and awake (System Settings, Energy, "Prevent automatic sleeping when the display is off").
+To turn it off: `sh scripts/local/outside-access-setup.sh off`, then start the test app again.
 
 Once a month, with the database started: `sh scripts/local/prune-sign-in-tries.sh` removes the
 wrong sign-in tries older than 30 days (owner answer (a) to Q-2026-10-23-175). It prints only how

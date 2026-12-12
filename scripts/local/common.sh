@@ -59,6 +59,43 @@ prm_fail() {
   exit 1
 }
 
+# DL-391: the Mac test app opened from anywhere through a Cloudflare tunnel, behind Cloudflare
+# Access. "Set up outside access.command" keeps its files in .local/outside (never committed):
+# the address, the tunnel's own key file and the tunnel's settings.
+PRM_OUTSIDE="$PRM_LOCAL/outside"
+PRM_OUTSIDE_HOST_SHAPE='^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+
+# Whether $1 is a usable outside address: lower-case letters, digits and hyphens, in two or more
+# parts joined by dots (for example test.chetana-residence.com).
+prm_outside_host_usable() {
+  printf '%s\n' "$1" | grep -Eq "$PRM_OUTSIDE_HOST_SHAPE"
+}
+
+# The outside address, or nothing when it is not set up (or the file holds anything else).
+prm_outside_host() {
+  [ -s "$PRM_OUTSIDE/address" ] || return 0
+  host=$(sed -n 1p "$PRM_OUTSIDE/address")
+  if prm_outside_host_usable "$host"; then
+    printf '%s\n' "$host"
+  fi
+}
+
+# Whether Cloudflare Access guards https://$1: a visitor without an Access sign-in must be sent
+# to the Cloudflare Access sign-in page (TEAM.cloudflareaccess.com). Anything else, no answer
+# (no internet) included, counts as not guarded, so the tunnel stays off.
+prm_outside_guarded() {
+  where=$(curl --silent --output /dev/null --max-time 20 --header 'Accept: text/html' \
+    --write-out '%{redirect_url}' "https://$1/" 2>/dev/null) || where=
+  rest=${where#https://}
+  [ "$rest" != "$where" ] || return 1
+  site=${rest%%/*}
+  case "$site" in
+    *[!a-z0-9.-]*) return 1 ;;
+    *.cloudflareaccess.com) return 0 ;;
+  esac
+  return 1
+}
+
 # The eight database password files the compose service reads (README, PostgreSQL and
 # migrations).
 PRM_PASSWORD_NAMES="admin migration runtime financial backup restore human_admin bootstrap"

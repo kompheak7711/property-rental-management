@@ -47,10 +47,30 @@ fi
 printf '   The billing worker runs too (log: .local/billing.log).\n'
 sh scripts/local/billing-worker.sh >> "$PRM_LOCAL/billing.log" 2>&1 &
 billing=$!
+# DL-391: the test app from anywhere, once "Set up outside access.command" has run (log:
+# .local/outside.log). The tunnel starts only when Cloudflare Access already guards the address,
+# so the screens are never open to everyone on the internet.
+tunnel=
+outside_host=$(prm_outside_host)
+if [ -n "$outside_host" ] && [ -s "$PRM_OUTSIDE/config.yml" ]; then
+  if ! command -v cloudflared >/dev/null 2>&1; then
+    printf '   The outside address stays off: cloudflared is missing. Run Set up outside access.command.\n'
+  elif prm_outside_guarded "$outside_host"; then
+    printf '   Open it from anywhere too: https://%s (log: .local/outside.log).\n' "$outside_host"
+    cloudflared tunnel --no-autoupdate --config "$PRM_OUTSIDE/config.yml" run \
+      >> "$PRM_LOCAL/outside.log" 2>&1 &
+    tunnel=$!
+  else
+    printf '   The outside address stays off: Cloudflare Access does not guard https://%s.\n' \
+      "$outside_host"
+    printf '   Run Set up outside access.command to see what is missing.\n'
+  fi
+fi
 stop_screens() {
   kill "$screens" 2>/dev/null || true
   [ -z "$bots" ] || kill "$bots" 2>/dev/null || true
   kill "$billing" 2>/dev/null || true
+  [ -z "$tunnel" ] || kill "$tunnel" 2>/dev/null || true
 }
 trap stop_screens EXIT INT TERM HUP
 
