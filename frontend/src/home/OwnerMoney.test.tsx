@@ -117,8 +117,11 @@ describe("Home Financial summary and Attendance (UI v81)", () => {
       "Spent this month$420.00Budget $600.00",
       "Profit this year$4,125.00",
     ]);
-    // Owner 12/11/2026 10:47: the five cards are one row from an iPad up.
-    expect(box.querySelector(".ui-kpis.ui-om")).toHaveClass("ui-five");
+    // UX-21 (DL-388): the Financial summary is the shared card grid, 4 a row from 920 px of its
+    // own width, with no class of its own for a count per row (no longer five in a row).
+    expect(box.querySelector(".ui-kpis.ui-om")?.className).toBe(
+      "ui-kpis ui-home-kpis ui-om",
+    );
     expect(api.report).toHaveBeenCalledWith("property-1", "budget", {
       month: "2026-11-01",
     });

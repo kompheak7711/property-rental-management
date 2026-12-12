@@ -1,11 +1,14 @@
 // UI v81 (owner 08/11/2026 06:55, point 4): every screen in e2e/screens.ts at the five sizes.
 // The check FAILS on: horizontal page overflow; a button, link or tab under 44 × 44 px; colour
 // contrast under 4.5:1 (axe-core); cut-off text or numbers; a role badge inside a button; a
-// card alone in a grid row on a desktop; two stacked tables; and (owner 08/11/2026 09:57) any
-// visible text that is an internal ID or placeholder ("LEASE-" + hex, a UUID, "Primary Lease
-// Customer"...). Owner 12/11/2026 10:47: a five-in-a-row card grid (Home) holds five cards in
-// its first row from an iPad up, and on a wide screen the menu's colour fills its column to the
-// bottom of the page. U3 (DL-313): a text size off the scale. The side menu is checked with the
+// card alone in a grid row on a desktop (not in a card grid, see 5b); two stacked tables; and
+// (owner 08/11/2026 09:57) any visible text that is an internal ID or placeholder ("LEASE-" +
+// hex, a UUID, "Primary Lease Customer"...). Card grids (UX-21 to UX-23, DL-388): a grid of
+// number cards holds 4 cards a row when the grid is 920 px wide or more and 2 under it, never 3
+// or 5, its last row left-aligned, its cards of one width and one height; check 12 measures
+// Home with 16 cards, as the owner saw it live. Owner 12/11/2026 10:47: on a wide screen the
+// menu's colour fills its column to the bottom of the page. U3 (DL-313): a text size off the
+// scale. The side menu is checked with the
 // page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
 // One title line (UX-01, UX-02, DL-389): the title is at one height in its header on every page,
@@ -151,14 +154,20 @@ function audit([width, headOnly]: [number, boolean]): string[] {
       problems.push(`role badge inside a button: ${describe(el)}`);
   }
 
-  // 5. A card alone in a grid row on a desktop.
+  // 5. A card alone in a grid row on a desktop. A card grid (.ui-kpis) is measured by 5b
+  //    (cardGrids), where one card may be alone in the last row, at the left (UX-22).
   if (desktop) {
     const grids = new Set<HTMLElement>();
     for (const card of view.querySelectorAll<HTMLElement>(
       ".ui-card, .ui-kpi, .ui-tile, [class*='card']",
     )) {
       const parent = card.parentElement;
-      if (parent !== null && visible(card)) grids.add(parent);
+      if (
+        parent !== null &&
+        !parent.classList.contains("ui-kpis") &&
+        visible(card)
+      )
+        grids.add(parent);
     }
     for (const grid of grids) {
       const cards = [...grid.children].filter(
@@ -181,24 +190,7 @@ function audit([width, headOnly]: [number, boolean]): string[] {
     }
   }
 
-  // 5b. Owner 12/11/2026 10:47: five cards in a row from an iPad up (Home).
-  if (width >= 700)
-    for (const grid of view.querySelectorAll<HTMLElement>(".ui-kpis.ui-five")) {
-      const cards = [...grid.children].filter(
-        (child): child is HTMLElement =>
-          child instanceof HTMLElement && visible(child),
-      );
-      const lead = cards[0];
-      if (lead === undefined || cards.length < 5) continue;
-      const top = Math.round(lead.getBoundingClientRect().top);
-      const first = cards.filter(
-        (card) => Math.round(card.getBoundingClientRect().top) === top,
-      ).length;
-      if (first !== 5)
-        problems.push(
-          `not five cards in the first row: ${describe(grid)} (${String(first)} of ${String(cards.length)})`,
-        );
-    }
+  // 5b. Card grids: see cardGrids below, run beside this audit.
 
   // 5c. Owner 12/11/2026 10:47: on a wide screen (the menu beside the page) the menu's colour
   //     fills its column to the bottom of the page, however long the page is.
@@ -347,6 +339,85 @@ function audit([width, headOnly]: [number, boolean]): string[] {
   return headOnly ? headProblems : [...problems, ...headProblems];
 }
 
+/** 5b. Card grids (UI standard UX-21 to UX-23, DL-388; audit SHL-09, SHL-10, SHL-11). Runs in
+ *  the page. A grid of number cards (.ui-kpis) measures its own width, not the window's: 4 cards
+ *  a row when the grid is 920 px wide or more, 2 under it, never 3 or 5. Every row but the last
+ *  holds that many cards, the last row no more, and the last row starts at the grid's left
+ *  edge. All the cards of a grid have one width and one height. 1 px is allowed. */
+function cardGrids(): string[] {
+  const problems: string[] = [];
+  const view = document.getElementById("shell-view") ?? document.body;
+  const visible = (el: Element): boolean => {
+    if (el.closest("[hidden]") !== null) return false;
+    const folded = el.closest("details:not([open])");
+    if (folded !== null && el.closest("summary")?.parentElement !== folded)
+      return false;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    const box = el.getBoundingClientRect();
+    return box.width > 1 && box.height > 1;
+  };
+  const name = (el: Element): string => {
+    const cls = el.getAttribute("class");
+    return `<${el.tagName.toLowerCase()}${cls ? ` class="${cls}"` : ""}>`;
+  };
+  const px = (value: number) => String(Math.round(value));
+  for (const grid of view.querySelectorAll<HTMLElement>(".ui-kpis")) {
+    if (!visible(grid)) continue;
+    const boxes = [...grid.children]
+      .filter(
+        (child): child is HTMLElement =>
+          child instanceof HTMLElement && visible(child),
+      )
+      .map((card) => card.getBoundingClientRect());
+    if (boxes.length === 0) continue;
+    // The grid's own width: its content box, which a container query measures.
+    const style = getComputedStyle(grid);
+    const padLeft = parseFloat(style.paddingLeft);
+    const width = grid.clientWidth - padLeft - parseFloat(style.paddingRight);
+    const left =
+      grid.getBoundingClientRect().left +
+      parseFloat(style.borderLeftWidth) +
+      padLeft;
+    const columns = width >= 920 ? 4 : 2;
+    // The rows, by the top edge of their cards.
+    const rows: DOMRect[][] = [];
+    for (const box of boxes) {
+      const row = rows.find(
+        (items) => Math.abs((items[0]?.top ?? 0) - box.top) <= 1,
+      );
+      if (row === undefined) rows.push([box]);
+      else row.push(box);
+    }
+    rows.sort((a, b) => (a[0]?.top ?? 0) - (b[0]?.top ?? 0));
+    const counts = rows.map((row) => row.length);
+    const last = rows[rows.length - 1] ?? [];
+    if (
+      counts.slice(0, -1).some((count) => count !== columns) ||
+      last.length > columns
+    )
+      problems.push(
+        `card grid ${name(grid)} ${px(width)} px wide: rows of ${counts.join(", ")} cards, not ${String(columns)} in a row (UX-21)`,
+      );
+    const start = Math.min(...last.map((box) => box.left));
+    if (Math.abs(start - left) > 1)
+      problems.push(
+        `card grid ${name(grid)}: the last row starts ${px(start - left)} px from the grid's left edge, not at it (UX-22)`,
+      );
+    const widths = boxes.map((box) => box.width);
+    if (Math.max(...widths) - Math.min(...widths) > 1)
+      problems.push(
+        `card grid ${name(grid)}: cards ${px(Math.min(...widths))} to ${px(Math.max(...widths))} px wide, not one width (UX-22)`,
+      );
+    const heights = boxes.map((box) => box.height);
+    if (Math.max(...heights) - Math.min(...heights) > 1)
+      problems.push(
+        `card grid ${name(grid)}: cards ${px(Math.min(...heights))} to ${px(Math.max(...heights))} px tall, not one height (UX-23)`,
+      );
+  }
+  return problems;
+}
+
 async function contrast(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .include("#shell-view")
@@ -421,6 +492,7 @@ for (const screen of SCREENS) {
       const headOnly = screen.only === "head";
       const problems = [
         ...(await page.evaluate(audit, [width, headOnly] as [number, boolean])),
+        ...(headOnly ? [] : await page.evaluate(cardGrids)),
         ...(headOnly ? [] : await contrast(page)),
       ];
       expect(
@@ -587,3 +659,39 @@ test("fitted look, Expense requests at 1440×900", async ({ page }) => {
     `fitted look lost, ledger-expense-requests, en at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
   ).toEqual([]);
 });
+
+// 12. Card grid on Home (T03; UX-21 to UX-23, DL-388). The owner saw 16 Home cards in rows of
+//     5, 5, 3 and 3 at a desktop width (live check 12/12/2026); DL-388 asks for 4 a row. The
+//     recorded Home draws 15 cards, so its last card is copied into the Home card grid until it
+//     holds 16. Then the card-grid check (5b) runs on the page, in English and in Khmer.
+const HOME_CARDS = 16;
+for (const language of ["en", "km"])
+  test(`card grid, home with 16 cards, ${language} at 1440×900`, async ({
+    page,
+  }) => {
+    const width = 1440;
+    const height = 900;
+    const screen = SCREENS.find((item) => item.name === "home");
+    if (screen === undefined) throw new Error("no screen home");
+    await page.setViewportSize({ width, height });
+    await open(page, screen, { "chetana.language": language });
+    const grid = page.locator(".ui-kpis.ui-home-kpis:not(.ui-om)");
+    await expect(grid).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(600);
+    const count = await grid.evaluate((el, wanted) => {
+      const last = el.lastElementChild;
+      while (last !== null && el.children.length < wanted)
+        el.appendChild(last.cloneNode(true));
+      return el.children.length;
+    }, HOME_CARDS);
+    const problems = await page.evaluate(cardGrids);
+    if (count !== HOME_CARDS)
+      problems.unshift(
+        `the Home card grid holds ${String(count)} cards, not ${String(HOME_CARDS)}`,
+      );
+    expect(
+      problems,
+      `home at ${String(width)}×${String(height)}, ${language}, ${String(count)} cards:\n${problems.join("\n")}`,
+    ).toEqual([]);
+  });

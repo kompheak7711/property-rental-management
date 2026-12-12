@@ -41,7 +41,6 @@ const ALLOWED = new Set([
   "max-width: 520px",
   "max-width: 600px",
   "max-width: 620px",
-  "min-width: 700px",
   "max-width: 760px",
   "max-width: 900px",
   "min-width: 1200px",
