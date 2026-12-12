@@ -82832,6 +82832,36 @@
       "test_path": "frontend/src/payments/PaymentsBatch.test.tsx",
       "status": "implemented",
       "notes": "Receive payment in Khmer shows every number in Latin digits (UX-50): the form with the payer's Customer card, a riel amount the app rate refuses, the confirm dialog and the saved page show no Khmer digit."
+    },
+    {
+      "test_id": "test_the_outside_address_of_the_mac_test_app_is_one_more_exact_origin",
+      "upstream_ids": [
+        "DL-391"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_authentication_api.py",
+      "status": "implemented",
+      "notes": "With APP_OUTSIDE_BROWSER_ORIGIN set, a sign-in from that exact address is accepted like one from the app's own address; without it, or from any other address or port, it is refused (403); the setting takes only an https origin with no path."
+    },
+    {
+      "test_id": "test_the_shared_change_check_takes_the_outside_address_with_its_csrf_pair",
+      "upstream_ids": [
+        "DL-391"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_authentication_api.py",
+      "status": "implemented",
+      "notes": "The shared change check accepts the outside address only with the matching CSRF pair, and refuses a third address."
+    },
+    {
+      "test_id": "test_the_outside_address_opens_only_behind_cloudflare_access",
+      "upstream_ids": [
+        "DL-391"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_local_run_scripts.py",
+      "status": "implemented",
+      "notes": "The Mac test app's tunnel starts only after the Cloudflare Access check, reaches the screen server only and checks its certificate (no TLS verify off); the address file is used only when it holds a plain address; the Access check accepts only a redirect to a cloudflareaccess.com sign-in page; the set-up refuses to run without Terminal, and off moves the files aside."
     }
   ]
 }

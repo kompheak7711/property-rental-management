@@ -32,6 +32,11 @@ class Settings(BaseSettings):
         default="https://localhost",
         pattern=r"^https://[^/]+$",
     )
+    # DL-391 (12 Dec 2026): the Mac test app may also be opened from anywhere, through a
+    # Cloudflare tunnel behind Cloudflare Access. That outside address is the one other Origin a
+    # change may come from. Unset (the cloud server, and a Mac without the tunnel), only
+    # allowed_browser_origin is accepted, as before.
+    outside_browser_origin: str | None = Field(default=None, pattern=r"^https://[^/]+$")
     # Login sub-slice L3c-1 (owner answer (a) to Q-2026-10-21-155): paths only, never a key or a
     # list. Both files are read once at start-up; since login sub-slice L4 the blocklist file is
     # required like the key file.
@@ -85,3 +90,10 @@ class Settings(BaseSettings):
     aba_payway_api_key_file: str | None = Field(
         default=None, validation_alias="APP_ABA_PAYWAY_API_KEY_FILE"
     )
+
+    def browser_origin_allowed(self, origin: str | None) -> bool:
+        """Whether a browser change may come from this Origin: the app's own address, or the
+        outside address of DL-391 when one is set. The comparison is exact, as before."""
+        if origin is None:
+            return False
+        return origin in (self.allowed_browser_origin, self.outside_browser_origin)

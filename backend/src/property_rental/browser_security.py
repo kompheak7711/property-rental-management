@@ -16,7 +16,7 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 def require_browser_mutation(request: Request, settings: Settings) -> None:
     """Require the configured Origin and a double-submit CSRF token."""
-    if request.headers.get("origin") != settings.allowed_browser_origin:
+    if not settings.browser_origin_allowed(request.headers.get("origin")):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
     cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
     header_token = request.headers.get("X-CSRF-Token")

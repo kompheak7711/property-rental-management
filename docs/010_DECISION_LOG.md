@@ -5209,3 +5209,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text.
 - **Links:** DL-311, DL-387, DL-388, DL-389.
 - **Decision date:** 2026-12-10.
+
+## DL-391 — Open the Mac test app from anywhere, through a Cloudflare tunnel behind Cloudflare Access
+
+- **Type:** `OWNER DECISION` and `IMPLEMENTATION` (owner ask, 12 Dec 2026: "If I want to access this application from anywhere by hosting in mac mini for testing, how to do it?"; the owner chose Cloudflare Tunnel with Cloudflare Access on the card of the same day). The technical choices below are Claude's. No database, route, money rule, permission or wording change in the app.
+- **Before.** The Mac test app opened only on the office Wi-Fi, at `https://NAME.local:5173`. The API accepted a sign-in or a change only from that one address (`APP_ALLOWED_BROWSER_ORIGIN`, an exact match), and the screen server let in only `.local` names.
+- **Rule.**
+  - The test app may also be opened from one outside address, such as `test.chetana-residence.com`, for testing. Cloudflare Access guards it: only the emails the owner lists get a one-time code, and only then does the app's own sign-in (password and sign-in code) show.
+  - The tunnel runs only while Cloudflare Access guards the address. `Start test app.command` checks it at every start: a visitor without an Access sign-in must be sent to the Cloudflare Access sign-in page (`TEAM.cloudflareaccess.com`); any other answer, or no answer, leaves the tunnel off and says so.
+  - The cloud server is not changed: it never sets the outside address, so it accepts only its own address, as before (DL-275).
+- **Built.**
+  - `APP_OUTSIDE_BROWSER_ORIGIN` (`Settings.outside_browser_origin`, an `https://` origin or unset) and `Settings.browser_origin_allowed`: the four Origin checks (sign-in routes, the shared change check, access administration and customers) accept the app's own address or this one, each an exact match. The CSRF pair is still required for every change.
+  - `scripts/local/outside-access-setup.sh` and `Set up outside access.command`: they ask for the address, install `cloudflared` with Homebrew, sign in to Cloudflare in the browser once, make the tunnel `chetana-mac-test` (or fetch the key file of the tunnel made before) and its DNS name, write `.local/outside/config.yml`, check it with `cloudflared tunnel ingress validate`, and check Cloudflare Access, listing the dashboard steps when it is missing. `off` moves the address and the settings aside.
+  - `start-test-app.sh` starts `cloudflared tunnel run` with those settings (log `.local/outside.log`) and stops it with the app; `start-api.sh` sets `APP_OUTSIDE_BROWSER_ORIGIN`; `frontend/vite.config.ts` lets the outside address in.
+- **Technical choices (Claude).** A tunnel made on the Mac with `cloudflared tunnel login` and `create` (its key file in `.local/outside`, written by cloudflared, mode 0400), so the owner sets up only the Access application in the dashboard. The tunnel reaches `https://127.0.0.1:5173` only and checks the screen server's certificate against the Mac's local authority (`caPool`, `originServerName: NAME.local`), never "no TLS verify". Every other address answers 404. The address must be lower-case letters, digits and hyphens in dotted parts; any other file content is ignored, by the scripts and by the screen server alike. The API still trusts `X-Forwarded-For` from 127.0.0.1 only, so each outside visitor keeps their own sign-in waits.
+- **Not built.** No Tailscale. The screens are still served by the development screen server on the Mac (slower over the internet than the cloud server's built screens). The test app still needs someone at the Mac after a restart (the API asks for the Mac password).
+- **Tests.** New: `test_the_outside_address_of_the_mac_test_app_is_one_more_exact_origin`, `test_the_shared_change_check_takes_the_outside_address_with_its_csrf_pair`, `test_the_outside_address_opens_only_behind_cloudflare_access`. Changed: `test_every_local_script_parses_and_reads_secrets_only_from_files` (the new script).
+- **Khmer:** no new text in the app.
+- **Links:** DL-081, DL-275, DL-286, DL-287.
+- **Decision date:** 2026-12-12.

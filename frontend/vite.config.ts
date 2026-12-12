@@ -25,6 +25,22 @@ if (process.env.PRM_LOCAL_HTTPS === "1" && localHttps === undefined) {
   );
 }
 
+// DL-391: the outside address of "Set up outside access.command" (the Mac test app opened from
+// anywhere through a Cloudflare tunnel, behind Cloudflare Access) is let in too. The file holds
+// one address, such as test.chetana-residence.com; anything else is ignored.
+const outsideAddressFile = fileURLToPath(
+  new URL("../.local/outside/address", import.meta.url),
+);
+const outsideHost = existsSync(outsideAddressFile)
+  ? (readFileSync(outsideAddressFile, "utf8").split("\n")[0] ?? "").trim()
+  : "";
+const outsideHosts =
+  /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(
+    outsideHost,
+  )
+    ? [outsideHost]
+    : [];
+
 const api = {
   target: "http://127.0.0.1:8000",
   changeOrigin: false,
@@ -36,7 +52,7 @@ export default defineConfig({
   server: {
     ...(localHttps === undefined
       ? {}
-      : { https: localHttps, allowedHosts: [".local"] }),
+      : { https: localHttps, allowedHosts: [".local", ...outsideHosts] }),
     proxy: {
       "/api": api,
       // V1-060: the Property, Unit, Unit setup and Reservation routes have no /api/v1 prefix

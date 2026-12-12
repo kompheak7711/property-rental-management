@@ -49,6 +49,7 @@ def test_every_local_script_parses_and_reads_secrets_only_from_files() -> None:
         "make-certificate.sh",
         "make-secrets.sh",
         "migrate.sh",
+        "outside-access-setup.sh",
         "prune-sign-in-tries.sh",
         "seed-design-data.sh",
         "setup-property.sh",
@@ -328,6 +329,91 @@ def test_the_mac_copy_of_the_cloud_backups_keeps_the_key_off_command_lines(
             check=False,
         )
         assert result.returncode == 1 and message in result.stderr
+
+
+def test_the_outside_address_opens_only_behind_cloudflare_access(copied_repository: Path) -> None:
+    """DL-391: the Mac test app opened from anywhere. The tunnel starts only while Cloudflare
+    Access guards the address, it checks the screen server's certificate, the address file is
+    used only when it holds a plain address, and the set-up refuses to run without Terminal."""
+    setup = (LOCAL_SCRIPTS / "outside-access-setup.sh").read_text(encoding="utf-8")
+    assert "service: https://127.0.0.1:5173" in setup
+    assert "originServerName: $name.local" in setup
+    assert "caPool: '$PRM_HTTPS/local-ca.pem'" in setup
+    assert "  - service: http_status:404" in setup
+    assert "noTLSVerify" not in setup
+    start = (LOCAL_SCRIPTS / "start-test-app.sh").read_text(encoding="utf-8")
+    assert start.index('elif prm_outside_guarded "$outside_host"; then') < start.index(
+        "cloudflared tunnel --no-autoupdate"
+    )
+    assert '[ -z "$tunnel" ] || kill "$tunnel"' in start
+    start_api = (LOCAL_SCRIPTS / "start-api.sh").read_text(encoding="utf-8")
+    assert 'APP_OUTSIDE_BROWSER_ORIGIN="https://$outside_host"' in start_api
+    launcher = REPOSITORY_ROOT / "Set up outside access.command"
+    assert "sh scripts/local/outside-access-setup.sh" in launcher.read_text(encoding="utf-8")
+
+    common = copied_repository / "scripts" / "local" / "common.sh"
+    outside = copied_repository / ".local" / "outside"
+    outside.mkdir(parents=True)
+
+    def outside_host() -> str:
+        return subprocess.run(
+            ["sh", "-c", '. "$0"; prm_outside_host', str(common)],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    assert outside_host() == ""
+    for written, used in (
+        ("test.chetana-residence.com\n", "test.chetana-residence.com\n"),
+        ("Test.Chetana-Residence.com\n", ""),
+        ("test.example.com; touch x\n", ""),
+        ("localhost\n", ""),
+        ("-test.example.com\n", ""),
+    ):
+        (outside / "address").write_text(written, encoding="utf-8")
+        assert outside_host() == used
+
+    # A stand-in curl gives the address Cloudflare would send a visitor to.
+    bin_folder = copied_repository / "bin"
+    bin_folder.mkdir()
+    curl = bin_folder / "curl"
+    for sent_to, guarded in (
+        ("https://chetana.cloudflareaccess.com/cdn-cgi/access/login/test.example.com?kid=1", True),
+        ("", False),
+        ("https://test.example.com/", False),
+        ("https://evil.example/a.cloudflareaccess.com/", False),
+        ("https://evil.example?a.cloudflareaccess.com/", False),
+    ):
+        curl.write_text(f"#!/bin/sh\nprintf '%s' '{sent_to}'\n", encoding="utf-8")
+        curl.chmod(0o755)
+        result = subprocess.run(
+            ["sh", "-c", '. "$0"; prm_outside_guarded test.example.com', str(common)],
+            check=False,
+            env={**os.environ, "PATH": f"{bin_folder}:{os.environ['PATH']}"},
+        )
+        assert (result.returncode == 0) is guarded
+
+    script = copied_repository / "scripts" / "local" / "outside-access-setup.sh"
+    refused = subprocess.run(
+        ["sh", str(script)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert refused.returncode == 1 and "Run it in Terminal" in refused.stderr
+    (outside / "config.yml").write_text("tunnel: x\n", encoding="utf-8")
+    off = subprocess.run(
+        ["sh", str(script), "off"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert off.returncode == 0
+    assert sorted(path.name for path in outside.iterdir()) == ["address.off", "config.yml.off"]
+    assert outside_host() == ""
 
 
 def test_the_owner_set_up_refuses_to_run_without_a_terminal(copied_repository: Path) -> None:

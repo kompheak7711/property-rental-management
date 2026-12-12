@@ -34,6 +34,13 @@ APP_ENVIRONMENT=production
 APP_TOTP_KEY_FILE=/dev/fd/4
 APP_PASSWORD_BLOCKLIST_FILE=$PRM_BLOCKLIST
 APP_ALLOWED_BROWSER_ORIGIN=$origin
+# DL-391: the outside address too, once "Set up outside access.command" has run. The tunnel
+# reaches the screens only behind Cloudflare Access (start-test-app.sh checks it first).
+outside_host=$(prm_outside_host)
+if [ -n "$outside_host" ]; then
+  APP_OUTSIDE_BROWSER_ORIGIN="https://$outside_host"
+  export APP_OUTSIDE_BROWSER_ORIGIN
+fi
 # HRIS phase 6: employee documents and the staff bot's card photos stay on this Mac, in a
 # folder only you can open (.local is never committed).
 APP_HR_FILES_DIRECTORY="$PRM_LOCAL/hr-files"
@@ -58,6 +65,7 @@ if [ -s "$PRM_SECRETS/aba_merchant_id" ] && [ -s "$PRM_SECRETS/aba_api_key" ]; t
   export APP_ABA_PAYWAY_HOST APP_ABA_PAYWAY_MERCHANT_ID_FILE APP_ABA_PAYWAY_API_KEY_FILE
 fi
 printf 'API for %s, on 127.0.0.1:8000. Stop it with Control-C.\n' "$APP_ALLOWED_BROWSER_ORIGIN"
+[ -z "$outside_host" ] || printf 'It also accepts %s (DL-391).\n' "$APP_OUTSIDE_BROWSER_ORIGIN"
 cd "$PRM_ROOT/backend"
 # The screen server adds X-Forwarded-For; it is trusted from 127.0.0.1 only, so each device on the
 # Wi-Fi keeps its own sign-in waits and audit address, and none can claim another's.

@@ -497,7 +497,7 @@ class RecoveryCodeSetSummaryResponse(BaseModel):
 
 
 def _require_browser_origin(request: Request, settings: Settings) -> None:
-    if request.headers.get("origin") != settings.allowed_browser_origin:
+    if not settings.browser_origin_allowed(request.headers.get("origin")):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
 
