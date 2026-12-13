@@ -1141,14 +1141,14 @@ const TEXT = {
   kh_bb: ["Value in the books ({0})", "តម្លៃក្នុងសៀវភៅ ({0})"],
   kh_bn: [
     "On the last day of each month the app values the riel in the bank at the month-end rate. The difference goes to 4100.",
-    "នៅថ្ងៃចុងខែ កម្មវិធីវាយតម្លៃរៀលក្នុងធនាគារតាមអត្រាចុងខែ។ ភាពខុសគ្នាចូល ៤១០០។",
+    "នៅថ្ងៃចុងខែ កម្មវិធីវាយតម្លៃរៀលក្នុងធនាគារតាមអត្រាចុងខែ។ ភាពខុសគ្នាចូល 4100។",
   ],
   kh_q: ["Riel held", "រៀលដែលកាន់"],
-  kh_b: ["Value in the books (1011)", "តម្លៃក្នុងសៀវភៅ (១០១១)"],
+  kh_b: ["Value in the books (1011)", "តម្លៃក្នុងសៀវភៅ (1011)"],
   kh_last: ["Last month-end value", "តម្លៃចុងខែចុងក្រោយ"],
   kh_n: [
     "On the last day of each month the app values riel cash at the month-end rate. The difference goes to 4100.",
-    "នៅថ្ងៃចុងខែ កម្មវិធីវាយតម្លៃសាច់ប្រាក់រៀលតាមអត្រាចុងខែ។ ភាពខុសគ្នាចូល ៤១០០។",
+    "នៅថ្ងៃចុងខែ កម្មវិធីវាយតម្លៃសាច់ប្រាក់រៀលតាមអត្រាចុងខែ។ ភាពខុសគ្នាចូល 4100។",
   ],
   br_e_reason: ["Enter a reason.", "សូមប្រាប់មូលហេតុ។"],
   bk_book: ["Book balance ({1}) on {0}", "សៀវភៅធនាគារ ({1}) នៅ {0}"],

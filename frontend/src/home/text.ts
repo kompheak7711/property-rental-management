@@ -172,7 +172,7 @@ const TEXT = {
   ],
   om_t: ["Financial summary", "សង្ខេបហិរញ្ញវត្ថុ"], // new
   om_cash: ["Cash & bank", "សាច់ប្រាក់ និងធនាគារថ្ងៃនេះ"], // new
-  om_over: ["30+ days late", "ជំពាក់លើស ៣០ ថ្ងៃ"], // new
+  om_over: ["30+ days late", "ជំពាក់លើស 30 ថ្ងៃ"], // new
   om_spent: ["Spent this month", "ចំណាយខែនេះ"], // new
   om_spent_s: ["Budget {0}", "ថវិកា {0}"], // new
   om_nobudget: ["No budget for this month", "គ្មានថវិកាសម្រាប់ខែនេះ"], // new

@@ -336,6 +336,76 @@ describe("Bank and cash", () => {
     });
   });
 
+  it("TEST-FE-2783 (UX-50) Bank and cash in Khmer shows the account numbers on the Riel cash and Riel in the bank cards in Latin digits", async () => {
+    const api = fakeApi({
+      read: vi.fn(() =>
+        Promise.resolve({
+          ...DATA,
+          riel_bank: {
+            code: "1021",
+            held_riel: 820_000,
+            book_cents: 20_000,
+            last_month_end: "2026-10-31",
+            last_entry_number: "JE260566",
+          },
+        }),
+      ),
+    });
+    render(
+      <BankCashPage
+        active
+        api={api}
+        capabilities={null}
+        language="km"
+        propertyId="prop-1"
+      />,
+    );
+    // Only the two riel cards: other ledger texts are not part of this check.
+    const cards = await waitFor(() => {
+      const found = [
+        '[aria-labelledby="kh-title"]',
+        '[aria-labelledby="khb-title"]',
+      ].map((selector) => document.querySelector(selector));
+      expect(found).not.toContain(null);
+      return found.filter((card): card is Element => card !== null);
+    });
+
+    /** Every text node and every aria-label, title and placeholder in the cards with a Khmer digit (០-៩). */
+    const digit = /[០-៩]/;
+    const where = (element: Element | null) =>
+      element === null
+        ? "(no element)"
+        : `${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join("")}`;
+    const found: string[] = [];
+    for (const card of cards) {
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+      for (
+        let node = walker.nextNode();
+        node !== null;
+        node = walker.nextNode()
+      ) {
+        const text = node.nodeValue ?? "";
+        if (digit.test(text))
+          found.push(`${where(node.parentElement)} "${text.trim()}"`);
+      }
+      for (const element of card.querySelectorAll(
+        "[aria-label], [title], [placeholder]",
+      )) {
+        for (const name of ["aria-label", "title", "placeholder"]) {
+          const value = element.getAttribute(name);
+          if (value !== null && digit.test(value))
+            found.push(`${where(element)} [${name}] "${value}"`);
+        }
+      }
+    }
+    expect
+      .soft(
+        found,
+        `Bank and cash riel cards (km): UX-50 wants Latin digits (0-9); found Khmer digits in ${String(found.length)} text(s): ${found.join(" | ")}`,
+      )
+      .toEqual([]);
+  });
+
   it("TEST-FE-1184 shows a matched month and a counted month as done", async () => {
     const done: BankCash = {
       ...DATA,

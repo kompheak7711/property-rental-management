@@ -1,5 +1,6 @@
 // UI v81 (design v81 Home; owner 12/11/2026): the Financial summary box and what the
-// Attendance card counts. TEST-FE-1907, TEST-FE-1908, TEST-FE-1943.
+// Attendance card counts. TEST-FE-1907, TEST-FE-1908, TEST-FE-1943. UX-50 (Latin digits in
+// Khmer): TEST-FE-2782.
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -157,6 +158,61 @@ describe("Home Financial summary and Attendance (UI v81)", () => {
       "#/statements?show=budget",
       "#/statements?show=profit-and-loss",
     ]);
+  });
+
+  it("TEST-FE-2782 (UX-50) the Home Financial summary in Khmer shows every number in Latin digits, the 30+ days late card included", async () => {
+    const api = {
+      report: vi.fn((_: string, name: ReportName) =>
+        REPORTS[name] === undefined
+          ? Promise.reject(new Error("not read"))
+          : Promise.resolve(REPORTS[name]),
+      ),
+    };
+    render(
+      <OwnerMoney
+        active
+        api={api}
+        language="km"
+        propertyId="property-1"
+        today="2026-11-07"
+      />,
+    );
+    const box = await screen.findByRole("region", {
+      name: "សង្ខេបហិរញ្ញវត្ថុ",
+    });
+
+    /** Every text node and every aria-label, title and placeholder in the box with a Khmer digit (០-៩). */
+    const digit = /[០-៩]/;
+    const where = (element: Element | null) =>
+      element === null
+        ? "(no element)"
+        : `${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join("")}`;
+    const found: string[] = [];
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (
+      let node = walker.nextNode();
+      node !== null;
+      node = walker.nextNode()
+    ) {
+      const text = node.nodeValue ?? "";
+      if (digit.test(text))
+        found.push(`${where(node.parentElement)} "${text.trim()}"`);
+    }
+    for (const element of box.querySelectorAll(
+      "[aria-label], [title], [placeholder]",
+    )) {
+      for (const name of ["aria-label", "title", "placeholder"]) {
+        const value = element.getAttribute(name);
+        if (value !== null && digit.test(value))
+          found.push(`${where(element)} [${name}] "${value}"`);
+      }
+    }
+    expect
+      .soft(
+        found,
+        `Home Financial summary (km): UX-50 wants Latin digits (0-9); found Khmer digits in ${String(found.length)} text(s): ${found.join(" | ")}`,
+      )
+      .toEqual([]);
   });
 
   it("TEST-FE-1908 the Attendance card counts the people to check: scans to check and people with no check-out, a person with both once", () => {
