@@ -20,6 +20,7 @@ import {
 } from "../settlementClient";
 import { momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { CardGrid } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import { serverWords } from "../shell/serverText";
@@ -550,7 +551,7 @@ export function ApprovalsPage({
           <p>{toast}</p>
         </div>
       )}
-      <div className="ui-kpis">{cards}</div>
+      <CardGrid>{cards}</CardGrid>
       <div className="ui-card pad0">
         {filter !== "all" && (
           <div className="ui-listbar">

@@ -91,7 +91,7 @@ import { Kv, type Mark, Step } from "./parts";
 import { type SettlementState, readSettlement } from "./settlement";
 import { SettlementStep } from "./SettlementStep";
 import { conditionText, mt } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const STEP_CHIPS: Record<MoveOutStep, [Tone, ShellIcon]> = {
   soon: ["warn", "clock"],
@@ -342,7 +342,7 @@ function MoveoutList({
           <p>{mt(language, "settle_failed")}</p>
         </div>
       )}
-      <div className="ui-kpis">
+      <CardGrid>
         {cards.map(([value, icon, tone]) => (
           <CountCard
             icon={icon}
@@ -356,7 +356,7 @@ function MoveoutList({
             value={here.filter((row) => stageOf(row.step) === value).length}
           />
         ))}
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">

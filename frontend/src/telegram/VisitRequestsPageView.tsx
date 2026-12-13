@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fdt } from "../frontdeskai/text";
 import { momentText } from "../shell/format";
 import { type ShellIcon } from "../shell/icons";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 import { Chip, CountCard, type Tone } from "../shell/ui";
 import { useShowFromAddress } from "../shell/useHashPage";
 import { type Language } from "../signInText";
@@ -326,7 +326,7 @@ export function VisitRequestsPageView({
   return (
     <>
       {head}
-      <div className="ui-kpis">
+      <CardGrid>
         {VISIT_CARDS.map(([value, icon, tone, key]) => (
           <CountCard
             icon={icon}
@@ -343,7 +343,7 @@ export function VisitRequestsPageView({
             }
           />
         ))}
-      </div>
+      </CardGrid>
       {failure !== null && (
         <p className="ui-error" role="alert">
           {failure}

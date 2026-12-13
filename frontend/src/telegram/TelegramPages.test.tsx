@@ -962,6 +962,11 @@ describe("Office › Telegram", () => {
       "Failed to send0Failing for 12 hours or more",
       "Not received within 7 days0These messages are deleted and lost. This should be 0.",
     ]);
+    // The four cards sit in one card grid that a screen reader reads as a list (UX-20).
+    const grid = cards[0]?.parentElement;
+    expect(grid).toHaveAttribute("role", "list");
+    expect(grid).toHaveClass("ui-kpis");
+    for (const card of cards) expect(card.parentElement).toBe(grid);
     const outbox = screen.getByRole("region", {
       name: "Messages not sent yet",
     });

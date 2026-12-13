@@ -82835,6 +82835,16 @@
       "notes": "Receive payment in Khmer shows every number in Latin digits (UX-50): the form with the payer's Customer card, a riel amount the app rate refuses, the confirm dialog and the saved page show no Khmer digit."
     },
     {
+      "test_id": "TEST-FE-2780",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "P1 of the UI standard, the card-grid part (UX-20): no screen file outside shell/ writes ui-kpis or hr-ov-tiles, so every row of number cards is a CardGrid, but for a list of files not moved yet (the HR tiles) that may only get shorter."
+    },
+    {
       "test_id": "test_the_outside_address_of_the_mac_test_app_is_one_more_exact_origin",
       "upstream_ids": [
         "DL-391"

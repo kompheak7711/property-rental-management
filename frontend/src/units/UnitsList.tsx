@@ -22,7 +22,7 @@ import {
   reservationFor,
   typeName,
 } from "./unitsData";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const STATUS_CHIPS: Record<UnitStatus, [Tone, ShellIcon | undefined]> = {
   OCCUPIED: ["ok", "check"],
@@ -185,7 +185,7 @@ export function UnitsList({
       </div>
       {/* Property fix 7 (owner 14/11/2026): on an iPad the four cards stay one row of small
           cards, as on a laptop. */}
-      <div className="ui-kpis ui-kpis-row">
+      <CardGrid className="ui-kpis-row">
         {CARDS.map(([value, icon, tone]) => (
           <CountCard
             icon={icon}
@@ -199,7 +199,7 @@ export function UnitsList({
             value={base.filter((unit) => cardOf(unit.status) === value).length}
           />
         ))}
-      </div>
+      </CardGrid>
       {unknown && (
         <div className="ui-notice">
           <Icon name="info" />

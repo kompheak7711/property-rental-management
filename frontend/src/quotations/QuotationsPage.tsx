@@ -28,7 +28,7 @@ import {
   quotationsApi as defaultQuotationsApi,
 } from "./quotationsClient";
 import { qt, type QuotationsTextKey } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 export interface QuotationsPageProps {
   language: Language;
@@ -203,7 +203,7 @@ export function QuotationsPage({
         }
       />
       {failure}
-      <div className="ui-kpis">
+      <CardGrid>
         {CARDS.map(([value, icon, tone, key]) => {
           const count = quotations.filter((quotation) =>
             inCard(quotation, value),
@@ -223,7 +223,7 @@ export function QuotationsPage({
             />
           );
         })}
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">

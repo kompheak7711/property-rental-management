@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 import { CountCard } from "../shell/ui";
 import { useHashDetail } from "../shell/useHashPage";
 import { type Language } from "../signInText";
@@ -286,7 +286,7 @@ export function RequestsTab({
             </button>
           )}
         </div>
-        <div className="ui-kpis">
+        <CardGrid>
           <CountCard
             icon="clock"
             label={lt(language, "er_c_wait")}
@@ -337,7 +337,7 @@ export function RequestsTab({
             value={sets.owed.length}
             valueText={money(sum(sets.owed, (row) => row.owed_to_staff_cents))}
           />
-        </div>
+        </CardGrid>
       </section>
       <section aria-labelledby="er-list" className="ui-card pad0">
         <div className="ui-chead pad">

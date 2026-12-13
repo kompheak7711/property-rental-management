@@ -49,7 +49,7 @@ import {
   warnable,
 } from "./lettersData";
 import { ltr, monthText } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 export interface LettersPageProps {
   language: Language;
@@ -356,7 +356,7 @@ function RentLettersTab({
           <p>{toast}</p>
         </div>
       )}
-      <div className="ui-kpis">
+      <CardGrid>
         {(
           [
             ["due", "alert", "err"],
@@ -376,7 +376,7 @@ function RentLettersTab({
             value={data.rows.filter((row) => inRentCard(row, value)).length}
           />
         ))}
-      </div>
+      </CardGrid>
       {late.length > 0 && (
         <div className="ui-notice err" role="alert">
           <Icon name="alert" />

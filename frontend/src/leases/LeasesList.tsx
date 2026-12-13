@@ -22,7 +22,7 @@ import {
   sortLeases,
 } from "./leasesData";
 import { lt } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const KIND_CHIPS: Record<LeaseKind, [Tone, ShellIcon | undefined]> = {
   current: ["ok", "check"],
@@ -128,7 +128,7 @@ export function LeasesList({
         }
       />
       {top}
-      <div className="ui-kpis">
+      <CardGrid>
         {CARDS.map(([value, icon, tone]) => (
           <CountCard
             icon={icon}
@@ -142,7 +142,7 @@ export function LeasesList({
             value={data.leases.filter((lease) => inCard(lease, value)).length}
           />
         ))}
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">

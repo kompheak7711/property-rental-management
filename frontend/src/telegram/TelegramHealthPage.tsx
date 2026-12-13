@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import {
   Done,
@@ -119,7 +119,7 @@ export function TelegramHealthPage({
           {failure}
         </p>
       )}
-      <div className="ui-kpis" role="list">
+      <CardGrid list>
         {kpis.map(([label, value, note, bad]) => (
           <div
             className={`ui-kpi ${bad ? "err" : "ok"}`}
@@ -135,7 +135,7 @@ export function TelegramHealthPage({
             <span className="ui-kpi-note">{note}</span>
           </div>
         ))}
-      </div>
+      </CardGrid>
       {health.last_pull_outcome === "FAILED" &&
         health.last_pull_at !== null && (
           <div className="ui-notice warn" role="status">

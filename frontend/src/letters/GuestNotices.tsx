@@ -15,6 +15,7 @@ import type {
 } from "../shortstays/shortStaysClient";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { CardGrid } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -150,7 +151,7 @@ export function GuestNoticesTab({
           )}
         </p>
       </div>
-      <div className="ui-kpis">
+      <CardGrid>
         <CountCard
           icon="phone"
           label={ltr(language, "ss_c_tell")}
@@ -175,7 +176,7 @@ export function GuestNoticesTab({
           tone={warned > 0 ? "warn" : "none"}
           value={warned}
         />
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         <div className="ui-chead pad">
           <h2>{ltr(language, "tab_ss")}</h2>

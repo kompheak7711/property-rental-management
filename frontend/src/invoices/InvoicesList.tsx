@@ -36,7 +36,7 @@ import {
   ivt,
   type InvoicesTextKey,
 } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const STATE_CHIPS: Record<
   InvoiceState,
@@ -374,7 +374,7 @@ export function InvoicesList({
           </>
         )}
       </div>
-      <div className="ui-kpis">
+      <CardGrid>
         {CARDS.map(([value, icon, tone, key]) => {
           const amount = amounts.get(value) ?? 0;
           return (
@@ -392,7 +392,7 @@ export function InvoicesList({
             />
           );
         })}
-      </div>
+      </CardGrid>
       <p className="ui-addup">
         <Icon name="check" small />
         <span>{addUp}</span>

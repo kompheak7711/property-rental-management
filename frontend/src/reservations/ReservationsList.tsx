@@ -22,7 +22,7 @@ import {
   resultOf,
 } from "./reservationsData";
 import { rt } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const STATUS_CHIPS: Record<ReservationStatus, [Tone, ShellIcon | undefined]> = {
   ACTIVE: ["ok", "check"],
@@ -99,7 +99,7 @@ export function ReservationsList({
     <>
       <PageHeader actions={action} />
       {top}
-      <div className="ui-kpis">
+      <CardGrid>
         {CARDS.map(([value, icon, tone]) => (
           <CountCard
             icon={icon}
@@ -117,7 +117,7 @@ export function ReservationsList({
             }
           />
         ))}
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">
