@@ -23,7 +23,7 @@ import { useBuildingChoice } from "../shell/buildingChoice";
 import { hashForPage } from "../shell/navigation";
 import { usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 import { Chip, CountCard, Dialog, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitSetupItem } from "../unitClient";
@@ -233,7 +233,7 @@ export function ParkingPage({
           ))}
         </select>
       </div>
-      <div className="ui-kpis ui-kpis-row">
+      <CardGrid className="ui-kpis-row">
         <CountCard
           icon="car"
           label={pt(language, "c_all")}
@@ -257,7 +257,7 @@ export function ParkingPage({
             value={base.filter((space) => cardOf(space) === value).length}
           />
         ))}
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">

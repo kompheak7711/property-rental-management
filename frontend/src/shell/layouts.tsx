@@ -289,17 +289,21 @@ export function FactList({ facts }: { facts: readonly Fact[] }) {
  * narrower, never 3 and never 5. Every card has one width and one height; a last row that is
  * not full is left-aligned, with empty places. The gap is 12 px. The rules are `.ui-kpis` in
  * screens.css. `tasks` gives the Home Tasks cards their look, not a count per row. A `label`
- * names the cards as one group; `className` adds a page's own card look (the Home cards, the
- * Financial summary row, the Payments cards).
+ * names the cards as one group; `list` makes the grid a list whose cards are list items (the
+ * Telegram health cards). `className` adds a page's own card look (the Home cards, the
+ * Financial summary row, the Payments cards, the Units and Parking rows `ui-kpis-row`, the AI
+ * team staff cards `ao-staff-row`).
  */
 export function CardGrid({
   children,
   tasks = false,
+  list = false,
   label,
   className,
 }: {
   children: ReactNode;
   tasks?: boolean;
+  list?: boolean;
   label?: string;
   className?: string;
 }) {
@@ -310,7 +314,7 @@ export function CardGrid({
     <div
       aria-label={label}
       className={classes}
-      role={label === undefined ? undefined : "group"}
+      role={list ? "list" : label === undefined ? undefined : "group"}
     >
       {children}
     </div>

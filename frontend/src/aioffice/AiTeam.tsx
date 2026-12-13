@@ -14,6 +14,7 @@ import {
 } from "../aistaff/AiFace";
 import { aiPageHash } from "../aistaff/aiPages";
 import { dayText } from "../shell/format";
+import { CardGrid } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -508,7 +509,7 @@ export function TeamCards({
       {cards.length === 0 ? (
         <p className="ui-muted ait-none">{aot(language, "tm_none")}</p>
       ) : (
-        <div className="ui-kpis ao-staff-row">
+        <CardGrid className="ao-staff-row">
           {cards.map((card) => {
             const label = staffName(language, card.staff);
             const big = BIG[card.staff];
@@ -582,7 +583,7 @@ export function TeamCards({
               </article>
             );
           })}
-        </div>
+        </CardGrid>
       )}
     </section>
   );

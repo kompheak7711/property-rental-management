@@ -102,7 +102,7 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-20 | Every row of number cards is a `CardGrid`. Page code has no card grid of its own. | `CardGrid` | DL-388 | P1 |
+| UX-20 | Every row of number cards is a `CardGrid`. Page code has no card grid of its own. | `CardGrid` | DL-388 | TEST-FE-2780 (P1) |
 | UX-21 | The grid has 4 columns when it is at least 920 px wide and 2 columns when it is narrower. Never 3, never 5. It measures its own width, not the window's. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
 | UX-22 | Every card has the same width. A last row that is not full is left-aligned, with empty places. No card stretches. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
 | UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
@@ -210,6 +210,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2767, 2768 | `shell/layouts.test.tsx` | UX-03, UX-04, UX-05, UX-08, UX-16 |
 | TEST-FE-2769 | `shell/AppShell.test.tsx` | UX-01, UX-07 |
 | TEST-FE-2770 (P1, the page-header part) | `shell/pageHeaderRule.test.tsx` | UX-01 |
+| TEST-FE-2780 (P1, the card-grid part) | `shell/pageHeaderRule.test.tsx` | UX-20 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
@@ -233,7 +234,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
-| Screen check 5b (every card grid on every screen at every size: 4 a row from 920 px of its own width and 2 under it, the last row at the left, one card width and height) and check 12 (Home with 16 cards, in English and Khmer) | `e2e/screens.spec.ts` | UX-21, UX-22, UX-23 |
+| Screen check 5b (every card grid on every screen at every size, the head-only screens included: 4 a row from 920 px of its own width and 2 under it, each card one quarter of the grid from 920 px and one half under it, the last row at the left, one card width and height), check 12 (Home with 16 cards, in English and Khmer) and check 12b (a stretched card is caught by check 5b) | `e2e/screens.spec.ts` | UX-21, UX-22, UX-23 |
 
 One check holds a rule this standard replaces. It changes in the pull request that
 builds the new rule, not before: TEST-FE-1933 (boxed sub-tabs). TEST-FE-1940 and screen
@@ -242,9 +243,11 @@ card may be alone in the last row (UX-22).
 
 ## Proposed tests
 
-Proposed only, but for the page-header part of P1, which is TEST-FE-2770 (DL-389). Its
+Proposed only, but for two parts of P1. The page-header part is TEST-FE-2770 (DL-389). Its
 list holds three Ledger files, each for one `ui-head` row that is a card's title row and
-moves with the number cards. The card-grid classes of P1 are not checked yet.
+moves with the number cards. The card-grid part (`ui-kpis`, `hr-ov-tiles`) is TEST-FE-2780.
+Its list holds the three HR files with the "Today" tiles until they move to `CardGrid`.
+The `ui-subtabs` part of P1 is still proposed.
 
 | Test | What fails it | Rules |
 |---|---|---|
@@ -258,8 +261,8 @@ moves with the number cards. The card-grid classes of P1 are not checked yet.
 | P8 | The screen check run again in Khmer and in dark, for every screen. | UX-47, UX-48 |
 | P9 | A number card with a colour while its number is 0, or a colour on a card that is not a warning. | UX-25, UX-26 |
 
-The page-header part of P1 is built. Build its card-grid part with `CardGrid`: it is
-the one that stops a page from building its own card grid again.
+The page-header part and the card-grid part of P1 are built. The card-grid part stops a
+page from building its own card grid again.
 
 # 6. Changing the standard
 

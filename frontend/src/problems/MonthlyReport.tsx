@@ -27,7 +27,7 @@ import {
 import { costText } from "./RepairCost";
 import { pt } from "./text";
 import type { Tone } from "../shell/ui";
-import { type HeaderTabs, PageHeader } from "../shell/layouts";
+import { CardGrid, type HeaderTabs, PageHeader } from "../shell/layouts";
 
 /** The last 12 months, newest first, as "yyyy-mm". */
 export function lastMonths(today: string): string[] {
@@ -275,7 +275,7 @@ export function MonthlyReport({
         <>
           {/* Owner 16/11/2026: the Home card look on every card; the damage charges and who
               pays are the fifth card, not a loose line. */}
-          <div className="ui-kpis">
+          <CardGrid>
             <Fact
               icon="wrench"
               label={pt(language, "m_received")}
@@ -337,7 +337,7 @@ export function MonthlyReport({
               tone={data.damage_usd_cents > 0 ? "info" : "none"}
               value={usdFromCents(data.damage_usd_cents)}
             />
-          </div>
+          </CardGrid>
           <div className="ui-mrow ui-mrow-lists">
             {countTable(
               "pm-type",

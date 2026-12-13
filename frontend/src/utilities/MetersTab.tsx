@@ -14,7 +14,12 @@ import {
 import { DateInput, isDay } from "../shell/DateInput";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { type HeaderTabs, PageHeader, RightNote } from "../shell/layouts";
+import {
+  CardGrid,
+  type HeaderTabs,
+  PageHeader,
+  RightNote,
+} from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -239,7 +244,7 @@ export function MetersTab({
           <p>{toast.text}</p>
         </div>
       )}
-      <div className="ui-kpis">
+      <CardGrid>
         {(["ELECTRICITY", "WATER"] as const).map((type) => (
           <CountCard
             icon={type === "ELECTRICITY" ? "zap" : "drop"}
@@ -273,7 +278,7 @@ export function MetersTab({
           tone="err"
           value={broken()}
         />
-      </div>
+      </CardGrid>
       <div className="ui-card pad0">
         {card !== "all" && (
           <div className="ui-listbar">

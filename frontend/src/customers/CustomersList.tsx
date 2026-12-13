@@ -18,7 +18,7 @@ import {
   CustomersData,
   phoneKey,
 } from "./customersData";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 const KIND_CHIPS: Record<CustomerKind, [Tone, ShellIcon | undefined]> = {
   tenant: ["ok", "check"],
@@ -171,7 +171,7 @@ export function CustomersList({
       </form>
       {/* Without Leases or Reservations the counts would be wrong, so they are not shown. */}
       {!unknown && (
-        <div className="ui-kpis">
+        <CardGrid>
           {CARDS.map(([value, icon, tone]) => (
             <CountCard
               icon={icon}
@@ -189,7 +189,7 @@ export function CustomersList({
               }
             />
           ))}
-        </div>
+        </CardGrid>
       )}
       {unknown && (
         <div className="ui-notice">

@@ -14,6 +14,7 @@ import {
 
 import { dayText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { CardGrid } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import type { Language } from "../signInText";
 import {
@@ -180,7 +181,7 @@ export function WeekReport({
     <>
       <p className="ui-small ui-muted">{st(language, "rp_sub")}</p>
       {tools}
-      <div className="ui-kpis">
+      <CardGrid>
         <div className={`ui-kpi ss-static ${above ? "ok" : "warn"}`}>
           <span className="ui-kpi-label">{st(language, "rp_occ")}</span>
           <b className="ui-kpi-value ui-num">
@@ -224,7 +225,7 @@ export function WeekReport({
             )}
           </small>
         </div>
-      </div>
+      </CardGrid>
       <div className="ui-card pad0 ui-tablewrap">
         <table className="ui-table">
           <caption className="ui-sr">{st(language, "tab_report")}</caption>

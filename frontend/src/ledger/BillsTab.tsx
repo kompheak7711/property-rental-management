@@ -4,7 +4,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 import { Chip, CountCard, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
@@ -269,7 +269,7 @@ export function BillsTab({
       {header}
       <Done text={done} />
       <section aria-label={lt(language, "sb_t")} className="ui-card">
-        <div className="ui-kpis">
+        <CardGrid>
           <CountCard
             icon="invoice"
             label={lt(language, "sb_c_open")}
@@ -304,7 +304,7 @@ export function BillsTab({
             tone="ok"
             value={sets.paid.length}
           />
-        </div>
+        </CardGrid>
       </section>
       <section aria-labelledby="sb-list" className="ui-card pad0">
         <h2 className="pad" id="sb-list">
