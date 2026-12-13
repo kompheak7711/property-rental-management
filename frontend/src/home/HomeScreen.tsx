@@ -2,17 +2,15 @@
 // and "Enter meter readings", the cards, and the "What to do" list. The numbers come from the
 // V1-057 Home read; a card or a to-do kind the person may not read is missing from the answer,
 // so it is not shown.
-// Owner 12/11/2026: the cards and their order are Vacant Units, Viewing requests waiting,
-// Leases ending soon, Short stay bookings, Short stays checked in, Pending payment, Paid this
-// month, Overdue, Approvals, Meter readings missing, Notices due, Problem reports, Birthdays,
-// Low stock, Attendance; every card shows its number at the top right, beside its name.
+// The order of the cards is DL-388 (see HOME_CARD_ORDER); every card shows its number at the
+// top right, beside its name (owner 12/11/2026).
 // Home screen review (owner 14/11/2026): shorter names (Viewing requests, Bookings, Checked in,
 // Missing readings); a card has a note only when it tells something the number does not.
 
 import "../shell/screens.css";
 
 import {
-  type ReactNode,
+  type ReactElement,
   useCallback,
   useEffect,
   useRef,
@@ -420,6 +418,38 @@ function Card({
 /** What the Attendance card shows: lines to check on today's sheet. */
 type AttendanceNow = ReturnType<typeof attendanceToCheck>;
 
+/**
+ * DL-388 (Home card order, answer a): the order of the Home cards, by their `key`, four in a
+ * row. Until the four new cards exist (T09), Bookings (stays-booked), Checked in (stays-in),
+ * Parking taken (parking) and Attendance hold the places of Check in today, Check out today,
+ * Vacant parking and Absent today. A hidden card leaves its place and the cards after it move
+ * up, with no empty place in the grid (owner 13/12/2026, UX-22).
+ */
+const HOME_CARD_ORDER: readonly string[] = [
+  "pending",
+  "paid",
+  "overdue",
+  "visits",
+  "stays-booked",
+  "stays-in",
+  "renewal",
+  "letters",
+  "vacant",
+  "parking",
+  "problems",
+  "readings",
+  "lowstock",
+  "waiting",
+  "attendance",
+  "birthdays",
+];
+
+/** The place of a card in HOME_CARD_ORDER; a card not in the list goes last. */
+function cardPlace(card: ReactElement): number {
+  const place = HOME_CARD_ORDER.indexOf(String(card.key));
+  return place === -1 ? HOME_CARD_ORDER.length : place;
+}
+
 function Cards({
   language,
   cards,
@@ -440,10 +470,8 @@ function Cards({
   lowStock: number | null;
   attendance: AttendanceNow | null;
 }) {
-  // Owner 12/11/2026: the order is Vacant Units, Viewing requests waiting, Leases ending soon,
-  // the two Short stays cards, the three money cards, Approvals, Meter readings missing,
-  // Notices due, Problem reports, Birthdays, Low stock, Attendance.
-  const shown: ReactNode[] = [];
+  // The cards are put in the DL-388 order (HOME_CARD_ORDER) before they are drawn.
+  const shown: ReactElement[] = [];
   const units = cards.units_occupied;
   if (units !== undefined) {
     shown.push(
@@ -737,6 +765,7 @@ function Cards({
     );
   }
   if (shown.length === 0) return null;
+  shown.sort((one, other) => cardPlace(one) - cardPlace(other));
   return <CardGrid className="ui-home-kpis">{shown}</CardGrid>;
 }
 
