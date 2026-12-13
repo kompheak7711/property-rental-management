@@ -196,7 +196,7 @@ export function OwnerMoney({
           </p>
         </div>
       )}
-      <CardGrid className="ui-home-kpis ui-om" five>
+      <CardGrid className="ui-home-kpis ui-om">
         <MoneyCard
           icon="payments"
           label={hmt(language, "om_cash")}

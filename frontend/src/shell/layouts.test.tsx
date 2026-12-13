@@ -1,6 +1,7 @@
 // UI v81 shared layouts (owner 08/11/2026 06:55, point 1). TEST-FE-1917 to TEST-FE-1920,
 // TEST-FE-2767 and TEST-FE-2768 (UI standard, DL-388: the header's tabs part), and
-// TEST-FE-1940 (owner 12/11/2026 10:47: five cards in a row, the menu colour to the bottom).
+// TEST-FE-1940 (UX-21 to UX-24, DL-388: the card grid; owner 12/11/2026 10:47: the menu colour
+// to the bottom).
 import { readFileSync } from "node:fs";
 
 import {
@@ -330,26 +331,23 @@ describe("UI v81 shared layouts", () => {
     );
   });
 
-  it("TEST-FE-1940 (owner 12/11/2026 10:47) CardGrid `five` puts five cards in a row from an iPad up, with no card alone in the last row and no word of a card's name broken beside its number; the menu's colour fills its column to the bottom of the page on a wide screen", () => {
+  it("TEST-FE-1940 (UX-21 to UX-24, DL-388) CardGrid has 4 columns from 920 px of its own width and 2 under it, never 3 or 5, cards of one width and height and a 12 px gap; no word of a card's name broken beside its number; the menu's colour fills its column to the bottom of the page on a wide screen", () => {
     const { container, rerender } = render(
-      <CardGrid className="ui-home-kpis" five>
+      <CardGrid className="ui-home-kpis">
         <span>One</span>
       </CardGrid>,
     );
-    expect(container.firstElementChild).toHaveClass(
-      "ui-kpis",
-      "ui-five",
-      "ui-home-kpis",
-    );
-    // The Tasks row stays four in a row.
+    // CardGrid draws the grid class and the page's own class, and nothing for a count per row.
+    expect(container.firstElementChild?.className).toBe("ui-kpis ui-home-kpis");
+    // The Tasks row is a card grid too; its class gives the Tasks card look only.
     rerender(
       <CardGrid label="Tasks" tasks>
         <span>One</span>
       </CardGrid>,
     );
-    const tasks = screen.getByRole("group", { name: "Tasks" });
-    expect(tasks).toHaveClass("ui-kpis", "ui-tasks");
-    expect(tasks).not.toHaveClass("ui-five");
+    expect(screen.getByRole("group", { name: "Tasks" }).className).toBe(
+      "ui-kpis ui-tasks",
+    );
 
     // The look comes from the stylesheets.
     const css = readFileSync("src/shell/screens.css", "utf8");
@@ -358,21 +356,43 @@ describe("UI v81 shared layouts", () => {
       if (from < 0) throw new Error(`No block ${start}`);
       return text.slice(from, text.indexOf("\n}\n", from));
     };
-    const five = block(
-      css,
-      "@media (min-width: 700px) {\n  .ui-kpis:not(.ui-tasks) {",
+    // UX-21: the cards measure the grid, not the window: 4 a row from 920 px of the grid's own
+    // width (each card one column of 4), 2 a row under it (each card two columns of 4).
+    const wide = block(css, "@container cardgrid (min-width: 920px) {");
+    expect(wide, "the 920 px rule of the card grid").toMatch(
+      /\.ui-kpis > \* \{\s+grid-column: span 1;\s+\}/,
     );
-    expect(five).toContain("display: flex;");
-    expect(five).toContain("flex-wrap: wrap;");
-    // Five in a row: four gaps of 14px; the cards left over share the last row.
-    expect(five).toContain("flex: 1 1 calc((100% - 4 * 14px) / 5 - 1px);");
-    // One left over: the last six are 3 + 3. Two left over: the last seven are 4 + 3.
-    expect(five).toMatch(
-      /:has\(> :nth-child\(5n \+ 1\):last-child\)\s+> :nth-last-child\(-n \+ 6\),\s+\.ui-kpis:not\(\.ui-tasks\):has\(> :nth-child\(5n \+ 2\):last-child\)\s+> :nth-last-child\(-n \+ 3\) \{\s+flex-basis: calc\(\(100% - 2 \* 14px\) \/ 3 - 1px\);/,
+    const grid = block(css, "\n.ui-kpis {");
+    expect(grid, "the .ui-kpis rule").toContain(
+      "container: cardgrid / inline-size;",
     );
-    expect(five).toMatch(
-      /:has\(> :nth-child\(5n \+ 2\):last-child\)\s+> :nth-last-child\(-n \+ 7\) \{\s+flex-basis: calc\(\(100% - 3 \* 14px\) \/ 4 - 1px\);/,
+    expect(grid, "the .ui-kpis rule").toContain("display: grid;");
+    // UX-22: four tracks of one width, so a short last row leaves empty places at the right.
+    expect(grid, "the .ui-kpis rule").toContain(
+      "grid-template-columns: repeat(4, minmax(0, 1fr));",
     );
+    // UX-23 (SHL-11): every row of the grid has one height.
+    expect(grid, "the .ui-kpis rule").toContain("grid-auto-rows: 1fr;");
+    // UX-24: a gap of 12 px.
+    expect(grid, "the .ui-kpis rule").toContain("gap: 12px;");
+    expect(block(css, "\n.ui-kpis > * {"), "the .ui-kpis > * rule").toContain(
+      "grid-column: span 2;",
+    );
+    // No other rule sets the card grid's gap or a card's place, by window width or by count:
+    // the grid's own rule and its 920 px rule are the only `.ui-kpis > *` rules, and no last
+    // odd card fills the row (SHL-10).
+    const gaps = [...css.matchAll(/(?:^|\n)\s*\.ui-kpis \{([^}]*)\}/g)]
+      .map((rule) => /gap:\s*([^;]+);/.exec(rule[1] ?? "")?.[1])
+      .filter((gap) => gap !== undefined);
+    expect(gaps, "the gaps of the .ui-kpis rules").toEqual(["12px"]);
+    expect(
+      [...css.matchAll(/(?:^|\n)\s*\.ui-kpis > \* \{/g)].length,
+      "the number of .ui-kpis > * rules",
+    ).toBe(2);
+    expect(css).not.toContain(".ui-kpis > :nth-child(odd):last-child");
+    expect(css).not.toContain("ui-five");
+    expect(css).not.toContain("@media (min-width: 700px)");
+    expect(css).not.toContain(".ui-kpis:has(> :nth-child(");
     // A name is as wide as its longest word, so the number goes under it before a word breaks.
     const name = block(css, "\n.ui-kpi-head > .ui-kpi-label {");
     expect(name).toContain("flex-basis: min-content;");

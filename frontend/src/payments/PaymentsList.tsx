@@ -31,7 +31,7 @@ import {
   type PaymentsSummary,
 } from "./paymentsClient";
 import { pyt } from "./text";
-import { PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader } from "../shell/layouts";
 
 export type PayPeriod = "all" | "today" | "month" | "last" | "pick";
 
@@ -382,7 +382,7 @@ export function PaymentsList({
       {head}
       <AllBuildingsNote language={language} />
       {filters}
-      <div className="ui-kpis ui-kpis-pay">
+      <CardGrid className="ui-kpis-pay">
         <CountCard
           icon="payments"
           label={pyt(language, "c_total")}
@@ -435,7 +435,7 @@ export function PaymentsList({
             </span>
           </button>
         )}
-      </div>
+      </CardGrid>
       <p className={addsUp ? "ui-addup" : "ui-addup ui-warnv"}>
         <Icon name={addsUp ? "check" : "alert"} small />
         <span>{addUp}</span>

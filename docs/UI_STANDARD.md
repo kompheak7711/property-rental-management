@@ -103,10 +103,10 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
 | UX-20 | Every row of number cards is a `CardGrid`. Page code has no card grid of its own. | `CardGrid` | DL-388 | P1 |
-| UX-21 | The grid has 4 columns when it is at least 920 px wide and 2 columns when it is narrower. Never 3, never 5. It measures its own width, not the window's. | `CardGrid` | DL-388 | P3 |
-| UX-22 | Every card has the same width. A last row that is not full is left-aligned, with empty places. No card stretches. | `CardGrid` | DL-388 | P3 |
-| UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | P3 |
-| UX-24 | The gap between cards is 12 px. | `CardGrid` | DL-388 | P3 |
+| UX-21 | The grid has 4 columns when it is at least 920 px wide and 2 columns when it is narrower. Never 3, never 5. It measures its own width, not the window's. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
+| UX-22 | Every card has the same width. A last row that is not full is left-aligned, with empty places. No card stretches. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
+| UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
+| UX-24 | The gap between cards is 12 px. | `CardGrid` | DL-388 | TEST-FE-1940; P3 |
 | UX-25 | There is one number-card look: icon and label at the left, the number at the top right, an optional note under them. | `CountCard` | DL-388 | P1, P9 |
 | UX-26 | Colour means "act now". A card has colour only when its number needs action and is above 0 (Late, Not in yet, Overdue). "Late" means late and unpaid: money already received, such as late-payment charges paid, needs no action and stays plain. A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387, DL-390 | P9 |
 | UX-27 | A label takes at most 2 lines and a note at most 3. A number, a count or an amount, is never cut and never wraps. It sits beside the label when it fits there. Only when it does not fit, it goes under the label, at the right. | `CountCard` | DL-388 | Screen check 3; P3 |
@@ -119,8 +119,9 @@ edge + 32 px padding + 28 px icon and gap + 157 px label = 219 px. Four cards an
 line, so a two-digit count (10 px gap + 31 px) sits beside a label of up to 118 px and
 goes under a longer one (UX-27). From 1080 px every Khmer label has a two-digit count
 beside it. The 157 px was measured with HarfBuzz on the repository's font file, outside
-a browser. The pull request that builds `CardGrid` checks it in the browser, in Khmer,
-and changes the width here if the label does not fit.
+a browser. The pull request that built `CardGrid` measured it in the browser (Chromium,
+in Khmer, 12/12/2026): the label is 156.9 px; in a grid 920 px wide a card is 221 px and
+its label line 159 px, so the label fits on one line.
 
 In windows. The content is the window less the menu (252 px open, 84 px folded, a
 drawer at 1080 px and under) and 48 px of page padding. 1440, 1366 and 1280 px with the
@@ -218,6 +219,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
 | TEST-FE-2778 | `payments/PaymentsList.test.tsx` | UX-09, UX-10, UX-12 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
+| TEST-FE-1940 | `shell/layouts.test.tsx` | UX-21, UX-22, UX-23, UX-24 |
 | TEST-FE-1916 | `shell/tableFit.test.ts` | UX-31 |
 | TEST-FE-1076 | `shell/buttons.test.ts` | UX-14, UX-18, UX-43 |
 | TEST-FE-2562 | `shell/destructiveButtons.test.tsx` | UX-11 |
@@ -231,10 +233,12 @@ that draws no header the shell draws a `PageHeader` itself.
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
+| Screen check 5b (every card grid on every screen at every size: 4 a row from 920 px of its own width and 2 under it, the last row at the left, one card width and height) and check 12 (Home with 16 cards, in English and Khmer) | `e2e/screens.spec.ts` | UX-21, UX-22, UX-23 |
 
-Three checks hold a rule this standard replaces. They change in the pull request that
-builds the new rule, not before: TEST-FE-1940 (five cards per row), TEST-FE-1933 (boxed
-sub-tabs) and screen check 5 (no card alone in a row).
+One check holds a rule this standard replaces. It changes in the pull request that
+builds the new rule, not before: TEST-FE-1933 (boxed sub-tabs). TEST-FE-1940 and screen
+check 5 have changed with `CardGrid`: check 5 no longer measures a card grid, where one
+card may be alone in the last row (UX-22).
 
 ## Proposed tests
 

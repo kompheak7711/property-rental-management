@@ -587,8 +587,9 @@ describe("Home", () => {
       .toEqual(["Enter meter readings", "Receive payment"]);
     const cards = document.querySelector(".ui-kpis.ui-home-kpis");
     expect(cards?.querySelectorAll(".ui-home-kpi")).toHaveLength(9);
-    // Owner 12/11/2026 10:47: the Home cards are five in a row; the Tasks cards stay four.
-    expect(cards).toHaveClass("ui-five");
+    // UX-21 (DL-388): the Home cards are the shared card grid, 4 a row from 920 px of its own
+    // width, with no class of their own for a count per row (no longer five in a row).
+    expect(cards?.className).toBe("ui-kpis ui-home-kpis");
     const tasks = screen.getByRole("group", { name: "Tasks" });
     expect(tasks).toHaveClass("ui-kpis", "ui-tasks");
     expect(tasks).not.toHaveClass("ui-five");
