@@ -339,6 +339,24 @@ describe("UI v81 shared layouts", () => {
     );
     // CardGrid draws the grid class and the page's own class, and nothing for a count per row.
     expect(container.firstElementChild?.className).toBe("ui-kpis ui-home-kpis");
+    // UX-20 (T03b): a page that moves to CardGrid draws the very element it wrote before, byte
+    // for byte: the grid class, then the page's own class, and no other attribute.
+    rerender(
+      <CardGrid>
+        <span>One</span>
+      </CardGrid>,
+    );
+    expect(container.innerHTML, "a plain CardGrid").toBe(
+      '<div class="ui-kpis"><span>One</span></div>',
+    );
+    rerender(
+      <CardGrid className="ui-kpis-row">
+        <span>One</span>
+      </CardGrid>,
+    );
+    expect(container.innerHTML, "a CardGrid with a page class").toBe(
+      '<div class="ui-kpis ui-kpis-row"><span>One</span></div>',
+    );
     // The Tasks row is a card grid too; its class gives the Tasks card look only.
     rerender(
       <CardGrid label="Tasks" tasks>

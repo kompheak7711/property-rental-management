@@ -5,11 +5,12 @@
 // (owner 08/11/2026 09:57) any visible text that is an internal ID or placeholder ("LEASE-" +
 // hex, a UUID, "Primary Lease Customer"...). Card grids (UX-21 to UX-23, DL-388): a grid of
 // number cards holds 4 cards a row when the grid is 920 px wide or more and 2 under it, never 3
-// or 5, its last row left-aligned, its cards of one width and one height; check 12 measures
-// Home with 16 cards, as the owner saw it live. Owner 12/11/2026 10:47: on a wide screen the
-// menu's colour fills its column to the bottom of the page. U3 (DL-313): a text size off the
-// scale. The side menu is checked with the
-// page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
+// or 5, its last row left-aligned, its cards of one width and one height, each card one
+// quarter of the grid from 920 px and one half under it, so no card stretches (R1-01); this
+// runs on the head-only screens too. Check 12 measures Home with 16 cards, as the owner saw it
+// live; check 12b shows that a stretched card is caught. Owner 12/11/2026 10:47: on a wide
+// screen the menu's colour fills its column to the bottom of the page. U3 (DL-313): a text size
+// off the scale. The side menu is checked with the page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
 // One title line (UX-01, UX-02, DL-389): the title is at one height in its header on every page,
 // with or without a line under it and with or without buttons, and a button beside the title
@@ -343,7 +344,9 @@ function audit([width, headOnly]: [number, boolean]): string[] {
  *  the page. A grid of number cards (.ui-kpis) measures its own width, not the window's: 4 cards
  *  a row when the grid is 920 px wide or more, 2 under it, never 3 or 5. Every row but the last
  *  holds that many cards, the last row no more, and the last row starts at the grid's left
- *  edge. All the cards of a grid have one width and one height. 1 px is allowed. */
+ *  edge. All the cards of a grid have one width and one height, and no card stretches: each is
+ *  one quarter of the grid from 920 px and one half under it, less the gaps (review R1-01).
+ *  1 px is allowed. It runs on every screen, the head-only ones too. */
 function cardGrids(): string[] {
   const problems: string[] = [];
   const view = document.getElementById("shell-view") ?? document.body;
@@ -380,6 +383,18 @@ function cardGrids(): string[] {
       parseFloat(style.borderLeftWidth) +
       padLeft;
     const columns = width >= 920 ? 4 : 2;
+    // R1-01 (UX-22): no card stretches. A card is one quarter of the grid from 920 px (one of
+    // four tracks) and one half under it (two tracks and the gap between them), less the gaps:
+    // (width − (columns − 1) × gap) / columns. The gap is the grid's own (12 px, or 10 and 8 px
+    // in the fitted look).
+    const gap = parseFloat(style.columnGap);
+    const share =
+      (width - (columns - 1) * (Number.isNaN(gap) ? 0 : gap)) / columns;
+    const stretched = boxes.find((box) => Math.abs(box.width - share) > 1);
+    if (stretched !== undefined)
+      problems.push(
+        `card grid ${name(grid)} ${px(width)} px wide: a card ${px(stretched.width)} px wide, not one ${columns === 4 ? "quarter" : "half"} of the grid (${px(share)} px) (UX-22)`,
+      );
     // The rows, by the top edge of their cards.
     const rows: DOMRect[][] = [];
     for (const box of boxes) {
@@ -492,7 +507,8 @@ for (const screen of SCREENS) {
       const headOnly = screen.only === "head";
       const problems = [
         ...(await page.evaluate(audit, [width, headOnly] as [number, boolean])),
-        ...(headOnly ? [] : await page.evaluate(cardGrids)),
+        // 5b runs on the head-only screens too (T03b): their card grids are measured as well.
+        ...(await page.evaluate(cardGrids)),
         ...(headOnly ? [] : await contrast(page)),
       ];
       expect(
@@ -695,3 +711,41 @@ for (const language of ["en", "km"])
       `home at ${String(width)}×${String(height)}, ${language}, ${String(count)} cards:\n${problems.join("\n")}`,
     ).toEqual([]);
   });
+
+// 12b. A test of check 5b itself (T03b; review R1-01, UX-22). A short grid whose cards stretch
+//      over the whole row has one row, starts at the left and has cards of one width, so only
+//      the measure against the grid's width can see it. The Home card grid keeps 2 of its
+//      cards, which then share the row as a flex row (each about one half of it); check 5b
+//      must name a card that is not one quarter of the grid.
+test("card grid, a stretched card is caught, en at 1440×900", async ({
+  page,
+}) => {
+  const width = 1440;
+  const height = 900;
+  const screen = SCREENS.find((item) => item.name === "home");
+  if (screen === undefined) throw new Error("no screen home");
+  await page.setViewportSize({ width, height });
+  await open(page, screen, { "chetana.language": "en" });
+  const grid = page.locator(".ui-kpis.ui-home-kpis:not(.ui-om)");
+  await expect(grid).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(600);
+  const count = await grid.evaluate((el) => {
+    while (el.children.length > 2) el.lastElementChild?.remove();
+    el.style.display = "flex";
+    for (const card of el.children)
+      if (card instanceof HTMLElement) {
+        card.style.flex = "1";
+        card.style.minWidth = "0";
+      }
+    return el.children.length;
+  });
+  const problems = await page.evaluate(cardGrids);
+  const caught = problems.some((line) =>
+    line.includes("not one quarter of the grid"),
+  );
+  expect(
+    caught && count === 2,
+    `check 5b did not see a stretched card (${String(count)} cards left in the Home card grid): ${problems.length === 0 ? "no problems returned" : problems.join("\n")}`,
+  ).toBe(true);
+});
