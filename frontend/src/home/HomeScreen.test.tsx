@@ -155,7 +155,7 @@ const card = (name: RegExp) => {
 };
 
 describe("Home", () => {
-  it("TEST-FE-928 shows the cards in the owner's order (12/11/2026) with their notes and links, and the head buttons", async () => {
+  it("TEST-FE-928 shows the cards in the DL-388 order with their notes and links, and the head buttons", async () => {
     const { api } = show(() => Promise.resolve(PAGE));
     expect(await screen.findByText("Vacant Units")).toBeTruthy();
     expect(api.home).toHaveBeenCalledWith("property-1");
@@ -166,16 +166,17 @@ describe("Home", () => {
       document.querySelectorAll(".ui-home-kpi .ui-kpi-label"),
     ).map((element) => element.textContent);
     // Owner 12/11/2026: Vacant Units takes the place of Occupancy and there is no Paid on time
-    // card; the cards from other reads are in TEST-FE-1931.
+    // card. DL-388: the cards are in the DL-388 order; the cards from other reads are in
+    // TEST-FE-1931 and TEST-FE-2781.
     expect(labels).toEqual([
-      "Vacant Units",
-      "Leases ending soon",
       "Unpaid",
       "Paid this month",
       "Overdue",
-      "Approvals",
-      "Missing readings",
+      "Leases ending soon",
       "Notices due",
+      "Vacant Units",
+      "Missing readings",
+      "Approvals",
       "Birthdays",
     ]);
     expect(screen.queryByText("Paid on time")).toBeNull();
@@ -231,7 +232,7 @@ describe("Home", () => {
     ).toBe("#/utilities");
   });
 
-  it("TEST-FE-1912 (UI v81 round 2, order of 12/11/2026) adds the Viewing requests waiting card after Vacant Units, and Problem reports before Birthdays, for a person who may read them", async () => {
+  it("TEST-FE-1912 (UI v81 round 2, DL-388) adds the Viewing requests waiting card and the Problem reports card in the DL-388 order, for a person who may read them", async () => {
     const problemsApi = {
       summary: vi.fn().mockResolvedValue({
         open: 4,
@@ -270,17 +271,27 @@ describe("Home", () => {
     );
     expect(await screen.findByText("Viewing requests")).toBeTruthy();
     expect(visitsApi.visitRequests).toHaveBeenCalledWith("property-1");
-    const labels = Array.from(
-      document.querySelectorAll(".ui-home-kpi .ui-kpi-label"),
-    ).map((element) => element.textContent);
-    // Owner 12/11/2026: Viewing requests waiting is the second card, after Vacant Units;
-    // Problem reports sits before Birthdays.
-    expect(labels.slice(0, 3)).toEqual([
-      "Vacant Units",
-      "Viewing requests",
-      "Leases ending soon",
-    ]);
-    expect(labels.slice(-2)).toEqual(["Problem reports", "Birthdays"]);
+    const labels = () =>
+      Array.from(document.querySelectorAll(".ui-home-kpi .ui-kpi-label")).map(
+        (element) => element.textContent,
+      );
+    // DL-388: Viewing requests is the fourth card, after the three money cards; Problem
+    // reports sits after Vacant Units and before Missing readings.
+    await waitFor(() => {
+      expect(labels()).toEqual([
+        "Unpaid",
+        "Paid this month",
+        "Overdue",
+        "Viewing requests",
+        "Leases ending soon",
+        "Notices due",
+        "Vacant Units",
+        "Problem reports",
+        "Missing readings",
+        "Approvals",
+        "Birthdays",
+      ]);
+    });
     const visits = card(/Viewing requests/);
     expect(visits.textContent).toContain("21 late · 2 visits this week");
     expect(visits.getAttribute("href")).toBe("#/visitreqs?show=waiting");
@@ -596,7 +607,7 @@ describe("Home", () => {
     expect(within(tasks).getAllByRole("button")).toHaveLength(4);
   });
 
-  it("TEST-FE-1931 (owner 12/11/2026) an Owner sees the fifteen cards in the owner's order: the two Short stays cards, Low stock in place of Paid on time, and Attendance last as a card; a read that fails leaves only its own card out", async () => {
+  it("TEST-FE-1931 (owner 12/11/2026, DL-388) an Owner sees the fifteen cards in the DL-388 order: the two Short stays cards, Low stock in place of Paid on time, and Attendance as a card in the place of Absent today; a read that fails leaves only its own card out", async () => {
     const all = new Set([
       "reports.home",
       "visit_requests.read",
@@ -692,22 +703,23 @@ describe("Home", () => {
     showAll();
     expect(await screen.findByText("Attendance")).toBeTruthy();
     await waitFor(() => {
+      // DL-388, with no parking spaces in PAGE (so no Parking taken card).
       expect(names()).toEqual([
-        "Vacant Units",
-        "Viewing requests",
-        "Leases ending soon",
-        "Bookings",
-        "Checked in",
         "Unpaid",
         "Paid this month",
         "Overdue",
-        "Approvals",
-        "Missing readings",
+        "Viewing requests",
+        "Bookings",
+        "Checked in",
+        "Leases ending soon",
         "Notices due",
+        "Vacant Units",
         "Problem reports",
-        "Birthdays",
+        "Missing readings",
         "Low stock",
+        "Approvals",
         "Attendance",
+        "Birthdays",
       ]);
     });
     expect(reads.shortStaysApi.list).toHaveBeenCalledWith("property-1");
@@ -844,23 +856,24 @@ describe("Home", () => {
         ],
       );
     await waitFor(() => {
+      // In the DL-388 order.
       expect(addresses()).toEqual([
-        ["Vacant Units", "#/units?show=vacant"],
-        ["Viewing requests", "#/visitreqs?show=waiting"],
-        ["Leases ending soon", "#/leases?show=ending"],
-        ["Bookings", "#/shortstays?show=booked"],
-        ["Checked in", "#/shortstays?show=checked_in"],
         ["Unpaid", "#/invoices?show=open"],
         // The money received this month: the Payments page, which opens on This month.
         ["Paid this month", "#/payments"],
         ["Overdue", "#/invoices?show=overdue"],
-        ["Approvals", "#/approvals"],
-        ["Missing readings", "#/utilities?show=missing"],
+        ["Viewing requests", "#/visitreqs?show=waiting"],
+        ["Bookings", "#/shortstays?show=booked"],
+        ["Checked in", "#/shortstays?show=checked_in"],
+        ["Leases ending soon", "#/leases?show=ending"],
         ["Notices due", "#/letters?show=due"],
+        ["Vacant Units", "#/units?show=vacant"],
         ["Problem reports", "#/problems?show=open"],
-        ["Birthdays", "#/customers?show=birthdays"],
+        ["Missing readings", "#/utilities?show=missing"],
         ["Low stock", "#/products?show=low"],
+        ["Approvals", "#/approvals"],
         ["Attendance", "#/attendance?show=day"],
+        ["Birthdays", "#/customers?show=birthdays"],
       ]);
     });
   });
@@ -961,5 +974,145 @@ describe("Home", () => {
     );
     expect(await screen.findByText("Vacant Units")).toBeInTheDocument();
     expect(screen.queryByText("Parking taken")).toBeNull();
+  });
+
+  it("TEST-FE-2781 (DL-388) Home shows its cards in the DL-388 order: all 16 for a person who sees every card, and the same order with no empty place when a card is hidden (no parking spaces, no right to read it)", async () => {
+    // DL-388 (Home card order, answer a). Until T09, Bookings, Checked in, Parking taken and
+    // Attendance hold the places of Check in today, Check out today, Vacant parking and
+    // Absent today.
+    const DL_388 = [
+      "Unpaid",
+      "Paid this month",
+      "Overdue",
+      "Viewing requests",
+      "Bookings",
+      "Checked in",
+      "Leases ending soon",
+      "Notices due",
+      "Vacant Units",
+      "Parking taken",
+      "Problem reports",
+      "Missing readings",
+      "Low stock",
+      "Approvals",
+      "Attendance",
+      "Birthdays",
+    ];
+    const all = new Set([
+      "reports.home",
+      "visit_requests.read",
+      "short_stays.read",
+      "problem_reports.read",
+      "products.read",
+      "hr.attendance.read",
+    ]);
+    const reads = {
+      problemsApi: {
+        summary: vi.fn().mockResolvedValue({
+          open: 2,
+          urgent: 0,
+          late: 0,
+          costs_to_check: [],
+        }),
+      },
+      visitsApi: {
+        visitRequests: vi
+          .fn()
+          .mockResolvedValue({ today: "2026-11-03", requests: [] }),
+      },
+      shortStaysApi: {
+        list: vi.fn().mockResolvedValue([
+          {
+            status: "BOOKED",
+            check_in_on: "2026-11-09",
+            check_out_on: "2026-11-12",
+          },
+          {
+            status: "CHECKED_IN",
+            check_in_on: "2026-11-01",
+            check_out_on: "2026-11-06",
+          },
+        ]),
+      },
+      productsApi: {
+        catalogue: vi.fn().mockResolvedValue({
+          rules: {},
+          categories: [],
+          products: [{ low_stock: true, discontinued: false }],
+        }),
+      },
+      attendanceApi: { day: vi.fn().mockResolvedValue({ people: [] }) },
+    };
+    const names = () =>
+      Array.from(
+        document.querySelectorAll(".ui-home-kpis .ui-home-kpi .ui-kpi-label"),
+      ).map((element) => element.textContent);
+    // The cards a person who may read only Home does not see.
+    const otherReads = new Set([
+      "Viewing requests",
+      "Bookings",
+      "Checked in",
+      "Problem reports",
+      "Low stock",
+      "Attendance",
+    ]);
+    const cases = [
+      {
+        name: "all 16 cards",
+        parking: { taken: 18, total: 24 },
+        capabilities: all,
+        expected: DL_388,
+      },
+      {
+        name: "no parking spaces",
+        parking: { taken: 0, total: 0 },
+        capabilities: all,
+        expected: DL_388.filter((label) => label !== "Parking taken"),
+      },
+      {
+        name: "a person who may read only Home",
+        parking: { taken: 18, total: 24 },
+        capabilities: new Set(["reports.home"]),
+        expected: DL_388.filter((label) => !otherReads.has(label)),
+      },
+    ];
+    for (const each of cases) {
+      render(
+        <HomeScreen
+          active
+          capabilities={each.capabilities}
+          homeApi={{
+            home: vi.fn(() =>
+              Promise.resolve({
+                ...PAGE,
+                cards: { ...PAGE.cards, parking_taken: each.parking },
+              }),
+            ),
+          }}
+          language="en"
+          propertyId="property-1"
+          {...(reads as object)}
+        />,
+      );
+      await waitFor(() => {
+        expect(names()).toHaveLength(each.expected.length);
+      });
+      expect
+        .soft(names(), `${each.name}: the Home cards in the DL-388 order`)
+        .toEqual(each.expected);
+      // A hidden card leaves its place; the cards after it move up (UX-22).
+      const grid = document.querySelector(".ui-home-kpis");
+      expect
+        .soft(
+          Array.from(grid?.children ?? []).map((child) =>
+            child.classList.contains("ui-home-kpi")
+              ? "card"
+              : `empty place: ${child.outerHTML}`,
+          ),
+          `${each.name}: every place in the Home card grid holds a card`,
+        )
+        .toEqual(each.expected.map(() => "card"));
+      cleanup();
+    }
   });
 });
