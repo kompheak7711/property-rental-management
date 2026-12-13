@@ -170,6 +170,12 @@ async function press(name: string | RegExp): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
+/** UX-16: opens a section of the page by its underline tab. */
+async function openTab(name: string): Promise<void> {
+  const tab = await waitFor(() => screen.getByRole("tab", { name }));
+  fireEvent.click(tab);
+}
+
 describe("Bank and cash", () => {
   it("TEST-FE-2612 (DL-341) Transfer is the head's one filled button; Top up and Capital are outline", async () => {
     show(fakeApi());
@@ -187,6 +193,35 @@ describe("Bank and cash", () => {
       screen.getByText(
         "The balance of each account, and how far it is matched with the bank statement or counted.",
       ),
+    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2785 (UX-16, UX-17) Bank and cash moves between Bank reconciliation and Cash count with underline tabs, not a boxed switch: one tab row named Bank and cash, the open tab marked, its panel named by it", async () => {
+    show(fakeApi());
+    const region = await screen.findByRole("region", { name: "Bank and cash" });
+    expect(
+      region.querySelector(".ui-seg"),
+      "UX-17: Bank and cash moves between its sections with a boxed switch (ui-seg); sections are underline tabs (SubTabs, UX-16)",
+    ).toBeNull();
+    const row = within(region).getByRole("tablist", { name: "Bank and cash" });
+    expect(row).toHaveClass("ui-subtabs");
+    const tabs = within(row).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Bank reconciliation",
+      "Cash count",
+    ]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[1]).toHaveAttribute("aria-selected", "false");
+    expect(
+      within(region).getByRole("tabpanel", { name: "Bank reconciliation" }),
+    ).toBeInTheDocument();
+    await openTab("Cash count");
+    expect(
+      within(row).getByRole("tab", { name: "Cash count" }),
+    ).toHaveAttribute("aria-selected", "true");
+    const panel = within(region).getByRole("tabpanel", { name: "Cash count" });
+    expect(
+      within(panel).getByRole("button", { name: "Save count" }),
     ).toBeInTheDocument();
   });
 
@@ -444,7 +479,7 @@ describe("Bank and cash", () => {
     expect(
       screen.queryByRole("button", { name: "Mark as matched" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cash count" }));
+    await openTab("Cash count");
     expect(screen.getAllByText("Counted").length).toBeGreaterThan(1);
     expect(screen.getByRole("link", { name: "JE260500" })).toBeInTheDocument();
     expect(screen.getByText("40,590 ៛")).toBeInTheDocument();
@@ -457,7 +492,7 @@ describe("Bank and cash", () => {
   it("TEST-FE-1185 counts dollars and riel, and a difference needs a reason", async () => {
     const api = fakeApi();
     show(api);
-    await press("Cash count");
+    await openTab("Cash count");
     await press("Save count");
     expect(
       screen.getByText("Type what you counted in every box."),
@@ -716,7 +751,7 @@ describe("Big cash count differences wait for the Owner (DL-374)", () => {
       .mockResolvedValueOnce({ id: "count-2", waiting: false });
     const api = fakeApi({ countCash });
     show(api, MANAGER);
-    await press("Cash count");
+    await openTab("Cash count");
     fireEvent.change(screen.getByLabelText("Counted 1011"), {
       target: { value: "410,000" },
     });
@@ -746,7 +781,7 @@ describe("Big cash count differences wait for the Owner (DL-374)", () => {
 
   it("TEST-FE-2699 the Owner's own count above the limit shows no waiting note", async () => {
     show(fakeApi());
-    await press("Cash count");
+    await openTab("Cash count");
     fireEvent.change(screen.getByLabelText("Counted 1010"), {
       target: { value: "300.00" },
     });
@@ -771,7 +806,7 @@ describe("Big cash count differences wait for the Owner (DL-374)", () => {
     expect(
       screen.queryByRole("button", { name: "Approve: post to 6180" }),
     ).toBeNull();
-    await press("Cash count");
+    await openTab("Cash count");
     // 1010 waits, so only 1011 can be counted now.
     expect(screen.queryByLabelText("Counted 1010")).toBeNull();
     expect(screen.getByLabelText("Counted 1011")).toBeInTheDocument();
@@ -841,7 +876,7 @@ describe("Big cash count differences wait for the Owner (DL-374)", () => {
       }),
       MANAGER,
     );
-    await press("Cash count");
+    await openTab("Cash count");
     expect(
       await screen.findByText(
         "The last count was refused by Sok Chenda: Count again with me. Count again.",
