@@ -369,8 +369,8 @@ export interface SubTab {
 }
 
 /**
- * UI v81 (B2): the sub-tab row. Pills on a wide screen, one scrolling row on a phone. The chosen
- * sub-tab is kept in the address ("?tab=") without a new history step. Arrow keys, Home and End
+ * UI v81 (B2): the sub-tab row. Underline tabs (UX-16), the look of the header's tab row; a long
+ * row slides sideways. The chosen sub-tab is kept in the address ("?tab=") without a new history step. Arrow keys, Home and End
  * move between sub-tabs (WAI-ARIA tabs).
  */
 export function SubTabs({

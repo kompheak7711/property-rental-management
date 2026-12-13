@@ -93,8 +93,8 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | P7 |
-| UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | P7 |
+| UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | TEST-FE-1933, TEST-FE-2784, TEST-FE-2785; P7 |
+| UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | TEST-FE-2785; P7 |
 | UX-18 | The open tab and the chosen part of a switch have the selected look, never a green fill. | `SubTabs`, `ui-seg` | UI-007 (DL-309) | TEST-FE-1076 |
 | UX-19 | A long tab row scrolls sideways in its own box, with the open tab in view. The page never scrolls sideways. | `PageHeader` `tabs` | DL-388, DL-389 | Screen check 1, TEST-FE-2776 |
 
@@ -211,6 +211,9 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2769 | `shell/AppShell.test.tsx` | UX-01, UX-07 |
 | TEST-FE-2770 (P1, the page-header part) | `shell/pageHeaderRule.test.tsx` | UX-01 |
 | TEST-FE-2780 (P1, the card-grid part) | `shell/pageHeaderRule.test.tsx` | UX-20 |
+| TEST-FE-2784 (P1, the sub-tab part) | `shell/pageHeaderRule.test.tsx` | UX-16 |
+| TEST-FE-1933 | `shell/subTabs.test.tsx` | UX-16 |
+| TEST-FE-2785 | `ledger/BankCashPage.test.tsx` | UX-16, UX-17 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
@@ -236,18 +239,21 @@ that draws no header the shell draws a `PageHeader` itself.
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 | Screen check 5b (every card grid on every screen at every size, the head-only screens included: 4 a row from 920 px of its own width and 2 under it, each card one quarter of the grid from 920 px and one half under it, the last row at the left, one card width and height), check 12 (Home with 16 cards, in English and Khmer) and check 12b (a stretched card is caught by check 5b) | `e2e/screens.spec.ts` | UX-21, UX-22, UX-23 |
 
-One check holds a rule this standard replaces. It changes in the pull request that
-builds the new rule, not before: TEST-FE-1933 (boxed sub-tabs). TEST-FE-1940 and screen
-check 5 have changed with `CardGrid`: check 5 no longer measures a card grid, where one
-card may be alone in the last row (UX-22).
+TEST-FE-1933 has changed with underline tabs: it held the boxed sub-tabs of 12/11/2026 and
+now holds UX-16. The phone look of the Settings and Users and access sub-tabs as boxes, two
+in a row (owner 13/11/2026, Administration review fix 9), is replaced by UX-16: one row of
+underline tabs that slides sideways. TEST-FE-1940 and screen check 5 have changed with
+`CardGrid`: check 5 no longer measures a card grid, where one card may be alone in the last
+row (UX-22).
 
 ## Proposed tests
 
-Proposed only, but for two parts of P1. The page-header part is TEST-FE-2770 (DL-389). Its
+Proposed only, but for three parts of P1. The page-header part is TEST-FE-2770 (DL-389). Its
 list holds three Ledger files, each for one `ui-head` row that is a card's title row and
 moves with the number cards. The card-grid part (`ui-kpis`, `hr-ov-tiles`) is TEST-FE-2780.
 Its list holds the three HR files with the "Today" tiles until they move to `CardGrid`.
-The `ui-subtabs` part of P1 is still proposed.
+The sub-tab part (`ui-subtabs`) is TEST-FE-2784. It has no list: no screen file outside
+`shell/` writes the class, and no stylesheet outside `shell/` styles the sub-tab row.
 
 | Test | What fails it | Rules |
 |---|---|---|
@@ -261,8 +267,9 @@ The `ui-subtabs` part of P1 is still proposed.
 | P8 | The screen check run again in Khmer and in dark, for every screen. | UX-47, UX-48 |
 | P9 | A number card with a colour while its number is 0, or a colour on a card that is not a warning. | UX-25, UX-26 |
 
-The page-header part and the card-grid part of P1 are built. The card-grid part stops a
-page from building its own card grid again.
+The page-header part, the card-grid part and the sub-tab part of P1 are built. The
+card-grid part stops a page from building its own card grid again; the sub-tab part stops
+a page from giving its tab row a look of its own.
 
 # 6. Changing the standard
 

@@ -69088,12 +69088,13 @@
     {
       "test_id": "TEST-FE-1933",
       "upstream_ids": [
-        "UI-008"
+        "UI-008",
+        "DL-388"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/shell/subTabs.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 round 8 (owner 12/11/2026): the sub-tabs are square and joined (the Payments filter row look), never round pills, the count a plain number; a sub-tab's panel is a stack, so its cards, lists and notes keep the normal space. Drawn on the shared parts since DL-222 took the Short-stay approvals tab away."
+      "notes": "UI standard UX-16 (DL-388, replaces owner 12/11/2026): the sub-tabs are underline tabs with the header tabs' look, a line under the row and a green line under the open tab, no box, fill or pill at any width; the count a plain number; the panel is a stack."
     },
     {
       "test_id": "TEST-FE-1934",
@@ -82904,6 +82905,26 @@
       "test_path": "backend/tests/test_local_run_scripts.py",
       "status": "implemented",
       "notes": "The Mac test app's tunnel starts only after the Cloudflare Access check, reaches the screen server only and checks its certificate (no TLS verify off); the address file is used only when it holds a plain address; the Access check accepts only a redirect to a cloudflareaccess.com sign-in page; the set-up refuses to run without Terminal, and off moves the files aside."
+    },
+    {
+      "test_id": "TEST-FE-2784",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
+      "status": "implemented",
+      "notes": "P1 of the UI standard, the sub-tab part (UX-16): no screen file outside shell/ writes ui-subtabs and no stylesheet outside shell/ styles the sub-tab row, so every in-page tab row is SubTabs with the one underline look."
+    },
+    {
+      "test_id": "TEST-FE-2785",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Bank and cash: Bank reconciliation and Cash count are underline tabs (SubTabs, UX-16), not a boxed switch (UX-17); the open tab is marked and its panel named by it."
     }
   ]
 }
