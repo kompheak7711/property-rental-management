@@ -13,6 +13,7 @@ import type {
 } from "../payments/paymentsClient";
 import { momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { WithNote } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -400,7 +401,6 @@ export function LateChargeSection({
   onChanged: () => void;
 }) {
   const [fixing, setFixing] = useState(false);
-  const [lockedNote, setLockedNote] = useState(false);
   const state = lateState(card);
   const tone =
     state === "lt_PAID"
@@ -513,40 +513,26 @@ export function LateChargeSection({
             {ivt(language, "lt_pay")}
           </a>
         )}
-        {/* UI v81 (owner 07/11): the role is a hint beside the button, never inside it.
-            Owner 23/11/2026 (phone button fixes): the hint and its button wrap together. */}
+        {/* UI standard UX-15 (DL-392; owner 14/12/2026): a user without the right sees a plain
+            disabled button with "Manager only" beside it; a user with the right sees no note.
+            A charge that is a Late-payment Invoice is changed on that Invoice: no button here. */}
         {card.chargeId !== null && card.now > card.paid && !byDeposit && (
-          <span className="ui-withnote">
+          <WithNote locked={!mayFix} note={ivt(language, "mgr_badge")}>
             <button
-              aria-disabled={!mayFix}
-              className={mayFix ? "ui-btn" : "ui-btn ui-locked"}
+              className="ui-btn"
+              disabled={!mayFix}
               onClick={() => {
-                if (mayFix) setFixing(true);
-                else setLockedNote(true);
+                setFixing(true);
               }}
               type="button"
             >
-              {!mayFix && <Icon name="lock" small />}
               {ivt(language, "lt_fix")}
             </button>
-            <span className="ui-small ui-muted ui-role-hint">
-              {ivt(language, "mgr_badge")}
-            </span>
-          </span>
-        )}
-        {card.chargeId === null && card.now > card.paid && !byDeposit && (
-          <span className="ui-small ui-muted ui-role-hint">
-            {ivt(language, "mgr_badge")}
-          </span>
+          </WithNote>
         )}
       </div>
       {byDeposit && card.now > card.paid && (
         <p className="ui-small ui-muted">{ivt(language, "lt_dep_note")}</p>
-      )}
-      {lockedNote && (
-        <p className="ui-small ui-muted" role="status">
-          {ivt(language, "lt_locked")}
-        </p>
       )}
       {fixing && (
         <ReduceDialog

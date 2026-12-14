@@ -49,7 +49,7 @@ import {
   warnable,
 } from "./lettersData";
 import { ltr, monthText } from "./text";
-import { CardGrid, PageHeader } from "../shell/layouts";
+import { CardGrid, PageHeader, WithNote } from "../shell/layouts";
 
 export interface LettersPageProps {
   language: Language;
@@ -519,12 +519,16 @@ function RentLettersTab({
                       </td>
                       <td className="wrap">
                         {next === 30 ? (
-                          canTerminate &&
-                          mayRecord(row) &&
-                          row.lease !== undefined ? (
-                            <>
+                          mayRecord(row) && row.lease !== undefined ? (
+                            // UI standard UX-15 (DL-392): without the right to end a Lease the
+                            // button is disabled with "Manager only" beside it.
+                            <WithNote
+                              locked={!canTerminate}
+                              note={ltr(language, "mgr_badge")}
+                            >
                               <button
                                 className="ui-btn primary ui-btn-wrap"
+                                disabled={!canTerminate}
                                 onClick={() => {
                                   setToast(null);
                                   setSending(row);
@@ -534,11 +538,7 @@ function RentLettersTab({
                                 <Icon name="plus" />
                                 {ltr(language, "term_letter")}
                               </button>
-                              {/* UI v81: the role is a hint beside the button. */}
-                              <span className="ui-small ui-muted ui-role-hint">
-                                {ltr(language, "mgr_badge")}
-                              </span>
-                            </>
+                            </WithNote>
                           ) : (
                             <span className="ui-small ui-muted">
                               {ltr(language, "term_wait")}
@@ -558,23 +558,35 @@ function RentLettersTab({
                             {record("rec_hand")}
                           </>
                         ) : a.serious_default_recorded ? (
-                          canTerminate && row.lease !== undefined ? (
-                            <>
-                              <a
-                                className="ui-btn ui-btn-wrap danger"
-                                href={hashForPage(
-                                  "leases",
-                                  `terminate:${row.lease.lease_id}`,
-                                )}
-                              >
-                                <Icon name="x" />
-                                {ltr(language, "term")}
-                              </a>
-                              {/* UI v81: the role is a hint beside the button. */}
-                              <span className="ui-small ui-muted ui-role-hint">
-                                {ltr(language, "mgr_badge")}
-                              </span>
-                            </>
+                          row.lease !== undefined ? (
+                            // UI standard UX-15 (DL-392): a link cannot be disabled, so a user
+                            // without the right sees a disabled button with "Manager only".
+                            <WithNote
+                              locked={!canTerminate}
+                              note={ltr(language, "mgr_badge")}
+                            >
+                              {canTerminate ? (
+                                <a
+                                  className="ui-btn ui-btn-wrap danger"
+                                  href={hashForPage(
+                                    "leases",
+                                    `terminate:${row.lease.lease_id}`,
+                                  )}
+                                >
+                                  <Icon name="x" />
+                                  {ltr(language, "term")}
+                                </a>
+                              ) : (
+                                <button
+                                  className="ui-btn ui-btn-wrap danger"
+                                  disabled
+                                  type="button"
+                                >
+                                  <Icon name="x" />
+                                  {ltr(language, "term")}
+                                </button>
+                              )}
+                            </WithNote>
                           ) : (
                             <span className="ui-small ui-muted">
                               {ltr(language, "no_step")}

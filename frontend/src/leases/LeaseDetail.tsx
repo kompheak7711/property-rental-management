@@ -457,11 +457,11 @@ export function LeaseDetail({
   const signed = lease.status === "SIGNED";
   const rent = lease.monthly_rent_usd_cents;
   const movedIn = lease.occupancies.length > 0;
+  // UI standard UX-15 (DL-392): Terminate shows on a running Lease; a user without the right
+  // sees it disabled with "Manager only" beside it.
+  const showTerminate = signed && lease.actual_termination_date === null;
   const mayTerminate =
-    signed &&
-    lease.can_terminate &&
-    lease.actual_termination_date === null &&
-    may("leases.terminate");
+    showTerminate && lease.can_terminate && may("leases.terminate");
   const left =
     lease.end_date === null ? null : daysBetween(today, lease.end_date);
   const initial =
@@ -733,10 +733,11 @@ export function LeaseDetail({
             )}
             {/* Owner 23/11/2026 (phone button fixes): the note stays with its button, and
                 Terminate is red like every other destructive button. */}
-            {mayTerminate && (
-              <WithNote note={lt(language, "mgr_only")}>
+            {showTerminate && (
+              <WithNote locked={!mayTerminate} note={lt(language, "mgr_only")}>
                 <button
                   className="ui-btn danger"
+                  disabled={!mayTerminate}
                   onClick={() => {
                     setDraft(terminateDraft(null));
                     open("terminate");

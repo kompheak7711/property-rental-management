@@ -53978,7 +53978,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/letters/LettersPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R3 Letters, changed by DL-237: Rent letters list each unpaid Rent month from its day-10 notice day (day 1 is the 1st of the Rent month): owed Rent with its Due Date, the four steps of day 10, 20, 25 and 30 (Given with how and number, Due since, On), count cards that filter, the red notice when day 30 passed and the three notices are not all given, and the next step (Record letter, Wait for the next day, End the Lease with the MANAGER badge)."
+      "notes": "V1-058 R3 Letters, changed by DL-237: Rent letters list each unpaid Rent month from its day-10 notice day (day 1 is the 1st of the Rent month): owed Rent with its Due Date, the four steps of day 10, 20, 25 and 30 (Given with how and number, Due since, On), count cards that filter, the red notice when day 30 passed and the three notices are not all given, and the next step (Record letter, Wait for the next day, End the Lease, with no Manager only for a user with the right: UX-15, DL-392)."
     },
     {
       "test_id": "TEST-FE-863",
@@ -54019,7 +54019,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/letters/LettersPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R3 Letters: without the letter, terminate or warn capabilities the buttons are hidden; a person who may read only warnings sees only that tab; without either read capability the page says so."
+      "notes": "V1-058 R3 Letters: without the letter or warn capabilities those buttons are hidden, and without the terminate capability End the Lease is a disabled button with Manager only beside it (UX-15, DL-392); a person who may read only warnings sees only that tab; without either read capability the page says so."
     },
     {
       "test_id": "TEST-FE-866",
@@ -54175,7 +54175,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/leases/LeasesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R3 Terminate on the Rent ground names a current notice whose period is over (notice_required, notice id and period end; superseded notices not offered); no Terminate button without leases.terminate or on a terminated Lease."
+      "notes": "V1-058 R3 Terminate on the Rent ground names a current notice whose period is over (notice_required, notice id and period end; superseded notices not offered); without leases.terminate Terminate is disabled with Manager only beside it (UX-15, DL-392), and a terminated Lease has no Terminate button."
     },
     {
       "test_id": "TEST-FE-873",
@@ -54407,7 +54407,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R4b Meters: A person without utility_meters.manage sees the Meters list and meter page but no Add meter or Replace meter."
+      "notes": "V1-058 R4b Meters: A person without utility_meters.manage sees the Meters list and meter page, with Add meter and Replace meter disabled and Manager only beside them (UX-15, DL-392)."
     },
     {
       "test_id": "TEST-FE-888",
@@ -54750,7 +54750,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R5b-3 Void: ends what is owed with a reason; an Invoice with money paid toward it cannot be voided; a change meanwhile reads it again; Adjust and Void need invoices.adjust and invoices.void and show only on an issued Invoice."
+      "notes": "V1-058 R5b-3 Void: ends what is owed with a reason; an Invoice with money paid toward it cannot be voided; a change meanwhile reads it again; Adjust and Void show only on an issued Invoice, and without invoices.adjust or invoices.void they are disabled with Manager only beside them (UX-15, DL-392)."
     },
     {
       "test_id": "test_receive_payment_sends_the_payment_and_the_ticks_as_one_command",
@@ -55298,7 +55298,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
       "status": "implemented",
-      "notes": "V1-058 R5d: the late-payment card shows what was unpaid, the charge the app added, what paid it and what is still owed; Reduce or waive is locked for Staff."
+      "notes": "V1-058 R5d: the late-payment card shows what was unpaid, the charge the app added, what paid it and what is still owed; for Staff Adjust charge is a plain disabled button with Manager only beside it (UX-15, DL-392)."
     },
     {
       "test_id": "TEST-FE-924",
@@ -58723,7 +58723,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
-      "notes": "V1-060 B6: Report broken shows only to a person with utility_meters.manage and only on a meter with a reading; a refused report says it was not saved, and a changed meter closes the dialog, says so and reads the list again."
+      "notes": "V1-060 B6: Report broken shows only on a meter with a reading, disabled with Manager only beside it for a person without utility_meters.manage (UX-15, DL-392); a refused report says it was not saved, and a changed meter closes the dialog, says so and reads the list again."
     },
     {
       "test_id": "TEST-FE-1070",
@@ -69479,7 +69479,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 module batch 3 Invoices: the Invoice page has its own head: Back to Invoices on top, the Invoice number as the page's heading with its status and summary, the buttons on the right with Manager only as text beside Adjust and Void."
+      "notes": "UI v81 module batch 3 Invoices: the Invoice page has its own head: Back to Invoices on top, the Invoice number as the page's heading with its status and summary, the buttons on the right; a user with the rights sees no Manager only beside Adjust and Void (UX-15, DL-392)."
     },
     {
       "test_id": "TEST-FE-2136",
@@ -69638,7 +69638,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 module batch 4 Utilities: Add meter is the page's button in the head and Replace meter is on the meter page, each with Manager only beside the button, not inside it; the meter page has the shared record head with Back on top."
+      "notes": "UI v81 module batch 4 Utilities: Add meter is the page's button in the head and Replace meter is on the meter page, and a user with the right sees no Manager only beside them (UX-15, DL-392); the meter page has the shared record head with Back on top."
     },
     {
       "test_id": "TEST-FE-2141",
@@ -70931,7 +70931,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/letters/LettersPage.test.tsx",
       "status": "implemented",
-      "notes": "Without leases.terminate the termination letter is shown as waiting for a Manager or the Owner; when day 30 passed with notices missing, the red notice names the Unit and staff may record the notices."
+      "notes": "Without leases.terminate the termination letter is a disabled button with Manager only beside it (UX-15, DL-392); when day 30 passed with notices missing, the red notice names the Unit and staff may record the notices."
     },
     {
       "test_id": "TEST-FE-2255",
@@ -82925,6 +82925,66 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "Bank and cash: Bank reconciliation and Cash count are underline tabs (SubTabs, UX-16), not a boxed switch (UX-17); the open tab is marked and its panel named by it."
+    },
+    {
+      "test_id": "TEST-FE-2786",
+      "upstream_ids": [
+        "DL-277",
+        "DL-388",
+        "DL-392"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-15 on an overdue Invoice: Adjust and Void, in the head and in the phone's More menu, are enabled with no Manager only for a user with invoices.adjust and invoices.void, and disabled with Manager only beside them, opening no dialog, for a user without."
+    },
+    {
+      "test_id": "TEST-FE-2787",
+      "upstream_ids": [
+        "DL-277",
+        "DL-388",
+        "DL-392"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
+      "status": "implemented",
+      "notes": "UX-15 on the Late-payment card: Adjust charge is enabled with no Manager only for a user with late_payment.charge_correction, a plain disabled button with Manager only beside it for a user without, and a charge that is a Late-payment Invoice shows no Manager only."
+    },
+    {
+      "test_id": "TEST-FE-2788",
+      "upstream_ids": [
+        "DL-277",
+        "DL-388",
+        "DL-392"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-15 on a Lease: Terminate is enabled with no Manager only for a user with leases.terminate, disabled with Manager only beside it for a user without, and a terminated Lease has neither."
+    },
+    {
+      "test_id": "TEST-FE-2789",
+      "upstream_ids": [
+        "DL-277",
+        "DL-388",
+        "DL-392"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/letters/LettersPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-15 on Rent letters: the Termination letter on day 30 and End the Lease after it are enabled with no Manager only for a user with leases.terminate, and disabled buttons with Manager only beside them for a user who may record letters but not end a Lease."
+    },
+    {
+      "test_id": "TEST-FE-2790",
+      "upstream_ids": [
+        "DL-277",
+        "DL-388",
+        "DL-392"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-15 on Meters: Add meter, Report broken and Replace meter are enabled with no Manager only for a user with utility_meters.manage, disabled with Manager only beside them for a user without, and a meter with no reading has none of them."
     }
   ]
 }

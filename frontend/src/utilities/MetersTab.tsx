@@ -1,7 +1,8 @@
 // V1-058 R4b: the Meters tab of Utilities (DESIGN.md "Utilities layout", "Meter dialogs").
 // "#/utilities/meters" lists every meter, current and replaced; "#/utilities/meter:<id>"
 // opens one meter with its readings. Add meter, Report broken (V1-060 B6, DL-104) and Replace
-// meter need utility_meters.manage (Owner and Manager by default) and are hidden from others.
+// meter need utility_meters.manage (Owner and Manager by default); others see them disabled
+// with "Manager only" beside them (UI standard UX-15, DL-392).
 // A meter is never deleted.
 
 import { BackLink } from "../shell/backNav";
@@ -18,7 +19,7 @@ import {
   CardGrid,
   type HeaderTabs,
   PageHeader,
-  RightNote,
+  WithNote,
 } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, CountCard, Dialog } from "../shell/ui";
@@ -92,31 +93,38 @@ function StateChip({
   );
 }
 
+/**
+ * A button that needs utility_meters.manage. UI standard UX-15 (DL-392): a user without the
+ * right sees it disabled with "Manager only" beside it; a user with the right sees no note.
+ */
 function ManagerButton({
   language,
   icon,
   label,
+  locked,
   onClick,
   primary = false,
 }: {
   language: Language;
   icon: "plus" | "swap" | "alert";
   label: string;
+  /** True when the user may not manage meters. */
+  locked: boolean;
   onClick: () => void;
   primary?: boolean;
 }) {
   return (
-    <>
+    <WithNote locked={locked} note={utt(language, "manager_only")}>
       <button
         className={`ui-btn${primary ? " primary" : ""}`}
+        disabled={locked}
         onClick={onClick}
         type="button"
       >
         <Icon name={icon} />
         {label}
       </button>
-      <RightNote>{utt(language, "manager_only")}</RightNote>
-    </>
+    </WithNote>
   );
 }
 
@@ -197,18 +205,17 @@ export function MetersTab({
       {/* UI v81 Utilities batch: Add meter is the page's button, on the right of the head. */}
       <PageHeader
         actions={
-          canManage ? (
-            <ManagerButton
-              icon="plus"
-              label={utt(language, "mt_add")}
-              language={language}
-              onClick={() => {
-                setToast(null);
-                setAdding(true);
-              }}
-              primary
-            />
-          ) : undefined
+          <ManagerButton
+            icon="plus"
+            label={utt(language, "mt_add")}
+            language={language}
+            locked={!canManage}
+            onClick={() => {
+              setToast(null);
+              setAdding(true);
+            }}
+            primary
+          />
         }
         tabs={tabs}
       />
@@ -531,10 +538,10 @@ export function MeterDetail({
   return (
     <>
       {/* UI v81 Utilities batch: the shared record head, Back on top, the serial as the
-          page's heading and the buttons on the right with "Manager only" beside them. */}
+          page's heading and the buttons on the right. UI standard UX-15 (DL-392): a user who
+          may not manage meters sees them disabled with "Manager only" beside them. */}
       <PageHeader
         actions={
-          canManage &&
           meter.current &&
           readings.length > 0 && (
             <>
@@ -543,6 +550,7 @@ export function MeterDetail({
                   icon="alert"
                   label={utt(language, "mt_report")}
                   language={language}
+                  locked={!canManage}
                   onClick={() => {
                     setToast(null);
                     setReporting(true);
@@ -553,6 +561,7 @@ export function MeterDetail({
                 icon="swap"
                 label={utt(language, "replace")}
                 language={language}
+                locked={!canManage}
                 onClick={() => {
                   setToast(null);
                   setReplacing(true);
