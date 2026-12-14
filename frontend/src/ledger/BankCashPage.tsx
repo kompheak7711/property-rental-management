@@ -15,7 +15,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { Chip, Dialog } from "../shell/ui";
+import { Chip, Dialog, SubTabPanel, SubTabs, useSubTab } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   type BankBook,
@@ -41,6 +41,8 @@ export interface BankCashPageProps {
 }
 
 type Opened = "move" | "owner" | "topup" | null;
+
+const VIEWS = ["bank", "cash"] as const;
 
 /** "410,000 ៛" */
 function riel(amount: number): string {
@@ -95,7 +97,9 @@ export function BankCashPage({
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
   const [month, setMonth] = useState<string | null>(null);
-  const [view, setView] = useState<"bank" | "cash">("bank");
+  // UX-16: Bank reconciliation and Cash count are underline tabs; the open one is kept in the
+  // address ("?tab="), as on every other page with SubTabs.
+  const [view, setView] = useSubTab(VIEWS, "bank");
   // Ledger design 2 (DL-342): one bank account is matched at a time, so the page shows one list
   // of bank lines, never two tables one under the other.
   const [bankCode, setBankCode] = useState<string | null>(null);
@@ -228,28 +232,24 @@ export function BankCashPage({
             aria-label={lt(language, "bc_t")}
             className="ui-card bc-work"
           >
-            <div
-              aria-label={lt(language, "bc_t")}
-              className="ui-seg"
-              role="group"
-            >
-              {(["bank", "cash"] as const).map((which) => (
-                <button
-                  aria-pressed={view === which}
-                  key={which}
-                  onClick={() => {
-                    setView(which);
-                  }}
-                  type="button"
-                >
-                  {lt(language, which === "bank" ? "bc_bank" : "bc_cash")}
-                </button>
-              ))}
-            </div>
+            {chosen !== null && (
+              <SubTabs
+                current={view}
+                idPrefix="bc-tab"
+                label={lt(language, "bc_t")}
+                onChange={(next) => {
+                  setView(next === "cash" ? "cash" : "bank");
+                }}
+                tabs={VIEWS.map((which) => ({
+                  id: which,
+                  label: lt(language, which === "bank" ? "bc_bank" : "bc_cash"),
+                }))}
+              />
+            )}
             {chosen === null ? (
               <p className="ui-empty">{lt(language, "bc_no_month")}</p>
             ) : (
-              <>
+              <SubTabPanel id={view} idPrefix="bc-tab">
                 <div className="ui-field bc-narrow">
                   <label htmlFor="bc-month">{lt(language, "month")}</label>
                   <select
@@ -320,7 +320,7 @@ export function BankCashPage({
                     rate={data.rate}
                   />
                 )}
-              </>
+              </SubTabPanel>
             )}
           </section>
           {opened === "move" && (

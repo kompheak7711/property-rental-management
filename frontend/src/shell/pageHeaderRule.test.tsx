@@ -6,8 +6,10 @@
 // the number-card pull request. The list may only get shorter.
 // TEST-FE-2780, P1 the card-grid part (UX-20): a row of number cards is drawn by CardGrid
 // (shell/layouts.tsx) and by nothing else, so no screen file outside shell/ writes ui-kpis or
-// hr-ov-tiles. The HR tiles stay on its list until they move (T04). P1's ui-subtabs part is
-// still proposed (UX-16, P7).
+// hr-ov-tiles. The HR tiles stay on its list until they move (T04).
+// TEST-FE-2784, P1 the sub-tab part (UX-16): an in-page tab row is SubTabs (shell/ui.tsx) with
+// the one underline look, so no screen file outside shell/ writes ui-subtabs and no stylesheet
+// outside shell/ styles the sub-tab row.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,5 +120,45 @@ describe("One card grid (UI standard UX-20, DL-388)", () => {
       moved,
       "These files no longer write their own card grid: remove them from the list.",
     ).toEqual([]);
+  });
+});
+
+/** The sub-tab classes, written in a screen file. */
+const SUBTAB_RULES: readonly Rule[] = [
+  [
+    "writes a sub-tab class (ui-subtabs, ui-subtab-count, ui-subtab-note)",
+    /["'`][^"'`\n]*(?<![\w-])ui-subtab(?:s|-count|-note)(?![\w-])/,
+  ],
+];
+
+describe("One tab look (UI standard UX-16, DL-388)", () => {
+  it("TEST-FE-2784 (P1, sub-tab part, UX-16) one tab look: no screen file outside shell/ writes ui-subtabs, and no stylesheet outside shell/ has a rule on ui-subtabs, ui-subtab-count or ui-subtab-note", () => {
+    const screens = [...offenders(SUBTAB_RULES)].map(
+      ([file, why]) => `${file}: ${why.join(", ")}`,
+    );
+    expect
+      .soft(
+        screens,
+        `Draw in-page tabs with SubTabs (docs/UI_STANDARD.md, UX-16). Remove these: ${screens.join(" | ")}`,
+      )
+      .toEqual([]);
+    const sheets = readdirSync("src", { recursive: true })
+      .map((entry) => String(entry).replaceAll("\\", "/"))
+      .filter((file) => file.endsWith(".css") && !file.startsWith("shell/"))
+      .filter((file) =>
+        /\.ui-subtab(?:s|-count|-note)(?![\w-])/.test(
+          // A comment is not a rule.
+          readFileSync(join("src", file), "utf8").replace(
+            /\/\*[\s\S]*?\*\//g,
+            "",
+          ),
+        ),
+      );
+    expect
+      .soft(
+        sheets,
+        `Only shell/ styles the sub-tab row (docs/UI_STANDARD.md, UX-16). Remove these rules: ${sheets.join(", ")}`,
+      )
+      .toEqual([]);
   });
 });

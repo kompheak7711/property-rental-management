@@ -725,11 +725,8 @@ table.ui-table :is(td, th).hr-code {
   font-weight: 700;
 }
 
-.hr-profile > .ui-subtabs {
-  margin: 0;
-}
-
-/* The tabs keep their row inside the card; on a phone it scrolls across. */
+/* On a phone the top of the profile card is smaller. Its tab row is the shared SubTabs row,
+   which slides sideways itself (UX-16, UX-19). */
 @media (max-width: 639px) {
   .hr-profile-top {
     align-items: flex-start;
@@ -739,14 +736,6 @@ table.ui-table :is(td, th).hr-code {
     width: 56px;
     height: 56px;
     font-size: var(--fs-l);
-  }
-
-  /* Six tabs do not fit a phone: the row slides sideways, like the shell's page tabs. */
-  .hr-profile > .ui-subtabs[role="tablist"] {
-    margin-right: -16px;
-    margin-left: -16px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
   }
 }
 
