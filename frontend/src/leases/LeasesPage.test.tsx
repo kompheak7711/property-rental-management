@@ -250,6 +250,31 @@ function deposits(overrides: Partial<DepositApi> = {}): DepositApi {
   } as unknown as DepositApi;
 }
 
+/** UI standard UX-15 (DL-392): a control for a user without its right. */
+const LOCKED = 'disabled, "Manager only" beside';
+/** UI standard UX-15 (DL-392): the same control for a user with the right. */
+const OPEN = "enabled, nothing beside";
+
+/**
+ * How a control that needs a right looks: "not shown", or "enabled" or "disabled" with the
+ * text beside it in its unit (UI standard UX-15, DL-392).
+ */
+function looks(control: HTMLElement | null): string {
+  if (control === null) return "not shown";
+  const state =
+    control instanceof HTMLButtonElement && control.disabled
+      ? "disabled"
+      : "enabled";
+  const next = control.nextElementSibling;
+  if (next === null || next.matches("a, button, details, .ui-withnote"))
+    return `${state}, nothing beside`;
+  const unit =
+    control.parentElement?.classList.contains("ui-withnote") === true
+      ? ""
+      : ", not one unit with it";
+  return `${state}, "${next.textContent}" beside${unit}`;
+}
+
 function meterOf(
   kind: "ELECTRICITY" | "WATER",
   installed = "2020-01-01",
@@ -3542,12 +3567,12 @@ describe("New Lease and Renew", () => {
         }),
       );
     show(api({ terminate }));
-    // UI v81 pilot: "Manager only" is text beside the button, never inside it.
+    // UI standard UX-15 (DL-392): a user with the right sees no "Manager only".
     const button = await screen.findByRole("button", {
       name: "Terminate",
     });
-    expect(button).not.toHaveTextContent("Manager");
-    expect(screen.getByText("Manager only")).toBeInTheDocument();
+    expect(looks(button)).toBe(OPEN);
+    expect(screen.queryByText("Manager only")).toBeNull();
     const dialog = await openTerminate();
     fireEvent.click(within(dialog).getByRole("button", { name: "Terminate" }));
     expect(within(dialog).getByText("Choose the ground.")).toBeInTheDocument();
@@ -3815,7 +3840,7 @@ describe("New Lease and Renew", () => {
     expect(terminate).not.toHaveBeenCalled();
   });
 
-  it("TEST-FE-872 a Rent termination names the chosen current notice whose period is over, and nobody without the right sees Terminate", async () => {
+  it("TEST-FE-872 a Rent termination names the chosen current notice whose period is over, and a user without the right sees Terminate disabled with Manager only beside it", async () => {
     window.location.hash = "#/leases/lease-U101";
     const terminate = vi
       .fn<LeaseApi["terminate"]>()
@@ -3886,7 +3911,10 @@ describe("New Lease and Renew", () => {
     window.location.hash = "#/leases/lease-U101";
     show(api(), deposits(), new Set(["leases.read", "deposits.read"]));
     await screen.findByRole("heading", { name: "Lease · U101" });
-    expect(screen.queryByRole("button", { name: /^Terminate/ })).toBeNull();
+    // UI standard UX-15 (DL-392): disabled, with "Manager only" beside it.
+    expect(looks(screen.queryByRole("button", { name: /^Terminate/ }))).toBe(
+      LOCKED,
+    );
     cleanup();
     window.location.hash = "#/leases/lease-U202";
     show(api());
@@ -3894,7 +3922,61 @@ describe("New Lease and Renew", () => {
     expect(screen.queryByRole("button", { name: /^Terminate/ })).toBeNull();
   });
 
-  it("TEST-FE-873 Try again sends the very same termination and notice, a change gets new ones, and there is no Initial-unpaid ground (C1)", async () => {
+  it("TEST-FE-2788 (UX-15, DL-392) Terminate shows on a running Lease: enabled with no Manager only for a user with leases.terminate, disabled with Manager only beside it for a user without; a terminated Lease has neither", async () => {
+    window.location.hash = "#/leases/lease-U101";
+    show(api());
+    await screen.findByRole("heading", { name: "Lease · U101" });
+    expect
+      .soft(
+        looks(screen.queryByRole("button", { name: "Terminate" })),
+        "Terminate on U101 for a user with leases.terminate",
+      )
+      .toBe(OPEN);
+    expect
+      .soft(
+        screen.queryAllByText("Manager only"),
+        '"Manager only" on the U101 page for a user with leases.terminate',
+      )
+      .toHaveLength(0);
+    cleanup();
+
+    window.location.hash = "#/leases/lease-U101";
+    show(api(), deposits(), new Set(["leases.read", "deposits.read"]));
+    await screen.findByRole("heading", { name: "Lease · U101" });
+    const locked = screen.queryByRole("button", { name: "Terminate" });
+    expect
+      .soft(
+        looks(locked),
+        "Terminate on U101 for a user without leases.terminate",
+      )
+      .toBe(LOCKED);
+    if (locked !== null) fireEvent.click(locked);
+    expect
+      .soft(
+        screen.queryByRole("dialog"),
+        "the dialog after a click on Terminate without leases.terminate",
+      )
+      .toBeNull();
+    cleanup();
+
+    window.location.hash = "#/leases/lease-U202";
+    show(api());
+    await screen.findByRole("heading", { name: "Lease · U202" });
+    expect
+      .soft(
+        looks(screen.queryByRole("button", { name: "Terminate" })),
+        "Terminate on the terminated U202",
+      )
+      .toBe("not shown");
+    expect
+      .soft(
+        screen.queryAllByText("Manager only"),
+        '"Manager only" on the terminated U202 page',
+      )
+      .toHaveLength(0);
+  });
+
+  it("TEST-FE-873Try again sends the very same termination and notice, a change gets new ones, and there is no Initial-unpaid ground (C1)", async () => {
     window.location.hash = "#/leases/terminate:lease-U101";
     const terminate = vi
       .fn<LeaseApi["terminate"]>()

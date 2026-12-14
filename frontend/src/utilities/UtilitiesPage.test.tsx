@@ -349,6 +349,31 @@ function input(unitNumber: string): HTMLInputElement {
   return within(rowOf(unitNumber)).getByRole<HTMLInputElement>("textbox");
 }
 
+/** UI standard UX-15 (DL-392): a control for a user without its right. */
+const LOCKED = 'disabled, "Manager only" beside';
+/** UI standard UX-15 (DL-392): the same control for a user with the right. */
+const OPEN = "enabled, nothing beside";
+
+/**
+ * How a control that needs a right looks: "not shown", or "enabled" or "disabled" with the
+ * text beside it in its unit (UI standard UX-15, DL-392).
+ */
+function looks(control: HTMLElement | null): string {
+  if (control === null) return "not shown";
+  const state =
+    control instanceof HTMLButtonElement && control.disabled
+      ? "disabled"
+      : "enabled";
+  const next = control.nextElementSibling;
+  if (next === null || next.matches("a, button, details, .ui-withnote"))
+    return `${state}, nothing beside`;
+  const unit =
+    control.parentElement?.classList.contains("ui-withnote") === true
+      ? ""
+      : ", not one unit with it";
+  return `${state}, "${next.textContent}" beside${unit}`;
+}
+
 describe("Utilities page (V1-058 R4)", () => {
   it("TEST-FE-874 On reading day This month lists every working meter with its last reading, the progress, and the floor and Only not read filters", async () => {
     show();
@@ -1204,19 +1229,82 @@ describe("Utilities Meters tab (V1-058 R4b)", () => {
     expect(calls[1]?.[2]).toBe(calls[0]?.[2]);
   });
 
-  it("TEST-FE-887 A person who may not manage meters sees the list and the meter page but no Add meter or Replace meter", async () => {
+  it("TEST-FE-887 A person who may not manage meters sees the list and the meter page, with Add meter and Replace meter disabled and Manager only beside them", async () => {
     openMeters();
     show({
       capabilities: new Set(["utility.read", "utility_readings.record"]),
     });
     await screen.findByText("7 meters");
-    expect(screen.queryByRole("button", { name: /Add meter/ })).toBeNull();
+    // UI standard UX-15 (DL-392): disabled, with "Manager only" beside it.
+    expect(looks(screen.queryByRole("button", { name: /Add meter/ }))).toBe(
+      LOCKED,
+    );
     window.location.hash = "#/utilities/meter%3Ael-101";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     expect(
       await screen.findByRole("heading", { name: "EL-U101" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Replace meter/ })).toBeNull();
+    expect(looks(screen.queryByRole("button", { name: /Replace meter/ }))).toBe(
+      LOCKED,
+    );
+  });
+
+  it("TEST-FE-2790 (UX-15, DL-392) Add meter, Report broken and Replace meter: enabled with no Manager only for a user with utility_meters.manage, disabled with Manager only beside them for a user without; a meter with no reading has none of them", async () => {
+    const WITHOUT = new Set(["utility.read", "utility_readings.record"]);
+    for (const [who, capabilities, expected] of [
+      ["with", null, OPEN],
+      ["without", WITHOUT, LOCKED],
+    ] as const) {
+      openMeters();
+      show({ capabilities });
+      await screen.findByText("7 meters");
+      const head = document.querySelector("header.ui-pagehead");
+      if (!(head instanceof HTMLElement)) throw new Error("no head");
+      expect
+        .soft(
+          looks(within(head).queryByRole("button", { name: "Add meter" })),
+          `Add meter for a user ${who} utility_meters.manage`,
+        )
+        .toBe(expected);
+      window.location.hash = "#/utilities/meter%3Ael-102";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await screen.findByRole("heading", { name: "EL-U102" });
+      for (const name of ["Report broken", "Replace meter"])
+        expect
+          .soft(
+            looks(screen.queryByRole("button", { name })),
+            `${name} on EL-U102 for a user ${who} utility_meters.manage`,
+          )
+          .toBe(expected);
+      if (who === "with")
+        expect
+          .soft(
+            screen.queryAllByText("Manager only"),
+            '"Manager only" on the EL-U102 page for a user with utility_meters.manage',
+          )
+          .toHaveLength(0);
+      cleanup();
+    }
+
+    // No reading yet: nothing to report or replace, so no button and no note.
+    openMeters("#/utilities/meter%3Awa-102");
+    show();
+    await screen.findByText(
+      "This meter has no reading yet, so it cannot be replaced here.",
+    );
+    for (const name of ["Report broken", "Replace meter"])
+      expect
+        .soft(
+          looks(screen.queryByRole("button", { name })),
+          `${name} on WA-U102, which has no reading`,
+        )
+        .toBe("not shown");
+    expect
+      .soft(
+        screen.queryAllByText("Manager only"),
+        '"Manager only" on the WA-U102 page, which has no reading',
+      )
+      .toHaveLength(0);
   });
   it("TEST-FE-888 A broken meter comes first, is counted with the next reading day, opens with its found-broken day filled, and is replaced from its newest checked reading; a changed meter reads the list again", async () => {
     openMeters();
@@ -1407,7 +1495,7 @@ describe("Utilities Meters tab (V1-058 R4b)", () => {
     expect(kept.disabled).toBe(true);
   });
 
-  it("TEST-FE-1069 Report broken is only for a person who may manage meters and a meter with a reading; a refused report says so, and a changed meter closes the dialog and reads the list again", async () => {
+  it("TEST-FE-1069 Report broken is only for a meter with a reading, and is disabled with Manager only beside it for a person who may not manage meters; a refused report says so, and a changed meter closes the dialog and reads the list again", async () => {
     openMeters("#/utilities/meter%3Ael-102");
     show({
       capabilities: new Set(["utility.read", "utility_readings.record"]),
@@ -1415,7 +1503,10 @@ describe("Utilities Meters tab (V1-058 R4b)", () => {
     expect(
       await screen.findByRole("heading", { name: "EL-U102" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Report broken/ })).toBeNull();
+    // UI standard UX-15 (DL-392): disabled, with "Manager only" beside it.
+    expect(looks(screen.queryByRole("button", { name: /Report broken/ }))).toBe(
+      LOCKED,
+    );
     cleanup();
 
     // A meter without a reading cannot be reported or replaced here.
@@ -2075,21 +2166,21 @@ describe("Utilities on design v81 (UI v81 module batch 4)", () => {
     );
   });
 
-  it("TEST-FE-2140 Add meter is the page's button in the head, with Manager only beside it and not inside it; the meter page has the shared record head and does the same for Replace meter", async () => {
+  it("TEST-FE-2140 Add meter is the page's button in the head, and a user with the right sees no Manager only beside it; the meter page has the shared record head and does the same for Replace meter", async () => {
     window.location.hash = "#/utilities/meters";
     show();
     await screen.findByText("7 meters");
     const head = document.querySelector("header.ui-pagehead");
     if (!(head instanceof HTMLElement)) throw new Error("no head");
     const add = within(head).getByRole("button", { name: "Add meter" });
-    expect(add.textContent).not.toMatch(/Manager/);
-    expect(add.nextElementSibling?.textContent).toBe("Manager only");
+    // UI standard UX-15 (DL-392): a user with the right sees no "Manager only".
+    expect(looks(add)).toBe(OPEN);
     window.location.hash = "#/utilities/meter%3Ael-101";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     const replace = await screen.findByRole("button", {
       name: "Replace meter",
     });
-    expect(replace.nextElementSibling?.textContent).toBe("Manager only");
+    expect(looks(replace)).toBe(OPEN);
     // The meter page has the shared record head: Back on top, the serial as the h1.
     const record = replace.closest("header.ui-pagehead");
     if (!(record instanceof HTMLElement)) throw new Error("no record head");

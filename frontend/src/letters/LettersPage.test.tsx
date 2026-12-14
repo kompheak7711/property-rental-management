@@ -311,6 +311,48 @@ function rowOf(unit: string): HTMLElement {
   return cell;
 }
 
+/** UI standard UX-15 (DL-392): a control for a user without its right. */
+const LOCKED = 'disabled, "Manager only" beside';
+/** UI standard UX-15 (DL-392): the same control for a user with the right. */
+const OPEN = "enabled, nothing beside";
+
+/**
+ * How a control that needs a right looks: "not shown", or "enabled" or "disabled" with the
+ * text beside it in its unit (UI standard UX-15, DL-392).
+ */
+function looks(control: HTMLElement | null): string {
+  if (control === null) return "not shown";
+  const state =
+    control instanceof HTMLButtonElement && control.disabled
+      ? "disabled"
+      : "enabled";
+  const next = control.nextElementSibling;
+  if (next === null || next.matches("a, button, details, .ui-withnote"))
+    return `${state}, nothing beside`;
+  const unit =
+    control.parentElement?.classList.contains("ui-withnote") === true
+      ? ""
+      : ", not one unit with it";
+  return `${state}, "${next.textContent}" beside${unit}`;
+}
+
+/** The Rent letters of TEST-FE-2789: U102 on day 30, U103 after its termination letter. */
+function dayThirtyAndAfter(mocks: Mocks) {
+  mocks.alerts.mockResolvedValue({
+    items: [
+      alert("U102", "2026-10-05", "case-U102", {
+        ...ALL_GIVEN,
+        thirty_day_default_eligible: true,
+      }),
+      alert("U103", "2026-10-05", "case-U103", {
+        ...ALL_GIVEN,
+        serious_default_recorded: true,
+      }),
+    ],
+    business_date: BUSINESS_DATE,
+  });
+}
+
 describe("Letters page (V1-058 R3)", () => {
   it("TEST-FE-2775 (UX-04, UX-16; DL-389) the sections of Notices are the page header's tab row: links with their own address, the open one marked, and no sub-tab row under the header", async () => {
     setup();
@@ -386,9 +428,8 @@ describe("Letters page (V1-058 R3)", () => {
       within(u103).getByText("Left at the Unit with a witness"),
     ).toBeTruthy();
     const ending = within(u103).getByRole("link", { name: /End the Lease/ });
-    // UI v81: the role is a hint beside the button, not inside it.
-    expect(ending.textContent).not.toContain("Manager only");
-    expect(within(u103).getByText("Manager only")).toBeTruthy();
+    // UI standard UX-15 (DL-392): a user with the right sees no "Manager only".
+    expect(within(u103).queryByText("Manager only")).toBeNull();
     expect(ending.getAttribute("href")).toBe("#/leases/terminate%3Alease-U103");
 
     // A card filters the table.
@@ -575,8 +616,14 @@ describe("Letters page (V1-058 R3)", () => {
     await screen.findByText("Unpaid Rent after day 10");
     expect(screen.queryByRole("button", { name: /Record letter/ })).toBeNull();
     expect(within(rowOf("U101")).getByText("Record letter")).toBeTruthy();
+    // UI standard UX-15 (DL-392): End the Lease is a disabled button with "Manager only"
+    // beside it, never a link.
     expect(screen.queryByRole("link", { name: /End the Lease/ })).toBeNull();
-    expect(within(rowOf("U103")).getByText("Nothing to do now")).toBeTruthy();
+    expect(
+      looks(
+        within(rowOf("U103")).queryByRole("button", { name: /End the Lease/ }),
+      ),
+    ).toBe(LOCKED);
     // The warnings tab has no Record warning without leases.warn.
     window.location.hash = "#/letters/warnings";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -692,9 +739,9 @@ describe("Letters page (V1-058 R3)", () => {
     const open = within(rowOf("U102")).getByRole("button", {
       name: /Termination letter/,
     });
-    // UI v81: "Manager only" is a hint beside the button, not inside it.
-    expect(open.textContent).not.toContain("Manager only");
-    expect(within(rowOf("U102")).getByText("Manager only")).toBeTruthy();
+    // UI standard UX-15 (DL-392): a user with the right sees no "Manager only".
+    expect(looks(open)).toBe(OPEN);
+    expect(within(rowOf("U102")).queryByText("Manager only")).toBeNull();
     fireEvent.click(open);
     const dialog = await screen.findByRole("dialog", {
       name: "Termination letter · U102",
@@ -795,7 +842,7 @@ describe("Letters page (V1-058 R3)", () => {
     expect(paper.api.recordLetter).not.toHaveBeenCalled();
   });
 
-  it("TEST-FE-2254 without the right to end a Lease the termination letter is shown as waiting for a Manager, and it waits for the three notices", async () => {
+  it("TEST-FE-2254 without the right to end a Lease the termination letter is a disabled button with Manager only beside it, and it waits for the three notices", async () => {
     setup(
       new Set([
         "rent_nonpayment.read",
@@ -817,14 +864,15 @@ describe("Letters page (V1-058 R3)", () => {
     );
     await screen.findByText("Unpaid Rent after day 10");
     const u102 = rowOf("U102");
+    // UI standard UX-15 (DL-392): disabled, with "Manager only" beside it.
     expect(
-      within(u102).queryByRole("button", { name: /Termination letter/ }),
-    ).toBeNull();
+      looks(within(u102).queryByRole("button", { name: /Termination letter/ })),
+    ).toBe(LOCKED);
     expect(
-      within(u102).getByText(
+      within(u102).queryByText(
         "Termination letter ready: a Manager or the Owner sends it",
       ),
-    ).toBeTruthy();
+    ).toBeNull();
     // Day 30 passed with no notice: the notices come first, and staff may record them.
     expect(screen.getByRole("alert").textContent).toContain(
       "U104 · Day 30 has passed and the three notices are not all given.",
@@ -834,7 +882,80 @@ describe("Letters page (V1-058 R3)", () => {
     ).toBeTruthy();
   });
 
-  it("TEST-FE-866 Lease rule warnings list each warned Lease with n of 3, the last warning and its breach", async () => {
+  it("TEST-FE-2789 (UX-15, DL-392) the Termination letter on day 30 and End the Lease after it: enabled with no Manager only for a user with leases.terminate, disabled buttons with Manager only beside them for a user who may record letters but not end a Lease", async () => {
+    setup(null, dayThirtyAndAfter);
+    await screen.findByText("Unpaid Rent after day 10");
+    expect
+      .soft(
+        looks(
+          within(rowOf("U102")).queryByRole("button", {
+            name: /Termination letter/,
+          }),
+        ),
+        "Termination letter on U102 for a user with leases.terminate",
+      )
+      .toBe(OPEN);
+    expect
+      .soft(
+        looks(
+          within(rowOf("U103")).queryByRole("link", { name: /End the Lease/ }),
+        ),
+        "End the Lease on U103 for a user with leases.terminate",
+      )
+      .toBe(OPEN);
+    expect
+      .soft(
+        screen.queryAllByText("Manager only"),
+        '"Manager only" on the Rent letters for a user with leases.terminate',
+      )
+      .toHaveLength(0);
+    cleanup();
+
+    window.location.hash = "#/letters";
+    setup(
+      new Set([
+        "rent_nonpayment.read",
+        "rent_nonpayment.case_manage",
+        "rent_nonpayment.event_post",
+      ]),
+      dayThirtyAndAfter,
+    );
+    await screen.findByText("Unpaid Rent after day 10");
+    const send = within(rowOf("U102")).queryByRole("button", {
+      name: /Termination letter/,
+    });
+    expect
+      .soft(
+        looks(send),
+        "Termination letter on U102 for a user without leases.terminate",
+      )
+      .toBe(LOCKED);
+    const ending = within(rowOf("U103")).queryByRole("button", {
+      name: /End the Lease/,
+    });
+    expect
+      .soft(
+        looks(ending),
+        "End the Lease on U103 for a user without leases.terminate",
+      )
+      .toBe(LOCKED);
+    if (send !== null) fireEvent.click(send);
+    if (ending !== null) fireEvent.click(ending);
+    expect
+      .soft(
+        screen.queryByRole("dialog"),
+        "the dialog after a click on Termination letter without leases.terminate",
+      )
+      .toBeNull();
+    expect
+      .soft(
+        window.location.hash,
+        "the address after a click on End the Lease without leases.terminate",
+      )
+      .toBe("#/letters");
+  });
+
+  it("TEST-FE-866Lease rule warnings list each warned Lease with n of 3, the last warning and its breach", async () => {
     window.location.hash = "#/letters/warnings";
     const { api } = setup();
     await screen.findByText("Smoking inside");

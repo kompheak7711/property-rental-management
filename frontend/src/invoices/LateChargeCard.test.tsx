@@ -149,6 +149,31 @@ function card() {
   return screen.getByRole("region", { name: "Late-payment charge" });
 }
 
+/** UI standard UX-15 (DL-392): a control for a user without its right. */
+const LOCKED = 'disabled, "Manager only" beside';
+/** UI standard UX-15 (DL-392): the same control for a user with the right. */
+const OPEN = "enabled, nothing beside";
+
+/**
+ * How a control that needs a right looks: "not shown", or "enabled" or "disabled" with the
+ * text beside it in its unit (UI standard UX-15, DL-392).
+ */
+function looks(control: HTMLElement | null): string {
+  if (control === null) return "not shown";
+  const state =
+    control instanceof HTMLButtonElement && control.disabled
+      ? "disabled"
+      : "enabled";
+  const next = control.nextElementSibling;
+  if (next === null || next.matches("a, button, details, .ui-withnote"))
+    return `${state}, nothing beside`;
+  const unit =
+    control.parentElement?.classList.contains("ui-withnote") === true
+      ? ""
+      : ", not one unit with it";
+  return `${state}, "${next.textContent}" beside${unit}`;
+}
+
 describe("V1-058 R5d late-payment card", () => {
   it("TEST-FE-2258 a charge that is a Late-payment Invoice shows a link to that Invoice, and no Receive payment or Reduce button of its own", async () => {
     const late = lateApi({
@@ -240,7 +265,7 @@ describe("V1-058 R5d late-payment card", () => {
     }
   });
 
-  it("TEST-FE-923 shows what was unpaid, the charge the app added, what paid it and what is still owed; a Manager-only change is locked for Staff", async () => {
+  it("TEST-FE-923 shows what was unpaid, the charge the app added, what paid it and what is still owed; a Manager-only change is disabled for Staff, with Manager only beside it", async () => {
     const late = lateApi({
       ...CARD,
       now: 3_000,
@@ -296,15 +321,101 @@ describe("V1-058 R5d late-payment card", () => {
       screen.getByText("$10.00 paid to the late-payment charge from RCP260031"),
     ).toBeInTheDocument();
 
-    const locked = within(section).getByRole("button", {
+    // UI standard UX-15 (DL-392; owner 14/12/2026): for Staff, Adjust charge is a plain
+    // disabled button with "Manager only" beside it.
+    const locked = within(section).queryByRole("button", {
       name: /Adjust charge/,
     });
-    expect(locked).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(locked);
+    expect(looks(locked)).toBe(LOCKED);
+    if (locked !== null) fireEvent.click(locked);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(
-      screen.getByText("Only a Manager or the Owner can do this."),
-    ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2787 (UX-15, DL-392) Adjust charge needs late_payment.charge_correction: a user with it sees no Manager only on the card, a user without it sees a plain disabled button with Manager only beside it; a charge that is a Late-payment Invoice shows no Manager only", async () => {
+    const WITH = new Set(["invoices.read", "late_payment.charge_correction"]);
+    const WITHOUT = new Set(["invoices.read"]);
+
+    show(lateApi(), WITH);
+    let section = await screen.findByRole("region", {
+      name: "Late-payment charge",
+    });
+    expect
+      .soft(
+        looks(within(section).queryByRole("button", { name: /Adjust charge/ })),
+        "Adjust charge for a user with late_payment.charge_correction",
+      )
+      .toBe(OPEN);
+    expect
+      .soft(
+        section.textContent,
+        "the card for a user with late_payment.charge_correction",
+      )
+      .not.toContain("Manager only");
+    cleanup();
+
+    show(lateApi(), WITHOUT);
+    section = await screen.findByRole("region", {
+      name: "Late-payment charge",
+    });
+    const locked = within(section).queryByRole("button", {
+      name: /Adjust charge/,
+    });
+    expect
+      .soft(
+        looks(locked),
+        "Adjust charge for a user without late_payment.charge_correction",
+      )
+      .toBe(LOCKED);
+    // A plain disabled button: no lock icon, and a click does nothing.
+    expect
+      .soft(
+        locked?.querySelector("svg") ?? null,
+        "the lock icon on Adjust charge for a user without late_payment.charge_correction",
+      )
+      .toBeNull();
+    if (locked !== null) fireEvent.click(locked);
+    expect
+      .soft(
+        screen.queryByRole("dialog"),
+        "the dialog after a click on Adjust charge without late_payment.charge_correction",
+      )
+      .toBeNull();
+    expect
+      .soft(
+        screen.queryByText("Only a Manager or the Owner can do this."),
+        "the line after a click on Adjust charge without late_payment.charge_correction",
+      )
+      .toBeNull();
+    cleanup();
+
+    // The charge is a Late-payment Invoice: it is changed on that Invoice, so the card has no
+    // Adjust charge and no "Manager only".
+    for (const [who, rights] of [
+      ["with", WITH],
+      ["without", WITHOUT],
+    ] as const) {
+      show(
+        lateApi({
+          ...CARD,
+          chargeId: null,
+          lateInvoice: { id: "inv-9", number: "INV260040", status: "UNPAID" },
+          stillOwed: 3_530,
+          paid: 0,
+          paidBy: [],
+        }),
+        rights,
+      );
+      section = await screen.findByRole("region", {
+        name: "Late-payment charge",
+      });
+      expect
+        .soft(
+          section.textContent,
+          `the card of a Late-payment Invoice charge for a user ${who} late_payment.charge_correction`,
+        )
+        .not.toContain("Manager only");
+      cleanup();
+    }
   });
 
   it("TEST-FE-924 Reduce or waive needs a choice, an amount between what is paid and the charge, a reason and what happened, and saves once", async () => {

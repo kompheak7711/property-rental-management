@@ -338,6 +338,31 @@ function box(node: Element | null): HTMLElement {
   return node;
 }
 
+/** UI standard UX-15 (DL-392): a control for a user without its right. */
+const LOCKED = 'disabled, "Manager only" beside';
+/** UI standard UX-15 (DL-392): the same control for a user with the right. */
+const OPEN = "enabled, nothing beside";
+
+/**
+ * How a control that needs a right looks: "not shown", or "enabled" or "disabled" with the
+ * text beside it in its unit (UI standard UX-15, DL-392).
+ */
+function looks(control: HTMLElement | null): string {
+  if (control === null) return "not shown";
+  const state =
+    control instanceof HTMLButtonElement && control.disabled
+      ? "disabled"
+      : "enabled";
+  const next = control.nextElementSibling;
+  if (next === null || next.matches("a, button, details, .ui-withnote"))
+    return `${state}, nothing beside`;
+  const unit =
+    control.parentElement?.classList.contains("ui-withnote") === true
+      ? ""
+      : ", not one unit with it";
+  return `${state}, "${next.textContent}" beside${unit}`;
+}
+
 function rows(): string[] {
   return screen
     .getAllByRole("row")
@@ -1160,7 +1185,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(screen.getByText("Adjusted: Agreed discount")).toBeTruthy();
   });
 
-  it("TEST-FE-907 Void ends what is owed with a reason; a paid Invoice cannot be voided; a change meanwhile reads it again; Adjust and Void need their rights and show only on an issued Invoice", async () => {
+  it("TEST-FE-907 Void ends what is owed with a reason; a paid Invoice cannot be voided; a change meanwhile reads it again; Adjust and Void show only on an issued Invoice, and are disabled with Manager only beside them without their rights", async () => {
     const list = invoices();
     const unpaid = list[0];
     if (unpaid === undefined) throw new Error("No Invoice");
@@ -1251,8 +1276,12 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(
       await screen.findByRole("button", { name: "Print Invoice" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Adjust" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Void" })).toBeNull();
+    // UI standard UX-15 (DL-392): without the right the button shows, disabled, with
+    // "Manager only" beside it.
+    expect(looks(screen.queryByRole("button", { name: "Adjust" }))).toBe(
+      LOCKED,
+    );
+    expect(looks(screen.queryByRole("button", { name: "Void" }))).toBe(LOCKED);
     cleanup();
 
     window.location.hash = "#/invoices/inv:inv-d1";
@@ -1330,7 +1359,7 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(rows()).toHaveLength(6);
   });
 
-  it("TEST-FE-2135 UI v81 module batch 3: the Invoice page has its own head: Back to Invoices on top, the number as the page's heading with its status, the summary, and the buttons on the right with Manager only beside Adjust and Void", async () => {
+  it("TEST-FE-2135 UI v81 module batch 3: the Invoice page has its own head: Back to Invoices on top, the number as the page's heading with its status, the summary, and the buttons on the right; a user with the rights sees no Manager only beside Adjust and Void", async () => {
     show();
     fireEvent.click(await screen.findByRole("link", { name: "INV260001" }));
     const title = await screen.findByRole("heading", {
@@ -1347,15 +1376,16 @@ describe("Invoices page (V1-058 R5)", () => {
     );
     const actions = box(head.querySelector(".ui-pagehead-actions"));
     const parts = [...actions.children].map((part) => part.textContent);
-    // Owner 23/11/2026 (phone button fixes): each button and its "Manager only" are one unit
-    // that wraps together; on a phone Print, Adjust and Void sit in the "More" menu (CSS shows
-    // the menu under 640 px and the buttons from 640 px).
+    // Owner 23/11/2026 (phone button fixes): each button is one unit with its note; on a phone
+    // Print, Adjust and Void sit in the "More" menu (CSS shows the menu under 640 px and the
+    // buttons from 640 px).
     // UI standard UX-10 and UX-12 (DL-388): the red button is the leftmost and the filled main
     // button, Receive payment, the rightmost.
+    // UI standard UX-15 (DL-392): a user with the rights sees no "Manager only".
     expect(parts).toEqual([
-      "VoidManager only",
+      "Void",
       "Print Invoice",
-      "AdjustManager only",
+      "Adjust",
       "More",
       "Receive payment",
     ]);
@@ -1363,10 +1393,7 @@ describe("Invoices page (V1-058 R5)", () => {
     const units = [...actions.querySelectorAll(".ui-withnote")];
     expect(
       units.map((unit) => [...unit.children].map((c) => c.textContent)),
-    ).toEqual([
-      ["Void", "Manager only"],
-      ["Adjust", "Manager only"],
-    ]);
+    ).toEqual([["Void"], ["Adjust"]]);
     // "Manager only" is text beside the button, never inside it.
     expect(screen.getByRole("button", { name: "Adjust" }).textContent).toBe(
       "Adjust",
@@ -1376,7 +1403,8 @@ describe("Invoices page (V1-058 R5)", () => {
     expect(screen.getByRole("button", { name: "Print Invoice" })).toHaveClass(
       "ui-nophone",
     );
-    // The phone's menu: the word "More", then Print, Adjust and Void with their notes.
+    // The phone's menu: the word "More", then Print, Adjust and Void, with no note for a user
+    // with the rights.
     const menu = actions.querySelector<HTMLDetailsElement>(
       ".ui-phoneonly details",
     );
@@ -1391,12 +1419,100 @@ describe("Invoices page (V1-058 R5)", () => {
     );
     expect([...list.children].map((part) => part.textContent)).toEqual([
       "Print Invoice",
-      "AdjustManager only",
-      "VoidManager only",
+      "Adjust",
+      "Void",
     ]);
     expect(within(list).getByRole("button", { name: "Void" })).toHaveClass(
       "danger",
     );
+  });
+
+  it("TEST-FE-2786 (UX-15, DL-392) an overdue Invoice: Adjust and Void need a right; a user with it sees them enabled and no Manager only, a user without it sees them disabled with Manager only beside them", async () => {
+    // Opens the phone's "More" menu of the head and returns its list.
+    const openMore = async (head: HTMLElement): Promise<HTMLElement | null> => {
+      const menu = head.querySelector<HTMLDetailsElement>(
+        ".ui-phoneonly details",
+      );
+      if (menu === null) return null;
+      menu.open = true;
+      fireEvent(menu, new Event("toggle"));
+      return waitFor(() => box(menu.querySelector(".ui-rowmenu-list")));
+    };
+    const RIGHTS = [
+      ["Adjust", "invoices.adjust"],
+      ["Void", "invoices.void"],
+    ] as const;
+
+    // Every right.
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show();
+    let head = box(
+      (
+        await screen.findByRole("heading", { level: 1, name: "INV260001" })
+      ).closest("header.ui-pagehead"),
+    );
+    for (const [name, right] of RIGHTS)
+      expect
+        .soft(
+          looks(within(head).queryByRole("button", { name })),
+          `${name} in the head for a user with ${right}`,
+        )
+        .toBe(OPEN);
+    let list = await openMore(head);
+    expect
+      .soft(list, 'the "More" menu for a user with every right')
+      .not.toBeNull();
+    if (list !== null)
+      for (const [name, right] of RIGHTS)
+        expect
+          .soft(
+            looks(within(list).queryByRole("button", { name })),
+            `${name} in the "More" menu for a user with ${right}`,
+          )
+          .toBe(OPEN);
+    expect
+      .soft(
+        head.textContent,
+        'the head, the "More" menu included, for a user with every right',
+      )
+      .not.toContain("Manager only");
+    cleanup();
+
+    // invoices.read only.
+    window.location.hash = "#/invoices/inv:inv-r1";
+    show({ capabilities: new Set(["invoices.read"]) });
+    head = box(
+      (
+        await screen.findByRole("heading", { level: 1, name: "INV260001" })
+      ).closest("header.ui-pagehead"),
+    );
+    for (const [name, right] of RIGHTS) {
+      const control = within(head).queryByRole("button", { name });
+      expect
+        .soft(looks(control), `${name} in the head for a user without ${right}`)
+        .toBe(LOCKED);
+      if (control !== null) {
+        fireEvent.click(control);
+        expect
+          .soft(
+            screen.queryByRole("dialog"),
+            `${name} for a user without ${right}: a click opens no dialog`,
+          )
+          .toBeNull();
+      }
+    }
+    list = await openMore(head);
+    expect
+      .soft(list, 'the "More" menu for a user with invoices.read only')
+      .not.toBeNull();
+    if (list !== null)
+      for (const [name, right] of RIGHTS)
+        expect
+          .soft(
+            looks(within(list).queryByRole("button", { name })),
+            `${name} in the "More" menu for a user without ${right}`,
+          )
+          .toBe(LOCKED);
   });
 
   it("TEST-FE-2136 UI v81 module batch 3: the History names the person for every step: who saved the Draft, who issued it or automatic billing, who adjusted and who voided", async () => {
