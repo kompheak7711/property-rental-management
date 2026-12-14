@@ -3976,7 +3976,7 @@ describe("New Lease and Renew", () => {
       .toHaveLength(0);
   });
 
-  it("TEST-FE-873Try again sends the very same termination and notice, a change gets new ones, and there is no Initial-unpaid ground (C1)", async () => {
+  it("TEST-FE-873 Try again sends the very same termination and notice, a change gets new ones, and there is no Initial-unpaid ground (C1)", async () => {
     window.location.hash = "#/leases/terminate:lease-U101";
     const terminate = vi
       .fn<LeaseApi["terminate"]>()

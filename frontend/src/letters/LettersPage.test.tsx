@@ -955,7 +955,7 @@ describe("Letters page (V1-058 R3)", () => {
       .toBe("#/letters");
   });
 
-  it("TEST-FE-866Lease rule warnings list each warned Lease with n of 3, the last warning and its breach", async () => {
+  it("TEST-FE-866 Lease rule warnings list each warned Lease with n of 3, the last warning and its breach", async () => {
     window.location.hash = "#/letters/warnings";
     const { api } = setup();
     await screen.findByText("Smoking inside");
