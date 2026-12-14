@@ -1,0 +1,22 @@
+# The CHETANA Residence website (DL-393): one page, served by Cloudflare at
+# chetana-residence.com and www.chetana-residence.com. It is a PREVIEW for now: Cloudflare
+# Access must guard both addresses, and "Put website online.command"
+# (scripts/local/website-publish.sh) takes the site down again if it does not.
+# No secret is kept here or in the Worker.
+name = "chetana-website"
+compatibility_date = "2026-10-01"
+
+# Only the two addresses below: no workers.dev address and no preview addresses, which
+# Cloudflare Access would not guard.
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "chetana-residence.com", custom_domain = true },
+  { pattern = "www.chetana-residence.com", custom_domain = true },
+]
+
+[assets]
+directory = "./site"
+
+[observability]
+enabled = false

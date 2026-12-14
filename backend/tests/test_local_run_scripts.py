@@ -12,6 +12,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
@@ -57,6 +58,7 @@ def test_every_local_script_parses_and_reads_secrets_only_from_files() -> None:
         "start-test-app.sh",
         "telegram-jobs.sh",
         "telegram-setup.sh",
+        "website-publish.sh",
     }
     for script in scripts:
         assert subprocess.run(["sh", "-n", str(script)], check=False).returncode == 0
@@ -414,6 +416,132 @@ def test_the_outside_address_opens_only_behind_cloudflare_access(copied_reposito
     assert off.returncode == 0
     assert sorted(path.name for path in outside.iterdir()) == ["address.off", "config.yml.off"]
     assert outside_host() == ""
+
+
+def run_website_publish(
+    repository: Path, *arguments: str, answer: str, terminal: bool = True
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """Runs the website script with stand-ins for npx, node and curl. `answer` picks what curl
+    says: "guarded" (the Access sign-in page), "www-open" (www shows the site) or "none"."""
+    bin_folder = repository / "bin"
+    bin_folder.mkdir(exist_ok=True)
+    npx_log = repository / "npx.log"
+    npx_log.write_text("", encoding="utf-8")
+    stand_ins = {
+        "npx": (
+            '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$NPX_LOG"\n'
+            'case "$*" in *whoami*) echo "You are logged in" ;; esac\n'
+        ),
+        "node": "#!/bin/sh\necho 22\n",
+        "curl": (
+            "#!/bin/sh\n"
+            "for url do :; done\n"
+            "host=${url#https://}\nhost=${host%/}\n"
+            'case "$CURL_ANSWER" in\n'
+            "  none) printf '000 '; exit 7 ;;\n"
+            "  www-open) case \"$host\" in www.*) printf '200 '; exit 0 ;; esac ;;\n"
+            "esac\n"
+            "printf '302 https://chetana.cloudflareaccess.com/cdn-cgi/access/login/%s?kid=1' "
+            '"$host"\n'
+        ),
+    }
+    for name, text in stand_ins.items():
+        (bin_folder / name).write_text(text, encoding="utf-8")
+        (bin_folder / name).chmod(0o755)
+    environment = {
+        **os.environ,
+        "PATH": f"{bin_folder}:{os.environ['PATH']}",
+        "NPX_LOG": str(npx_log),
+        "CURL_ANSWER": answer,
+        "PRM_WEBSITE_CHECK_WAIT": "0",
+        "PRM_WEBSITE_CHECK_TRIES": "2",
+    }
+    script = repository / "scripts" / "local" / "website-publish.sh"
+    if terminal:
+        leader, follower = os.openpty()
+        try:
+            result = subprocess.run(
+                ["sh", str(script), *arguments],
+                stdin=follower,
+                capture_output=True,
+                text=True,
+                check=False,
+                env=environment,
+            )
+        finally:
+            os.close(leader)
+            os.close(follower)
+    else:
+        result = subprocess.run(
+            ["sh", str(script), *arguments],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=environment,
+        )
+    return result, npx_log.read_text(encoding="utf-8").splitlines()
+
+
+def test_the_website_goes_online_only_behind_cloudflare_access(copied_repository: Path) -> None:
+    """DL-393: the CHETANA Residence website goes online as a preview. It is served only at the
+    two addresses that Cloudflare Access guards (no workers.dev or preview address), and the
+    script takes it down again when either address shows it without the Access sign-in, or
+    does not answer."""
+    config = tomllib.loads((REPOSITORY_ROOT / "website" / "wrangler.toml").read_text("utf-8"))
+    assert config["name"] == "chetana-website"
+    assert config["workers_dev"] is False
+    assert config["preview_urls"] is False
+    assert config["routes"] == [
+        {"pattern": "chetana-residence.com", "custom_domain": True},
+        {"pattern": "www.chetana-residence.com", "custom_domain": True},
+    ]
+    assert config["assets"] == {"directory": "./site"}
+    assert "main" not in config
+    page = (REPOSITORY_ROOT / "website" / "site" / "index.html").read_text(encoding="utf-8")
+    assert page.startswith("<!DOCTYPE html>\n")
+    assert '<meta name="viewport" content="width=device-width' in page
+    assert sorted(path.name for path in (REPOSITORY_ROOT / "website" / "site").iterdir()) == [
+        "index.html"
+    ]
+    launcher = REPOSITORY_ROOT / "Put website online.command"
+    assert "sh scripts/local/website-publish.sh" in launcher.read_text(encoding="utf-8")
+    assert os.access(launcher, os.X_OK)
+
+    (copied_repository / "website" / "site").mkdir(parents=True)
+    shutil.copy(REPOSITORY_ROOT / "website" / "wrangler.toml", copied_repository / "website")
+    (copied_repository / "website" / "site" / "index.html").write_text(
+        "<!DOCTYPE html>\n", encoding="utf-8"
+    )
+    config_path = copied_repository / "website" / "wrangler.toml"
+    deploy = f"--yes wrangler@4.151.3 deploy --config {config_path}"
+    delete = f"--yes wrangler@4.151.3 delete --config {config_path} --force"
+
+    refused, calls = run_website_publish(copied_repository, answer="guarded", terminal=False)
+    assert refused.returncode == 1 and "Run it in Terminal" in refused.stderr
+    assert calls == []
+
+    guarded, calls = run_website_publish(copied_repository, answer="guarded")
+    assert guarded.returncode == 0, guarded.stderr
+    assert "Done. The website preview is online at https://chetana-residence.com" in (
+        guarded.stdout
+    )
+    assert deploy in calls and delete not in calls
+
+    www_open, calls = run_website_publish(copied_repository, answer="www-open")
+    assert www_open.returncode == 1
+    assert "https://www.chetana-residence.com opens without the Access sign-in" in www_open.stdout
+    assert "The website is offline." in www_open.stdout
+    assert calls.index(deploy) < calls.index(delete)
+
+    silent, calls = run_website_publish(copied_repository, answer="none")
+    assert silent.returncode == 1
+    assert "Taking the website down to be safe" in silent.stdout
+    assert calls.index(deploy) < calls.index(delete)
+
+    off, calls = run_website_publish(copied_repository, "off", answer="guarded", terminal=False)
+    assert off.returncode == 0 and "The website is offline." in off.stdout
+    assert calls == [delete]
 
 
 def test_the_owner_set_up_refuses_to_run_without_a_terminal(copied_repository: Path) -> None:

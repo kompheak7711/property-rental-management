@@ -5246,3 +5246,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text.
 - **Links:** DL-277, DL-388.
 - **Decision date:** 2026-12-14.
+
+## DL-393 — Put the CHETANA Residence website online as a preview behind Cloudflare Access
+
+- **Type:** `OWNER DECISION` and `IMPLEMENTATION` (owner ask, 14 Dec 2026: "how about chetana residence website? can we host it now?"; the owner chose "Preview first, only you" on the card of the same day). The technical choices below are Claude's. No change to the app, its database, money rules or wording, and no change to the website's content.
+- **Before.** The website existed only as the website thread's mock-up page (`/mnt/project-files/website/chetana-residence-site.html`, shown as a Claude artifact). The domain `chetana-residence.com` was bought on 14/12/2026 in the owner's Cloudflare account.
+- **Rule.**
+  - The website is online at `chetana-residence.com` and `www.chetana-residence.com` as a preview: Cloudflare Access must guard both addresses, so only the emails in the owner's Access policy get a one-time code and see the page.
+  - It is never served at any other address (no `workers.dev` or preview address, which Access would not guard).
+  - After every upload, the script checks both addresses from the outside. If either one shows the page without the Access sign-in, or does not answer within about 3 minutes, it takes the website down again and lists the Access steps.
+  - Making it public (removing the Access application) is the owner's decision, after the inquiry form is connected and the real photos, contacts and Khmer check are in.
+- **Built.**
+  - `website/site/index.html`: the website thread's page (v23, 22/11/2026), with `<!DOCTYPE html>`, `<html lang="en">`, the UTF-8 charset and the phone viewport added at the top (the artifact viewer added these before).
+  - `website/wrangler.toml`: the Worker `chetana-website`, static files only (no code), on the two custom domains; `workers_dev = false`, `preview_urls = false`.
+  - `scripts/local/website-publish.sh` and `Put website online.command`: they sign in to Cloudflare in the browser once (`npx wrangler@4.151.3`, as the Telegram relay set-up), upload the page, and check Access as above (asking Cloudflare's DNS directly first, so an old "no such address" kept by the Mac does not hide the new site). `off` deletes the Worker.
+- **Technical choices (Claude).** A Worker with static files rather than Cloudflare Pages, because Pages always adds a public `*.pages.dev` address. Uploaded from the Mac like the relay, so no Cloudflare key is stored in GitHub or in the repository. The check that the page is guarded is the same as for the Mac test app (DL-391): a redirect to `TEAM.cloudflareaccess.com`.
+- **Not built.** The inquiry form still sends nothing (it shows "Mock-up: nothing was sent."). It needs a way to reach staff (for example the Staff bot or email), which is the website thread's next step. No automatic upload on merge.
+- **Tests.** New: `test_the_website_goes_online_only_behind_cloudflare_access`. Changed: `test_every_local_script_parses_and_reads_secrets_only_from_files` (the new script).
+- **Khmer:** no new text in the app or on the website.
+- **Links:** DL-210, DL-391.
+- **Decision date:** 2026-12-14.

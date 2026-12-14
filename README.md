@@ -341,6 +341,19 @@ on this Mac only and checks its certificate against `.local/https/local-ca.pem`.
 on and awake (System Settings, Energy, "Prevent automatic sleeping when the display is off").
 To turn it off: `sh scripts/local/outside-access-setup.sh off`, then start the test app again.
 
+**The website** (DL-393, a preview for now): `website/site/index.html` is the CHETANA Residence
+website page (the website thread's page, with the standard page start added), served by
+Cloudflare as the Worker `chetana-website` at `chetana-residence.com` and
+`www.chetana-residence.com` only (`website/wrangler.toml`: no workers.dev or preview address).
+First, once, in the Cloudflare dashboard: Zero Trust, Access controls, Applications, a
+Self-hosted application with both addresses and a policy that allows only the testers' emails.
+Then double-click `Put website online.command` (or run `sh scripts/local/website-publish.sh`;
+Node.js 22 or newer, signed in to Cloudflare in the browser once). It puts the page online,
+then checks both addresses from the outside: if either one shows the page without the Access
+sign-in, or does not answer within about 3 minutes, it takes the website down again. Run it
+again after the page changes. To take the website down: `sh scripts/local/website-publish.sh
+off`. Making it public (removing the Access application) is the owner's decision.
+
 Once a month, with the database started: `sh scripts/local/prune-sign-in-tries.sh` removes the
 wrong sign-in tries older than 30 days (owner answer (a) to Q-2026-10-23-175). It prints only how
 many rows it removed.
