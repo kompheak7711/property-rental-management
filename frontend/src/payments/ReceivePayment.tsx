@@ -51,7 +51,7 @@ import type {
   ReceiveInput,
   ReceiveResult,
 } from "./paymentsClient";
-import { RielRateCard } from "./RielRateCard";
+import { ReadFailed, RielRateCard } from "./RielRateCard";
 import { pyt, type PaymentsTextKey } from "./text";
 
 type Field = "cust" | "amt" | "method" | "when" | "ref" | "payfor";
@@ -172,10 +172,18 @@ export function ReceivePayment({
   const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
   const [items, setItems] = useState<PayableItem[] | null>(null);
   const [itemsFailed, setItemsFailed] = useState(false);
-  const [methods, setMethods] = useState<PaymentMethodOption[] | null>(null);
+  // null while the methods are read; "failed" when the read failed (UX-45).
+  const [methods, setMethods] = useState<
+    PaymentMethodOption[] | null | "failed"
+  >(null);
   // The rate is read when the form opens, so the card beside the form always has it.
-  const [fx, setFx] = useState<KhrRate | null | undefined>(undefined);
-  const rate = fx === undefined ? undefined : (fx?.rate ?? null);
+  // undefined while it is read; null when the server has no rate now; "failed" when the read
+  // failed (UX-45).
+  const [fx, setFx] = useState<KhrRate | null | undefined | "failed">(
+    undefined,
+  );
+  const rate =
+    fx === undefined || fx === "failed" ? undefined : (fx?.rate ?? null);
   const [problems, setProblems] = useState<Field[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -184,6 +192,8 @@ export function ReceivePayment({
   const summary = useRef<HTMLDivElement>(null);
   const identity = useRef<{ sent: string; key: string } | null>(null);
   const reading = useRef(0);
+  const readingMethods = useRef(0);
+  const readingRate = useRef(0);
   const firstPick = useRef(initialPick);
   // A payment being typed or sent is a money window: Back or reload asks first.
   useLeaveGuard(
@@ -204,35 +214,48 @@ export function ReceivePayment({
         left.name.localeCompare(right.name),
     );
   const chosen = customers.find((entry) => entry.id === customer);
-  const method = methods?.find((entry) => entry.id === methodId);
+  const method = Array.isArray(methods)
+    ? methods.find((entry) => entry.id === methodId)
+    : undefined;
 
-  useEffect(() => {
+  // A failed read says so, with Retry; it is never shown as an empty list (UX-45).
+  const readMethods = useCallback(() => {
+    const operation = ++readingMethods.current;
+    setMethods(null);
     void api
       .methods(propertyId)
       .then((found) => {
+        if (operation !== readingMethods.current) return;
         setMethods(found);
         setMethodId((current) => current || (found[0]?.id ?? ""));
       })
       .catch(() => {
-        setMethods([]);
+        if (operation === readingMethods.current) setMethods("failed");
       });
   }, [api, propertyId]);
 
   useEffect(() => {
-    let live = true;
-    // A client without the rate read counts as "no rate now", not a crash.
+    readMethods();
+  }, [readMethods]);
+
+  // A failed read is "failed", with Retry; only the server's own answer of no rate is null,
+  // "Not available" (UX-45). The wrapper turns a throw in the client into a failed read.
+  const readRate = useCallback(() => {
+    const operation = ++readingRate.current;
+    setFx(undefined);
     void Promise.resolve()
       .then(() => api.khrRate(propertyId))
       .then((found) => {
-        if (live) setFx(found ?? null);
+        if (operation === readingRate.current) setFx(found ?? null);
       })
       .catch(() => {
-        if (live) setFx(null);
+        if (operation === readingRate.current) setFx("failed");
       });
-    return () => {
-      live = false;
-    };
   }, [api, propertyId]);
+
+  useEffect(() => {
+    readRate();
+  }, [readRate]);
 
   const readItems = useCallback(
     (id: string) => {
@@ -510,6 +533,8 @@ export function ReceivePayment({
       case "cust":
         return pyt(language, "err_cust");
       case "amt":
+        if (currency === "KHR" && fx === "failed")
+          return pyt(language, "failed");
         if (currency === "KHR" && rate === null)
           return pyt(language, "err_rate");
         if (currency === "KHR" && typedRiel !== null && rate) {
@@ -697,6 +722,7 @@ export function ReceivePayment({
       <RielRateCard
         items={list}
         language={language}
+        onRetry={readRate}
         rate={fx}
         toRiel={rielFor}
         typedCents={currency === "USD" ? cents : null}
@@ -705,7 +731,9 @@ export function ReceivePayment({
             ? { riel: typedRiel, cents }
             : null
         }
-        when={fx?.at === undefined ? null : momentText(fx.at)}
+        when={
+          fx === "failed" || fx?.at === undefined ? null : momentText(fx.at)
+        }
       />
     </>
   );
@@ -825,30 +853,54 @@ export function ReceivePayment({
                   <p className="help" id={`${IDS.amt}-help`}>
                     {rate
                       ? `${pyt(language, "fx_system")}: ${rate.toLocaleString("en-US")} ៛ = $1.00 · ${pyt(language, "fx_usd")}: ${cents === null ? "—" : money(cents)}`
-                      : rate === null
-                        ? pyt(language, "err_rate")
-                        : pyt(language, "loading")}
+                      : fx === "failed"
+                        ? pyt(language, "failed")
+                        : rate === null
+                          ? pyt(language, "err_rate")
+                          : pyt(language, "loading")}
                   </p>
                 )}
                 {error("amt")}
               </div>
               <div className="ui-field">
-                {label("method", "f_method")}
-                <select
-                  aria-describedby={describedBy("method", false)}
-                  aria-invalid={shown.has("method")}
-                  id={IDS.method}
-                  onChange={(event) => {
-                    setMethodId(event.currentTarget.value);
-                  }}
-                  value={methodId}
-                >
-                  {(methods ?? []).map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.displayName}
-                    </option>
-                  ))}
-                </select>
+                {methods === "failed" ? (
+                  <>
+                    {/* Not a label: it would name Retry, which carries the field's id. */}
+                    <span className="lbl">
+                      {pyt(language, "f_method")}
+                      <span className="req">{pyt(language, "required")}</span>
+                    </span>
+                    <ReadFailed
+                      language={language}
+                      onRetry={readMethods}
+                      retryId={IDS.method}
+                    />
+                  </>
+                ) : (
+                  <>
+                    {label("method", "f_method")}
+                    <select
+                      aria-describedby={describedBy("method", false)}
+                      aria-invalid={shown.has("method")}
+                      disabled={methods === null}
+                      id={IDS.method}
+                      onChange={(event) => {
+                        setMethodId(event.currentTarget.value);
+                      }}
+                      value={methodId}
+                    >
+                      {methods === null ? (
+                        <option value="">{pyt(language, "loading")}</option>
+                      ) : (
+                        methods.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.displayName}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </>
+                )}
                 {error("method")}
               </div>
               <div className="ui-field">
