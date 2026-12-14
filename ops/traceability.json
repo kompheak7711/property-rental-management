@@ -82985,6 +82985,17 @@
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
       "notes": "UX-15 on Meters: Add meter, Report broken and Replace meter are enabled with no Manager only for a user with utility_meters.manage, disabled with Manager only beside them for a user without, and a meter with no reading has none of them."
+    },
+    {
+      "test_id": "test_the_website_goes_online_only_behind_cloudflare_access",
+      "upstream_ids": [
+        "DL-391",
+        "DL-393"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_local_run_scripts.py",
+      "status": "implemented",
+      "notes": "The website Worker serves static files only at chetana-residence.com and www.chetana-residence.com (no workers.dev or preview address); the page is a full HTML document with the phone viewport; the script refuses to run without Terminal, keeps the site only when both addresses redirect to the Cloudflare Access sign-in, takes it down when either shows it without Access or does not answer, and off deletes it."
     }
   ]
 }
