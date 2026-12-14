@@ -82907,6 +82907,18 @@
       "notes": "The Mac test app's tunnel starts only after the Cloudflare Access check, reaches the screen server only and checks its certificate (no TLS verify off); the address file is used only when it holds a plain address; the Access check accepts only a redirect to a cloudflareaccess.com sign-in page; the set-up refuses to run without Terminal, and off moves the files aside."
     },
     {
+      "test_id": "TEST-FE-2791",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment (UX-45): while the payment methods load the Method list says Loading; a failed methods or riel rate read shows the failed notice with Retry, never an empty Method list and never Not available; Retry reads again; a real no-rate answer stays Not available with no Retry."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"
@@ -82985,18 +82997,6 @@
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
       "notes": "UX-15 on Meters: Add meter, Report broken and Replace meter are enabled with no Manager only for a user with utility_meters.manage, disabled with Manager only beside them for a user without, and a meter with no reading has none of them."
-    },
-    {
-      "test_id": "TEST-FE-2791",
-      "upstream_ids": [
-        "DL-388",
-        "UI-012",
-        "UI-014"
-      ],
-      "test_level": "UI component",
-      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
-      "status": "implemented",
-      "notes": "Receive payment (UX-45): while the payment methods load the Method list says Loading; a failed methods or riel rate read shows the failed notice with Retry, never an empty Method list and never Not available; Retry reads again; a real no-rate answer stays Not available with no Retry."
     }
   ]
 }
