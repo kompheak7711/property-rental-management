@@ -390,10 +390,12 @@ export function InvoiceDetail({
 
   const state = stateOf(invoice, today);
   const changeable = state !== "draft" && state !== "void";
-  const mayAdjust = changeable && may("invoices.adjust");
-  const mayVoid = changeable && may("invoices.void");
+  // UI standard UX-15 (DL-392): Adjust and Void show whenever the Invoice can change; a user
+  // without the right sees them disabled with "Manager only" beside them.
+  const allowAdjust = may("invoices.adjust");
+  const allowVoid = may("invoices.void");
   // Owner 23/11/2026: the phone's "More" menu only when Print, Adjust and Void are all there.
-  const moreMenu = mayAdjust && mayVoid;
+  const moreMenu = changeable;
   // U9 (DL-303): Print Invoice opens the PDF of the server's page, the one the Tenant bot sends.
   const printPdf = () => {
     window.open(invoiceDocumentApi.pdfUrl(invoice.id), "_blank", "noopener");
@@ -513,13 +515,15 @@ export function InvoiceDetail({
                 {ivt(language, "act_delete_draft")}
               </button>
             )}
-            {mayVoid && (
+            {changeable && (
               <WithNote
                 className={moreMenu ? "ui-nophone" : undefined}
+                locked={!allowVoid}
                 note={ivt(language, "mgr_badge")}
               >
                 <button
                   className="ui-btn danger"
+                  disabled={!allowVoid}
                   onClick={openVoid}
                   type="button"
                 >
@@ -549,12 +553,18 @@ export function InvoiceDetail({
               <Icon name="print" />
               {ivt(language, "act_print")}
             </button>
-            {mayAdjust && (
+            {changeable && (
               <WithNote
                 className={moreMenu ? "ui-nophone" : undefined}
+                locked={!allowAdjust}
                 note={ivt(language, "mgr_badge")}
               >
-                <button className="ui-btn" onClick={openAdjust} type="button">
+                <button
+                  className="ui-btn"
+                  disabled={!allowAdjust}
+                  onClick={openAdjust}
+                  type="button"
+                >
                   {ivt(language, "act_adjust")}
                 </button>
               </WithNote>
@@ -569,18 +579,26 @@ export function InvoiceDetail({
                     <Icon name="print" />
                     {ivt(language, "act_print")}
                   </button>
-                  <WithNote note={ivt(language, "mgr_badge")}>
+                  <WithNote
+                    locked={!allowAdjust}
+                    note={ivt(language, "mgr_badge")}
+                  >
                     <button
                       className="ui-btn"
+                      disabled={!allowAdjust}
                       onClick={openAdjust}
                       type="button"
                     >
                       {ivt(language, "act_adjust")}
                     </button>
                   </WithNote>
-                  <WithNote note={ivt(language, "mgr_badge")}>
+                  <WithNote
+                    locked={!allowVoid}
+                    note={ivt(language, "mgr_badge")}
+                  >
                     <button
                       className="ui-btn danger"
+                      disabled={!allowVoid}
                       onClick={openVoid}
                       type="button"
                     >

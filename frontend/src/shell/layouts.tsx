@@ -170,16 +170,22 @@ export function RightNote({ children }: { children: ReactNode }) {
  * row wraps on a phone they wrap together, so "Manager only" never ends up beside another
  * button. Where the line is too short for both, the note goes under its own button. The note
  * stays plain text outside the button.
+ *
+ * UI standard UX-15 (DL-392): a user without the right sees the button disabled with the note
+ * beside it (`locked`); a user with the right sees the button alone, with no note.
  */
 export function WithNote({
   children,
   note,
+  locked,
   className,
 }: {
   /** The button. */
   children: ReactNode;
   /** The words beside it, such as "Manager only". */
   note: ReactNode;
+  /** True when the user does not have the right: the note shows. False: no note. */
+  locked: boolean;
   /** More classes for the unit, such as "ui-nophone". */
   className?: string;
 }) {
@@ -190,7 +196,7 @@ export function WithNote({
       }
     >
       {children}
-      <RightNote>{note}</RightNote>
+      {locked && <RightNote>{note}</RightNote>}
     </span>
   );
 }

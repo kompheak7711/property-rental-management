@@ -5228,3 +5228,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text in the app.
 - **Links:** DL-081, DL-275, DL-286, DL-287.
 - **Decision date:** 2026-12-12.
+
+## DL-392 — UI standard UX-15: a control without the right is disabled with "Manager only"; with the right, no text
+
+- **Type:** `OWNER DECISION` (owner, task T02, 14/12/2026: the plan's "go" with answers 1 to 4). No route, database, money rule or permission change: the pages' rights checks and the server's rights stay as they are; only what a user without the right sees changes.
+- **Before.** A control that needs a right was hidden from a user without it, and the user with the right saw "Manager only" beside it (DL-277). The Late-payment card showed a locked "Adjust charge" to Staff (a lock icon, and "Only a Manager or the Owner can do this." after a click) and a lone "Manager only" when the charge is a Late-payment Invoice.
+- **Rule.** A control that needs a right the user does not have is shown disabled, with "Manager only" as text beside it, never inside it; the two wrap together. A user with the right sees the control without the text.
+- **Built.**
+  - `WithNote` (`frontend/src/shell/layouts.tsx`) has a required `locked`: the note shows only when it is true.
+  - Invoice page: Adjust and Void show on every Invoice that can change, in the head and in the phone's "More" menu, disabled with the note without `invoices.adjust` or `invoices.void`.
+  - Late-payment card: "Adjust charge" is a plain disabled button with the note without `late_payment.charge_correction` (owner answer 1); the lock icon, the line after a click and the lone note (owner answer 3) are gone.
+  - Lease page: Terminate shows on a signed Lease that is not ended, disabled with the note without `leases.terminate`.
+  - Rent letters: on day 30 a user who may record letters sees "Termination letter", disabled with the note without `leases.terminate` (owner answer 4); after it, "End the Lease" is a disabled button with the note, since a link cannot be disabled.
+  - Meters: Add meter, Report broken and Replace meter show, disabled with the note without `utility_meters.manage`.
+  - `docs/UI_STANDARD.md`: UX-15 and section 5.
+- **Tests.** New: TEST-FE-2786 (Invoice), TEST-FE-2787 (Late-payment card), TEST-FE-2788 (Lease), TEST-FE-2789 (Rent letters), TEST-FE-2790 (Meters). Changed: TEST-FE-907, 923, 2135, 869, 872, 862, 865, 2253, 2254, 887, 1069, 2140.
+- **Khmer:** no new text.
+- **Links:** DL-277, DL-388.
+- **Decision date:** 2026-12-14.

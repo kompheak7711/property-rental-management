@@ -83,7 +83,7 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 | UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | TEST-FE-2771, TEST-FE-2773, TEST-FE-2778 (page heads); P2 |
 | UX-13 | A destructive action is confirmed in a dialog that names the record, before anything is saved. | `Dialog` | DL-388 | review |
 | UX-14 | A plain button is an outline button and never looks like a text box. | `ui-btn` | UI-007 (DL-107, DL-309) | TEST-FE-1076 |
-| UX-15 | "Manager only" is text beside its button, never inside it, and wraps with it. | `RightNote`, `WithNote` | DL-277 | Screen check 4, TEST-FE-1917 |
+| UX-15 | A control that needs a right the user does not have is shown disabled, with "Manager only" as text beside it, never inside it; the two wrap together. A user with the right sees the control without the text. | `WithNote` (`locked`), `RightNote` | DL-277, DL-392 | Screen check 4, TEST-FE-1917, TEST-FE-2786 to 2790 |
 
 `Dialog` already draws its buttons in this order: Cancel, then the buttons the page
 sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red button,
@@ -233,6 +233,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2566 | `shell/textContrast.test.tsx` | UX-43, UX-48 |
 | TEST-FE-2569 | `shell/errorSummary.test.tsx` | UX-46 |
 | TEST-FE-2612 | `ledger/BankCashPage.test.tsx` | UX-09 |
+| TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
