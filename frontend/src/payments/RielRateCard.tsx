@@ -2,7 +2,8 @@
 // Receive payment, as in design v81. It shows the rate the app would use now (the server's
 // preview of one dollar; nothing is saved) and what each unpaid item costs in riel at that rate,
 // so staff can tell a Customer the riel amount before they pay. When the server has no rate the
-// card says so. Display only: the app rate and the markup are the server's, and the riel
+// card says so. When the read fails the card says that, with Retry (UX-45), and never "Not
+// available". Display only: the app rate and the markup are the server's, and the riel
 // amounts use the form's own rounding (the `toRiel` the form passes).
 
 import { usdFromCents } from "../shell/format";
@@ -61,6 +62,40 @@ export function percentOf(markupBp: number): string {
   });
 }
 
+/**
+ * A read that failed, with Retry (UX-45): the notice the Receive payment form shows when a read
+ * fails. `retryId` puts an id on Retry, so a link to the field lands on it.
+ */
+export function ReadFailed({
+  language,
+  onRetry,
+  retryId,
+}: {
+  language: Language;
+  /** Reads again; left out, the notice has no Retry. */
+  onRetry?: () => void;
+  retryId?: string;
+}) {
+  return (
+    <div className="ui-notice warn" role="status">
+      <Icon name="alert" />
+      <p>{pyt(language, "failed")}</p>
+      {onRetry !== undefined && (
+        <button
+          className="ui-btn"
+          id={retryId}
+          onClick={() => {
+            onRetry();
+          }}
+          type="button"
+        >
+          {pyt(language, "retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function RielRateCard({
   language,
   rate,
@@ -69,10 +104,14 @@ export function RielRateCard({
   typedRiel,
   items,
   toRiel,
+  onRetry,
 }: {
   language: Language;
-  /** undefined while it is read; null when the server has no rate now. */
-  rate: KhrRate | null | undefined;
+  /**
+   * undefined while it is read; null when the server has no rate now; "failed" when the read
+   * failed.
+   */
+  rate: KhrRate | null | undefined | "failed";
   /** The published time of the rate, as text ("03/11/2026, 08:00"). */
   when: string | null;
   /** The dollar value typed in the form, when the form is in dollars. */
@@ -83,11 +122,14 @@ export function RielRateCard({
   items: readonly PayableItem[];
   /** The form's own rounding: the riel to pay for a dollar amount at the app rate. */
   toRiel: (cents: number, rate: number) => number;
+  /** Reads the rate again after a failed read. */
+  onRetry?: () => void;
 }) {
   // The step from the published rate to the app rate shows only when the server names both
   // the published rate and a markup above 0. Since DL-228 (PR #35) the app adds no markup, so
   // a new rate has none; only a rate saved before then still carries its 0.5%.
   const marked =
+    rate === "failed" ||
     rate?.reference === undefined ||
     rate.markupBp === undefined ||
     rate.markupBp === 0
@@ -100,6 +142,8 @@ export function RielRateCard({
         <p className="ui-muted ui-tight" role="status">
           {pyt(language, "loading")}
         </p>
+      ) : rate === "failed" ? (
+        <ReadFailed language={language} onRetry={onRetry} />
       ) : rate === null ? (
         <>
           <div className="ui-well">

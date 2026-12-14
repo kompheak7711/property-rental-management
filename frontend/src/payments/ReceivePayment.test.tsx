@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -632,5 +633,161 @@ describe("UX-10 Receive payment: the filled button is the last of its row", () =
           `filled: ${pyt(language, "done_again")}`,
         ]);
     }
+  });
+});
+
+/** The Method field: the form field whose label starts with "Payment method". */
+function methodField(): HTMLElement {
+  const field = [...document.querySelectorAll<HTMLElement>(".ui-field")].find(
+    (element) => element.textContent.startsWith(pyt("en", "f_method")),
+  );
+  if (field === undefined) throw new Error("no Payment method field found");
+  return field;
+}
+
+/** What the Method field shows: its list, the list's options, the failed notice and Retry. */
+function methodState() {
+  const field = methodField();
+  const select = field.querySelector("select");
+  return {
+    list: select !== null,
+    disabled: select?.disabled === true,
+    options: [...field.querySelectorAll("option")].map((option) =>
+      option.textContent.trim(),
+    ),
+    notice:
+      field
+        .querySelector(".ui-notice")
+        ?.textContent.includes(pyt("en", "failed")) === true,
+    retry: within(field).queryByRole("button", { name: pyt("en", "retry") }),
+  };
+}
+
+/** The "Exchange rate for riel" card beside the form. */
+function rateCard(): HTMLElement {
+  const card = document.querySelector<HTMLElement>(
+    'section[aria-labelledby="rp-fx"]',
+  );
+  if (card === null) throw new Error("no Exchange rate card found");
+  return card;
+}
+
+function rateRetry(): HTMLElement | null {
+  return within(rateCard()).queryByRole("button", {
+    name: pyt("en", "retry"),
+  });
+}
+
+describe("UX-45 Receive payment: a failed read says so and has Retry", () => {
+  it("TEST-FE-2791 (UX-45) the Method list and the riel rate card say Loading while read, say a failed read failed with Retry, read again on Retry, and a real no-rate answer stays Not available", async () => {
+    const loading = pyt("en", "loading");
+    const failed = pyt("en", "failed");
+    const none = pyt("en", "fx_none");
+    let failMethods: (reason: Error) => void = () => undefined;
+    let failRate: (reason: Error) => void = () => undefined;
+    const methods = vi
+      .fn<PaymentsApi["methods"]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            failMethods = reject;
+          }),
+      )
+      .mockResolvedValue([
+        { id: "method-aba", code: "ABA", displayName: "ABA PAY" },
+        { id: "method-cash", code: "CASH", displayName: "Cash" },
+      ]);
+    const khrRate = vi
+      .fn<PaymentsApi["khrRate"]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            failRate = reject;
+          }),
+      )
+      .mockResolvedValue({ rate: 4_083 });
+    show(api({ methods, khrRate }));
+    await waitFor(() => {
+      expect(khrRate).toHaveBeenCalledTimes(1);
+    });
+
+    // 1. While the methods are read, the Method list says so.
+    const reading = methodState();
+    expect
+      .soft(
+        { options: reading.options, disabled: reading.disabled },
+        `Method field while the methods load: expected one disabled option "${loading}"; found ${String(reading.options.length)} option(s): ${reading.options.join(", ") || "none"}, list ${reading.disabled ? "disabled" : "not disabled"}`,
+      )
+      .toEqual({ options: [loading], disabled: true });
+
+    // 2. Both reads fail.
+    await act(async () => {
+      failMethods(new Error("network"));
+      failRate(new Error("network"));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(rateCard().textContent).not.toContain(loading);
+    });
+    const after = methodState();
+    expect
+      .soft(
+        { list: after.list, notice: after.notice, retry: after.retry !== null },
+        `Method field after the methods read failed: expected the notice "${failed}" with Retry and no list; found ${after.list ? `a list of ${String(after.options.length)} option(s)` : "no list"}, notice ${after.notice ? "yes" : "no"}, Retry ${after.retry === null ? "no" : "yes"}`,
+      )
+      .toEqual({ list: false, notice: true, retry: true });
+
+    // 3. The rate card says the read failed, with Retry, and never "Not available".
+    const cardText = rateCard().textContent;
+    expect
+      .soft(
+        {
+          failed: cardText.includes(failed),
+          retry: rateRetry() !== null,
+          none: cardText.includes(none),
+        },
+        `Exchange rate card after the rate read failed: expected the failed notice with Retry and not "${none}"; found "${cardText}"`,
+      )
+      .toEqual({ failed: true, retry: true, none: false });
+
+    // 4. Retry reads again; the second reads answer.
+    const methodRetry = after.retry;
+    const cardRetry = rateRetry();
+    if (methodRetry !== null && cardRetry !== null) {
+      fireEvent.click(methodRetry);
+      fireEvent.click(cardRetry);
+      // A wait that ends without the answer leaves the check below to name what is missing.
+      await waitFor(() => {
+        expect(methodState().options).toEqual(["ABA PAY", "Cash"]);
+        expect(rateCard().textContent).toContain("4,083 ៛ = $1.00");
+      }).catch(() => undefined);
+    }
+    const again = methodState();
+    const againText = rateCard().textContent;
+    expect
+      .soft(
+        {
+          calls: methods.mock.calls.length,
+          options: again.options,
+          rate: againText.includes("4,083 ៛ = $1.00"),
+        },
+        `After Retry: expected methods read 2 times, options ABA PAY, Cash, and "4,083 ៛ = $1.00" in the card; found ${String(methods.mock.calls.length)} read(s), options ${again.options.join(", ") || "none"}, "${againText}"`,
+      )
+      .toEqual({ calls: 2, options: ["ABA PAY", "Cash"], rate: true });
+
+    // 5. A real "no rate now" answer stays "Not available", with no Retry.
+    cleanup();
+    show(api({ khrRate: vi.fn(() => Promise.resolve(null)) }));
+    await waitFor(() => {
+      expect(rateCard().textContent).not.toContain(loading);
+    });
+    const noRateText = rateCard().textContent;
+    const noRateRetry = rateRetry() !== null;
+    expect
+      .soft(
+        { none: noRateText.includes(none), retry: noRateRetry },
+        `Exchange rate card on a real no-rate answer: expected "${none}" and no Retry; found "${noRateText}", Retry ${noRateRetry ? "yes" : "no"}`,
+      )
+      .toEqual({ none: true, retry: false });
   });
 });

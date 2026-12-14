@@ -167,7 +167,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | review |
 | UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
-| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | review |
+| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
@@ -221,6 +221,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
 | TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
+| TEST-FE-2791 | `payments/ReceivePayment.test.tsx` | UX-45 |
 | TEST-FE-2778 | `payments/PaymentsList.test.tsx` | UX-09, UX-10, UX-12 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
 | TEST-FE-1940 | `shell/layouts.test.tsx` | UX-21, UX-22, UX-23, UX-24 |
