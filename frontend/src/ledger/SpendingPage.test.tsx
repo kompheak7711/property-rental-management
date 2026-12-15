@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -2020,5 +2021,433 @@ describe("Big expenses wait for the Owner (DL-373)", () => {
       true,
       null,
     );
+  });
+});
+
+/* ---------- UX-45, UX-50: a second read that fails is shown as failed ---------- */
+
+const FORM_FAILED = "Some of this page could not be loaded. Try again.";
+const HOLDS_FAILED =
+  "The expenses that wait for the Owner could not be loaded. Try again.";
+const WITH_RETRY = "failed notice with Retry";
+
+/** The form with 5 report days, so the 3 days a page makes up itself is never the right answer. */
+const FORM_5_DAYS: SpendingForm = { ...FORM, report_days: 5 };
+const FORM_NO_LIMIT: SpendingForm = {
+  ...FORM_5_DAYS,
+  expense_limit_cents: null,
+};
+
+/** A read that stays open until `fail` is called, and answers `value` when it is read again. */
+function failsOnce<T>(value: T) {
+  let reject: (reason: Error) => void = () => undefined;
+  const read = vi
+    .fn<() => Promise<T>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise<T>((_resolve, refuse) => {
+          reject = refuse;
+        }),
+    )
+    .mockImplementation(() => Promise.resolve(value));
+  const fail = () =>
+    act(async () => {
+      reject(new LedgerError(500, null));
+      await Promise.resolve();
+    });
+  return { read, fail };
+}
+
+function retryOf(words: string): HTMLElement | null {
+  const notice = screen
+    .queryAllByText(words)[0]
+    ?.closest<HTMLElement>(".ui-notice");
+  return notice === null || notice === undefined
+    ? null
+    : within(notice).queryByRole("button", { name: "Try again" });
+}
+
+/** What the page says about a second read: failed (with or without Retry), Loading or nothing. */
+function noticeOf(words: string): string {
+  if (retryOf(words) !== null) return WITH_RETRY;
+  if (screen.queryAllByText(words).length > 0) return "failed, no Retry";
+  return screen.queryAllByText("Loading…").length > 0 ? "Loading…" : "none";
+}
+
+/** Presses Retry when it is there; the checks after it name what is still missing. */
+async function retryRead(words: string, answered: RegExp): Promise<void> {
+  const retry = retryOf(words);
+  if (retry === null) return;
+  fireEvent.click(retry);
+  await waitFor(() => {
+    expect(document.body.textContent).toMatch(answered);
+  }).catch(() => undefined);
+}
+
+/** One failure for each state of the page; its message names every part that is wrong. */
+function compare(
+  where: string,
+  found: Record<string, string>,
+  expected: Record<string, string>,
+): void {
+  const wrong = Object.entries(expected)
+    .filter(([part, right]) => found[part] !== right)
+    .map(
+      ([part, right]) =>
+        `expected ${part} "${right}"; found "${found[part] ?? "not measured"}"`,
+    );
+  expect.soft(wrong.length, `${where}: ${wrong.join(" | ")}`).toBe(0);
+}
+
+function textOf(words: RegExp): string {
+  return screen.queryByText(words)?.textContent.trim() ?? "not shown";
+}
+
+/** The text of a row's cell under the column with this heading. */
+function cellOf(row: HTMLElement, heading: string): string {
+  const heads = [...(row.closest("table")?.querySelectorAll("thead th") ?? [])];
+  const index = heads.findIndex((head) => head.textContent === heading);
+  return at([...row.querySelectorAll("td")], index).textContent;
+}
+
+function cardOf(label: string): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${label}: `) });
+}
+
+describe("A second read that fails (UX-45, UX-50)", () => {
+  it("TEST-FE-2793 (UX-45, UX-50) Supplier bills: while the form is read and when its read fails, the page says so with Retry, and the Overdue card, the status and the Overdue list show — and never 0 or Not yet due", async () => {
+    const form = failsOnce(FORM_5_DAYS);
+    show("bills", fakeApi({ form: form.read }));
+    await screen.findByText("SB270001");
+    const statusOf = (number: string) => {
+      const row = screen.getByText(number).closest("tr");
+      if (row === null) throw new Error("no row");
+      return cellOf(row, "Status");
+    };
+    const page = () => ({
+      "the notice": noticeOf(FORM_FAILED),
+      "the Overdue card": cardOf("Overdue").getAttribute("aria-label") ?? "",
+      "the status of the overdue bill": statusOf("SB270001"),
+      "the status of the other unpaid bill": statusOf("SB270002"),
+    });
+    const unread = {
+      "the Overdue card": "Overdue: —.",
+      "the status of the overdue bill": "—",
+      "the status of the other unpaid bill": "—",
+    };
+    compare("Supplier bills while the form is read", page(), {
+      "the notice": "Loading…",
+      ...unread,
+    });
+
+    await form.fail();
+    compare("Supplier bills after the form read failed", page(), {
+      "the notice": WITH_RETRY,
+      ...unread,
+    });
+
+    fireEvent.click(cardOf("Overdue"));
+    const overdueList = () => {
+      const list = screen.getByRole("region", { name: /^Overdue bills/ });
+      const title = within(list).getByRole("heading").textContent;
+      const numbers = within(list)
+        .queryAllByText(/^SB\d+$/)
+        .map((number) => number.textContent);
+      const none = within(list).queryByText("No supplier bills here.");
+      const rest = list.textContent.slice(title.length);
+      return {
+        "the title of the Overdue list": title,
+        "the Overdue list":
+          none?.textContent ??
+          (numbers.length > 0
+            ? numbers.join(", ")
+            : rest.includes("—")
+              ? "—"
+              : "nothing"),
+      };
+    };
+    compare("Supplier bills after the form read failed", overdueList(), {
+      "the title of the Overdue list": "Overdue bills —",
+      "the Overdue list": "—",
+    });
+
+    await retryRead(FORM_FAILED, /11 days overdue/);
+    compare(
+      "Supplier bills after Retry",
+      {
+        "the notice": noticeOf(FORM_FAILED),
+        "the Overdue card": cardOf("Overdue").getAttribute("aria-label") ?? "",
+        ...overdueList(),
+        "the form reads": String(form.read.mock.calls.length),
+      },
+      {
+        "the notice": "none",
+        "the Overdue card": "Overdue: $220.00. 1 bill",
+        "the title of the Overdue list": "Overdue bills 1",
+        "the Overdue list": "SB270001",
+        "the form reads": "2",
+      },
+    );
+  });
+
+  it("TEST-FE-2795 (UX-45, UX-50) Expenses: a failed read of the form or of the expenses that wait for the Owner is shown with Retry, never as No expenses yet, and a limit that is not read or that the server does not have is —", async () => {
+    const limitNote = (limit: string) =>
+      `An Expense request above ${limit} is approved by the Owner; up to ${limit}, by the Accountant (business rule).`;
+    const page = () => ({
+      "the notice": noticeOf(FORM_FAILED),
+      "the limit note": textOf(/^An Expense request above/),
+      "the posted expense":
+        screen.queryByRole("link", { name: "EX270004" }) === null
+          ? "not shown"
+          : "shown",
+    });
+
+    // 1. The form.
+    const form = failsOnce(FORM_5_DAYS);
+    show("expenses", fakeApi({ form: form.read }));
+    await screen.findByRole("link", { name: "EX270004" });
+    const unread = {
+      "the limit note": limitNote("—"),
+      "the posted expense": "shown",
+    };
+    compare("Expenses while the form is read", page(), {
+      "the notice": "Loading…",
+      ...unread,
+    });
+    await form.fail();
+    compare("Expenses after the form read failed", page(), {
+      "the notice": WITH_RETRY,
+      ...unread,
+    });
+    await retryRead(FORM_FAILED, /request above \$100\.00/);
+    compare("Expenses after Retry of the form", page(), {
+      "the notice": "none",
+      "the limit note": limitNote("$100.00"),
+      "the posted expense": "shown",
+    });
+    cleanup();
+
+    // 2. The expenses that wait for the Owner, with and without posted expenses beside them.
+    for (const posted of [[], EXPENSES]) {
+      const beside = `with ${String(posted.length)} posted expenses`;
+      const holds = failsOnce(HOLDS);
+      show(
+        "expenses",
+        fakeApi({
+          expenses: vi.fn(() => Promise.resolve(posted)),
+          expenseHolds: holds.read,
+        }),
+      );
+      await screen.findByText(/^An Expense request above \$100\.00/);
+      const card = () => ({
+        "the notice": noticeOf(HOLDS_FAILED),
+        "the empty text": textOf(/^No expenses yet\.$/),
+        "the waiting expense": textOf(/^EDC-0127$/),
+      });
+      const missing = {
+        "the empty text": "not shown",
+        "the waiting expense": "not shown",
+      };
+      compare(
+        `Expenses ${beside}, while the waiting expenses are read`,
+        card(),
+        { "the notice": "Loading…", ...missing },
+      );
+      await holds.fail();
+      compare(
+        `Expenses ${beside}, after the read of the waiting expenses failed`,
+        card(),
+        { "the notice": WITH_RETRY, ...missing },
+      );
+      await retryRead(HOLDS_FAILED, /EDC-0127/);
+      compare(
+        `Expenses ${beside}, after Retry of the waiting expenses`,
+        card(),
+        {
+          "the notice": "none",
+          "the empty text": "not shown",
+          "the waiting expense": "EDC-0127",
+        },
+      );
+      cleanup();
+    }
+
+    // 3. The server answers and has no limit: nothing failed, and the amount is still not a blank.
+    show(
+      "expenses",
+      fakeApi({ form: vi.fn(() => Promise.resolve(FORM_NO_LIMIT)) }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Record a bill" }),
+      ).toBeEnabled();
+    });
+    compare("Expenses when the server has no limit", page(), {
+      "the notice": "none",
+      "the limit note": limitNote("—"),
+      "the posted expense": "shown",
+    });
+  });
+
+  it("TEST-FE-2797 (UX-45, UX-50) Expense requests: when the form read fails, the page says so with Retry, the next step, the count for you, the limit and the days are —, and only a real answer with no limit means the Owner approves", async () => {
+    const nextStep = async (number: string) =>
+      cellOf(await rowOf(number), "Your next step");
+    const page = async () => ({
+      "the notice": noticeOf(FORM_FAILED),
+      "the next step of the $60.00 request": await nextStep("ER270001"),
+      "the next step of the $520.00 request": await nextStep("ER270002"),
+      "the Pending approval card":
+        cardOf("Pending approval").getAttribute("aria-label") ?? "",
+      "the Late reports card":
+        cardOf("Late reports").getAttribute("aria-label") ?? "",
+      "what you may do": textOf(/^You approve requests up to/),
+      "the note under the list": textOf(/^An Expense request above/),
+    });
+    const words = (limit: string, days: string) => ({
+      "the Late reports card": `Late reports: 1. Receipt overdue after ${days} days`,
+      "what you may do": `You approve requests up to ${limit}. Above that, the Owner approves. You give advances, record bills and reimburse staff.`,
+      "the note under the list": `An Expense request above ${limit} is approved by the Owner; up to ${limit}, by the Accountant (business rule). Send the Expense report with the bill within ${days} days of spending (business rule).`,
+    });
+    const unread = {
+      "the next step of the $60.00 request": "—",
+      "the next step of the $520.00 request": "—",
+      "the Pending approval card": "Pending approval: 3. $640.00 · — for you",
+      ...words("—", "—"),
+    };
+
+    const form = failsOnce(FORM_5_DAYS);
+    show("exreqs", fakeApi({ form: form.read }));
+    await rowOf("ER270001");
+    compare("Expense requests while the form is read", await page(), {
+      "the notice": "Loading…",
+      ...unread,
+    });
+    await form.fail();
+    compare("Expense requests after the form read failed", await page(), {
+      "the notice": WITH_RETRY,
+      ...unread,
+    });
+    await retryRead(FORM_FAILED, /1 for you/);
+    compare("Expense requests after Retry", await page(), {
+      "the notice": "none",
+      "the next step of the $60.00 request": "Approve",
+      "the next step of the $520.00 request": "Pending Owner approval",
+      "the Pending approval card": "Pending approval: 3. $640.00 · 1 for you",
+      ...words("$100.00", "5"),
+    });
+    cleanup();
+
+    // The server answers and has no limit: only the Owner approves, and the amounts are —.
+    show(
+      "exreqs",
+      fakeApi({ form: vi.fn(() => Promise.resolve(FORM_NO_LIMIT)) }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "New Expense request" }),
+      ).toBeEnabled();
+    });
+    compare("Expense requests when the server has no limit", await page(), {
+      "the notice": "none",
+      "the next step of the $60.00 request": "Pending Owner approval",
+      "the next step of the $520.00 request": "Pending Owner approval",
+      "the Pending approval card": "Pending approval: 3. $640.00",
+      ...words("—", "5"),
+    });
+  });
+
+  it("TEST-FE-2799 (UX-45, UX-50) One Expense request: when the form read fails, the page says so with Retry, Who approves is —, no waiting line names the Owner, and no day count is made up", async () => {
+    window.location.hash = "#/exreqs/ER270003";
+
+    // 1. A late report of $60.00 that waits for approval.
+    const report: RequestDetail = {
+      ...DETAIL,
+      kind: "URGENT_REPORT",
+      status: "WAITING",
+      spent_on: "2027-02-01",
+      is_late: true,
+      steps: DETAIL.steps.slice(0, 1),
+      advance: null,
+      expenses: [],
+    };
+    const page = () => ({
+      "the notice": noticeOf(FORM_FAILED),
+      "Who approves":
+        screen.getByText("Who approves").nextElementSibling?.textContent ?? "",
+      "the waiting line": textOf(/^Waits for /),
+      "the Late mark":
+        screen.queryAllByText("Late").length > 0 ? "shown" : "not shown",
+      // The Late mark stands in the same line, before the sentence.
+      "the sentence of the late report": textOf(
+        /^This report is late\./,
+      ).replace(/^Late /, ""),
+      "the Approve button":
+        screen.queryByRole("button", { name: "Approve" }) === null
+          ? "not shown"
+          : "shown",
+    });
+    const unread = {
+      "Who approves": "—",
+      "the waiting line": "not shown",
+      "the Late mark": "shown",
+      "the sentence of the late report": "not shown",
+      "the Approve button": "not shown",
+    };
+    const form = failsOnce(FORM_5_DAYS);
+    show(
+      "exreqs",
+      fakeApi({
+        form: form.read,
+        request: vi.fn(() => Promise.resolve(report)),
+      }),
+    );
+    await screen.findByText("Who approves");
+    compare("One request while the form is read", page(), {
+      "the notice": "Loading…",
+      ...unread,
+    });
+    await form.fail();
+    compare("One request after the form read failed", page(), {
+      "the notice": WITH_RETRY,
+      ...unread,
+    });
+    await retryRead(FORM_FAILED, /up to \$100\.00/);
+    compare("One request after Retry", page(), {
+      "the notice": "none",
+      "Who approves":
+        "Approved by: the Accountant (up to $100.00) or the Owner.",
+      "the waiting line": "not shown",
+      "the Late mark": "shown",
+      "the sentence of the late report":
+        "This report is late. It was due on 06/02/2027 (5 days after spending, business rule).",
+      "the Approve button": "shown",
+    });
+    cleanup();
+
+    // 2. An advance that is given: the days the staff member has to bring the bill.
+    const daysToBring = () => ({
+      "the days to bring the bill":
+        /within (\d+ days)/.exec(textOf(/^The staff member brings/))?.[1] ??
+        "no number",
+    });
+    const second = failsOnce(FORM_5_DAYS);
+    show(
+      "exreqs",
+      fakeApi({
+        form: second.read,
+        request: vi.fn(() =>
+          Promise.resolve({ ...DETAIL, status: "PAID_OUT" as const }),
+        ),
+      }),
+    );
+    await screen.findByText("Who approves");
+    await second.fail();
+    compare("One paid-out request after the form read failed", daysToBring(), {
+      "the days to bring the bill": "no number",
+    });
+    await retryRead(FORM_FAILED, /within 5 days/);
+    compare("One paid-out request after Retry", daysToBring(), {
+      "the days to bring the bill": "5 days",
+    });
   });
 });
