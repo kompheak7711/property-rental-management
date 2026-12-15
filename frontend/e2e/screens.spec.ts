@@ -8,7 +8,10 @@
 // or 5, its last row left-aligned, its cards of one width and one height, each card one
 // quarter of the grid from 920 px and one half under it, so no card stretches (R1-01); this
 // runs on the head-only screens too. Check 12 measures Home with 16 cards, as the owner saw it
-// live; check 12b shows that a stretched card is caught. Owner 12/11/2026 10:47: on a wide
+// live; check 12b shows that a stretched card is caught. Check 14 (UX-33, UX-37, DL-388): the
+// section cards of the HR overview sit in two equal columns from 1024 px and in one under it,
+// the cards of one row have one height, and no card title or label has capitals or letter
+// spacing. Owner 12/11/2026 10:47: on a wide
 // screen the menu's colour fills its column to the bottom of the page. U3 (DL-313): a text size
 // off the scale. The side menu is checked with the page. One page header (UI standard UX-01, DL-389): each screen has one page header with its
 // one <h1>, and nothing of the page above it. The problems are listed in the failure message.
@@ -622,6 +625,108 @@ for (const language of ["en", "km"])
           `header under the top bar, ${language} at ${String(width)}×${String(height)}: ${TITLE_LINE[heads.indexOf(lowest)] ?? "?"} ${tenth(lowest)} px, ${TITLE_LINE[heads.indexOf(highest)] ?? "?"} ${tenth(highest)} px, a difference of ${tenth(lowest - highest)} px (1 px allowed); all: ${TITLE_LINE.map((name, at) => `${name} ${tenth(heads[at] ?? 0)} px`).join(", ")}`,
         );
       expect(problems, problems.join("\n")).toEqual([]);
+    });
+
+/** 14. The section cards of the HR overview (T07; UI standard UX-33 and UX-37, DL-388). Runs in
+ *  the page. The four cards are found by their titles, and the grid is the box that holds them,
+ *  so the check does not depend on a class name. 1 px is allowed. */
+function overviewCards(desktop: boolean): string[] {
+  const problems: string[] = [];
+  const px = (value: number) => String(Math.round(value));
+  const cards = ["needs", "today", "pay", "coming"].flatMap((part) => {
+    const el = document.querySelector<HTMLElement>(
+      `section[aria-labelledby="hr-ov-${part}"]`,
+    );
+    if (el === null) {
+      problems.push(`the card "${part}" is not on the page`);
+      return [];
+    }
+    // The title without the count or the date beside it.
+    const title = el.querySelector("h2")?.firstChild?.textContent?.trim();
+    return [{ el, name: title ?? part, box: el.getBoundingClientRect() }];
+  });
+  const grid = cards[0]?.el.parentElement ?? null;
+  if (grid === null) return problems;
+  if (cards.some((card) => card.el.parentElement !== grid))
+    problems.push("the section cards are not in one grid (UX-33)");
+
+  // The width of each card, against the grid's content box less the grid's own gap.
+  const style = getComputedStyle(grid);
+  const inner =
+    grid.clientWidth -
+    parseFloat(style.paddingLeft) -
+    parseFloat(style.paddingRight);
+  const gap = parseFloat(style.columnGap);
+  const share = desktop ? (inner - (Number.isNaN(gap) ? 0 : gap)) / 2 : inner;
+  for (const card of cards)
+    if (Math.abs(card.box.width - share) > 1)
+      problems.push(
+        `"${card.name}" is ${px(card.box.width)} px wide, not ${desktop ? "one half" : "the full width"} of the grid (${px(share)} px) (UX-33)`,
+      );
+
+  // The rows, by the top edge of their cards.
+  const rows: (typeof cards)[] = [];
+  for (const card of cards) {
+    const row = rows.find(
+      (items) => Math.abs((items[0]?.box.top ?? 0) - card.box.top) <= 1,
+    );
+    if (row === undefined) rows.push([card]);
+    else row.push(card);
+  }
+  const perRow = desktop ? 2 : 1;
+  if (rows.some((row) => row.length !== perRow))
+    problems.push(
+      `rows of ${rows.map((row) => String(row.length)).join(", ")} cards, not ${String(perRow)} in a row (UX-33)`,
+    );
+  rows.forEach((row, at) => {
+    const heights = row.map((card) => card.box.height);
+    if (Math.max(...heights) - Math.min(...heights) > 1)
+      problems.push(
+        `row ${String(at + 1)}: ${row.map((card) => `"${card.name}" ${px(card.box.height)} px`).join(" and ")} tall, not one height (UX-33)`,
+      );
+  });
+
+  // The card titles and the labels in the cards. Buttons are not measured.
+  if (grid.querySelector("h3") === null)
+    problems.push("no label (h3) in the cards, so UX-37 is not measured");
+  for (const label of grid.querySelectorAll<HTMLElement>("h2, h3")) {
+    const { textTransform, letterSpacing } = getComputedStyle(label);
+    const spacing = parseFloat(letterSpacing);
+    if (
+      textTransform !== "none" ||
+      (!Number.isNaN(spacing) && Math.abs(spacing) > 0)
+    )
+      problems.push(
+        `label "${label.firstChild?.textContent?.trim() ?? ""}": text-transform ${textTransform}, letter-spacing ${letterSpacing} (UX-37)`,
+      );
+  }
+  return problems;
+}
+
+for (const language of ["en", "km"])
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [1023, 768],
+    [390, 844],
+  ] as const)
+    test(`overview cards, hr-overview, ${language} at ${String(width)}×${String(height)}`, async ({
+      page,
+    }) => {
+      const screen = SCREENS.find((item) => item.name === "hr-overview");
+      if (screen === undefined) throw new Error("no screen hr-overview");
+      await page.setViewportSize({ width, height });
+      await open(page, screen, { "chetana.language": language });
+      await expect(
+        page.locator('section[aria-labelledby="hr-ov-coming"]'),
+      ).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(600);
+      const problems = await page.evaluate(overviewCards, width >= 1024);
+      expect(
+        problems,
+        `overview cards, hr-overview, ${language} at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
+      ).toEqual([]);
     });
 
 // 11. The fitted look stays (K10 round 1, UX-32): on a laptop window of 1440×900, Expense

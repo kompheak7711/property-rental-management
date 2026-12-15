@@ -138,7 +138,7 @@ a phone get 2.
 | UX-30 | A form page is a `FormLayout`: the fields at the left, the summary at the right and in view while scrolling. Two short fields per row from 640 px, one on a phone. | `FormLayout`, `FieldGrid`, `FullRow` | DL-388 | TEST-FE-1920 |
 | UX-31 | A list page is a `ListLayout`: the bar with the count and filters, then the table. From 1024 × 700 px only the table scrolls. | `ListLayout`, `DataTable` | DL-388 | TEST-FE-1916 |
 | UX-32 | The fitted look of a list page changes spacing only. It never moves the head and never makes a control smaller than 44 px. | `ListLayout` | DL-388 | P6, Screen check 2 |
-| UX-33 | An overview page puts its section cards in two equal columns from 1024 px and one column under it. Cards in one row have the same height. | Overview grid (new shared part) | DL-388 | P1; review |
+| UX-33 | An overview page puts its section cards in two equal columns from 1024 px and one column under it. Cards in one row have the same height. | `OverviewGrid` | DL-388 | Screen check 14; P1; review |
 | UX-34 | A card's top row has padding, its title at the left and at most one group of controls at the right. A second group goes on the next row. No title touches the card's edge. | `PanelHeader`, `ListLayout` bar | DL-388 | review |
 
 ## 3.6 Settings: spacing, type, corners, widths, colour
@@ -147,7 +147,7 @@ a phone get 2.
 |---|---|---|---|---|
 | UX-35 | Every gap, padding and margin is 2, 4, 6, 8, 10, 12, 14, 16, 20 or 24 px. The page frame keeps its own larger values. | CSS settings | DL-388 | P4 |
 | UX-36 | Every text size is one of the seven settings: `--fs-xs` 12 px (13 px in Khmer), `--fs-s` 14, `--fs-m` 15, `--fs-body` 16, `--fs-l` 18, `--fs-xl` 22, `--fs-xxl` 28 px. | CSS settings | UI-007 (DL-313) | TEST-FE-2565, screen check 8 |
-| UX-37 | No label is set in capitals or with letter spacing. The one exception is the DEVELOPMENT mark beside the app name. | CSS | DL-388, DL-387 | P5 |
+| UX-37 | No label is set in capitals or with letter spacing. The one exception is the DEVELOPMENT mark beside the app name. | CSS | DL-388, DL-387 | Screen check 14 (HR overview card titles and labels); P5 |
 | UX-38 | Every corner is 0 or one of the five corner settings. | CSS settings | DL-312 | TEST-FE-2564 |
 | UX-39 | A media rule uses only the widths of DL-311: phone under 640 px, tablet 640 to 1023 px, desktop from 1024 px, the menu drawer at 1080 px, the large screen from 1600 px (owner 12/11/2026 and 16/11/2026), and the listed part widths. The 700 px card width is gone. | CSS, `shell/screenWidths.ts` | DL-311, DL-388, DL-390 | TEST-FE-2563 |
 | UX-40 | Every colour on a screen comes from a CSS setting. No colour is typed as a number outside the settings. | CSS settings | DL-388 | P5 |
@@ -189,7 +189,7 @@ All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of 
 | `ListLayout`, `DataTable` | `layouts.tsx`, `ui.tsx` | UX-31, UX-32, UX-49 |
 | `DetailLayout`, `FactList` | `layouts.tsx` | UX-29 |
 | `FormLayout`, `FieldGrid`, `FullRow` | `layouts.tsx` | UX-30 |
-| Overview grid (to be added) | `layouts.tsx` | UX-33 |
+| `OverviewGrid` | `layouts.tsx` | UX-33 |
 | `PanelHeader` | `ui.tsx` | UX-09, UX-10, UX-34 |
 | `Dialog` | `ui.tsx` | UX-09, UX-10, UX-12, UX-13 |
 | `Skeleton`, `EmptyState` | `ui.tsx` | UX-45 |
@@ -241,6 +241,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
+| Screen check 14 (the HR overview in English and Khmer: the section cards in two equal columns from 1024 px and one under it, the cards of one row at one height, no capitals and no letter spacing on the card titles and labels) | `e2e/screens.spec.ts` | UX-33, UX-37 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 | Screen check 13 (the Supplier bills table at 1440×900 and 1366×768, in English and Khmer: the table is not wider than its box and all seven columns show, uncut) | `e2e/screens.spec.ts` | UX-47 |

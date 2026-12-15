@@ -156,43 +156,8 @@ table.ui-table :is(td, th).hr-code {
   box-shadow: inset 0 0 0 1px var(--err);
 }
 
-/* HR design 3 (DL-355, pictures approved 04/12/2026): the HR overview. Laptop: Needs you (7 of
-   12 columns) beside Today (5), then Pay (6) beside Coming up (6). A card alone in its row is
-   full width. On a tablet or phone (under 1024px) every card is full width, in the same order. */
-.hr-ov {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-
-.hr-ov > .hr-ov-needs {
-  grid-column: span 7;
-}
-
-.hr-ov > .hr-ov-today {
-  grid-column: span 5;
-}
-
-.hr-ov > .hr-ov-pay,
-.hr-ov > .hr-ov-coming {
-  grid-column: span 6;
-}
-
-.hr-ov > .hr-ov-card.wide {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 1023px) {
-  .hr-ov {
-    gap: 16px;
-  }
-
-  .hr-ov > .hr-ov-card {
-    grid-column: 1 / -1;
-  }
-}
-
+/* HR design 3 (DL-355, pictures approved 04/12/2026): the cards of the HR overview. Their two
+   equal columns are the shared OverviewGrid (DL-388, UI standard UX-33). */
 .ui-card.hr-ov-card {
   gap: 14px;
   padding: 20px 24px;
@@ -390,8 +355,6 @@ table.ui-table :is(td, th).hr-code {
   color: var(--text-2);
   font-size: var(--fs-s);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .hr-ov-notin ul,

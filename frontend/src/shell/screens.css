@@ -3923,6 +3923,27 @@ html[lang="km"] .ui-pagehead {
   }
 }
 
+/* OverviewGrid (UI standard UX-33, DL-388): the section cards of an overview page in two equal
+   columns, the cards of one row at one height, one column under 1024 px. A card alone in its
+   row (wide) takes the full row (DL-355). */
+.ui-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.ui-overview > .wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 1023px) {
+  .ui-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
 /* FormLayout: the fields on the left, the summary panel on the right, which stays in view
    while the fields scroll (under the sticky top bar). One column under 1024 px. */
 .ui-formlayout {
