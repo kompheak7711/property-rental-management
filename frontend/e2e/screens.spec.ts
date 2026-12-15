@@ -17,6 +17,7 @@
 // is centred on the title's line. The header starts at one distance under the top bar on every
 // page, with the fitted look or without it (UX-01, UX-32). The fitted look stays (UX-32): at
 // 1440×900 Expense requests scrolls its table in its own box and the page does not scroll.
+// The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -675,6 +676,107 @@ test("fitted look, Expense requests at 1440×900", async ({ page }) => {
     `fitted look lost, ledger-expense-requests, en at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
   ).toEqual([]);
 });
+
+// 13. The Supplier bills table (T19, UX-47): on a desktop window every column of the table shows,
+//     uncut. The table slides sideways in its own box, so check 1 (the page) and check 3 (text
+//     cut in a box that does not scroll) cannot see a table wider than that box. At rest the
+//     table is not wider than its box, and every heading and cell of its seven columns is inside
+//     the box, left and right; 1 px is allowed. The payment line of the part-paid bill SB270043,
+//     its "Reverse payment" button and a "Pay" button for each bill are still there, so taking
+//     content away cannot make the check pass.
+const BILLS_LABELS = {
+  en: { reverse: "Reverse payment", pay: "Pay" },
+  km: { reverse: "បញ្ច្រាសការបង់", pay: "បង់" },
+} as const;
+for (const language of ["en", "km"] as const)
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+  ] as const) {
+    const title = `supplier bills table, ${language} at ${String(width)}×${String(height)}`;
+    test(title, async ({ page }) => {
+      const screen = SCREENS.find((item) => item.name === "ledger-bills");
+      if (screen === undefined) throw new Error("no screen ledger-bills");
+      await page.setViewportSize({ width, height });
+      await open(page, screen, { "chetana.language": language });
+      const box = page.locator(
+        'section[aria-labelledby="sb-list"] .ui-tablewrap',
+      );
+      await expect(box).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(600);
+      const problems = await box.evaluate((wrap, labels) => {
+        const found: string[] = [];
+        const table = wrap.querySelector("table");
+        if (table === null) return ["no table in the box"];
+        const px = (value: number) => String(Math.round(value));
+        const textOf = (el: Element) =>
+          el.textContent.trim().replace(/\s+/g, " ");
+        const drawn = (el: Element | undefined): boolean => {
+          if (el === undefined) return false;
+          const rect = el.getBoundingClientRect();
+          return (
+            rect.width > 1 &&
+            rect.height > 1 &&
+            getComputedStyle(el).visibility !== "hidden"
+          );
+        };
+
+        // The table against the part of its box a person sees, without a scroll bar.
+        const tableWidth = table.getBoundingClientRect().width;
+        const left = wrap.getBoundingClientRect().left + wrap.clientLeft;
+        const right = left + wrap.clientWidth;
+        const headings = [...(table.tHead?.rows[0]?.cells ?? [])];
+        const rows = [...table.rows];
+        const cut = headings
+          .filter((_, column) =>
+            rows.some((row) => {
+              const rect = row.cells[column]?.getBoundingClientRect();
+              return (
+                rect !== undefined &&
+                (rect.left < left - 1 || rect.right > right + 1)
+              );
+            }),
+          )
+          .map(textOf);
+        const wide: string[] = [];
+        if (tableWidth > wrap.clientWidth + 1)
+          wide.push(
+            `the table is ${px(tableWidth - wrap.clientWidth)} px wider than its box (${px(tableWidth)} px in ${px(wrap.clientWidth)} px)`,
+          );
+        if (cut.length > 0) wide.push(`cut or out of view: ${cut.join(", ")}`);
+        if (wide.length > 0) found.push(wide.join("; "));
+
+        // Nothing was taken away to make the table fit.
+        const uneven = rows.find((row) => row.cells.length !== 7);
+        if (headings.length !== 7 || uneven !== undefined)
+          found.push(
+            `not seven columns: ${String(headings.length)} headings${uneven === undefined ? "" : `, and a row of ${String(uneven.cells.length)} cells`}`,
+          );
+        const bills = [...(table.tBodies[0]?.rows ?? [])];
+        const paidBill = bills.find((row) => textOf(row).includes("SB270043"));
+        const payment = [...(paidBill?.querySelectorAll("span") ?? [])].find(
+          (el) =>
+            textOf(el).includes("$150.00") && textOf(el).includes("JE270871"),
+        );
+        if (!drawn(payment))
+          found.push("the payment line of SB270043 is not shown");
+        const button = (row: Element | undefined, label: string) =>
+          [...(row?.querySelectorAll("button") ?? [])].find(
+            (el) => textOf(el) === label,
+          );
+        if (!drawn(button(paidBill, labels.reverse)))
+          found.push(`no "${labels.reverse}" button on SB270043`);
+        const noPay = bills.filter((row) => !drawn(button(row, labels.pay)));
+        if (noPay.length > 0)
+          found.push(
+            `no "${labels.pay}" button on ${String(noPay.length)} of ${String(bills.length)} bills`,
+          );
+        return found;
+      }, BILLS_LABELS[language]);
+      expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+    });
+  }
 
 // 12. Card grid on Home (T03; UX-21 to UX-23, DL-388). The owner saw 16 Home cards in rows of
 //     5, 5, 3 and 3 at a desktop width (live check 12/12/2026); DL-388 asks for 4 a row. The
