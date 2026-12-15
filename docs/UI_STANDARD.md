@@ -169,7 +169,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
 | UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
-| UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
+| UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8, screen check 13 (the Supplier bills table); P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | review |
 | UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), review |
@@ -243,6 +243,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
+| Screen check 13 (the Supplier bills table at 1440×900 and 1366×768, in English and Khmer: the table is not wider than its box and all seven columns show, uncut) | `e2e/screens.spec.ts` | UX-47 |
 | Screen check 5b (every card grid on every screen at every size, the head-only screens included: 4 a row from 920 px of its own width and 2 under it, each card one quarter of the grid from 920 px and one half under it, the last row at the left, one card width and height), check 12 (Home with 16 cards, in English and Khmer) and check 12b (a stretched card is caught by check 5b) | `e2e/screens.spec.ts` | UX-21, UX-22, UX-23 |
 
 TEST-FE-1933 has changed with underline tabs: it held the boxed sub-tabs of 12/11/2026 and
