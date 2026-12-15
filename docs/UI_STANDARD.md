@@ -172,7 +172,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | review |
-| UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), review |
+| UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), review |
 
 # 4. Components
 
@@ -224,6 +224,8 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
 | TEST-FE-2791 | `payments/ReceivePayment.test.tsx` | UX-45 |
 | TEST-FE-2778 | `payments/PaymentsList.test.tsx` | UX-09, UX-10, UX-12 |
+| TEST-FE-2800, 2802 | `reports/RegisterView.test.tsx` | UX-50 |
+| TEST-FE-2804 | `customers/CustomersPage.test.tsx` | UX-50 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
 | TEST-FE-1940 | `shell/layouts.test.tsx` | UX-21, UX-22, UX-23, UX-24 |
 | TEST-FE-1916 | `shell/tableFit.test.ts` | UX-31 |
