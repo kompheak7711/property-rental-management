@@ -69402,6 +69402,17 @@
       "notes": "UI v81 round 11 Customers: \"#/customers?show=birthdays\" shows the coming birthdays above the Customers list; the plain address does not read them; Hide gives the plain address without a new history step."
     },
     {
+      "test_id": "TEST-FE-2804",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/customers/CustomersPage.test.tsx",
+      "status": "implemented",
+      "notes": "Latest Receipts of the Customer record (UX-50): a Receipt whose amount the server did not send shows a dash, never $0.00, and the other Receipt shows its amount."
+    },
+    {
       "test_id": "TEST-FE-2128",
       "upstream_ids": [
         "UI-008"
@@ -71788,6 +71799,28 @@
       "test_path": "frontend/src/reports/RegisterView.test.tsx",
       "status": "implemented",
       "notes": "Reports review (owner 16/11/2026, all 7): on a phone each register row is a small card whose cells after the first carry their column heading, and a chart's screen-reader table sits in a hidden box so it never widens the page."
+    },
+    {
+      "test_id": "TEST-FE-2800",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/reports/RegisterView.test.tsx",
+      "status": "implemented",
+      "notes": "All nine registers (UX-50): a number the server did not send is a dash, never 0, in the headline numbers, the small tables, the bars, the charts, the footer total and the sentences; a month with one part missing has a dash for that part and its total and no figure marks the highest month; a payment with no amounts shows dashes."
+    },
+    {
+      "test_id": "TEST-FE-2802",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/reports/RegisterView.test.tsx",
+      "status": "implemented",
+      "notes": "Registers (UX-50): a true zero stays a zero. A kind of deposit nobody holds and an Invoice kind no payment paid are $0.00, no riel received has no riel line, and an overdue group the server sent as 0 is 0 and $0.00."
     },
     {
       "test_id": "TEST-FE-2235",

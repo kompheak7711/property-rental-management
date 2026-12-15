@@ -765,7 +765,9 @@ function ReceiptList({
             )}
           </span>
           <b className="ui-num">
-            {ledgerMoney(row.recorded_amount_usd_cents ?? "0")}
+            {row.recorded_amount_usd_cents === null
+              ? "—"
+              : ledgerMoney(row.recorded_amount_usd_cents)}
           </b>
         </li>
       ))}

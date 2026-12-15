@@ -16,7 +16,7 @@ import { dayText, usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
 import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
-import { BarList, type ChartColumn, StackedBars } from "./charts";
+import { BarList, StackedBars, type StackedColumn } from "./charts";
 import {
   codeText,
   CustomerLink,
@@ -31,6 +31,7 @@ import {
   UnitLink,
 } from "./parts";
 import {
+  addAll,
   axisUsd,
   type Bag,
   bag,
@@ -40,12 +41,28 @@ import {
   measureText,
   num,
   numberText,
+  orDash,
   rielText,
+  sparseNum,
   str,
 } from "./reportsData";
 import { monthName, monthShort, type ReportsTextKey, rpt } from "./text";
 
-const usd = usdFromCents;
+type MaybeNumber = number | null | undefined;
+
+// A number the server did not send shows "—", never $0.00 or 0 (UX-50).
+const usd = (cents: MaybeNumber) => orDash(cents, usdFromCents);
+const countText = (value: MaybeNumber) => orDash(value, numberText);
+
+/** Adds an amount to the sum under its name; a missing amount makes that sum missing. */
+function addTo(
+  sums: Map<string, number | null>,
+  name: string,
+  amount: MaybeNumber,
+) {
+  const sum = sums.get(name);
+  sums.set(name, addAll([sum === undefined ? 0 : sum, amount]));
+}
 
 interface ViewProps<N extends RegisterName> {
   language: Language;
@@ -61,8 +78,8 @@ interface ViewProps<N extends RegisterName> {
 function monthColumns(
   language: Language,
   months: Bag[],
-  values: (entry: Bag) => number[],
-): ChartColumn[] {
+  values: (entry: Bag) => (number | null)[],
+): StackedColumn[] {
   return months.map((entry) => {
     const month = str(entry, "month");
     return {
@@ -101,12 +118,8 @@ function MoneyBars({
   );
 }
 
-function Money({ cents }: { cents: number | null | undefined }) {
-  return (
-    <td className="r ui-num">
-      {cents === null || cents === undefined ? "—" : usd(cents)}
-    </td>
-  );
+function Money({ cents }: { cents: MaybeNumber }) {
+  return <td className="r ui-num">{usd(cents)}</td>;
 }
 
 // ---------- Invoice register and balances ----------
@@ -147,16 +160,13 @@ function InvoiceRegister({
       usd(num(summary, "other_settled_usd_cents")),
     ],
     [rpt(language, "c_owed"), usd(num(summary, "owed_usd_cents"))],
-    voids > 0
+    voids === null || voids > 0
       ? [
           rpt(language, "s_invoices"),
-          numberText(num(summary, "invoice_count")),
-          rpt(language, "s_void", voids),
+          countText(num(summary, "invoice_count")),
+          rpt(language, "s_void", voids ?? "—"),
         ]
-      : [
-          rpt(language, "s_invoices"),
-          numberText(num(summary, "invoice_count")),
-        ],
+      : [rpt(language, "s_invoices"), countText(num(summary, "invoice_count"))],
   ];
   return (
     <>
@@ -198,7 +208,7 @@ function InvoiceRegister({
               return {
                 label: rpt(language, group),
                 values: [
-                  numberText(num(entry, "count")),
+                  countText(num(entry, "count")),
                   usd(num(entry, "owed_usd_cents")),
                 ],
               };
@@ -298,7 +308,7 @@ const INVOICE_PARTS = [
 /** "Rent $100.00", "Deposits $50.00": what one payment paid, one kind per line as on the
  * Payments list; Not allocated has its own column. */
 function paidFor(language: Language, row: PaymentRegisterRow): string[] {
-  const sums = new Map<string, number>();
+  const sums = new Map<string, number | null>();
   for (const part of row.parts) {
     if (part.kind === "NOT_ALLOCATED" || part.kind === "REVERSED_LATER") {
       continue;
@@ -307,22 +317,24 @@ function paidFor(language: Language, row: PaymentRegisterRow): string[] {
       part.kind === "INVOICES" && part.category !== null
         ? codeText(language, "cat_", part.category)
         : rpt(language, `l_${part.kind}`);
-    sums.set(label, (sums.get(label) ?? 0) + part.amount_usd_cents);
+    addTo(sums, label, part.amount_usd_cents);
   }
   return [...sums].map(([label, amount]) => `${label} ${usd(amount)}`);
 }
 
-/** The riel a payment was made in, with its rate: information only. */
+/** The riel a payment was made in, with its rate: information only. A rate of null is the
+ *  server's answer that the payment has none; a rate it did not send is "—". */
 function rielLine(language: Language, row: PaymentRegisterRow): string | null {
+  const whole = (value: number) => value.toLocaleString("en-US");
   if (row.received_currency === "USD") return null;
   if (row.received_currency !== "KHR") {
-    return `${row.received_amount_minor.toLocaleString("en-US")} ${row.received_currency}`;
+    return `${orDash(row.received_amount_minor, whole)} ${row.received_currency}`;
   }
   const rate =
     row.rate_khr_per_usd === null
       ? ""
-      : ` · ${rpt(language, "riel_rate", row.rate_khr_per_usd.toLocaleString("en-US"))}`;
-  return `${rielText(row.received_amount_minor)}${rate}`;
+      : ` · ${rpt(language, "riel_rate", orDash(row.rate_khr_per_usd, whole))}`;
+  return `${orDash(row.received_amount_minor, rielText)}${rate}`;
 }
 
 function Payments({
@@ -335,14 +347,13 @@ function Payments({
   const { summary } = page;
   const totals = page.totals ?? {};
   const lines = bag(summary, "lines");
-  const categories = bag(summary, "paid_to_invoices_by_category");
   const received = num(summary, "received_usd_cents");
   const reversals = num(summary, "reversals_usd_cents");
-  const riel = num(bag(summary, "received_other_currency_minor"), "KHR");
+  const riel = sparseNum(summary, "received_other_currency_minor", "KHR");
   const toInvoices = num(lines, "INVOICES");
   const facts: Fact[] = [
     [rpt(language, "s_received"), usd(received)],
-    [rpt(language, "s_payments"), numberText(num(summary, "payment_count"))],
+    [rpt(language, "s_payments"), countText(num(summary, "payment_count"))],
   ];
   if (reversals !== 0) {
     facts.push(
@@ -359,7 +370,13 @@ function Payments({
     ...INVOICE_PARTS.map(([key, codes]) => ({
       label: rpt(language, "of_which", rpt(language, key)),
       values: [
-        usd(codes.reduce((sum, code) => sum + num(categories, code), 0)),
+        usd(
+          addAll(
+            codes.map((code) =>
+              sparseNum(summary, "paid_to_invoices_by_category", code),
+            ),
+          ),
+        ),
       ],
       sub: true,
     })),
@@ -402,9 +419,9 @@ function Payments({
           />
         }
         extra={
-          riel > 0 && (
+          (riel === null || riel > 0) && (
             <p className="ui-small ui-muted">
-              {rpt(language, "riel_received", rielText(riel))}
+              {rpt(language, "riel_received", orDash(riel, rielText))}
             </p>
           )
         }
@@ -547,7 +564,7 @@ function Used({
 }) {
   return (
     <td className="r ui-num">
-      {row === undefined ? "—" : decimalText(row.quantity)}
+      {orDash(row?.quantity, decimalText)}
       {row?.is_estimate === true && (
         <span className="ui-sub2">{rpt(language, "estimate")}</span>
       )}
@@ -564,7 +581,7 @@ function Billed({
 }) {
   return (
     <td className="r ui-num">
-      {row?.amount_usd_cents === undefined ? "—" : usd(row.amount_usd_cents)}
+      {usd(row?.amount_usd_cents)}
       {row !== undefined && !row.billed && (
         <span className="ui-sub2">{rpt(language, "not_billed")}</span>
       )}
@@ -581,26 +598,35 @@ function UtilityConsumption({
 }: ViewProps<"utility_consumption">) {
   const { summary } = page;
   const totals = page.totals ?? {};
-  // Amounts and Rates come only with the money right (reports.read).
-  const money = has(summary, "electricity_usd_cents");
+  // Amounts and Rates come only with the money right (reports.read). One of the two amounts is
+  // enough to know that the person has it; the other then shows "—".
+  const money =
+    has(summary, "electricity_usd_cents") || has(summary, "water_usd_cents");
   const lines = utilityLines(rows);
   const months = items(page.chart, "months");
+  // A quantity comes as decimal text, and a real zero is "0"; an empty text was not sent.
   const columns = (key: string) =>
-    monthColumns(language, months, (entry) => [Number(str(entry, key)) || 0]);
-  const used = (source: unknown, key: string, measure: string) =>
-    `${decimalText(str(source, key) || "0")} ${measure}`;
+    monthColumns(language, months, (entry) => {
+      const quantity = Number(str(entry, key) || Number.NaN);
+      return [Number.isFinite(quantity) ? quantity : null];
+    });
+  const used = (source: unknown, key: string, measure = "") =>
+    orDash(
+      str(source, key) || null,
+      (quantity) => `${decimalText(quantity)}${measure}`,
+    );
   const kinds: MiniRow[] = [
     {
       label: rpt(language, "c_electricity"),
       values: [
-        used(summary, "electricity_kwh", "kWh"),
+        used(summary, "electricity_kwh", " kWh"),
         ...(money ? [usd(num(summary, "electricity_usd_cents"))] : []),
       ],
     },
     {
       label: rpt(language, "c_water"),
       values: [
-        used(summary, "water_m3", "m³"),
+        used(summary, "water_m3", " m³"),
         ...(money ? [usd(num(summary, "water_usd_cents"))] : []),
       ],
     },
@@ -624,7 +650,11 @@ function UtilityConsumption({
                     rate.utility_type === "WATER" ? "c_water" : "c_electricity",
                   ),
                   values: [
-                    `$${decimalText(rate.rate_usd)} / ${measureText(rate.measurement_unit_code)}`,
+                    orDash(
+                      rate.rate_usd,
+                      (amount) =>
+                        `$${decimalText(amount)} / ${measureText(rate.measurement_unit_code)}`,
+                    ),
                     dayText(rate.effective_date),
                   ],
                 }))}
@@ -657,13 +687,10 @@ function UtilityConsumption({
           </div>
         }
         facts={[
-          [
-            rpt(language, "s_periods"),
-            numberText(num(summary, "period_count")),
-          ],
+          [rpt(language, "s_periods"), countText(num(summary, "period_count"))],
           [
             rpt(language, "s_estimates"),
-            numberText(num(summary, "estimate_count")),
+            countText(num(summary, "estimate_count")),
           ],
         ]}
         language={language}
@@ -694,9 +721,9 @@ function UtilityConsumption({
         footer={[
           rpt(language, "total"),
           "",
-          decimalText(str(totals, "electricity_kwh") || "0"),
+          used(totals, "electricity_kwh"),
           ...(money ? [usd(num(totals, "electricity_usd_cents"))] : []),
-          decimalText(str(totals, "water_m3") || "0"),
+          used(totals, "water_m3"),
           ...(money ? [usd(num(totals, "water_usd_cents"))] : []),
         ]}
       >
@@ -751,10 +778,7 @@ function CreditLedger({
           />
         }
         facts={[
-          [
-            rpt(language, "s_credits"),
-            numberText(num(summary, "credit_count")),
-          ],
+          [rpt(language, "s_credits"), countText(num(summary, "credit_count"))],
           [
             rpt(language, "c_credit"),
             usd(num(summary, "recognized_usd_cents")),
@@ -835,7 +859,6 @@ function Deposits({
 }: ViewProps<"deposits">) {
   const { summary } = page;
   const totals = page.totals ?? {};
-  const byType = bag(summary, "held_by_type");
   return (
     <>
       <SummaryCard
@@ -857,7 +880,7 @@ function Deposits({
           [rpt(language, "s_held_now"), usd(num(summary, "held_usd_cents"))],
           [
             rpt(language, "s_deposit_count"),
-            numberText(num(summary, "deposit_count")),
+            countText(num(summary, "deposit_count")),
           ],
         ]}
         language={language}
@@ -867,7 +890,7 @@ function Deposits({
             heads={[rpt(language, "c_held")]}
             rows={(["SECURITY", "PET"] as const).map((type) => ({
               label: rpt(language, `dep_${type}`),
-              values: [usd(num(byType, type))],
+              values: [usd(sparseNum(summary, "held_by_type", type))],
             }))}
           />
         }
@@ -972,11 +995,8 @@ function FinalSettlements({
           />
         }
         facts={[
-          [rpt(language, "st_open"), numberText(num(summary, "open_count"))],
-          [
-            rpt(language, "st_closed"),
-            numberText(num(summary, "closed_count")),
-          ],
+          [rpt(language, "st_open"), countText(num(summary, "open_count"))],
+          [rpt(language, "st_closed"), countText(num(summary, "closed_count"))],
           [
             rpt(language, "c_refunded"),
             usd(num(summary, "refunded_usd_cents")),
@@ -1104,13 +1124,13 @@ function UnitOccupancy({
           />
         }
         facts={[
-          [rpt(language, "s_units"), numberText(units)],
-          [rpt(language, "s_occupied"), numberText(num(summary, "occupied"))],
-          [rpt(language, "s_reserved"), numberText(num(summary, "reserved"))],
-          [rpt(language, "s_vacant"), numberText(num(summary, "vacant"))],
+          [rpt(language, "s_units"), countText(units)],
+          [rpt(language, "s_occupied"), countText(num(summary, "occupied"))],
+          [rpt(language, "s_reserved"), countText(num(summary, "reserved"))],
+          [rpt(language, "s_vacant"), countText(num(summary, "vacant"))],
           [
             rpt(language, "s_not_available"),
-            numberText(num(summary, "not_available")),
+            countText(num(summary, "not_available")),
           ],
         ]}
         language={language}
@@ -1131,7 +1151,7 @@ function UnitOccupancy({
           rpt(language, "total"),
           units === 1
             ? rpt(language, "n_units1")
-            : rpt(language, "n_units", units),
+            : rpt(language, "n_units", units ?? "—"),
           "",
           "",
           "",
@@ -1216,19 +1236,19 @@ function LeaseDates({
         facts={[
           [
             rpt(language, "s_current"),
-            numberText(num(summary, "current_count")),
+            countText(num(summary, "current_count")),
           ],
           [
             rpt(language, "s_ending"),
-            numberText(num(summary, "ending_60_days_count")),
+            countText(num(summary, "ending_60_days_count")),
           ],
           [
             rpt(language, "s_no_renewal"),
-            numberText(num(summary, "ending_without_renewal_count")),
+            countText(num(summary, "ending_without_renewal_count")),
           ],
           [
             rpt(language, "s_terminated"),
-            numberText(num(summary, "terminated_count")),
+            countText(num(summary, "terminated_count")),
           ],
         ]}
         language={language}
@@ -1328,10 +1348,10 @@ function AuditActivity({
   const { summary } = page;
   const totals = page.totals ?? {};
   // Action families named as the History kinds; families of one kind are added together.
-  const kinds = new Map<string, number>();
+  const kinds = new Map<string, number | null>();
   for (const entry of items(summary, "by_kind")) {
     const name = kindText(language, kindOf(str(entry, "kind")));
-    kinds.set(name, (kinds.get(name) ?? 0) + num(entry, "count"));
+    addTo(kinds, name, num(entry, "count"));
   }
   // The chart shows the last 31 days that have events; its title says so when there are more
   // (V1-060 B7: the Events figure counts the whole period).
@@ -1370,7 +1390,7 @@ function AuditActivity({
           </p>
         }
         facts={[
-          [rpt(language, "s_events"), numberText(num(summary, "event_count"))],
+          [rpt(language, "s_events"), countText(num(summary, "event_count"))],
         ]}
         language={language}
         side={
@@ -1381,17 +1401,18 @@ function AuditActivity({
                 const name = str(entry, "name");
                 return {
                   label: name === "System" ? rpt(language, "system") : name,
-                  values: [numberText(num(entry, "count"))],
+                  values: [countText(num(entry, "count"))],
                 };
               })}
             />
             <MiniTable
               caption={rpt(language, "by_kind")}
               rows={[...kinds]
-                .sort((left, right) => right[1] - left[1])
+                // A kind whose number is missing comes last.
+                .sort((left, right) => (right[1] ?? -1) - (left[1] ?? -1))
                 .map(([label, events]) => ({
                   label,
-                  values: [numberText(events)],
+                  values: [countText(events)],
                 }))}
             />
           </>
@@ -1404,7 +1425,7 @@ function AuditActivity({
           { label: rpt(language, "c_events"), right: true },
         ]}
         count={count(rows.length)}
-        footer={[rpt(language, "total"), numberText(num(totals, "count"))]}
+        footer={[rpt(language, "total"), countText(num(totals, "count"))]}
       >
         {rows.map((row: AuditActivityRow) => (
           <tr key={row.day}>
@@ -1414,7 +1435,7 @@ function AuditActivity({
                 {dayText(row.day)}
               </a>
             </td>
-            <td className="r ui-num">{numberText(row.count)}</td>
+            <td className="r ui-num">{countText(row.count)}</td>
           </tr>
         ))}
       </ReportTable>

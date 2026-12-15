@@ -222,17 +222,51 @@ export function floorName(language: Language, floor: string): string {
   return /^\d+$/.test(floor) ? rpt(language, "floor_n", floor) : floor;
 }
 
-// Safe reads of the summary, chart and totals of a register: a missing field reads as zero or
-// empty, so a field the server leaves out (no money right) never breaks the page.
+// Safe reads of the summary, chart and totals of a register, so a field the server leaves out
+// never breaks the page: a missing number reads as null and shows "—", never 0 (UX-50); a
+// missing text or list reads as empty.
 export type Bag = Record<string, unknown>;
 
 function isBag(value: unknown): value is Bag {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function num(source: unknown, key: string): number {
+/** A number of the answer, or null when the server did not send it. */
+export function num(source: unknown, key: string): number | null {
   const value = isBag(source) ? source[key] : undefined;
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** A number from a map where the server sends a key only when there is money under it: a key
+ *  that is not there is a true 0, a map that is not there is a missing number (null). */
+export function sparseNum(
+  source: unknown,
+  map: string,
+  key: string,
+): number | null {
+  const values = isBag(source) ? source[map] : undefined;
+  if (!isBag(values)) return null;
+  return key in values ? num(values, key) : 0;
+}
+
+/** The sum of the parts, or null when one of them is missing: never a part sum. */
+export function addAll(
+  parts: readonly (number | null | undefined)[],
+): number | null {
+  let sum = 0;
+  for (const part of parts) {
+    if (part === null || part === undefined) return null;
+    sum += part;
+  }
+  return sum;
+}
+
+/** The value as `format` writes it, or "—" when the server did not send it (UX-50). */
+export function orDash<T>(
+  value: T | null | undefined,
+  format: (value: T) => string,
+): string {
+  return value === null || value === undefined ? "—" : format(value);
 }
 
 export function has(source: unknown, key: string): boolean {

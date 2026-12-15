@@ -8,21 +8,29 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { RegisterName, RegisterPage } from "../reportsClient";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import {
   AUDIT,
   barRows,
   bodyRows,
+  CREDITS,
+  DEPOSITS,
   facts,
   footRow,
   headRow,
   INVOICES,
+  LEASES,
   OCCUPANCY,
   openReports,
+  PAYMENTS,
   PROPERTY,
   type RegisterCall,
+  REGISTERS,
+  SETTLEMENTS,
   STAFF,
+  UTILITY,
   UTILITY_NO_MONEY,
 } from "./reportsTestData";
 
@@ -35,6 +43,50 @@ const NONE = "—";
 
 function summaryCard(): HTMLElement {
   return screen.getByRole("region", { name: "Summary" });
+}
+
+/** One register with its numbers left out of the server's answer. */
+interface MissingCase {
+  title: string;
+  page: RegisterPage<RegisterName>;
+  /** How many numbers the page has a place for. */
+  numbers: number;
+  /** The one amount the server did send. */
+  sent?: string;
+  sentences?: string[];
+}
+
+/** Every number of the Summary card (the headline numbers, the small tables, the charts' tables
+ * and the bars) and of the register's footer total, each with its place. */
+function numbersOn(table: HTMLElement): { place: string; value: string }[] {
+  const summary = summaryCard();
+  const heads = headRow(table);
+  const grids = [...summary.querySelectorAll<HTMLElement>("table")];
+  return [
+    ...facts(summary).map(([place = "", value = ""]) => ({ place, value })),
+    ...grids.flatMap((grid) => {
+      const columns = headRow(grid);
+      return [...bodyRows(grid), footRow(grid)].flatMap(
+        ([line = "", ...values]) =>
+          values.map((value, index) => {
+            const column = columns[index + 1];
+            return {
+              place: column === undefined ? line : `${line}, ${column}`,
+              value,
+            };
+          }),
+      );
+    }),
+    ...[...summary.querySelectorAll(".rp-hc li")].map((bar) => ({
+      place: `Bar ${bar.querySelector(".rp-hc-l")?.textContent ?? ""}`,
+      value: bar.querySelector(".rp-hc-v")?.textContent ?? "",
+    })),
+    ...[...table.querySelectorAll("tfoot td")].flatMap((cell, index) =>
+      cell.classList.contains("ui-num") && cell.textContent !== ""
+        ? [{ place: `Total, ${heads[index] ?? ""}`, value: cell.textContent }]
+        : [],
+    ),
+  ];
 }
 
 describe("Registers", () => {
@@ -941,5 +993,287 @@ describe("Registers", () => {
     for (const hidden of document.querySelectorAll("figure table")) {
       expect(hidden.parentElement).toHaveClass("ui-sr");
     }
+  });
+
+  it("TEST-FE-2800 (UX-50) registers: a number the server did not send is —, never 0", async () => {
+    // The headline numbers, the small tables, the bars, the charts, the footer total and the
+    // sentences of all nine; then a chart month with one missing part and a payment row.
+    const month = { month: "2026-10" };
+    const bars = (...keys: string[]) => ({
+      bars: keys.map((key) => ({ key })),
+    });
+    const cases: MissingCase[] = [
+      {
+        title: "Invoice register and balances",
+        page: {
+          ...INVOICES,
+          summary: {},
+          chart: { months: [{ ...month, parts: {} }] },
+          totals: {},
+        },
+        numbers: 18,
+        sentences: ["— void, listed but not added up"],
+      },
+      {
+        title: "Payments and allocations",
+        page: {
+          ...PAYMENTS,
+          summary: {},
+          chart: { months: [{ ...month, parts: {} }] },
+          totals: {},
+        },
+        // Reversals, Received less reversals, Refunded and Reversed later are lines too: a
+        // missing number is not a 0, so they are not left out.
+        numbers: 21,
+        sentences: ["Riel received: —.", "Of this, — paid Invoices."],
+      },
+      {
+        title: "Utility consumption",
+        // The water amount came, so the person has the money right and the amounts are shown.
+        page: {
+          ...UTILITY,
+          summary: { water_usd_cents: 450 },
+          chart: { months: [month] },
+          totals: { water_usd_cents: 450 },
+          rates: [],
+        },
+        numbers: 12,
+        sent: "$4.50",
+      },
+      {
+        title: "Customer Credit ledger",
+        page: {
+          ...CREDITS,
+          summary: {},
+          chart: bars(
+            "recognized",
+            "applied",
+            "refunded",
+            "reversed",
+            "available",
+          ),
+          totals: {},
+        },
+        numbers: 13,
+      },
+      {
+        title: "Deposit liability and disposition",
+        page: {
+          ...DEPOSITS,
+          summary: {},
+          chart: bars("received", "applied", "kept", "refunded", "held"),
+          totals: {},
+        },
+        numbers: 14,
+      },
+      {
+        title: "Final Settlement register",
+        page: {
+          ...SETTLEMENTS,
+          summary: {},
+          chart: bars(
+            "deposits_applied",
+            "credit_applied",
+            "deposits_kept",
+            "refunded",
+            "balance_due",
+          ),
+          totals: {},
+        },
+        numbers: 14,
+      },
+      {
+        title: "Unit occupancy",
+        page: {
+          ...OCCUPANCY,
+          summary: {},
+          chart: bars("occupied", "reserved", "vacant", "not_available"),
+        },
+        numbers: 9,
+        sentences: ["— Units"],
+      },
+      {
+        title: "Lease dates",
+        page: { ...LEASES, summary: {}, chart: { months: [month] } },
+        numbers: 5,
+      },
+      {
+        title: "Audit activity",
+        page: {
+          ...AUDIT,
+          summary: {
+            by_actor: [{ actor_id: "system", name: "System" }],
+            by_kind: [{ kind: "invoice" }],
+          },
+          chart: { days: [{ day: "2026-10-27" }] },
+          totals: {},
+        },
+        numbers: 5,
+      },
+    ];
+    expect(cases.map((entry) => entry.page.report).sort()).toEqual(
+      Object.keys(REGISTERS).sort(),
+    );
+    for (const { title, page, numbers, sent, sentences = [] } of cases) {
+      openReports({
+        hash: `#/reports/${page.report}`,
+        register: () => Promise.resolve(page),
+      });
+      const table = await screen.findByRole("table", { name: title });
+      const shown = numbersOn(table);
+      const text = document.body.textContent;
+      const wrong = [
+        ...shown
+          .filter(({ value }) => value !== NONE && value !== sent)
+          .map(({ place, value }) => `${place}: ${value}`),
+        ...sentences
+          .filter((sentence) => !text.includes(sentence))
+          .map((sentence) => `no "${sentence}"`),
+        ...(shown.length === numbers
+          ? []
+          : [`${String(shown.length)} numbers shown, not ${String(numbers)}`]),
+      ];
+      expect
+        .soft(
+          wrong.length,
+          `${title} shows a number the server did not send (UX-50): ${wrong.join(" | ")}`,
+        )
+        .toBe(0);
+      cleanup();
+    }
+
+    // October has no Deposits part, and the first payment has no amounts.
+    const missing = undefined as unknown as number;
+    openReports({
+      hash: "#/reports/payments",
+      register: () =>
+        Promise.resolve({
+          ...PAYMENTS,
+          chart: {
+            months: [
+              {
+                month: "2026-09",
+                parts: { paid_to_invoices: 10000, deposits: 5000, other: 1000 },
+              },
+              {
+                month: "2026-10",
+                parts: { paid_to_invoices: 70000, other: 20000 },
+              },
+            ],
+          },
+          rows: PAYMENTS.rows.slice(0, 1).map((row) => ({
+            ...row,
+            amount_usd_cents: missing,
+            not_allocated_usd_cents: missing,
+            parts: row.parts
+              .slice(0, 1)
+              .map((part) => ({ ...part, amount_usd_cents: missing })),
+          })),
+        }),
+    });
+    const table = await screen.findByRole("table", {
+      name: "Payments and allocations",
+    });
+    const summary = summaryCard();
+    const october = within(summary)
+      .getByRole("button", { name: /^October 2026/ })
+      .getAttribute("aria-label");
+    expect
+      .soft(
+        october,
+        `Payments, a month with no Deposits number (UX-50): the chart says "${String(october)}"`,
+      )
+      .toBe(
+        "October 2026, Paid to Invoices: $700.00, Deposits: —, Late charges, credit and other: $200.00, Total: —",
+      );
+    const hidden = within(summary).getByRole("table", {
+      name: "Money received by month and kind",
+    });
+    const cells = bodyRows(hidden)[1];
+    expect
+      .soft(
+        cells,
+        `Payments, a month with no Deposits number (UX-50): the chart's table says ${String(cells?.join(" | "))}`,
+      )
+      .toEqual(["October 2026", "$700.00", NONE, "$200.00"]);
+    const figure = summary.querySelector(".rp-vc-v")?.textContent ?? null;
+    expect
+      .soft(
+        figure,
+        `Payments, a month with no Deposits number (UX-50): the highest month is not known, the chart marks ${String(figure)}`,
+      )
+      .toBeNull();
+    const row = bodyRows(table)[0] ?? [];
+    const amounts = [row[5], row[6], row[7]];
+    expect
+      .soft(
+        amounts,
+        `Payments, a payment with no amounts (UX-50): Amount, Paid for and Not allocated show ${amounts.join(" | ")}`,
+      )
+      .toEqual([NONE, `Rent ${NONE}`, NONE]);
+  });
+
+  it("TEST-FE-2802 (UX-50) a true zero stays a zero: a kind of deposit nobody holds and an Invoice kind no payment paid are $0.00, no riel received has no riel line, and an overdue group the server sent as 0 is 0 and $0.00", async () => {
+    // The server sends a key of these three maps only when there is money under it.
+    openReports({
+      hash: "#/reports/deposits",
+      register: () =>
+        Promise.resolve({
+          ...DEPOSITS,
+          summary: { ...DEPOSITS.summary, held_by_type: { SECURITY: 60000 } },
+        }),
+    });
+    await screen.findByRole("table", {
+      name: "Deposit liability and disposition",
+    });
+    expect(
+      bodyRows(within(summaryCard()).getByRole("table", { name: "By kind" })),
+    ).toEqual([
+      ["Security Deposit", "$600.00"],
+      ["Pet Deposit", "$0.00"],
+    ]);
+    cleanup();
+
+    openReports({
+      hash: "#/reports/payments",
+      register: () =>
+        Promise.resolve({
+          ...PAYMENTS,
+          summary: {
+            ...PAYMENTS.summary,
+            paid_to_invoices_by_category: { RENT: 74483 },
+            received_other_currency_minor: {},
+          },
+        }),
+    });
+    await screen.findByRole("table", { name: "Payments and allocations" });
+    // Refunded and Reversed later are 0 in this answer, so their lines are left out.
+    expect(
+      bodyRows(
+        within(summaryCard()).getByRole("table", {
+          name: "Where the money went",
+        }),
+      ),
+    ).toEqual([
+      ["Paid to Invoices", "$744.83"],
+      ["of which Rent", "$744.83"],
+      ["of which Services", "$0.00"],
+      ["of which Utilities", "$0.00"],
+      ["of which Move-out charges", "$0.00"],
+      ["Deposits", "$300.00"],
+      ["Customer Credit", "$80.00"],
+      ["Late-payment charges", "$20.00"],
+      ["Not allocated", "$100.00"],
+    ]);
+    expect(within(summaryCard()).queryByText(/^Riel received/)).toBeNull();
+    cleanup();
+
+    openReports({ hash: "#/reports/invoice_register" });
+    await screen.findByRole("table", { name: "Invoice register and balances" });
+    expect(
+      bodyRows(
+        within(summaryCard()).getByRole("table", { name: "Overdue groups" }),
+      )[1],
+    ).toEqual(["20 to 29 days", "0", "$0.00"]);
   });
 });
