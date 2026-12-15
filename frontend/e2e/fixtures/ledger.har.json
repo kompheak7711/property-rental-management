@@ -230,6 +230,28 @@
     "startedDateTime": "2027-09-24T02:10:00.000Z",
     "request": {
      "method": "GET",
+     "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/ledger/expense-holds"
+    },
+    "response": {
+     "status": 200,
+     "headers": [
+      {
+       "name": "content-type",
+       "value": "application/json"
+      }
+     ],
+     "content": {
+      "size": 72,
+      "mimeType": "application/json",
+      "compression": 0,
+      "text": "{\"data\":[],\"meta\":{\"request_id\":\"d0b948d3-15ec-5218-886c-df212f4f00a2\"}}"
+     }
+    }
+   },
+   {
+    "startedDateTime": "2027-09-24T02:10:00.000Z",
+    "request": {
+     "method": "GET",
      "url": "https://127.0.0.1:5173/api/v1/properties/aca23090-bbd6-4e7d-a2cb-ea4f3b55130d/ledger/supplier-bills"
     },
     "response": {

@@ -149,10 +149,10 @@ export function BillsTab({
   } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const formData = form.data;
-  const today = formData?.today ?? "";
   const rows = list.data;
+  // "Today" comes with the form. While it is not read, no bill is known to be late or not.
   const lateDays = (bill: SupplierBill) =>
-    today === "" ? 0 : daysBetween(bill.due_date, today);
+    formData === null ? null : daysBetween(bill.due_date, formData.today);
   const header = (
     <PageHeader
       actions={
@@ -236,7 +236,10 @@ export function BillsTab({
           <Waiting
             failed={list.failed}
             language={language}
-            onRetry={list.reload}
+            onRetry={() => {
+              list.reload();
+              if (form.failed) form.reload();
+            }}
           />
         </section>
       </>
@@ -246,12 +249,13 @@ export function BillsTab({
   const sets: Record<BillFilter, SupplierBill[]> = {
     open: live.filter((bill) => bill.still_to_pay_cents > 0),
     late: live.filter(
-      (bill) => bill.still_to_pay_cents > 0 && lateDays(bill) > 0,
+      (bill) => bill.still_to_pay_cents > 0 && (lateDays(bill) ?? 0) > 0,
     ),
     paid: live.filter((bill) => bill.still_to_pay_cents <= 0),
   };
   const left = (items: SupplierBill[]) =>
     items.reduce((total, bill) => total + bill.still_to_pay_cents, 0);
+  const lateUnread = filter === "late" && formData === null;
   const shown = sets[filter]
     .slice()
     .sort((a, b) =>
@@ -268,6 +272,14 @@ export function BillsTab({
     <>
       {header}
       <Done text={done} />
+      {formData === null && (
+        <Waiting
+          failed={form.failed}
+          failedText="form_failed"
+          language={language}
+          onRetry={form.reload}
+        />
+      )}
       <section aria-label={lt(language, "sb_t")} className="ui-card">
         <CardGrid>
           <CountCard
@@ -285,14 +297,18 @@ export function BillsTab({
           <CountCard
             icon="alert"
             label={lt(language, "sb_c_late")}
-            note={lt(language, "sb_c_n", String(sets.late.length))}
+            note={
+              formData === null
+                ? undefined
+                : lt(language, "sb_c_n", String(sets.late.length))
+            }
             onPress={() => {
               setFilter(filter === "late" ? "open" : "late");
             }}
             pressed={filter === "late"}
             tone="err"
             value={sets.late.length}
-            valueText={money(left(sets.late))}
+            valueText={formData === null ? "—" : money(left(sets.late))}
           />
           <CountCard
             icon="check"
@@ -309,10 +325,14 @@ export function BillsTab({
       <section aria-labelledby="sb-list" className="ui-card pad0">
         <h2 className="pad" id="sb-list">
           {lt(language, listTitle[filter])}{" "}
-          <span className="ui-count ui-num">{shown.length}</span>
+          <span className="ui-count ui-num">
+            {lateUnread ? "—" : shown.length}
+          </span>
         </h2>
         {shown.length === 0 ? (
-          <p className="ui-empty pad">{lt(language, "sb_none")}</p>
+          <p className="ui-empty pad">
+            {lateUnread ? "—" : lt(language, "sb_none")}
+          </p>
         ) : (
           <div className="ui-tablewrap">
             <table className="ui-table">
@@ -443,6 +463,8 @@ export function BillsTab({
                           <Chip icon="check" tone="ok">
                             {lt(language, "sb_st_paid")}
                           </Chip>
+                        ) : late === null ? (
+                          "—"
                         ) : late > 0 ? (
                           <Chip icon="alert" tone="err">
                             {lt(language, "sb_st_late", String(late))}

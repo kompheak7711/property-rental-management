@@ -23,6 +23,7 @@ import {
   isOwed,
   MoreChips,
   named,
+  orDash,
   overLimit,
   paidFromText,
   type RequestAction,
@@ -60,6 +61,7 @@ export function RequestDetailView({
   rights,
   actorId,
   form,
+  formNotice,
   api,
   onAction,
   top,
@@ -71,6 +73,8 @@ export function RequestDetailView({
   rights: Rights;
   actorId: string | null;
   form: SpendingForm | null;
+  /** Loading, or the failed notice with Retry, while the form is not read. */
+  formNotice: ReactNode;
   api: SpendingApi;
   onAction: (kind: RequestAction, request: ExpenseRequest) => void;
   /** A saved message, shown under the header. */
@@ -109,8 +113,8 @@ export function RequestDetailView({
       </>
     );
   }
-  const limit = form?.expense_limit_cents ?? null;
-  const days = form?.report_days ?? 3;
+  const limit = form?.expense_limit_cents;
+  const days = form?.report_days;
   const actions: RequestAction[] = [];
   if (canApprove(data, rights, actorId, limit)) actions.push("approve");
   if (data.status === "APPROVED" && rights.pay)
@@ -122,24 +126,32 @@ export function RequestDetailView({
     (rights.approve || rights.overLimit || data.requested_by === actorId)
   )
     actions.push("void");
-  const due = data.spent_on === null ? null : addDays(data.spent_on, days);
+  const due =
+    data.spent_on === null || days === undefined
+      ? null
+      : addDays(data.spent_on, days);
   const forName = named(
     language,
     data.account_code,
     data.account_name,
     data.account_name_km,
   );
-  const need = overLimit(data, limit)
-    ? lt(language, "er_who_own", money(limit))
-    : lt(language, "er_who_acct", money(limit));
+  const need =
+    limit === undefined
+      ? "—"
+      : overLimit(data, limit)
+        ? lt(language, "er_who_own", orDash(limit, money))
+        : lt(language, "er_who_acct", money(limit));
   const waitNote =
     data.status !== "WAITING" || canApprove(data, rights, actorId, limit)
       ? null
       : data.requested_by === actorId
         ? lt(language, "er_wait_self")
-        : overLimit(data, limit)
-          ? lt(language, "er_wait_own", money(limit))
-          : lt(language, "er_wait_any");
+        : limit === undefined
+          ? null
+          : overLimit(data, limit)
+            ? lt(language, "er_wait_own", orDash(limit, money))
+            : lt(language, "er_wait_any");
   const entryLink = (entry: string | null) =>
     entry === null ? null : (
       <a className="ui-num" href={hashForPage("journal", entry)}>
@@ -203,6 +215,7 @@ export function RequestDetailView({
         title={data.request_number}
       />
       {top}
+      {formNotice}
       <div className="ui-split">
         <section aria-labelledby="er-details" className="ui-card">
           <h2 id="er-details">{lt(language, "er_details")}</h2>
@@ -326,17 +339,13 @@ export function RequestDetailView({
                     <small className="ui-num">{momentText(step.at)}</small>
                     {step.step === "SUBMITTED" &&
                       data.is_late &&
-                      due !== null && (
+                      data.spent_on !== null && (
                         <small>
                           <Chip icon="alert" tone="err">
                             {lt(language, "er_late")}
-                          </Chip>{" "}
-                          {lt(
-                            language,
-                            "er_late_n",
-                            dayText(due),
-                            String(days),
-                          )}
+                          </Chip>
+                          {due !== null &&
+                            ` ${lt(language, "er_late_n", dayText(due), orDash(days))}`}
                         </small>
                       )}
                     {step.step === "APPROVED" &&
@@ -418,7 +427,7 @@ export function RequestDetailView({
           {data.status === "PAID_OUT" && (
             <p className="ui-muted">
               <Icon name="clock" small />{" "}
-              {lt(language, "er_give_n", String(days))}
+              {lt(language, "er_give_n", orDash(days))}
             </p>
           )}
         </section>

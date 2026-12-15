@@ -20,10 +20,12 @@ import {
   ACTION_ICON,
   ACTION_TEXT,
   canApprove,
+  type ExpenseLimit,
   isLate,
   isOwed,
   MoreChips,
   nextAction,
+  orDash,
   overLimit,
   paidFromText,
   type RequestAction,
@@ -42,12 +44,14 @@ function waitingText(
   request: ExpenseRequest,
   rights: Rights,
   actorId: string | null,
-  limit: number | null,
+  limit: ExpenseLimit,
 ): string {
   if (request.status === "WAITING") {
     if (request.requested_by === actorId) return lt(language, "er_n_self");
-    if (overLimit(request, limit) && !rights.overLimit)
-      return lt(language, "er_n_owner");
+    if (!rights.overLimit) {
+      if (limit === undefined) return "—";
+      if (overLimit(request, limit)) return lt(language, "er_n_owner");
+    }
     return lt(language, "er_n_wait");
   }
   if (
@@ -100,6 +104,14 @@ export function RequestsTab({
   };
 
   const formData = form.data;
+  const formNotice = formData === null && (
+    <Waiting
+      failed={form.failed}
+      failedText="form_failed"
+      language={language}
+      onRetry={form.reload}
+    />
+  );
   const dialogs =
     dialog === null || formData === null ? null : dialog.kind === "new" ? (
       <RequestDialog
@@ -140,6 +152,7 @@ export function RequestsTab({
           active={active}
           api={api}
           form={formData}
+          formNotice={formNotice}
           key={`${detail}-${done ?? ""}`}
           language={language}
           number={detail}
@@ -156,8 +169,8 @@ export function RequestsTab({
     );
   }
 
-  const limit = formData?.expense_limit_cents ?? null;
-  const days = formData?.report_days ?? 3;
+  const limit: ExpenseLimit = formData?.expense_limit_cents;
+  const days = orDash(formData?.report_days);
   const rows = list.data;
   const header = (
     <PageHeader
@@ -201,7 +214,7 @@ export function RequestsTab({
   const abilities: string[] = [];
   if (rights.overLimit) abilities.push(lt(language, "er_can_all"));
   else if (rights.approve)
-    abilities.push(lt(language, "er_can_lim", money(limit)));
+    abilities.push(lt(language, "er_can_lim", orDash(limit, money)));
   if (rights.pay) abilities.push(lt(language, "er_can_pay"));
   if (abilities.length === 0) abilities.push(lt(language, "er_can_send"));
   const seesAll = rights.approve || rights.overLimit || rights.pay;
@@ -214,7 +227,10 @@ export function RequestsTab({
           <Waiting
             failed={list.failed}
             language={language}
-            onRetry={list.reload}
+            onRetry={() => {
+              list.reload();
+              if (form.failed) form.reload();
+            }}
           />
         </section>
       </>
@@ -238,6 +254,12 @@ export function RequestsTab({
     items: ExpenseRequest[],
     value: (row: ExpenseRequest) => number,
   ) => items.reduce((total, row) => total + value(row), 0);
+  // Without the limit it is not known which of the others' requests this person may approve.
+  const forYouUnread =
+    limit === undefined &&
+    rights.approve &&
+    !rights.overLimit &&
+    sets.wait.some((row) => row.requested_by !== actorId);
   const forYou = sets.wait.filter((row) =>
     canApprove(row, rights, actorId, limit),
   ).length;
@@ -257,6 +279,7 @@ export function RequestsTab({
     <>
       {header}
       <Done text={done} />
+      {formNotice}
       <section aria-label={lt(language, "er_t")} className="ui-card">
         <div className="ui-notice info" role="status">
           <Icon name="customers" />
@@ -292,8 +315,8 @@ export function RequestsTab({
             label={lt(language, "er_c_wait")}
             note={
               money(sum(sets.wait, (row) => row.amount_cents)) +
-              (forYou > 0
-                ? ` · ${lt(language, "er_for_you", String(forYou))}`
+              (forYouUnread || forYou > 0
+                ? ` · ${lt(language, "er_for_you", forYouUnread ? "—" : String(forYou))}`
                 : "")
             }
             onPress={() => {
@@ -318,7 +341,7 @@ export function RequestsTab({
           <CountCard
             icon="alert"
             label={lt(language, "er_c_late")}
-            note={lt(language, "er_c_late_s", String(days))}
+            note={lt(language, "er_c_late_s", days)}
             onPress={() => {
               choose("late");
             }}
@@ -450,8 +473,9 @@ export function RequestsTab({
           </div>
         )}
         <p className="ui-muted pad">
-          <Icon name="info" small /> {lt(language, "gl_x_limit", money(limit))}{" "}
-          {lt(language, "er_due_n", String(days))}
+          <Icon name="info" small />{" "}
+          {lt(language, "gl_x_limit", orDash(limit, money))}{" "}
+          {lt(language, "er_due_n", days)}
         </p>
       </section>
       {dialogs}
