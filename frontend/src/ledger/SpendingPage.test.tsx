@@ -2559,3 +2559,419 @@ describe("A second read that fails (UX-45, UX-50)", () => {
     });
   });
 });
+
+/* ---------- UX-45, UX-50: a save that worked, and the read after it that failed ---------- */
+
+const LIST_FAILED = "This list could not be loaded. Try again.";
+const NOT_SAVED = "This was not saved. Try again.";
+const UNREAD =
+  "This was saved, but its number could not be loaded. Do not send it again.";
+const UNREAD_KM =
+  "បានរក្សាទុកហើយ ប៉ុន្តែមិនអាចអានលេខរបស់វាបានទេ។ សូមកុំផ្ញើម្តងទៀត។";
+
+/**
+ * A save command and the reads of the same page. `save` may be refused; `read` names which read
+ * after the save fails (1 is the read for the number). Reads before the save always work.
+ */
+function roundTrip(fails: { save?: Error; read?: [number, Error] }) {
+  const seen = { saves: 0, readsAfter: 0 };
+  return {
+    seen,
+    save:
+      <T,>(value: T) =>
+      (): Promise<T> => {
+        seen.saves += 1;
+        return fails.save === undefined
+          ? Promise.resolve(value)
+          : Promise.reject(fails.save);
+      },
+    read:
+      <T,>(value: T) =>
+      (): Promise<T> => {
+        if (seen.saves === 0) return Promise.resolve(value);
+        seen.readsAfter += 1;
+        return fails.read?.[0] === seen.readsAfter
+          ? Promise.reject(fails.read[1])
+          : Promise.resolve(value);
+      },
+  };
+}
+type RoundTrip = ReturnType<typeof roundTrip>;
+
+interface LedgerSave {
+  /** The page and the command, for the failure message. */
+  name: string;
+  tab: SpendingTab;
+  language?: "en" | "km";
+  api: (trip: RoundTrip) => Partial<SpendingApi>;
+  /** Opens the dialog and fills it, so that it can be sent. */
+  open: () => Promise<HTMLElement>;
+  /** The button that sends it. */
+  send: string;
+  /** The saved message when the number is not known. */
+  saved: string;
+}
+
+async function openFromHeader(button: string): Promise<HTMLElement> {
+  await press(button);
+  return screen.findByRole("dialog");
+}
+
+async function openFromRow(text: string, button: string): Promise<HTMLElement> {
+  const row = (await screen.findByText(text)).closest("tr");
+  if (row === null) throw new Error("no row");
+  const open = within(row).getByRole("button", { name: button });
+  await waitFor(() => {
+    expect(open).toBeEnabled();
+  });
+  fireEvent.click(open);
+  return screen.findByRole("dialog");
+}
+
+function typeReason(dialog: HTMLElement): void {
+  fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+    target: { value: "Recorded twice" },
+  });
+}
+
+const PAY: LedgerSave = {
+  name: "Supplier bills, Pay",
+  tab: "bills",
+  api: (trip) => ({ payBill: trip.save("p-1"), bills: trip.read(BILLS) }),
+  open: () => openFromRow("SB270002", "Pay"),
+  send: "Pay",
+  saved: "Bill SB270002 paid. Entry —.",
+};
+
+const BILL_SAVES: LedgerSave[] = [
+  {
+    name: "Supplier bills, Add supplier bill",
+    tab: "bills",
+    api: (trip) => ({
+      recordExpense: trip.save({ id: "x-2", waiting: false }),
+      expenses: trip.read(EXPENSES),
+    }),
+    open: async () => {
+      const dialog = await openFromHeader("Add supplier bill");
+      fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+        target: { value: "50" },
+      });
+      fireEvent.change(within(dialog).getByLabelText(/^Supplier\s?Required$/), {
+        target: { value: "Sok Hardware" },
+      });
+      await addBillPhoto(dialog, "supplier_bill");
+      return dialog;
+    },
+    send: "Save",
+    saved: "Supplier bill — added. Entry —.",
+  },
+  PAY,
+  {
+    name: "Supplier bills, Reverse payment",
+    tab: "bills",
+    api: (trip) => ({
+      reverseBillPayment: trip.save("p-1"),
+      bills: trip.read(BILLS),
+    }),
+    open: async () => {
+      const dialog = await openFromRow("SB270002", "Reverse payment");
+      typeReason(dialog);
+      return dialog;
+    },
+    send: "Reverse payment",
+    saved: "Payment on SB270002 reversed. Entry —.",
+  },
+];
+
+const NEW_EXPENSE: LedgerSave = {
+  name: "Expenses, Record a bill",
+  tab: "expenses",
+  api: (trip) => ({
+    recordExpense: trip.save({ id: "x-2", waiting: false }),
+    expenses: trip.read(EXPENSES),
+  }),
+  open: async () => {
+    const dialog = await openFromHeader("Record a bill");
+    await typeExpense(dialog, "50");
+    return dialog;
+  },
+  send: "Save",
+  saved: "Expense — recorded. Entry —.",
+};
+
+const EXPENSE_SAVES: LedgerSave[] = [
+  NEW_EXPENSE,
+  {
+    name: "Expenses, Void",
+    tab: "expenses",
+    api: (trip) => ({
+      voidExpense: trip.save("x-1"),
+      expenses: trip.read(EXPENSES),
+    }),
+    open: async () => {
+      const dialog = await openFromRow("EX270004", "Void");
+      typeReason(dialog);
+      return dialog;
+    },
+    send: "Void",
+    saved: "EX270004 voided. Reversing entry —.",
+  },
+  {
+    name: "Expenses, Approve and post",
+    tab: "expenses",
+    api: (trip) => ({
+      decideExpenseHold: trip.save("x-2"),
+      expenses: trip.read(EXPENSES),
+      expenseHolds: () => Promise.resolve(HOLDS),
+    }),
+    open: () => openFromRow("EDC-0127", "Decide"),
+    send: "Approve and post",
+    saved: "Approved. Expense — is in the books. Entry —.",
+  },
+];
+
+const REIMBURSE: LedgerSave = {
+  name: "Expense requests, Reimburse staff",
+  tab: "exreqs",
+  api: (trip) => ({
+    payBack: trip.save("pb-1"),
+    request: trip.read(DETAIL),
+    requests: trip.read(REQUESTS),
+  }),
+  open: () => openFromRow("ER270004", "Reimburse staff"),
+  send: "Reimburse staff",
+  saved: "Reimbursed. Entry —.",
+};
+
+const REQUEST_SAVES: LedgerSave[] = [
+  {
+    name: "Expense requests, New Expense request",
+    tab: "exreqs",
+    api: (trip) => ({
+      submitRequest: trip.save("r-1"),
+      requests: trip.read(REQUESTS),
+    }),
+    open: async () => {
+      const dialog = await openFromHeader("New Expense request");
+      typeReport(dialog);
+      return dialog;
+    },
+    send: "Send",
+    saved: "Expense request submitted for approval.",
+  },
+  {
+    name: "Expense requests, New Expense report",
+    tab: "exreqs",
+    api: (trip) => ({
+      submitRequest: trip.save("r-1"),
+      requests: trip.read(REQUESTS),
+    }),
+    open: async () => {
+      const dialog = await openFromHeader("New Expense report");
+      typeReport(dialog);
+      await addBillPhoto(dialog, "urgent_report");
+      return dialog;
+    },
+    send: "Send",
+    saved: "Expense report submitted for approval.",
+  },
+  {
+    name: "Expense requests, Give advance",
+    tab: "exreqs",
+    api: (trip) => ({
+      giveAdvance: trip.save("r-7"),
+      request: trip.read(DETAIL),
+      requests: trip.read([
+        req({ id: "r-7", request_number: "ER270007", status: "APPROVED" }),
+      ]),
+    }),
+    open: () => openFromRow("ER270007", "Give advance"),
+    send: "Give advance",
+    saved: "Advance given. Entry —.",
+  },
+  {
+    name: "Expense requests, Record bill",
+    tab: "exreqs",
+    api: (trip) => ({
+      recordBill: trip.save("x-1"),
+      request: trip.read(DETAIL),
+      requests: trip.read(REQUESTS),
+    }),
+    open: async () => {
+      const dialog = await openFromRow("ER270003", "Record bill");
+      await addBillPhoto(dialog, "bring_bill");
+      return dialog;
+    },
+    send: "Record bill",
+    saved: "Bill recorded as expense —. Entry —.",
+  },
+  REIMBURSE,
+];
+
+/** Sends the command on a new page, and waits until its dialog closes or says what is wrong. */
+async function sendSave(save: LedgerSave, trip: RoundTrip): Promise<void> {
+  cleanup();
+  window.location.hash = "";
+  show(save.tab, fakeApi(save.api(trip)), OWNER, save.language);
+  const dialog = await save.open();
+  fireEvent.click(within(dialog).getByRole("button", { name: save.send }));
+  await waitFor(() => {
+    expect(
+      dialogState(),
+      `${save.name}: the dialog neither closed nor said what is wrong`,
+    ).not.toBe("open");
+  });
+}
+
+/** "closed", "open", or "open: " and what the dialog says is wrong. */
+function dialogState(): string {
+  const dialog = screen.queryByRole("dialog");
+  if (dialog === null) return "closed";
+  const alert = within(dialog).queryByRole("alert");
+  return alert === null ? "open" : `open: ${alert.textContent}`;
+}
+
+function afterSave(trip: RoundTrip) {
+  return {
+    "the saved message":
+      document.querySelector(".ui-notice.ok")?.textContent.trim() ??
+      "not shown",
+    "the dialog": dialogState(),
+    "the times it was sent": String(trip.seen.saves),
+    "the page": window.location.hash === "" ? "the list" : window.location.hash,
+  };
+}
+
+/** The save works and the read for its number fails. */
+async function checkUnread(
+  save: LedgerSave,
+  status = 503,
+  unread = UNREAD,
+): Promise<void> {
+  const trip = roundTrip({ read: [1, new LedgerError(status, null)] });
+  await sendSave(save, trip);
+  compare(
+    `${save.name}, the read after the save failed (${String(status)})`,
+    afterSave(trip),
+    {
+      "the saved message": `${save.saved} ${unread}`,
+      "the dialog": "closed",
+      "the times it was sent": "1",
+      "the page": "the list",
+    },
+  );
+}
+
+describe("A save that worked, and the read after it that failed (UX-45, UX-50)", () => {
+  it("TEST-FE-2805 (UX-45, UX-50) Supplier bills: when a new bill, a payment or a reversal is saved and the read after it fails, the dialog closes and the page says it was saved, with — for the number", async () => {
+    for (const save of BILL_SAVES) await checkUnread(save);
+    await checkUnread(PAY, 403);
+    await checkUnread(
+      {
+        ...PAY,
+        name: "Supplier bills in Khmer, Pay",
+        language: "km",
+        open: () => openFromRow("SB270002", "បង់"),
+        send: "បង់",
+        saved: "បានបង់វិក្កយបត្រ SB270002។ ធាតុ —។",
+      },
+      503,
+      UNREAD_KM,
+    );
+  });
+
+  it("TEST-FE-2807 (UX-45, UX-50) Expenses: when a new expense, a void or an approval is saved and the read after it fails, the dialog closes and the page says it was saved, with — for the number", async () => {
+    for (const save of EXPENSE_SAVES) await checkUnread(save);
+
+    // The read works and does not hold the new expense: the number is —, and nothing failed.
+    const trip = roundTrip({});
+    await sendSave(
+      {
+        ...NEW_EXPENSE,
+        api: () => ({
+          recordExpense: trip.save({ id: "x-new", waiting: false }),
+          expenses: trip.read(EXPENSES),
+        }),
+      },
+      trip,
+    );
+    compare(
+      `${NEW_EXPENSE.name}, the read after the save does not hold it`,
+      afterSave(trip),
+      {
+        "the saved message": NEW_EXPENSE.saved,
+        "the dialog": "closed",
+        "the times it was sent": "1",
+        "the page": "the list",
+      },
+    );
+  });
+
+  it("TEST-FE-2809 (UX-45, UX-50) Expense requests: when a request, a report, an advance, a bill or a reimbursement is saved and the read after it fails, the dialog closes and the list says it was saved, with — for the number", async () => {
+    for (const save of REQUEST_SAVES) await checkUnread(save);
+  });
+
+  it("TEST-FE-2811 (UX-45) Supplier bills and Expense requests: when the list cannot be read again after a save, the saved message and the failed notice with Retry both show, and the message stays after Retry", async () => {
+    const cases: [LedgerSave, string, RegExp][] = [
+      [PAY, "Bill SB270002 paid. Entry JE270006.", /SB270001/],
+      [REIMBURSE, "Reimbursed. Entry JE270012.", /ER270001/],
+    ];
+    const paidBack: RequestDetail = {
+      ...DETAIL,
+      paybacks: [
+        {
+          paid_on: "2027-02-10",
+          amount_cents: 2_500,
+          from_code: "1010",
+          entry_number: "JE270012",
+          by_name: "Sok Chenda",
+        },
+      ],
+    };
+    for (const [save, saved, inList] of cases) {
+      // The first read after the save finds the number; the second is the list.
+      const trip = roundTrip({ read: [2, new LedgerError(503, null)] });
+      const api = save.api(trip);
+      if (api.request !== undefined) api.request = trip.read(paidBack);
+      await sendSave({ ...save, api: () => api }, trip);
+      await screen.findByText(LIST_FAILED);
+      const page = () => ({
+        "the saved message": afterSave(trip)["the saved message"],
+        "the notice": noticeOf(LIST_FAILED),
+      });
+      compare(
+        `${save.name}, the list could not be read again after the save`,
+        page(),
+        { "the saved message": saved, "the notice": WITH_RETRY },
+      );
+      await retryRead(LIST_FAILED, inList);
+      compare(`${save.name}, after Retry of the list`, page(), {
+        "the saved message": saved,
+        "the notice": "none",
+      });
+    }
+  });
+
+  it("TEST-FE-2813 (UX-45) Ledger saves: when the save itself fails, each of the eleven dialogs stays open and says This was not saved, and the page reads nothing after it", async () => {
+    const saves = [...BILL_SAVES, ...EXPENSE_SAVES, ...REQUEST_SAVES];
+    expect(saves).toHaveLength(11);
+    for (const save of saves) {
+      const trip = roundTrip({ save: new LedgerError(500, null) });
+      await sendSave(save, trip);
+      compare(
+        `${save.name}, the save failed (500)`,
+        {
+          ...afterSave(trip),
+          "the reads after the save": String(trip.seen.readsAfter),
+        },
+        {
+          "the saved message": "not shown",
+          "the dialog": `open: ${NOT_SAVED}`,
+          "the times it was sent": "1",
+          "the page": "the list",
+          "the reads after the save": "0",
+        },
+      );
+    }
+  });
+});

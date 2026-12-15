@@ -29,7 +29,13 @@ import {
   useBusy,
 } from "./parts";
 import { type SpendingApi, type SpendingForm } from "./spendingClient";
-import { aboveLimit, BigExpenseNote, bigExpenseLabel } from "./spendingParts";
+import {
+  aboveLimit,
+  afterSave,
+  BigExpenseNote,
+  bigExpenseLabel,
+  savedText,
+} from "./spendingParts";
 import { lt } from "./text";
 
 /** Record a bill (Expenses) or Add supplier bill (Supplier bills, paid later). */
@@ -158,21 +164,22 @@ export function ExpenseDialog({
             note: big && overLimit ? note.trim() : null,
           });
           if (made.waiting) return lt(language, "hx_sent");
-          const row = (await api.expenses(propertyId)).find(
-            (item) => item.id === made.id,
-          );
+          const rows = await afterSave(() => api.expenses(propertyId));
+          const row = rows?.find((item) => item.id === made.id);
           return pay === "later"
-            ? lt(
+            ? savedText(
                 language,
+                rows,
                 "sb_saved",
-                row?.supplier_bill_number ?? "",
-                row?.entry_number ?? "",
+                row?.supplier_bill_number,
+                row?.entry_number,
               )
-            : lt(
+            : savedText(
                 language,
+                rows,
                 "x_saved",
-                row?.expense_number ?? "",
-                row?.entry_number ?? "",
+                row?.expense_number,
+                row?.entry_number,
               );
         };
         return sendWithBill(

@@ -17,12 +17,14 @@ import {
   type SupplierBill,
 } from "./spendingClient";
 import {
+  afterSave,
   daysBetween,
   EntryLines,
   MoneyFrom,
   named,
   ReasonField,
   type Rights,
+  savedText,
 } from "./spendingParts";
 import { type LedgerTextKey, lt } from "./text";
 
@@ -58,14 +60,16 @@ function ReversePaymentDialog({
     setError(null);
     work.run(async () => {
       await api.reverseBillPayment(propertyId, payment.id, why);
-      const again = (await api.bills(propertyId))
-        .find((item) => item.id === bill.id)
+      const bills = await afterSave(() => api.bills(propertyId));
+      const again = bills
+        ?.find((item) => item.id === bill.id)
         ?.payments.find((item) => item.id === payment.id);
-      return lt(
+      return savedText(
         language,
+        bills,
         "sb39_rev_done",
         bill.bill_number,
-        again?.reversal_entry_number ?? "",
+        again?.reversal_entry_number,
       );
     }, onDone);
   }
@@ -232,6 +236,7 @@ export function BillsTab({
     return (
       <>
         {header}
+        <Done text={done} />
         <section aria-label={lt(language, "sb_t")} className="ui-card">
           <Waiting
             failed={list.failed}
@@ -551,14 +556,16 @@ function PayBillDialog({
         paid_on: day,
         amount_cents: cents,
       });
-      const paid = (await api.bills(propertyId))
-        .find((item) => item.id === bill.id)
+      const bills = await afterSave(() => api.bills(propertyId));
+      const paid = bills
+        ?.find((item) => item.id === bill.id)
         ?.payments.find((payment) => payment.id === made);
-      return lt(
+      return savedText(
         language,
+        bills,
         "sb_paid",
         bill.bill_number,
-        paid?.entry_number ?? "",
+        paid?.entry_number,
       );
     }, onPaid);
   }

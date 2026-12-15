@@ -22,7 +22,13 @@ import {
   type SpendingApi,
   type SpendingForm,
 } from "./spendingClient";
-import { MoneyFrom, paidFromText, type RequestAction } from "./spendingParts";
+import {
+  afterSave,
+  MoneyFrom,
+  paidFromText,
+  type RequestAction,
+  savedText,
+} from "./spendingParts";
 import { lt } from "./text";
 
 export function ActionDialog({
@@ -79,7 +85,8 @@ export function ActionDialog({
   let label = "";
   let body: ReactNode = null;
   let send: (() => Promise<string>) | null = null;
-  const after = async () => api.request(propertyId, request.request_number);
+  const readAgain = () =>
+    afterSave(() => api.request(propertyId, request.request_number));
 
   if (action === "approve") {
     title = lt(language, "er_ok_t", request.request_number);
@@ -147,8 +154,13 @@ export function ActionDialog({
     );
     send = async () => {
       await api.giveAdvance(propertyId, request.id, from, form.today);
-      const read = await after();
-      return lt(language, "er_give_done", read.advance?.entry_number ?? "");
+      const read = await readAgain();
+      return savedText(
+        language,
+        read,
+        "er_give_done",
+        read?.advance?.entry_number,
+      );
     };
   } else if (action === "bill") {
     title = lt(language, "er_bill_t", request.request_number);
@@ -242,12 +254,14 @@ export function ActionDialog({
         due_date: null,
         bill: billSent(bill),
       });
-      const last = (await after()).expenses.at(-1);
-      return lt(
+      const read = await readAgain();
+      const last = read?.expenses.at(-1);
+      return savedText(
         language,
+        read,
         "er_bill_done",
-        last?.expense_number ?? "",
-        last?.entry_number ?? "",
+        last?.expense_number,
+        last?.entry_number,
       );
     };
   } else {
@@ -276,8 +290,9 @@ export function ActionDialog({
     );
     send = async () => {
       await api.payBack(propertyId, request.id, from, form.today);
-      const last = (await after()).paybacks.at(-1);
-      return lt(language, "er_back_done", last?.entry_number ?? "");
+      const read = await readAgain();
+      const last = read?.paybacks.at(-1);
+      return savedText(language, read, "er_back_done", last?.entry_number);
     };
   }
 
