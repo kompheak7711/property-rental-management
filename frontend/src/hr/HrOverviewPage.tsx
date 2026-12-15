@@ -10,7 +10,7 @@ import { useRead } from "../ledger/LedgerPage";
 import { monthLabel } from "../ledger/text";
 import { dayText } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
-import { PageHeader } from "../shell/layouts";
+import { OverviewGrid, PageHeader } from "../shell/layouts";
 import { Chip } from "../shell/ui";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
@@ -303,7 +303,7 @@ function NeedsCard({
   return (
     <section
       aria-labelledby="hr-ov-needs"
-      className={`ui-card hr-ov-card hr-ov-needs${wide ? " wide" : ""}`}
+      className={`ui-card hr-ov-card${wide ? " wide" : ""}`}
     >
       <h2 className="hr-ov-h" id="hr-ov-needs">
         {ht(language, "ov_needs")}{" "}
@@ -379,10 +379,7 @@ function TodayCard({
     (line) => line.state !== "LEAVE" && line.state !== "DAY_OFF",
   );
   return (
-    <section
-      aria-labelledby="hr-ov-today"
-      className="ui-card hr-ov-card hr-ov-today"
-    >
+    <section aria-labelledby="hr-ov-today" className="ui-card hr-ov-card">
       <h2 className="hr-ov-h" id="hr-ov-today">
         {ht(language, "ov_today")}{" "}
         <span className="hr-ov-note">
@@ -475,7 +472,7 @@ function PayCard({
   return (
     <section
       aria-labelledby="hr-ov-pay"
-      className={`ui-card hr-ov-card hr-ov-pay${wide ? " wide" : ""}`}
+      className={`ui-card hr-ov-card${wide ? " wide" : ""}`}
     >
       <h2 className="hr-ov-h" id="hr-ov-pay">
         {ht(language, "ov_pay")}
@@ -594,7 +591,7 @@ function ComingCard({
   return (
     <section
       aria-labelledby="hr-ov-coming"
-      className={`ui-card hr-ov-card hr-ov-coming${wide ? " wide" : ""}`}
+      className={`ui-card hr-ov-card${wide ? " wide" : ""}`}
     >
       <h2 className="hr-ov-h" id="hr-ov-coming">
         {ht(language, "ov_coming")}{" "}
@@ -678,7 +675,7 @@ export function HrOverviewPage({
           onRetry={answer.reload}
         />
       ) : (
-        <div className="hr-ov">
+        <OverviewGrid>
           <NeedsCard
             answer={data}
             language={language}
@@ -707,7 +704,7 @@ export function HrOverviewPage({
               wide={!hasPay}
             />
           )}
-        </div>
+        </OverviewGrid>
       )}
       {adding && choices.data !== null && (
         <AddEmployeeDialog

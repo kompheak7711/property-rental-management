@@ -218,6 +218,15 @@ export function DetailLayout({
 }
 
 /**
+ * An overview page (UI standard UX-33): its section cards in two equal columns, the cards of
+ * one row at one height, and one column under 1024 px. A card that is alone in its row has the
+ * class `wide` and takes the full row.
+ */
+export function OverviewGrid({ children }: { children: ReactNode }) {
+  return <div className="ui-overview">{children}</div>;
+}
+
+/**
  * A form page: the fields card on the left, the summary panel on the right, which stays in
  * view while the fields scroll. The whole page is one form, so Enter and the buttons work.
  */
