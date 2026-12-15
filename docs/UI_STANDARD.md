@@ -67,7 +67,7 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 | UX-01 | The page head is drawn by `PageHeader` and by nothing else. Page code has no title row of its own, no `PageHead` and no `TabHead`. The header is the first thing in the page: only the Back link and the notice for the whole app are above the title, and a page's own warning or saved message is under the header (DL-389). The title is on the first line of the header at one height on every page, with or without a line under it and with or without buttons (DL-389). | `PageHeader` | DL-388, DL-389 | TEST-FE-2770 (P1), screen checks 9 and 10 |
 | UX-02 | The title is at the left of the title line. The page's buttons are at the right of the same line, centred on it; the line under the title moves neither the title nor the buttons (DL-389). On a phone (under 640 px) the buttons may wrap to a row under the title (DL-390). | `PageHeader` | DL-388, DL-359, DL-389, DL-390 | TEST-FE-1917, TEST-FE-2771, screen check 10 |
 | UX-03 | The sub-line is one short sentence under the title. It is never beside the title, and the fitted look of a list page never moves it. A page whose sub-line was hidden when `PageHeader` was built on every page has none (DL-389). | `PageHeader` `summary` | DL-388, DL-389, DL-341 | TEST-FE-2767, TEST-FE-2772; P6 |
-| UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | TEST-FE-2767, TEST-FE-2774, TEST-FE-2775; P7 |
+| UX-04 | Tabs for the page's sections sit under the title line and the sub-line, in the header's `tabs` part. | `PageHeader` `tabs` | DL-388 | TEST-FE-2767, TEST-FE-2774, TEST-FE-2775, TEST-FE-2806; P7 |
 | UX-05 | On a page with tabs, the title names the menu item and the tabs name its pages. The title is always visible. | `PageHeader` | DL-348, DL-388 | TEST-FE-2630, TEST-FE-2610, TEST-FE-2768 |
 | UX-06 | Filters, switches, search boxes and pick lists sit below the header, never in the title line or the sub-line. | `FilterBar`, `ListLayout` bar | DL-388 | TEST-FE-2771, TEST-FE-2772, TEST-FE-1293; review |
 | UX-07 | A record page has its Back link above the title, its status badge beside the title and its one-line summary under it. The Back link names the page the person came from (the open tab), never the menu item. | `PageHeader` `back`, `badge`, `summary` | UI-011, DL-389 | TEST-FE-1917, TEST-FE-2769, TEST-FE-2773 |
@@ -93,8 +93,8 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
-| UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | TEST-FE-1933, TEST-FE-2784, TEST-FE-2785; P7 |
-| UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | TEST-FE-2785; P7 |
+| UX-16 | The sections of a page are underline tabs: a line under the row, a green line under the open tab. One look for page tabs and for tabs inside a page. | `PageHeader` `tabs`, `SubTabs` | DL-388 | TEST-FE-1933, TEST-FE-2784, TEST-FE-2785, TEST-FE-2806; P7 |
+| UX-17 | A boxed row of buttons is always a filter or a choice. It never moves between sections of a page. | `FilterBar` (`ui-seg`) | DL-388 | TEST-FE-2785, TEST-FE-2806; P7 |
 | UX-18 | The open tab and the chosen part of a switch have the selected look, never a green fill. | `SubTabs`, `ui-seg` | UI-007 (DL-309) | TEST-FE-1076 |
 | UX-19 | A long tab row scrolls sideways in its own box, with the open tab in view. The page never scrolls sideways. | `PageHeader` `tabs` | DL-388, DL-389 | Screen check 1, TEST-FE-2776 |
 
@@ -214,6 +214,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2784 (P1, the sub-tab part) | `shell/pageHeaderRule.test.tsx` | UX-16 |
 | TEST-FE-1933 | `shell/subTabs.test.tsx` | UX-16 |
 | TEST-FE-2785 | `ledger/BankCashPage.test.tsx` | UX-16, UX-17 |
+| TEST-FE-2806 | `hr/HrPages.test.tsx` | UX-04, UX-16, UX-17 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |

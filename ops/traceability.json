@@ -81675,6 +81675,17 @@
       "notes": "Needs you asks to make the payroll of the month that ended, and a pay day that has passed says late."
     },
     {
+      "test_id": "TEST-FE-2806",
+      "upstream_ids": [
+        "DL-388",
+        "DL-389"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Attendance: the five sections are the underline tabs of the page header (UX-04, UX-16), not a boxed switch (UX-17); each tab opens its section at its own address, is marked as the open tab and adds no history step."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
