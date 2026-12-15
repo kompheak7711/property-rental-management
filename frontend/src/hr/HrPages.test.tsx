@@ -1088,13 +1088,81 @@ describe("HRIS phase 6 screens", () => {
     });
   });
 
+  it("TEST-FE-2806 (UX-04, UX-16, UX-17) Attendance moves between its five sections with the underline tabs of the page header, not a boxed switch: each tab opens its section at its own address and adds no history step", async () => {
+    // The name of each tab, its address and the heading of the section it opens.
+    const views = [
+      ["Daily sheet", "#/attendance", /^Daily sheet ·/],
+      ["Weekly plan", "#/attendance?show=week", /^Weekly plan ·/],
+      ["Overtime", "#/attendance?show=ot", /^Overtime approvals ·/],
+      ["Month summary", "#/attendance?show=month", /^Attendance for /],
+      ["QR locations", "#/attendance?show=places", /^QR locations$/],
+    ] as const;
+    const names: readonly string[] = views.map(([name]) => name);
+    window.history.replaceState(null, "", "#/attendance");
+    render(
+      <AttendancePage
+        active
+        api={fakeApi()}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    await screen.findByRole("region", { name: /^Daily sheet ·/ });
+    // The shift switch of the Daily sheet is a filter, so it may be boxed: only the names of
+    // the five sections are counted.
+    const boxed = [
+      ...document.querySelectorAll(".ui-seg button, .ui-seg a"),
+    ].flatMap((part) => {
+      const name = part.textContent;
+      return names.includes(name) ? [name] : [];
+    });
+    expect(
+      boxed,
+      `UX-17: Attendance moves between its sections with a boxed switch (ui-seg): ${boxed.join(", ")}; sections are underline tabs in the page header (UX-04, UX-16)`,
+    ).toEqual([]);
+
+    const header = document.querySelector<HTMLElement>("header.ui-pagehead");
+    if (header === null) throw new Error("Attendance has no page header");
+    const row = within(header).getByRole("navigation", { name: "Attendance" });
+    expect(row).toHaveClass("shell-tabs");
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+    expect(
+      within(row)
+        .getAllByRole("link")
+        .map((tab) => [tab.textContent, tab.getAttribute("href")]),
+    ).toEqual(views.map(([name, address]) => [name, address]));
+
+    const steps = window.history.length;
+    // The Daily sheet is open already, so it is pressed last: every press changes the section.
+    const [daily, ...others] = views;
+    for (const [name, address, section] of [...others, daily]) {
+      fireEvent.click(within(row).getByRole("link", { name }));
+      expect(
+        await screen.findByRole("region", { name: section }),
+        `${name} opens its section`,
+      ).toBeVisible();
+      expect(
+        within(row)
+          .getAllByRole("link")
+          .filter((tab) => tab.hasAttribute("aria-current"))
+          .map((tab) => [tab.textContent, tab.getAttribute("aria-current")]),
+        `only ${name} is marked as the open tab`,
+      ).toEqual([[name, "page"]]);
+      expect(window.location.hash, `the address of ${name}`).toBe(address);
+      expect(
+        window.history.length,
+        `${name} adds no step to the browser history`,
+      ).toBe(steps);
+    }
+  });
+
   it("TEST-FE-1307 the weekly plan warns about too few days off and plans a coming day off", async () => {
     const api = fakeApi();
     render(
       <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
     );
     await screen.findByText("Late 20 min");
-    fireEvent.click(screen.getByRole("button", { name: "Weekly plan" }));
+    fireEvent.click(screen.getByRole("link", { name: "Weekly plan" }));
     expect(
       await screen.findByText("Too few days off (minimum 1)"),
     ).toBeInTheDocument();
@@ -1122,7 +1190,7 @@ describe("HRIS phase 6 screens", () => {
       <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
     );
     expect(
-      await screen.findByRole("button", { name: "Weekly plan", pressed: true }),
+      await screen.findByRole("link", { name: "Weekly plan", current: "page" }),
     ).toBeInTheDocument();
     expect(
       await screen.findByText("Too few days off (minimum 1)"),
@@ -1134,13 +1202,13 @@ describe("HRIS phase 6 screens", () => {
     expect(await screen.findByText("Late 20 min")).toBeInTheDocument();
     expect(
       screen
-        .getByRole("button", { name: "Daily sheet" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+        .getByRole("link", { name: "Daily sheet" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
 
-    fireEvent.click(screen.getByRole("button", { name: "Overtime" }));
+    fireEvent.click(screen.getByRole("link", { name: "Overtime" }));
     expect(window.location.hash).toBe("#/attendance?show=ot");
-    fireEvent.click(screen.getByRole("button", { name: "Daily sheet" }));
+    fireEvent.click(screen.getByRole("link", { name: "Daily sheet" }));
     expect(window.location.hash).toBe("#/attendance");
   });
 
@@ -1376,7 +1444,7 @@ describe("HRIS phase 6 screens", () => {
       <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
     );
     await screen.findByText("Late 20 min");
-    fireEvent.click(screen.getByRole("button", { name: "Weekly plan" }));
+    fireEvent.click(screen.getByRole("link", { name: "Weekly plan" }));
     // Owner 06/11/2026: the caretaker takes 2 days off a month on request, with no weekly
     // warning; the screen shows each month's count against the 2.
     expect(
@@ -1402,13 +1470,13 @@ describe("HRIS phase 6 screens", () => {
       <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
     );
     await screen.findByText("Late 20 min");
-    fireEvent.click(screen.getByRole("button", { name: "Overtime" }));
+    fireEvent.click(screen.getByRole("link", { name: "Overtime" }));
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     await screen.findByText("Overtime OT260001 approved for Chan Dara.");
     expect(api.decideOvertime).toHaveBeenCalledWith(PROPERTY, "ot-1", {
       decision: "APPROVED",
     });
-    fireEvent.click(screen.getByRole("button", { name: "QR locations" }));
+    fireEvent.click(screen.getByRole("link", { name: "QR locations" }));
     fireEvent.click(await screen.findByRole("button", { name: "Set pin" }));
     let box = dialog();
     fireEvent.change(within(box).getByLabelText("Map pin"), {
@@ -3385,18 +3453,18 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
         propertyId={PROPERTY}
       />,
     );
-    const views = screen.getByRole("group", { name: "Attendance" });
+    const views = screen.getByRole("navigation", { name: "Attendance" });
     await waitFor(() => {
       expect(
-        within(views).getByRole("button", { name: "Weekly plan" }),
-      ).toHaveAttribute("aria-pressed", "true");
+        within(views).getByRole("link", { name: "Weekly plan" }),
+      ).toHaveAttribute("aria-current", "page");
     });
     window.history.replaceState(null, "", "#/attendance");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     await waitFor(() => {
       expect(
-        within(views).getByRole("button", { name: "Daily sheet" }),
-      ).toHaveAttribute("aria-pressed", "true");
+        within(views).getByRole("link", { name: "Daily sheet" }),
+      ).toHaveAttribute("aria-current", "page");
     });
     expect(await screen.findByText("Late 20 min")).toBeVisible();
   });
