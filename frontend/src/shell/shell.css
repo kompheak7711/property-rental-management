@@ -43,6 +43,9 @@
   --nav-hover: #445549;
   --nav-active-bg: #faf8f3;
   --nav-active-text: #3b493f;
+  /* UX-42: the focus ring in the side menu. --focus is only 1.24:1 on --nav-bg in light; the
+     ring needs 3:1. TEST-FE-2792 checks it. */
+  --nav-focus: #f2eee5;
   --ok: #2f6b4a;
   --ok-bg: #e6ede9;
   /* U6 (DL-314): #88560e, not #8f5b0f, for 4.5:1 on --sunken and --selected. */
@@ -115,6 +118,7 @@
     --nav-hover: #2e3431;
     --nav-active-bg: #313c35;
     --nav-active-text: #f2eee5;
+    --nav-focus: #d0b08a;
     --ok: #8ec7a1;
     --ok-bg: #1f3326;
     --warn: #d9af7f;
@@ -224,6 +228,7 @@ html[lang="km"] {
   padding: 22px 14px 16px;
   background: var(--nav-bg);
   color: var(--nav-text);
+  --focus: var(--nav-focus);
 }
 
 /* A menu taller than the screen scrolls; no part of it shrinks (the drawer's close button kept

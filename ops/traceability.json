@@ -80731,6 +80731,17 @@
       "notes": "U6: reads the light and dark colour tokens of shell.css; every text colour (--text, --text-2, --muted, --heading, --link, --accent-text, --ok, --warn, --err, --info) reaches 4.5:1 on every background (--bg, --surface, --sunken, --input, --selected, --hover, --btn-bg, --btn-hover and the four notice fills), --nav-text and --nav-muted on --nav-bg and --nav-hover, and --nav-active-text on --nav-active-bg, in light and dark."
     },
     {
+      "test_id": "TEST-FE-2792",
+      "upstream_ids": [
+        "DL-314",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/textContrast.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42: reads the light and dark colour tokens of shell.css; the focus ring reaches 3:1 in light and dark: in the side menu, the --focus that .shell-nav sets on --nav-bg and --nav-hover; on the pages, the app's --focus on the 12 backgrounds of TEST-FE-2566; and the :focus-visible rule draws its outline in var(--focus)."
+    },
+    {
       "test_id": "TEST-FE-2567",
       "upstream_ids": [
         "DL-315",
