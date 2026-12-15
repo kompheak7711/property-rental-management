@@ -164,7 +164,7 @@ These rules point to `006`. They do not repeat its text.
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
 | UX-41 | Every button, link, tab, switch and number card is at least 44 × 44 px to press, at every size. | all | UI-101 (DL-074) | Screen check 2 |
-| UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | review |
+| UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | TEST-FE-2792 (the ring's 3:1), review |
 | UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
 | UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), review |
@@ -233,6 +233,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2564 | `shell/corners.test.tsx` | UX-38 |
 | TEST-FE-2565 | `shell/textSizes.test.tsx` | UX-36 |
 | TEST-FE-2566 | `shell/textContrast.test.tsx` | UX-43, UX-48 |
+| TEST-FE-2792 | `shell/textContrast.test.tsx` | UX-42 |
 | TEST-FE-2569 | `shell/errorSummary.test.tsx` | UX-46 |
 | TEST-FE-2612 | `ledger/BankCashPage.test.tsx` | UX-09 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |

@@ -61,4 +61,43 @@ describe("Text contrast", () => {
     }
     expect(low).toEqual([]);
   });
+
+  // UX-42 (DL-314): a focus ring needs 3:1. The ring is drawn in --focus. The side menu can set
+  // its own --focus, so the menu is measured with the colour its controls really get.
+  it("TEST-FE-2792 the focus ring reaches 3:1 on the side menu and on every page background, in light and dark", () => {
+    expect(rule(shell, "\n:focus-visible")).toMatch(
+      /outline:[^;]*var\(--focus\)/,
+    );
+
+    const menuRule = rule(shell, "\n.shell-nav").replace(/\/\*.*?\*\//gs, "");
+    const menuFocus = /(?<![\w-])--focus:\s*([^;]+);/.exec(menuRule)?.[1];
+    // The setting the menu's ring comes from ("--name"), or a colour typed in the rule.
+    const menuRing =
+      menuFocus === undefined
+        ? "--focus"
+        : (/^var\((--[a-z0-9-]+)\)$/.exec(menuFocus)?.[1] ?? menuFocus);
+
+    const low: string[] = [];
+    for (const [mode, colour] of [
+      ["light", colours(rule(shell, "\n:root"))],
+      ["dark", colours(rule(shell, ':root:not([data-theme="light"])'))],
+    ] as const) {
+      const check = (place: string, ring: string, background: string) => {
+        const ratio = contrast(
+          ring.startsWith("#") ? ring : colour(ring),
+          colour(background),
+        );
+        // "not at least 3", so a colour that cannot be read fails too.
+        if (!(ratio >= 3))
+          low.push(
+            `${mode} ${place} ring ${ring} on ${background}: ${ratio.toFixed(2)}:1, needs 3:1`,
+          );
+      };
+      for (const background of ["--nav-bg", "--nav-hover"])
+        check("side menu", menuRing, background);
+      for (const background of BACKGROUNDS)
+        check("page", "--focus", background);
+    }
+    expect(low).toEqual([]);
+  });
 });
