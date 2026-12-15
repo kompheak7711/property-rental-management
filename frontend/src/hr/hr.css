@@ -10,26 +10,6 @@
   flex-wrap: nowrap;
 }
 
-/* Fix 6: the Attendance view switch is as wide as its five choices. */
-.ui-seg.hr-views {
-  justify-self: start;
-  width: fit-content;
-  max-width: 100%;
-}
-
-@media (max-width: 639px) {
-  .shell-view .ui-seg.hr-views {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    width: 100%;
-    overflow: visible;
-    border: 0;
-    background: none;
-    box-shadow: none;
-  }
-}
-
 /* Fix 7: on the Weekly plan the name cell looks like the other cells: one line, the same line
    under it. */
 table.ui-table.hr-week tbody th[scope="row"] {

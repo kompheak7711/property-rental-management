@@ -11,8 +11,9 @@ import { monthLabel } from "../ledger/text";
 import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { hashForPage } from "../shell/navigation";
 import { Chip, Dialog } from "../shell/ui";
-import { useShowFromAddress } from "../shell/useHashPage";
+import { hashForShow, useShowFromAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import {
   addDays,
@@ -106,28 +107,30 @@ export function AttendancePage({
   const ready = active && propertyId !== "";
   return (
     <>
-      {/* Staff review fix 6: the view switch fits its five choices and has no card of its
-          own; two choices a row on a phone. */}
-      {/* HR design fix 1 (DL-359): the shell shows the page title once. */}
-      <PageHeader summary={ht(language, "a_sub")} />
-      <div
-        aria-label={ht(language, "a_title")}
-        className="ui-seg hr-views"
-        role="group"
-      >
-        {VIEWS.map((which) => (
-          <button
-            aria-pressed={view === which}
-            key={which}
-            onClick={() => {
+      {/* HR design fix 1 (DL-359): the shell shows the page title once. UI standard UX-04 and
+          UX-16 (DL-389): the five sections, each with its own address, are the header's tabs. */}
+      <PageHeader
+        summary={ht(language, "a_sub")}
+        tabs={{
+          label: ht(language, "a_title"),
+          items: VIEWS.map((which) => ({
+            key: which,
+            label: ht(language, `a_${which}` as const),
+            href:
+              which === "day"
+                ? hashForPage("attendance")
+                : hashForShow("attendance", which),
+            current: view === which,
+            onClick: (event) => {
+              // Changing a tab replaces the address, so Back skips it. A click with Cmd, Ctrl
+              // or Shift is the browser's: it opens the link in a new tab or window.
+              if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+              event.preventDefault();
               setView(which);
-            }}
-            type="button"
-          >
-            {ht(language, `a_${which}` as const)}
-          </button>
-        ))}
-      </div>
+            },
+          })),
+        }}
+      />
       {view === "day" && (
         <DaySheet
           active={ready}
