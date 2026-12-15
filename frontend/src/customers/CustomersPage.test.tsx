@@ -16,7 +16,7 @@ import {
   type CustomerDetail,
   type CustomerListItem,
 } from "../customerClient";
-import type { CustomerLedgerApi } from "../customerLedgerClient";
+import type { CustomerLedgerApi, LedgerRequest } from "../customerLedgerClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
 import type { ReservationApi, ReservationResource } from "../reservationClient";
 import { todayInPhnomPenh } from "../shell/format";
@@ -558,6 +558,51 @@ describe("Customer page", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to Customers" }));
     expect(window.location.hash).toBe("#/customers");
+  });
+
+  it("TEST-FE-2804 (UX-50) Latest Receipts: a Receipt whose amount the server did not send shows — and never $0.00, and the other Receipt shows its amount", async () => {
+    window.location.hash = "#/customers/customer-1";
+    const receipt = (number: string, amount: string | null) => ({
+      event_id: `event-${number}`,
+      event_kind: "PAYMENT_RECEIVED",
+      business_date: "2026-10-03",
+      source_reference: number,
+      recorded_amount_usd_cents: amount,
+      payment_id: `payment-${number}`,
+    });
+    const read = vi.fn((input: LedgerRequest) =>
+      Promise.resolve({
+        section: "history",
+        position: {
+          invoice_usd_cents: "0",
+          charge_usd_cents: "0",
+          total_owed_usd_cents: "0",
+          credit_usd_cents: "0",
+          payment_usd_cents: "0",
+          security_deposit_usd_cents: "0",
+          pet_deposit_usd_cents: "0",
+        },
+        items:
+          input.section === "history" &&
+          input.filters?.kind === "PAYMENT_RECEIVED"
+            ? [receipt("SYNTHETIC-1", null), receipt("SYNTHETIC-2", "12500")]
+            : [],
+        nextCursor: null,
+      }),
+    );
+    show({ ledger: { read } as unknown as CustomerLedgerApi });
+
+    const card = await screen.findByRole("region", { name: "Latest Receipts" });
+    await within(card).findByRole("link", { name: "SYNTHETIC-1" });
+    const amountOf = (number: string) =>
+      within(card).getByRole("link", { name: number }).closest("li")
+        ?.lastElementChild?.textContent;
+    expect(amountOf("SYNTHETIC-2")).toBe("$125.00");
+    const shown = amountOf("SYNTHETIC-1");
+    expect(
+      shown,
+      `Latest Receipts, SYNTHETIC-1: the server sent no amount, the page shows ${String(shown)} (UX-50)`,
+    ).toBe("—");
   });
 });
 
