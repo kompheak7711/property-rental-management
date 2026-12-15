@@ -167,12 +167,12 @@ These rules point to `006`. They do not repeat its text.
 | UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | review |
 | UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
-| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), review |
+| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8; P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | review |
-| UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | review |
+| UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), review |
 
 # 4. Components
 
@@ -217,6 +217,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
+| TEST-FE-2793, 2795, 2797, 2799 | `ledger/SpendingPage.test.tsx` | UX-45, UX-50 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |

@@ -74,6 +74,18 @@ export function isLate(request: ExpenseRequest): boolean {
   return request.advance_late || request.is_late;
 }
 
+/** The Expense limit: `null` when the server has none, `undefined` while it is not read. */
+export type ExpenseLimit = number | null | undefined;
+
+/** A limit or a number of days as text: "—" when it is not read or the server has none. */
+export function orDash(
+  value: number | null | undefined,
+  write: (value: number) => string = String,
+): string {
+  return value === null || value === undefined ? "—" : write(value);
+}
+
+/** With no limit on the server, only the Owner approves. */
 export function overLimit(
   request: ExpenseRequest,
   limit: number | null,
@@ -85,12 +97,13 @@ export function canApprove(
   request: ExpenseRequest,
   rights: Rights,
   actorId: string | null,
-  limit: number | null,
+  limit: ExpenseLimit,
 ): boolean {
   return (
     request.status === "WAITING" &&
     request.requested_by !== actorId &&
-    (rights.overLimit || (rights.approve && !overLimit(request, limit)))
+    (rights.overLimit ||
+      (rights.approve && limit !== undefined && !overLimit(request, limit)))
   );
 }
 
@@ -190,7 +203,7 @@ export function nextAction(
   request: ExpenseRequest,
   rights: Rights,
   actorId: string | null,
-  limit: number | null,
+  limit: ExpenseLimit,
 ): RequestAction | null {
   if (canApprove(request, rights, actorId, limit)) return "approve";
   if (request.status === "APPROVED" && rights.pay)

@@ -14,7 +14,13 @@ import {
   type SpendingApi,
   type SpendingForm,
 } from "./spendingClient";
-import { EntryLines, named, ReasonField, type Rights } from "./spendingParts";
+import {
+  EntryLines,
+  named,
+  orDash,
+  ReasonField,
+  type Rights,
+} from "./spendingParts";
 import { lt } from "./text";
 
 /* ---------- Expenses ---------- */
@@ -79,17 +85,41 @@ export function ExpensesTab({
         summary={lt(language, "hd_expenses")}
       />
       <Done text={done} />
+      {rows !== null && formData === null && (
+        <Waiting
+          failed={form.failed}
+          failedText="form_failed"
+          language={language}
+          onRetry={form.reload}
+        />
+      )}
       <section aria-label={lt(language, "x_title")} className="ui-card pad0">
+        {rows !== null && holdList.data === null && (
+          <div className="ui-chead pad">
+            <Waiting
+              failed={holdList.failed}
+              failedText="holds_failed"
+              language={language}
+              onRetry={holdList.reload}
+            />
+          </div>
+        )}
         {rows === null ? (
           <div className="pad">
             <Waiting
               failed={list.failed}
               language={language}
-              onRetry={list.reload}
+              onRetry={() => {
+                list.reload();
+                if (form.failed) form.reload();
+                if (holdList.failed) holdList.reload();
+              }}
             />
           </div>
         ) : rows.length === 0 && holds.length === 0 ? (
-          <p className="ui-empty pad">{lt(language, "x_none")}</p>
+          holdList.data !== null && (
+            <p className="ui-empty pad">{lt(language, "x_none")}</p>
+          )
         ) : (
           <div className="ui-tablewrap">
             <table className="ui-table">
@@ -243,7 +273,11 @@ export function ExpensesTab({
         )}
         <p className="ui-muted pad">
           <Icon name="info" small />{" "}
-          {lt(language, "gl_x_limit", money(formData?.expense_limit_cents))}
+          {lt(
+            language,
+            "gl_x_limit",
+            orDash(formData?.expense_limit_cents, money),
+          )}
         </p>
       </section>
       {deciding !== null && (

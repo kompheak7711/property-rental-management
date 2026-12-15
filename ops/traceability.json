@@ -82776,6 +82776,58 @@
       "notes": "Money in and out on the one page header: one Expense request has the standard record head (Back, the number as the one heading, status, summary, the red Void leftmost, one filled button and that the rightmost), and the list's header sits outside its card with the filled button rightmost."
     },
     {
+      "test_id": "TEST-FE-2793",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-013",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills (UX-45, UX-50): while the form is read the page says Loading, and when its read fails it shows the failed notice with Retry; the Overdue card, the status of an unpaid bill and the Overdue list show a dash, never 0, Not yet due or an empty list; Retry reads the form again and the real values show."
+    },
+    {
+      "test_id": "TEST-FE-2795",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-013",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expenses (UX-45, UX-50): a failed read of the form or of the expenses that wait for the Owner has its own failed notice with Retry, and No expenses yet never shows while the waiting expenses are not read; a limit that is not read, or that the server does not have, is a dash in the note."
+    },
+    {
+      "test_id": "TEST-FE-2797",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-013",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expense requests (UX-45, UX-50): when the form read fails the page shows the failed notice with Retry, and the next step, the count for you, the limit and the days are a dash; only a real answer with no limit means that the Owner approves."
+    },
+    {
+      "test_id": "TEST-FE-2799",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-013",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "One Expense request (UX-45, UX-50): when the form read fails the page shows the failed notice with Retry, Who approves is a dash, no waiting line names the Owner, the Late mark stays without its sentence, and no day count is made up; Retry shows the real values."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

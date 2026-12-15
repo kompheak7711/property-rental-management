@@ -115,6 +115,14 @@ const TEXT = {
     "This list could not be loaded. Try again.",
     "មិនអាចអានបញ្ជីនេះបានទេឥឡូវនេះ។",
   ],
+  form_failed: [
+    "Some of this page could not be loaded. Try again.",
+    "មិនអាចអានផ្នែកខ្លះនៃទំព័រនេះបានទេឥឡូវនេះ។",
+  ],
+  holds_failed: [
+    "The expenses that wait for the Owner could not be loaded. Try again.",
+    "មិនអាចអានចំណាយដែលរង់ចាំម្ចាស់បានទេឥឡូវនេះ។",
+  ],
   retry: ["Try again", "សាកម្តងទៀត"],
   no_property: ["Choose the Property first.", "សូមជ្រើសរើសអចលនទ្រព្យជាមុនសិន។"],
   cancel: ["Cancel", "បោះបង់"],

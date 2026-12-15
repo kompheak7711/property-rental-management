@@ -114,10 +114,13 @@ export function Waiting({
   language,
   failed,
   onRetry,
+  failedText = "failed",
 }: {
   language: Language;
   failed: boolean;
   onRetry: () => void;
+  /** What could not be loaded, when it is not the page's list. */
+  failedText?: LedgerTextKey;
 }) {
   if (!failed) {
     return (
@@ -129,7 +132,7 @@ export function Waiting({
   return (
     <div className="ui-notice warn" role="status">
       <Icon name="alert" />
-      <p>{lt(language, "failed")}</p>
+      <p>{lt(language, failedText)}</p>
       <button className="ui-btn" onClick={onRetry} type="button">
         {lt(language, "retry")}
       </button>

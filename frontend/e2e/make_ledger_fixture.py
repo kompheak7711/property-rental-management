@@ -1310,6 +1310,7 @@ def main() -> None:
     answers: list[tuple[str, Any, dict[str, Any]]] = [
         ("/expense-requests", requests, {"count": len(requests)}),
         ("/ledger/expenses", expense_rows(), {}),
+        ("/ledger/expense-holds", [], {}),
         ("/ledger/supplier-bills", supplier_bills(), {}),
         ("/ledger/accounts", accounts(), {}),
         ("/ledger/entries", journal(), {}),
