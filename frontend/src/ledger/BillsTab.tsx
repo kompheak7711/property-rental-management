@@ -365,7 +365,7 @@ export function BillsTab({
                           {dayText(bill.bill_date)}
                         </span>
                       </td>
-                      <td>
+                      <td className="wrap">
                         {bill.supplier_name}
                         {bill.account_name !== null && (
                           <span className="ui-sub2">
