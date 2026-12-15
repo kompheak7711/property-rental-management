@@ -968,6 +968,14 @@ const TEXT = {
   x_no_unit: ["No Unit", "គ្មានបន្ទប់"],
   // new
   x_none: ["No expenses yet.", "មិនទាន់មានចំណាយទេ។"],
+  // The foot of a long Expenses list. The Khmer of x_showing and x_newest is new and needs
+  // the native check.
+  x_showing: ["Showing {0} of {1} expenses", "បង្ហាញ {0} ក្នុងចំណោមចំណាយ {1}"],
+  x_newest: [
+    "Showing {0} of the newest {1} expenses. There may be older ones that are not in this list.",
+    "បង្ហាញ {0} ក្នុងចំណោមចំណាយថ្មីបំផុត {1}។ អាចមានចំណាយចាស់ជាងនេះ ដែលមិននៅក្នុងបញ្ជីនេះ។",
+  ],
+  x_more: ["Show more", "បង្ហាញបន្ថែម"],
   // new
   sb_none: [
     "No supplier bills here.",

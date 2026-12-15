@@ -25,6 +25,15 @@ import { lt } from "./text";
 
 /* ---------- Expenses ---------- */
 
+/** The list opens with this many expenses, and each press of Show more adds as many. */
+const ROWS_STEP = 80;
+/**
+ * The most expenses the server sends, newest first (LIMIT 500 in
+ * backend/src/property_rental/ledger_money_api.py). It does not say whether there are more, so a
+ * list this long is never shown as the total.
+ */
+const SERVER_LIMIT = 500;
+
 export function ExpensesTab({
   language,
   propertyId,
@@ -59,6 +68,7 @@ export function ExpensesTab({
   const [open, setOpen] = useState(false);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [shown, setShown] = useState(ROWS_STEP);
   const formData = form.data;
   const rows = list.data;
   return (
@@ -154,7 +164,7 @@ export function ExpensesTab({
                     }
                   />
                 ))}
-                {rows.slice(0, 80).map((row) => (
+                {rows.slice(0, shown).map((row) => (
                   <tr key={row.id}>
                     <td>
                       {row.entry_number === null ? (
@@ -269,6 +279,29 @@ export function ExpensesTab({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {rows !== null && rows.length > ROWS_STEP && (
+          <div className="ui-tfoot ui-tfoot-row">
+            <span role="status">
+              {lt(
+                language,
+                rows.length >= SERVER_LIMIT ? "x_newest" : "x_showing",
+                String(Math.min(shown, rows.length)),
+                String(rows.length),
+              )}
+            </span>
+            {shown < rows.length && (
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setShown(shown + ROWS_STEP);
+                }}
+                type="button"
+              >
+                {lt(language, "x_more")}
+              </button>
+            )}
           </div>
         )}
         <p className="ui-muted pad">

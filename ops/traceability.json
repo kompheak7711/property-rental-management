@@ -82872,6 +82872,17 @@
       "notes": "One Expense request (UX-45, UX-50): when the form read fails the page shows the failed notice with Retry, Who approves is a dash, no waiting line names the Owner, the Late mark stays without its sentence, and no day count is made up; Retry shows the real values."
     },
     {
+      "test_id": "TEST-FE-2801",
+      "upstream_ids": [
+        "DL-388",
+        "UI-018"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expenses: a list longer than 80 rows says how many of how many expenses it shows, in English and Khmer with Latin digits, and Show more adds 80 rows; the waiting expenses are not counted; at the server's limit of 500 rows the page says the newest 500 and never calls 500 the total; a list of 80 or fewer shows no count and no button."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

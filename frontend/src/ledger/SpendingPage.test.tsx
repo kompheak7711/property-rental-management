@@ -949,6 +949,114 @@ describe("Expenses", () => {
       await screen.findByText(/^Voided by Sok Chenda · .* · Recorded twice$/),
     ).toBeInTheDocument();
   });
+
+  it("TEST-FE-2801 Expenses: a list longer than 80 rows says how many of how many it shows, Show more adds 80 rows, and 500 rows from the server are never called the total", async () => {
+    const NOT_SHOWN = "not shown";
+    const expenseNumbers = /^EX\d{6}$/;
+    const posted = (count: number): ExpenseRow[] =>
+      Array.from({ length: count }, (_item, index) => ({
+        ...at(EXPENSES, 0),
+        id: `x-${String(count - index)}`,
+        expense_number: `EX27${String(count - index).padStart(4, "0")}`,
+        entry_number: `JE27${String(count - index).padStart(4, "0")}`,
+        request_number: null,
+      }));
+    const open = async (
+      count: number,
+      holds: ExpenseHold[] = [],
+      language: "en" | "km" = "en",
+    ) => {
+      cleanup();
+      show(
+        "expenses",
+        fakeApi({
+          expenses: vi.fn(() => Promise.resolve(posted(count))),
+          expenseHolds: vi.fn(() => Promise.resolve(holds)),
+        }),
+        ACCOUNTANT,
+        language,
+      );
+      await screen.findAllByText(expenseNumbers);
+      if (holds.length > 0) await screen.findByText("EDC-0127");
+    };
+    const more = (name: string) => screen.queryByRole("button", { name });
+    const page = (countLine = /^Showing /, moreName = "Show more") => ({
+      "expense rows": String(screen.queryAllByText(expenseNumbers).length),
+      "the count": textOf(countLine),
+      "Show more": more(moreName) === null ? NOT_SHOWN : "shown",
+    });
+    /** Presses Show more when it is there; the checks after it name what is still missing. */
+    const pressMore = () => {
+      const button = more("Show more");
+      if (button !== null) fireEvent.click(button);
+    };
+
+    // 1. 95 expenses and 1 that waits for the Owner: the waiting one is not counted.
+    const withWaiting = () => ({
+      ...page(),
+      "the waiting expense": textOf(/^EDC-0127$/),
+    });
+    await open(95, [hold({})]);
+    compare("Expenses with 95 posted expenses", withWaiting(), {
+      "expense rows": "80",
+      "the count": "Showing 80 of 95 expenses",
+      "Show more": "shown",
+      "the waiting expense": "EDC-0127",
+    });
+    pressMore();
+    compare(
+      "Expenses with 95 posted expenses, after Show more",
+      withWaiting(),
+      {
+        "expense rows": "95",
+        "the count": "Showing 95 of 95 expenses",
+        "Show more": NOT_SHOWN,
+        "the waiting expense": "EDC-0127",
+      },
+    );
+
+    // 2. The same list in Khmer, with Latin digits.
+    await open(95, [], "km");
+    compare(
+      "Expenses with 95 posted expenses, in Khmer",
+      page(/^បង្ហាញ .*ចំណាយ/, "បង្ហាញបន្ថែម"),
+      {
+        "expense rows": "80",
+        "the count": "បង្ហាញ 80 ក្នុងចំណោមចំណាយ 95",
+        "Show more": "shown",
+      },
+    );
+
+    // 3. 500 expenses, the most the server sends: there may be more, so 500 is not the total.
+    const newest = (shown: string) =>
+      `Showing ${shown} of the newest 500 expenses. There may be older ones that are not in this list.`;
+    const atLimit = () => ({
+      ...page(),
+      "500 as the total": textOf(/of 500 expenses/),
+    });
+    await open(500);
+    compare("Expenses with 500 posted expenses", atLimit(), {
+      "expense rows": "80",
+      "the count": newest("80"),
+      "Show more": "shown",
+      "500 as the total": NOT_SHOWN,
+    });
+    pressMore();
+    compare("Expenses with 500 posted expenses, after Show more", atLimit(), {
+      "expense rows": "160",
+      "the count": newest("160"),
+      "Show more": "shown",
+      "500 as the total": NOT_SHOWN,
+    });
+
+    // 4. 80 expenses fit: the page says nothing new.
+    await open(80);
+    compare("Expenses with 80 posted expenses", page(), {
+      "expense rows": "80",
+      "the count": NOT_SHOWN,
+      "Show more": NOT_SHOWN,
+    });
+  });
 });
 
 describe("Supplier bills", () => {
