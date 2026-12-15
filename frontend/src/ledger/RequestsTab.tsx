@@ -94,11 +94,11 @@ export function RequestsTab({
   >(null);
   const [done, setDone] = useState<string | null>(null);
 
-  const finished = (text: string, number?: string) => {
+  /** Opens the record `number`; with none, the page stays where it is. */
+  const finished = (text: string, number: string | null) => {
     setDialog(null);
     setDone(text);
-    if (number !== undefined)
-      window.location.hash = hashForPage("exreqs", number);
+    if (number !== null) window.location.hash = hashForPage("exreqs", number);
     list.reload();
     form.reload();
   };
@@ -121,9 +121,7 @@ export function RequestsTab({
         onClose={() => {
           setDialog(null);
         }}
-        onSent={(number) => {
-          finished(lt(language, "er_sent", number), number);
-        }}
+        onSent={finished}
         propertyId={propertyId}
         urgent={dialog.urgent}
       />
@@ -137,7 +135,7 @@ export function RequestsTab({
           setDialog(null);
         }}
         onDone={(text) => {
-          finished(text);
+          finished(text, null);
         }}
         propertyId={propertyId}
         request={dialog.request}
@@ -223,6 +221,7 @@ export function RequestsTab({
     return (
       <>
         {header}
+        <Done text={done} />
         <section aria-label={lt(language, "er_t")} className="ui-card">
           <Waiting
             failed={list.failed}

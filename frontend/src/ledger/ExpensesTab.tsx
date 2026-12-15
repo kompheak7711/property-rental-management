@@ -15,11 +15,13 @@ import {
   type SpendingForm,
 } from "./spendingClient";
 import {
+  afterSave,
   EntryLines,
   named,
   orDash,
   ReasonField,
   type Rights,
+  savedText,
 } from "./spendingParts";
 import { lt } from "./text";
 
@@ -410,14 +412,14 @@ function VoidExpenseDialog({
     setError(null);
     work.run(async () => {
       await api.voidExpense(propertyId, expense.id, why);
-      const row = (await api.expenses(propertyId)).find(
-        (item) => item.id === expense.id,
-      );
-      return lt(
+      const rows = await afterSave(() => api.expenses(propertyId));
+      const row = rows?.find((item) => item.id === expense.id);
+      return savedText(
         language,
+        rows,
         "x39_void_done",
         expense.expense_number,
-        row?.void_entry_number ?? "",
+        row?.void_entry_number,
       );
     }, onDone);
   }
@@ -576,14 +578,14 @@ function HoldDialog({
     setError(null);
     work.run(async () => {
       const made = await api.decideExpenseHold(propertyId, hold.id, true, note);
-      const row = (await api.expenses(propertyId)).find(
-        (item) => item.id === made,
-      );
-      return lt(
+      const rows = await afterSave(() => api.expenses(propertyId));
+      const row = rows?.find((item) => item.id === made);
+      return savedText(
         language,
+        rows,
         "hx_approved",
-        row?.expense_number ?? "",
-        row?.entry_number ?? "",
+        row?.expense_number,
+        row?.entry_number,
       );
     }, onDone);
   }

@@ -85,6 +85,32 @@ export function orDash(
   return value === null || value === undefined ? "—" : write(value);
 }
 
+/**
+ * The read that follows a save, for the number in the saved message. The record is saved by then,
+ * so a failure here is not a failure of the save: it answers null. Never put the save in `read`.
+ */
+export async function afterSave<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The saved message: "—" for a number that is missing. `read` is the answer of `afterSave`; when
+ * it is null the message also says that the number was not read and not to send it again.
+ */
+export function savedText(
+  language: Language,
+  read: object | null,
+  key: LedgerTextKey,
+  ...values: (string | null | undefined)[]
+): string {
+  const text = lt(language, key, ...values.map((value) => value ?? "—"));
+  return read === null ? `${text} ${lt(language, "saved_unread")}` : text;
+}
+
 /** With no limit on the server, only the Owner approves. */
 export function overLimit(
   request: ExpenseRequest,

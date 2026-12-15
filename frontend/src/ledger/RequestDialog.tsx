@@ -33,6 +33,7 @@ import {
   type SpendingApi,
   type SpendingForm,
 } from "./spendingClient";
+import { afterSave, savedText } from "./spendingParts";
 import { lt } from "./text";
 
 const REQUEST_FROM = ["ADV", "1030", "1010", "1011", "1020", "LATER"] as const;
@@ -53,7 +54,8 @@ export function RequestDialog({
   urgent: boolean;
   api: SpendingApi;
   onClose: () => void;
-  onSent: (number: string) => void;
+  /** The saved message, and the new request's number: null when it is not known. */
+  onSent: (text: string, number: string | null) => void;
 }) {
   const [urgent, setUrgent] = useState(startUrgent);
   const [day, setDay] = useState(form.today);
@@ -190,8 +192,14 @@ export function RequestDialog({
             paid_from_code: paidFrom,
             bill: urgent ? billSent(bill, true) : null,
           });
-          const rows = await api.requests(propertyId);
-          return rows.find((row) => row.id === made)?.request_number ?? "";
+          const rows = await afterSave(() => api.requests(propertyId));
+          const number =
+            rows?.find((row) => row.id === made)?.request_number ?? null;
+          const kind = lt(language, urgent ? "er_rep" : "er_req");
+          return {
+            text: savedText(language, rows, "er_sent", number ?? kind),
+            number,
+          };
         };
         if (!urgent) return { sent: await send() };
         return sendWithBill(
@@ -217,7 +225,7 @@ export function RequestDialog({
           warnRepeats(result.repeats, warned);
           return;
         }
-        onSent(result.sent);
+        onSent(result.sent.text, result.sent.number);
       },
     );
   }

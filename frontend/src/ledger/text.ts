@@ -139,6 +139,12 @@ const TEXT = {
   f_failed: ["This was not saved. Try again.", "មិនបានរក្សាទុកទេ។ សាកម្តងទៀត។"],
   // new
   f_refused: ["This could not be completed: {0}", "កម្មវិធីបានបដិសេធ៖ {0}"],
+  // Added to the saved message when the read after the save failed. The Khmer is new and needs the
+  // native check.
+  saved_unread: [
+    "This was saved, but its number could not be loaded. Do not send it again.",
+    "បានរក្សាទុកហើយ ប៉ុន្តែមិនអាចអានលេខរបស់វាបានទេ។ សូមកុំផ្ញើម្តងទៀត។",
+  ],
   // new
   not_found: [
     "This entry could not be found. Go back to Journal entries and try again.",

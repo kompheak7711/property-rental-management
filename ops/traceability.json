@@ -82883,6 +82883,65 @@
       "notes": "Expenses: a list longer than 80 rows says how many of how many expenses it shows, in English and Khmer with Latin digits, and Show more adds 80 rows; the waiting expenses are not counted; at the server's limit of 500 rows the page says the newest 500 and never calls 500 the total; a list of 80 or fewer shows no count and no button."
     },
     {
+      "test_id": "TEST-FE-2805",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills (UX-45, UX-50): when a new bill, a payment or a reversal is saved and the read after it fails, also with a 403 and in Khmer, the dialog closes, the command was sent once, and the page says it was saved and not to send it again, with a dash for the number."
+    },
+    {
+      "test_id": "TEST-FE-2807",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expenses (UX-45, UX-50): when a new expense, a void or an approval is saved and the read after it fails, the dialog closes, the command was sent once, and the page says it was saved and not to send it again, with a dash for the number; a read that works and does not hold the new expense gives the dash only."
+    },
+    {
+      "test_id": "TEST-FE-2809",
+      "upstream_ids": [
+        "DL-388",
+        "UI-013",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expense requests (UX-45, UX-50): when a request, a report, an advance, a bill or a reimbursement is saved and the read after it fails, the dialog closes, the command was sent once, and the page stays on the list and says it was saved and not to send it again, with a dash for a missing entry or expense number."
+    },
+    {
+      "test_id": "TEST-FE-2811",
+      "upstream_ids": [
+        "DL-388",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills and Expense requests (UX-45): when the list cannot be read again after a save, the saved message and the failed notice with Retry both show, and the message stays after Retry."
+    },
+    {
+      "test_id": "TEST-FE-2813",
+      "upstream_ids": [
+        "DL-388",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger saves (UX-45): when the save itself fails, each of the eleven dialogs of Supplier bills, Expenses and Expense requests stays open and says This was not saved, no saved message shows, and the page reads nothing after it."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
