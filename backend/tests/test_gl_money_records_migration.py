@@ -1204,7 +1204,7 @@ def test_a_reused_ledger_key_is_refused_and_a_refused_save_keeps_no_key(
     unpaid = expense | {"amount_cents": 1_500, "paid_from_code": None}
     unpaid["supplier_id"] = supplier.record_id
     later = sender.send("record_expense", books.manager, uuid4(), **unpaid)
-    bill =books.scalar(
+    bill = books.scalar(
         "SELECT id FROM app.gl_supplier_bills WHERE expense_id = %s", (later.record_id,)
     )
     pay_key, before = uuid4(), sender.counts()
