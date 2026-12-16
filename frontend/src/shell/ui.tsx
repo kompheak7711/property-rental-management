@@ -160,8 +160,9 @@ export function Dialog({
     close.current = guarded(onEscape ?? onClose);
     working.current = busy;
   });
-  useDrawerHistory(isForm, () => {
-    close.current();
+  useDrawerHistory(isForm, working, () => {
+    // The phone's Back works like Escape, so not while a save is running (UX-45).
+    if (!working.current) close.current();
   });
 
   useEffect(() => {
@@ -328,18 +329,26 @@ function DiscardAsk({
 
 /**
  * UI v81 (B3): on a phone a drawer is one step of the browser history, so the phone's Back
- * closes the drawer first. Off on wider screens and where the browser cannot tell the width.
+ * closes the drawer first. While a save is running (`saving`) the drawer, its page and the address
+ * stay, also when Back goes more than one step at once (UX-45). Off on wider screens and where the
+ * browser cannot tell the width.
  */
-function useDrawerHistory(active: boolean, requestClose: () => void): void {
+function useDrawerHistory(
+  active: boolean,
+  saving: { readonly current: boolean },
+  requestClose: () => void,
+): void {
   const request = useRef(requestClose);
   request.current = requestClose;
   useEffect(() => {
     if (!active || typeof window.matchMedia !== "function") return;
     if (!window.matchMedia(PHONE).matches) return;
     const mark = `drawer-${Math.random().toString(36).slice(2)}`;
+    const address = window.location.href;
     const base: unknown = window.history.state;
     const baseObject = typeof base === "object" && base !== null ? base : {};
     window.history.pushState({ ...baseObject, v81Drawer: mark }, "");
+    let steps = window.history.length;
     function onPop() {
       const now: unknown = window.history.state;
       const open =
@@ -347,8 +356,18 @@ function useDrawerHistory(active: boolean, requestClose: () => void): void {
         now !== null &&
         (now as { v81Drawer?: string }).v81Drawer === mark;
       if (open) return;
+      // Not a Back but a new step, such as the page of a request that was just saved: it has no
+      // state and makes the history longer. A full history (50 steps) does not get longer.
+      const isNew =
+        now === null &&
+        (window.history.length > steps || window.history.length >= 50);
+      // Back went past the page's own step too: put that one back first, before the app hears of
+      // the other address (its hashchange comes after this).
+      if (saving.current && !isNew && window.location.href !== address)
+        window.history.pushState(base, "", address);
       // Back was pressed: put the step back and let the form decide (it may ask first).
       window.history.pushState({ ...baseObject, v81Drawer: mark }, "");
+      steps = window.history.length;
       request.current();
     }
     window.addEventListener("popstate", onPop);
@@ -362,7 +381,7 @@ function useDrawerHistory(active: boolean, requestClose: () => void): void {
       )
         window.history.back();
     };
-  }, [active]);
+  }, [active, saving]);
 }
 
 /** UI v81 (B2): one sub-tab of a page. */

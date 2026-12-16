@@ -86,7 +86,7 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 | UX-15 | A control that needs a right the user does not have is shown disabled, with "Manager only" as text beside it, never inside it; the two wrap together. A user with the right sees the control without the text. | `WithNote` (`locked`), `RightNote` | DL-277, DL-392 | Screen check 4, TEST-FE-1917, TEST-FE-2786 to 2790 |
 
 `Dialog` already draws its buttons in this order: Cancel, then the buttons the page
-sends, then the filled one (`shell/ui.tsx:216-237`). Of its 12 uses with a red button,
+sends, then the filled one (`shell/ui.tsx:217-238`). Of its 12 uses with a red button,
 11 are confirm dialogs (Cancel, red) and 1 has all three (Cancel, red, filled).
 
 ## 3.3 Tabs and filters
@@ -167,7 +167,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | TEST-FE-2792 (the ring's 3:1), TEST-FE-2821, 2823 and 2825 (the focus when a Supplier bills, Expense requests or Expenses dialog closes), review |
 | UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
-| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. A record that was saved is never called not saved when the read after it fails. A save with no clear answer says it is not known if it was saved, and to check first (UI-017, DL-395). Built: that sentence, on the nine Ledger pages. After it the Save button goes off, and Cancel reads the list, or the open request, again: built on Supplier bills, Expenses and Expense requests. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017, DL-395 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807, 2809, 2811 and 2813 (Ledger saves), TEST-FE-2815, 2817 and 2819 (Ledger saves with no clear answer), TEST-FE-2821 and 2823 (Save off after one), review |
+| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. A record that was saved is never called not saved when the read after it fails. A save with no clear answer says it is not known if it was saved, and to check first (UI-017, DL-395). Built: that sentence, on the nine Ledger pages. After it the Save button goes off, and Cancel reads the list, or the open request, again: built on Supplier bills, Expenses and Expense requests. While a save runs, Cancel, Escape and the phone's Back (a window under 640 px) do not close a form dialog, and a Back of two or more steps at once does not leave its page: built in `Dialog`, for every form dialog that tells it that a save is running (`busy`). DL-395 ("Not built") names the exceptions: "Add Customer" opened from another form does not tell it yet, and a Back of two or more steps can still leave the page when it goes out of the app or when the browser history is full. | `Skeleton`, `EmptyState`, notices, `Dialog` | UI-012 to UI-017, DL-395 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807, 2809, 2811 and 2813 (Ledger saves), TEST-FE-2815, 2817 and 2819 (Ledger saves with no clear answer), TEST-FE-2821 and 2823 (Save off after one), TEST-FE-2827, 2829 and 2831 and screen check 16 (the phone's Back while a save runs), screen checks 17 and 17b (a new expense request saved on a phone opens its own page), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8, screen check 13 (the Supplier bills table); P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
@@ -224,6 +224,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2821 | `ledger/SpendingPage.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2823 | `ledger/SpendingPage.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2825 | `ledger/SpendingPage.test.tsx` | UX-42 |
+| TEST-FE-2829 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
@@ -247,9 +248,12 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2819 | `ledger/BankCashPage.test.tsx` | UX-45 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
+| TEST-FE-2827, 2831 | `shell/dialogBack.test.tsx` | UX-45 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 14 (the HR overview in English and Khmer: the section cards in two equal columns from 1024 px and one under it, the cards of one row at one height, no capitals and no letter spacing on the card titles and labels) | `e2e/screens.spec.ts` | UX-33, UX-37 |
 | Screen check 15 (the top row of the five Attendance cards in English and Khmer: the title and the note under it inside the card, the controls at the right from 640 px and on the title's line from 1024 px, the shift switch on a row of its own) | `e2e/screens.spec.ts` | UX-34 |
+| Screen check 16 (Supplier bills at 390×844, in English, opened after Expense requests: Back, pressed twice while a payment is being saved, and then a Back of two steps at once, leave the Pay dialog and the address as they are; after a 503 the dialog says it is not known if this was saved, its Pay button is off, and Back closes it with the address still Supplier bills; one last Back goes to Expense requests) | `e2e/screens.spec.ts` | UX-45 |
+| Screen check 17 (Expense requests at 390×844, in English: a new request is saved with no Back pressed; the form closes and the request's own page shows, with its address; then one Back goes to the list, and the form does not come back) and check 17b (the same save with the length of the browser history held at 1, so that the form takes the new address for a Back: it ends on the list, which shows that check 17 can fail) | `e2e/screens.spec.ts` | UX-45 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 | Screen check 13 (the Supplier bills table at 1440×900 and 1366×768, in English and Khmer: the table is not wider than its box and all seven columns show, uncut) | `e2e/screens.spec.ts` | UX-47 |

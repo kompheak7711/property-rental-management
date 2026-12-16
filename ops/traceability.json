@@ -83056,6 +83056,19 @@
       "notes": "Expenses (UX-42): after a void, an approval or a refusal that goes through, the focus goes back to the button that opened the dialog, or to the list when a read that failed while the save was running took that button away."
     },
     {
+      "test_id": "TEST-FE-2829",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills, Expenses and Expense requests on a phone (UX-45): Back while a save is running leaves each of the fourteen dialogs open and the address as it is; after no clear answer the dialog says it is not known if this was saved, its send button is off and it was sent once, and Back then closes it and reads the list again, on the page of one request that request too. For Pay also a save that goes through (the dialog closes and the saved message shows) and a 422 (the reason shows, Pay stays on, and Back closes the dialog and reads nothing)."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
@@ -83264,6 +83277,30 @@
       "test_path": "frontend/src/shell/pageHeaderRule.test.tsx",
       "status": "implemented",
       "notes": "P1 of the UI standard, the sub-tab part (UX-16): no screen file outside shell/ writes ui-subtabs and no stylesheet outside shell/ styles the sub-tab row, so every in-page tab row is SubTabs with the one underline look."
+    },
+    {
+      "test_id": "TEST-FE-2827",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/dialogBack.test.tsx",
+      "status": "implemented",
+      "notes": "The shared Dialog on a phone (UX-45): Back asks a form dialog to close before and after a save, and never while the save is running, also when pressed twice; the page and the dialog's history step stay. It holds for a plain form dialog, one with its own Escape rule, and one with a changed field that asks before it drops changes, which does not ask during the save. A wide window gets no history step."
+    },
+    {
+      "test_id": "TEST-FE-2831",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/dialogBack.test.tsx",
+      "status": "implemented",
+      "notes": "The shared Dialog on a phone (UX-45), on a page opened after two others: a Back of two or three steps at once while a save is running, also several of them, keeps the dialog, its page and the address. After a save that goes through, and after Back closed the dialog on no clear answer, the address is still that page and the next Back goes to an earlier page. With no save running, a Back of two steps closes the dialog and opens the page before."
     },
     {
       "test_id": "TEST-FE-2785",

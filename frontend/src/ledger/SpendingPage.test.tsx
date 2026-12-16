@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PHONE } from "../shell/screenWidths";
 import { openPageInAddress } from "../shell/useHashPage";
 import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
 
@@ -3363,6 +3364,38 @@ function shownText(there: boolean): string {
   return there ? "shown" : "not shown";
 }
 
+/** On a phone an open form dialog is the current step of the browser history. */
+function onDialogStep(): boolean {
+  const step: unknown = window.history.state;
+  return typeof step === "object" && step !== null && "v81Drawer" in step;
+}
+
+/** The phone's Back: the real history of the test browser, until the page has heard it. */
+async function pressPhoneBack(): Promise<void> {
+  await act(async () => {
+    const heard = new Promise<void>((resolve) => {
+      window.addEventListener(
+        "popstate",
+        () => {
+          resolve();
+        },
+        { once: true },
+      );
+    });
+    window.history.back();
+    await heard;
+  });
+  await settled();
+}
+
+/** Takes the page away, and waits until the history step of its dialog is gone too. */
+async function leavePhonePage(): Promise<void> {
+  cleanup();
+  await waitFor(() => {
+    expect(onDialogStep()).toBe(false);
+  });
+}
+
 describe("The focus after an expense is voided or decided (UX-42)", () => {
   afterEach(() => {
     document.removeEventListener("click", focusPressed, true);
@@ -4460,5 +4493,110 @@ describe("A save whose result is not known (UX-45)", () => {
         await look("when the list is read", "on", "open");
       }
     report("Request and Report, until the list is read");
+  });
+
+  it("TEST-FE-2829 (UX-45) Supplier bills, Expenses and Expense requests on a phone: Back while a save is running leaves each of the fourteen dialogs open, so a save with no clear answer still says so and cannot be sent again; Back then closes the dialog, and the list or the open request is read again", async () => {
+    // A window under 640 px: the dialog is one step of the browser history.
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === PHONE,
+    }));
+    const { state, report } = faultList();
+    const saves = [
+      ...BILL_SAVES,
+      ...EXPENSE_SAVES,
+      ...REQUEST_SAVES,
+      ...SAVES_WITHOUT_READ,
+    ];
+    expect(saves).toHaveLength(14);
+
+    const check = async (
+      save: LedgerSave,
+      how: string,
+      result: LedgerError | null,
+      /** What the dialog says after the answer, and its send button. No text: it was saved. */
+      says: string | null,
+      send: string,
+    ) => {
+      const measure = state(`${save.name}, ${how}`);
+      await leavePhonePage();
+      const reads = readsAfterClose();
+      const sent = heldSave();
+      window.location.hash = "";
+      show(
+        save.tab,
+        fakeApi({ ...save.api(sent.trip), ...reads.api }),
+        OWNER,
+        save.language,
+      );
+      await save.open();
+      expect(
+        onDialogStep(),
+        `${save.name}: no history step on a phone, so Back cannot be tested`,
+      ).toBe(true);
+      const address = window.location.hash;
+      pressSend(save);
+      await waitFor(() => {
+        expect(sent.trip.seen.saves, `${save.name}: nothing was sent`).toBe(1);
+      });
+
+      await pressPhoneBack();
+      measure(
+        "the dialog after Back while the save is running",
+        dialogState(),
+        "open",
+      );
+      measure("the address after Back", window.location.hash, address);
+
+      await sent.settle(result);
+      measure(
+        "the dialog after the answer",
+        dialogState(),
+        says === null ? "closed" : `open: ${says}`,
+      );
+      measure(
+        `the ${save.send} button of the dialog after the answer`,
+        buttonState(save.send, true),
+        send,
+      );
+      measure("the times it was sent", String(sent.trip.seen.saves), "1");
+      measure(
+        "the saved message",
+        shownText(document.querySelector(".ui-notice.ok") !== null),
+        shownText(says === null),
+      );
+      if (says === null) return;
+
+      // Back once more, now that no save is running.
+      reads.closing();
+      if (dialogState() !== "closed") await pressPhoneBack();
+      measure("the dialog after the next Back", dialogState(), "closed");
+      await reads.answer();
+      const times = send === "off" ? "1" : "0";
+      const list = save.tab === "exreqs" ? "requests" : save.tab;
+      measure(
+        "the list reads after the next Back",
+        String(reads.seen[list]),
+        times,
+      );
+      if (address !== "")
+        measure(
+          "the reads of the open request after the next Back",
+          String(reads.seen.request),
+          times,
+        );
+    };
+
+    for (const save of saves)
+      await check(save, "no clear answer", new LedgerError(), NOT_KNOWN, "off");
+    await check(PAY, "the save goes through", null, null, "not there");
+    await check(
+      PAY,
+      "the server refuses the save (422)",
+      new LedgerError(422, "This month is closed"),
+      "This could not be completed: This month is closed",
+      "on",
+    );
+    await leavePhonePage();
+    report("The phone's Back while a save is running");
   });
 });
