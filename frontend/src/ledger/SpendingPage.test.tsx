@@ -2193,18 +2193,25 @@ async function retryRead(words: string, answered: RegExp): Promise<void> {
   }).catch(() => undefined);
 }
 
+function wrongParts(
+  found: Record<string, string>,
+  expected: Record<string, string>,
+): string[] {
+  return Object.entries(expected)
+    .filter(([part, right]) => found[part] !== right)
+    .map(
+      ([part, right]) =>
+        `expected ${part} "${right}"; found "${found[part] ?? "not measured"}"`,
+    );
+}
+
 /** One failure for each state of the page; its message names every part that is wrong. */
 function compare(
   where: string,
   found: Record<string, string>,
   expected: Record<string, string>,
 ): void {
-  const wrong = Object.entries(expected)
-    .filter(([part, right]) => found[part] !== right)
-    .map(
-      ([part, right]) =>
-        `expected ${part} "${right}"; found "${found[part] ?? "not measured"}"`,
-    );
+  const wrong = wrongParts(found, expected);
   expect.soft(wrong.length, `${where}: ${wrong.join(" | ")}`).toBe(0);
 }
 
@@ -3115,6 +3122,107 @@ function readsAfterClose() {
   };
 }
 
+/** Lets every promise that can settle now do so, and draws the page again. */
+function settled(): Promise<void> {
+  return act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
+type PageRead = "bills" | "expenses" | "form";
+
+/**
+ * The reads of one page. They answer at once; those started after `hold` stay open until
+ * `settle`, and the reads after that answer at once again.
+ */
+function heldReads() {
+  let held: PageRead | null = null;
+  let waiting: { answer: () => void; fail: () => void }[] = [];
+  const read =
+    <T,>(part: PageRead, value: T) =>
+    (): Promise<T> =>
+      held === part
+        ? new Promise<T>((resolve, reject) => {
+            waiting.push({
+              answer: () => {
+                resolve(value);
+              },
+              fail: () => {
+                reject(new LedgerError(503, null));
+              },
+            });
+          })
+        : Promise.resolve(value);
+  const api: Partial<SpendingApi> = {
+    bills: read("bills", BILLS),
+    expenses: read("expenses", EXPENSES),
+    form: read("form", FORM),
+  };
+  return {
+    api,
+    hold: (part: PageRead) => {
+      held = part;
+    },
+    settle: async (how: "answer" | "fail") => {
+      if (waiting.length === 0) throw new Error("no read of the page is open");
+      held = null;
+      for (const one of waiting) one[how]();
+      waiting = [];
+      await settled();
+    },
+  };
+}
+
+/** A save that stays open until `settle`: with an error it fails, without one it is saved. */
+function heldSave() {
+  const trip = roundTrip({});
+  let finish: (error: LedgerError | null) => void = () => {
+    throw new Error("nothing was sent");
+  };
+  const held: RoundTrip = {
+    ...trip,
+    save:
+      <T,>(value: T) =>
+      (): Promise<T> => {
+        trip.seen.saves += 1;
+        return new Promise<T>((resolve, reject) => {
+          finish = (error) => {
+            if (error === null) resolve(value);
+            else reject(error);
+          };
+        });
+      },
+  };
+  return {
+    trip: held,
+    settle: async (error: LedgerError | null) => {
+      finish(error);
+      await settled();
+    },
+  };
+}
+
+/** "on", "off" or "not there". */
+function buttonState(name: string, inDialog = false): string {
+  const place = inDialog ? screen.queryByRole("dialog") : document.body;
+  const button =
+    place === null
+      ? null
+      : within(place).queryByRole<HTMLButtonElement>("button", { name });
+  if (button === null) return "not there";
+  return button.disabled ? "off" : "on";
+}
+
+/** Presses the button when it is there; the checks after it name what is wrong. */
+async function pressIfThere(name: string, inDialog = false): Promise<void> {
+  if (buttonState(name, inDialog) === "not there") return;
+  const place = inDialog ? screen.getByRole("dialog") : document.body;
+  fireEvent.click(within(place).getByRole("button", { name }));
+  await settled();
+}
+
 /** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
 function focusPressed(event: Event): void {
   if (event.target instanceof Element) event.target.closest("button")?.focus();
@@ -3354,16 +3462,19 @@ describe("A save whose result is not known (UX-45)", () => {
     );
   });
 
-  it("TEST-FE-2821 (UX-45) Supplier bills and Expenses: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list again without the old rows; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing", async () => {
+  it("TEST-FE-2821 (UX-45) Supplier bills and Expenses: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list again without the old rows; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read of the page that fails never takes away an open dialog; Add supplier bill is off until the list is read", async () => {
     document.addEventListener("click", focusPressed, true);
     const refuse = SAVES_WITHOUT_READ.filter((save) => save.tab === "expenses");
     const saves = [...BILL_SAVES, ...EXPENSE_SAVES, ...refuse];
     expect(saves).toHaveLength(7);
-    /** The button that opened the dialog. One in the page head stays; one in a row goes. */
+    /**
+     * The button that opened the dialog. While the list is read again, one in a row is gone and
+     * Add supplier bill is off, so neither can take the focus back; Record a bill stays on.
+     */
     const openers: Record<string, { button: string; stays: boolean }> = {
       "Supplier bills, Add supplier bill": {
         button: "Add supplier bill",
-        stays: true,
+        stays: false,
       },
       "Supplier bills, Pay": { button: "Pay", stays: false },
       "Supplier bills, Reverse payment": {
@@ -3376,6 +3487,21 @@ describe("A save whose result is not known (UX-45)", () => {
       "Expenses, Refuse": { button: "Decide", stays: false },
     };
     const decide = ["Approve and post", "Refuse"];
+    /** One failure for each part of this test, with one line for each state that is wrong. */
+    let faults: string[] = [];
+    const note = (
+      where: string,
+      found: Record<string, string>,
+      expected: Record<string, string>,
+    ) => {
+      const wrong = wrongParts(found, expected);
+      if (wrong.length > 0) faults.push(`${where}: ${wrong.join(" | ")}`);
+    };
+    const report = (part: string) => {
+      const count = faults.length;
+      expect.soft(count, `${part}:\n${faults.join("\n")}\n`).toBe(0);
+      faults = [];
+    };
 
     const check = async (
       save: LedgerSave,
@@ -3455,11 +3581,23 @@ describe("A save whose result is not known (UX-45)", () => {
         known ? "not shown" : "shown",
       );
       measure(`the focus after ${close}`, focusPlace(), focus);
+      const onBills = save.tab === "bills";
+      if (onBills)
+        measure(
+          `the Add supplier bill button after ${close}`,
+          buttonState("Add supplier bill"),
+          known ? "on" : "off",
+        );
 
       // 3. The page, when the list is read.
       await reads.answer();
       const times = known ? "0" : "1";
-      const onBills = save.tab === "bills";
+      if (onBills)
+        measure(
+          "the Add supplier bill button when the list is read",
+          buttonState("Add supplier bill"),
+          "on",
+        );
       measure(
         `the list reads after ${close}`,
         String(onBills ? reads.seen.bills : reads.seen.expenses),
@@ -3480,7 +3618,7 @@ describe("A save whose result is not known (UX-45)", () => {
         known ? "not shown" : "shown",
       );
       measure("the focus when the list is read", focusPlace(), focus);
-      compare(`${save.name}, ${how}`, found, expected);
+      note(`${save.name}, ${how}`, found, expected);
     };
 
     const lostAnswer = "no clear answer (no answer)";
@@ -3506,5 +3644,205 @@ describe("A save whose result is not known (UX-45)", () => {
       );
     }
     await check(PAY, lostAnswer, new LedgerError(), false, "Escape");
+    report("The dialog after a save, and the page after it is closed");
+
+    // 4. A read of the page that fails while a dialog is open. The page was opened before, so it
+    // shows its rows while it reads them again, and a dialog can be opened and sent meanwhile.
+    const refusedText = "This could not be completed: This month is closed";
+    const refused = new LedgerError(422, "This month is closed");
+    const moments: {
+      name: string;
+      /** The read fails while the save is still running; else after the answer to the save. */
+      readFirst: boolean;
+      result: LedgerError | null;
+      /** What the dialog says after both, and its send button. No text: the save went through. */
+      says: string | null;
+      send: string;
+    }[] = [
+      {
+        name: "after a save with no clear answer",
+        readFirst: false,
+        result: new LedgerError(),
+        says: NOT_KNOWN,
+        send: "off",
+      },
+      {
+        name: "while a save is running that then gets no clear answer",
+        readFirst: true,
+        result: new LedgerError(),
+        says: NOT_KNOWN,
+        send: "off",
+      },
+      {
+        name: "after the server refused the save (422)",
+        readFirst: false,
+        result: refused,
+        says: refusedText,
+        send: "on",
+      },
+      {
+        name: "while a save is running that then goes through",
+        readFirst: true,
+        result: null,
+        says: null,
+        send: "not there",
+      },
+    ];
+    const openDialogs: [LedgerSave, PageRead[]][] = [
+      ...BILL_SAVES.map((save): [LedgerSave, PageRead[]] => [
+        save,
+        ["bills", "form"],
+      ]),
+      [NEW_EXPENSE, ["expenses", "form"]],
+    ];
+    expect(openDialogs).toHaveLength(4);
+    for (const [save, parts] of openDialogs)
+      for (const part of parts)
+        for (const moment of moments) {
+          cleanup();
+          const found: Record<string, string> = {};
+          const expected: Record<string, string> = {};
+          const measure = (what: string, is: string, right: string) => {
+            found[what] = is;
+            expected[what] = right;
+          };
+          const reads = heldReads();
+          const sent = heldSave();
+          const api = fakeApi({ ...save.api(sent.trip), ...reads.api });
+          const page = (active: boolean) => (
+            <SpendingPage
+              active={active}
+              actorId={ME}
+              api={api}
+              capabilities={OWNER}
+              language="en"
+              propertyId="prop-1"
+              tab={save.tab}
+            />
+          );
+          const { rerender } = render(page(true));
+          await settled();
+          rerender(page(false));
+          reads.hold(part);
+          rerender(page(true));
+          const dialog = await save.open();
+          fireEvent.click(
+            within(dialog).getByRole("button", { name: save.send }),
+          );
+          await settled();
+
+          const open = moment.says === null ? "closed" : `open: ${moment.says}`;
+          if (moment.readFirst) {
+            await reads.settle("fail");
+            measure(
+              "the dialog while the save is running",
+              dialogState(),
+              "open",
+            );
+            measure(
+              `the ${save.send} button while the save is running`,
+              buttonState(save.send, true),
+              "off",
+            );
+          } else {
+            await sent.settle(moment.result);
+            measure(
+              "the dialog while the page is still read",
+              dialogState(),
+              open,
+            );
+            await reads.settle("fail");
+          }
+          measure(
+            "the Try again button of the failed read",
+            buttonState("Try again"),
+            "on",
+          );
+          if (moment.readFirst) await sent.settle(moment.result);
+          measure("the dialog", dialogState(), open);
+          measure(
+            `the ${save.send} button`,
+            buttonState(save.send, true),
+            moment.send,
+          );
+          measure("the times it was sent", String(sent.trip.seen.saves), "1");
+          if (moment.says === null)
+            measure(
+              "the saved message",
+              document.querySelector(".ui-notice.ok") === null
+                ? "not shown"
+                : "shown",
+              "shown",
+            );
+
+          // The person closes the dialog, and reads the page again where it still says failed.
+          await pressIfThere("Cancel", true);
+          await pressIfThere("Try again");
+          const again = dialogState();
+          measure(
+            "the dialog after it is closed and the page is read again",
+            again === "closed"
+              ? again
+              : `${again}, with the ${save.send} button ${buttonState(save.send, true)}`,
+            "closed",
+          );
+          measure(
+            "the rows after the page is read again",
+            document.querySelector("tbody tr") === null ? "not shown" : "shown",
+            "shown",
+          );
+          note(
+            `${save.name}, the read of the ${part === "form" ? "form" : "list"} fails ${moment.name}`,
+            found,
+            expected,
+          );
+        }
+    report("An open dialog, when a read of the page fails");
+
+    // 5. Add supplier bill is off until the list is read: a press never does nothing, and no
+    // dialog opens later by itself.
+    const add = "Add supplier bill";
+    for (const when of [
+      "the first read of the list",
+      "the read after a save with no clear answer",
+    ]) {
+      cleanup();
+      const reads = heldReads();
+      const trip = roundTrip({ save: new LedgerError() });
+      if (when === "the first read of the list") {
+        reads.hold("bills");
+        show("bills", fakeApi(reads.api), OWNER);
+        await settled();
+      } else {
+        await sendSave(
+          { ...PAY, api: (one) => ({ ...PAY.api(one), ...reads.api }) },
+          trip,
+        );
+        reads.hold("bills");
+        await pressIfThere("Cancel", true);
+      }
+      const found: Record<string, string> = {};
+      const look = async (moment: string) => {
+        found[`the ${add} button ${moment}`] = buttonState(add);
+        await pressIfThere(add);
+        found[`the dialog when it is pressed ${moment}`] = dialogState();
+      };
+      await look("while the list is read");
+      await reads.settle("fail");
+      await look("after the read failed");
+      await pressIfThere("Try again");
+      found["the dialog when the list is read"] = dialogState();
+      await look("when the list is read");
+      note(`Supplier bills, ${when}`, found, {
+        [`the ${add} button while the list is read`]: "off",
+        "the dialog when it is pressed while the list is read": "closed",
+        [`the ${add} button after the read failed`]: "off",
+        "the dialog when it is pressed after the read failed": "closed",
+        "the dialog when the list is read": "closed",
+        [`the ${add} button when the list is read`]: "on",
+        "the dialog when it is pressed when the list is read": "open",
+      });
+    }
+    report("Add supplier bill, until the list is read");
   });
 });
