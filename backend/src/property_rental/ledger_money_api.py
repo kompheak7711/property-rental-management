@@ -34,9 +34,10 @@ true`); the Owner's own big expense needs `note`. `GET .../ledger/expense-holds`
 `POST .../ledger/expense-holds/{id}/decision` (`expenses.approve_over_limit`) and
 `.../ledger/cash-count-holds/{id}/decision` (`ledger.close`).
 
-A key against a repeat (DL-397): the saves of Supplier bills, Expenses and Expense requests take
-an optional `Idempotency-Key`. The same save sent twice with one key counts once and gets the first
-answer again; another save with that key answers 409 `IDEMPOTENCY_KEY_REUSED`.
+A key against a repeat (DL-397): the saves of Supplier bills, Expenses and Expense requests, and
+money moves, owner money and petty cash top-ups take an optional `Idempotency-Key`. The same save
+sent twice with one key counts once and gets the first answer again; another save with that key
+answers 409 `IDEMPOTENCY_KEY_REUSED`.
 """
 
 from __future__ import annotations
@@ -374,6 +375,9 @@ KEYED = {
     "void_expense": 200,
     "pay_bill": 201,
     "reverse_bill_payment": 200,
+    "move_money": 201,
+    "owner_money": 201,
+    "top_up_petty_cash": 201,
 }
 
 
@@ -1040,20 +1044,22 @@ def create_ledger_money_router(
         )
 
     @router.post("/ledger/money-moves", status_code=status.HTTP_201_CREATED)
-    def move_money(property_id: UUID, body: MoneyMoveBody, request: Request) -> dict[str, object]:
-        return run(request, property_id, "ledger.money_move", "move_money", body)
+    def move_money(
+        property_id: UUID, body: MoneyMoveBody, request: Request, key: Key = None
+    ) -> dict[str, object]:
+        return run(request, property_id, "ledger.money_move", "move_money", body, key=key)
 
     @router.post("/ledger/owner-money", status_code=status.HTTP_201_CREATED)
     def record_owner_money(
-        property_id: UUID, body: OwnerMoneyBody, request: Request
+        property_id: UUID, body: OwnerMoneyBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, "ledger.owner_money", "owner_money", body)
+        return run(request, property_id, "ledger.owner_money", "owner_money", body, key=key)
 
     @router.post("/ledger/petty-cash-top-ups", status_code=status.HTTP_201_CREATED)
     def top_up_petty_cash(
-        property_id: UUID, body: PettyCashBody, request: Request
+        property_id: UUID, body: PettyCashBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, "ledger.petty_cash", "top_up_petty_cash", body)
+        return run(request, property_id, "ledger.petty_cash", "top_up_petty_cash", body, key=key)
 
     @router.post("/ledger/refund-riel", status_code=status.HTTP_201_CREATED)
     def record_refund_riel(

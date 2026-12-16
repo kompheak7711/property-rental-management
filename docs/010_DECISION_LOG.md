@@ -5308,16 +5308,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Type:** `OWNER DECISION` (owner, task T22b, 16/12/2026: the plan's "go", part 1, with the migration). No money rule, right or text changes.
 - **Before.** A Ledger save sent twice (a lost answer, then sent again) was recorded twice. After an expense was saved, a second connection read whether it waits for the Owner; when that failed, a recorded expense was answered as an error.
 - **Rule** (API-GL-002, DB-GL-011).
-  - The 12 saves of Supplier bills, Expenses and Expense requests take an optional key. The same save with the same key counts once and gets the first answer again. A save without a key is taken as before.
+  - The 12 saves of Supplier bills, Expenses and Expense requests, and Move money, Owner money and Top up petty cash take an optional key. The same save with the same key counts once and gets the first answer again. A save without a key is taken as before.
   - The key stands for the whole save: the command, the record it acts on and every field, with the bill photos and reasons. Any other save with it is refused (409) and saves nothing. A refused save keeps no key.
   - A second send waits for the first at most 3 seconds. This limit holds only for the wait on the key, not for the save itself.
   - The server keeps the status, the id and "waiting" of the answer: no amount and no name.
 - **Built.**
   - The server's side (task T22b). Migration `20271015_501` and `backend/src/property_rental/ledger_money_api.py`. "Waiting" is read in the transaction of the save.
+  - The server's side of Move money, Owner money and Top up petty cash (task T25), in the same file, with no new migration. Tests: one new in `test_gl_money_records_migration.py`, and the key test of the routes in `test_ledger_money_api.py` covers the three too.
   - The app's side (task T22f): the 12 saves send a key (`frontend/src/ledger/spendingClient.ts`).
     - A dialog has one key from when it opens until it closes (`useSave` in `frontend/src/ledger/parts.tsx`). A new dialog has a new key.
     - A new supplier has a key of its own (`supplierId` in the same file), kept with the form the page has read until the server says it is added. After no clear answer the next try sends the same key and the name as it was first sent, so the supplier is added once. This holds for the new supplier of Add fixed asset too.
-- **Not built.** Save stays off after an unknown result (task T22g). The expense of Add fixed asset is sent without a key, until the six other Ledger pages send one. Money moves, owner money, petty cash, cash counts and the riel of a refund take no key.
+- **Not built.** Save stays off after an unknown result (task T22g). The expense of Add fixed asset is sent without a key, until the six other Ledger pages send one. The server takes a key for Move money, Owner money and Top up petty cash (task T25), but the app sends none yet: until task T26 is merged, the same save sent twice is still recorded twice. Cash counts, the decision on a waiting cash count and the riel of a refund take no key.
 - **Tests.** New: two in `test_ledger_money_api.py`, four in `test_gl_money_records_migration.py` and TEST-FE-2835 (the app's side).
 - **Khmer:** no new text.
 - **Links:** DL-395.

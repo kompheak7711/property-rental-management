@@ -60792,6 +60792,17 @@
       "notes": "The table has no amount and no name, is append-only and closed to every app login; the migration can be taken back and the saved records stay."
     },
     {
+      "test_id": "test_a_money_move_owner_money_and_a_top_up_sent_twice_are_recorded_once",
+      "upstream_ids": [
+        "DB-GL-011",
+        "DL-397"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "A money move, owner money in and out and a petty cash top-up sent twice with one key make one record, one entry and the same answer, also when the top-up filled petty cash; the key with other input or for another of these saves is refused; a refused save keeps no key; without a key each send is its own save."
+    },
+    {
       "test_id": "test_each_change_needs_its_right_and_the_browser_checks",
       "upstream_ids": [
         "API-GL-002",
@@ -82471,7 +82482,7 @@
       "test_level": "API",
       "test_path": "backend/tests/test_ledger_money_api.py",
       "status": "implemented",
-      "notes": "The 12 saves pass their optional Idempotency-Key on; a bad key is 422, a reused one 409 IDEMPOTENCY_KEY_REUSED, and the right is checked before any answer."
+      "notes": "The 15 saves pass their optional Idempotency-Key on; a bad key is 422, a reused one 409 IDEMPOTENCY_KEY_REUSED, and the right is checked before any answer."
     },
     {
       "test_id": "test_a_saved_expense_opens_no_second_connection",

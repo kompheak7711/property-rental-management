@@ -1054,6 +1054,9 @@ class Sender:
                 "gl_expenses",
                 "gl_expense_holds",
                 "gl_bill_payments",
+                "gl_money_moves",
+                "gl_owner_money",
+                "gl_petty_cash_topups",
                 "gl_journal_entries",
                 "gl_save_keys",
             )
@@ -1221,6 +1224,128 @@ def test_a_reused_ledger_key_is_refused_and_a_refused_save_keeps_no_key(
     theirs = sender.send("add_supplier", books.other_staff, shared, name="Glass shop")
     assert mine.record_id != theirs.record_id
     assert books.scalar(FIND_KEY, (uuid4(), books.staff, shared, "0" * 64)) is None
+
+
+def test_a_money_move_owner_money_and_a_top_up_sent_twice_are_recorded_once(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DL-397: a money move, owner money in and out and a petty cash top-up sent twice with one
+    key count once. The key with any other input, or for another of these saves, is refused. A
+    refused save keeps no key. Without a key each send is a save of its own."""
+    books.owner_money_in("1010", 100_000)
+    monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(books.connection))
+    sender, day = Sender(books), books.today.isoformat()
+    tables = {
+        "move_money": "gl_money_moves",
+        "owner_money": "gl_owner_money",
+        "top_up_petty_cash": "gl_petty_cash_topups",
+    }
+    move: dict[str, Any] = {
+        "moved_on": day,
+        "from_code": "1010",
+        "to_code": "1020",
+        "amount_cents": 10_000,
+        "note": "To the bank",
+    }
+    money: dict[str, Any] = {
+        "direction": "IN",
+        "moved_on": day,
+        "account_code": "1010",
+        "amount_cents": 5_000,
+        "note": "For repairs",
+    }
+    top_up: dict[str, Any] = {"topped_up_on": day, "from_code": "1010", "amount_cents": 10_000}
+    sent_twice: tuple[tuple[str, UUID, dict[str, Any]], ...] = (
+        ("move_money", books.manager, move),
+        ("owner_money", books.owner, money),
+        ("owner_money", books.owner, money | {"direction": "OUT"}),
+        ("top_up_petty_cash", books.manager, top_up),
+    )
+    for action, actor, values in sent_twice:
+        entries = sender.counts()["gl_journal_entries"]
+        saved = sender.twice(tables[action], action, actor, **values)
+        assert saved.record_id is not None and saved.waiting is None, action
+        assert sender.counts()["gl_journal_entries"] == entries + 1, action
+    assert [books.balance(code) for code in ("1010", "1020", "1030")] == [80_000, 10_000, 10_000]
+
+    # One person for all three: a key belongs to one person, so another person's is another key.
+    saves = {
+        "move_money": move,
+        "owner_money": money,
+        "top_up_petty_cash": top_up | {"amount_cents": 4_000},
+    }
+    keys = {action: uuid4() for action in saves}
+    made = {
+        action: sender.send(action, books.owner, keys[action], **values)
+        for action, values in saves.items()
+    }
+    kept, before_today = sender.counts(), (books.today - timedelta(days=1)).isoformat()
+    changes: dict[str, tuple[dict[str, Any], ...]] = {
+        "move_money": (
+            {"amount_cents": 10_001},
+            {"moved_on": before_today},
+            {"from_code": "1011"},
+            {"to_code": "1011"},
+            {"note": "To the bank again"},
+        ),
+        "owner_money": (
+            {"amount_cents": 5_001},
+            {"moved_on": before_today},
+            {"account_code": "1020"},
+            {"note": None},
+            {"direction": "OUT"},
+        ),
+        "top_up_petty_cash": (
+            {"amount_cents": 4_001},
+            {"topped_up_on": before_today},
+            {"from_code": "1020"},
+        ),
+    }
+    for action, changed in changes.items():
+        for change in changed:
+            with pytest.raises(LedgerMoneyKeyReused):
+                sender.send(action, books.owner, keys[action], **saves[action] | change)
+        for other, values in saves.items():
+            if other != action:
+                with pytest.raises(LedgerMoneyKeyReused):
+                    sender.send(other, books.owner, keys[action], **values)
+        # The first save still gets its own answer.
+        assert sender.send(action, books.owner, keys[action], **saves[action]) == made[action]
+    assert sender.counts() == kept
+
+    # Without a key each send is a save of its own, as before.
+    for action, values in saves.items():
+        before = sender.counts()
+        for _ in range(2):
+            sender.send(action, books.owner, None, **values | {"amount_cents": 1_000})
+        after = sender.counts()
+        assert after[tables[action]] == before[tables[action]] + 2, action
+        assert after["gl_journal_entries"] == before["gl_journal_entries"] + 2, action
+        assert after["gl_save_keys"] == before["gl_save_keys"], action
+
+    # A refused save kept no key: it is corrected and sent again with the same key.
+    move_key, top_up_key, before = uuid4(), uuid4(), sender.counts()
+    with pytest.raises(LedgerMoneyInvalid, match="two different accounts"):
+        sender.send("move_money", books.manager, move_key, **move | {"to_code": "1010"})
+    with pytest.raises(LedgerMoneyInvalid, match="holds 16000 cents"):
+        sender.send(
+            "top_up_petty_cash", books.manager, top_up_key, **top_up | {"amount_cents": 4_001}
+        )
+    assert sender.counts() == before
+    sender.send("move_money", books.manager, move_key, **move)
+    last = top_up | {"amount_cents": 4_000}
+    filled = sender.send("top_up_petty_cash", books.manager, top_up_key, **last)
+    after = sender.counts()
+    for table in ("gl_money_moves", "gl_petty_cash_topups"):
+        assert after[table] == before[table] + 1, table
+    assert after["gl_save_keys"] == before["gl_save_keys"] + 2
+
+    # That top-up filled petty cash to its limit: a new one is refused, its repeat is not.
+    assert books.balance("1030") == 20_000
+    with pytest.raises(LedgerMoneyInvalid, match="holds 20000 cents"):
+        sender.send("top_up_petty_cash", books.manager, uuid4(), **last)
+    assert sender.send("top_up_petty_cash", books.manager, top_up_key, **last) == filled
+    assert sender.counts() == after
 
 
 def test_a_second_ledger_send_waits_for_the_first() -> None:
