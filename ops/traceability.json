@@ -83032,6 +83032,30 @@
       "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves has its send buttons off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the first section under the page head, or back to Record a bill. After a 422 or a save that was never sent, Save stays on and closing reads nothing. A read of the page that fails never takes away an open dialog of Supplier bills or Record a bill, also while its save is running. Add supplier bill is off until the list is read."
     },
     {
+      "test_id": "TEST-FE-2823",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expense requests (UX-42, UX-45): after a save with no answer or a 503, each of the seven saves has its send button off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows or the old request and reads them again; the focus goes to the first section under the page head. After a 422 or a save that was never sent, the send button stays on and closing reads nothing. A read that fails, or a move from one request to the list, never takes away an open dialog, also while its save is running. Request and Report are off until the list is read."
+    },
+    {
+      "test_id": "TEST-FE-2825",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Expenses (UX-42): after a void, an approval or a refusal that goes through, the focus goes back to the button that opened the dialog, or to the list when a read that failed while the save was running took that button away."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

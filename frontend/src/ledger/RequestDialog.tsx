@@ -53,7 +53,8 @@ export function RequestDialog({
   form: SpendingForm;
   urgent: boolean;
   api: SpendingApi;
-  onClose: () => void;
+  /** True when a save got no clear answer, so the page is read again (DL-395). */
+  onClose: (notKnown: boolean) => void;
   /** The saved message, and the new request's number: null when it is not known. */
   onSent: (text: string, number: string | null) => void;
 }) {
@@ -252,9 +253,12 @@ export function RequestDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "er_send")}
+      submitOff={work.notKnown}
       title={lt(language, urgent ? "er_new_rep" : "er_new")}
     >
       <fieldset className="ui-radios">

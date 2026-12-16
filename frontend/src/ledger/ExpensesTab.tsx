@@ -346,7 +346,7 @@ export function ExpensesTab({
           language={language}
           onClose={closeDialog}
           onDone={(text) => {
-            setDeciding(null);
+            shutDialog();
             setDone(text);
             list.reload();
             holdList.reload();
@@ -361,7 +361,7 @@ export function ExpensesTab({
           language={language}
           onClose={closeDialog}
           onDone={(text) => {
-            setVoiding(null);
+            shutDialog();
             setDone(text);
             list.reload();
           }}
