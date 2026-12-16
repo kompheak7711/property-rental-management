@@ -11,6 +11,14 @@ import { useEffect } from "react";
 
 const WRONG = '[aria-invalid="true"]';
 
+/** Moves the cursor to `place`, and the page to it. */
+export function goToPlace(place: HTMLElement): void {
+  place.focus();
+  // jsdom has no scrollIntoView.
+  if (typeof place.scrollIntoView === "function")
+    place.scrollIntoView({ block: "center" });
+}
+
 /** Moves the cursor to the first wrong box of `form`, if the form shows one. */
 export function focusFirstWrongBox(
   form: HTMLFormElement,
@@ -27,10 +35,7 @@ export function focusFirstWrongBox(
     form.contains(active) &&
     !(active instanceof HTMLButtonElement && active.type === "submit");
   if (formChoseFocus) return false;
-  first.focus();
-  // jsdom has no scrollIntoView.
-  if (typeof first.scrollIntoView === "function")
-    first.scrollIntoView({ block: "center" });
+  goToPlace(first);
   return true;
 }
 

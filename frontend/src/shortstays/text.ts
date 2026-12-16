@@ -196,6 +196,11 @@ const TEXT = {
     "This was not saved. Check the connection and try again.",
     "មិនបានរក្សាទុកទេ។ ពិនិត្យការតភ្ជាប់ ហើយសាកម្តងទៀត។",
   ],
+  // DL-395: the Ledger's sentence, word for word. The Khmer needs the native check.
+  f_unknown: [
+    "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.",
+    "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើល មុនពេលព្យាយាមម្តងទៀត។",
+  ],
   // Booking
   made: ["Booking {0} made.", "បានធ្វើការកក់ {0}។"],
   d_stay: ["Stay", "ការស្នាក់នៅ"],

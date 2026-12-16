@@ -83216,6 +83216,79 @@
       "notes": "The Today panel of Short stays (UX-45), in English and Khmer: when the panel's own read fails after a saved check-in or check-out, the drawer stays open with the saved message, the failed notice and Try again, and no old number, guest or button; an answer from before the save is dropped; a failed read closes no open Check out dialog."
     },
     {
+      "test_id": "TEST-FE-2836",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "Check in and Check out in the Today panel with no clear answer (UX-42, UX-45), in English and Khmer: the dialog says it is not known if it was saved and its button goes off; Cancel and Escape read the Calendar and the panel again with no old number or guest, and the focus goes to the panel's content; a step that was never sent still says it was not saved."
+    },
+    {
+      "test_id": "TEST-FE-2838",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "Check in and Check out in the Today panel refused with 409 or 412 (UX-42, UX-45), in English and Khmer: the dialog closes, the Calendar and the panel are read again, and the panel says why with the step and the guest's name and keeps the focus; the message goes with the panel or the next step; after a 401, 403 or 422 the dialog stays and nothing is read."
+    },
+    {
+      "test_id": "TEST-FE-2840",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The steps on the page of one booking (UX-45), in English and Khmer: with no clear answer the page says it is not known if it was saved; after it, and after a 409 or 412, the booking is read again, what was typed stays and no step can be sent until a read works; a read that fails says so with Try again; after another refusal, or a step never sent, nothing is read."
+    },
+    {
+      "test_id": "TEST-FE-2842",
+      "upstream_ids": [
+        "DL-388",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Online card of Short stays (UX-45), in English and Khmer: when only the read of the booking sites fails it says it could not be loaded, with Try again, which reads the whole panel; an empty list still says there are no calendar links; a person who may not see the sites has no card."
+    },
+    {
+      "test_id": "TEST-FE-2844",
+      "upstream_ids": [
+        "DL-388",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays (UX-45): after Later or Earlier, when the panel's own read fails, the old numbers go and the failed notice and Try again show."
+    },
+    {
+      "test_id": "TEST-FE-2846",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-007",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "A step on the page of one booking that does not go through (UX-42, UX-45), in English and Khmer: the page moves to the message and the focus goes to it, for no clear answer, each refusal and a step never sent, also when the same message comes a second time and after Try again; what was typed stays; a step that works does not move the page."
+    },
+    {
       "test_id": "TEST-FE-2775",
       "upstream_ids": [
         "DL-388"
