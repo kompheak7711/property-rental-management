@@ -11,16 +11,25 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
+import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
 from property_rental.app import create_app
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
 from property_rental.ledger_money_api import (
     ACTIONS,
+    HOLD_TABLES,
+    KEYED,
+    TARGET_ANSWERS,
     LedgerMoneyConflict,
+    LedgerMoneyFlow,
     LedgerMoneyInvalid,
+    LedgerMoneyKeyReused,
     LedgerMoneyNotFound,
     LedgerMoneyRefused,
+    PostgresLedgerMoneyFlow,
+    Saved,
 )
 
 HEADERS = {
@@ -46,6 +55,8 @@ class InMemoryMoney:
     refuse: Exception | None = None
     # The forms whose record waits for the Owner (DL-373, DL-374).
     held: set[str] = field(default_factory=set)
+    # The key that came with each save that reached the flow (DL-397).
+    keys: list[UUID | None] = field(default_factory=list)
 
     def write(
         self,
@@ -54,7 +65,9 @@ class InMemoryMoney:
         actor_id: str,
         values: dict[str, Any],
         target_id: UUID | None = None,
-    ) -> UUID | None:
+        key: UUID | None = None,
+    ) -> Saved:
+        self.keys.append(key)
         if property_id != self.property_id:
             raise LedgerMoneyNotFound
         if self.refuse is not None:
@@ -64,7 +77,10 @@ class InMemoryMoney:
         self.writes.append((action, actor_id, values, target_id))
         if action == "submit_request":
             self.requests.append({"id": str(uuid4()), "requested_by": actor_id})
-        return uuid4()
+        return Saved(
+            target_id if action in TARGET_ANSWERS else uuid4(),
+            action in self.held if action in HOLD_TABLES else None,
+        )
 
     def expense_requests(
         self, property_id: UUID, *, requested_by: str | None
@@ -76,16 +92,16 @@ class InMemoryMoney:
         assert property_id == self.property_id
         return ({"view": view},)
 
-    def waiting(self, action: str, record_id: UUID) -> bool:
-        del record_id
-        return action in self.held
-
 
 def client(flow: InMemoryMoney, *capabilities: str) -> TestClient:
+    return client_of(flow, flow.property_id, *capabilities)
+
+
+def client_of(flow: LedgerMoneyFlow, property_id: UUID, *capabilities: str) -> TestClient:
     who = AuthenticatedActor(
         actor_id=str(uuid4()),
         capability_grants=frozenset(
-            CapabilityGrant(capability=name, property_ids=frozenset({str(flow.property_id)}))
+            CapabilityGrant(capability=name, property_ids=frozenset({str(property_id)}))
             for name in capabilities
         ),
     )
@@ -343,3 +359,131 @@ def test_only_the_owner_decides_a_waiting_expense_or_cash_count() -> None:
         assert listed.status_code == 200 and listed.json()["data"] == [{"view": view}]
         assert listed.headers["Cache-Control"] == "private, no-store"
         assert client(flow, "expenses.record").get(base + f"/ledger/{view}").status_code == 403
+
+
+EXPENSE = {
+    "expense_date": "2027-01-05",
+    "account_code": "6050",
+    "description": "Paint",
+    "amount_cents": 900,
+    "paid_from_code": "1010",
+    "bill": {"no_bill_reason": "No bill given"},
+}
+
+
+def test_the_ledger_routes_take_a_key_and_answer_a_reused_one() -> None:
+    """DL-397: the 12 saves of Supplier bills, Expenses and Expense requests pass their key on; a
+    save without one is taken as before; a key used for another save answers 409. The right is
+    checked before any answer, so a repeat shows nothing to a person who lost it."""
+    flow = InMemoryMoney()
+    base = f"/api/v1/properties/{flow.property_id}"
+    target = uuid4()
+    request, ledger = f"/expense-requests/{target}", "/ledger"
+    paid = {"from_code": "1010", "paid_on": "2027-01-05"}
+    reason = {"reason": "Typed twice"}
+    brought = {"spent_cents": 900, "spent_on": "2027-01-05", "bill": {"no_bill_reason": "Lost"}}
+    routes: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
+        ("add_supplier", f"{ledger}/suppliers", "expenses.request", {"name": "Paint shop"}),
+        ("submit_request", "/expense-requests", "expenses.request", REQUEST),
+        ("decide_request", f"{request}/decision", "expenses.approve", {"approve": True}),
+        ("give_advance", f"{request}/advance", "expenses.record", paid),
+        ("record_bill", f"{request}/bill", "expenses.record", brought),
+        ("pay_back_staff", f"{request}/pay-back", "expenses.record", paid),
+        ("void_request", f"{request}/void", "expenses.request", reason),
+        ("record_expense", f"{ledger}/expenses", "expenses.record", EXPENSE),
+        (
+            "decide_expense_hold",
+            f"{ledger}/expense-holds/{target}/decision",
+            "expenses.approve_over_limit",
+            {"approve": True},
+        ),
+        ("void_expense", f"{ledger}/expenses/{target}/void", "expenses.record", reason),
+        (
+            "pay_bill",
+            f"{ledger}/supplier-bills/{target}/payments",
+            "supplier_bills.pay",
+            paid | {"amount_cents": 100},
+        ),
+        (
+            "reverse_bill_payment",
+            f"{ledger}/bill-payments/{target}/reversal",
+            "supplier_bills.pay",
+            reason,
+        ),
+    )
+    assert {action for action, *_ in routes} == set(KEYED)
+    for action, path, right, body in routes:
+        person, key = client(flow, right), uuid4()
+        keyed = HEADERS | {"Idempotency-Key": str(key)}
+        answer = person.post(base + path, json=body, headers=keyed)
+        # The status kept with the key is the status of the route.
+        assert answer.status_code == KEYED[action], (action, answer.text)
+        assert (flow.writes[-1][0], flow.keys[-1]) == (action, key)
+        assert person.post(base + path, json=body, headers=HEADERS).status_code == KEYED[action]
+        assert (flow.writes[-1][0], flow.keys[-1]) == (action, None)
+        reached = len(flow.keys)
+        bad = HEADERS | {"Idempotency-Key": "not-a-uuid"}
+        assert person.post(base + path, json=body, headers=bad).status_code == 422, action
+        other = client(flow, "ledger.read")
+        assert other.post(base + path, json=body, headers=keyed).status_code == 403, action
+        assert len(flow.keys) == reached, action
+        flow.refuse = LedgerMoneyKeyReused()
+        answer = person.post(base + path, json=body, headers=keyed)
+        flow.refuse = None
+        assert answer.status_code == 409, action
+        assert answer.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED", action
+
+
+class OneConnection:
+    """A database that answers one connection only: the second one is refused."""
+
+    def __init__(self, made: UUID) -> None:
+        self.made = made
+        self.opened = 0
+        self.row: tuple[Any, ...] | None = None
+
+    def connect(self, *_: object, **__: object) -> OneConnection:
+        self.opened += 1
+        if self.opened > 1:
+            raise psycopg.OperationalError("The connection is lost")
+        return self
+
+    def __enter__(self) -> OneConnection:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def execute(self, query: str, _: object = None) -> OneConnection:
+        answers: dict[str, tuple[Any, ...]] = {
+            "app.properties": (1,),
+            "app.gl_find_save_key": (None,),
+            "app.gl_record_expense": (self.made,),
+            "app.gl_expense_holds": (True,),
+        }
+        self.row = next((row for name, row in answers.items() if name in query), (None,))
+        return self
+
+    def fetchone(self) -> tuple[Any, ...] | None:
+        return self.row
+
+
+def test_a_saved_expense_opens_no_second_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LED-02 (DL-397): "waiting" is read in the transaction of the save. A connection lost after
+    the save was kept can no longer turn a recorded expense into an error."""
+    property_id, made = uuid4(), uuid4()
+    sent: tuple[dict[str, str], ...] = ({}, {"Idempotency-Key": str(uuid4())})
+    for key in sent:
+        database = OneConnection(made)
+        flow = PostgresLedgerMoneyFlow("postgresql://unused")
+        person = client_of(flow, property_id, "expenses.record")
+        with monkeypatch.context() as patch:
+            patch.setattr(psycopg, "connect", database.connect)
+            answer = person.post(
+                f"/api/v1/properties/{property_id}/ledger/expenses",
+                json=EXPENSE,
+                headers=HEADERS | key,
+            )
+        assert answer.status_code == 201, answer.text
+        assert answer.json()["data"] == {"id": str(made), "waiting": True}
+        assert database.opened == 1

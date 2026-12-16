@@ -15,8 +15,10 @@ default bundles), opens this year in the ledger inside its transaction, and roll
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -34,10 +36,15 @@ from property_rental.ledger_money_api import (
     ACTIONS,
     LedgerMoneyConflict,
     LedgerMoneyInvalid,
+    LedgerMoneyKeyReused,
     LedgerMoneyNotFound,
     LedgerMoneyRefused,
+    LedgerMoneyUnavailable,
     PostgresLedgerMoneyFlow,
+    Saved,
+    _digest,
 )
+from test_migrations import _run_alembic, _temporary_migration_database
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_move_in_migration import runtime_database_url
 from test_unit_migration import insert_actor, insert_property
@@ -911,7 +918,7 @@ def test_the_api_flow_calls_each_function_and_reads_the_records(
 
     def write(action: str, actor: UUID, target: UUID | None = None, **values: Any) -> UUID | None:
         fields = {name: values.get(name) for name in ACTIONS[action].fields}
-        return flow.write(action, prop, str(actor), fields, target)
+        return flow.write(action, prop, str(actor), fields, target).record_id
 
     write(
         "owner_money",
@@ -1006,3 +1013,359 @@ def test_the_api_flow_calls_each_function_and_reads_the_records(
     expenses = flow.rows("expenses", prop)
     assert {row["status"] for row in expenses} == {"POSTED", "VOID"}
     assert [row["name"] for row in flow.rows("suppliers", prop)] == ["Dara Plumbing"]
+
+
+NO_BILL: dict[str, Any] = {"photo_ids": [], "no_bill_reason": "No bill given"}
+FIND_KEY = "SELECT app.gl_find_save_key(%s, %s, %s, %s)"
+KEEP_KEY = "SELECT app.gl_keep_save_key(%s, %s, %s, %s, %s, 201, %s, NULL)"
+
+
+class Sender:
+    """Sends Ledger saves with a key, as the routes do (DL-397)."""
+
+    def __init__(self, books: Books) -> None:
+        self.books = books
+        self.flow = PostgresLedgerMoneyFlow("postgresql://unused")
+
+    def send(
+        self,
+        action: str,
+        actor: UUID,
+        key: UUID | None,
+        target: UUID | None = None,
+        **values: Any,
+    ) -> Saved:
+        fields = {name: values.get(name) for name in ACTIONS[action].fields}
+        if "bill" in values:
+            fields["bill"] = values["bill"]
+        return self.flow.write(action, self.books.property_id, str(actor), fields, target, key)
+
+    def counts(self) -> dict[str, int]:
+        return {
+            table: int(
+                self.books.scalar(
+                    f"SELECT count(*) FROM app.{table} WHERE property_id = %s",
+                    (self.books.property_id,),
+                )
+            )
+            for table in (
+                "gl_suppliers",
+                "gl_expense_requests",
+                "gl_expenses",
+                "gl_expense_holds",
+                "gl_bill_payments",
+                "gl_journal_entries",
+                "gl_save_keys",
+            )
+        }
+
+    def twice(
+        self, table: str, action: str, actor: UUID, target: UUID | None = None, **values: Any
+    ) -> Saved:
+        """One save sent two times with one key: one new record, and the same answer."""
+        key, before = uuid4(), self.counts()
+        first = self.send(action, actor, key, target, **values)
+        after = self.counts()
+        assert after[table] == before[table] + 1, action
+        assert after["gl_save_keys"] == before["gl_save_keys"] + 1, action
+        assert self.send(action, actor, key, target, **values) == first, action
+        assert self.counts() == after, action
+        return first
+
+
+def test_the_same_ledger_save_sent_twice_is_recorded_once(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DL-397: a part payment, a request, a waiting expense, a supplier and a void sent twice
+    with one key count once, and the second answer is the first one."""
+    books.owner_money_in("1010", 100_000)
+    monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(books.connection))
+    sender, day = Sender(books), books.today.isoformat()
+    supplier = sender.twice("gl_suppliers", "add_supplier", books.staff, name="Paint shop")
+    request: dict[str, Any] = {
+        "kind": "REQUEST",
+        "account_code": "6050",
+        "description": "Pipe",
+        "reason": "Leak",
+        "amount_cents": 3_000,
+        "currency": "USD",
+        "paid_how": "ADVANCE",
+    }
+    asked = sender.twice("gl_expense_requests", "submit_request", books.staff, **request)
+    assert asked.waiting is None
+    expense: dict[str, Any] = {
+        "expense_date": day,
+        "account_code": "6050",
+        "description": "Paint",
+        "amount_cents": 2_000,
+        "currency": "USD",
+        "bill": NO_BILL,
+    }
+    later = sender.twice(
+        "gl_expenses",
+        "record_expense",
+        books.manager,
+        **expense | {"supplier_id": supplier.record_id},
+    )
+    assert later.waiting is False
+    bill = books.scalar(
+        "SELECT id FROM app.gl_supplier_bills WHERE expense_id = %s", (later.record_id,)
+    )
+    part = {"from_code": "1010", "paid_on": day, "amount_cents": 500}
+    paid = sender.twice("gl_bill_payments", "pay_bill", books.owner, bill, **part)
+    assert (
+        books.scalar(
+            "SELECT sum(amount_cents) FROM app.gl_bill_payments WHERE supplier_bill_id = %s",
+            (bill,),
+        )
+        == 500
+    )
+    sender.twice(
+        "gl_journal_entries",
+        "reverse_bill_payment",
+        books.owner,
+        paid.record_id,
+        reason="Wrong amount",
+    )
+    # Above the Expense limit the Manager's expense waits; a repeat says the same.
+    big = sender.twice(
+        "gl_expense_holds",
+        "record_expense",
+        books.manager,
+        **expense | {"amount_cents": 24_000, "paid_from_code": "1010"},
+    )
+    assert big.waiting is True
+    voided = sender.twice(
+        "gl_journal_entries",
+        "void_expense",
+        books.manager,
+        later.record_id,
+        reason="Typed twice",
+    )
+    assert voided == Saved(later.record_id)
+    # Without a key each send is a save of its own, as before.
+    before = sender.counts()
+    for _ in range(2):
+        sender.send("submit_request", books.staff, None, **request)
+    after = sender.counts()
+    assert after["gl_expense_requests"] == before["gl_expense_requests"] + 2
+    assert after["gl_save_keys"] == before["gl_save_keys"]
+
+
+def test_a_reused_ledger_key_is_refused_and_a_refused_save_keeps_no_key(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DL-397: a key stands for one whole save: the command, the record it acts on and every
+    field, with the bill photos and reasons. Any other save with it is refused and saves nothing.
+    A save that was refused kept no key. A key belongs to one person and one Property."""
+    books.owner_money_in("1010", 100_000)
+    monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(books.connection))
+    sender, day = Sender(books), books.today.isoformat()
+    expense: dict[str, Any] = {
+        "expense_date": day,
+        "account_code": "6050",
+        "description": "Paint",
+        "amount_cents": 2_000,
+        "currency": "USD",
+        "paid_from_code": "1010",
+        "bill": NO_BILL,
+    }
+    key = uuid4()
+    made = sender.send("record_expense", books.manager, key, **expense)
+    void_key = uuid4()
+    other = sender.send("record_expense", books.manager, uuid4(), **expense | {"amount_cents": 700})
+    sender.send(
+        "void_expense", books.manager, void_key, other.record_id, reason="Typed for another unit"
+    )
+    kept = sender.counts()
+    changes: tuple[dict[str, Any], ...] = (
+        {"amount_cents": 2_001},
+        {"description": "Paint and brushes"},
+        {"bill": NO_BILL | {"no_bill_reason": "The bill is lost"}},
+        {"bill": NO_BILL | {"photo_ids": [uuid4()]}},
+        {"bill": NO_BILL | {"repeat_reason": "Two walls"}},
+    )
+    for changed in changes:
+        with pytest.raises(LedgerMoneyKeyReused):
+            sender.send("record_expense", books.manager, key, **expense | changed)
+    reason = {"reason": "Typed for another unit"}
+    for action, target in (
+        ("void_expense", made.record_id),  # another record, the same command and fields
+        ("void_request", other.record_id),  # another command, the same record and fields
+    ):
+        with pytest.raises(LedgerMoneyKeyReused):
+            sender.send(action, books.manager, void_key, target, **reason)
+    assert sender.counts() == kept
+    # The first save still gets its own answer.
+    assert sender.send("record_expense", books.manager, key, **expense) == made
+
+    # A refused save kept no key: the form is corrected and sent again with the same key.
+    supplier = sender.send("add_supplier", books.staff, uuid4(), name="Paint shop")
+    unpaid = expense | {"amount_cents": 1_500, "paid_from_code": None}
+    unpaid["supplier_id"] = supplier.record_id
+    later = sender.send("record_expense", books.manager, uuid4(), **unpaid)
+    bill = books.scalar(
+        "SELECT id FROM app.gl_supplier_bills WHERE expense_id = %s", (later.record_id,)
+    )
+    pay_key, before = uuid4(), sender.counts()
+    part = {"from_code": "1010", "paid_on": day}
+    with pytest.raises(LedgerMoneyInvalid):
+        sender.send("pay_bill", books.owner, pay_key, bill, **part, amount_cents=1_501)
+    assert sender.counts() == before
+    sender.send("pay_bill", books.owner, pay_key, bill, **part, amount_cents=1_500)
+    assert sender.counts()["gl_bill_payments"] == before["gl_bill_payments"] + 1
+
+    # The same key of another person, or of another Property, is a key of its own.
+    shared = uuid4()
+    mine = sender.send("add_supplier", books.staff, shared, name="Tile shop")
+    theirs = sender.send("add_supplier", books.other_staff, shared, name="Glass shop")
+    assert mine.record_id != theirs.record_id
+    assert books.scalar(FIND_KEY, (uuid4(), books.staff, shared, "0" * 64)) is None
+
+
+def test_a_second_ledger_send_waits_for_the_first() -> None:
+    """DL-397: while the first send runs, the second waits at most 3 seconds. The first saved: its
+    answer. The first refused: the second is tried itself. Still running: nothing is saved."""
+    with _temporary_migration_database("prm_ledger_save_keys") as url:
+        upgraded = _run_alembic("upgrade", "head")
+        assert upgraded.returncode == 0, upgraded.stderr
+        with psycopg.connect(url) as connection:
+            prop = insert_property(connection, insert_actor(connection))
+            staff = Books(connection, prop, start=False).staff
+            connection.commit()
+            flow = PostgresLedgerMoneyFlow(url)
+            fields: dict[str, Any] = {"name": "Paint shop", "phone": None, "note": None}
+            digest = _digest("add_supplier", None, fields)
+
+            def send(key: UUID) -> Saved:
+                return flow.write("add_supplier", prop, str(staff), fields, None, key)
+
+            def begin(first: Connection, key: UUID) -> UUID:
+                """The first send, up to just before its commit."""
+                assert first.execute(FIND_KEY, (prop, staff, key, digest)).fetchone() == (None,)
+                row = first.execute(
+                    "SELECT app.gl_add_supplier(%s, %s, 'Paint shop', NULL, NULL, %s)",
+                    (prop, staff, uuid4()),
+                ).fetchone()
+                assert row is not None
+                first.execute(KEEP_KEY, (prop, staff, key, "add_supplier", digest, row[0]))
+                return UUID(str(row[0]))
+
+            def until_the_second_waits() -> None:
+                end = monotonic() + 2
+                while monotonic() < end:
+                    waits = connection.execute(
+                        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
+                        "AND database = (SELECT oid FROM pg_database "
+                        "WHERE datname = current_database())"
+                    ).fetchone()
+                    if waits is not None and waits[0] == 1:
+                        return
+                    sleep(0.05)
+                pytest.fail("The second send did not wait for the first")
+
+            def suppliers() -> int:
+                row = connection.execute("SELECT count(*) FROM app.gl_suppliers").fetchone()
+                assert row is not None
+                return int(row[0])
+
+            with ThreadPoolExecutor(1) as pool:
+                with psycopg.connect(url) as first:
+                    key = uuid4()
+                    made = begin(first, key)
+                    second = pool.submit(send, key)
+                    until_the_second_waits()
+                    first.commit()
+                    assert second.result(timeout=10) == Saved(made)
+                assert suppliers() == 1
+                with psycopg.connect(url) as first:
+                    key = uuid4()
+                    made = begin(first, key)
+                    second = pool.submit(send, key)
+                    until_the_second_waits()
+                    first.rollback()
+                    assert second.result(timeout=10).record_id not in (None, made)
+                assert suppliers() == 2
+                with psycopg.connect(url) as first:
+                    key = uuid4()
+                    begin(first, key)
+                    started = monotonic()
+                    with pytest.raises(LedgerMoneyUnavailable):
+                        send(key)
+                    assert 2.5 <= monotonic() - started < 10
+                    first.rollback()
+                assert suppliers() == 2
+
+            # The 3 seconds hold for the key only: the limits of the save itself stay.
+            connection.execute("SET LOCAL lock_timeout = '7s'")
+            connection.execute("SET LOCAL statement_timeout = '50s'")
+            connection.execute(FIND_KEY, (prop, staff, uuid4(), digest))
+            assert connection.execute(
+                "SELECT current_setting('lock_timeout'), current_setting('statement_timeout')"
+            ).fetchone() == ("7s", "50s")
+            connection.rollback()
+
+
+def test_ledger_save_keys_are_append_only_and_can_be_taken_back(
+    books: Books, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DL-397: the kept answer is the status, the id and "waiting", with no amount and no name.
+    Nobody changes a kept key, and the app's login reaches it only through the two functions. The
+    migration can be taken back: the keys go, the saved records stay."""
+    script = ScriptDirectory.from_config(Config(str(Path(__file__).parents[1] / "alembic.ini")))
+    revision = script.get_revision("20271015_501")
+    assert revision is not None and revision.down_revision == "20271014_500"
+    connection = books.connection
+    assert connection.execute(
+        "SELECT column_name, data_type FROM information_schema.columns "
+        "WHERE table_schema = 'app' AND table_name = 'gl_save_keys' ORDER BY ordinal_position"
+    ).fetchall() == [
+        ("property_id", "uuid"),
+        ("actor_id", "uuid"),
+        ("save_key", "uuid"),
+        ("command", "text"),
+        ("request_digest", "text"),
+        ("answer_status", "smallint"),
+        ("record_id", "uuid"),
+        ("waiting", "boolean"),
+        ("saved_at", "timestamp with time zone"),
+    ]
+    for role in ("prm_runtime", "prm_financial", "prm_bootstrap"):
+        assert connection.execute(
+            "SELECT has_table_privilege(%s, 'app.gl_save_keys', "
+            "'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'), "
+            "has_function_privilege(%s, 'app.gl_find_save_key(uuid,uuid,uuid,text)', 'EXECUTE'), "
+            "has_function_privilege(%s, 'app.gl_keep_save_key(uuid,uuid,uuid,text,text,integer,"
+            "uuid,boolean)', 'EXECUTE')",
+            (role, role, role),
+        ).fetchone() == (False, role == "prm_runtime", role == "prm_runtime"), role
+
+    with monkeypatch.context() as patch:
+        patch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(connection))
+        key = uuid4()
+        made = Sender(books).send("add_supplier", books.staff, key, name="Paint shop")
+        with pytest.raises(LedgerMoneyInvalid, match="not valid"):
+            Sender(books).send("add_supplier", books.staff, UUID(int=0), name="Paint shop")
+    assert connection.execute(
+        "SELECT command, answer_status, record_id, waiting FROM app.gl_save_keys "
+        "WHERE save_key = %s",
+        (key,),
+    ).fetchone() == ("add_supplier", 201, made.record_id, None)
+    for statement in (
+        "UPDATE app.gl_save_keys SET waiting = true",
+        "DELETE FROM app.gl_save_keys",
+        "TRUNCATE app.gl_save_keys",
+    ):
+        with pytest.raises(psycopg.Error) as caught:
+            with connection.transaction():
+                connection.execute(statement)
+        assert caught.value.sqlstate == "55000", statement
+
+    monkeypatch.setattr(revision.module.op, "execute", connection.execute)
+    revision.module.downgrade()
+    assert books.scalar("SELECT to_regclass('app.gl_save_keys') IS NULL")
+    assert books.scalar("SELECT name FROM app.gl_suppliers WHERE id = %s", (made.record_id,)) == (
+        "Paint shop"
+    )
+    revision.module.upgrade()
+    assert books.scalar("SELECT count(*) FROM app.gl_save_keys") == 0

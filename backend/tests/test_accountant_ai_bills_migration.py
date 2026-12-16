@@ -520,9 +520,9 @@ def test_the_forms_send_their_bill_in_the_same_transaction(
 
     def write(action: str, actor: UUID, target: UUID | None = None, **values: Any) -> UUID:
         fields: dict[str, Any] = {name: values.get(name) for name in ACTIONS[action].fields}
-        made = flow.write(action, prop, str(actor), fields | {"bill": values["bill"]}, target)
-        assert made is not None
-        return made
+        saved = flow.write(action, prop, str(actor), fields | {"bill": values["bill"]}, target)
+        assert saved.record_id is not None
+        return saved.record_id
 
     def counted() -> tuple[int, int]:
         row = books.connection.execute(
