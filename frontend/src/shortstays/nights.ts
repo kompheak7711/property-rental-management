@@ -8,6 +8,31 @@ import type {
   SiteHold,
 } from "./shortStaysClient";
 
+/**
+ * DL-388: still to check in on this day ("yyyy-mm-dd"). Home's Check in today counts these
+ * bookings and the Bookings list it opens shows them, so both use this one rule.
+ */
+export function arrivesOn(
+  booking: { status: string; check_in_on: string },
+  day: string,
+): boolean {
+  return (
+    booking.status === "BOOKED" &&
+    booking.check_in_on.slice(0, 10) === day.slice(0, 10)
+  );
+}
+
+/** DL-388: still to check out on this day, the same way for Home's Check out today. */
+export function leavesOn(
+  booking: { status: string; check_out_on: string },
+  day: string,
+): boolean {
+  return (
+    booking.status === "CHECKED_IN" &&
+    booking.check_out_on.slice(0, 10) === day.slice(0, 10)
+  );
+}
+
 export type Night =
   | { kind: "FREE" }
   | {

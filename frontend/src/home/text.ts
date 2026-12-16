@@ -58,14 +58,13 @@ const TEXT = {
   // UI v81 round 4 (owner 08/11/2026): the Birthdays card (design i18n).
   n_bday: ["Birthdays", "ថ្ងៃកំណើត"],
   n_week_s: ["Today to {0}", "ថ្ងៃនេះ ដល់ {0}"],
-  // Owner 12/11/2026: two Short stays cards, and Low stock in place of Paid on time. Khmer is
+  // DL-388: the two Short stays cards count today's guests; the note says all of them. Khmer is
   // new and needs the native check.
-  n_ssb: ["Bookings", "ការកក់ស្នាក់នៅខ្លី"], // new
-  n_ssb_s: ["{0} arrive today", "{0} មកដល់ថ្ងៃនេះ"], // new
-  n_ssb_s1: ["1 arrives today", "1 មកដល់ថ្ងៃនេះ"], // new
-  n_ssin: ["Checked in", "ភ្ញៀវស្នាក់នៅខ្លីបានចូល"], // new
-  n_ssin_s: ["{0} check out today", "{0} ចេញថ្ងៃនេះ"], // new
-  n_ssin_s1: ["1 checks out today", "1 ចេញថ្ងៃនេះ"], // new
+  n_cin: ["Check in today", "ភ្ញៀវចូលថ្ងៃនេះ"], // new
+  n_cin_s: ["{0} booked", "បានកក់ {0}"], // new
+  n_cout: ["Check out today", "ភ្ញៀវចេញថ្ងៃនេះ"], // new
+  n_cout_s: ["{0} staying now", "កំពុងស្នាក់ {0}"], // new
+  // Owner 12/11/2026: Low stock in place of Paid on time.
   n_low: ["Low stock", "ស្តុកតិច"],
 
   todo_t: ["Tasks", "ការងារត្រូវធ្វើ"],
