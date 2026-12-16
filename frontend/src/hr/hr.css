@@ -99,11 +99,10 @@ input[type="file"].hr-file::file-selector-button:hover {
 }
 
 /* On a phone the title and switches at the top of a Staff list card keep a gap from its
-   edge, like the rows under them. */
+   edge, like the rows under them. Attendance has the shared PanelHeader (shell/screens.css). */
 @media (max-width: 639px) {
   .shell-page:is(
       [data-page="employees"],
-      [data-page="attendance"],
       [data-page="loans"],
       [data-page="payroll"]
     )

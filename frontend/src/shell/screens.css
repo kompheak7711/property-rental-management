@@ -3597,6 +3597,53 @@ a.ui-home-kpi.none {
   gap: 8px;
 }
 
+/* UI standard UX-34: the panel header as the top row of a card without padding of its own. The
+   title stands 16 px inside the card and the controls end 16 px from its right edge, also when
+   they wrap under the title. A second group of controls (a filter row) and the note right under
+   the header line up with the title. */
+.ui-card.pad0 > .ui-panel-head {
+  align-items: center;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.ui-card.pad0 > .ui-panel-head h2 {
+  font-size: var(--fs-l);
+}
+
+.ui-card.pad0 > .ui-panel-head + .ui-filters,
+.ui-card.pad0 > .ui-panel-note {
+  margin: 0;
+  padding: 0 16px 12px;
+}
+
+@media (min-width: 640px) {
+  .ui-card.pad0 > .ui-panel-head > .ui-panel-actions {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+
+/* On a phone the controls are on the row under the title, at the left. */
+@media (max-width: 639px) {
+  .ui-card.pad0 > .ui-panel-head > .ui-panel-actions {
+    flex: 1 1 100%;
+  }
+}
+
+/* In the short fitted look the card has padding of its own (12 px 16 px). */
+body.ui-fit.ui-short .ui-card.pad0 > .ui-panel-head,
+body.ui-fit.ui-short .ui-card.pad0 > .ui-panel-head + .ui-filters,
+body.ui-fit.ui-short .ui-card.pad0 > .ui-panel-note {
+  padding: 0;
+}
+
+@media print {
+  .ui-card.pad0 > .ui-panel-head > .ui-panel-actions {
+    display: none;
+  }
+}
+
 /* Empty state: a heading, one line and an action. */
 .ui-empty-state {
   display: grid;

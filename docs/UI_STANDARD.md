@@ -139,7 +139,7 @@ a phone get 2.
 | UX-31 | A list page is a `ListLayout`: the bar with the count and filters, then the table. From 1024 × 700 px only the table scrolls. | `ListLayout`, `DataTable` | DL-388 | TEST-FE-1916 |
 | UX-32 | The fitted look of a list page changes spacing only. It never moves the head and never makes a control smaller than 44 px. | `ListLayout` | DL-388 | P6, Screen check 2 |
 | UX-33 | An overview page puts its section cards in two equal columns from 1024 px and one column under it. Cards in one row have the same height. | `OverviewGrid` | DL-388 | Screen check 14; P1; review |
-| UX-34 | A card's top row has padding, its title at the left and at most one group of controls at the right. A second group goes on the next row. No title touches the card's edge. | `PanelHeader`, `ListLayout` bar | DL-388 | review |
+| UX-34 | A card's top row has padding, its title at the left and at most one group of controls at the right. A second group goes on the next row. No title touches the card's edge. | `PanelHeader`, `ListLayout` bar | DL-388 | Screen check 15 (Attendance), review |
 
 ## 3.6 Settings: spacing, type, corners, widths, colour
 
@@ -244,6 +244,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 14 (the HR overview in English and Khmer: the section cards in two equal columns from 1024 px and one under it, the cards of one row at one height, no capitals and no letter spacing on the card titles and labels) | `e2e/screens.spec.ts` | UX-33, UX-37 |
+| Screen check 15 (the top row of the five Attendance cards in English and Khmer: the title and the note under it inside the card, the controls at the right from 640 px and on the title's line from 1024 px, the shift switch on a row of its own) | `e2e/screens.spec.ts` | UX-34 |
 | Screen check 9 (one page header, one `<h1>`, nothing of the page above the header) | `e2e/screens.spec.ts` | UX-01, UX-08 |
 | Screen check 10 (one title line: the title at one height with or without a line under it, with or without buttons and on a record page; a button beside the title centred on its line; Back above the title) | `e2e/screens.spec.ts` | UX-01, UX-02 |
 | Screen check 13 (the Supplier bills table at 1440×900 and 1366×768, in English and Khmer: the table is not wider than its box and all seven columns show, uncut) | `e2e/screens.spec.ts` | UX-47 |

@@ -12,7 +12,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { Chip, Dialog } from "../shell/ui";
+import { Chip, Dialog, PanelHeader } from "../shell/ui";
 import { hashForShow, useShowFromAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import {
@@ -284,36 +284,51 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
     <>
       <Done text={done} />
       <section aria-labelledby="hr-ad" className="ui-card pad0">
+        <PanelHeader
+          actions={
+            <>
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  move(-1);
+                }}
+                type="button"
+              >
+                {ht(language, "a_day_before")}
+              </button>
+              <button
+                className="ui-btn"
+                disabled={sheet.day >= sheet.today}
+                onClick={() => {
+                  move(1);
+                }}
+                type="button"
+              >
+                {ht(language, "a_next_day")}
+              </button>
+            </>
+          }
+          badge={
+            sheet.locked && (
+              <Chip icon="lock" tone="neutral">
+                {ht(language, "a_locked")}
+              </Chip>
+            )
+          }
+          headingId="hr-ad"
+          title={
+            <>
+              {ht(language, "a_day")} ·{" "}
+              <span className="ui-num">
+                {codeText(language, "wd_", String(weekdayOf(sheet.day)))}{" "}
+                {dayText(sheet.day)}
+              </span>
+              {sheet.day === sheet.today && ` (${ht(language, "a_today")})`}
+            </>
+          }
+        />
+        {/* UI standard UX-34: the second group of controls is on a row of its own. */}
         <div className="ui-filters">
-          <h2 id="hr-ad">
-            {ht(language, "a_day")} ·{" "}
-            <span className="ui-num">
-              {codeText(language, "wd_", String(weekdayOf(sheet.day)))}{" "}
-              {dayText(sheet.day)}
-            </span>
-            {sheet.day === sheet.today && ` (${ht(language, "a_today")})`}
-          </h2>
-          <span className="ui-actions">
-            <button
-              className="ui-btn"
-              onClick={() => {
-                move(-1);
-              }}
-              type="button"
-            >
-              {ht(language, "a_day_before")}
-            </button>
-            <button
-              className="ui-btn"
-              disabled={sheet.day >= sheet.today}
-              onClick={() => {
-                move(1);
-              }}
-              type="button"
-            >
-              {ht(language, "a_next_day")}
-            </button>
-          </span>
           <div
             aria-label={ht(language, "a_shift")}
             className="ui-seg hr-shift-seg"
@@ -357,11 +372,6 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
               ))}
             </select>
           </label>
-          {sheet.locked && (
-            <Chip icon="lock" tone="neutral">
-              {ht(language, "a_locked")}
-            </Chip>
-          )}
         </div>
         {sheet.locked && (
           <p className="ui-notice warn">
@@ -792,36 +802,41 @@ function WeekPlan({ language, propertyId, api, active }: PartProps) {
     <>
       <Done text={done} />
       <section aria-labelledby="hr-aw" className="ui-card pad0">
-        <div className="ui-filters">
-          <h2 id="hr-aw">
-            {ht(language, "a_week")} ·{" "}
-            <span className="ui-num">
-              {dayText(week.monday)} – {dayText(addDays(week.monday, 6))}
-            </span>
-          </h2>
-          <span className="ui-actions">
-            <button
-              className="ui-btn"
-              onClick={() => {
-                setDone(null);
-                setMonday(addDays(week.monday, -7));
-              }}
-              type="button"
-            >
-              {ht(language, "a_week_before")}
-            </button>
-            <button
-              className="ui-btn"
-              onClick={() => {
-                setDone(null);
-                setMonday(addDays(week.monday, 7));
-              }}
-              type="button"
-            >
-              {ht(language, "a_next_week")}
-            </button>
-          </span>
-        </div>
+        <PanelHeader
+          actions={
+            <>
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setDone(null);
+                  setMonday(addDays(week.monday, -7));
+                }}
+                type="button"
+              >
+                {ht(language, "a_week_before")}
+              </button>
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setDone(null);
+                  setMonday(addDays(week.monday, 7));
+                }}
+                type="button"
+              >
+                {ht(language, "a_next_week")}
+              </button>
+            </>
+          }
+          headingId="hr-aw"
+          title={
+            <>
+              {ht(language, "a_week")} ·{" "}
+              <span className="ui-num">
+                {dayText(week.monday)} – {dayText(addDays(week.monday, 6))}
+              </span>
+            </>
+          }
+        />
         {week.people.length === 0 ? (
           <p className="ui-empty">{ht(language, "a_nobody")}</p>
         ) : (
@@ -1098,48 +1113,51 @@ function Overtime({ language, propertyId, api, active }: PartProps) {
     <>
       <Done text={done} />
       <section aria-labelledby="hr-ao" className="ui-card pad0">
-        <div className="ui-filters">
-          <h2 id="hr-ao">
-            {ht(language, "ot_title")} · {monthLabel(language, list.month)}
-          </h2>
-          <span className="ui-actions">
-            <button
-              className="ui-btn"
-              onClick={() => {
-                setDone(null);
-                setMonth(previousMonth(list.month));
-              }}
-              type="button"
-            >
-              {ht(language, "a_month_before")}
-            </button>
-            <button
-              className="ui-btn"
-              onClick={() => {
-                setDone(null);
-                setMonth(nextMonth(list.month));
-              }}
-              type="button"
-            >
-              {ht(language, "a_next_month")}
-            </button>
-            {list.can_request && (
+        <PanelHeader
+          actions={
+            <>
               <button
-                className="ui-btn primary"
-                disabled={people.data === null}
+                className="ui-btn"
                 onClick={() => {
                   setDone(null);
-                  setAsking(true);
+                  setMonth(previousMonth(list.month));
                 }}
                 type="button"
               >
-                <Icon name="plus" small />
-                {ht(language, "ot_request")}
+                {ht(language, "a_month_before")}
               </button>
-            )}
-          </span>
-        </div>
-        <p className="ui-muted ui-small">{ht(language, "ot_ask_note")}</p>
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  setDone(null);
+                  setMonth(nextMonth(list.month));
+                }}
+                type="button"
+              >
+                {ht(language, "a_next_month")}
+              </button>
+              {list.can_request && (
+                <button
+                  className="ui-btn primary"
+                  disabled={people.data === null}
+                  onClick={() => {
+                    setDone(null);
+                    setAsking(true);
+                  }}
+                  type="button"
+                >
+                  <Icon name="plus" small />
+                  {ht(language, "ot_request")}
+                </button>
+              )}
+            </>
+          }
+          headingId="hr-ao"
+          title={`${ht(language, "ot_title")} · ${monthLabel(language, list.month)}`}
+        />
+        <p className="ui-muted ui-small ui-panel-note">
+          {ht(language, "ot_ask_note")}
+        </p>
         <Failure text={approving.failure} />
         {list.requests.length === 0 ? (
           <p className="ui-empty">{ht(language, "ot_none")}</p>
@@ -1478,36 +1496,39 @@ function MonthSummary({ language, propertyId, api, active }: PartProps) {
   const shown = monthStart(data.month);
   return (
     <section aria-labelledby="hr-am" className="ui-card pad0">
-      <div className="ui-filters">
-        <h2 id="hr-am">
-          {ht(language, "m_title", monthLabel(language, shown))}
-        </h2>
-        <span className="ui-actions">
-          <button
-            className="ui-btn"
-            onClick={() => {
-              setMonth(previousMonth(shown));
-            }}
-            type="button"
-          >
-            {ht(language, "a_month_before")}
-          </button>
-          <button
-            className="ui-btn"
-            onClick={() => {
-              setMonth(nextMonth(shown));
-            }}
-            type="button"
-          >
-            {ht(language, "a_next_month")}
-          </button>
-        </span>
-        {data.locked && (
-          <Chip icon="lock" tone="neutral">
-            {ht(language, "a_locked")}
-          </Chip>
-        )}
-      </div>
+      <PanelHeader
+        actions={
+          <>
+            <button
+              className="ui-btn"
+              onClick={() => {
+                setMonth(previousMonth(shown));
+              }}
+              type="button"
+            >
+              {ht(language, "a_month_before")}
+            </button>
+            <button
+              className="ui-btn"
+              onClick={() => {
+                setMonth(nextMonth(shown));
+              }}
+              type="button"
+            >
+              {ht(language, "a_next_month")}
+            </button>
+          </>
+        }
+        badge={
+          data.locked && (
+            <Chip icon="lock" tone="neutral">
+              {ht(language, "a_locked")}
+            </Chip>
+          )
+        }
+        headingId="hr-am"
+        title={ht(language, "m_title", monthLabel(language, shown))}
+      />
       {data.locked && (
         <p className="ui-notice warn">{ht(language, "m_locked")}</p>
       )}
@@ -1607,10 +1628,8 @@ function Places({ language, propertyId, api, active }: PartProps) {
         </div>
       )}
       <section aria-labelledby="hr-aq" className="ui-card pad0">
-        <div className="ui-filters">
-          <h2 id="hr-aq">{ht(language, "a_places")}</h2>
-        </div>
-        <p className="ui-muted ui-small">
+        <PanelHeader headingId="hr-aq" title={ht(language, "a_places")} />
+        <p className="ui-muted ui-small ui-panel-note">
           {ht(language, "q_note", ht(language, "q_metres", data.qr_distance_m))}
           {!data.is_owner && ` ${ht(language, "q_owner_only")}`}
         </p>

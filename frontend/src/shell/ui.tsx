@@ -527,16 +527,20 @@ export function subTabFromAddress(
   return tab !== null && ids.includes(tab) ? tab : fallback;
 }
 
-/** UI v81 (B2): a panel's title, one line that says what it holds, and its "+ Add" button. */
+/** UI v81 (B2): a panel's title, one line that says what it holds, and its "+ Add" button.
+ *  `badge` is a state beside the title, such as "Locked"; `actions` is the one group of controls
+ *  at the right (UI standard UX-34). */
 export function PanelHeader({
   title,
+  badge,
   description,
   addLabel,
   onAdd,
   headingId,
   actions,
 }: {
-  title: string;
+  title: ReactNode;
+  badge?: ReactNode;
   description?: string;
   addLabel?: string;
   onAdd?: () => void;
@@ -546,7 +550,10 @@ export function PanelHeader({
   return (
     <div className="ui-panel-head">
       <div>
-        <h2 id={headingId}>{title}</h2>
+        <div className="ui-hrow">
+          <h2 id={headingId}>{title}</h2>
+          {badge}
+        </div>
         {description !== undefined && (
           <p className="ui-panel-sub">{description}</p>
         )}
