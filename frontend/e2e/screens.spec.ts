@@ -21,6 +21,8 @@
 // page, with the fitted look or without it (UX-01, UX-32). The fitted look stays (UX-32): at
 // 1440×900 Expense requests scrolls its table in its own box and the page does not scroll.
 // The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
+// The top row of each Attendance card (check 15, UX-34) has padding, its controls at the right
+// and the shift switch on the next row.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -728,6 +730,188 @@ for (const language of ["en", "km"])
         `overview cards, hr-overview, ${language} at ${String(width)}×${String(height)}:\n${problems.join("\n")}`,
       ).toEqual([]);
     });
+
+// 15. The top row of each Attendance view's card (T07c; UI standard UX-34, DL-388). The title
+//     stands at least 12 px inside the card. From 640 px the first group of controls ends as far
+//     from the card's right edge as the title starts from its left edge, and from 1024 px it is
+//     on the title's line. The shift switch of the Daily sheet (a drop-down list on a phone) is
+//     on a row of its own under both. The note under the title (Overtime, QR locations) starts
+//     where the title starts. 1 px is allowed.
+interface TopRow {
+  screen: string;
+  /** The id of the card's title. */
+  heading: string;
+  /** How many buttons the first group holds, so a missing button cannot make the check pass. */
+  buttons: number;
+  shift?: true;
+  note?: true;
+}
+const TOP_ROWS: readonly TopRow[] = [
+  { screen: "hr-attendance", heading: "hr-ad", buttons: 2, shift: true },
+  { screen: "hr-attendance-week", heading: "hr-aw", buttons: 2 },
+  {
+    screen: "hr-attendance-overtime",
+    heading: "hr-ao",
+    buttons: 3,
+    note: true,
+  },
+  { screen: "hr-attendance-month", heading: "hr-am", buttons: 2 },
+  { screen: "hr-attendance-places", heading: "hr-aq", buttons: 0, note: true },
+];
+
+/** Runs in the page. The card is found by its title's id and the controls by what they are and
+ *  where they are drawn, so the check does not depend on a class name. */
+function cardTopRow([row, width]: [TopRow, number]): string[] {
+  const problems: string[] = [];
+  const px = (value: number) => String(Math.round(value));
+  const title = document.getElementById(row.heading);
+  const card = title?.closest("section") ?? null;
+  if (title === null || card === null)
+    return [`no card with the title #${row.heading}`];
+  const table = card.querySelector("table");
+  if (table === null) return ["no table in the card"];
+  const drawn = (el: Element): boolean => {
+    const box = el.getBoundingClientRect();
+    return (
+      box.width > 1 &&
+      box.height > 1 &&
+      getComputedStyle(el).visibility !== "hidden"
+    );
+  };
+  const edge = card.getBoundingClientRect();
+  // Where the words start, not their box: a box may hold padding of its own.
+  const wordsFromLeft = (el: Element): number => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lefts = [...range.getClientRects()]
+      .filter((box) => box.width > 0)
+      .map((box) => box.left);
+    return Math.min(...lefts) - edge.left;
+  };
+
+  // The title inside the card.
+  const head = title.getBoundingClientRect();
+  const left = wordsFromLeft(title);
+  const top = head.top - edge.top;
+  if (left < 12 - 1)
+    problems.push(
+      `the title is ${px(left)} px from the card's left edge, not 12 or more (UX-34)`,
+    );
+  if (top < 12 - 1)
+    problems.push(
+      `the title is ${px(top)} px from the card's top edge, not 12 or more (UX-34)`,
+    );
+
+  // The controls above the table: a pressed button or a drop-down list is the shift switch.
+  const controls = [
+    ...card.querySelectorAll<HTMLElement>("button, select"),
+  ].filter(
+    (el) =>
+      drawn(el) &&
+      (el.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+  );
+  const isSwitch = (el: HTMLElement) =>
+    el instanceof HTMLSelectElement || el.hasAttribute("aria-pressed");
+  const group = controls
+    .filter((el) => !isSwitch(el))
+    .map((el) => el.getBoundingClientRect());
+  const shift = controls
+    .filter(isSwitch)
+    .map((el) => el.getBoundingClientRect());
+  if (group.length !== row.buttons)
+    problems.push(
+      `${String(group.length)} buttons in the first group, not ${String(row.buttons)}`,
+    );
+  if (group.length > 0 && width >= 640) {
+    const right = edge.right - Math.max(...group.map((box) => box.right));
+    if (Math.abs(right - left) > 1)
+      problems.push(
+        `the controls end ${px(right)} px from the card's right edge, the title starts ${px(left)} px from its left edge (UX-34)`,
+      );
+  }
+  if (
+    width >= 1024 &&
+    group.some((box) => box.top >= head.bottom || box.bottom <= head.top)
+  )
+    problems.push("the controls are not on the title's line (UX-34)");
+
+  // The second group: a row of its own, under the title and under the first group.
+  if (row.shift === true) {
+    if (shift.length === 0) problems.push("no shift switch in the card");
+    else {
+      const start = Math.min(...shift.map((box) => box.top));
+      const end = Math.max(...group.map((box) => box.bottom));
+      if (start < end - 1)
+        problems.push(
+          `the shift switch is on the same row as the day buttons: it starts ${px(end - start)} px above their bottom edge (UX-34)`,
+        );
+      if (start < head.bottom - 1)
+        problems.push(
+          `the shift switch is on the same row as the title: it starts ${px(head.bottom - start)} px above the title's bottom edge (UX-34)`,
+        );
+    }
+  }
+
+  // The note under the title is the card's first paragraph.
+  if (row.note === true) {
+    const note = [...card.querySelectorAll("p")].find(drawn);
+    if (note === undefined) problems.push("no note under the title");
+    else {
+      const noteLeft = wordsFromLeft(note);
+      if (Math.abs(noteLeft - left) > 1)
+        problems.push(
+          `the note under the title starts ${px(noteLeft)} px from the card's left edge, the title ${px(left)} px (UX-34)`,
+        );
+    }
+  }
+  return problems;
+}
+
+for (const language of ["en", "km"])
+  for (const [width, height] of [
+    [1920, 1080],
+    [1440, 900],
+    [1366, 650],
+    // A narrow desktop window with the menu open beside the page (from 1081 px): ATR-01.
+    [1100, 800],
+    [768, 1024],
+    [390, 844],
+  ] as const) {
+    const at = `${language} at ${String(width)}×${String(height)}`;
+    test(`card top row, attendance, ${at}`, async ({ browser, baseURL }) => {
+      const problems: string[] = [];
+      for (const row of TOP_ROWS) {
+        const screen = SCREENS.find((item) => item.name === row.screen);
+        if (screen === undefined) throw new Error(`no screen ${row.screen}`);
+        // A browser of its own for each view, as in check 10.
+        const context = await browser.newContext({
+          baseURL,
+          ignoreHTTPSErrors: true,
+          viewport: { width, height },
+        });
+        const page = await context.newPage();
+        await open(page, screen, { "chetana.language": language });
+        await expect(page.locator(`#${row.heading}`)).toBeVisible({
+          timeout: 30_000,
+        });
+        await page.waitForLoadState("networkidle");
+        await page.waitForTimeout(600);
+        const found = await page.evaluate(cardTopRow, [row, width] as [
+          TopRow,
+          number,
+        ]);
+        problems.push(
+          ...found.map((problem) => `${row.screen}, ${at}: ${problem}`),
+        );
+        await context.close();
+      }
+      expect(
+        problems,
+        `card top row, attendance, ${at}:\n${problems.join("\n")}`,
+      ).toEqual([]);
+    });
+  }
 
 // 11. The fitted look stays (K10 round 1, UX-32): on a laptop window of 1440×900, Expense
 //     requests keeps its table in a box of its own that scrolls (the table fit's "ui-tscroll"),
