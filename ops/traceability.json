@@ -83147,6 +83147,30 @@
       "notes": "Supplier bills, Expenses and Expense requests through the real client: each of the fourteen dialogs sends an Idempotency-Key (a UUID), the same one after a refusal and a changed field, and another one in a new dialog; Approve and Refuse of a waiting expense share one. A new supplier has a key of its own: after a lost answer it goes again with the same key and the same name, also when only the capitals changed and from a new dialog; after a refusal its corrected name goes with the same key."
     },
     {
+      "test_id": "TEST-FE-2847",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "A new supplier whose first send got a lost answer, through the real client: after a 401, a plain 403, a 404, a 409 IDEMPOTENCY_KEY_REUSED or a 422 without a Ledger code, the next press sends the same key and the name as first sent, also when only the capitals changed; after the Ledger's own refusal (403, 409 or 422 with its code) the next press sends the same key and the name as it is now."
+    },
+    {
+      "test_id": "TEST-FE-2849",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Sending a form with its bill after an earlier try with no clear answer: it is sent without the first search for a repeated bill, which would find that try; after BILL_REPEATED it still searches and gives the repeats for the warning. Without an earlier try it searches first, as before, and sends nothing when the bill repeats one."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

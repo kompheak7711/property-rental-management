@@ -336,6 +336,7 @@ export function ActionDialog({
               skip_expense: null,
             },
             sendBill,
+            work.notKnown,
           ),
         (result) => {
           if ("repeats" in result) {
@@ -363,7 +364,7 @@ export function ActionDialog({
       }}
       onSubmit={submit}
       submitLabel={label}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={title}
     >
       {body}

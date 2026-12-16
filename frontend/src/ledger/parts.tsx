@@ -63,11 +63,33 @@ export function useBusy(language: Language): {
 
 /** `useBusy` for a dialog whose save takes a key (DL-397): one key from when the dialog opens until
  * it closes, so every press in it sends the same one. */
-export function useSave(
-  language: Language,
-): ReturnType<typeof useBusy> & { key: string } {
+export function useSave(language: Language): ReturnType<typeof useBusy> & {
+  key: string;
+  /** The send buttons are off. `notKnown` itself says that closing reads the page again. */
+  sendOff: boolean;
+} {
   const [key] = useState(() => crypto.randomUUID());
-  return { ...useBusy(language), key };
+  const work = useBusy(language);
+  return { ...work, key, sendOff: work.notKnown };
+}
+
+/** The codes of the Ledger's own refusals (`ledger_money_api.py`). The server gives them after it
+ * looked for the key of the save and did not find it, so no earlier send with that key is saved
+ * (DL-397). Any other code leaves it not known: a 401, a plain 403 and a 422 for a bad body come
+ * before the server looks for the key, and a 404 can. `IDEMPOTENCY_KEY_REUSED` (409) must never be
+ * in this list: it means that an earlier save with the key is stored. */
+const LEDGER_REFUSALS: ReadonlySet<string> = new Set([
+  "LEDGER_MONEY_REFUSED",
+  "LEDGER_MONEY_INVALID",
+  "LEDGER_MONEY_CONFLICT",
+  "BILL_NEEDED",
+  "BILL_PHOTO_NOT_FOUND",
+  "BILL_REPEATED",
+  "EXPENSE_OWNER_NOTE_NEEDED",
+]);
+
+function refusedByLedger(error: LedgerError): boolean {
+  return error.code !== null && LEDGER_REFUSALS.has(error.code);
 }
 
 /* ---------- shared pieces ---------- */
@@ -137,10 +159,9 @@ export async function supplierId(
       return await api.addSupplier(propertyId, sent, supplier.key);
     } catch (error) {
       if (!surelyNotSaved(error)) supplier.maybeAddedAs = sent;
-      // The server gives these two after it looked for the key, so the supplier was not added. A
-      // 401 or a 403 can come before that, and says nothing about an earlier send.
-      else if (error.status === 409 || error.status === 422)
-        supplier.maybeAddedAs = null;
+      // Only the Ledger's own refusal says that no earlier send added the supplier. After any other
+      // answer the name stays as it was first sent.
+      else if (refusedByLedger(error)) supplier.maybeAddedAs = null;
       throw error;
     }
   });

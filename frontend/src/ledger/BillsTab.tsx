@@ -83,7 +83,7 @@ function ReversePaymentDialog({
       }}
       onSubmit={submit}
       submitLabel={lt(language, "sb39_rev")}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, "sb39_rev_t", bill.bill_number)}
     >
       <p>
@@ -612,7 +612,7 @@ function PayBillDialog({
       }}
       onSubmit={submit}
       submitLabel={lt(language, "sb_pay")}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, "sb_pay_t", bill.bill_number)}
     >
       <p>
