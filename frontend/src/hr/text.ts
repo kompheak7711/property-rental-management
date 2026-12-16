@@ -1510,14 +1510,12 @@ const TEXT = {
   ov_t_in: ["Checked in", "បានចូល"],
   // new
   ov_t_late: ["Late", "យឺត"],
-  // new
-  ov_t_not_in: ["Not in yet", "មិនទាន់ចូល"],
+  // new (DL-388): the tile on Attendance and HR overview, and the list on HR overview
+  ov_absent_today: ["Absent today", "អវត្តមានថ្ងៃនេះ"],
   // new
   ov_t_leave: ["On leave", "ឈប់សម្រាក"],
   // new
   ov_t_off: ["Day off", "ថ្ងៃឈប់"],
-  // new
-  ov_not_in_list: ["Not in yet", "មិនទាន់ចូល"],
   // new
   ov_from: ["{0} from {1}", "{0} ចាប់ពី {1}"],
   // new

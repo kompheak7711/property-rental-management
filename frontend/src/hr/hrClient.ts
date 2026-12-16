@@ -408,11 +408,16 @@ export interface DayLine extends Named {
   late_minutes: number | null;
   no_check_out: boolean | null;
   scans: Scan[];
+  /** DL-388: where the person stands and whether they are absent, worked out by the server. */
+  state: TodayState;
+  absent: boolean;
 }
 
 export interface AttendanceDay {
   day: string;
   today: string;
+  /** DL-388: how many people are absent today; null on the sheet of another day. */
+  absent_today: number | null;
   locked: boolean;
   can_manage: boolean;
   shifts: Shift[];
@@ -583,6 +588,7 @@ export interface TodayLine extends Named {
   starts_at: string | null;
   late_minutes: number | null;
   state: TodayState;
+  absent: boolean;
 }
 
 export interface OverviewPayroll extends PayrollRun {
@@ -624,6 +630,8 @@ export interface HrOverview {
   needs: OverviewNeed[];
   can_add_employee: boolean;
   today_sheet?: TodayLine[];
+  /** DL-388: sent with today_sheet; the same number as on the daily sheet of Attendance. */
+  absent_today?: number;
   pay?: OverviewPay;
   coming_up?: ComingItem[];
 }

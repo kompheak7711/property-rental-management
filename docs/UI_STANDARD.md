@@ -108,7 +108,7 @@ sends, then the filled one (`shell/ui.tsx:213-230`). Of its 12 uses with a red b
 | UX-23 | Every card in one grid has the same height. | `CardGrid` | DL-388 | Screen checks 5b and 12, TEST-FE-1940; P3 |
 | UX-24 | The gap between cards is 12 px. | `CardGrid` | DL-388 | TEST-FE-1940; P3 |
 | UX-25 | There is one number-card look: icon and label at the left, the number at the top right, an optional note under them. | `CountCard` | DL-388 | P1, P9 |
-| UX-26 | Colour means "act now". A card has colour only when its number needs action and is above 0 (Late, Not in yet, Overdue). "Late" means late and unpaid: money already received, such as late-payment charges paid, needs no action and stays plain. A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387, DL-390 | P9 |
+| UX-26 | Colour means "act now". A card has colour only when its number needs action and is above 0 (Late, Absent today, Overdue). "Late" means late and unpaid: money already received, such as late-payment charges paid, needs no action and stays plain. A 0 is quiet. Good news (Checked in, Paid) stays plain. | `CountCard` | DL-388, DL-387, DL-390 | P9 |
 | UX-27 | A label takes at most 2 lines and a note at most 3. A number, a count or an amount, is never cut and never wraps. It sits beside the label when it fits there. Only when it does not fit, it goes under the label, at the right. | `CountCard` | DL-388 | Screen check 3; P3 |
 | UX-28 | A card that opens or filters a list is a link or a button, and says so to a screen reader. | `CountCard` | UI-023, UI-007 | review |
 
