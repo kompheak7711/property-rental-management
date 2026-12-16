@@ -28,6 +28,7 @@ import { nextStep } from "./TodayPanel";
 import { SiteCalendars } from "./SiteCalendars";
 import { WeekReport as WeekReportView } from "./WeekReport";
 import {
+  addDays,
   type Booking,
   type CleaningDay,
   type CleaningTask,
@@ -352,10 +353,49 @@ const PROBLEM: Booking["problems"][number] = {
   status: "RECEIVED",
 };
 
-function fakeApi(overrides: Partial<ShortStaysApi> = {}): ShortStaysApi {
+/**
+ * A made-up calendar answer as the real server sends it for the days asked (migrations
+ * 20270602_312 and, for the site holds, 20270606_316). A booking whose check-out day is the
+ * first day asked is not in it; a Lease that ends on that day is.
+ */
+function asServerSends(
+  found: StayCalendar,
+  from: string,
+  days: number,
+): StayCalendar {
+  const to = addDays(from, days);
   return {
-    calendar: vi.fn((_: string, from: string, days: number) =>
+    ...found,
+    units: found.units.map((unit) => ({
+      ...unit,
+      bookings: unit.bookings.filter(
+        (booking) =>
+          ["BOOKED", "CHECKED_IN", "CHECKED_OUT"].includes(booking.status) &&
+          booking.check_in_on < to &&
+          booking.check_out_on > from,
+      ),
+      leases: unit.leases.filter(
+        (lease) => lease.start_date < to && lease.end_date >= from,
+      ),
+      site_holds: unit.site_holds.filter(
+        (hold) => hold.start_on < to && hold.end_on > from,
+      ),
+    })),
+  };
+}
+
+/** Every calendar answer, also one a test gives itself, follows the server's rule. */
+function fakeApi(overrides: Partial<ShortStaysApi> = {}): ShortStaysApi {
+  const {
+    calendar: answer = (_: string, from: string, days: number) =>
       Promise.resolve(calendar(from, days)),
+    ...others
+  } = overrides;
+  return {
+    calendar: vi.fn((propertyId: string, from: string, days: number) =>
+      answer(propertyId, from, days).then((found) =>
+        asServerSends(found, from, days),
+      ),
     ),
     price: vi.fn(() => Promise.resolve(price0())),
     list: vi.fn(() => Promise.resolve([BOOKING])),
@@ -400,7 +440,7 @@ function fakeApi(overrides: Partial<ShortStaysApi> = {}): ShortStaysApi {
     problemTypes: vi.fn(() => Promise.resolve(PROBLEM_TYPES)),
     refundMethods: vi.fn(() => Promise.resolve([])),
     refund: vi.fn(() => Promise.reject(new Error("not used"))),
-    ...overrides,
+    ...others,
   };
 }
 
@@ -2810,7 +2850,10 @@ describe("Daily and weekly rent: Short stays", () => {
 
   // Leasing batch (owner 13/11/2026, design "Short-stay calendar samples", FINAL).
   describe("Calendar as a booking chart", () => {
-    /** b-1 arrives today in U501; b-3 leaves today from U503. */
+    /**
+     * b-1 arrives today in U501; b-3 leaves today from U503. fakeApi takes b-3 out of the answer
+     * for the days from today on, as the server does, so only the bookings read gives b-3.
+     */
     function deskDay(from: string, days: number): StayCalendar {
       const found = calendar(from, days);
       const [u501, u503] = found.units;
@@ -2875,10 +2918,30 @@ describe("Daily and weekly rent: Short stays", () => {
         calendar: vi.fn((_: string, from: string, days: number) =>
           Promise.resolve(deskDay(from, days)),
         ),
+        list: vi.fn(() => Promise.resolve([arriving, LEAVING])),
         get: vi.fn((_: string, id: string) =>
           Promise.resolve(id === "b-3" ? LEAVING : arriving),
         ),
       });
+    }
+    /** One quick number above the Calendar, by its name. */
+    function tile(name: string): Element | undefined {
+      return Array.from(document.querySelectorAll(".ss-kpi")).find(
+        (each) => each.querySelector("span")?.textContent === name,
+      );
+    }
+    function tileNumber(name: string): string {
+      return tile(name)?.querySelector("b")?.textContent ?? "no number";
+    }
+    /** The guests under "Leaving" in the open Today panel, each with the row's button. */
+    function leavingRows() {
+      const heading = screen.getByRole("heading", { name: /^Leaving/ });
+      return Array.from(
+        heading.nextElementSibling?.querySelectorAll("li") ?? [],
+      ).map((row) => ({
+        guest: row.querySelector("a > span")?.textContent ?? "",
+        button: row.querySelector("button"),
+      }));
     }
 
     it("TEST-FE-2178 shows a week, 2 weeks or a month; Earlier and Later move a week, or a month on Month", async () => {
@@ -3114,6 +3177,317 @@ describe("Daily and weekly rent: Short stays", () => {
       expect(
         within(table).queryByRole("link", { name: /New booking/ }),
       ).not.toBeInTheDocument();
+    });
+
+    it("TEST-FE-2826 (DL-388, T09c) Leaving today in the Today panel shows the guests Home's Check out today counts, each with Check out, and N staying counts every checked-in guest, with a calendar answer that leaves those guests out as the server's does; the other numbers keep their rule, also after a check-out", async () => {
+      const today = "2026-11-04";
+      const guest = (
+        unit: string,
+        guest_name: string,
+        status: Booking["status"],
+        check_in_on: string,
+        check_out_on: string,
+        extra: Partial<Booking> = {},
+      ): Booking => ({
+        ...READY,
+        booking_id: `b-${unit}`,
+        booking_number: `ST260${unit.slice(1)}`,
+        unit_id: `u-${unit}`,
+        unit_number: unit,
+        guest_name,
+        status,
+        check_in_on,
+        check_out_on,
+        ...extra,
+      });
+      const unpaid = { payment: "UNPAID" } as const;
+      // One set of bookings gives both answers: the bookings read and the calendar.
+      let bookings = [
+        guest("U501", "Lim Dara", "BOOKED", "2026-11-04", "2026-11-07"),
+        guest("U503", "Sok Chea", "CHECKED_IN", "2026-11-01", "2026-11-04", {
+          version: 4,
+        }),
+        guest("U504", "Kim Lina", "CHECKED_IN", "2026-11-02", "2026-11-04"),
+        guest("U505", "Chan Mony", "CHECKED_IN", "2026-11-03", "2026-11-06"),
+        // Late: should have left yesterday.
+        guest("U506", "Pich Sophea", "CHECKED_IN", "2026-10-30", "2026-11-03"),
+        // Due yesterday for one night, and did not come.
+        guest(
+          "U507",
+          "Keo Vanna",
+          "BOOKED",
+          "2026-11-03",
+          "2026-11-04",
+          unpaid,
+        ),
+        guest(
+          "U508",
+          "Ros Thida",
+          "BOOKED",
+          "2026-11-05",
+          "2026-11-08",
+          unpaid,
+        ),
+        // Left this morning; a Lease of the Unit starts today.
+        guest("U509", "Meas Rina", "CHECKED_OUT", "2026-11-01", "2026-11-04"),
+      ];
+      const toClean = new Set(["U510"]);
+      const units = [...bookings.map((each) => each.unit_number), "U510"];
+      const answer = (from: string, days: number): StayCalendar => ({
+        from,
+        days,
+        today,
+        units: units.map((unit) => ({
+          unit_id: `u-${unit}`,
+          unit_number: unit,
+          unit_type: "STUDIO",
+          status: toClean.has(unit) ? "CLEANING" : "VACANT",
+          for_rent: true,
+          monthly_rent_usd_cents: 29900,
+          bookings: bookings
+            .filter((each) => each.unit_number === unit)
+            .map((each) => ({
+              booking_id: each.booking_id,
+              booking_number: each.booking_number,
+              guest_name: each.guest_name,
+              status: each.status,
+              source: each.source,
+              check_in_on: each.check_in_on,
+              check_out_on: each.check_out_on,
+              paid: each.payment === "PAID",
+            })),
+          leases:
+            unit === "U509"
+              ? [
+                  {
+                    lease_id: "l-509",
+                    start_date: today,
+                    end_date: "2027-11-03",
+                  },
+                ]
+              : [],
+          reserved: false,
+          site_holds: [],
+        })),
+      });
+      const one = (id: string): Booking => {
+        const found = bookings.find((each) => each.booking_id === id);
+        if (found === undefined) throw new Error(`no booking ${id}`);
+        return found;
+      };
+      const api = fakeApi({
+        calendar: (_, from, days) => Promise.resolve(answer(from, days)),
+        // The server sends the latest check-in day first.
+        list: vi.fn(() =>
+          Promise.resolve(
+            [...bookings].sort((a, b) =>
+              b.check_in_on.localeCompare(a.check_in_on),
+            ),
+          ),
+        ),
+        get: vi.fn((_: string, id: string) => Promise.resolve(one(id))),
+        step: vi.fn((_: string, id: string) => {
+          bookings = bookings.map((each) =>
+            each.booking_id === id
+              ? { ...each, status: "CHECKED_OUT", version: each.version + 1 }
+              : each,
+          );
+          toClean.add(one(id).unit_number);
+          return Promise.resolve(one(id));
+        }),
+      });
+      const home = staysNowOf(bookings, today);
+      expect(home).toEqual({
+        booked: 3,
+        arriveToday: 1,
+        checkedIn: 4,
+        outToday: 2,
+      });
+
+      const checkOthers = (when: string) => {
+        for (const [name, number, why] of [
+          ["Arriving today", "1", "only Lim Dara U501 arrives today"],
+          [
+            "Not paid yet",
+            "1",
+            "only Ros Thida U508; Keo Vanna U507 was due yesterday",
+          ],
+          ["Tonight", "2", "U501 and U505 are taken tonight"],
+        ] as const)
+          expect
+            .soft(
+              tileNumber(name),
+              `${name}, ${when}: the panel shows ${tileNumber(name)}; ${why}`,
+            )
+            .toBe(number);
+        expect
+          .soft(
+            tile("Tonight")?.lastElementChild?.textContent,
+            `Tonight, ${when}: the free Units; U509 has a Lease from today`,
+          )
+          .toBe("6 free");
+      };
+      const checkDrawer = (
+        when: string,
+        guests: string[],
+        staying: number,
+        cleaning: string,
+      ) => {
+        const rows = leavingRows();
+        expect
+          .soft(
+            rows.map((row) => `${row.guest}: ${row.button?.textContent ?? ""}`),
+            `Leaving in the Today panel, ${when}: the guests in Unit order, each with Check out`,
+          )
+          .toEqual(guests.map((each) => `${each}: Check out`));
+        const drawer = screen.getByRole("dialog", {
+          name: "Today · 04/11/2026",
+        });
+        const shown = within(drawer).getByText(/ staying$/).textContent;
+        expect
+          .soft(
+            shown,
+            `Today panel, ${when}: it says "${shown}"; ${String(staying)} guests are checked in, as Home's "staying now" counts`,
+          )
+          .toBe(`${String(staying)} staying`);
+        expect
+          .soft(
+            drawer.querySelector(".ss-today-clean p")?.textContent,
+            `Today panel, ${when}: the rooms to clean`,
+          )
+          .toBe(cleaning);
+      };
+
+      show({ api });
+      await screen.findByText("Leaving today");
+      expect
+        .soft(
+          tileNumber("Leaving today"),
+          `Leaving today, 04/11/2026: the panel shows ${tileNumber("Leaving today")}; 2 guests leave today (Sok Chea U503, Kim Lina U504), as Home's Check out today counts`,
+        )
+        .toBe(String(home.outToday));
+      checkOthers("before the check-out");
+      fireEvent.click(screen.getByRole("button", { name: /^Leaving today/ }));
+      checkDrawer(
+        "before the check-out",
+        ["Sok Chea · U503", "Kim Lina · U504"],
+        home.checkedIn,
+        "U510",
+      );
+
+      const out = leavingRows().find((row) => row.guest.endsWith("U503"));
+      if (out?.button == null)
+        throw new Error(
+          "Today panel, 04/11/2026: no Check out button for Sok Chea U503, who leaves today",
+        );
+      fireEvent.click(out.button);
+      const dialog = await screen.findByRole("dialog", {
+        name: "Check out Sok Chea",
+      });
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Check out" }),
+      );
+      expect(
+        await screen.findByText("Sok Chea is checked out."),
+      ).toBeInTheDocument();
+      expect(api.step).toHaveBeenCalledWith("p-1", "b-U503", "check-out", {
+        version: 4,
+      });
+      await waitFor(() => {
+        expect(
+          tileNumber("Leaving today"),
+          "Leaving today after Sok Chea U503 is checked out: only Kim Lina U504 still leaves today",
+        ).toBe("1");
+      });
+      const after = staysNowOf(bookings, today);
+      expect(after.outToday).toBe(1);
+      checkOthers("after the check-out");
+      checkDrawer(
+        "after the check-out",
+        ["Kim Lina · U504"],
+        after.checkedIn,
+        "U503 · U510",
+      );
+      expect(after.checkedIn).toBe(3);
+    });
+
+    it("TEST-FE-2828 (DL-388, T09c) the Today panel shows no number while the bookings read runs; when it fails the panel says so, and Try again reads again and shows the guest who leaves today", async () => {
+      const reads: {
+        resolve: (found: Booking[]) => void;
+        reject: (error: Error) => void;
+      }[] = [];
+      const api: ShortStaysApi = {
+        ...deskApi(READY),
+        list: vi.fn(
+          () =>
+            new Promise<Booking[]>((resolve, reject) => {
+              reads.push({ resolve, reject });
+            }),
+        ),
+      };
+      /** Lets every answer that is there reach the page. */
+      const settle = (answer: () => void = () => undefined) =>
+        act(async () => {
+          answer();
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+      const checkNoNumber = (when: string) => {
+        expect
+          .soft(
+            tile("Leaving today"),
+            `${when}: the panel shows "Leaving today ${tileNumber("Leaving today")}", a number no read gave`,
+          )
+          .toBeUndefined();
+      };
+
+      show({ api });
+      await screen.findByRole("table");
+      await waitFor(() => {
+        // The Calendar's own read, then the panel's.
+        expect(
+          vi.mocked(api.calendar).mock.calls.length,
+        ).toBeGreaterThanOrEqual(2);
+      });
+      await settle();
+      checkNoNumber("the bookings read is not back");
+      expect
+        .soft(
+          screen.queryByText("Loading…"),
+          'the bookings read is not back: the panel says "Loading…"',
+        )
+        .not.toBeNull();
+
+      await settle(() => {
+        reads.at(-1)?.reject(new Error("no answer"));
+      });
+      checkNoNumber("the bookings read failed");
+      const retry = screen.queryByRole("button", { name: "Try again" });
+      expect
+        .soft(
+          screen.queryByText("This could not be loaded."),
+          "the bookings read failed: the panel says it could not be loaded",
+        )
+        .not.toBeNull();
+      if (retry === null)
+        throw new Error(
+          "the bookings read failed: the panel has no Try again button",
+        );
+
+      const before = reads.length;
+      fireEvent.click(retry);
+      await settle();
+      expect(reads, "Try again reads the bookings again").toHaveLength(
+        before + 1,
+      );
+      checkNoNumber("the second bookings read is not back");
+      await settle(() => {
+        reads.at(-1)?.resolve([READY, LEAVING]);
+      });
+      expect(tileNumber("Leaving today")).toBe("1");
+      fireEvent.click(screen.getByRole("button", { name: /^Leaving today/ }));
+      expect(leavingRows().map((row) => row.guest)).toEqual([
+        "Sok Chea · U503",
+      ]);
     });
   });
 
