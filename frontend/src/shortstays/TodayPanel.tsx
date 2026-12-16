@@ -50,6 +50,7 @@ interface TodayData {
   leaving: Booking[];
   /** Every checked-in guest, also one who leaves today or is late (Home's "staying now"). */
   staying: number;
+  /** null: the person may not see them, or only their read failed. */
   sites: SiteCalendar[] | null;
 }
 
@@ -100,12 +101,19 @@ export function TodayPanel({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<StaysTextKey | null>(null);
+  /** A step refused with 409 or 412: its dialog is closed and the open panel says why. */
+  const [refused, setRefused] = useState<{
+    kind: "in" | "out";
+    guest: string;
+    why: StaysTextKey;
+  } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [copy, setCopy] = useState(false);
   const [rules, setRules] = useState(false);
   const [drawer, setDrawer] = useState<"today" | "unpaid" | null>(null);
   const sequence = useRef(0);
   const content = useRef<HTMLDivElement>(null);
+  const toContent = useRef(false);
   const maySites = may("short_stays.approve");
 
   const load = useCallback(() => {
@@ -145,13 +153,46 @@ export function TodayPanel({
     if (reloadKey > 0) load();
   }, [load, reloadKey]);
 
+  // The button that opened the closed dialog is gone, so the open panel's content takes the
+  // focus (UX-42).
+  useEffect(() => {
+    if (asking !== null || !toContent.current) return;
+    toContent.current = false;
+    content.current?.focus({ preventScroll: true });
+  }, [asking]);
+
   const mayDesk = may("short_stays.desk");
 
   const open = (booking: { booking_id: string }) =>
     hashForPage("shortstays", `st:${booking.booking_id}`);
 
+  const ask = (kind: "in" | "out", booking: Booking) => {
+    setCopy(false);
+    setRules(false);
+    setProblem(null);
+    setRefused(null);
+    setAsking({ kind, booking });
+  };
+
+  /**
+   * Closes the dialog and reads the Calendar, then the panel. The old numbers and buttons go at
+   * once, and a read from before the step is dropped, so the step cannot be sent again (UX-45).
+   */
+  const readAgain = () => {
+    sequence.current++;
+    setData(null);
+    setFailed(false);
+    setAsking(null);
+    onChanged();
+  };
+
+  const shut = () => {
+    setDrawer(null);
+    setRefused(null);
+  };
+
   const run = () => {
-    if (asking === null) return;
+    if (asking === null || problem === "f_unknown") return;
     const { kind, booking } = asking;
     if (kind === "in" && !(copy && rules)) {
       setProblem("td_ticks");
@@ -173,12 +214,6 @@ export function TodayPanel({
           : { version: booking.version },
       )
       .then(() => {
-        // The old numbers and buttons go at once, and a read from before the step is dropped, so
-        // the step cannot be sent again (UX-45).
-        sequence.current++;
-        setData(null);
-        setFailed(false);
-        setAsking(null);
         setDone(
           st(
             language,
@@ -186,10 +221,15 @@ export function TodayPanel({
             booking.guest_name,
           ),
         );
-        onChanged();
+        readAgain();
       })
       .catch((error: unknown) => {
-        setProblem(stepProblem(error));
+        const why = stepProblem(error);
+        setProblem(why);
+        if (why !== "f_stale" && why !== "f_not_now") return;
+        setRefused({ kind, guest: booking.guest_name, why });
+        toContent.current = true;
+        readAgain();
       })
       .finally(() => {
         setBusy(false);
@@ -202,6 +242,17 @@ export function TodayPanel({
       <p>{done}</p>
     </div>
   );
+  const stepTitle = (kind: "in" | "out", guest: string) =>
+    st(language, kind === "in" ? "td_in_t" : "td_out_t", guest);
+  const refusal = refused !== null && (
+    <div className="ui-notice warn" role="alert">
+      <Icon name="alert" />
+      <p>
+        <b>{stepTitle(refused.kind, refused.guest)}</b>{" "}
+        {st(language, refused.why)}
+      </p>
+    </div>
+  );
   // The drawers and this dialog have the same key with and without data, so a read that fails
   // closes none of them.
   const stepDialog = asking !== null && (
@@ -210,18 +261,20 @@ export function TodayPanel({
       closeLabel={st(language, "td_close")}
       key="step"
       onClose={() => {
-        if (!busy) setAsking(null);
+        if (busy) return;
+        if (problem === "f_unknown") {
+          // The step may be saved: look before it is sent again (DL-395).
+          toContent.current = true;
+          readAgain();
+        } else setAsking(null);
       }}
       onSubmit={(event) => {
         event.preventDefault();
         run();
       }}
       submitLabel={st(language, asking.kind === "in" ? "in_b" : "out_b")}
-      title={st(
-        language,
-        asking.kind === "in" ? "td_in_t" : "td_out_t",
-        asking.booking.guest_name,
-      )}
+      submitOff={problem === "f_unknown"}
+      title={stepTitle(asking.kind, asking.booking.guest_name)}
     >
       {problem !== null && (
         <div className="ui-notice warn" role="alert">
@@ -307,9 +360,7 @@ export function TodayPanel({
             closeLabel={st(language, "td_shut")}
             drawer
             key={drawer}
-            onClose={() => {
-              setDrawer(null);
-            }}
+            onClose={shut}
             title={
               drawer === "today"
                 ? st(language, "td_title", dayText(today))
@@ -322,6 +373,7 @@ export function TodayPanel({
               tabIndex={-1}
             >
               {saved}
+              {refusal}
               {waiting}
             </div>
           </Dialog>
@@ -359,10 +411,7 @@ export function TodayPanel({
           className="ui-btn primary"
           disabled={!mayDesk}
           onClick={() => {
-            setCopy(false);
-            setRules(false);
-            setProblem(null);
-            setAsking({ kind: "in", booking });
+            ask("in", booking);
           }}
           type="button"
         >
@@ -460,7 +509,23 @@ export function TodayPanel({
           },
           unpaid.length > 0,
         )}
-        {maySites && (
+        {maySites && sites === null && (
+          <div className="ss-kpi warn" role="status">
+            <span>{st(language, "kp_sites")}</span>
+            <span className="bad">{st(language, "failed")}</span>
+            <button
+              className="ui-btn"
+              onClick={() => {
+                setData(null);
+                load();
+              }}
+              type="button"
+            >
+              {st(language, "retry")}
+            </button>
+          </div>
+        )}
+        {maySites && sites !== null && (
           <a
             className={`ss-kpi${badSites.length > 0 ? " warn" : ""}`}
             href={hashForPage("settings", "sites")}
@@ -493,13 +558,12 @@ export function TodayPanel({
           closeLabel={st(language, "td_shut")}
           drawer
           key="today"
-          onClose={() => {
-            setDrawer(null);
-          }}
+          onClose={shut}
           title={st(language, "td_title", dayText(today))}
         >
           <div className="ss-today" ref={content} tabIndex={-1}>
             {saved}
+            {refusal}
             <p className="ui-muted">{st(language, "td_staying", staying)}</p>
             <h3>
               {st(language, "td_arrive")} · {arriving.length}
@@ -555,8 +619,7 @@ export function TodayPanel({
                       <button
                         className="ui-btn"
                         onClick={() => {
-                          setProblem(null);
-                          setAsking({ kind: "out", booking });
+                          ask("out", booking);
                         }}
                         type="button"
                       >

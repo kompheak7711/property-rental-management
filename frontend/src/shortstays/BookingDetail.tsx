@@ -48,9 +48,13 @@ import {
 import { hasText, st, type StaysTextKey } from "./text";
 import { PageHeader } from "../shell/layouts";
 
-/** The words for a refused step; 412 and 409 also show the booking as it is now. */
+/**
+ * The words for a step that did not go through. After 412, 409 and a step with no clear answer,
+ * which may be saved (DL-395), the screen also reads again.
+ */
 export function stepProblem(error: unknown): StaysTextKey {
-  if (!(error instanceof ShortStaysError)) return "f_failed";
+  if (!(error instanceof ShortStaysError) || error.mayBeSaved)
+    return "f_unknown";
   switch (error.status) {
     case 412:
       return "f_stale";
@@ -91,6 +95,8 @@ export function BookingDetail({
   const [notice, setNotice] = useState<string | null>(flash);
   const [busy, setBusy] = useState(false);
   const [stepError, setStepError] = useState<StaysTextKey | null>(null);
+  // The booking on the page may be old: no step can be sent until a read works (UX-45).
+  const [old, setOld] = useState(false);
   const [problemTypes, setProblemTypes] = useState<ProblemType[]>([]);
   const sequence = useRef(0);
 
@@ -127,7 +133,9 @@ export function BookingDetail({
     void api
       .get(propertyId, bookingId)
       .then((found) => {
-        if (operation === sequence.current) setBooking(found);
+        if (operation !== sequence.current) return;
+        setBooking(found);
+        setOld(false);
       })
       .catch((error: unknown) => {
         if (operation !== sequence.current) return;
@@ -144,7 +152,7 @@ export function BookingDetail({
   }, [load]);
 
   const run = (work: () => Promise<Booking>) => {
-    if (busy) return;
+    if (busy || old) return;
     const operation = ++sequence.current;
     setBusy(true);
     setStepError(null);
@@ -157,7 +165,10 @@ export function BookingDetail({
         if (operation !== sequence.current) return;
         const key = stepProblem(error);
         setStepError(key);
-        if (key === "f_stale" || key === "f_not_now") load();
+        if (key === "f_unknown" || key === "f_stale" || key === "f_not_now") {
+          setOld(true);
+          load();
+        }
       })
       .finally(() => {
         setBusy(false);
@@ -181,27 +192,28 @@ export function BookingDetail({
 
   const back = <BackLink language={language} parent="shortstays" />;
 
+  const waiting =
+    problem === null ? (
+      <p className="ui-muted" role="status">
+        {st(language, "loading")}
+      </p>
+    ) : (
+      <div className="ui-notice warn" role="status">
+        <Icon name="alert" />
+        <p>{st(language, problem === "missing" ? "not_found" : "failed")}</p>
+        {problem === "failed" && (
+          <button className="ui-btn" onClick={load} type="button">
+            {st(language, "retry")}
+          </button>
+        )}
+      </div>
+    );
+
   if (booking === null)
     return (
       <>
         <PageHeader back={back} />
-        {problem === null ? (
-          <p className="ui-muted" role="status">
-            {st(language, "loading")}
-          </p>
-        ) : (
-          <div className="ui-notice warn" role="status">
-            <Icon name="alert" />
-            <p>
-              {st(language, problem === "missing" ? "not_found" : "failed")}
-            </p>
-            {problem === "failed" && (
-              <button className="ui-btn" onClick={load} type="button">
-                {st(language, "retry")}
-              </button>
-            )}
-          </div>
-        )}
+        {waiting}
       </>
     );
 
@@ -210,7 +222,7 @@ export function BookingDetail({
     booking,
     today,
     may,
-    busy,
+    busy: busy || old,
     onStep: (step: StayStep, body) => {
       run(() => api.step(propertyId, booking.booking_id, step, body));
     },
@@ -271,6 +283,7 @@ export function BookingDetail({
           <p>{st(language, stepError)}</p>
         </div>
       )}
+      {old && waiting}
       <div className="ui-split">
         <div className="ui-stack">
           <section aria-labelledby="ss-stay" className="ui-card">

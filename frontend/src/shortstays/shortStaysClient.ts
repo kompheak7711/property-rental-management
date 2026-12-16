@@ -693,9 +693,18 @@ export class ShortStaysError extends Error {
     readonly detail: string | null = null,
     /** The refusal's code, such as PRODUCT_NAME_IN_USE; `detail` is its English words. */
     readonly code: string | null = null,
+    /** False when the step never left the app. */
+    readonly sent = true,
   ) {
     super("The short-stay command was not completed.");
     this.name = "ShortStaysError";
+  }
+
+  /** The step was sent and the server did not refuse it (a 4xx), so it may be saved (DL-395). */
+  get mayBeSaved(): boolean {
+    const refused =
+      this.status !== null && this.status >= 400 && this.status < 500;
+    return this.sent && !refused;
   }
 }
 
@@ -709,9 +718,9 @@ function csrfToken(): string {
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(prefix));
-  if (entry === undefined) throw new ShortStaysError();
+  if (entry === undefined) throw new ShortStaysError(null, null, null, false);
   const token = decodeURIComponent(entry.slice(prefix.length));
-  if (token === "") throw new ShortStaysError();
+  if (token === "") throw new ShortStaysError(null, null, null, false);
   return token;
 }
 
