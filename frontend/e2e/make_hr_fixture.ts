@@ -817,9 +817,32 @@ const PAYROLLS: PayrollList = {
 
 /* ---------- Attendance ---------- */
 
-const line = (n: number, extra: Partial<DayLine> = {}): DayLine => {
+type DayFacts = Omit<DayLine, "state" | "absent">;
+
+/** Where a person stands today, as app.hr_day_standing reads it at 09:15 (DL-388). */
+function standingOf(one: DayFacts): Pick<DayLine, "state" | "absent"> {
+  const shift = one.shift_code ?? one.planned_shift;
+  const starts = SHIFTS.find((item) => item.code === shift)?.starts_at ?? null;
+  const state: DayLine["state"] =
+    one.status === "DAY_OFF" || (one.status === null && one.day_off)
+      ? "DAY_OFF"
+      : one.status?.startsWith("LEAVE") === true
+        ? "LEAVE"
+        : one.status === "ABSENT"
+          ? "ABSENT"
+          : one.status === "WORKED"
+            ? (one.late_minutes ?? 0) > 0
+              ? "LATE"
+              : "IN"
+            : starts !== null && starts <= "09:15"
+              ? "NOT_IN"
+              : "LATER";
+  return { state, absent: state === "NOT_IN" || state === "ABSENT" };
+}
+
+const line = (n: number, extra: Partial<DayFacts> = {}): DayLine => {
   const who = byNumber(n);
-  return {
+  const facts: DayFacts = {
     ...named(n),
     job_en: who.job.name_en,
     job_km: who.job.name_km,
@@ -839,6 +862,7 @@ const line = (n: number, extra: Partial<DayLine> = {}): DayLine => {
     scans: [],
     ...extra,
   };
+  return { ...facts, ...standingOf(facts) };
 };
 
 const scan = (
@@ -866,6 +890,8 @@ const scan = (
 const DAY: AttendanceDay = {
   day: TODAY,
   today: TODAY,
+  // Keo Rithy (5): office hours from 07:00 and no clock-in.
+  absent_today: 1,
   locked: false,
   can_manage: true,
   shifts: SHIFTS,
@@ -1078,20 +1104,6 @@ const PLACES: PlaceList = {
 function todayOf(one: DayLine): TodayLine {
   const shift = one.shift_code ?? one.planned_shift;
   const starts = SHIFTS.find((item) => item.code === shift)?.starts_at ?? null;
-  const state: TodayLine["state"] =
-    one.status === "DAY_OFF" || (one.status === null && one.day_off)
-      ? "DAY_OFF"
-      : one.status?.startsWith("LEAVE") === true
-        ? "LEAVE"
-        : one.status === "ABSENT"
-          ? "ABSENT"
-          : one.status === "WORKED"
-            ? (one.late_minutes ?? 0) > 0
-              ? "LATE"
-              : "IN"
-            : starts !== null && starts <= "09:15"
-              ? "NOT_IN"
-              : "LATER";
   return {
     employee_id: one.employee_id,
     employee_code: one.employee_code,
@@ -1102,7 +1114,8 @@ function todayOf(one: DayLine): TodayLine {
     shift_code: shift,
     starts_at: starts,
     late_minutes: one.late_minutes,
-    state,
+    state: one.state,
+    absent: one.absent,
   };
 }
 
@@ -1189,6 +1202,7 @@ const OVERVIEW: HrOverview = {
     },
   ],
   today_sheet: DAY.people.map(todayOf),
+  absent_today: DAY.people.filter((one) => one.absent).length,
   pay: {
     pay_day: NOVEMBER.pay_date,
     salary_month: NOVEMBER.salary_month,

@@ -51,6 +51,7 @@ import {
   type PlaceList,
   type Scan,
   type ShiftCode,
+  type TodayState,
 } from "./hrClient";
 import { codeText, ht } from "./text";
 import { PageHeader } from "../shell/layouts";
@@ -189,14 +190,14 @@ function statusChip(language: Language, line: DayLine, sheet: AttendanceDay) {
     if (line.day_off === true)
       return <Chip tone="neutral">{ht(language, "st_DAY_OFF")}</Chip>;
     if (sheet.day > sheet.today) return null;
-    const shift = sheet.shifts.find(
-      (one) => one.code === (line.planned_shift ?? ""),
-    );
-    if (sheet.day === sheet.today && shift !== undefined) {
-      const now = clockText(new Date().toISOString());
-      if (now < shift.starts_at)
-        return <Chip tone="neutral">{ht(language, "a_not_started")}</Chip>;
-    }
+    // DL-388: the server says whether the shift has started. A person with no planned shift is
+    // not expected today, so there is no clock-in to miss.
+    if (sheet.day === sheet.today && line.state === "LATER")
+      return line.planned_shift === null ? (
+        "—"
+      ) : (
+        <Chip tone="neutral">{ht(language, "a_not_started")}</Chip>
+      );
     return <Chip tone="err">{ht(language, "a_no_in")}</Chip>;
   }
   if (line.status !== "WORKED") {
@@ -212,27 +213,18 @@ function statusChip(language: Language, line: DayLine, sheet: AttendanceDay) {
   return <Chip tone="ok">{ht(language, "a_present")}</Chip>;
 }
 
-/** HR design 5 (DL-361): where a line of the day stands, for the today strip. The same words
- * as the status chip and as Today on the HR overview (DL-355). */
-type DayState = "IN" | "LATE" | "NOT_IN" | "LATER" | "LEAVE" | "ABSENT" | "OFF";
-
-function dayState(line: DayLine, sheet: AttendanceDay, now: string): DayState {
-  if (line.status === "DAY_OFF" || (line.status === null && line.day_off))
-    return "OFF";
-  if (line.status?.startsWith("LEAVE") === true) return "LEAVE";
-  if (line.status === "ABSENT") return "ABSENT";
-  if (line.status === "WORKED")
-    return line.late_minutes !== null && line.late_minutes > 0 ? "LATE" : "IN";
-  const shift = sheet.shifts.find(
-    (one) => one.code === (line.planned_shift ?? ""),
-  );
-  return shift !== undefined && now < shift.starts_at ? "LATER" : "NOT_IN";
-}
-
+/** HR design 5 (DL-361): the today strip. The same words as Today on the HR overview (DL-355),
+ * counted from the state the server gives each line (DL-388). */
 const STRIP: readonly {
-  key: "ov_t_planned" | "ov_t_in" | "ov_t_late" | "ov_t_not_in" | "ov_t_leave";
+  key:
+    | "ov_t_planned"
+    | "ov_t_in"
+    | "ov_t_late"
+    | "ov_absent_today"
+    | "ov_t_leave";
   tone: "" | "ok" | "warn" | "err";
-  states: readonly DayState[];
+  /** null: who is absent today, which the server says itself (DL-388). */
+  states: readonly TodayState[] | null;
 }[] = [
   // Everyone expected at work today: not on leave and not on a day off.
   {
@@ -242,7 +234,7 @@ const STRIP: readonly {
   },
   { key: "ov_t_in", tone: "ok", states: ["IN", "LATE"] },
   { key: "ov_t_late", tone: "warn", states: ["LATE"] },
-  { key: "ov_t_not_in", tone: "err", states: ["NOT_IN"] },
+  { key: "ov_absent_today", tone: "err", states: null },
   { key: "ov_t_leave", tone: "", states: ["LEAVE"] },
 ];
 
@@ -275,7 +267,14 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
       shift === "ALL" || (line.shift_code ?? line.planned_shift) === shift,
   );
   const canFix = sheet.can_manage && !sheet.locked;
-  const now = clockText(new Date().toISOString());
+  const countOf = (states: readonly TodayState[]) =>
+    people.filter((line) => states.includes(line.state)).length;
+  // DL-388: all shifts show the server's own number, the one on HR overview; one shift counts
+  // the people of that shift the server marked absent.
+  const absentToday =
+    shift === "ALL"
+      ? (sheet.absent_today ?? "—")
+      : people.filter((line) => line.absent).length;
   const move = (days: number) => {
     setDone(null);
     setDay(addDays(sheet.day, days));
@@ -388,11 +387,7 @@ function DaySheet({ language, propertyId, api, active }: PartProps) {
               <div className={`hr-ov-tile ${tile.tone}`} key={tile.key}>
                 <dt>{ht(language, tile.key)}</dt>
                 <dd className="ui-num">
-                  {
-                    people.filter((line) =>
-                      tile.states.includes(dayState(line, sheet, now)),
-                    ).length
-                  }
+                  {tile.states === null ? absentToday : countOf(tile.states)}
                 </dd>
               </div>
             ))}

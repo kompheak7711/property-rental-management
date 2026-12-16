@@ -110,7 +110,7 @@ def years_before(day: date, years: int) -> date:
 
 def test_the_migration_follows_496_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271013_499"]  # the HR overview fix (DL-362) follows 498
+    assert scripts.get_heads() == ["20271014_500"]  # the HR overview fix (DL-362) follows 498
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271011_496"
     with pytest.raises(RuntimeError, match="forward-only"):
@@ -122,6 +122,13 @@ def test_the_make_payroll_fix_follows_498_and_is_forward_only() -> None:
     assert fix is not None and fix.down_revision == "20271011_498"
     with pytest.raises(RuntimeError, match="forward-only"):
         fix.module.downgrade()
+
+
+def test_the_absent_today_migration_follows_499_and_is_forward_only() -> None:
+    absent = ScriptDirectory.from_config(Config("alembic.ini")).get_revision("20271014_500")
+    assert absent is not None and absent.down_revision == "20271013_499"
+    with pytest.raises(RuntimeError, match="forward-only"):
+        absent.module.downgrade()
 
 
 def test_each_person_gets_only_the_cards_of_their_rights(
@@ -462,3 +469,120 @@ def test_needs_you_goes_to_whoever_takes_the_next_step(hr_database: HrDatabase) 
         assert pay["payroll"]["run_id"] == str(payroll)
         assert pay["payroll"]["state"] == "SENT_FOR_APPROVAL"
     assert pay["open_loans"] == 0
+
+
+def test_absent_today_counts_a_started_shift_with_no_clock_in(hr_database: HrDatabase) -> None:
+    """DL-388 answer b, at a fixed time one minute before the morning shift (06:30) and at it."""
+    db = hr_database
+    shifts = {"Afternoon": "AFTERNOON"}
+    names = ("Waiting", "Afternoon", "Marked", "In", "Late", "Sick", "Off")
+    people = {
+        name: add_employee(
+            db,
+            name_en=f"Absent {name}",
+            name_km=f"អវត្តមាន {name}",
+            shift_code=shifts.get(name, "MORNING"),
+        )
+        for name in names
+    }
+    entries: dict[str, dict[str, str]] = {
+        "Marked": {"status": "ABSENT"},
+        "In": {"status": "WORKED", "check_in": "06:30", "check_out": "15:30"},
+        "Late": {"status": "WORKED", "check_in": "07:00", "check_out": "15:30"},
+        "Sick": {"status": "LEAVE_SICK"},
+    }
+    for name, entry in entries.items():
+        body = {"employee_id": str(people[name]), "work_date": str(db.today), "reason": "Test"}
+        do(db, ENTRY, db.property_id, json.dumps(body | entry), db.manager)
+    day_off = {"employee_id": str(people["Off"]), "work_date": str(db.today), "reason": "Swap"}
+    do(db, PLAN, db.property_id, json.dumps(day_off), db.manager)
+
+    def standing(name: str, clock: time) -> tuple[str, bool]:
+        now = datetime.combine(db.today, clock, tzinfo=zone(db))
+        found = run(
+            db.owner_url,
+            "SELECT app.hr_day_standing(app.hr_day_json(%s, %s, %s), %s, %s)",
+            people[name],
+            db.today,
+            now,
+            db.today,
+            now,
+        )
+        return found["state"], found["absent"]
+
+    same = {
+        "Afternoon": ("LATER", False),
+        "Marked": ("ABSENT", True),
+        "In": ("IN", False),
+        "Late": ("LATE", False),
+        "Sick": ("LEAVE", False),
+        "Off": ("DAY_OFF", False),
+    }
+    before = {name: standing(name, time(6, 29)) for name in names}
+    assert before == {"Waiting": ("LATER", False)} | same
+    started = {name: standing(name, time(6, 30)) for name in names}
+    assert started == {"Waiting": ("NOT_IN", True)} | same
+
+    # No planned shift and no clock-in: not counted, whatever the time.
+    rule = "SELECT app.hr_day_standing(%s::jsonb, %s, %s)"
+    nobody_planned = json.dumps({"status": None, "day_off": None, "shift_code": None})
+    late_evening = datetime.combine(db.today, time(23, 59), tzinfo=zone(db))
+    assert run(db.owner_url, rule, nobody_planned, db.today, late_evening) == {
+        "state": "LATER",
+        "absent": False,
+    }
+    # The rule is a helper of the two reads: the app's own login may not call it.
+    refused(db.runtime_url, "42501", rule, nobody_planned, db.today, late_evening)
+
+
+def test_the_overview_and_the_daily_sheet_send_one_absent_number(
+    hr_database: HrDatabase, clerk: uuid.UUID
+) -> None:
+    """DL-388 answer b: one number, worked out once; both reads are asked at the same moment."""
+    db = hr_database
+    marked = add_employee(db, name_en="Sample Marked", name_km="គំរូ អវត្តមាន")
+    entry = {
+        "employee_id": str(marked),
+        "work_date": str(db.today),
+        "status": "ABSENT",
+        "reason": "Did not come",
+    }
+    do(db, ENTRY, db.property_id, json.dumps(entry), db.manager)
+    both = do(
+        db,
+        "SELECT jsonb_build_object('sheet', app.hr_attendance_day(%s, %s, %s), "
+        "'overview', app.hr_overview(%s, %s))",
+        db.property_id,
+        db.today,
+        db.manager,
+        db.property_id,
+        db.manager,
+    )
+    sheet, found = both["sheet"], both["overview"]
+
+    def standings(lines: list[dict[str, Any]]) -> dict[str, tuple[str, bool]]:
+        return {line["employee_id"]: (line["state"], line["absent"]) for line in lines}
+
+    on_sheet = standings(sheet["people"])
+    assert on_sheet == standings(found["today_sheet"])
+    assert on_sheet[str(marked)] == ("ABSENT", True)
+    absent = [state for state, counted in on_sheet.values() if counted]
+    assert set(absent) <= {"NOT_IN", "ABSENT"}
+    assert sheet["absent_today"] == found["absent_today"] == len(absent) >= 1
+
+    # Only today has the number, and only for people who may see attendance.
+    yesterday = do(
+        db,
+        "SELECT app.hr_attendance_day(%s, %s, %s)",
+        db.property_id,
+        db.today - timedelta(days=1),
+        db.manager,
+    )
+    assert "absent_today" in yesterday and yesterday["absent_today"] is None
+    assert "absent_today" not in overview(db, clerk)
+
+    # The daily sheet still sends the break times of the shifts (migration 304).
+    times = ("starts_at", "break_starts_at", "break_ends_at", "ends_at")
+    shifts = {shift["code"]: tuple(shift[key] for key in times) for shift in sheet["shifts"]}
+    assert shifts["OFFICE"] == ("07:00", "11:00", "13:00", "17:00")
+    assert shifts["MORNING"][1:3] == (None, None)

@@ -81349,7 +81349,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
-      "notes": "HR overview: Today counts planned, checked in, late, not in yet, on leave and day off, and names who is not in yet."
+      "notes": "HR overview: Today counts planned, checked in, late, absent today, on leave and day off, and names who is absent today."
     },
     {
       "test_id": "TEST-FE-2654",
@@ -81612,7 +81612,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
-      "notes": "Today's daily sheet counts who is planned, checked in, late, not in yet and on leave; another day has no count."
+      "notes": "Today's daily sheet counts who is planned, checked in, late, absent today and on leave; another day has no count."
     },
     {
       "test_id": "TEST-FE-2746",
@@ -81665,6 +81665,36 @@
       "notes": "Whoever makes payrolls is asked to make the month that ended, with its pay day; the Manager is not."
     },
     {
+      "test_id": "test_the_absent_today_migration_follows_499_and_is_forward_only",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "The Absent today migration follows migration 499 and cannot be undone."
+    },
+    {
+      "test_id": "test_absent_today_counts_a_started_shift_with_no_clock_in",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "Absent today: a planned shift that has started with no clock-in, or marked Absent by hand; not on leave, a day off, a later shift or no planned shift. The rule is not open to the app's own login."
+    },
+    {
+      "test_id": "test_the_overview_and_the_daily_sheet_send_one_absent_number",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_hr_overview_migration.py",
+      "status": "implemented",
+      "notes": "The HR overview and the daily sheet send the same state for each person and one Absent today number; another day has none; the daily sheet still sends the break times of the shifts."
+    },
+    {
       "test_id": "TEST-FE-2749",
       "upstream_ids": [
         "DL-362"
@@ -81684,6 +81714,16 @@
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
       "notes": "Attendance: the five sections are the underline tabs of the page header (UX-04, UX-16), not a boxed switch (UX-17); each tab opens its section at its own address, is marked as the open tab and adds no history step."
+    },
+    {
+      "test_id": "TEST-FE-2814",
+      "upstream_ids": [
+        "DL-388"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Attendance and HR overview show one Absent today number, the server's own, whatever the browser's clock says; HR overview names those people."
     },
     {
       "test_id": "TEST-FE-2621",

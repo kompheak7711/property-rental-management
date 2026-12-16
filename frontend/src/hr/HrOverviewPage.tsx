@@ -345,11 +345,12 @@ const TILES: readonly {
     | "ov_t_planned"
     | "ov_t_in"
     | "ov_t_late"
-    | "ov_t_not_in"
+    | "ov_absent_today"
     | "ov_t_leave"
     | "ov_t_off";
   tone: "" | "ok" | "warn" | "err";
-  states: readonly TodayState[];
+  /** null: the server sends this number itself (DL-388). */
+  states: readonly TodayState[] | null;
 }[] = [
   // Everyone the sheet expects at work today: not on leave and not on a day off.
   {
@@ -360,7 +361,7 @@ const TILES: readonly {
   // Checked in counts the late ones too; Late counts them on their own.
   { key: "ov_t_in", tone: "ok", states: ["IN", "LATE"] },
   { key: "ov_t_late", tone: "warn", states: ["LATE"] },
-  { key: "ov_t_not_in", tone: "err", states: ["NOT_IN"] },
+  { key: "ov_absent_today", tone: "err", states: null },
   { key: "ov_t_leave", tone: "", states: ["LEAVE"] },
   { key: "ov_t_off", tone: "", states: ["DAY_OFF"] },
 ];
@@ -369,12 +370,17 @@ function TodayCard({
   language,
   today,
   sheet,
+  absentToday,
 }: {
   language: Language;
   today: string;
   sheet: TodayLine[];
+  absentToday: number | undefined;
 }) {
-  const notIn = sheet.filter((line) => line.state === "NOT_IN");
+  // DL-388: the server says who is absent today; the list names the people its number counts.
+  const absent = sheet.filter((line) => line.absent);
+  const countOf = (states: readonly TodayState[]) =>
+    sheet.filter((line) => states.includes(line.state)).length;
   const planned = sheet.filter(
     (line) => line.state !== "LEAVE" && line.state !== "DAY_OFF",
   );
@@ -391,17 +397,19 @@ function TodayCard({
           <div className={`hr-ov-tile ${tile.tone}`} key={tile.key}>
             <dt>{ht(language, tile.key)}</dt>
             <dd className="ui-num">
-              {sheet.filter((line) => tile.states.includes(line.state)).length}
+              {tile.states === null
+                ? (absentToday ?? "—")
+                : countOf(tile.states)}
             </dd>
           </div>
         ))}
       </dl>
       <div className="hr-ov-notin">
-        {notIn.length > 0 ? (
+        {absent.length > 0 ? (
           <>
-            <h3>{ht(language, "ov_not_in_list")}</h3>
+            <h3>{ht(language, "ov_absent_today")}</h3>
             <ul>
-              {notIn.map((line) => (
+              {absent.map((line) => (
                 <li key={line.employee_id}>
                   {/* The whole line opens the person's page (44px high, as every target). */}
                   <a
@@ -683,6 +691,7 @@ export function HrOverviewPage({
           />
           {data.today_sheet !== undefined && (
             <TodayCard
+              absentToday={data.absent_today}
               language={language}
               sheet={data.today_sheet}
               today={data.today}
