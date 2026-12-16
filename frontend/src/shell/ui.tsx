@@ -161,7 +161,8 @@ export function Dialog({
     working.current = busy;
   });
   useDrawerHistory(isForm, () => {
-    close.current();
+    // The phone's Back works like Escape, so not while a save is running (UX-45).
+    if (!working.current) close.current();
   });
 
   useEffect(() => {
@@ -328,7 +329,8 @@ function DiscardAsk({
 
 /**
  * UI v81 (B3): on a phone a drawer is one step of the browser history, so the phone's Back
- * closes the drawer first. Off on wider screens and where the browser cannot tell the width.
+ * closes the drawer first; while a save is running the drawer stays. Off on wider screens and
+ * where the browser cannot tell the width.
  */
 function useDrawerHistory(active: boolean, requestClose: () => void): void {
   const request = useRef(requestClose);
