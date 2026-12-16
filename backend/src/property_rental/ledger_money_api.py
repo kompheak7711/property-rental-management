@@ -33,10 +33,16 @@ true`); the Owner's own big expense needs `note`. `GET .../ledger/expense-holds`
 `.../ledger/cash-count-holds` (`ledger.read`) list them; the Owner decides at
 `POST .../ledger/expense-holds/{id}/decision` (`expenses.approve_over_limit`) and
 `.../ledger/cash-count-holds/{id}/decision` (`ledger.close`).
+
+A key against a repeat (DL-397): the saves of Supplier bills, Expenses and Expense requests take
+an optional `Idempotency-Key`. The same save sent twice with one key counts once and gets the first
+answer again; another save with that key answers 409 `IDEMPOTENCY_KEY_REUSED`.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -44,10 +50,10 @@ from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
-from property_rental.api_refusals import Refusal, RefusedRequest
+from property_rental.api_refusals import IDEMPOTENCY_KEY_REUSED, Refusal, RefusedRequest
 from property_rental.browser_security import require_browser_mutation
 from property_rental.identity import (
     ActorResolver,
@@ -83,6 +89,10 @@ class LedgerMoneyConflict(RuntimeError):
     """The record is not in a step that allows this (closed month, already paid, ...)."""
 
 
+class LedgerMoneyKeyReused(LedgerMoneyConflict):
+    """The key of this save was already used for another save (DL-397)."""
+
+
 class LedgerMoneyUnavailable(RuntimeError):
     """Persistence is unavailable."""
 
@@ -101,6 +111,7 @@ Cents = Annotated[int, Field(ge=1, le=10**13)]
 Code = Annotated[str, Field(pattern=r"^[0-9]{4}$")]
 Words = Annotated[str, Field(min_length=1, max_length=500)]
 Note = Annotated[str, Field(max_length=500)]
+Key = Annotated[UUID | None, Header(alias="Idempotency-Key")]
 
 
 class Body(BaseModel):
@@ -349,6 +360,31 @@ ACTIONS: dict[str, Action] = {
 }
 
 
+# The saves that take a key against a repeat, with the HTTP status of their answer (DL-397).
+KEYED = {
+    "add_supplier": 201,
+    "submit_request": 201,
+    "decide_request": 200,
+    "give_advance": 201,
+    "record_bill": 201,
+    "pay_back_staff": 201,
+    "void_request": 200,
+    "record_expense": 201,
+    "decide_expense_hold": 200,
+    "void_expense": 200,
+    "pay_bill": 201,
+    "reverse_bill_payment": 200,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Saved:
+    """The answer of a save: the record, and if it waits for the Owner (None: it never does)."""
+
+    record_id: UUID | None
+    waiting: bool | None = None
+
+
 class LedgerMoneyFlow(Protocol):
     def write(
         self,
@@ -357,7 +393,8 @@ class LedgerMoneyFlow(Protocol):
         actor_id: str,
         values: dict[str, Any],
         target_id: UUID | None = None,
-    ) -> UUID | None: ...
+        key: UUID | None = None,
+    ) -> Saved: ...
 
     def expense_requests(
         self, property_id: UUID, *, requested_by: str | None
@@ -365,11 +402,9 @@ class LedgerMoneyFlow(Protocol):
 
     def rows(self, view: str, property_id: UUID) -> tuple[dict[str, Any], ...]: ...
 
-    def waiting(self, action: str, record_id: UUID) -> bool: ...
-
 
 class UnavailableLedgerMoneyFlow:
-    def write(self, action: str, property_id: UUID, *_: object, **__: object) -> UUID | None:
+    def write(self, action: str, property_id: UUID, *_: object, **__: object) -> Saved:
         del action, property_id
         raise LedgerMoneyUnavailable
 
@@ -379,10 +414,6 @@ class UnavailableLedgerMoneyFlow:
 
     def rows(self, view: str, property_id: UUID) -> tuple[dict[str, Any], ...]:
         del view, property_id
-        raise LedgerMoneyUnavailable
-
-    def waiting(self, action: str, record_id: UUID) -> bool:
-        del action, record_id
         raise LedgerMoneyUnavailable
 
 
@@ -591,11 +622,12 @@ def _attach_bill(
 HOLD_TABLES = {"record_expense": "gl_expense_holds", "count_cash": "gl_cash_count_holds"}
 
 
-def _held(connection: psycopg.Connection[Any], action: str, record_id: UUID) -> bool:
-    """True when the form made a record that waits for the Owner (DL-373, DL-374)."""
+def _held(connection: psycopg.Connection[Any], action: str, record_id: UUID) -> bool | None:
+    """True when the form made a record that waits for the Owner (DL-373, DL-374); None for a form
+    whose record never waits."""
     table = HOLD_TABLES.get(action)
     if table is None:
-        return False
+        return None
     row = connection.execute(
         f"SELECT EXISTS (SELECT 1 FROM app.{table} WHERE id = %s)", (record_id,)
     ).fetchone()
@@ -622,6 +654,13 @@ def _hold_bill(
             uuid4(),
         ),
     )
+
+
+def _digest(action: str, target_id: UUID | None, values: dict[str, Any]) -> str:
+    """A SHA-256 of the whole save: the command, the record it acts on and every field sent, with
+    the bill photos and reasons (DL-397)."""
+    whole = {"command": action, "target": target_id, "values": values}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _json(value: Any) -> Any:
@@ -655,12 +694,25 @@ class PostgresLedgerMoneyFlow:
         actor_id: str,
         values: dict[str, Any],
         target_id: UUID | None = None,
-    ) -> UUID | None:
+        key: UUID | None = None,
+    ) -> Saved:
+        """One save in one transaction: the record, its bill, "waiting" and, with a key, the key
+        and the answer. So the answer needs no read after the commit, and a refused save keeps
+        no key (DL-397)."""
         step = ACTIONS[action]
         arguments = [values.get(name) for name in step.fields]
+        digest = _digest(action, target_id, values)
         try:
             with psycopg.connect(self._database_url) as connection:
                 self._property(connection, property_id)
+                if key is not None:
+                    # Waits for a first send of this key that still runs, at most 3 seconds.
+                    first = connection.execute(
+                        "SELECT app.gl_find_save_key(%s, %s, %s, %s)",
+                        (property_id, UUID(actor_id), key, digest),
+                    ).fetchone()
+                    if first is not None and first[0] is not None:
+                        return Saved(UUID(first[0]["id"]), first[0]["waiting"])
                 if step.target is None:
                     leading: list[Any] = [property_id, UUID(actor_id)]
                 else:
@@ -676,16 +728,32 @@ class PostgresLedgerMoneyFlow:
                 row = connection.execute(
                     f"SELECT app.{step.function}({marks})", parameters
                 ).fetchone()
-                result = None if row is None else row[0]
+                made = row[0] if row is not None and isinstance(row[0], UUID) else None
+                waiting = None if made is None else _held(connection, action, made)
                 bill = values.get("bill")
-                if isinstance(bill, dict) and isinstance(result, UUID):
-                    if action == "record_expense" and _held(connection, action, result):
-                        _hold_bill(connection, property_id, actor_id, result, bill)
+                if isinstance(bill, dict) and made is not None:
+                    if waiting:
+                        _hold_bill(connection, property_id, actor_id, made, bill)
                     else:
-                        _attach_bill(connection, property_id, actor_id, action, result, bill)
+                        _attach_bill(connection, property_id, actor_id, action, made, bill)
+                saved = Saved(target_id if action in TARGET_ANSWERS else made, waiting)
+                if key is not None:
+                    connection.execute(
+                        "SELECT app.gl_keep_save_key(%s, %s, %s, %s, %s, %s, %s, %s)",
+                        (
+                            property_id,
+                            UUID(actor_id),
+                            key,
+                            action,
+                            digest,
+                            KEYED[action],
+                            saved.record_id,
+                            saved.waiting,
+                        ),
+                    )
         except psycopg.Error as exc:
             raise _refusal(exc) from exc
-        return result if isinstance(result, UUID) else None
+        return saved
 
     def _select(self, query: str, parameters: dict[str, Any]) -> tuple[dict[str, Any], ...]:
         try:
@@ -697,13 +765,6 @@ class PostgresLedgerMoneyFlow:
                     {name: _json(value) for name, value in zip(names, row, strict=True)}
                     for row in cursor.fetchall()
                 )
-        except psycopg.Error as exc:
-            raise LedgerMoneyUnavailable from exc
-
-    def waiting(self, action: str, record_id: UUID) -> bool:
-        try:
-            with psycopg.connect(self._database_url) as connection:
-                return _held(connection, action, record_id)
         except psycopg.Error as exc:
             raise LedgerMoneyUnavailable from exc
 
@@ -743,6 +804,8 @@ def _refusal(exc: psycopg.Error) -> Exception:
         return LedgerMoneyInvalid(message, BILL_HINTS[hint])
     if state == "42501":
         return LedgerMoneyRefused(message)
+    if state == "P5305":
+        return LedgerMoneyKeyReused()
     if state in ("55000", "23505"):
         return LedgerMoneyConflict(message or "This record is already there")
     if state in ("22023", "23514", "22P02", "23502", "23503"):
@@ -773,6 +836,8 @@ def _holds(actor: AuthenticatedActor, capability: str, property_id: UUID) -> boo
 def _http(exc: Exception) -> Exception:
     if isinstance(exc, LedgerMoneyNotFound):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if isinstance(exc, LedgerMoneyKeyReused):
+        return RefusedRequest(IDEMPOTENCY_KEY_REUSED)
     for kind, status_code, code in (
         (LedgerMoneyRefused, status.HTTP_403_FORBIDDEN, "LEDGER_MONEY_REFUSED"),
         (LedgerMoneyInvalid, status.HTTP_422_UNPROCESSABLE_CONTENT, "LEDGER_MONEY_INVALID"),
@@ -818,20 +883,21 @@ def create_ledger_money_router(
         action: str,
         body: BaseModel,
         target_id: UUID | None = None,
+        key: UUID | None = None,
     ) -> dict[str, object]:
+        # The right is checked before any answer, also before the first answer of a repeat.
         actor = _require(request, resolver, capability, property_id)
         require_browser_mutation(request, settings)
         try:
-            made = flow.write(action, property_id, actor.actor_id, body.model_dump(), target_id)
+            saved = flow.write(
+                action, property_id, actor.actor_id, body.model_dump(), target_id, key
+            )
         except FLOW_ERRORS as exc:
             raise _http(exc) from exc
-        data: dict[str, object] = {"id": str(target_id if action in TARGET_ANSWERS else made)}
-        if action in HOLD_TABLES and made is not None:
+        data: dict[str, object] = {"id": str(saved.record_id)}
+        if saved.waiting is not None:
             # DL-373, DL-374: true when the record waits for the Owner (nothing posted yet).
-            try:
-                data["waiting"] = flow.waiting(action, made)
-            except FLOW_ERRORS as exc:
-                raise _http(exc) from exc
+            data["waiting"] = saved.waiting
         return {"data": data, "meta": {"request_id": request.state.request_id}}
 
     def listing(request: Request, rows: tuple[dict[str, Any], ...]) -> dict[str, object]:
@@ -877,53 +943,57 @@ def create_ledger_money_router(
     read_view("cash-count-holds", LEDGER_READ)
 
     @router.post("/ledger/suppliers", status_code=status.HTTP_201_CREATED)
-    def add_supplier(property_id: UUID, body: SupplierBody, request: Request) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_REQUEST, "add_supplier", body)
+    def add_supplier(
+        property_id: UUID, body: SupplierBody, request: Request, key: Key = None
+    ) -> dict[str, object]:
+        return run(request, property_id, EXPENSES_REQUEST, "add_supplier", body, key=key)
 
     @router.post("/expense-requests", status_code=status.HTTP_201_CREATED)
     def submit_expense_request(
-        property_id: UUID, body: ExpenseRequestBody, request: Request
+        property_id: UUID, body: ExpenseRequestBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_REQUEST, "submit_request", body)
+        return run(request, property_id, EXPENSES_REQUEST, "submit_request", body, key=key)
 
     @router.post("/expense-requests/{request_id}/decision")
     def decide_expense_request(
-        property_id: UUID, request_id: UUID, body: DecisionBody, request: Request
+        property_id: UUID, request_id: UUID, body: DecisionBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_APPROVE, "decide_request", body, request_id)
+        return run(request, property_id, EXPENSES_APPROVE, "decide_request", body, request_id, key)
 
     @router.post("/expense-requests/{request_id}/advance", status_code=status.HTTP_201_CREATED)
     def give_advance(
-        property_id: UUID, request_id: UUID, body: PaidFromBody, request: Request
+        property_id: UUID, request_id: UUID, body: PaidFromBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_RECORD, "give_advance", body, request_id)
+        return run(request, property_id, EXPENSES_RECORD, "give_advance", body, request_id, key)
 
     @router.post("/expense-requests/{request_id}/bill", status_code=status.HTTP_201_CREATED)
     def record_request_bill(
-        property_id: UUID, request_id: UUID, body: BillBody, request: Request
+        property_id: UUID, request_id: UUID, body: BillBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_RECORD, "record_bill", body, request_id)
+        return run(request, property_id, EXPENSES_RECORD, "record_bill", body, request_id, key)
 
     @router.post("/expense-requests/{request_id}/pay-back", status_code=status.HTTP_201_CREATED)
     def pay_back_staff(
-        property_id: UUID, request_id: UUID, body: PaidFromBody, request: Request
+        property_id: UUID, request_id: UUID, body: PaidFromBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_RECORD, "pay_back_staff", body, request_id)
+        return run(request, property_id, EXPENSES_RECORD, "pay_back_staff", body, request_id, key)
 
     @router.post("/expense-requests/{request_id}/void")
     def void_expense_request(
-        property_id: UUID, request_id: UUID, body: ReasonBody, request: Request
+        property_id: UUID, request_id: UUID, body: ReasonBody, request: Request, key: Key = None
     ) -> dict[str, object]:
         # The sender takes back a waiting request; the database asks an approver otherwise.
-        return run(request, property_id, EXPENSES_REQUEST, "void_request", body, request_id)
+        return run(request, property_id, EXPENSES_REQUEST, "void_request", body, request_id, key)
 
     @router.post("/ledger/expenses", status_code=status.HTTP_201_CREATED)
-    def record_expense(property_id: UUID, body: ExpenseBody, request: Request) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_RECORD, "record_expense", body)
+    def record_expense(
+        property_id: UUID, body: ExpenseBody, request: Request, key: Key = None
+    ) -> dict[str, object]:
+        return run(request, property_id, EXPENSES_RECORD, "record_expense", body, key=key)
 
     @router.post("/ledger/expense-holds/{hold_id}/decision")
     def decide_expense_hold(
-        property_id: UUID, hold_id: UUID, body: DecisionBody, request: Request
+        property_id: UUID, hold_id: UUID, body: DecisionBody, request: Request, key: Key = None
     ) -> dict[str, object]:
         # DL-373: only the Owner (above the Expense limit) approves or refuses.
         return run(
@@ -933,6 +1003,7 @@ def create_ledger_money_router(
             "decide_expense_hold",
             body,
             hold_id,
+            key,
         )
 
     @router.post("/ledger/cash-count-holds/{hold_id}/decision")
@@ -944,22 +1015,28 @@ def create_ledger_money_router(
 
     @router.post("/ledger/expenses/{expense_id}/void")
     def void_expense(
-        property_id: UUID, expense_id: UUID, body: ReasonBody, request: Request
+        property_id: UUID, expense_id: UUID, body: ReasonBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, EXPENSES_RECORD, "void_expense", body, expense_id)
+        return run(request, property_id, EXPENSES_RECORD, "void_expense", body, expense_id, key)
 
     @router.post("/ledger/supplier-bills/{bill_id}/payments", status_code=status.HTTP_201_CREATED)
     def pay_supplier_bill(
-        property_id: UUID, bill_id: UUID, body: BillPaymentBody, request: Request
+        property_id: UUID, bill_id: UUID, body: BillPaymentBody, request: Request, key: Key = None
     ) -> dict[str, object]:
-        return run(request, property_id, "supplier_bills.pay", "pay_bill", body, bill_id)
+        return run(request, property_id, "supplier_bills.pay", "pay_bill", body, bill_id, key)
 
     @router.post("/ledger/bill-payments/{payment_id}/reversal")
     def reverse_bill_payment(
-        property_id: UUID, payment_id: UUID, body: ReasonBody, request: Request
+        property_id: UUID, payment_id: UUID, body: ReasonBody, request: Request, key: Key = None
     ) -> dict[str, object]:
         return run(
-            request, property_id, "supplier_bills.pay", "reverse_bill_payment", body, payment_id
+            request,
+            property_id,
+            "supplier_bills.pay",
+            "reverse_bill_payment",
+            body,
+            payment_id,
+            key,
         )
 
     @router.post("/ledger/money-moves", status_code=status.HTTP_201_CREATED)

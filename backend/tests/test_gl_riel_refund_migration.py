@@ -86,13 +86,14 @@ def test_a_refund_from_the_riel_bank_waits_for_its_riel_then_posts_with_it(
             "P0002", "gl_record_refund_riel", prop, books.owner, uuid4(), 12_300, match="No such"
         )
         monkeypatch.setattr(psycopg, "connect", lambda *_a, **_k: Borrowed(connection))
-        typed = PostgresLedgerMoneyFlow("postgresql://unused").write(
+        saved = PostgresLedgerMoneyFlow("postgresql://unused").write(
             "refund_riel",
             prop,
             str(books.manager),
             {"refund_id": refund, "riel_minor": 123_000},
         )
-        assert isinstance(typed, UUID)
+        typed = saved.record_id
+        assert isinstance(typed, UUID) and saved.waiting is None
         books.refused(
             "55000",
             "gl_record_refund_riel",

@@ -5712,6 +5712,15 @@ Owner message of 08/11/2026 04:39. Migration `20270708_373` (forward-only; repla
 - `app.gl_set_method_account(property, payment_method, refund_method, account, from, actor, correlation, riel_account)` now starts with `app.gl_require(actor, property, 'ledger.accounts.manage')`, like the other ledger changes. A call without the right is refused with SQLSTATE 42501 ("This needs the right ledger.accounts.manage") and writes no `gl_method_accounts` row and no audit event. The arguments, the checks that follow, the audit event `ledger.method_account.set` and the grants (EXECUTE to the runtime login only) do not change.
 - The API (`PUT .../ledger/method-accounts`) still checks the right first, so a person without it never reaches the database; the database check is the second lock.
 
+## DB-GL-011 — A key against a repeated Ledger save (DL-397)
+
+Migration `20271015_501` adds one table and two functions; no existing table, function, right or record changes.
+
+- `app.gl_save_keys` (append-only, `app.gl_reject_mutation`): `property_id`, `actor_id` and `save_key` (the primary key), `command`, `request_digest` (SHA-256 of the command, the record it acts on and every field sent, with the bill photos and reasons), and the answer: `answer_status` (200 or 201), `record_id` and `waiting` (null for a save that never waits for the Owner); `saved_at`. It holds no amount and no name. No app login may read or write it.
+- `app.gl_find_save_key(property, actor, key, digest)` (runtime only): takes the lock of the key until the save commits or is rolled back, then gives the first answer, or null for a new key. Another digest is refused with SQLSTATE P5305. It waits for the lock at most 3 seconds (55P03); that limit is a setting of this function only, so the limits of the save itself do not change.
+- `app.gl_keep_save_key(property, actor, key, command, digest, status, record, waiting)` (runtime only): keeps the key and the answer, in the transaction of the save. A refused save is rolled back, so it keeps no key.
+- The downgrade drops the table and both functions, also when keys exist: only the keys are lost (owner, 16/12/2026).
+
 ## DB-BS-001 — Settings › Business: numbering, Invoice types, Property fields (V1.1 part 2)
 
 DL-118. Migration `20270421_271`, forward-only.

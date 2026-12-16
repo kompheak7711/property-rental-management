@@ -60748,6 +60748,50 @@
       "notes": "General Ledger phase 6 step 3 (owner plan 2026-11-03 06:56; Manager approves to the limit 07:03): The API flow calls each checked function with its arguments in order, keeps database refusals as refused, invalid, conflict or not found, and reads requests (late reports marked), expenses, supplier bills with what is still to pay, and suppliers."
     },
     {
+      "test_id": "test_the_same_ledger_save_sent_twice_is_recorded_once",
+      "upstream_ids": [
+        "DB-GL-011",
+        "DL-397"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "A part payment, a request, a waiting expense, a supplier and a void sent twice with one key make one record and the same answer; without a key each send is its own save."
+    },
+    {
+      "test_id": "test_a_reused_ledger_key_is_refused_and_a_refused_save_keeps_no_key",
+      "upstream_ids": [
+        "DB-GL-011",
+        "DL-397"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "A key used for another command, record, field, bill photo or reason is refused and saves nothing; a refused save keeps no key; a key belongs to one person and one Property."
+    },
+    {
+      "test_id": "test_a_second_ledger_send_waits_for_the_first",
+      "upstream_ids": [
+        "DB-GL-011",
+        "DL-397"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "The second send gets the first answer, is tried itself when the first was refused, or is refused after 3 seconds with nothing saved; the time limits of the save itself stay."
+    },
+    {
+      "test_id": "test_ledger_save_keys_are_append_only_and_can_be_taken_back",
+      "upstream_ids": [
+        "DB-GL-011",
+        "DL-397"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "The table has no amount and no name, is append-only and closed to every app login; the migration can be taken back and the saved records stay."
+    },
+    {
       "test_id": "test_each_change_needs_its_right_and_the_browser_checks",
       "upstream_ids": [
         "API-GL-002",
@@ -82417,6 +82461,28 @@
       "test_path": "backend/tests/test_ledger_money_api.py",
       "status": "implemented",
       "notes": "Deciding a waiting expense needs expenses.approve_over_limit and a waiting cash count ledger.close; ledger.read lists both."
+    },
+    {
+      "test_id": "test_the_ledger_routes_take_a_key_and_answer_a_reused_one",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-397"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "The 12 saves pass their optional Idempotency-Key on; a bad key is 422, a reused one 409 IDEMPOTENCY_KEY_REUSED, and the right is checked before any answer."
+    },
+    {
+      "test_id": "test_a_saved_expense_opens_no_second_connection",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-397"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "Waiting is read in the transaction of the save, so a connection lost after it cannot turn a recorded expense into an error (LED-02)."
     },
     {
       "test_id": "TEST-FE-2693",
