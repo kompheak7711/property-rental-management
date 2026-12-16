@@ -83268,6 +83268,18 @@
       "notes": "The shared Dialog on a phone (UX-45): Back asks a form dialog to close before and after a save, and never while the save is running, also when pressed twice; the page and the dialog's history step stay. It holds for a plain form dialog, one with its own Escape rule, and one with a changed field that asks before it drops changes, which does not ask during the save. A wide window gets no history step."
     },
     {
+      "test_id": "TEST-FE-2831",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/dialogBack.test.tsx",
+      "status": "implemented",
+      "notes": "The shared Dialog on a phone (UX-45), on a page opened after two others: a Back of two or three steps at once while a save is running, also several of them, keeps the dialog, its page and the address. After a save that goes through, and after Back closed the dialog on no clear answer, the address is still that page and the next Back goes to an earlier page. With no save running, a Back of two steps closes the dialog and opens the page before."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"
