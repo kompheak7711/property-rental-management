@@ -23,6 +23,8 @@
 // The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
 // The top row of each Attendance card (check 15, UX-34) has padding, its controls at the right
 // and the shift switch on the next row.
+// Back on a phone (check 16, UX-45) leaves the Pay dialog of Supplier bills open while its save is
+// still running, and closes it after the answer.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -1140,4 +1142,114 @@ test("card grid, a stretched card is caught, en at 1440×900", async ({
     caught && count === 2,
     `check 5b did not see a stretched card (${String(count)} cards left in the Home card grid): ${problems.length === 0 ? "no problems returned" : problems.join("\n")}`,
   ).toBe(true);
+});
+
+// 16. Back on a phone while a save is running (T22e, UX-45). On a phone a form dialog is one step
+//     of the browser history, and Back closes it. The person goes from Expense requests to
+//     Supplier bills, pays SB270043, and the answer is held. Back, pressed twice, leaves the
+//     dialog and the address as they are. Then the server answers 503: the dialog says it is not
+//     known if this was saved, its Pay button stays off, and Back closes it.
+test("phone back while saving, Supplier bills, en at 390×844", async ({
+  page,
+}) => {
+  const what = "phone back while saving";
+  const from = SCREENS.find((item) => item.name === "ledger-expense-requests");
+  const bills = SCREENS.find((item) => item.name === "ledger-bills");
+  if (from === undefined || bills === undefined)
+    throw new Error("no screen ledger-expense-requests or ledger-bills");
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The app sends no save without a sign-in token; this one is made up.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => "__Host-prm_csrf=made-up-token",
+    });
+  });
+  await open(page, from, { "chetana.language": "en" });
+  await expect(page.getByText(from.ready).first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  let sent = 0;
+  let answer: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(
+    (url) => /\/ledger\/supplier-bills\/[^/]+\/payments$/.test(url.pathname),
+    async (route) => {
+      sent += 1;
+      await answered;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: "{}",
+      });
+    },
+  );
+
+  await page.goto(`/${bills.hash}`);
+  await page
+    .locator('section[aria-labelledby="sb-list"] tbody tr')
+    .filter({ hasText: "SB270043" })
+    .getByRole("button", { name: "Pay", exact: true })
+    .click({ timeout: 30_000 });
+  const dialog = page.getByRole("dialog", {
+    name: "Pay supplier bill SB270043",
+  });
+  await expect(dialog).toBeVisible();
+  const pay = dialog.getByRole("button", { name: "Pay", exact: true });
+  await pay.click();
+  await expect
+    .poll(() => sent, { message: `${what}: the payment was not sent` })
+    .toBe(1);
+
+  // Back, until the page has heard it and has drawn itself again.
+  const back = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          window.addEventListener(
+            "popstate",
+            () => {
+              window.setTimeout(resolve, 300);
+            },
+            { once: true },
+          );
+          window.history.back();
+        }),
+    );
+  const address = () => new URL(page.url()).hash;
+
+  for (const press of ["Back", "a second Back"]) {
+    await back();
+    expect(
+      await dialog.count(),
+      `${what}: the Pay dialog is gone after ${press}, while its save is still running`,
+    ).toBe(1);
+    expect(
+      address(),
+      `${what}: the address changed after ${press}, while the save is still running`,
+    ).toBe(bills.hash);
+  }
+
+  answer();
+  await expect(
+    dialog.getByRole("alert"),
+    `${what}: the Pay dialog does not say that the result is not known`,
+  ).toContainText("it is not known if this was saved");
+  await expect(
+    pay,
+    `${what}: the Pay button is on after a save with no clear answer`,
+  ).toBeDisabled();
+  await back();
+  await expect(
+    dialog,
+    `${what}: Back does not close the Pay dialog after the answer`,
+  ).toHaveCount(0);
+  expect(
+    address(),
+    `${what}: the address changed when Back closed the dialog`,
+  ).toBe(bills.hash);
+  expect(sent, `${what}: the payment was sent more than once`).toBe(1);
 });
