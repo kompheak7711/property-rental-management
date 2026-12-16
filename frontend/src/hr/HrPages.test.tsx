@@ -50,6 +50,24 @@ import { LoansPage } from "./LoansPage";
 import { PayrollPage } from "./PayrollPage";
 import { stripeColour } from "./StaffCardPrint";
 
+// DL-388 answer b: the server says where each person stands today and who is absent today.
+interface StandingLine extends DayLine {
+  state: TodayState;
+  absent: boolean;
+}
+interface StandingDay extends AttendanceDay {
+  absent_today: number | null;
+  people: StandingLine[];
+}
+interface StandingOverview extends HrOverview {
+  absent_today?: number;
+}
+/** What the server sends for one person: not in yet and marked ABSENT by hand are both absent. */
+const standing = (state: TodayState) => ({
+  state,
+  absent: state === "NOT_IN" || state === "ABSENT",
+});
+
 const PROPERTY = "prop-1";
 // DL-284: a sample card code and a tiny sample QR picture; the real picture comes from the server.
 const CARD_CODE = `CHETANA-E-${"0123456789abcdef".repeat(4)}`;
@@ -271,9 +289,11 @@ const PAYROLLS: PayrollList = {
   can_pay: true,
 };
 
-const DAY: AttendanceDay = {
+const DAY: StandingDay = {
   day: "2026-11-04",
   today: "2026-11-05",
+  // Only the sheet of today has the number.
+  absent_today: null,
   locked: false,
   can_manage: true,
   shifts: CHOICES.shifts,
@@ -298,6 +318,7 @@ const DAY: AttendanceDay = {
       fixed: false,
       late_minutes: 20,
       no_check_out: false,
+      ...standing("LATE"),
       scans: [
         {
           scan_id: "scan-1",
@@ -447,8 +468,9 @@ function fillId(box: HTMLElement) {
 }
 
 // HR design 3 (DL-355): an Owner's overview on Friday 04/12/2026, with every card. Sample names.
-const OVERVIEW: HrOverview = {
+const OVERVIEW: StandingOverview = {
   today: "2026-12-04",
+  absent_today: 1,
   can_add_employee: true,
   needs: [
     {
@@ -532,7 +554,7 @@ const OVERVIEW: HrOverview = {
     shift_code: shift,
     starts_at: from,
     late_minutes: state === "LATE" ? 12 : null,
-    state,
+    ...standing(state),
   })),
   pay: {
     pay_day: "2026-12-05",
@@ -2346,7 +2368,7 @@ describe("HR design PR 3: the HR overview (DL-355, DL-358, owner 04/12/2026)", (
     ).toBeInTheDocument();
   });
 
-  it("TEST-FE-2653 Today counts who is planned, in, late, not in yet, on leave and off, and names who is not in yet", async () => {
+  it("TEST-FE-2653 Today counts who is planned, in, late, absent today, on leave and off, and names who is absent today", async () => {
     renderOverview(fakeApi());
     const today = await screen.findByRole("region", { name: /Today/ });
     expect(within(today).getByRole("heading", { level: 2 })).toHaveTextContent(
@@ -2359,9 +2381,12 @@ describe("HR design PR 3: the HR overview (DL-355, DL-358, owner 04/12/2026)", (
     expect(tile("Planned to work")).toBe("6");
     expect(tile("Checked in")).toBe("4");
     expect(tile("Late")).toBe("1");
-    expect(tile("Not in yet")).toBe("1");
+    expect(tile("Absent today")).toBe("1");
     expect(tile("On leave")).toBe("0");
     expect(tile("Day off")).toBe("1");
+    expect(within(today).getByRole("heading", { level: 3 })).toHaveTextContent(
+      "Absent today",
+    );
     const list = within(today).getByRole("list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("KS")).toBeInTheDocument();
@@ -3096,7 +3121,11 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
       />,
     );
   }
-  const line = (id: string, name: string, more: Partial<DayLine>): DayLine => {
+  const line = (
+    id: string,
+    name: string,
+    more: Partial<StandingLine>,
+  ): StandingLine => {
     const [first] = DAY.people;
     if (first === undefined) throw new Error("The sample has a line");
     return {
@@ -3110,13 +3139,15 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
       source: null,
       late_minutes: null,
       scans: [],
+      ...standing("NOT_IN"),
       ...more,
     };
   };
   // Today, 07:00 in Phnom Penh: the Morning shift (06:30) has started, the Afternoon one has not.
-  const TODAY: AttendanceDay = {
+  const TODAY: StandingDay = {
     ...DAY,
     day: "2026-11-05",
+    absent_today: 1,
     shifts: [
       ...CHOICES.shifts,
       {
@@ -3132,27 +3163,41 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
         status: "WORKED",
         check_in_at: "2026-11-05T06:50:00+07:00",
         late_minutes: 20,
+        ...standing("LATE"),
       }),
       line("emp-2", "Sok Vanna", {
         status: "WORKED",
         check_in_at: "2026-11-05T06:20:00+07:00",
         late_minutes: 0,
+        ...standing("IN"),
       }),
       line("emp-3", "Keo Sophea", {}),
       line("emp-4", "Lim Sreypov", {
         planned_shift: "AFTERNOON",
         shift_code: null,
+        ...standing("LATER"),
       }),
-      line("emp-5", "Mao Sokha", { status: "LEAVE_SICK" }),
-      line("emp-6", "Nget Sreyleak", { status: "DAY_OFF", day_off: true }),
+      line("emp-5", "Mao Sokha", {
+        status: "LEAVE_SICK",
+        ...standing("LEAVE"),
+      }),
+      line("emp-6", "Nget Sreyleak", {
+        status: "DAY_OFF",
+        day_off: true,
+        ...standing("DAY_OFF"),
+      }),
     ],
   };
-  function atSeven() {
+  /** The browser's own clock on 05/11/2026, as HH:MM in Phnom Penh. */
+  function browserClock(time: string) {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-05T07:00:00+07:00"));
+    vi.setSystemTime(new Date(`2026-11-05T${time}:00+07:00`));
     onTestFinished(() => {
       vi.useRealTimers();
     });
+  }
+  function atSeven() {
+    browserClock("07:00");
   }
   function counts(strip: HTMLElement): Record<string, string> {
     return Object.fromEntries(
@@ -3371,7 +3416,7 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
     ).not.toBeNull();
   });
 
-  it("TEST-FE-2745 the daily sheet for today counts who is planned, checked in, late, not in yet and on leave; another day has no count", async () => {
+  it("TEST-FE-2745 the daily sheet for today counts who is planned, checked in, late, absent today and on leave; another day has no count", async () => {
     atSeven();
     const api = fakeApi({ day: vi.fn(() => Promise.resolve(TODAY)) });
     render(
@@ -3383,7 +3428,7 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
       "Planned to work": "4",
       "Checked in": "2",
       Late: "1",
-      "Not in yet": "1",
+      "Absent today": "1",
       "On leave": "1",
     });
     cleanup();
@@ -3430,11 +3475,12 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Lim Sreypov")).toBeVisible();
     expect(screen.queryByText("Keo Sophea")).toBeNull();
+    // One shift counts only its own people: the server's 1 is in the Morning shift.
     expect(counts(screen.getByLabelText("Today's count"))).toEqual({
       "Planned to work": "1",
       "Checked in": "0",
       Late: "0",
-      "Not in yet": "0",
+      "Absent today": "0",
       "On leave": "0",
     });
     fireEvent.click(
@@ -3493,9 +3539,107 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
       គ្រោងធ្វើការ: "4",
       បានចូល: "2",
       យឺត: "1",
-      មិនទាន់ចូល: "1",
+      អវត្តមានថ្ងៃនេះ: "1",
       ឈប់សម្រាក: "1",
     });
     expect(screen.getByRole("combobox", { name: "វេន" })).toBeVisible();
+  });
+
+  it("TEST-FE-2814 (DL-388 answer b) Attendance and HR overview show one number of who is absent today, the server's own, whatever the browser's clock says, and HR overview names those people", async () => {
+    // The server answered at 10:00: the Morning shift has started, the Afternoon one (14:00) has
+    // not. The browser's clock is ten hours ahead, so a count made in the browser differs.
+    browserClock("20:00");
+    const people = [
+      line("emp-1", "Keo Sophea", {}),
+      line("emp-2", "Lim Sreypov", {
+        planned_shift: "AFTERNOON",
+        shift_code: null,
+        ...standing("LATER"),
+      }),
+      line("emp-3", "Heng Rithy", {
+        status: "ABSENT",
+        source: "MANUAL",
+        ...standing("ABSENT"),
+      }),
+      // No planned shift and no clock-in: not counted.
+      line("emp-4", "Chea Vibol", {
+        planned_shift: null,
+        shift_code: null,
+        ...standing("LATER"),
+      }),
+      line("emp-5", "Mao Sokha", {
+        status: "LEAVE_SICK",
+        ...standing("LEAVE"),
+      }),
+      line("emp-6", "Nget Sreyleak", {
+        status: "DAY_OFF",
+        day_off: true,
+        ...standing("DAY_OFF"),
+      }),
+    ];
+    const absent = 2;
+    const day: StandingDay = { ...TODAY, absent_today: absent, people };
+    const overview: StandingOverview = {
+      ...OVERVIEW,
+      today: day.today,
+      absent_today: absent,
+      today_sheet: people.map((person) => ({
+        employee_id: person.employee_id,
+        employee_code: person.employee_code,
+        name_en: person.name_en,
+        name_km: person.name_km,
+        job_en: person.job_en,
+        job_km: person.job_km,
+        shift_code: person.planned_shift,
+        starts_at:
+          day.shifts.find((shift) => shift.code === person.planned_shift)
+            ?.starts_at ?? null,
+        late_minutes: person.late_minutes,
+        state: person.state,
+        absent: person.absent,
+      })),
+    };
+    const api = fakeApi({
+      day: vi.fn(() => Promise.resolve(day)),
+      overview: vi.fn(() => Promise.resolve(overview)),
+    });
+    // The tile by its name, or by the name it had before DL-388, so a failure says what is shown.
+    const shown = (box: HTMLElement) => {
+      const tiles = counts(box);
+      const name = ["Absent today", "Not in yet"].find((one) => one in tiles);
+      return name === undefined
+        ? "no such number"
+        : `"${name}" ${tiles[name] ?? ""}`;
+    };
+
+    render(
+      <AttendancePage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const attendance = shown(await screen.findByLabelText("Today's count"));
+    cleanup();
+    render(
+      <HrOverviewPage active api={api} language="en" propertyId={PROPERTY} />,
+    );
+    const card = await screen.findByRole("region", { name: /^Today/ });
+    const hrOverview = shown(card);
+    const named = within(card)
+      .queryAllByRole("listitem")
+      .map((item) => item.querySelector("b")?.textContent);
+
+    expect
+      .soft(
+        { attendance, hrOverview },
+        `Absent today: the server says ${String(absent)}; Attendance shows ${attendance}, HR overview shows ${hrOverview}`,
+      )
+      .toEqual({
+        attendance: `"Absent today" ${String(absent)}`,
+        hrOverview: `"Absent today" ${String(absent)}`,
+      });
+    expect
+      .soft(
+        named,
+        `Absent today: the server marks Keo Sophea and Heng Rithy absent; HR overview names ${named.join(", ")}`,
+      )
+      .toEqual(["Keo Sophea", "Heng Rithy"]);
   });
 });
