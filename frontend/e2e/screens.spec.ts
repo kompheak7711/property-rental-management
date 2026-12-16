@@ -1069,8 +1069,9 @@ for (const language of ["en", "km"] as const)
 
 // 12. Card grid on Home (T03; UX-21 to UX-23, DL-388). The owner saw 16 Home cards in rows of
 //     5, 5, 3 and 3 at a desktop width (live check 12/12/2026); DL-388 asks for 4 a row. The
-//     recorded Home draws 15 cards, so its last card is copied into the Home card grid until it
-//     holds 16. Then the card-grid check (5b) runs on the page, in English and in Khmer.
+//     recorded Home draws all 16 cards (T09); if it ever draws fewer, its last card is copied
+//     into the Home card grid until it holds 16. Then the card-grid check (5b) runs on the
+//     page, in English and in Khmer.
 const HOME_CARDS = 16;
 for (const language of ["en", "km"])
   test(`card grid, home with 16 cards, ${language} at 1440×900`, async ({

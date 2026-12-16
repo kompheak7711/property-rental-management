@@ -78,7 +78,7 @@ export interface HomeScreenProps {
   problemsApi?: Pick<ProblemsApi, "summary">;
   /** UI v81: the Financial summary box (ledger.owner_money and ledger.read). */
   ledgerApi?: Pick<LedgerApi, "report">;
-  /** UI v81: the Attendance card (hr.attendance.read). */
+  /** DL-388: the Absent today card (hr.attendance.read). */
   attendanceApi?: Pick<HrApi, "day">;
   /** UI v81 round 2: the Viewing requests waiting card (visit_requests.read). */
   visitsApi?: Pick<TelegramApi, "visitRequests">;
@@ -415,15 +415,20 @@ function Card({
   );
 }
 
-/** What the Attendance card shows: lines to check on today's sheet. */
-type AttendanceNow = ReturnType<typeof attendanceToCheck>;
+/**
+ * What the Absent today card shows: the server's number of people absent today (null when it
+ * sent none), and for the note the lines to check on today's sheet.
+ */
+type AttendanceNow = ReturnType<typeof attendanceToCheck> & {
+  absentToday: number | null;
+};
 
 /**
  * DL-388 (Home card order, answer a): the order of the Home cards, by their `key`, four in a
- * row. Until the four new cards exist (T09), Bookings (stays-booked), Checked in (stays-in),
- * Parking taken (parking) and Attendance hold the places of Check in today, Check out today,
- * Vacant parking and Absent today. A hidden card leaves its place and the cards after it move
- * up, with no empty place in the grid (owner 13/12/2026, UX-22).
+ * row. Until their two new cards exist (T09b), Bookings (stays-booked) and Checked in
+ * (stays-in) hold the places of Check in today and Check out today. A hidden card leaves its
+ * place and the cards after it move up, with no empty place in the grid (owner 13/12/2026,
+ * UX-22).
  */
 const HOME_CARD_ORDER: readonly string[] = [
   "pending",
@@ -435,12 +440,12 @@ const HOME_CARD_ORDER: readonly string[] = [
   "renewal",
   "letters",
   "vacant",
-  "parking",
+  "vacant-parking",
   "problems",
   "readings",
   "lowstock",
   "waiting",
-  "attendance",
+  "absent",
   "birthdays",
 ];
 
@@ -490,18 +495,19 @@ function Cards({
   }
   const parking = cards.parking_taken;
   if (parking !== undefined && parking.total > 0) {
-    // DL-256: parking spaces count apart from rooms, in vehicle places.
+    // DL-256: parking spaces count apart from rooms, in vehicle places. DL-388: the number is
+    // the places free; the note keeps the places taken.
     const free = Math.max(parking.total - parking.taken, 0);
     shown.push(
       <Card
-        empty={false}
+        empty={free === 0}
         icon="car"
-        key="parking"
-        label={hmt(language, "k_park")}
-        note={free === 0 ? undefined : hmt(language, "k_park_s", free)}
+        key="vacant-parking"
+        label={hmt(language, "k_vpark")}
+        note={hmt(language, "k_vpark_s", parking.taken, parking.total)}
         page="parking"
         tone="brand"
-        value={hmt(language, "k_park_v", parking.taken, parking.total)}
+        value={String(free)}
       />,
     );
   }
@@ -746,12 +752,14 @@ function Cards({
     );
   }
   if (attendance !== null) {
+    // UX-26: red only when the number is above 0; a 0 or "—" is quiet, also with a note.
+    const absent = attendance.absentToday;
     shown.push(
       <Card
-        empty={attendance.total === 0}
+        empty={absent === null || absent === 0}
         icon="staff"
-        key="attendance"
-        label={hmt(language, "at_t")}
+        key="absent"
+        label={hmt(language, "at_absent")}
         note={
           attendance.total > 0
             ? hmt(language, "at_n", attendance.scans, attendance.noOut)
@@ -759,8 +767,8 @@ function Cards({
         }
         page="attendance"
         show="day"
-        tone={attendance.total > 0 ? "warn" : "ok"}
-        value={String(attendance.total)}
+        tone="err"
+        value={absent === null ? "—" : String(absent)}
       />,
     );
   }
@@ -1100,7 +1108,11 @@ export function HomeScreen({
         .day(propertyId, null)
         .then((loaded) => {
           if (operation === sequence.current)
-            setAttendance(attendanceToCheck(loaded));
+            setAttendance({
+              ...attendanceToCheck(loaded),
+              // UX-50: a number the server did not send is "—", never 0.
+              absentToday: loaded.absent_today ?? null,
+            });
         })
         .catch(() => {
           if (operation === sequence.current) setAttendance(null);
