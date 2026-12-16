@@ -145,7 +145,7 @@ export function ShortStaysPage({
   const [from, setFrom] = useState(today);
   const [view, setView] = useState<View>("2weeks");
   const span = VIEWS[view];
-  // The Today panel reads again each time the Calendar does.
+  // The Today panel reads again each time a Calendar read ends, also one that failed (UX-45).
   const [reloadKey, setReloadKey] = useState(0);
   const [calendar, setCalendar] = useState<StayCalendar | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
@@ -170,7 +170,9 @@ export function ShortStaysPage({
             if (operation === sequence.current) setBookings(found);
           });
     void read.catch(() => {
-      if (operation === sequence.current) setFailed(true);
+      if (operation !== sequence.current) return;
+      setFailed(true);
+      if (shownTab === "cal") setReloadKey((key) => key + 1);
     });
   }, [api, propertyId, shownTab, from, span]);
 

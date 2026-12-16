@@ -87,7 +87,7 @@ export function TodayPanel({
   api: ShortStaysApi;
   may: (capability: string) => boolean;
   today: string;
-  /** Goes up each time the Calendar is read, so the panel reads again too (0: not yet). */
+  /** Goes up each time a Calendar read ends, worked or failed; the panel then reads (0: not yet). */
   reloadKey: number;
   /** A check-in or check-out was made: the Calendar reads again. */
   onChanged: () => void;
@@ -105,6 +105,7 @@ export function TodayPanel({
   const [rules, setRules] = useState(false);
   const [drawer, setDrawer] = useState<"today" | "unpaid" | null>(null);
   const sequence = useRef(0);
+  const content = useRef<HTMLDivElement>(null);
   const maySites = may("short_stays.approve");
 
   const load = useCallback(() => {
@@ -131,54 +132,22 @@ export function TodayPanel({
       if (operation === sequence.current)
         setData({ calendar, arriving, leaving, staying, sites });
     })().catch(() => {
-      if (operation === sequence.current) setFailed(true);
+      if (operation !== sequence.current) return;
+      // A number shows only when the last read worked (UX-45).
+      setData(null);
+      setFailed(true);
     });
   }, [api, propertyId, today, maySites]);
 
-  // The panel reads after the Calendar has (reloadKey 1 and up), so it is read once per change.
+  // The panel reads after the Calendar's read has ended, worked or failed (reloadKey 1 and up),
+  // so it is read once per change.
   useEffect(() => {
     if (reloadKey > 0) load();
   }, [load, reloadKey]);
 
-  if (failed)
-    return (
-      <div className="ui-notice warn" role="status">
-        <Icon name="alert" />
-        <p>{st(language, "failed")}</p>
-        <button className="ui-btn" onClick={load} type="button">
-          {st(language, "retry")}
-        </button>
-      </div>
-    );
-  if (data === null)
-    return (
-      <p className="ui-muted" role="status">
-        {st(language, "loading")}
-      </p>
-    );
-
-  const { calendar, arriving, leaving, staying, sites } = data;
-  // Owner 14/11/2026: "Tonight" counts only the Units a short-stay guest can have tonight.
-  const forRent = calendar.units.filter((unit) =>
-    forShortStays(unit, today, today, today),
-  );
-  const freeTonight = forRent.filter(
-    (unit) => nightOf(unit, today).kind === "FREE",
-  ).length;
-  const unpaid = stays(calendar)
-    .filter(
-      (b) =>
-        b.status === "BOOKED" &&
-        !b.paid &&
-        b.check_in_on < addDays(today, AHEAD),
-    )
-    .sort((a, b) => a.check_in_on.localeCompare(b.check_in_on));
-  const toClean = calendar.units.filter((unit) => unit.status === "CLEANING");
-  const activeSites = (sites ?? []).filter((site) => site.active);
-  const badSites = activeSites.filter((site) => site.last_read_ok === false);
   const mayDesk = may("short_stays.desk");
 
-  const open = (booking: Booking) =>
+  const open = (booking: { booking_id: string }) =>
     hashForPage("shortstays", `st:${booking.booking_id}`);
 
   const run = () => {
@@ -204,6 +173,11 @@ export function TodayPanel({
           : { version: booking.version },
       )
       .then(() => {
+        // The old numbers and buttons go at once, and a read from before the step is dropped, so
+        // the step cannot be sent again (UX-45).
+        sequence.current++;
+        setData(null);
+        setFailed(false);
         setAsking(null);
         setDone(
           st(
@@ -221,6 +195,161 @@ export function TodayPanel({
         setBusy(false);
       });
   };
+
+  const saved = done !== null && (
+    <div className="ui-notice ok" role="status">
+      <Icon name="check" />
+      <p>{done}</p>
+    </div>
+  );
+  // The drawers and this dialog have the same key with and without data, so a read that fails
+  // closes none of them.
+  const stepDialog = asking !== null && (
+    <Dialog
+      busy={busy}
+      closeLabel={st(language, "td_close")}
+      key="step"
+      onClose={() => {
+        if (!busy) setAsking(null);
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        run();
+      }}
+      submitLabel={st(language, asking.kind === "in" ? "in_b" : "out_b")}
+      title={st(
+        language,
+        asking.kind === "in" ? "td_in_t" : "td_out_t",
+        asking.booking.guest_name,
+      )}
+    >
+      {problem !== null && (
+        <div className="ui-notice warn" role="alert">
+          <Icon name="alert" />
+          <p>{st(language, problem)}</p>
+        </div>
+      )}
+      {asking.kind === "in" ? (
+        <>
+          <p>
+            {st(
+              language,
+              "td_in_s",
+              asking.booking.unit_number,
+              asking.booking.booking_number,
+            )}
+          </p>
+          <label className="ui-chk">
+            <input
+              checked={copy}
+              disabled={busy}
+              onChange={(event) => {
+                setCopy(event.currentTarget.checked);
+              }}
+              type="checkbox"
+            />
+            {st(language, "in_copy")}
+          </label>
+          <label className="ui-chk">
+            <input
+              checked={rules}
+              disabled={busy}
+              onChange={(event) => {
+                setRules(event.currentTarget.checked);
+              }}
+              type="checkbox"
+            />
+            {st(language, "in_rules")}
+          </label>
+        </>
+      ) : (
+        <p>
+          {st(
+            language,
+            "td_out_s",
+            asking.booking.guest_name,
+            asking.booking.unit_number,
+          )}
+        </p>
+      )}
+    </Dialog>
+  );
+
+  if (data === null) {
+    const waiting = failed ? (
+      <div className="ui-notice warn" role="status">
+        <Icon name="alert" />
+        <p>{st(language, "failed")}</p>
+        <button
+          className="ui-btn"
+          onClick={() => {
+            // This button goes away, so an open drawer's content keeps the focus (UX-42).
+            content.current?.focus({ preventScroll: true });
+            load();
+          }}
+          type="button"
+        >
+          {st(language, "retry")}
+        </button>
+      </div>
+    ) : (
+      <p className="ui-muted" role="status">
+        {st(language, "loading")}
+      </p>
+    );
+    // In the open drawer or on the page, never in both.
+    return (
+      <>
+        {drawer === null && saved}
+        {(drawer === null || asking !== null) && waiting}
+        {drawer !== null && asking === null && (
+          <Dialog
+            closeLabel={st(language, "td_shut")}
+            drawer
+            key={drawer}
+            onClose={() => {
+              setDrawer(null);
+            }}
+            title={
+              drawer === "today"
+                ? st(language, "td_title", dayText(today))
+                : st(language, "td_unpaid")
+            }
+          >
+            <div
+              className={drawer === "today" ? "ss-today" : "ui-stack"}
+              ref={content}
+              tabIndex={-1}
+            >
+              {saved}
+              {waiting}
+            </div>
+          </Dialog>
+        )}
+        {stepDialog}
+      </>
+    );
+  }
+
+  const { calendar, arriving, leaving, staying, sites } = data;
+  // Owner 14/11/2026: "Tonight" counts only the Units a short-stay guest can have tonight.
+  const forRent = calendar.units.filter((unit) =>
+    forShortStays(unit, today, today, today),
+  );
+  const freeTonight = forRent.filter(
+    (unit) => nightOf(unit, today).kind === "FREE",
+  ).length;
+  const unpaid = stays(calendar)
+    .filter(
+      (b) =>
+        b.status === "BOOKED" &&
+        !b.paid &&
+        b.check_in_on < addDays(today, AHEAD),
+    )
+    .sort((a, b) => a.check_in_on.localeCompare(b.check_in_on));
+  const toClean = calendar.units.filter((unit) => unit.status === "CLEANING");
+  const activeSites = (sites ?? []).filter((site) => site.active);
+  const badSites = activeSites.filter((site) => site.last_read_ok === false);
 
   const stepButton = (booking: Booking) => {
     const step = nextStep(booking);
@@ -296,12 +425,7 @@ export function TodayPanel({
 
   return (
     <>
-      {done !== null && drawer === null && (
-        <div className="ui-notice ok" role="status">
-          <Icon name="check" />
-          <p>{done}</p>
-        </div>
-      )}
+      {drawer === null && saved}
       <div className="ss-kpis">
         <div className="ss-kpi">
           <span>{st(language, "kp_full")}</span>
@@ -368,18 +492,14 @@ export function TodayPanel({
         <Dialog
           closeLabel={st(language, "td_shut")}
           drawer
+          key="today"
           onClose={() => {
             setDrawer(null);
           }}
           title={st(language, "td_title", dayText(today))}
         >
-          <div className="ss-today">
-            {done !== null && (
-              <div className="ui-notice ok" role="status">
-                <Icon name="check" />
-                <p>{done}</p>
-              </div>
-            )}
+          <div className="ss-today" ref={content} tabIndex={-1}>
+            {saved}
             <p className="ui-muted">{st(language, "td_staying", staying)}</p>
             <h3>
               {st(language, "td_arrive")} · {arriving.length}
@@ -468,105 +588,37 @@ export function TodayPanel({
         <Dialog
           closeLabel={st(language, "td_shut")}
           drawer
+          key="unpaid"
           onClose={() => {
             setDrawer(null);
           }}
           title={st(language, "td_unpaid")}
         >
-          <p className="ui-muted">{st(language, "kp_unpaid_s")}</p>
-          {unpaid.length === 0 ? (
-            <p>{st(language, "td_unpaid_none")}</p>
-          ) : (
-            <ul className="ui-plain">
-              {unpaid.map((booking) => (
-                <li key={booking.booking_id}>
-                  <a
-                    className="ss-link44"
-                    href={hashForPage("shortstays", `st:${booking.booking_id}`)}
-                  >
-                    {st(
-                      language,
-                      "td_unpaid_row",
-                      booking.guest_name,
-                      booking.unit_number,
-                      dayText(booking.check_in_on),
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="ui-stack" ref={content} tabIndex={-1}>
+            <p className="ui-muted">{st(language, "kp_unpaid_s")}</p>
+            {unpaid.length === 0 ? (
+              <p>{st(language, "td_unpaid_none")}</p>
+            ) : (
+              <ul className="ui-plain">
+                {unpaid.map((booking) => (
+                  <li key={booking.booking_id}>
+                    <a className="ss-link44" href={open(booking)}>
+                      {st(
+                        language,
+                        "td_unpaid_row",
+                        booking.guest_name,
+                        booking.unit_number,
+                        dayText(booking.check_in_on),
+                      )}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Dialog>
       )}
-      {asking !== null && (
-        <Dialog
-          busy={busy}
-          closeLabel={st(language, "td_close")}
-          onClose={() => {
-            if (!busy) setAsking(null);
-          }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            run();
-          }}
-          submitLabel={st(language, asking.kind === "in" ? "in_b" : "out_b")}
-          title={st(
-            language,
-            asking.kind === "in" ? "td_in_t" : "td_out_t",
-            asking.booking.guest_name,
-          )}
-        >
-          {problem !== null && (
-            <div className="ui-notice warn" role="alert">
-              <Icon name="alert" />
-              <p>{st(language, problem)}</p>
-            </div>
-          )}
-          {asking.kind === "in" ? (
-            <>
-              <p>
-                {st(
-                  language,
-                  "td_in_s",
-                  asking.booking.unit_number,
-                  asking.booking.booking_number,
-                )}
-              </p>
-              <label className="ui-chk">
-                <input
-                  checked={copy}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setCopy(event.currentTarget.checked);
-                  }}
-                  type="checkbox"
-                />
-                {st(language, "in_copy")}
-              </label>
-              <label className="ui-chk">
-                <input
-                  checked={rules}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setRules(event.currentTarget.checked);
-                  }}
-                  type="checkbox"
-                />
-                {st(language, "in_rules")}
-              </label>
-            </>
-          ) : (
-            <p>
-              {st(
-                language,
-                "td_out_s",
-                asking.booking.guest_name,
-                asking.booking.unit_number,
-              )}
-            </p>
-          )}
-        </Dialog>
-      )}
+      {stepDialog}
     </>
   );
 }

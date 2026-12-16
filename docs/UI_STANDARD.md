@@ -226,6 +226,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2825 | `ledger/SpendingPage.test.tsx` | UX-42 |
 | TEST-FE-2829 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
+| TEST-FE-2830, 2832, 2834 | `shortstays/ShortStaysPage.test.tsx` | UX-45 |
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
 | TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
