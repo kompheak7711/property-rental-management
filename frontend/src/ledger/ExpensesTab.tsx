@@ -7,7 +7,7 @@ import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
 import { money, useRead, Waiting } from "./LedgerPage";
-import { Done, Failure, FieldError, useBusy } from "./parts";
+import { Done, Failure, FieldError, useSave } from "./parts";
 import {
   type ExpenseHold,
   type ExpenseRow,
@@ -406,7 +406,7 @@ function VoidExpenseDialog({
   onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const from = expense.paid_from_code ?? "2010";
@@ -429,7 +429,7 @@ function VoidExpenseDialog({
     }
     setError(null);
     work.run(async () => {
-      await api.voidExpense(propertyId, expense.id, why);
+      await api.voidExpense(propertyId, expense.id, why, work.key);
       const rows = await afterSave(() => api.expenses(propertyId));
       const row = rows?.find((item) => item.id === expense.id);
       return savedText(
@@ -589,7 +589,7 @@ function HoldDialog({
   onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const note = reason.trim() === "" ? null : reason.trim();
@@ -598,7 +598,13 @@ function HoldDialog({
     event.preventDefault();
     setError(null);
     work.run(async () => {
-      const made = await api.decideExpenseHold(propertyId, hold.id, true, note);
+      const made = await api.decideExpenseHold(
+        propertyId,
+        hold.id,
+        true,
+        note,
+        work.key,
+      );
       const rows = await afterSave(() => api.expenses(propertyId));
       const row = rows?.find((item) => item.id === made);
       return savedText(
@@ -618,7 +624,7 @@ function HoldDialog({
     }
     setError(null);
     work.run(async () => {
-      await api.decideExpenseHold(propertyId, hold.id, false, note);
+      await api.decideExpenseHold(propertyId, hold.id, false, note, work.key);
       return lt(language, "hx_refused");
     }, onDone);
   }

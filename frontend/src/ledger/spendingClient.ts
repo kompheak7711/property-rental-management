@@ -242,6 +242,8 @@ export interface ExpenseHold {
   no_bill_reason: string | null;
 }
 
+/** The last value of each save is its key, a UUID: a save that reaches the server twice with one
+ * key is recorded once (DL-397). */
 export interface SpendingApi {
   form: (propertyId: string) => Promise<SpendingForm>;
   requests: (propertyId: string) => Promise<ExpenseRequest[]>;
@@ -251,19 +253,29 @@ export interface SpendingApi {
   ) => Promise<RequestDetail>;
   expenses: (propertyId: string) => Promise<ExpenseRow[]>;
   bills: (propertyId: string) => Promise<SupplierBill[]>;
-  addSupplier: (propertyId: string, name: string) => Promise<string>;
-  submitRequest: (propertyId: string, body: NewRequest) => Promise<string>;
+  addSupplier: (
+    propertyId: string,
+    name: string,
+    key: string,
+  ) => Promise<string>;
+  submitRequest: (
+    propertyId: string,
+    body: NewRequest,
+    key: string,
+  ) => Promise<string>;
   decide: (
     propertyId: string,
     requestId: string,
     approve: boolean,
     note: string | null,
+    key: string,
   ) => Promise<string>;
   giveAdvance: (
     propertyId: string,
     requestId: string,
     fromCode: string,
     paidOn: string,
+    key: string,
   ) => Promise<string>;
   recordBill: (
     propertyId: string,
@@ -276,21 +288,26 @@ export interface SpendingApi {
       due_date: string | null;
       bill: BillSent;
     },
+    key: string,
   ) => Promise<string>;
   payBack: (
     propertyId: string,
     requestId: string,
     fromCode: string,
     paidOn: string,
+    key: string,
   ) => Promise<string>;
   voidRequest: (
     propertyId: string,
     requestId: string,
     reason: string,
+    key: string,
   ) => Promise<string>;
+  /** Add fixed asset sends no key yet (DL-397, "Not built"). */
   recordExpense: (
     propertyId: string,
     body: NewExpense,
+    key?: string,
   ) => Promise<ExpenseSaved>;
   /** DL-373: big expenses that wait for the Owner, and the decided ones. */
   expenseHolds: (propertyId: string) => Promise<ExpenseHold[]>;
@@ -300,21 +317,25 @@ export interface SpendingApi {
     holdId: string,
     approve: boolean,
     note: string | null,
+    key: string,
   ) => Promise<string>;
   voidExpense: (
     propertyId: string,
     expenseId: string,
     reason: string,
+    key: string,
   ) => Promise<string>;
   payBill: (
     propertyId: string,
     billId: string,
     body: { from_code: string; paid_on: string; amount_cents: number },
+    key: string,
   ) => Promise<string>;
   reverseBillPayment: (
     propertyId: string,
     paymentId: string,
     reason: string,
+    key: string,
   ) => Promise<string>;
   /** Bill photos, Read the bill and the repeat warning (Accountant AI, DL-281). */
   bill: BillApi;
@@ -552,6 +573,7 @@ function billOf(value: unknown): SupplierBill {
 async function post(
   path: string,
   body: object,
+  key: string | undefined,
 ): Promise<Record<string, unknown>> {
   return record(
     await request(path, {
@@ -559,14 +581,15 @@ async function post(
       headers: {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrfToken(),
+        ...(key === undefined ? {} : { "Idempotency-Key": key }),
       },
       body: JSON.stringify(body),
     }),
   );
 }
 
-async function send(path: string, body: object): Promise<string> {
-  return text((await post(path, body)).id);
+async function send(path: string, body: object, key: string): Promise<string> {
+  return text((await post(path, body, key)).id);
 }
 
 function id(value: string): string {
@@ -625,43 +648,49 @@ export const spendingApi: SpendingApi = {
       billOf,
     );
   },
-  addSupplier(propertyId, name) {
-    return send(`${root(propertyId)}/ledger/suppliers`, { name });
+  addSupplier(propertyId, name, key) {
+    return send(`${root(propertyId)}/ledger/suppliers`, { name }, key);
   },
-  submitRequest(propertyId, body) {
-    return send(`${root(propertyId)}/expense-requests`, body);
+  submitRequest(propertyId, body, key) {
+    return send(`${root(propertyId)}/expense-requests`, body, key);
   },
-  decide(propertyId, requestId, approve, note) {
+  decide(propertyId, requestId, approve, note, key) {
     return send(
       `${root(propertyId)}/expense-requests/${id(requestId)}/decision`,
       { approve, note },
+      key,
     );
   },
-  giveAdvance(propertyId, requestId, fromCode, paidOn) {
+  giveAdvance(propertyId, requestId, fromCode, paidOn, key) {
     return send(
       `${root(propertyId)}/expense-requests/${id(requestId)}/advance`,
       { from_code: fromCode, paid_on: paidOn },
+      key,
     );
   },
-  recordBill(propertyId, requestId, body) {
+  recordBill(propertyId, requestId, body, key) {
     return send(
       `${root(propertyId)}/expense-requests/${id(requestId)}/bill`,
       body,
+      key,
     );
   },
-  payBack(propertyId, requestId, fromCode, paidOn) {
+  payBack(propertyId, requestId, fromCode, paidOn, key) {
     return send(
       `${root(propertyId)}/expense-requests/${id(requestId)}/pay-back`,
       { from_code: fromCode, paid_on: paidOn },
+      key,
     );
   },
-  voidRequest(propertyId, requestId, reason) {
-    return send(`${root(propertyId)}/expense-requests/${id(requestId)}/void`, {
-      reason,
-    });
+  voidRequest(propertyId, requestId, reason, key) {
+    return send(
+      `${root(propertyId)}/expense-requests/${id(requestId)}/void`,
+      { reason },
+      key,
+    );
   },
-  async recordExpense(propertyId, body) {
-    const data = await post(`${root(propertyId)}/ledger/expenses`, body);
+  async recordExpense(propertyId, body, key) {
+    const data = await post(`${root(propertyId)}/ledger/expenses`, body, key);
     return { id: text(data.id), waiting: flag(data.waiting) };
   },
   async expenseHolds(propertyId) {
@@ -669,27 +698,32 @@ export const spendingApi: SpendingApi = {
       holdOf,
     );
   },
-  decideExpenseHold(propertyId, holdId, approve, note) {
+  decideExpenseHold(propertyId, holdId, approve, note, key) {
     return send(
       `${root(propertyId)}/ledger/expense-holds/${id(holdId)}/decision`,
       { approve, note },
+      key,
     );
   },
-  voidExpense(propertyId, expenseId, reason) {
-    return send(`${root(propertyId)}/ledger/expenses/${id(expenseId)}/void`, {
-      reason,
-    });
+  voidExpense(propertyId, expenseId, reason, key) {
+    return send(
+      `${root(propertyId)}/ledger/expenses/${id(expenseId)}/void`,
+      { reason },
+      key,
+    );
   },
-  payBill(propertyId, billId, body) {
+  payBill(propertyId, billId, body, key) {
     return send(
       `${root(propertyId)}/ledger/supplier-bills/${id(billId)}/payments`,
       body,
+      key,
     );
   },
-  reverseBillPayment(propertyId, paymentId, reason) {
+  reverseBillPayment(propertyId, paymentId, reason, key) {
     return send(
       `${root(propertyId)}/ledger/bill-payments/${id(paymentId)}/reversal`,
       { reason },
+      key,
     );
   },
 };
