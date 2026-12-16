@@ -26,7 +26,7 @@ import {
   pick,
   SupplierField,
   supplierId,
-  useBusy,
+  useSave,
 } from "./parts";
 import { type SpendingApi, type SpendingForm } from "./spendingClient";
 import {
@@ -60,7 +60,7 @@ export function ExpenseDialog({
   onClose: (notKnown: boolean) => void;
   onSaved: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [day, setDay] = useState(form.today);
   const [due, setDue] = useState(addDays(form.today, form.bill_days));
   const [amount, setAmount] = useState("");
@@ -151,19 +151,23 @@ export function ExpenseDialog({
       async () => {
         const supplierRef = await supplierId(api, propertyId, form, supplier);
         const send = async () => {
-          const made = await api.recordExpense(propertyId, {
-            expense_date: day,
-            account_code: account,
-            description,
-            amount_cents: cents,
-            paid_from_code: later ? null : from,
-            supplier_id: supplierRef,
-            bill_number: reference.trim() === "" ? null : reference.trim(),
-            due_date: later && pay === "later" ? due : null,
-            unit_id: null,
-            bill: billSent(bill),
-            note: big && overLimit ? note.trim() : null,
-          });
+          const made = await api.recordExpense(
+            propertyId,
+            {
+              expense_date: day,
+              account_code: account,
+              description,
+              amount_cents: cents,
+              paid_from_code: later ? null : from,
+              supplier_id: supplierRef,
+              bill_number: reference.trim() === "" ? null : reference.trim(),
+              due_date: later && pay === "later" ? due : null,
+              unit_id: null,
+              bill: billSent(bill),
+              note: big && overLimit ? note.trim() : null,
+            },
+            work.key,
+          );
           if (made.waiting) return lt(language, "hx_sent");
           const rows = await afterSave(() => api.expenses(propertyId));
           const row = rows?.find((item) => item.id === made.id);

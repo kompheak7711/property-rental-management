@@ -16,7 +16,7 @@ import {
   useAiMarks,
 } from "./BillField";
 import { accountName, money } from "./LedgerPage";
-import { AmountField, Failure, FieldError, pick, useBusy } from "./parts";
+import { AmountField, Failure, FieldError, pick, useSave } from "./parts";
 import {
   type ExpenseRequest,
   type SpendingApi,
@@ -51,7 +51,7 @@ export function ActionDialog({
   onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [from, setFrom] = useState(
@@ -103,7 +103,7 @@ export function ActionDialog({
       </>
     );
     send = async () => {
-      await api.decide(propertyId, request.id, true, null);
+      await api.decide(propertyId, request.id, true, null, work.key);
       return lt(language, "er_ok_done", request.request_number);
     };
   } else if (action === "void") {
@@ -130,7 +130,7 @@ export function ActionDialog({
       </>
     );
     send = async () => {
-      await api.voidRequest(propertyId, request.id, reason.trim());
+      await api.voidRequest(propertyId, request.id, reason.trim(), work.key);
       return lt(language, "er_void_done", request.request_number);
     };
   } else if (action === "advance") {
@@ -154,7 +154,7 @@ export function ActionDialog({
       </>
     );
     send = async () => {
-      await api.giveAdvance(propertyId, request.id, from, form.today);
+      await api.giveAdvance(propertyId, request.id, from, form.today, work.key);
       const read = await readAgain();
       return savedText(
         language,
@@ -247,14 +247,19 @@ export function ActionDialog({
       </>
     );
     send = async () => {
-      await api.recordBill(propertyId, request.id, {
-        spent_cents: spent ?? 0,
-        spent_on: form.today,
-        bill_number: reference.trim() === "" ? null : reference.trim(),
-        supplier_id: null,
-        due_date: null,
-        bill: billSent(bill),
-      });
+      await api.recordBill(
+        propertyId,
+        request.id,
+        {
+          spent_cents: spent ?? 0,
+          spent_on: form.today,
+          bill_number: reference.trim() === "" ? null : reference.trim(),
+          supplier_id: null,
+          due_date: null,
+          bill: billSent(bill),
+        },
+        work.key,
+      );
       const read = await readAgain();
       const last = read?.expenses.at(-1);
       return savedText(
@@ -290,7 +295,7 @@ export function ActionDialog({
       </>
     );
     send = async () => {
-      await api.payBack(propertyId, request.id, from, form.today);
+      await api.payBack(propertyId, request.id, from, form.today, work.key);
       const read = await readAgain();
       const last = read?.paybacks.at(-1);
       return savedText(language, read, "er_back_done", last?.entry_number);

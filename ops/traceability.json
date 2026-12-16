@@ -83135,6 +83135,18 @@
       "notes": "Supplier bills, Expenses and Expense requests on a phone (UX-45): Back while a save is running leaves each of the fourteen dialogs open and the address as it is; after no clear answer the dialog says it is not known if this was saved, its send button is off and it was sent once, and Back then closes it and reads the list again, on the page of one request that request too. For Pay also a save that goes through (the dialog closes and the saved message shows) and a 422 (the reason shows, Pay stays on, and Back closes the dialog and reads nothing)."
     },
     {
+      "test_id": "TEST-FE-2835",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills, Expenses and Expense requests through the real client: each of the fourteen dialogs sends an Idempotency-Key (a UUID), the same one after a refusal and a changed field, and another one in a new dialog; Approve and Refuse of a waiting expense share one. A new supplier has a key of its own: after a lost answer it goes again with the same key and the same name, also when only the capitals changed and from a new dialog; after a refusal its corrected name goes with the same key."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

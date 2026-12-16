@@ -421,6 +421,12 @@ const PHOTO_BILL = {
   repeat_reason: null,
 };
 
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** The last value of each save: its key, a text in the form of a UUID (DL-397). */
+const A_KEY: unknown = expect.stringMatching(UUID);
+
 async function rowOf(number: string): Promise<HTMLElement> {
   const link = await screen.findByRole("link", { name: number });
   const row = link.closest("tr");
@@ -514,24 +520,32 @@ describe("Expense requests", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     await waitFor(() => {
-      expect(api.submitRequest).toHaveBeenCalledWith("prop-1", {
-        kind: "REQUEST",
-        account_code: "6050",
-        description: "Tap leaking",
-        reason: "Tap leaking",
-        amount_cents: 6_000,
-        currency: "USD",
-        original_amount_minor: null,
-        exchange_rate_record_id: null,
-        supplier_id: "sup-new",
-        unit_id: "unit-1",
-        spent_on: null,
-        paid_how: "ADVANCE",
-        paid_from_code: null,
-        bill: null,
-      });
+      expect(api.submitRequest).toHaveBeenCalledWith(
+        "prop-1",
+        {
+          kind: "REQUEST",
+          account_code: "6050",
+          description: "Tap leaking",
+          reason: "Tap leaking",
+          amount_cents: 6_000,
+          currency: "USD",
+          original_amount_minor: null,
+          exchange_rate_record_id: null,
+          supplier_id: "sup-new",
+          unit_id: "unit-1",
+          spent_on: null,
+          paid_how: "ADVANCE",
+          paid_from_code: null,
+          bill: null,
+        },
+        A_KEY,
+      );
     });
-    expect(api.addSupplier).toHaveBeenCalledWith("prop-1", "Heng Electric");
+    expect(api.addSupplier).toHaveBeenCalledWith(
+      "prop-1",
+      "Heng Electric",
+      A_KEY,
+    );
     expect(
       await screen.findByText("ER270001 submitted for approval."),
     ).toBeInTheDocument();
@@ -572,6 +586,7 @@ describe("Expense requests", () => {
           paid_how: "CASH",
           paid_from_code: "1030",
         }) as unknown,
+        A_KEY,
       );
     });
     cleanup();
@@ -609,7 +624,7 @@ describe("Expense requests", () => {
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
     expect(await screen.findByText("ER270001 approved.")).toBeInTheDocument();
-    expect(api.decide).toHaveBeenCalledWith("prop-1", "r-1", true, null);
+    expect(api.decide).toHaveBeenCalledWith("prop-1", "r-1", true, null, A_KEY);
     fireEvent.click(
       within(await rowOf("ER270003")).getByRole("button", {
         name: "Record bill",
@@ -633,14 +648,19 @@ describe("Expense requests", () => {
         "Bill recorded as expense EX270004. Entry JE270011.",
       ),
     ).toBeInTheDocument();
-    expect(api.recordBill).toHaveBeenCalledWith("prop-1", "r-3", {
-      spent_cents: 5_000,
-      spent_on: "2027-02-10",
-      bill_number: "SH-2210",
-      supplier_id: null,
-      due_date: null,
-      bill: PHOTO_BILL,
-    });
+    expect(api.recordBill).toHaveBeenCalledWith(
+      "prop-1",
+      "r-3",
+      {
+        spent_cents: 5_000,
+        spent_on: "2027-02-10",
+        bill_number: "SH-2210",
+        supplier_id: null,
+        due_date: null,
+        bill: PHOTO_BILL,
+      },
+      A_KEY,
+    );
   });
 
   it("TEST-FE-1171 pays staff back from the chosen money account with the entry number", async () => {
@@ -687,6 +707,7 @@ describe("Expense requests", () => {
       "r-4",
       "1020",
       "2027-02-10",
+      A_KEY,
     );
   });
 
@@ -827,7 +848,12 @@ describe("Expense requests", () => {
         "This could not be completed: This request is already done",
       ),
     ).toBeInTheDocument();
-    expect(api.voidRequest).toHaveBeenCalledWith("prop-1", "r-1", "Sent twice");
+    expect(api.voidRequest).toHaveBeenCalledWith(
+      "prop-1",
+      "r-1",
+      "Sent twice",
+      A_KEY,
+    );
   });
 
   it("TEST-FE-1175 shows Khmer words when the screen is in Khmer", async () => {
@@ -879,19 +905,23 @@ describe("Expenses", () => {
       within(dialog).getByRole("button", { name: "Send to the Owner" }),
     );
     await waitFor(() => {
-      expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
-        expense_date: "2027-02-10",
-        account_code: "6010",
-        description: "EDC 01/2027",
-        amount_cents: 117_700,
-        paid_from_code: "1020",
-        supplier_id: "sup-1",
-        bill_number: "EDC 01/2027",
-        due_date: null,
-        unit_id: null,
-        bill: PHOTO_BILL,
-        note: null,
-      });
+      expect(api.recordExpense).toHaveBeenCalledWith(
+        "prop-1",
+        {
+          expense_date: "2027-02-10",
+          account_code: "6010",
+          description: "EDC 01/2027",
+          amount_cents: 117_700,
+          paid_from_code: "1020",
+          supplier_id: "sup-1",
+          bill_number: "EDC 01/2027",
+          due_date: null,
+          unit_id: null,
+          bill: PHOTO_BILL,
+          note: null,
+        },
+        A_KEY,
+      );
     });
     expect(api.addSupplier).not.toHaveBeenCalled();
     expect(
@@ -947,6 +977,7 @@ describe("Expenses", () => {
       "prop-1",
       "x-1",
       "Recorded twice",
+      A_KEY,
     );
     expect(
       await screen.findByText(/^Voided by Sok Chenda · .* · Recorded twice$/),
@@ -1104,11 +1135,16 @@ describe("Supplier bills", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Pay" }));
     await waitFor(() => {
-      expect(api.payBill).toHaveBeenCalledWith("prop-1", "b-2", {
-        from_code: "1020",
-        paid_on: "2027-02-10",
-        amount_cents: 2_000,
-      });
+      expect(api.payBill).toHaveBeenCalledWith(
+        "prop-1",
+        "b-2",
+        {
+          from_code: "1020",
+          paid_on: "2027-02-10",
+          amount_cents: 2_000,
+        },
+        A_KEY,
+      );
     });
     expect(
       await screen.findByText("Bill SB270002 paid. Entry JE270006."),
@@ -1134,19 +1170,23 @@ describe("Supplier bills", () => {
       within(dialog).getByRole("button", { name: "Send to the Owner" }),
     );
     await waitFor(() => {
-      expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
-        expense_date: "2027-02-10",
-        account_code: "6010",
-        description: "LC-0931",
-        amount_cents: 22_000,
-        paid_from_code: null,
-        supplier_id: "sup-new",
-        bill_number: "LC-0931",
-        due_date: "2027-03-12",
-        unit_id: null,
-        bill: PHOTO_BILL,
-        note: null,
-      });
+      expect(api.recordExpense).toHaveBeenCalledWith(
+        "prop-1",
+        {
+          expense_date: "2027-02-10",
+          account_code: "6010",
+          description: "LC-0931",
+          amount_cents: 22_000,
+          paid_from_code: null,
+          supplier_id: "sup-new",
+          bill_number: "LC-0931",
+          due_date: "2027-03-12",
+          unit_id: null,
+          bill: PHOTO_BILL,
+          note: null,
+        },
+        A_KEY,
+      );
     });
     expect(
       await screen.findByText("Supplier bill SB270001 added. Entry JE270009."),
@@ -1262,6 +1302,7 @@ describe("Supplier bills", () => {
       "prop-1",
       "p-1",
       "Paid twice",
+      A_KEY,
     );
     expect(
       await screen.findByText(/Reversed by Kompheak · .* · Paid twice/),
@@ -1407,6 +1448,7 @@ describe("Bill on the Expense forms", () => {
             bill_number: "A-1182",
           },
         }) as unknown,
+        A_KEY,
       );
     });
     expect(bill.repeated).toHaveBeenCalledWith("prop-1", {
@@ -1491,6 +1533,7 @@ describe("Bill on the Expense forms", () => {
             bill_number: null,
           },
         }) as unknown,
+        A_KEY,
       );
     });
   });
@@ -1534,6 +1577,7 @@ describe("Bill on the Expense forms", () => {
             bill_number: null,
           },
         }) as unknown,
+        A_KEY,
       );
     });
   });
@@ -1756,14 +1800,19 @@ describe("Bill on the Expense forms", () => {
       within(dialog).getByRole("button", { name: "Record bill" }),
     );
     await waitFor(() => {
-      expect(api.recordBill).toHaveBeenCalledWith("prop-1", "r-3", {
-        spent_cents: 5_000,
-        spent_on: "2027-02-10",
-        bill_number: "SH-2210",
-        supplier_id: null,
-        due_date: null,
-        bill: PHOTO_BILL,
-      });
+      expect(api.recordBill).toHaveBeenCalledWith(
+        "prop-1",
+        "r-3",
+        {
+          spent_cents: 5_000,
+          spent_on: "2027-02-10",
+          bill_number: "SH-2210",
+          supplier_id: null,
+          due_date: null,
+          bill: PHOTO_BILL,
+        },
+        A_KEY,
+      );
     });
     expect(bill.repeated).toHaveBeenCalledWith(
       "prop-1",
@@ -1805,19 +1854,23 @@ describe("Bill on the Expense forms", () => {
       within(dialog).getByRole("button", { name: "Send to the Owner" }),
     );
     await waitFor(() => {
-      expect(api.recordExpense).toHaveBeenCalledWith("prop-1", {
-        expense_date: "2027-02-09",
-        account_code: "6010",
-        description: "LC-0931",
-        amount_cents: 22_000,
-        paid_from_code: null,
-        supplier_id: "sup-1",
-        bill_number: "LC-0931",
-        due_date: "2027-03-11",
-        unit_id: null,
-        bill: PHOTO_BILL,
-        note: null,
-      });
+      expect(api.recordExpense).toHaveBeenCalledWith(
+        "prop-1",
+        {
+          expense_date: "2027-02-09",
+          account_code: "6010",
+          description: "LC-0931",
+          amount_cents: 22_000,
+          paid_from_code: null,
+          supplier_id: "sup-1",
+          bill_number: "LC-0931",
+          due_date: "2027-03-11",
+          unit_id: null,
+          bill: PHOTO_BILL,
+          note: null,
+        },
+        A_KEY,
+      );
     });
   });
 
@@ -2007,6 +2060,7 @@ describe("Big expenses wait for the Owner (DL-373)", () => {
       expect(api.recordExpense).toHaveBeenCalledWith(
         "prop-1",
         expect.objectContaining({ amount_cents: 10_001, note: null }),
+        A_KEY,
       );
     });
     expect(
@@ -2048,6 +2102,7 @@ describe("Big expenses wait for the Owner (DL-373)", () => {
           amount_cents: 24_000,
           note: "Paid the plumber, checked the work",
         }),
+        A_KEY,
       );
     });
     expect(
@@ -2115,6 +2170,7 @@ describe("Big expenses wait for the Owner (DL-373)", () => {
       "h-1",
       false,
       "Wrong supplier",
+      A_KEY,
     );
     await press("Decide");
     dialog = await screen.findByRole("dialog");
@@ -2131,6 +2187,7 @@ describe("Big expenses wait for the Owner (DL-373)", () => {
       "h-1",
       true,
       null,
+      A_KEY,
     );
   });
 });
@@ -4598,5 +4655,253 @@ describe("A save whose result is not known (UX-45)", () => {
     );
     await leavePhonePage();
     report("The phone's Back while a save is running");
+  });
+});
+
+/* ---------- DL-397: a save that reaches the server twice with one key is recorded once ---------- */
+
+/** The twelve saves of the real client. */
+const REAL_SAVES: Partial<SpendingApi> = {
+  addSupplier: spendingApi.addSupplier,
+  submitRequest: spendingApi.submitRequest,
+  decide: spendingApi.decide,
+  giveAdvance: spendingApi.giveAdvance,
+  recordBill: spendingApi.recordBill,
+  payBack: spendingApi.payBack,
+  voidRequest: spendingApi.voidRequest,
+  recordExpense: spendingApi.recordExpense,
+  decideExpenseHold: spendingApi.decideExpenseHold,
+  voidExpense: spendingApi.voidExpense,
+  payBill: spendingApi.payBill,
+  reverseBillPayment: spendingApi.reverseBillPayment,
+};
+
+interface SentSave {
+  path: string;
+  key: string | null;
+  body: string;
+}
+
+/** Answers each save by its path, and keeps the path, the key and the body that were sent. */
+function keptSaves(answer: (path: string) => Answer): SentSave[] {
+  const sent: SentSave[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      sent.push({
+        path,
+        key: new Headers(init?.headers).get("Idempotency-Key"),
+        body: typeof init?.body === "string" ? init.body : "",
+      });
+      return answer(path)();
+    }),
+  );
+  return sent;
+}
+
+function keyForm(save: SentSave | undefined): string {
+  if (save === undefined) return "nothing was sent";
+  if (save.key === null) return "none";
+  return UUID.test(save.key) ? "a UUID" : `not a UUID: ${save.key}`;
+}
+
+/** The key of a save beside the key of an earlier one: "the same key" or "another key". */
+function keyBeside(
+  save: SentSave | undefined,
+  earlier: SentSave | undefined,
+): string {
+  const form = keyForm(save);
+  if (form !== "a UUID") return form;
+  return save?.key === earlier?.key ? "the same key" : "another key";
+}
+
+/** Changes the first field of the dialog that the save sends. False when it has none. */
+function changeField(): boolean {
+  const field = within(screen.getByRole("dialog")).queryAllByLabelText<
+    HTMLInputElement | HTMLSelectElement
+  >(/^(Amount|Bill amount|Reason|Pay from|Pay the advance from)/)[0];
+  if (field === undefined) return false;
+  const value =
+    field instanceof HTMLSelectElement
+      ? [...field.options].find((option) => !option.selected)?.value
+      : "10";
+  fireEvent.change(field, { target: { value } });
+  return true;
+}
+
+async function sendAndWait(save: LedgerSave): Promise<void> {
+  pressSend(save);
+  await dialogAnswered(save);
+}
+
+describe("The key of a save (DL-397)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2835 (DL-397) Supplier bills, Expenses and Expense requests through the real client: each of the fourteen dialogs sends an Idempotency-Key, the same one on every press and another one in a new dialog; a new supplier has a key of its own, and the same supplier goes again with the same key until the answer is clear", async () => {
+    signInToken("__Host-prm_csrf=token-1");
+    const { state, report } = faultList();
+    const refused = refuses(422, "This month is closed");
+    const saves = [
+      ...BILL_SAVES,
+      ...EXPENSE_SAVES,
+      ...REQUEST_SAVES,
+      ...SAVES_WITHOUT_READ,
+    ];
+    expect(saves).toHaveLength(14);
+    const open = async (save: LedgerSave, extra: Partial<SpendingApi> = {}) => {
+      cleanup();
+      window.location.hash = "";
+      show(
+        save.tab,
+        fakeApi({ ...save.api(roundTrip({})), ...REAL_SAVES, ...extra }),
+        OWNER,
+      );
+      await save.open();
+    };
+    const openNew = async (save: LedgerSave) => {
+      await pressIfThere("Cancel", true);
+      await save.open();
+    };
+
+    // 1. Each dialog: a refused save, the same dialog again with a changed field, a new dialog.
+    for (const save of saves) {
+      const measure = state(save.name);
+      const sent = keptSaves(() => refused);
+      await open(save);
+      await sendAndWait(save);
+      const changed = changeField();
+      await sendAndWait(save);
+      await openNew(save);
+      await sendAndWait(save);
+      const [first, second, inNewDialog] = sent;
+      measure("the times it was sent", String(sent.length), "3");
+      measure(
+        "the second send",
+        first?.body === second?.body ? "not changed" : "changed",
+        changed ? "changed" : "not changed",
+      );
+      measure("the key of the first send", keyForm(first), "a UUID");
+      measure(
+        "the key of the second send of the same dialog",
+        keyBeside(second, first),
+        "the same key",
+      );
+      measure(
+        "the key of a new dialog",
+        keyBeside(inNewDialog, first),
+        "another key",
+      );
+    }
+    report("The key of each dialog");
+
+    // 2. Approve and Refuse of a waiting expense are one dialog, so they share one key.
+    {
+      const saveOf = (name: string): LedgerSave => {
+        const save = saves.find((item) => item.name === name);
+        if (save === undefined) throw new Error(`no save ${name}`);
+        return save;
+      };
+      const approve = saveOf("Expenses, Approve and post");
+      const measure = state("Expenses, Refuse after a refused Approve");
+      const sent = keptSaves(() => refused);
+      await open(approve);
+      await sendAndWait(approve);
+      typeReason(screen.getByRole("dialog"));
+      await sendAndWait(saveOf("Expenses, Refuse"));
+      const [first, second] = sent;
+      measure("the times it was sent", String(sent.length), "2");
+      measure("the key of Approve", keyForm(first), "a UUID");
+      measure("the key of Refuse", keyBeside(second, first), "the same key");
+    }
+    report("The key of a waiting expense");
+
+    // 3. A new supplier. The expense after it is always refused, so nothing reads the form again.
+    {
+      let supplierAnswer: Answer = lost;
+      const sent = keptSaves((path) =>
+        path.includes("/ledger/suppliers") ? supplierAnswer : refused,
+      );
+      const added = answers(200, { data: { id: "sup-new" } });
+      // A form of its own: a supplier that was sent is remembered with its form.
+      await open(NEW_EXPENSE, { form: () => Promise.resolve({ ...FORM }) });
+      /** Types the supplier, presses Save and gives what was sent for it. */
+      const sendWith = async (name: string, answer: Answer) => {
+        supplierAnswer = answer;
+        fireEvent.change(
+          within(screen.getByRole("dialog")).getByLabelText(
+            /^Supplier\s?Required$/,
+          ),
+          { target: { value: name } },
+        );
+        const before = sent.length;
+        await sendAndWait(NEW_EXPENSE);
+        const now = sent.slice(before);
+        return {
+          supplier: now.find((one) => one.path.includes("/ledger/suppliers")),
+          expense: now.find((one) => one.path.includes("/ledger/expenses")),
+        };
+      };
+      const nameOf = (save: SentSave | undefined) =>
+        save === undefined
+          ? "nothing was sent"
+          : (JSON.parse(save.body) as { name: string }).name;
+
+      const first = await sendWith("New Hardware", lost);
+      const measureFirst = state("A new supplier, the first send");
+      measureFirst("its key", keyForm(first.supplier), "a UUID");
+      measureFirst("its name", nameOf(first.supplier), "New Hardware");
+      const again = (where: string, supplier: SentSave | undefined) => {
+        const measure = state(
+          `The same supplier after a lost answer, ${where}`,
+        );
+        measure("its key", keyBeside(supplier, first.supplier), "the same key");
+        measure("its name", nameOf(supplier), "New Hardware");
+      };
+      again("the next press", (await sendWith("New Hardware", lost)).supplier);
+      again(
+        "only the capitals changed",
+        (await sendWith("NEW hardware", lost)).supplier,
+      );
+      await openNew(NEW_EXPENSE);
+      const inNewDialog = await sendWith("new hardware", added);
+      again("from a new dialog", inNewDialog.supplier);
+      state("The expense after the new supplier")(
+        "its key beside the key of the supplier",
+        keyBeside(inNewDialog.expense, inNewDialog.supplier),
+        "another key",
+      );
+
+      const other = await sendWith("Kim paint shop", refuses(422, "Not now"));
+      const measureOther = state("Another new supplier, refused");
+      measureOther(
+        "its key beside the key of the first supplier",
+        keyBeside(other.supplier, first.supplier),
+        "another key",
+      );
+      measureOther("its name", nameOf(other.supplier), "Kim paint shop");
+      const corrected = await sendWith("Kim Paint Shop", added);
+      const measureCorrected = state(
+        "The refused supplier with its name corrected",
+      );
+      measureCorrected(
+        "its key",
+        keyBeside(corrected.supplier, other.supplier),
+        "the same key",
+      );
+      measureCorrected(
+        "its name",
+        nameOf(corrected.supplier),
+        "Kim Paint Shop",
+      );
+      measureCorrected(
+        "the key of the expense beside the key of the supplier",
+        keyBeside(corrected.expense, corrected.supplier),
+        "another key",
+      );
+    }
+    report("The key of a new supplier");
   });
 });

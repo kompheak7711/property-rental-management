@@ -9,7 +9,7 @@ import { Chip, CountCard, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { ExpenseDialog } from "./ExpenseDialog";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import { AmountField, Done, Failure, pick, useBusy } from "./parts";
+import { AmountField, Done, Failure, pick, useSave } from "./parts";
 import {
   type BillPayment,
   type SpendingApi,
@@ -46,7 +46,7 @@ function ReversePaymentDialog({
   onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +59,7 @@ function ReversePaymentDialog({
     }
     setError(null);
     work.run(async () => {
-      await api.reverseBillPayment(propertyId, payment.id, why);
+      await api.reverseBillPayment(propertyId, payment.id, why, work.key);
       const bills = await afterSave(() => api.bills(propertyId));
       const again = bills
         ?.find((item) => item.id === bill.id)
@@ -561,7 +561,7 @@ function PayBillDialog({
   onClose: (notKnown: boolean) => void;
   onPaid: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const [day, setDay] = useState(form.today);
   const [amount, setAmount] = useState(
     (bill.still_to_pay_cents / 100).toFixed(2),
@@ -583,11 +583,12 @@ function PayBillDialog({
     if (day === "") return;
     setError(null);
     work.run(async () => {
-      const made = await api.payBill(propertyId, bill.id, {
-        from_code: from,
-        paid_on: day,
-        amount_cents: cents,
-      });
+      const made = await api.payBill(
+        propertyId,
+        bill.id,
+        { from_code: from, paid_on: day, amount_cents: cents },
+        work.key,
+      );
       const bills = await afterSave(() => api.bills(propertyId));
       const paid = bills
         ?.find((item) => item.id === bill.id)

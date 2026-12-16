@@ -61,6 +61,15 @@ export function useBusy(language: Language): {
   return { busy, failure, notKnown, run };
 }
 
+/** `useBusy` for a dialog whose save takes a key (DL-397): one key from when the dialog opens until
+ * it closes, so every press in it sends the same one. */
+export function useSave(
+  language: Language,
+): ReturnType<typeof useBusy> & { key: string } {
+  const [key] = useState(() => crypto.randomUUID());
+  return { ...useBusy(language), key };
+}
+
 /* ---------- shared pieces ---------- */
 
 export function Done({ text }: { text: string | null }) {
@@ -106,23 +115,50 @@ export async function supplierId(
 ): Promise<string | null> {
   const name = typed.trim();
   if (name === "") return null;
-  const key = name.toLowerCase();
+  const sameName = name.toLowerCase();
   const known = form.suppliers.find(
-    (supplier) => supplier.name.trim().toLowerCase() === key,
+    (supplier) => supplier.name.trim().toLowerCase() === sameName,
   );
   if (known !== undefined) return known.id;
   // A supplier added on a save the app then refused is used again on the next try with the same
   // form, not added twice. A form that is read after that holds the supplier itself.
-  const added = addedSuppliers.get(form) ?? new Map<string, string>();
-  addedSuppliers.set(form, added);
-  const again = added.get(key);
-  if (again !== undefined) return again;
-  const made = await beforeSave(() => api.addSupplier(propertyId, name));
-  added.set(key, made);
+  const suppliers = newSuppliers.get(form) ?? new Map<string, NewSupplier>();
+  newSuppliers.set(form, suppliers);
+  const supplier: NewSupplier = suppliers.get(sameName) ?? {
+    key: crypto.randomUUID(),
+    id: null,
+    maybeAddedAs: null,
+  };
+  suppliers.set(sameName, supplier);
+  if (supplier.id !== null) return supplier.id;
+  const sent = supplier.maybeAddedAs ?? name;
+  const made = await beforeSave(async () => {
+    try {
+      return await api.addSupplier(propertyId, sent, supplier.key);
+    } catch (error) {
+      if (!surelyNotSaved(error)) supplier.maybeAddedAs = sent;
+      // The server gives these two after it looked for the key, so the supplier was not added. A
+      // 401 or a 403 can come before that, and says nothing about an earlier send.
+      else if (error.status === 409 || error.status === 422)
+        supplier.maybeAddedAs = null;
+      throw error;
+    }
+  });
+  supplier.id = made;
   return made;
 }
 
-const addedSuppliers = new WeakMap<SpendingForm, Map<string, string>>();
+/** A supplier that is not in the form yet (DL-397). */
+interface NewSupplier {
+  /** Its own key, the same on every try. */
+  key: string;
+  /** Its id, when the server has answered that it is added. */
+  id: string | null;
+  /** The name as it was sent, after no clear answer: another spelling with the key is refused. */
+  maybeAddedAs: string | null;
+}
+
+const newSuppliers = new WeakMap<SpendingForm, Map<string, NewSupplier>>();
 
 export function SupplierField({
   id,

@@ -26,7 +26,7 @@ import {
   pick,
   SupplierField,
   supplierId,
-  useBusy,
+  useSave,
 } from "./parts";
 import {
   type PaidHow,
@@ -68,7 +68,7 @@ export function RequestDialog({
   const [supplier, setSupplier] = useState("");
   const [from, setFrom] = useState<string>(startUrgent ? "OWN" : "ADV");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  const work = useBusy(language);
+  const work = useSave(language);
   // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
   const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const marks = useAiMarks();
@@ -176,23 +176,27 @@ export function RequestDialog({
       async () => {
         const supplierRef = await supplierId(api, propertyId, form, supplier);
         const send = async () => {
-          const made = await api.submitRequest(propertyId, {
-            kind: urgent ? "URGENT_REPORT" : "REQUEST",
-            account_code: account,
-            description: why.trim(),
-            reason: why.trim(),
-            amount_cents: cents,
-            currency,
-            original_amount_minor: currency === "KHR" ? riel : null,
-            exchange_rate_record_id:
-              currency === "KHR" ? (rate?.id ?? null) : null,
-            supplier_id: supplierRef,
-            unit_id: account === "6050" && unit !== "" ? unit : null,
-            spent_on: urgent ? day : null,
-            paid_how: paidHow,
-            paid_from_code: paidFrom,
-            bill: urgent ? billSent(bill, true) : null,
-          });
+          const made = await api.submitRequest(
+            propertyId,
+            {
+              kind: urgent ? "URGENT_REPORT" : "REQUEST",
+              account_code: account,
+              description: why.trim(),
+              reason: why.trim(),
+              amount_cents: cents,
+              currency,
+              original_amount_minor: currency === "KHR" ? riel : null,
+              exchange_rate_record_id:
+                currency === "KHR" ? (rate?.id ?? null) : null,
+              supplier_id: supplierRef,
+              unit_id: account === "6050" && unit !== "" ? unit : null,
+              spent_on: urgent ? day : null,
+              paid_how: paidHow,
+              paid_from_code: paidFrom,
+              bill: urgent ? billSent(bill, true) : null,
+            },
+            work.key,
+          );
           const rows = await afterSave(() => api.requests(propertyId));
           const number =
             rows?.find((row) => row.id === made)?.request_number ?? null;
