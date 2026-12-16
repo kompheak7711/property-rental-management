@@ -25,6 +25,8 @@
 // and the shift switch on the next row.
 // Back on a phone (check 16, UX-45), also two steps at once, leaves the Pay dialog of Supplier
 // bills open while its save is still running, and closes it after the answer.
+// A new expense request saved on a phone opens its own page (check 17, UX-45), and one Back does
+// not bring the form back; check 17b shows that a lost page is caught.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -33,7 +35,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { replay } from "./replay";
+import { loadFixture, replay } from "./replay";
 import { SCREENS, SIZES, type Screen } from "./screens";
 
 const SHOTS = join(import.meta.dirname, "results", "shots");
@@ -1276,4 +1278,211 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
     address(),
     `${what}: the next Back, after the dialog closed, does not go to the page before`,
   ).toBe(from.hash);
+});
+
+// 17. A new expense request saved on a phone (T22e, UX-45). The app opens the page of the new
+//     request in the same moment as the save ends, while the form still has its own step in the
+//     browser history. That new address is not a Back, so the form must not put the list's address
+//     over it. With no Back pressed, the request's own page shows, with its address; then one Back
+//     goes to the list, and the form does not come back.
+const NEW_REQUEST = {
+  id: "00000000-0000-4000-8000-000000000099",
+  request_number: "ER270099",
+  kind: "REQUEST",
+  status: "WAITING",
+  requested_by: "00000000-0000-4000-8000-000000000001",
+  requested_by_name: "Owner",
+  account_code: "6050",
+  account_name: "Repairs and maintenance",
+  account_name_km: null,
+  description: "Made-up request of check 17",
+  reason: "Made-up request of check 17",
+  amount_cents: 1200,
+  original_currency: "USD",
+  original_amount_minor: null,
+  paid_how: "ADVANCE",
+  paid_from_code: null,
+  created_at: "2027-09-24T02:15:00Z",
+  is_late: false,
+  advance_late: false,
+  owed_to_staff_cents: 0,
+};
+
+/** What the person has in front of them after the save, in words. */
+function requestSeen(
+  formOpen: boolean,
+  pageShown: boolean,
+  address: string,
+): string {
+  return `the form is ${formOpen ? "open" : "closed"}, the page of ${NEW_REQUEST.request_number} is ${pageShown ? "shown" : "not shown"}, the address is ${address}`;
+}
+
+/** Saves a new expense request at 390×844, with no Back, and waits until the page is still. With
+ *  `historyLength` the browser always gives that number as the length of its history. Returns the
+ *  list's screen and a look at what is on the screen now. */
+async function saveNewRequest(
+  page: Page,
+  what: string,
+  historyLength?: number,
+): Promise<{ list: Screen; now: () => Promise<string> }> {
+  const list = SCREENS.find((item) => item.name === "ledger-expense-requests");
+  if (list === undefined) throw new Error("no screen ledger-expense-requests");
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The app sends no save without a sign-in token; this one is made up.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => "__Host-prm_csrf=made-up-token",
+    });
+  });
+  if (historyLength !== undefined)
+    await page.addInitScript((length: number) => {
+      Object.defineProperty(window.history, "length", {
+        configurable: true,
+        get: () => length,
+      });
+    }, historyLength);
+  await open(page, list, { "chetana.language": "en" });
+  await expect(page.getByText(list.ready).first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // The save, and the two reads after it: the recorded list with the new request on top, and the
+  // new request itself.
+  const answers = loadFixture(list.fixture);
+  let sent = 0;
+  await page.route(
+    (url) =>
+      url.pathname.endsWith("/expense-requests") ||
+      url.pathname.endsWith(`/expense-requests/${NEW_REQUEST.request_number}`),
+    async (route) => {
+      const { pathname } = new URL(route.request().url());
+      let data: unknown;
+      if (route.request().method() === "POST") {
+        sent += 1;
+        data = { id: NEW_REQUEST.id };
+      } else if (!pathname.endsWith("/expense-requests"))
+        data = {
+          ...NEW_REQUEST,
+          steps: [
+            {
+              step: "SUBMITTED",
+              note: null,
+              at: NEW_REQUEST.created_at,
+              by_name: NEW_REQUEST.requested_by_name,
+            },
+          ],
+          advance: null,
+          expenses: [],
+          paybacks: [],
+        };
+      else if (sent === 0) {
+        await route.fallback();
+        return;
+      } else {
+        const recorded = JSON.parse(
+          answers.get(`GET ${pathname}`)?.response.content.text ??
+            '{"data":[]}',
+        ) as { data: unknown[] };
+        data = [NEW_REQUEST, ...recorded.data];
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data }),
+      });
+    },
+  );
+
+  await page
+    .getByRole("button", { name: "New Expense request", exact: true })
+    .click({ timeout: 30_000 });
+  const form = page.getByRole("dialog", { name: "New Expense request" });
+  await expect(form).toBeVisible();
+  await form.getByLabel("Reason").fill(NEW_REQUEST.reason);
+  await form.getByLabel("Amount").fill("12.00");
+  await form.getByRole("button", { name: "Send", exact: true }).click();
+
+  // The saved message shows on the request's page and on the list, so it proves the save only.
+  await expect(
+    page.getByText(`${NEW_REQUEST.request_number} submitted for approval.`),
+    `${what}: no saved message, so the request was not saved`,
+  ).toBeVisible();
+  await expect(
+    form,
+    `${what}: the form is still open after its save went through`,
+  ).toHaveCount(0);
+  expect(sent, `${what}: the request was not sent once`).toBe(1);
+  // The form takes its own history step away, and the page hears that a moment later.
+  await page.waitForTimeout(600);
+
+  const ownPage = page
+    .getByRole("region", { name: NEW_REQUEST.request_number, exact: true })
+    .filter({ hasText: NEW_REQUEST.reason });
+  return {
+    list,
+    now: async () =>
+      requestSeen(
+        (await form.count()) > 0,
+        await ownPage.isVisible(),
+        await page.evaluate(() => window.location.hash),
+      ),
+  };
+}
+
+test("phone new request, its own page opens, en at 390×844", async ({
+  page,
+}) => {
+  const what = "phone new request";
+  const { list, now } = await saveNewRequest(page, what);
+  await expect
+    .poll(now, {
+      message: `${what}: the new request was saved, but its own page is not the one shown`,
+    })
+    .toBe(
+      requestSeen(false, true, `${list.hash}/${NEW_REQUEST.request_number}`),
+    );
+
+  // One Back, until the page has heard it and has drawn itself again.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener(
+          "popstate",
+          () => {
+            window.setTimeout(resolve, 300);
+          },
+          { once: true },
+        );
+        window.history.back();
+      }),
+  );
+  await expect
+    .poll(now, {
+      message: `${what}: one Back after the save does not go to the list with the form closed`,
+    })
+    .toBe(requestSeen(false, false, list.hash));
+  await expect(
+    page.getByText(list.ready).first(),
+    `${what}: one Back after the save does not show the list`,
+  ).toBeVisible();
+});
+
+// 17b. A test of check 17 itself. The form tells a new address from a Back by the length of the
+//      browser history, which a new address makes longer (`isNew` in src/shell/ui.tsx). Here the
+//      length is always 1, so the form takes the request's page for a Back, as if that condition
+//      were not there. The same save must then end on the list, not on the request's page.
+test("phone new request, a lost page is caught, en at 390×844", async ({
+  page,
+}) => {
+  const what = "phone new request, a lost page";
+  const { list, now } = await saveNewRequest(page, what, 1);
+  expect(
+    await page.evaluate(() => window.history.length),
+    `${what}: the length of the history is not held at 1, so this test proves nothing`,
+  ).toBe(1);
+  expect(
+    await now(),
+    `${what}: check 17 cannot fail: the page of the new request is not lost when the form takes it for a Back`,
+  ).toBe(requestSeen(false, false, list.hash));
 });
