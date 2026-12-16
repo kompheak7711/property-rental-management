@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BankCashPage } from "./BankCashPage";
 import type { BankCash, CashApi, CountHold } from "./cashClient";
+import { LedgerError } from "./ledgerClient";
 
 afterEach(() => {
   cleanup();
@@ -579,6 +580,55 @@ describe("Bank and cash", () => {
       exchange_rate_record_id: null,
     });
     expect(api.entryOf).toHaveBeenCalledWith("prop-1", "money-move", "move-1");
+  });
+
+  it("TEST-FE-2819 (UX-45) Bank and cash: a transfer with no clear answer, and a saved transfer whose entry number cannot be read, say it is not known if this was saved, never that it was not saved", async () => {
+    const NOT_KNOWN =
+      "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
+    const cases: [string, Partial<CashApi>][] = [];
+    for (const error of [new LedgerError(), new LedgerError(503, null)]) {
+      const how = String(error.status ?? "no answer");
+      cases.push(
+        [
+          `the transfer got no clear answer (${how})`,
+          { moveMoney: vi.fn(() => Promise.reject(error)) },
+        ],
+        [
+          `the transfer was saved and its entry number could not be read (${how})`,
+          { entryOf: vi.fn(() => Promise.reject(error)) },
+        ],
+      );
+    }
+    for (const [name, extra] of cases) {
+      cleanup();
+      const api = fakeApi(extra);
+      show(api);
+      await press("Fund transfer");
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+        target: { value: "300" },
+      });
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Transfer funds" }),
+      );
+      const said = (await within(dialog).findByRole("alert")).textContent;
+      const where = `Bank and cash, Fund transfer, ${name}`;
+      expect
+        .soft(
+          said,
+          `${where}: expected the dialog to say "${NOT_KNOWN}"; found "${said}"`,
+        )
+        .toBe(NOT_KNOWN);
+      expect
+        .soft(
+          document.querySelector(".ui-notice.ok"),
+          `${where}: expected no saved message`,
+        )
+        .toBeNull();
+      expect
+        .soft(api.moveMoney, `${where}: the times the transfer was sent`)
+        .toHaveBeenCalledTimes(1);
+    }
   });
 
   it("TEST-FE-1187 changes riel at the rate typed and shows the gain", async () => {

@@ -11,18 +11,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
 
-import type { BillRead, RepeatedBill } from "./billClient";
+import { billApi, type BillRead, type RepeatedBill } from "./billClient";
 import { READING_POLL } from "./BillField";
 import { LedgerError } from "./ledgerClient";
 import { SpendingPage, type SpendingTab } from "./SpendingPage";
-import type {
-  ExpenseHold,
-  ExpenseRequest,
-  ExpenseRow,
-  RequestDetail,
-  SpendingApi,
-  SpendingForm,
-  SupplierBill,
+import {
+  type ExpenseHold,
+  type ExpenseRequest,
+  type ExpenseRow,
+  type RequestDetail,
+  spendingApi,
+  type SpendingApi,
+  type SpendingForm,
+  type SupplierBill,
 } from "./spendingClient";
 
 function at<T>(items: readonly T[], index: number): T {
@@ -2952,26 +2953,344 @@ describe("A save that worked, and the read after it that failed (UX-45, UX-50)",
     }
   });
 
-  it("TEST-FE-2813 (UX-45) Ledger saves: when the save itself fails, each of the eleven dialogs stays open and says This was not saved, and the page reads nothing after it", async () => {
+  it("TEST-FE-2813 (UX-45) Ledger saves: when the server refuses the save with a reason, each of the eleven dialogs stays open and shows the reason, and the page reads nothing after it", async () => {
     const saves = [...BILL_SAVES, ...EXPENSE_SAVES, ...REQUEST_SAVES];
     expect(saves).toHaveLength(11);
     for (const save of saves) {
-      const trip = roundTrip({ save: new LedgerError(500, null) });
+      const trip = roundTrip({
+        save: new LedgerError(422, "This month is closed"),
+      });
       await sendSave(save, trip);
       compare(
-        `${save.name}, the save failed (500)`,
+        `${save.name}, the server refused the save (422)`,
         {
           ...afterSave(trip),
           "the reads after the save": String(trip.seen.readsAfter),
         },
         {
           "the saved message": "not shown",
-          "the dialog": `open: ${NOT_SAVED}`,
+          "the dialog":
+            "open: This could not be completed: This month is closed",
           "the times it was sent": "1",
           "the page": "the list",
           "the reads after the save": "0",
         },
       );
     }
+  });
+});
+
+/* ---------- UX-45: a save whose result is not known ---------- */
+
+const NOT_KNOWN =
+  "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
+const NOT_KNOWN_KM =
+  "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើល មុនពេលព្យាយាមម្តងទៀត។";
+
+/** The saves that read nothing after them, so the tests above do not hold them. */
+const SAVES_WITHOUT_READ: LedgerSave[] = [
+  {
+    name: "Expenses, Refuse",
+    tab: "expenses",
+    api: (trip) => ({
+      decideExpenseHold: trip.save("h-1"),
+      expenseHolds: () => Promise.resolve(HOLDS),
+    }),
+    open: async () => {
+      const dialog = await openFromRow("EDC-0127", "Decide");
+      typeReason(dialog);
+      return dialog;
+    },
+    send: "Refuse",
+    saved: "Refused. Nothing went into the books.",
+  },
+  {
+    name: "Expense requests, Approve",
+    tab: "exreqs",
+    api: (trip) => ({ decide: trip.save("r-1") }),
+    open: () => openFromRow("ER270001", "Approve"),
+    send: "Approve",
+    saved: "ER270001 approved.",
+  },
+  {
+    name: "Expense requests, Void",
+    tab: "exreqs",
+    api: (trip) => ({
+      voidRequest: trip.save("r-1"),
+      request: () => Promise.resolve({ ...DETAIL, ...req({}) }),
+    }),
+    open: async () => {
+      window.location.hash = "#/exreqs/ER270001";
+      const dialog = await openFromHeader("Void");
+      typeReason(dialog);
+      return dialog;
+    },
+    send: "Void",
+    saved: "ER270001 is void.",
+  },
+];
+
+/** What the made-up network does with one call of the real client. */
+type Answer = () => Promise<Response>;
+
+const lost: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
+
+function answers(status: number, body: object | string): Answer {
+  return () =>
+    Promise.resolve(
+      new Response(typeof body === "string" ? body : JSON.stringify(body), {
+        status,
+      }),
+    );
+}
+
+function refuses(status: number, message: string, code = "REFUSED"): Answer {
+  return answers(status, { error: { code, message } });
+}
+
+/** Answers each call by a part of its path, and keeps the paths that were sent. */
+function network(routes: Record<string, Answer>): string[] {
+  const sent: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      sent.push(path);
+      const route = Object.entries(routes).find(([part]) =>
+        path.includes(part),
+      );
+      if (route === undefined) throw new Error(`no answer for ${path}`);
+      return route[1]();
+    }),
+  );
+  return sent;
+}
+
+function signInToken(cookie: string): void {
+  vi.spyOn(document, "cookie", "get").mockReturnValue(cookie);
+}
+
+describe("A save whose result is not known (UX-45)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2817 (UX-45) Ledger saves through the real client: a lost connection, an answer that cannot be read and a 5xx say it is not known if this was saved; a refusal, a missing sign-in token and a failed step before the save still say what is true", async () => {
+    const TOKEN = "__Host-prm_csrf=token-1";
+    const refused = (reason: string) =>
+      `This could not be completed: ${reason}`;
+
+    // 1. Pay a bill: one call, and what the dialog says after each answer.
+    const payments: {
+      name: string;
+      answer: Answer;
+      says: string;
+      cookie?: string;
+    }[] = [
+      { name: "the connection was lost", answer: lost, says: NOT_KNOWN },
+      {
+        name: "the answer is not JSON",
+        answer: answers(200, "<html></html>"),
+        says: NOT_KNOWN,
+      },
+      {
+        name: "the answer has no id",
+        answer: answers(200, { data: {} }),
+        says: NOT_KNOWN,
+      },
+      {
+        name: "500",
+        answer: refuses(500, "Internal error"),
+        says: NOT_KNOWN,
+      },
+      {
+        name: "502",
+        answer: answers(502, "<html></html>"),
+        says: NOT_KNOWN,
+      },
+      { name: "401", answer: refuses(401, "Sign in"), says: NOT_SAVED },
+      {
+        name: "403",
+        answer: refuses(403, "Forbidden"),
+        says: "You do not have permission to do this.",
+      },
+      {
+        name: "404",
+        answer: refuses(404, "Not found"),
+        says: "This request is not there, or you cannot see it.",
+      },
+      {
+        name: "409",
+        answer: refuses(409, "This bill is paid"),
+        says: refused("This bill is paid"),
+      },
+      {
+        name: "422",
+        answer: refuses(422, "This month is closed"),
+        says: refused("This month is closed"),
+      },
+      {
+        name: "no sign-in token",
+        answer: lost,
+        says: NOT_SAVED,
+        cookie: "",
+      },
+    ];
+    for (const { name, answer, says, cookie } of payments) {
+      signInToken(cookie ?? TOKEN);
+      const sent = network({ "/supplier-bills/b-2/payments": answer });
+      const trip = roundTrip({});
+      await sendSave(
+        { ...PAY, api: () => ({ payBill: spendingApi.payBill }) },
+        trip,
+      );
+      const after = afterSave(trip);
+      compare(
+        `${PAY.name}, ${name}`,
+        {
+          "the saved message": after["the saved message"],
+          "the dialog": after["the dialog"],
+          "the times it was sent": String(sent.length),
+        },
+        {
+          "the saved message": "not shown",
+          "the dialog": `open: ${says}`,
+          "the times it was sent": cookie === "" ? "0" : "1",
+        },
+      );
+    }
+
+    // 2. A new expense whose step before the save fails: the expense is not saved.
+    signInToken(TOKEN);
+    const unavailable = answers(503, "<html></html>");
+    const steps: {
+      name: string;
+      routes: () => Record<string, Answer>;
+      /** The calls in their order; "expenses" is the expense itself. */
+      calls: string;
+    }[] = [];
+    for (const [how, failed] of [
+      ["no answer", lost],
+      ["503", unavailable],
+    ] as const) {
+      steps.push(
+        {
+          name: `the new supplier could not be added (${how})`,
+          routes: () => ({ "/ledger/suppliers": failed }),
+          calls: "suppliers",
+        },
+        {
+          name: `the search for a repeated bill failed (${how})`,
+          routes: () => ({
+            "/ledger/suppliers": answers(200, { data: { id: "sup-new" } }),
+            "/ledger/repeated-bills": failed,
+          }),
+          calls: "suppliers, repeated-bills",
+        },
+        {
+          // The server refused the expense as a repeated bill, and the search after it failed.
+          name: `refused as a repeated bill, and the second search failed (${how})`,
+          routes: () => {
+            let searches = 0;
+            return {
+              "/ledger/suppliers": answers(200, { data: { id: "sup-new" } }),
+              "/ledger/repeated-bills": () => {
+                searches += 1;
+                return searches === 1 ? answers(200, { data: [] })() : failed();
+              },
+              "/ledger/expenses": refuses(
+                422,
+                "This bill looks entered already",
+                "BILL_REPEATED",
+              ),
+            };
+          },
+          calls: "suppliers, repeated-bills, expenses, repeated-bills",
+        },
+      );
+    }
+    for (const step of steps) {
+      const sent = network(step.routes());
+      const trip = roundTrip({});
+      await sendSave(
+        {
+          ...NEW_EXPENSE,
+          api: () => ({
+            // A form of its own: a supplier that was added is remembered with its form.
+            form: () => Promise.resolve({ ...FORM }),
+            addSupplier: spendingApi.addSupplier,
+            recordExpense: spendingApi.recordExpense,
+            bill: fakeBillApi({ repeated: billApi.repeated }),
+          }),
+          open: async () => {
+            const dialog = await NEW_EXPENSE.open();
+            fireEvent.change(
+              within(dialog).getByLabelText(/^Supplier\s?Required$/),
+              { target: { value: "New Hardware" } },
+            );
+            return dialog;
+          },
+        },
+        trip,
+      );
+      const after = afterSave(trip);
+      compare(
+        `${NEW_EXPENSE.name}, ${step.name}`,
+        {
+          "the saved message": after["the saved message"],
+          "the dialog": after["the dialog"],
+          "the calls sent": sent
+            .map((path) => path.replace(/\?.*$/, "").replace(/^.*\//, ""))
+            .join(", "),
+        },
+        {
+          "the saved message": "not shown",
+          "the dialog": `open: ${NOT_SAVED}`,
+          "the calls sent": step.calls,
+        },
+      );
+    }
+  });
+
+  it("TEST-FE-2815 (UX-45) Supplier bills, Expenses and Expense requests: when a save gets no clear answer, each of the fourteen dialogs stays open and says it is not known if this was saved, never that it was not saved", async () => {
+    const check = async (
+      save: LedgerSave,
+      error: LedgerError,
+      says: string,
+    ) => {
+      const trip = roundTrip({ save: error });
+      await sendSave(save, trip);
+      compare(
+        `${save.name}, no clear answer (${String(error.status ?? "no answer")})`,
+        afterSave(trip),
+        {
+          "the saved message": "not shown",
+          "the dialog": `open: ${says}`,
+          "the times it was sent": "1",
+        },
+      );
+    };
+    const saves = [
+      ...BILL_SAVES,
+      ...EXPENSE_SAVES,
+      ...REQUEST_SAVES,
+      ...SAVES_WITHOUT_READ,
+    ];
+    expect(saves).toHaveLength(14);
+    for (const save of saves) {
+      await check(save, new LedgerError(), NOT_KNOWN);
+      await check(save, new LedgerError(503, null), NOT_KNOWN);
+    }
+    await check(
+      {
+        ...PAY,
+        name: "Supplier bills in Khmer, Pay",
+        language: "km",
+        open: () => openFromRow("SB270002", "បង់"),
+        send: "បង់",
+      },
+      new LedgerError(503, null),
+      NOT_KNOWN_KM,
+    );
   });
 });
