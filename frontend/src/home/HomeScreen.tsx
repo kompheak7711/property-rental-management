@@ -4,8 +4,8 @@
 // so it is not shown.
 // The order of the cards is DL-388 (see HOME_CARD_ORDER); every card shows its number at the
 // top right, beside its name (owner 12/11/2026).
-// Home screen review (owner 14/11/2026): shorter names (Viewing requests, Bookings, Checked in,
-// Missing readings); a card has a note only when it tells something the number does not.
+// Home screen review (owner 14/11/2026): shorter names (Viewing requests, Missing readings); a
+// card has a note only when it tells something the number does not.
 
 import "../shell/screens.css";
 
@@ -53,6 +53,7 @@ import {
   type ProductsApi,
   productsApi as defaultProductsApi,
 } from "../products/productsClient";
+import { arrivesOn, leavesOn } from "../shortstays/nights";
 import {
   type Booking,
   type ShortStaysApi,
@@ -88,7 +89,10 @@ export interface HomeScreenProps {
   productsApi?: Pick<ProductsApi, "catalogue">;
 }
 
-/** The two Short stays cards: bookings still to check in, and guests staying now. */
+/**
+ * The two Short stays cards: the guests still to check in and to check out today, and for the
+ * notes every booking not checked in yet and every guest staying now.
+ */
 export interface StaysNow {
   booked: number;
   arriveToday: number;
@@ -98,7 +102,8 @@ export interface StaysNow {
 
 /**
  * Counts the bookings by their status as the server gave it: "Booked" has not checked in yet,
- * "Checked in" is staying now. `today` is the Property's business date ("yyyy-mm-dd").
+ * "Checked in" is staying now. `today` is the Property's business date ("yyyy-mm-dd"). A guest
+ * late from an earlier day is in `booked` or `checkedIn` only (owner 16/12/2026).
  */
 export function staysNowOf(
   bookings: readonly {
@@ -108,16 +113,11 @@ export function staysNowOf(
   }[],
   today: string,
 ): StaysNow {
-  const day = today.slice(0, 10);
-  const booked = bookings.filter((item) => item.status === "BOOKED");
-  const staying = bookings.filter((item) => item.status === "CHECKED_IN");
   return {
-    booked: booked.length,
-    arriveToday: booked.filter((item) => item.check_in_on.slice(0, 10) === day)
-      .length,
-    checkedIn: staying.length,
-    outToday: staying.filter((item) => item.check_out_on.slice(0, 10) === day)
-      .length,
+    booked: bookings.filter((item) => item.status === "BOOKED").length,
+    arriveToday: bookings.filter((item) => arrivesOn(item, today)).length,
+    checkedIn: bookings.filter((item) => item.status === "CHECKED_IN").length,
+    outToday: bookings.filter((item) => leavesOn(item, today)).length,
   };
 }
 
@@ -425,18 +425,16 @@ type AttendanceNow = ReturnType<typeof attendanceToCheck> & {
 
 /**
  * DL-388 (Home card order, answer a): the order of the Home cards, by their `key`, four in a
- * row. Until their two new cards exist (T09b), Bookings (stays-booked) and Checked in
- * (stays-in) hold the places of Check in today and Check out today. A hidden card leaves its
- * place and the cards after it move up, with no empty place in the grid (owner 13/12/2026,
- * UX-22).
+ * row. A hidden card leaves its place and the cards after it move up, with no empty place in
+ * the grid (owner 13/12/2026, UX-22).
  */
 const HOME_CARD_ORDER: readonly string[] = [
   "pending",
   "paid",
   "overdue",
   "visits",
-  "stays-booked",
-  "stays-in",
+  "check-in",
+  "check-out",
   "renewal",
   "letters",
   "vacant",
@@ -549,31 +547,37 @@ function Cards({
     );
   }
   if (stays !== null) {
-    // Only a count above 0 is said ("2 arrive today"); "None arrive today" is not drawn.
-    const countText = (count: number, one: HomeTextKey, many: HomeTextKey) =>
-      count === 0 ? undefined : hmt(language, count === 1 ? one : many, count);
+    // DL-388: the number is today's guests, the note is all of them (no note at 0). Each card
+    // opens the Bookings list on the guests it counts. UX-26: a guest due today is normal work,
+    // so the colour is plain. "tab=list" makes the side menu mark Bookings.
     shown.push(
       <Card
-        empty={stays.booked === 0}
+        empty={stays.arriveToday === 0}
         icon="calendar"
-        key="stays-booked"
-        label={hmt(language, "n_ssb")}
-        note={countText(stays.arriveToday, "n_ssb_s1", "n_ssb_s")}
+        key="check-in"
+        label={hmt(language, "n_cin")}
+        more={{ tab: "list" }}
+        note={partsText([
+          [stays.booked, hmt(language, "n_cin_s", stays.booked)],
+        ])}
         page="shortstays"
-        show="booked"
+        show="arriving"
         tone="info"
-        value={String(stays.booked)}
+        value={String(stays.arriveToday)}
       />,
       <Card
-        empty={stays.checkedIn === 0}
+        empty={stays.outToday === 0}
         icon="moveout"
-        key="stays-in"
-        label={hmt(language, "n_ssin")}
-        note={countText(stays.outToday, "n_ssin_s1", "n_ssin_s")}
+        key="check-out"
+        label={hmt(language, "n_cout")}
+        more={{ tab: "list" }}
+        note={partsText([
+          [stays.checkedIn, hmt(language, "n_cout_s", stays.checkedIn)],
+        ])}
         page="shortstays"
-        show="checked_in"
-        tone="ok"
-        value={String(stays.checkedIn)}
+        show="leaving"
+        tone="info"
+        value={String(stays.outToday)}
       />,
     );
   }
@@ -1082,8 +1086,8 @@ export function HomeScreen({
         .catch(() => {
           if (operation === sequence.current) setVisits(null);
         });
-    // The Property's business date comes with the Home read, so the "today" notes of the two
-    // Short stays cards are worked out when the cards are drawn.
+    // The Property's business date comes with the Home read, so the numbers of the two Short
+    // stays cards are worked out when the cards are drawn.
     if (seesStays)
       shortStaysApi
         .list(propertyId)

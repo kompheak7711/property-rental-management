@@ -19,7 +19,9 @@ import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import {
   openPageInAddress,
+  showInAddress,
   useHashDetail,
+  useHashShow,
   useShowFromAddress,
 } from "../shell/useHashPage";
 import { useSubTab } from "../shell/ui";
@@ -30,7 +32,7 @@ import { CleaningList } from "./CleaningList";
 import { CreditsDue } from "./CreditsDue";
 import { DamageDue } from "./DamageDue";
 import { NewBookingForm } from "./NewBooking";
-import { forShortStays } from "./nights";
+import { arrivesOn, forShortStays, leavesOn } from "./nights";
 import { BookingChip, nightsText, unitTypeText } from "./parts";
 import { StayChart } from "./StayChart";
 import { TodayPanel } from "./TodayPanel";
@@ -89,6 +91,20 @@ const LIST_STATUSES: readonly BookingStatus[] = [
   "NO_SHOW",
 ];
 
+// DL-388 (T09b): Home's Check in today and Check out today open the Bookings list on the guests
+// they count ("#/shortstays?show=arriving&tab=list", "?show=leaving&tab=list"). Each is one more
+// button in the status row, there only while the address asks for it.
+const TODAY_PARTS = {
+  arriving: { on: arrivesOn, name: "kp_arrive", none: "td_none_in" },
+  leaving: { on: leavesOn, name: "kp_leave", none: "td_none_out" },
+} as const;
+type TodayPart = keyof typeof TODAY_PARTS;
+type ListFilter = BookingStatus | TodayPart | "all";
+
+function isTodayPart(value: string | null): value is TodayPart {
+  return value === "arriving" || value === "leaving";
+}
+
 export function ShortStaysPage({
   language,
   propertyId,
@@ -105,20 +121,27 @@ export function ShortStaysPage({
   const [tab, setTabState] = useSubTab<Tab>(ALL_TABS, "cal");
   const tabs = ALL_TABS;
   const shownTab: Tab = tabs.includes(tab) ? tab : "cal";
-  const [status, setStatusState] = useState<BookingStatus | "all">("all");
+  const [chosen, setStatusState] = useState<ListFilter>("all");
   const [query, setQuery] = useState("");
-  // UI v81 round 11: Home's two Short stays cards open the Bookings list on their status
-  // ("Short stay bookings" on Booked, "Short stays checked in" on Checked in).
+  // UI v81 round 11: the address opens the Bookings list on one status, or (DL-388) on the
+  // guests of one of Home's two Short stays cards.
   const keepShow = useShowFromAddress("shortstays", (show) => {
-    const asked = LIST_STATUSES.find((value) => value.toLowerCase() === show);
+    const asked = isTodayPart(show)
+      ? show
+      : LIST_STATUSES.find((value) => value.toLowerCase() === show);
     if (asked === undefined && show !== "all") return;
     setTabState("list");
     setStatusState(asked ?? "all");
   });
-  const setStatus = (next: BookingStatus | "all") => {
+  const setStatus = (next: ListFilter) => {
     setStatusState(next);
     keepShow(next === "all" ? null : next.toLowerCase(), { tab: "list" });
   };
+  // Today's guests show only while the address asks for them, so the side menu's Bookings
+  // ("?tab=list") gives the whole list again.
+  const shownByAddress = useHashShow("shortstays");
+  const status: ListFilter =
+    isTodayPart(chosen) && shownByAddress !== chosen ? "all" : chosen;
   const [from, setFrom] = useState(today);
   const [view, setView] = useState<View>("2weeks");
   const span = VIEWS[view];
@@ -157,6 +180,12 @@ export function ShortStaysPage({
     setCalendar(null);
     setBookings(null);
   }, [propertyId]);
+
+  // A search typed before would hide guests Home has just counted, so it is cleared when their
+  // list is opened from another page. Back from a booking keeps it: the page stays active.
+  useEffect(() => {
+    if (active && isTodayPart(showInAddress("shortstays"))) setQuery("");
+  }, [active]);
 
   // Read again each time the page is opened, so it shows what others booked meanwhile.
   useEffect(() => {
@@ -373,9 +402,20 @@ export function ShortStaysPage({
         booking.unit_number,
       ].some((value) => value.toLowerCase().includes(words)),
   );
-  const listed = matched.filter(
-    (booking) => status === "all" || booking.status === status,
-  );
+  const inFilter = (booking: Booking, filter: ListFilter) =>
+    filter === "all" ||
+    (isTodayPart(filter)
+      ? TODAY_PARTS[filter].on(booking, today)
+      : booking.status === filter);
+  const listed = matched.filter((booking) => inFilter(booking, status));
+  // "No one arrives today." only when that is so, not when the search hides the guests.
+  const emptyText =
+    bookings?.length === 0
+      ? "none"
+      : isTodayPart(status) &&
+          bookings?.some((booking) => inFilter(booking, status)) !== true
+        ? TODAY_PARTS[status].none
+        : "f_none";
   const listView =
     bookings === null ? (
       loading
@@ -409,14 +449,15 @@ export function ShortStaysPage({
               className="ui-seg"
               role="group"
             >
-              {(["all", ...LIST_STATUSES] as const)
+              {(["all", "arriving", "leaving", ...LIST_STATUSES] as const)
                 .filter(
                   (value) =>
                     value === "all" ||
                     value === "BOOKED" ||
                     value === "CHECKED_IN" ||
                     value === status ||
-                    matched.some((booking) => booking.status === value),
+                    (!isTodayPart(value) &&
+                      matched.some((booking) => booking.status === value)),
                 )
                 .map((value) => (
                   <button
@@ -429,12 +470,14 @@ export function ShortStaysPage({
                   >
                     {value === "all"
                       ? st(language, "f_all")
-                      : st(language, `st_${value}`)}{" "}
+                      : isTodayPart(value)
+                        ? st(language, TODAY_PARTS[value].name)
+                        : st(language, `st_${value}`)}{" "}
                     <span className="ui-num">
-                      {value === "all"
-                        ? matched.length
-                        : matched.filter((booking) => booking.status === value)
-                            .length}
+                      {
+                        matched.filter((booking) => inFilter(booking, value))
+                          .length
+                      }
                     </span>
                   </button>
                 ))}
@@ -443,9 +486,7 @@ export function ShortStaysPage({
         )}
         <div className="ui-card pad0">
           {listed.length === 0 ? (
-            <p className="ui-empty">
-              {st(language, bookings.length === 0 ? "none" : "f_none")}
-            </p>
+            <p className="ui-empty">{st(language, emptyText)}</p>
           ) : (
             <>
               <div className="ui-tablewrap">

@@ -189,6 +189,15 @@ export const SCREENS: readonly Screen[] = [
     ready: "Ouk Sreyneang",
     clock: "2026-11-13T03:00:00Z",
   },
+  // DL-388 (T09b): the same list opened from Home's Check in today, with one more button in the
+  // status row; two of the made-up guests arrive on 13/11/2026.
+  {
+    name: "shortstays-arriving",
+    hash: "#/shortstays?show=arriving&tab=list",
+    fixture: "shortstays",
+    ready: "Arriving today 2",
+    clock: "2026-11-13T03:00:00Z",
+  },
   {
     name: "shortstays-housekeeping",
     hash: "#/shortstays?tab=clean",

@@ -710,8 +710,8 @@ describe("Home", () => {
         "Paid this month",
         "Overdue",
         "Viewing requests",
-        "Bookings",
-        "Checked in",
+        "Check in today",
+        "Check out today",
         "Leases ending soon",
         "Notices due",
         "Vacant Units",
@@ -727,15 +727,18 @@ describe("Home", () => {
     expect(reads.productsApi.catalogue).toHaveBeenCalledWith("property-1");
     expect(reads.attendanceApi.day).toHaveBeenCalledWith("property-1", null);
 
-    // Booked and not checked in yet; one of the three arrives on the business date.
-    const booked = card(/Bookings/);
-    expect(booked.textContent).toBe("Bookings31 arrives today");
-    expect(booked.getAttribute("href")).toBe("#/shortstays?show=booked");
-    // Staying now; nobody checks out on the business date.
-    const staying = card(/Checked in/);
-    // Owner 14/11/2026: "None check out today" is not drawn.
-    expect(staying.textContent).toBe("Checked in2");
-    expect(staying.getAttribute("href")).toBe("#/shortstays?show=checked_in");
+    // One guest is still to check in on the business date; the note says all three booked.
+    const arriving = card(/Check in today/);
+    expect(arriving.textContent).toBe("Check in today13 booked");
+    expect(arriving.getAttribute("href")).toBe(
+      "#/shortstays?show=arriving&tab=list",
+    );
+    // Nobody checks out on the business date; the note says the two staying now.
+    const leaving = card(/Check out today/);
+    expect(leaving.textContent).toBe("Check out today02 staying now");
+    expect(leaving.getAttribute("href")).toBe(
+      "#/shortstays?show=leaving&tab=list",
+    );
     const low = card(/Low stock/);
     expect(low.textContent).toBe("Low stock2");
     expect(low.getAttribute("href")).toBe("#/products?show=low");
@@ -766,8 +769,8 @@ describe("Home", () => {
     expect(await screen.findByText("Absent today")).toBeTruthy();
     expect(card(/Absent today/).textContent).toBe("Absent today0");
     expect(card(/Absent today/)).toHaveClass("none");
-    expect(names()).not.toContain("Bookings");
-    expect(names()).not.toContain("Checked in");
+    expect(names()).not.toContain("Check in today");
+    expect(names()).not.toContain("Check out today");
     expect(names()).not.toContain("Low stock");
     cleanup();
 
@@ -875,8 +878,8 @@ describe("Home", () => {
         ["Paid this month", "#/payments"],
         ["Overdue", "#/invoices?show=overdue"],
         ["Viewing requests", "#/visitreqs?show=waiting"],
-        ["Bookings", "#/shortstays?show=booked"],
-        ["Checked in", "#/shortstays?show=checked_in"],
+        ["Check in today", "#/shortstays?show=arriving&tab=list"],
+        ["Check out today", "#/shortstays?show=leaving&tab=list"],
         ["Leases ending soon", "#/leases?show=ending"],
         ["Notices due", "#/letters?show=due"],
         ["Vacant Units", "#/units?show=vacant"],
@@ -988,15 +991,14 @@ describe("Home", () => {
   });
 
   it("TEST-FE-2781 (DL-388) Home shows its cards in the DL-388 order: all 16 for a person who sees every card, and the same order with no empty place when a card is hidden (no parking spaces, no right to read it)", async () => {
-    // DL-388 (Home card order, answer a). Until T09b, Bookings and Checked in hold the places
-    // of Check in today and Check out today.
+    // DL-388 (Home card order, answer a).
     const DL_388 = [
       "Unpaid",
       "Paid this month",
       "Overdue",
       "Viewing requests",
-      "Bookings",
-      "Checked in",
+      "Check in today",
+      "Check out today",
       "Leases ending soon",
       "Notices due",
       "Vacant Units",
@@ -1062,8 +1064,8 @@ describe("Home", () => {
     // The cards a person who may read only Home does not see.
     const otherReads = new Set([
       "Viewing requests",
-      "Bookings",
-      "Checked in",
+      "Check in today",
+      "Check out today",
       "Problem reports",
       "Low stock",
       "Absent today",
@@ -1275,6 +1277,157 @@ describe("Home", () => {
         });
       }
       cleanup();
+    }
+  });
+
+  it("TEST-FE-2822 (DL-388, UX-26) Check in today counts only the guests still to check in today and Check out today only the guests still to check out today, in the plain colour and quiet at 0, with every booking still to come and every guest staying now as their notes; each opens the Bookings list on those guests, in English and Khmer", async () => {
+    const booking = (
+      status: string,
+      check_in_on: string,
+      check_out_on: string,
+    ) => ({ status, check_in_on, check_out_on });
+    // The business date of PAGE is 03/11/2026.
+    const days = [
+      {
+        name: "1 guest to check in today and 2 to check out today",
+        bookings: [
+          booking("BOOKED", "2026-11-03", "2026-11-05"),
+          booking("BOOKED", "2026-11-09", "2026-11-12"),
+          booking("BOOKED", "2026-11-20", "2026-11-21"),
+          booking("CHECKED_IN", "2026-11-01", "2026-11-03"),
+          booking("CHECKED_IN", "2026-11-02", "2026-11-03"),
+          booking("CHECKED_IN", "2026-11-02", "2026-11-06"),
+          // Checked in today already: staying, no longer to check in.
+          booking("CHECKED_IN", "2026-11-03", "2026-11-04"),
+          // Stays that ended or never began are in no number and no note.
+          booking("CHECKED_OUT", "2026-10-30", "2026-11-03"),
+          booking("CANCELLED", "2026-11-03", "2026-11-04"),
+          booking("NO_SHOW", "2026-11-03", "2026-11-04"),
+        ],
+        arriving: { number: "1", total: 3, colour: "plain" },
+        leaving: { number: "2", total: 4, colour: "plain" },
+      },
+      {
+        name: "guests due on other days only",
+        bookings: [
+          booking("BOOKED", "2026-11-04", "2026-11-05"),
+          booking("BOOKED", "2026-11-09", "2026-11-12"),
+          booking("CHECKED_IN", "2026-11-01", "2026-11-04"),
+        ],
+        arriving: { number: "0", total: 2, colour: "quiet" },
+        leaving: { number: "0", total: 1, colour: "quiet" },
+      },
+      {
+        // Answer 5 (a): a late guest is in the note, not in the number.
+        name: "guests late from an earlier day",
+        bookings: [
+          booking("BOOKED", "2026-11-02", "2026-11-05"),
+          booking("CHECKED_IN", "2026-10-30", "2026-11-02"),
+          booking("CHECKED_IN", "2026-10-31", "2026-11-01"),
+        ],
+        arriving: { number: "0", total: 1, colour: "quiet" },
+        leaving: { number: "0", total: 2, colour: "quiet" },
+      },
+      {
+        name: "no bookings",
+        bookings: [],
+        arriving: { number: "0", total: 0, colour: "quiet" },
+        leaving: { number: "0", total: 0, colour: "quiet" },
+      },
+    ];
+    const words = [
+      {
+        language: "en",
+        arriving: "Check in today",
+        leaving: "Check out today",
+        booked: (count: number) => `${String(count)} booked`,
+        staying: (count: number) => `${String(count)} staying now`,
+      },
+      {
+        language: "km",
+        arriving: "ភ្ញៀវចូលថ្ងៃនេះ",
+        leaving: "ភ្ញៀវចេញថ្ងៃនេះ",
+        booked: (count: number) => `បានកក់ ${String(count)}`,
+        staying: (count: number) => `កំពុងស្នាក់ ${String(count)}`,
+      },
+    ] as const;
+    const cards = () =>
+      Array.from(document.querySelectorAll(".ui-home-kpis a.ui-home-kpi"));
+    const labelOf = (link: Element) =>
+      link.querySelector(".ui-kpi-label")?.textContent;
+    const colourOf = (link: Element) => {
+      if (link.classList.contains("err")) return "red";
+      if (link.classList.contains("warn")) return "amber";
+      return link.classList.contains("none") ? "quiet" : "plain";
+    };
+    // The nine cards of PAGE come from the Home read; the bookings add two.
+    const homeReadCards = 9;
+    for (const word of words) {
+      for (const day of days) {
+        const name = `${day.name} (${word.language})`;
+        render(
+          <HomeScreen
+            active
+            capabilities={new Set(["reports.home", "short_stays.read"])}
+            homeApi={{ home: vi.fn(() => Promise.resolve(PAGE)) }}
+            language={word.language}
+            propertyId="property-1"
+            {...({
+              shortStaysApi: {
+                list: vi.fn().mockResolvedValue(day.bookings),
+              },
+            } as object)}
+          />,
+        );
+        await waitFor(() => {
+          expect(
+            cards().map(labelOf),
+            `${name}: the Home cards with the two of the bookings`,
+          ).toHaveLength(homeReadCards + 2);
+        });
+        const expected = [
+          {
+            label: word.arriving,
+            number: day.arriving.number,
+            note:
+              day.arriving.total === 0 ? null : word.booked(day.arriving.total),
+            colour: day.arriving.colour,
+            address: "#/shortstays?show=arriving&tab=list",
+          },
+          {
+            label: word.leaving,
+            number: day.leaving.number,
+            note:
+              day.leaving.total === 0 ? null : word.staying(day.leaving.total),
+            colour: day.leaving.colour,
+            address: "#/shortstays?show=leaving&tab=list",
+          },
+        ];
+        for (const { label, ...shown } of expected) {
+          const link = cards().find((each) => labelOf(each) === label);
+          if (link === undefined) {
+            expect
+              .soft(
+                link,
+                `${name}: Home has no "${label}" card; its cards are ${cards().map(labelOf).join(", ")}`,
+              )
+              .toBeDefined();
+            continue;
+          }
+          expect
+            .soft(
+              {
+                number: link.querySelector(".ui-kpi-value")?.textContent,
+                note: link.querySelector(".ui-kpi-note")?.textContent ?? null,
+                colour: colourOf(link),
+                address: link.getAttribute("href"),
+              },
+              `${name}: the number, note, colour and address of the "${label}" card`,
+            )
+            .toEqual(shown);
+        }
+        cleanup();
+      }
     }
   });
 });

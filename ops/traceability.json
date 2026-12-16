@@ -69073,7 +69073,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/home/HomeScreen.test.tsx",
       "status": "implemented",
-      "notes": "UI v81 round 7 Home (owner 12/11/2026): the fifteen cards in the DL-388 order; Short stay bookings (Booked) and Short stays checked in from the bookings list, Low stock (products at or below the reorder level, still sold) in place of Paid on time, Absent today (the server's number, with the scans to check and the missing check-outs as its note) in place of Attendance; each is read only with its right and a failed read leaves only its own card out."
+      "notes": "UI v81 round 7 Home (owner 12/11/2026): the fifteen cards in the DL-388 order; Check in today and Check out today from the bookings list, each with its total as its note, Low stock (products at or below the reorder level, still sold) in place of Paid on time, Absent today (the server's number, with the scans to check and the missing check-outs as its note) in place of Attendance; each is read only with its right and a failed read leaves only its own card out."
     },
     {
       "test_id": "TEST-FE-1932",
@@ -83042,6 +83042,17 @@
       "notes": "Short stays on the one page header: its views are the header's tab row (UX-04), New booking is the head's filled button, and the sub-line that was hidden before is not shown (DL-389)."
     },
     {
+      "test_id": "TEST-FE-2824",
+      "upstream_ids": [
+        "DL-388",
+        "UI-023"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The addresses of Home's Check in today and Check out today (\"?show=arriving&tab=list\", \"?show=leaving&tab=list\") open the Bookings list on exactly the guests those cards count, with one more pressed button after All; All, a status, the Bookings tab and the side menu leave it; an empty list says so; a search typed before is cleared, and one typed here stays after Back from a booking."
+    },
+    {
       "test_id": "TEST-FE-2775",
       "upstream_ids": [
         "DL-388"
@@ -83110,7 +83121,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/home/HomeScreen.test.tsx",
       "status": "implemented",
-      "notes": "Home shows its cards in the DL-388 order (Bookings and Checked in in the places of the two cards still to come, Check in today and Check out today): all 16 for a person who sees every card; with no parking spaces, or for a person who may read only Home, the hidden cards leave their places and the others keep the DL-388 order with no empty place (UX-22)."
+      "notes": "Home shows its cards in the DL-388 order: all 16 for a person who sees every card; with no parking spaces, or for a person who may read only Home, the hidden cards leave their places and the others keep the DL-388 order with no empty place (UX-22)."
     },
     {
       "test_id": "TEST-FE-2820",
@@ -83123,6 +83134,17 @@
       "test_path": "frontend/src/home/HomeScreen.test.tsx",
       "status": "implemented",
       "notes": "Home: Absent today shows the server's number, red only above 0 (UX-26), quiet at 0 and as a dash when the server sent none (UX-50), with the scans to check and the missing check-outs as its note in every case; Vacant parking shows the vehicle places free, quiet at 0, with the places taken as its note, and no card with no spaces; each opens its page."
+    },
+    {
+      "test_id": "TEST-FE-2822",
+      "upstream_ids": [
+        "DL-388",
+        "UI-023"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/home/HomeScreen.test.tsx",
+      "status": "implemented",
+      "notes": "Home: Check in today counts only the guests still to check in today and Check out today only the guests still to check out today, plain above 0 and quiet at 0 (UX-26), with every booking still to come and every guest staying now as their notes and no note at 0; a late guest is in the note only; each opens the Bookings list on those guests, in English and Khmer."
     },
     {
       "test_id": "TEST-FE-2782",

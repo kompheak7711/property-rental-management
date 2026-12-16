@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -13,12 +14,14 @@ import {
   type CustomerDetail,
   CustomerConflictError,
 } from "../customerClient";
+import { staysNowOf } from "../home/HomeScreen";
 import type { InvoiceResource } from "../invoiceClient";
 import { type InvoicesData, payerIds } from "../invoices/invoicesData";
 import type { ProblemType } from "../problems/problemsClient";
 import { invoiceType, ivt } from "../invoices/text";
 import { lineWords } from "../payments/ReceiptDocument";
 import { pyt } from "../payments/text";
+import { useHashPage } from "../shell/useHashPage";
 import { bookingRefusal } from "./NewBooking";
 import { ShortStaysPage } from "./ShortStaysPage";
 import { nextStep } from "./TodayPanel";
@@ -496,6 +499,28 @@ function show(
 function go(hash: string) {
   window.location.hash = hash;
   window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
+/** The page as the app keeps it: still there, but not active, while another page is open. */
+function PageInApp({
+  api,
+  language,
+}: {
+  api: ShortStaysApi;
+  language: "en" | "km";
+}) {
+  const page = useHashPage();
+  return (
+    <ShortStaysPage
+      active={page === "shortstays"}
+      api={api}
+      capabilities={DESK}
+      customerApi={fakeCustomers()}
+      language={language}
+      now={NOW}
+      propertyId="p-1"
+    />
+  );
 }
 
 describe("Daily and weekly rent: Short stays", () => {
@@ -2443,7 +2468,7 @@ describe("Daily and weekly rent: Short stays", () => {
         .slice(1)
         .map((row) => within(row).getAllByRole("link")[0]?.textContent);
 
-    // Home's "Short stays checked in" card.
+    // Home's old "Checked in" card; an address saved from it still works (T09b).
     window.location.hash = "#/shortstays?show=checked_in";
     show({ api });
     const row = await screen.findByRole("group", { name: "Status" });
@@ -2469,7 +2494,7 @@ describe("Daily and weekly rent: Short stays", () => {
     expect(numbers()).toEqual(["ST260003"]);
     expect(screen.getByText("1 booking")).toBeInTheDocument();
 
-    // Home's "Short stay bookings" card, opened while the page is on screen.
+    // Home's old "Bookings" card, opened while the page is on screen.
     go("#/shortstays?show=booked");
     await waitFor(() => {
       expect(numbers()).toEqual(["ST260001", "ST260002"]);
@@ -2499,6 +2524,288 @@ describe("Daily and weekly rent: Short stays", () => {
     expect(
       screen.getByRole("button", { name: "Booked 1" }),
     ).toBeInTheDocument();
+  });
+
+  it("TEST-FE-2824 (DL-388, owner 16/12/2026) the addresses of Home's Check in today and Check out today open the Bookings list on exactly the guests those cards count, with one more pressed button after All; All, a status, the Bookings tab and the side menu leave it; an empty list says so; a search typed before is cleared, and one typed here stays after Back from a booking", async () => {
+    const stay = (
+      number: string,
+      status: Booking["status"],
+      check_in_on: string,
+      check_out_on: string,
+    ): Booking => ({
+      ...BOOKING,
+      booking_id: `b-${number}`,
+      booking_number: number,
+      status,
+      check_in_on,
+      check_out_on,
+    });
+    // Today is 04/11/2026 (NOW).
+    const later = stay("ST260002", "BOOKED", "2026-11-09", "2026-11-12");
+    const bookings = [
+      stay("ST260001", "BOOKED", "2026-11-04", "2026-11-07"),
+      later,
+      // Late: should have come yesterday, so only in the count of Booked.
+      stay("ST260003", "BOOKED", "2026-11-03", "2026-11-06"),
+      stay("ST260004", "CHECKED_IN", "2026-11-01", "2026-11-04"),
+      stay("ST260005", "CHECKED_IN", "2026-11-02", "2026-11-04"),
+      stay("ST260006", "CHECKED_IN", "2026-11-04", "2026-11-06"),
+      // Late: should have left yesterday.
+      stay("ST260007", "CHECKED_IN", "2026-10-30", "2026-11-03"),
+      stay("ST260008", "CHECKED_OUT", "2026-11-01", "2026-11-04"),
+      stay("ST260009", "CANCELLED", "2026-11-04", "2026-11-06"),
+      stay("ST260010", "NO_SHOW", "2026-11-04", "2026-11-05"),
+    ];
+    const all = bookings.map((booking) => booking.booking_number);
+    const ofStatus = (status: Booking["status"]) =>
+      bookings
+        .filter((booking) => booking.status === status)
+        .map((booking) => booking.booking_number);
+    const home = staysNowOf(bookings, "2026-11-04");
+    const parts = [
+      {
+        address: "#/shortstays?show=arriving&tab=list",
+        guests: ["ST260001"],
+        onHome: home.arriveToday,
+        does: "arrives today",
+        foot: "1 booking",
+        en: { button: "Arriving today", empty: "No one arrives today." },
+        km: { button: "មកដល់ថ្ងៃនេះ", empty: "គ្មាននរណាមកដល់ថ្ងៃនេះទេ។" },
+      },
+      {
+        address: "#/shortstays?show=leaving&tab=list",
+        guests: ["ST260004", "ST260005"],
+        onHome: home.outToday,
+        does: "leave today",
+        foot: "2 bookings",
+        en: { button: "Leaving today", empty: "No one leaves today." },
+        km: { button: "ចេញថ្ងៃនេះ", empty: "គ្មាននរណាចេញថ្ងៃនេះទេ។" },
+      },
+    ];
+    const words = {
+      en: { all: "All", tab: "Bookings" },
+      km: { all: "ទាំងអស់", tab: "ការកក់" },
+    };
+
+    /** Lets the browser's own address event, which comes a moment later, reach the page. */
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    /** Opens an address as a link does: one address event, sent by the browser. */
+    const open = async (address: string) => {
+      window.location.hash = address;
+      await settle();
+    };
+    const listShown = () =>
+      waitFor(() => {
+        expect(
+          document.querySelector(".ss-booklist, .ui-card > .ui-empty"),
+        ).not.toBeNull();
+      });
+    const openList = async (
+      address: string,
+      found: Booking[],
+      language: "en" | "km" = "en",
+    ) => {
+      cleanup();
+      await open(address);
+      render(
+        <PageInApp
+          api={fakeApi({ list: vi.fn(() => Promise.resolve(found)) })}
+          language={language}
+        />,
+      );
+      await listShown();
+    };
+    const numbers = () =>
+      Array.from(document.querySelectorAll(".ss-booklist .ui-no")).map(
+        (link) => link.textContent,
+      );
+    const buttons = () =>
+      Array.from(
+        document.querySelectorAll('.ui-filters [role="group"] button'),
+      );
+    const pressed = () =>
+      buttons()
+        .filter((button) => button.getAttribute("aria-pressed") === "true")
+        .map((button) => button.textContent);
+    const emptyText = () =>
+      document.querySelector(".ui-card > .ui-empty")?.textContent ?? null;
+    const search = () =>
+      screen.getByRole<HTMLInputElement>("searchbox", {
+        name: "Search guest, phone, booking or Unit",
+      });
+    const press = (name: RegExp) => {
+      const button = buttons().find((each) => name.test(each.textContent));
+      if (button === undefined) throw new Error(`no button ${String(name)}`);
+      fireEvent.click(button);
+    };
+    const checkGuests = (where: string, guests: string[], does: string) => {
+      expect
+        .soft(
+          numbers(),
+          `${where}: the list shows ${numbers().join(", ") || "nobody"}; only ${guests.join(", ")} ${does}`,
+        )
+        .toEqual(guests);
+    };
+
+    for (const part of parts) {
+      // The guests, the open tab and the pressed button, in both languages.
+      for (const language of ["en", "km"] as const) {
+        const where = `${part.address} (${language})`;
+        await openList(part.address, bookings, language);
+        checkGuests(where, part.guests, part.does);
+        expect
+          .soft(
+            numbers().length,
+            `${where}: the list holds as many guests as the Home card counts`,
+          )
+          .toBe(part.onHome);
+        expect
+          .soft(
+            document.querySelector('.shell-tabs [aria-current="page"]')
+              ?.textContent,
+            `${where}: the open tab`,
+          )
+          .toBe(words[language].tab);
+        const button = `${part[language].button} ${String(part.guests.length)}`;
+        expect
+          .soft(
+            {
+              first: buttons()
+                .slice(0, 2)
+                .map((each) => each.textContent),
+              pressed: pressed(),
+            },
+            `${where}: "${button}" is the button after All and the only one pressed`,
+          )
+          .toEqual({
+            first: [`${words[language].all} ${String(all.length)}`, button],
+            pressed: [button],
+          });
+        if (language === "en")
+          expect
+            .soft(
+              document.querySelector(".ui-tfoot")?.textContent,
+              `${where}: the line under the table`,
+            )
+            .toBe(part.foot);
+
+        // Bookings, but none of them today.
+        await openList(part.address, [later], language);
+        expect
+          .soft(emptyText(), `${where}: the text with no such guest today`)
+          .toBe(part[language].empty);
+      }
+      await openList(part.address, []);
+      expect
+        .soft(emptyText(), `${part.address}: the text with no bookings at all`)
+        .toBe("No bookings yet.");
+
+      // Every way to leave: the list is whole again (or on the status) and the button goes.
+      const ways = [
+        {
+          name: "All",
+          leave: () => {
+            press(/^All/);
+          },
+          guests: all,
+          address: "#/shortstays?tab=list",
+        },
+        {
+          name: "Booked",
+          leave: () => {
+            press(/^Booked/);
+          },
+          guests: ofStatus("BOOKED"),
+          address: "#/shortstays?show=booked&tab=list",
+        },
+        {
+          name: "Checked in",
+          leave: () => {
+            press(/^Checked in/);
+          },
+          guests: ofStatus("CHECKED_IN"),
+          address: "#/shortstays?show=checked_in&tab=list",
+        },
+        {
+          name: "the Bookings tab",
+          leave: () => {
+            fireEvent.click(screen.getByRole("link", { name: "Bookings" }));
+          },
+          guests: all,
+          address: "#/shortstays?tab=list",
+        },
+        {
+          name: "Bookings in the side menu",
+          leave: () => {
+            window.location.hash = "#/shortstays?tab=list";
+          },
+          guests: all,
+          address: "#/shortstays?tab=list",
+        },
+      ];
+      for (const way of ways) {
+        await openList(part.address, bookings);
+        way.leave();
+        await settle();
+        expect
+          .soft(
+            {
+              guests: numbers(),
+              address: window.location.hash,
+              button: buttons().some((each) =>
+                each.textContent.startsWith(part.en.button),
+              ),
+            },
+            `${part.address}, then ${way.name}: the list, the address and if "${part.en.button}" still shows`,
+          )
+          .toEqual({ guests: way.guests, address: way.address, button: false });
+      }
+
+      // A search typed before would hide the guests of the card, so it is cleared.
+      await openList("#/shortstays?tab=list", bookings);
+      fireEvent.change(search(), { target: { value: later.booking_number } });
+      expect(numbers()).toEqual([later.booking_number]);
+      await open("#/home");
+      await open(part.address);
+      await listShown();
+      const fromHome = `${part.address} from Home, after a search for ${later.booking_number}`;
+      expect.soft(search().value, `${fromHome}: the search box`).toBe("");
+      checkGuests(fromHome, part.guests, part.does);
+
+      // A search typed here stays when the person goes Back from a booking.
+      const [first = ""] = part.guests;
+      fireEvent.change(search(), { target: { value: first } });
+      fireEvent.click(screen.getByRole("link", { name: first }));
+      await settle();
+      expect(numbers(), `${first}: its page is open, not the list`).toEqual([]);
+      act(() => {
+        window.history.back();
+      });
+      await listShown();
+      await settle();
+      expect
+        .soft(
+          { search: search().value, guests: numbers(), pressed: pressed() },
+          `${part.address}, Back from ${first}: the search, the list and the pressed button`,
+        )
+        .toEqual({
+          search: first,
+          guests: [first],
+          pressed: [`${part.en.button} 1`],
+        });
+
+      // A search that hides these guests says what it says for a status.
+      fireEvent.change(search(), { target: { value: later.booking_number } });
+      expect
+        .soft(
+          { guests: numbers(), text: emptyText() },
+          `${part.address}, a search for ${later.booking_number}: the list and its text`,
+        )
+        .toEqual({ guests: [], text: "No bookings with this status." });
+    }
   });
 
   // Leasing batch (owner 13/11/2026, design "Short-stay calendar samples", FINAL).
