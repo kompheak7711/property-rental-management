@@ -873,6 +873,8 @@ for (const language of ["en", "km"])
     [1920, 1080],
     [1440, 900],
     [1366, 650],
+    // A narrow desktop window with the menu open beside the page (from 1081 px): ATR-01.
+    [1100, 800],
     [768, 1024],
     [390, 844],
   ] as const) {
