@@ -4072,7 +4072,7 @@ describe("Daily and weekly rent: Short stays", () => {
       },
       km: {
         unknown:
-          "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើល មុនពេលព្យាយាមម្តងទៀត។",
+          "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើលមុនពេលអ្នកព្យាយាមម្តងទៀត។",
         notSaved: "មិនបានរក្សាទុកទេ។ ពិនិត្យការតភ្ជាប់ ហើយសាកម្តងទៀត។",
         stale: "ការកក់នេះបានផ្លាស់ប្តូរ។ វាត្រូវបានបង្ហាញដូចឥឡូវនេះ។",
         notNow: "មិនអាចធ្វើបានឥឡូវនេះទេ។ ការកក់ត្រូវបានបង្ហាញដូចឥឡូវនេះ។",
@@ -4262,6 +4262,11 @@ describe("Daily and weekly rent: Short stays", () => {
             "the dialog says",
             saidIn(dialog, language),
             startOf(SAYS[language].unknown),
+          );
+          measure(
+            "the dialog's whole message",
+            within(dialog).queryByRole("alert")?.textContent ?? "none",
+            SAYS[language].unknown,
           );
           measure("its button is", onOrOff(submitOf(dialog)), "off");
           // A changed tick does not turn the button on again.
