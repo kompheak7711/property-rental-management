@@ -202,6 +202,7 @@ export function ExpenseDialog({
             skip_expense: null,
           },
           send,
+          work.notKnown,
         );
       },
       (result) => {
@@ -227,7 +228,7 @@ export function ExpenseDialog({
       }}
       onSubmit={submit}
       submitLabel={bigExpenseLabel(language, cents, limit, overLimit)}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, pay === "now" ? "x_new" : "sb_new")}
     >
       <BillField

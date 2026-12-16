@@ -83,16 +83,19 @@ export function billSent(draft: BillDraft, withNumber = false): BillSent {
 }
 
 /** Sends the form unless the bill repeats one already recorded and no reason is given; then
- * answers the repeats for the warning. The server checks again (BILL_REPEATED). */
+ * answers the repeats for the warning. The server checks again (BILL_REPEATED). With `notKnown`,
+ * an earlier try of the same save got no clear answer: the first search is left out, because it
+ * would find that try and warn about it (DL-397). */
 export async function sendWithBill<T>(
   api: BillApi,
   propertyId: string,
   draft: BillDraft,
   search: BillSearch,
   send: () => Promise<T>,
+  notKnown = false,
 ): Promise<{ repeats: RepeatedBill[] } | { sent: T }> {
   const searched = () => beforeSave(() => api.repeated(propertyId, search));
-  if (draft.repeatReason.trim() === "") {
+  if (!notKnown && draft.repeatReason.trim() === "") {
     const repeats = await searched();
     if (repeats.length > 0) return { repeats };
   }

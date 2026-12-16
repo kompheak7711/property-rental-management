@@ -223,6 +223,7 @@ export function RequestDialog({
             skip_expense: null,
           },
           send,
+          work.notKnown,
         );
       },
       (result) => {
@@ -262,7 +263,7 @@ export function RequestDialog({
       }}
       onSubmit={submit}
       submitLabel={lt(language, "er_send")}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, urgent ? "er_new_rep" : "er_new")}
     >
       <fieldset className="ui-radios">

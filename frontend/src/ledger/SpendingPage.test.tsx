@@ -14,7 +14,7 @@ import { openPageInAddress } from "../shell/useHashPage";
 import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
 
 import { billApi, type BillRead, type RepeatedBill } from "./billClient";
-import { READING_POLL } from "./BillField";
+import { EMPTY_BILL, READING_POLL, sendWithBill } from "./BillField";
 import { LedgerError } from "./ledgerClient";
 import { SpendingPage, type SpendingTab } from "./SpendingPage";
 import {
@@ -4903,5 +4903,152 @@ describe("The key of a save (DL-397)", () => {
       );
     }
     report("The key of a new supplier");
+  });
+
+  it("TEST-FE-2847 (DL-397) a new supplier after a lost answer: when the next answer says nothing about the first send (a 401, a plain 403, a 404, a reused key or a 422 for a bad body), the press after it sends the same key and the name as first sent; after the Ledger's own refusal it sends the same key and the name as it is now", async () => {
+    signInToken("__Host-prm_csrf=token-1");
+    const { state, report } = faultList();
+    const FIRST = "New Hardware";
+    const NOW = "NEW hardware";
+    const cases: [name: string, answer: Answer, nextName: string][] = [
+      ["a 401", refuses(401, "Sign in", "UNAUTHORIZED"), FIRST],
+      ["a plain 403", refuses(403, "Not permitted", "FORBIDDEN"), FIRST],
+      ["a 404", refuses(404, "Not found", "NOT_FOUND"), FIRST],
+      [
+        "a 409 for a reused key",
+        refuses(409, "Already used", "IDEMPOTENCY_KEY_REUSED"),
+        FIRST,
+      ],
+      [
+        "a 422 for a bad body",
+        refuses(422, "Not the schema", "VALIDATION_ERROR"),
+        FIRST,
+      ],
+      ["a 422 with no code", answers(422, { detail: "Not valid" }), FIRST],
+      [
+        "a 403 of the Ledger",
+        refuses(403, "No right", "LEDGER_MONEY_REFUSED"),
+        NOW,
+      ],
+      [
+        "a 409 of the Ledger",
+        refuses(409, "Already there", "LEDGER_MONEY_CONFLICT"),
+        NOW,
+      ],
+      [
+        "a 422 of the Ledger",
+        refuses(422, "Not valid", "LEDGER_MONEY_INVALID"),
+        NOW,
+      ],
+    ];
+    for (const [name, answer, nextName] of cases) {
+      let supplierAnswer: Answer = lost;
+      const sent = keptSaves(() => supplierAnswer);
+      cleanup();
+      // A form of its own: a supplier that was sent is remembered with its form.
+      show(
+        NEW_EXPENSE.tab,
+        fakeApi({
+          ...REAL_SAVES,
+          form: () => Promise.resolve({ ...FORM }),
+        }),
+        OWNER,
+      );
+      await NEW_EXPENSE.open();
+      const sendWith = async (typed: string, next: Answer) => {
+        supplierAnswer = next;
+        fireEvent.change(
+          within(screen.getByRole("dialog")).getByLabelText(
+            /^Supplier\s?Required$/,
+          ),
+          { target: { value: typed } },
+        );
+        await sendAndWait(NEW_EXPENSE);
+      };
+      await sendWith(FIRST, lost);
+      await sendWith(FIRST, answer);
+      await sendWith(NOW, lost);
+
+      const measure = state(`A lost answer, and then ${name}`);
+      // The supplier never goes through, so the expense is never sent.
+      measure(
+        "what was sent",
+        sent.map((save) => save.path.replace(/^.*\//, "")).join(", "),
+        "suppliers, suppliers, suppliers",
+      );
+      const [first, , third] = sent;
+      measure("the key of the first send", keyForm(first), "a UUID");
+      measure(
+        "the key of the press after it",
+        keyBeside(third, first),
+        "the same key",
+      );
+      measure(
+        "the name of the press after it",
+        third === undefined
+          ? "nothing was sent"
+          : (JSON.parse(third.body) as { name: string }).name,
+        nextName,
+      );
+    }
+    report("A new supplier after a lost answer and one more answer");
+  });
+
+  it("TEST-FE-2849 (DL-397) a form with its bill, after an earlier try with no clear answer, is sent without the first search for a repeated bill, and after BILL_REPEATED it still searches and gives the repeats", async () => {
+    const repeatedBill = new LedgerError(
+      422,
+      "This bill looks entered already",
+      "BILL_REPEATED",
+    );
+    const trySend = async (notKnown: boolean | undefined, refusal?: Error) => {
+      const calls: string[] = [];
+      const result = await sendWithBill(
+        fakeBillApi({
+          repeated: () => {
+            calls.push("search");
+            return Promise.resolve([SEEN]);
+          },
+        }),
+        "prop-1",
+        EMPTY_BILL,
+        {
+          currency: "USD",
+          spent_on: "2027-02-09",
+          supplier_id: "sup-1",
+          amount_cents: 250,
+          riel_amount: null,
+          bill_number: null,
+          skip_request: null,
+          skip_expense: null,
+        },
+        () => {
+          calls.push("send");
+          return refusal === undefined
+            ? Promise.resolve("x-2")
+            : Promise.reject(refusal);
+        },
+        notKnown,
+      );
+      return { calls: calls.join(", "), result };
+    };
+
+    // The search would find the first try, so it is left out; the server answers the same save.
+    expect
+      .soft(await trySend(true), "after no clear answer, and the save works")
+      .toEqual({ calls: "send", result: { sent: "x-2" } });
+    expect
+      .soft(
+        await trySend(true, repeatedBill),
+        "after no clear answer, and the server finds another bill like it",
+      )
+      .toEqual({ calls: "send, search", result: { repeats: [SEEN] } });
+    // No earlier try, and Add fixed asset, which does not say: the search comes first.
+    for (const notKnown of [false, undefined])
+      expect
+        .soft(
+          await trySend(notKnown),
+          `notKnown is ${String(notKnown)}, and the bill repeats one`,
+        )
+        .toEqual({ calls: "search", result: { repeats: [SEEN] } });
   });
 });

@@ -5318,7 +5318,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
     - A dialog has one key from when it opens until it closes (`useSave` in `frontend/src/ledger/parts.tsx`). A new dialog has a new key.
     - A new supplier has a key of its own (`supplierId` in the same file), kept with the form the page has read until the server says it is added. After no clear answer the next try sends the same key and the name as it was first sent, so the supplier is added once. This holds for the new supplier of Add fixed asset too.
 - **Not built.** Save stays off after an unknown result (task T22g). The expense of Add fixed asset is sent without a key, until the six other Ledger pages send one. Money moves, owner money, petty cash, cash counts and the riel of a refund take no key.
-- **Tests.** New: two in `test_ledger_money_api.py`, four in `test_gl_money_records_migration.py` and TEST-FE-2835 (the app's side).
+- **Tests.** New: two in `test_ledger_money_api.py`, four in `test_gl_money_records_migration.py`, and TEST-FE-2835, TEST-FE-2847 (a new supplier after a lost answer and then a refusal) and TEST-FE-2849 (the search for a repeated bill after no clear answer) on the app's side.
 - **Khmer:** no new text.
 - **Links:** DL-395.
 - **Decision date:** 2026-12-16.

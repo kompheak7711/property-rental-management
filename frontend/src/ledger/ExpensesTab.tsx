@@ -451,7 +451,7 @@ function VoidExpenseDialog({
       }}
       onSubmit={submit}
       submitLabel={lt(language, "x39_void")}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, "x39_void_t", expense.expense_number)}
     >
       <p>
@@ -634,7 +634,7 @@ function HoldDialog({
       actions={
         <button
           className="ui-btn danger"
-          disabled={work.busy || work.notKnown}
+          disabled={work.busy || work.sendOff}
           onClick={refuse}
           type="button"
         >
@@ -649,7 +649,7 @@ function HoldDialog({
       }}
       onSubmit={approve}
       submitLabel={lt(language, "hx_approve")}
-      submitOff={work.notKnown}
+      submitOff={work.sendOff}
       title={lt(language, "hx_t", money(hold.amount_cents))}
     >
       <dl className="ui-kv">
