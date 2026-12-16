@@ -2994,7 +2994,7 @@ describe("A save that worked, and the read after it that failed (UX-45, UX-50)",
 const NOT_KNOWN =
   "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
 const NOT_KNOWN_KM =
-  "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើល មុនពេលព្យាយាមម្តងទៀត។";
+  "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើលមុនពេលអ្នកព្យាយាមម្តងទៀត។";
 
 /** The saves that read nothing after them, so the tests above do not hold them. */
 const SAVES_WITHOUT_READ: LedgerSave[] = [
