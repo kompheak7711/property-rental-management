@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
@@ -87,23 +87,54 @@ export function RequestsTab({
   const list = useRead<ExpenseRequest[]>(active && detail === null, readList);
   const form = useRead<SpendingForm>(active, readForm);
   const [filter, setFilter] = useState<RequestFilter>("open");
+  // An open dialog keeps the form it was opened with, so a read that fails never takes it away
+  // (DL-395).
   const [dialog, setDialog] = useState<
-    | { kind: "new"; urgent: boolean }
-    | { kind: RequestAction; request: ExpenseRequest }
+    | { kind: "new"; urgent: boolean; form: SpendingForm }
+    | { kind: RequestAction; request: ExpenseRequest; form: SpendingForm }
     | null
   >(null);
   const [done, setDone] = useState<string | null>(null);
+  // Goes up when the open request must be read again.
+  const [round, setRound] = useState(0);
+  const region = useRef<HTMLElement>(null);
 
+  const shutDialog = () => {
+    // Dialog gives the focus back to the button that opened it. When that button is gone or off,
+    // the region keeps the focus (UX-42).
+    region.current?.focus({ preventScroll: true });
+    setDialog(null);
+  };
   /** Opens the record `number`; with none, the page stays where it is. */
   const finished = (text: string, number: string | null) => {
-    setDialog(null);
+    shutDialog();
     setDone(text);
     if (number !== null) window.location.hash = hashForPage("exreqs", number);
+    setRound((now) => now + 1);
     list.reload();
+    form.reload();
+  };
+  const closeDialog = (notKnown: boolean) => {
+    shutDialog();
+    if (!notKnown) return;
+    // The save may have gone through, so the old rows and the old request go until they are read
+    // again (DL-395).
+    setRound((now) => now + 1);
+    list.startOver();
     form.reload();
   };
 
   const formData = form.data;
+  const openNew = (urgent: boolean) => {
+    if (formData === null) return;
+    setDone(null);
+    setDialog({ kind: "new", urgent, form: formData });
+  };
+  const openAction = (kind: RequestAction, request: ExpenseRequest) => {
+    if (formData === null) return;
+    setDone(null);
+    setDialog({ kind, request, form: formData });
+  };
   const formNotice = formData === null && (
     <Waiting
       failed={form.failed}
@@ -112,35 +143,36 @@ export function RequestsTab({
       onRetry={form.reload}
     />
   );
-  const dialogs =
-    dialog === null || formData === null ? null : dialog.kind === "new" ? (
-      <RequestDialog
-        api={api}
-        form={formData}
-        language={language}
-        onClose={() => {
-          setDialog(null);
-        }}
-        onSent={finished}
-        propertyId={propertyId}
-        urgent={dialog.urgent}
-      />
-    ) : (
-      <ActionDialog
-        action={dialog.kind}
-        api={api}
-        form={formData}
-        language={language}
-        onClose={() => {
-          setDialog(null);
-        }}
-        onDone={(text) => {
-          finished(text, null);
-        }}
-        propertyId={propertyId}
-        request={dialog.request}
-      />
-    );
+  // The same key with the list, without it and on the page of one request, so an open dialog stays
+  // open and is never made new.
+  const dialogs = (
+    <Fragment key="dialogs">
+      {dialog === null ? null : dialog.kind === "new" ? (
+        <RequestDialog
+          api={api}
+          form={dialog.form}
+          language={language}
+          onClose={closeDialog}
+          onSent={finished}
+          propertyId={propertyId}
+          urgent={dialog.urgent}
+        />
+      ) : (
+        <ActionDialog
+          action={dialog.kind}
+          api={api}
+          form={dialog.form}
+          language={language}
+          onClose={closeDialog}
+          onDone={(text) => {
+            finished(text, null);
+          }}
+          propertyId={propertyId}
+          request={dialog.request}
+        />
+      )}
+    </Fragment>
+  );
 
   if (detail !== null) {
     return (
@@ -151,15 +183,14 @@ export function RequestsTab({
           api={api}
           form={formData}
           formNotice={formNotice}
-          key={`${detail}-${done ?? ""}`}
+          key={detail}
           language={language}
           number={detail}
-          onAction={(kind, request) => {
-            setDone(null);
-            setDialog({ kind, request });
-          }}
+          onAction={openAction}
           propertyId={propertyId}
+          region={region}
           rights={rights}
+          round={round}
           top={<Done text={done} />}
         />
         {dialogs}
@@ -177,10 +208,9 @@ export function RequestsTab({
           <>
             <button
               className="ui-btn"
-              disabled={formData === null}
+              disabled={formData === null || rows === null}
               onClick={() => {
-                setDone(null);
-                setDialog({ kind: "new", urgent: true });
+                openNew(true);
               }}
               aria-label={lt(language, "er_new_rep")}
               title={lt(language, "er_new_rep")}
@@ -191,10 +221,9 @@ export function RequestsTab({
             </button>
             <button
               className="ui-btn primary"
-              disabled={formData === null}
+              disabled={formData === null || rows === null}
               onClick={() => {
-                setDone(null);
-                setDialog({ kind: "new", urgent: false });
+                openNew(false);
               }}
               aria-label={lt(language, "er_new")}
               title={lt(language, "er_new")}
@@ -222,7 +251,14 @@ export function RequestsTab({
       <>
         {header}
         <Done text={done} />
-        <section aria-label={lt(language, "er_t")} className="ui-card">
+        {/* The same key as below: one region stays on the page, so it keeps the focus. */}
+        <section
+          aria-label={lt(language, "er_t")}
+          className="ui-card"
+          key="requests"
+          ref={region}
+          tabIndex={-1}
+        >
           <Waiting
             failed={list.failed}
             language={language}
@@ -232,6 +268,7 @@ export function RequestsTab({
             }}
           />
         </section>
+        {dialogs}
       </>
     );
   }
@@ -279,7 +316,13 @@ export function RequestsTab({
       {header}
       <Done text={done} />
       {formNotice}
-      <section aria-label={lt(language, "er_t")} className="ui-card">
+      <section
+        aria-label={lt(language, "er_t")}
+        className="ui-card"
+        key="requests"
+        ref={region}
+        tabIndex={-1}
+      >
         <div className="ui-notice info" role="status">
           <Icon name="customers" />
           <p>
@@ -454,8 +497,7 @@ export function RequestsTab({
                             className="ui-btn primary"
                             disabled={formData === null}
                             onClick={() => {
-                              setDone(null);
-                              setDialog({ kind: action, request: row });
+                              openAction(action, row);
                             }}
                             type="button"
                           >

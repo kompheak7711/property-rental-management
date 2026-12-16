@@ -47,7 +47,8 @@ export function ActionDialog({
   request: ExpenseRequest;
   action: RequestAction;
   api: SpendingApi;
-  onClose: () => void;
+  /** True when a save got no clear answer, so the page is read again (DL-395). */
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -352,9 +353,12 @@ export function ActionDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={label}
+      submitOff={work.notKnown}
       title={title}
     >
       {body}

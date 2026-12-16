@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
@@ -65,6 +65,8 @@ export function RequestDetailView({
   api,
   onAction,
   top,
+  round,
+  region,
 }: {
   language: Language;
   propertyId: string;
@@ -79,37 +81,50 @@ export function RequestDetailView({
   onAction: (kind: RequestAction, request: ExpenseRequest) => void;
   /** A saved message, shown under the header. */
   top?: ReactNode;
+  /** Goes up after a save that is, or may be, saved: the request is then read again (DL-395). */
+  round: number;
+  /** The section under the head. It stays while the request is read, so it keeps the focus. */
+  region: RefObject<HTMLElement | null>;
 }) {
   const [error, setError] = useState<unknown>(null);
   const read = useCallback(
     () =>
-      api.request(propertyId, number).catch((caught: unknown) => {
-        setError(caught);
-        throw caught;
-      }),
-    [api, propertyId, number],
+      api.request(propertyId, number).then(
+        (detail) => ({ detail, round }),
+        (caught: unknown) => {
+          setError(caught);
+          throw caught;
+        },
+      ),
+    [api, propertyId, number, round],
   );
-  const { data, failed, reload } = useRead<RequestDetail>(active, read);
+  const {
+    data: answer,
+    failed,
+    reload,
+  } = useRead<{ detail: RequestDetail; round: number }>(active, read);
+  // An answer of an earlier round is old, so it does not show while the request is read again.
+  const data = answer?.round === round ? answer.detail : null;
   // UI standard UX-07 (DL-388): the standard record head. Back names the page the person came
   // from, or Expense requests on a direct open.
   const back = <BackLink language={language} parent="exreqs" />;
   // The head while the request is read or when it is not found: Back and the number asked for.
   const bare = <PageHeader back={back} numeric title={number} />;
   if (data === null || data.request_number !== number) {
-    if (failed && error instanceof LedgerError && error.status === 404) {
-      return (
-        <>
-          {bare}
-          {top}
-          <p className="ui-muted">{lt(language, "er_not_found")}</p>
-        </>
-      );
-    }
+    const notFound =
+      failed && error instanceof LedgerError && error.status === 404;
     return (
       <>
         {bare}
         {top}
-        <Waiting failed={failed} language={language} onRetry={reload} />
+        {/* The same key as below: one section stays on the page, so it keeps the focus. */}
+        <section aria-label={number} key="request" ref={region} tabIndex={-1}>
+          {notFound ? (
+            <p className="ui-muted">{lt(language, "er_not_found")}</p>
+          ) : (
+            <Waiting failed={failed} language={language} onRetry={reload} />
+          )}
+        </section>
       </>
     );
   }
@@ -216,7 +231,13 @@ export function RequestDetailView({
       />
       {top}
       {formNotice}
-      <div className="ui-split">
+      <section
+        aria-label={number}
+        className="ui-split"
+        key="request"
+        ref={region}
+        tabIndex={-1}
+      >
         <section aria-labelledby="er-details" className="ui-card">
           <h2 id="er-details">{lt(language, "er_details")}</h2>
           <dl className="ui-kv">
@@ -431,7 +452,7 @@ export function RequestDetailView({
             </p>
           )}
         </section>
-      </div>
+      </section>
     </>
   );
 }
