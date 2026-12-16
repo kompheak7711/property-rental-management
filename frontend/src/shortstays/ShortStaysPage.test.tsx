@@ -5018,6 +5018,174 @@ describe("Daily and weekly rent: Short stays", () => {
           .toEqual({ numbers: 0, calendar: 0, panel: 1, again: true });
       }
     });
+
+    it("TEST-FE-2846 (UX-42, UX-45, T09e) when a step on the page of one booking does not go through, the page moves to the message and the focus goes to it, also when the same message comes a second time and after Try again; what was typed stays, and a step that works does not move the page", async () => {
+      document.addEventListener("click", focusPressed, true);
+      const MESSAGE = "the message";
+      const TYPED = "Typed by the desk";
+      // The button of a card far under the message.
+      const CANCEL = { en: "Cancel the booking", km: "លុបចោលការកក់" };
+      const { oneCase, reportAll } = caseList();
+      const placeOf = (place: Element | null, language: Words): string => {
+        if (place === null || place === document.body) return "nowhere";
+        const alert = place.closest('[role="alert"]');
+        if (alert !== null && saidIn(alert, language) !== "nothing")
+          return MESSAGE;
+        return `the ${place.tagName.toLowerCase()} ${place.textContent}`;
+      };
+
+      const openBooking = async (
+        language: Words,
+        answer: Answer,
+        cookie = TOKEN,
+      ) => {
+        cleanup();
+        window.location.hash = "#/shortstays/st:b-1";
+        signInToken(cookie);
+        // jsdom has no scrollIntoView: this one keeps where the page moved to.
+        let moves: string[] = [];
+        Object.defineProperty(Element.prototype, "scrollIntoView", {
+          configurable: true,
+          value(this: Element) {
+            moves.push(placeOf(this, language));
+          },
+        });
+        const reads: ((works: boolean) => void)[] = [];
+        const api = fakeApi({
+          get: vi.fn(
+            () =>
+              new Promise<Booking>((resolve, reject) => {
+                reads.push((works) => {
+                  if (works) resolve(BOOKING);
+                  else reject(new ShortStaysError());
+                });
+              }),
+          ),
+          step: vi.fn(shortStaysApi.step),
+        });
+        network(answer, () => undefined);
+        show({ api, language });
+        const endRead = (works: boolean) =>
+          pause(() => {
+            reads.at(-1)?.(works);
+          });
+        await pause();
+        await endRead(true);
+        const typed = () => (byId("ss-can-why") as HTMLInputElement).value;
+        return {
+          api,
+          endRead,
+          typed,
+          moves: () => moves,
+          /** Types the reason and presses "Cancel the booking", which takes the focus. */
+          send: async () => {
+            fireEvent.change(byId("ss-can-why"), { target: { value: TYPED } });
+            moves = [];
+            press(
+              Array.from(document.querySelectorAll("button")).find(
+                (each) => each.textContent === CANCEL[language],
+              ),
+              CANCEL[language],
+            );
+            await pause();
+          },
+          tryAgain: async () => {
+            moves = [];
+            const { retry } = PANEL_WORDS[language];
+            press(screen.queryByRole("button", { name: retry }), retry);
+            await pause();
+          },
+          /** Where the focus is, and where the page moved to last. */
+          now: () => ({
+            focus: placeOf(document.activeElement, language),
+            moved: moves.at(-1) ?? "nowhere",
+          }),
+        };
+      };
+      const AT_MESSAGE = { focus: MESSAGE, moved: MESSAGE };
+
+      try {
+        for (const language of ["en", "km"] as const) {
+          for (const { how, answer, says, readsAgain, cookie } of [
+            { how: "503", answer: refuses(503), says: "unknown" },
+            { how: "connection lost", answer: lost, says: "unknown" },
+            { how: "refused with 412", answer: refuses(412), says: "stale" },
+            { how: "refused with 409", answer: refuses(409), says: "notNow" },
+            { how: "refused with 403", answer: refuses(403), says: "noRight" },
+            { how: "refused with 422", answer: refuses(422), says: "refused" },
+            { how: "refused with 401", answer: refuses(401), says: "notSaved" },
+            {
+              how: "never sent (no sign-in token)",
+              answer: lost,
+              says: "notSaved",
+              cookie: "",
+            },
+          ].map((each) => ({
+            cookie: TOKEN,
+            ...each,
+            says: each.says as Said,
+            readsAgain: ["unknown", "stale", "notNow"].includes(each.says),
+          }))) {
+            const page = await openBooking(language, answer, cookie);
+            const { measure, report } = oneCase(`(${language}) cancel, ${how}`);
+            for (const time of ["the first time", "the second time"]) {
+              await page.send();
+              // The message is there: what is wrong after this is only where the desk is.
+              expect(
+                saidIn(document.body, language),
+                `(${language}) cancel, ${how}, ${time}: the page says`,
+              ).toBe(startOf(SAYS[language][says]));
+              measure(`${time}:`, page.now(), AT_MESSAGE);
+              measure(`${time}, what was typed:`, page.typed(), TYPED);
+              if (readsAgain) {
+                await page.endRead(true);
+                measure(
+                  `${time}, the booking was read again, the focus is on`,
+                  page.now().focus,
+                  MESSAGE,
+                );
+              }
+            }
+            report();
+          }
+
+          const retried = await openBooking(language, refuses(503));
+          const again = oneCase(
+            `(${language}) cancel, 503, then the read failed`,
+          );
+          await retried.send();
+          for (const time of ["Try again", "Try again a second time"]) {
+            await retried.endRead(false);
+            await retried.tryAgain();
+            again.measure(`${time}:`, retried.now(), AT_MESSAGE);
+            again.measure(`${time}, what was typed:`, retried.typed(), TYPED);
+          }
+          again.report();
+
+          const works = await openBooking(language, lost);
+          const saved = oneCase(`(${language}) cancel, the step works`);
+          vi.mocked(works.api.step).mockResolvedValueOnce({
+            ...BOOKING,
+            version: 9,
+          });
+          await works.send();
+          expect(
+            works.typed(),
+            `(${language}) cancel, the step works: the new booking is on the page`,
+          ).toBe("");
+          saved.measure("the page moved to", works.moves(), []);
+          saved.measure(
+            "the messages on the page:",
+            screen.queryAllByRole("alert").length,
+            0,
+          );
+          saved.report();
+        }
+      } finally {
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      }
+      reportAll();
+    });
   });
 
   describe("Bookings and Housekeeping (owner 13/11/2026)", () => {
