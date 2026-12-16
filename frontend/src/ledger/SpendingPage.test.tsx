@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { openPageInAddress } from "../shell/useHashPage";
 import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
 
 import { billApi, type BillRead, type RepeatedBill } from "./billClient";
@@ -3076,12 +3077,36 @@ function signInToken(cookie: string): void {
   vi.spyOn(document, "cookie", "get").mockReturnValue(cookie);
 }
 
+/** The Expense requests, and one more that is approved and waits for its advance. */
+const LISTED: ExpenseRequest[] = [
+  ...REQUESTS,
+  req({ id: "r-7", request_number: "ER270007", status: "APPROVED" }),
+];
+
+/** The page of the request with this number, in the same status as its row of the list. */
+function detailOf(number: string): RequestDetail {
+  const row = LISTED.find((item) => item.request_number === number);
+  if (row === undefined) throw new Error(`no request ${number}`);
+  return { ...DETAIL, ...row };
+}
+
+const OLD_WORDS = "Bathroom tap leaking";
+const NEW_WORDS = "Bathroom tap, read again";
+
 /**
  * The reads of one page. They answer at once until `closing` is called. From then on they are
- * counted, and they stay open until `answer` is called; the list then holds one new row.
+ * counted, and they stay open until `answer` is called; the list then holds one new row, and an
+ * Expense request has new words.
  */
 function readsAfterClose() {
-  const seen = { bills: 0, expenses: 0, expenseHolds: 0, form: 0 };
+  const seen = {
+    bills: 0,
+    expenses: 0,
+    expenseHolds: 0,
+    form: 0,
+    requests: 0,
+    request: 0,
+  };
   let counted = false;
   let open: () => void = () => undefined;
   const opened = new Promise<void>((resolve) => {
@@ -3100,11 +3125,19 @@ function readsAfterClose() {
     id: "x-9",
     expense_number: "EX270009",
   };
+  const newRequest = req({ id: "r-9", request_number: "ER270009" });
   const api: Partial<SpendingApi> = {
     bills: read("bills", BILLS, [newBill, ...BILLS]),
     expenses: read("expenses", EXPENSES, [newExpense, ...EXPENSES]),
     expenseHolds: read("expenseHolds", HOLDS, HOLDS),
     form: read("form", FORM, FORM),
+    requests: read("requests", LISTED, [newRequest, ...LISTED]),
+    request: (_property, number) =>
+      read("request", detailOf(number), {
+        ...detailOf(number),
+        description: NEW_WORDS,
+        reason: NEW_WORDS,
+      })(),
   };
   return {
     seen,
@@ -3131,7 +3164,7 @@ function settled(): Promise<void> {
   });
 }
 
-type PageRead = "bills" | "expenses" | "form";
+type PageRead = "bills" | "expenses" | "form" | "requests" | "request";
 
 /**
  * The reads of one page. They answer at once; those started after `hold` stay open until
@@ -3159,12 +3192,16 @@ function heldReads() {
     bills: read("bills", BILLS),
     expenses: read("expenses", EXPENSES),
     form: read("form", FORM),
+    requests: read("requests", LISTED),
+    request: (_property, number) => read("request", detailOf(number))(),
   };
   return {
     api,
     hold: (part: PageRead) => {
       held = part;
     },
+    /** How many reads are open now. */
+    open: () => waiting.length,
     settle: async (how: "answer" | "fail") => {
       if (waiting.length === 0) throw new Error("no read of the page is open");
       held = null;
@@ -3235,6 +3272,153 @@ function focusPlace(): string {
   if (place.tagName === "SECTION") return `the list region ${name}`;
   return `the ${name} ${place.tagName.toLowerCase()}`;
 }
+
+/**
+ * What is wrong in each state of the page, and one failure for each part of a test. States with the
+ * same faults share one line.
+ */
+function faultList() {
+  let states: { where: string; wrong: string[] }[] = [];
+  return {
+    /** Starts a state of the page. The function it returns compares one part of it. */
+    state: (where: string) => {
+      const wrong: string[] = [];
+      states.push({ where, wrong });
+      return (part: string, found: string, right: string) => {
+        wrong.push(...wrongParts({ [part]: found }, { [part]: right }));
+      };
+    },
+    report: (part: string) => {
+      const faults = new Map<string, string[]>();
+      for (const { where, wrong } of states) {
+        if (wrong.length === 0) continue;
+        const text = wrong.join(" | ");
+        faults.set(text, [...(faults.get(text) ?? []), where]);
+      }
+      const lines = [...faults].map(
+        ([text, places]) => `${places.join("; ")}: ${text}`,
+      );
+      expect.soft(lines.length, `${part}:\n${lines.join("\n")}\n`).toBe(0);
+      states = [];
+    },
+  };
+}
+
+/**
+ * Opens the page, leaves it and opens it again: it shows what it has read while it reads it again,
+ * and a dialog can be opened and sent meanwhile. `between` runs while the page is left.
+ */
+async function openAgain(
+  tab: SpendingTab,
+  api: SpendingApi,
+  between: () => void,
+): Promise<void> {
+  const page = (active: boolean) => (
+    <SpendingPage
+      active={active}
+      actorId={ME}
+      api={api}
+      capabilities={OWNER}
+      language="en"
+      propertyId="prop-1"
+      tab={tab}
+    />
+  );
+  const { rerender } = render(page(true));
+  await settled();
+  rerender(page(false));
+  between();
+  rerender(page(true));
+}
+
+/** Presses the send button of the open dialog, without waiting for an answer. */
+function pressSend(save: LedgerSave): void {
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: save.send }));
+}
+
+/** Waits until the dialog closes or says what is wrong. */
+async function dialogAnswered(save: LedgerSave): Promise<void> {
+  await waitFor(() => {
+    expect(
+      dialogState(),
+      `${save.name}: the dialog neither closed nor said what is wrong`,
+    ).not.toBe("open");
+  });
+}
+
+/** The address of the list of Expense requests, or of one request. */
+function requestAddress(number: string | null): string {
+  return number === null ? "" : `#/exreqs/${number}`;
+}
+
+/** Goes to the list of Expense requests or to one request, as Back or a link does. */
+function goToRequests(number: string | null): void {
+  act(() => {
+    openPageInAddress("exreqs", false, number ?? undefined);
+  });
+}
+
+function shownText(there: boolean): string {
+  return there ? "shown" : "not shown";
+}
+
+describe("The focus after an expense is voided or decided (UX-42)", () => {
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+  });
+
+  it("TEST-FE-2825 (UX-42) Expenses: after a void, an approval or a refusal that goes through, the focus goes back to the button that opened the dialog, or to the list when a read that failed took that button away", async () => {
+    document.addEventListener("click", focusPressed, true);
+    const { state, report } = faultList();
+    const saves = [...EXPENSE_SAVES, ...SAVES_WITHOUT_READ].filter(
+      (save) => save.tab === "expenses" && save !== NEW_EXPENSE,
+    );
+    expect(saves).toHaveLength(3);
+    for (const save of saves)
+      for (const readFails of [true, false]) {
+        const measure = state(
+          `${save.name}, ${readFails ? "a read of the list fails while the save is running" : "no read fails"}`,
+        );
+        const opener = save.send === "Void" ? "Void" : "Decide";
+        const reads = heldReads();
+        const sent = heldSave();
+        cleanup();
+        await openAgain(
+          save.tab,
+          fakeApi({ ...save.api(sent.trip), ...reads.api }),
+          () => {
+            if (readFails) reads.hold("expenses");
+          },
+        );
+        await save.open();
+        pressSend(save);
+        await settled();
+        if (readFails) {
+          await reads.settle("fail");
+          // The row goes, and the button that opened the dialog goes with it.
+          measure(
+            "the rows after the failed read",
+            shownText(document.querySelector("tbody tr") !== null),
+            "not shown",
+          );
+        }
+        await sent.settle(null);
+        measure("the dialog after the save", dialogState(), "closed");
+        measure(
+          "the saved message",
+          shownText(document.querySelector(".ui-notice.ok") !== null),
+          "shown",
+        );
+        measure(
+          "the focus after the save",
+          focusPlace(),
+          readFails ? "the list region Expenses" : `the ${opener} button`,
+        );
+      }
+    report("Expenses, the focus after a save that goes through");
+  });
+});
 
 describe("A save whose result is not known (UX-45)", () => {
   afterEach(() => {
@@ -3844,5 +4028,437 @@ describe("A save whose result is not known (UX-45)", () => {
       });
     }
     report("Add supplier bill, until the list is read");
+  });
+
+  it("TEST-FE-2823 (UX-42, UX-45) Expense requests: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list, or the open request, again without the old one; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read that fails or a move to the list never takes away an open dialog; Request and Report are off until the list is read", async () => {
+    document.addEventListener("click", focusPressed, true);
+    const { state, report } = faultList();
+    const saves = [
+      ...REQUEST_SAVES,
+      ...SAVES_WITHOUT_READ.filter((save) => save.tab === "exreqs"),
+    ];
+    expect(saves).toHaveLength(7);
+
+    interface RequestDialogCase {
+      save: LedgerSave;
+      /** The button that opens the dialog. */
+      opener: string;
+      /** A field of the dialog that can be changed; Approve has none. */
+      field: RegExp | null;
+      /** The request whose page is open; null on the list. */
+      number: string | null;
+    }
+    const caseOf = (
+      opener: string,
+      field: RegExp | null,
+      number: string | null = null,
+    ): RequestDialogCase => {
+      const name = `Expense requests, ${opener}`;
+      const save = saves.find((item) => item.name === name);
+      if (save === undefined) throw new Error(`no save ${name}`);
+      return { save, opener, field, number };
+    };
+    const newRequest = caseOf("New Expense request", /^Reason/);
+    const advance = caseOf("Give advance", /^Pay the advance from/);
+    const reimburse = caseOf("Reimburse staff", /^Pay from/);
+    const voidIt = caseOf("Void", /^Reason/, "ER270001");
+    const advanceOnPage: RequestDialogCase = {
+      ...advance,
+      number: "ER270007",
+      save: {
+        ...advance.save,
+        name: "One Expense request, Give advance",
+        open: () => openFromHeader("Give advance"),
+      },
+    };
+    const cases = [
+      newRequest,
+      caseOf("New Expense report", /^Reason/),
+      caseOf("Approve", null),
+      advance,
+      caseOf("Record bill", /^Bill amount/),
+      reimburse,
+      voidIt,
+      advanceOnPage,
+    ];
+    const adds = ["New Expense request", "New Expense report"];
+    const rowsShown = () => document.querySelector("tbody tr") !== null;
+    const textShown = (words: string) =>
+      screen.queryAllByText(words).length > 0;
+
+    /** Opens the list or one request, with a new page. */
+    const open = (number: string | null, api: Partial<SpendingApi>) => {
+      cleanup();
+      window.location.hash = requestAddress(number);
+      show("exreqs", fakeApi(api), OWNER);
+    };
+
+    // 1. The dialog after each result, and the page after the dialog is closed.
+    const check = async (
+      { save, opener, field, number }: RequestDialogCase,
+      how: string,
+      error: LedgerError,
+      known: boolean,
+      close: "Cancel" | "Escape" = "Cancel",
+    ) => {
+      const measure = state(`${save.name}, ${how}`);
+      const reads = readsAfterClose();
+      const trip = roundTrip({ save: error });
+      open(number, { ...save.api(trip), ...reads.api });
+      const dialog = await save.open();
+      pressSend(save);
+      await dialogAnswered(save);
+
+      const right = known ? "on" : "off";
+      const sendButton = `the ${save.send} button`;
+      measure(sendButton, buttonState(save.send, true), right);
+      if (field !== null) {
+        // "1020" is an amount, a reason and a money account.
+        fireEvent.change(within(dialog).getByLabelText(field), {
+          target: { value: "1020" },
+        });
+        measure(
+          `${sendButton} after a field is changed`,
+          buttonState(save.send, true),
+          right,
+        );
+      }
+      measure("the Cancel button", buttonState("Cancel", true), "on");
+      if (!known) {
+        pressSend(save);
+        await dialogAnswered(save);
+      }
+      measure(
+        known
+          ? "the times it was sent"
+          : "the times it was sent when the button is pressed again",
+        String(trip.seen.saves),
+        "1",
+      );
+
+      // The page, while it is read again.
+      reads.closing();
+      if (close === "Escape") fireEvent.keyDown(document, { key: "Escape" });
+      else
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      const region = number ?? "Expense requests";
+      const focusNow = () =>
+        screen
+          .queryAllByRole("region", { name: region })
+          .some((place) => place === document.activeElement)
+          ? `the section ${region}`
+          : focusPlace();
+      const focus = known ? `the ${opener} button` : `the section ${region}`;
+      measure(`the dialog after ${close}`, dialogState(), "closed");
+      if (number === null) {
+        measure(
+          `the old rows after ${close}`,
+          shownText(rowsShown()),
+          shownText(known),
+        );
+        for (const add of adds)
+          measure(
+            `the ${add} button after ${close}`,
+            buttonState(add),
+            known ? "on" : "off",
+          );
+      } else {
+        measure(
+          `the old request after ${close}`,
+          shownText(textShown(OLD_WORDS)),
+          shownText(known),
+        );
+        measure(
+          `the ${opener} button of the request after ${close}`,
+          buttonState(opener),
+          known ? "on" : "not there",
+        );
+      }
+      measure(
+        `the Loading text after ${close}`,
+        shownText(textShown("Loading…")),
+        shownText(!known),
+      );
+      measure(`the focus after ${close}`, focusNow(), focus);
+
+      // The page, when it is read.
+      await reads.answer();
+      const times = known ? "0" : "1";
+      measure(
+        `the list reads after ${close}`,
+        String(reads.seen.requests),
+        times,
+      );
+      measure(`the form reads after ${close}`, String(reads.seen.form), times);
+      if (number === null) {
+        for (const add of adds)
+          measure(
+            `the ${add} button when the list is read`,
+            buttonState(add),
+            "on",
+          );
+        measure(
+          "the new row of the list",
+          shownText(textShown("ER270009")),
+          shownText(!known),
+        );
+      } else {
+        measure(
+          `the reads of the request after ${close}`,
+          String(reads.seen.request),
+          times,
+        );
+        measure(
+          "the new words of the request",
+          shownText(textShown(NEW_WORDS)),
+          shownText(!known),
+        );
+      }
+      measure("the focus when the page is read", focusNow(), focus);
+    };
+
+    const lostAnswer = "no clear answer (no answer)";
+    const refused = new LedgerError(422, "This month is closed");
+    for (const one of cases) {
+      await check(one, lostAnswer, new LedgerError(), false);
+      await check(
+        one,
+        "no clear answer (503)",
+        new LedgerError(503, null),
+        false,
+      );
+    }
+    await check(
+      advance,
+      `${lostAnswer}, closed with Escape`,
+      new LedgerError(),
+      false,
+      "Escape",
+    );
+    report(
+      "The dialog after a save with no clear answer, and the page after it is closed",
+    );
+    for (const one of cases) {
+      await check(one, "the server refused the save (422)", refused, true);
+      await check(
+        one,
+        "the save was never sent",
+        new LedgerError(null, null, null, false),
+        true,
+      );
+    }
+    report(
+      "The dialog after a save that is surely not saved, and the page after it is closed",
+    );
+
+    // 2. The list was read before the person opened one request. After an unknown result there,
+    // the list never shows what it read before.
+    {
+      const measure = state(
+        `${voidIt.save.name}, ${lostAnswer}, closed, and then the list is opened`,
+      );
+      const reads = readsAfterClose();
+      const trip = roundTrip({ save: new LedgerError() });
+      open(null, { ...voidIt.save.api(trip), ...reads.api });
+      await rowOf("ER270001");
+      goToRequests(voidIt.number);
+      await voidIt.save.open();
+      pressSend(voidIt.save);
+      await dialogAnswered(voidIt.save);
+      reads.closing();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      goToRequests(null);
+      measure("the old rows", shownText(rowsShown()), "not shown");
+      measure("the Loading text", shownText(textShown("Loading…")), "shown");
+      await reads.answer();
+      measure(
+        "the new row when the list is read",
+        shownText(textShown("ER270009")),
+        "shown",
+      );
+    }
+    report("The list, after an unknown result on the page of one request");
+
+    // 3. Something happens to the page while a dialog is open: a read fails, or the address goes
+    // from one request to the list.
+    type PageEvent = "requests" | "request" | "form" | "address";
+    const eventText: Record<PageEvent, string> = {
+      requests: "the read of the list fails",
+      request: "the read of the request fails",
+      form: "the read of the form fails",
+      address: "the address goes to the list",
+    };
+    const moments: {
+      name: string;
+      /** It happens while the save is still running; else after the answer to the save. */
+      running: boolean;
+      result: LedgerError | null;
+      /** What the dialog says after both, and its send button. No text: the save went through. */
+      says: string | null;
+      send: string;
+    }[] = [
+      {
+        name: "after a save with no clear answer",
+        running: false,
+        result: new LedgerError(),
+        says: NOT_KNOWN,
+        send: "off",
+      },
+      {
+        name: "while a save is running that then gets no clear answer",
+        running: true,
+        result: new LedgerError(),
+        says: NOT_KNOWN,
+        send: "off",
+      },
+      {
+        name: "after the server refused the save (422)",
+        running: false,
+        result: refused,
+        says: "This could not be completed: This month is closed",
+        send: "on",
+      },
+      {
+        name: "while a save is running that then goes through",
+        running: true,
+        result: null,
+        says: null,
+        send: "not there",
+      },
+    ];
+    const openDialogs: [RequestDialogCase, PageEvent[]][] = [
+      [voidIt, ["request", "form", "address"]],
+      [advanceOnPage, ["request", "form", "address"]],
+      [advance, ["requests", "form"]],
+      [newRequest, ["requests", "form"]],
+    ];
+    for (const [{ save, number }, events] of openDialogs)
+      for (const event of events)
+        for (const moment of moments) {
+          const measure = state(
+            `${save.name}, ${eventText[event]} ${moment.name}`,
+          );
+          const reads = heldReads();
+          const sent = heldSave();
+          cleanup();
+          window.location.hash = requestAddress(number);
+          await openAgain(
+            "exreqs",
+            fakeApi({ ...save.api(sent.trip), ...reads.api }),
+            () => {
+              if (event !== "address") reads.hold(event);
+            },
+          );
+          await save.open();
+          pressSend(save);
+          await settled();
+          const happen = async () => {
+            if (event === "address") {
+              goToRequests(null);
+              await settled();
+              return;
+            }
+            await reads.settle("fail");
+            measure(
+              "the Try again button of the failed read",
+              buttonState("Try again"),
+              "on",
+            );
+          };
+          const sendButton = `the ${save.send} button`;
+
+          if (moment.running) {
+            await happen();
+            measure(
+              "the dialog while the save is running",
+              dialogState(),
+              "open",
+            );
+            measure(
+              `${sendButton} while the save is running`,
+              buttonState(save.send, true),
+              "off",
+            );
+            await sent.settle(moment.result);
+          } else {
+            await sent.settle(moment.result);
+            await happen();
+          }
+          // A new request opens its own page: the browser tells the address a moment later, and
+          // then the page reads the request.
+          await settled();
+          await settled();
+          measure(
+            "the dialog",
+            dialogState(),
+            moment.says === null ? "closed" : `open: ${moment.says}`,
+          );
+          measure(sendButton, buttonState(save.send, true), moment.send);
+          measure("the times it was sent", String(sent.trip.seen.saves), "1");
+          if (moment.says === null)
+            measure(
+              "the saved message",
+              shownText(document.querySelector(".ui-notice.ok") !== null),
+              "shown",
+            );
+
+          // The person closes the dialog, and reads the page again where it still says failed.
+          await pressIfThere("Cancel", true);
+          await pressIfThere("Try again");
+          const again = dialogState();
+          measure(
+            "the dialog after it is closed and the page is read again",
+            again === "closed"
+              ? again
+              : `${again}, with ${sendButton} ${buttonState(save.send, true)}`,
+            "closed",
+          );
+          measure(
+            "the list or the request after the page is read again",
+            shownText(rowsShown() || textShown("Steps")),
+            "shown",
+          );
+        }
+    report("An open dialog, when a read fails or the address goes to the list");
+
+    // 4. Request and Report are off until the list is read: a press never does nothing, and no
+    // dialog opens later by itself.
+    for (const add of adds)
+      for (const first of [true, false]) {
+        const measure = state(
+          `Expense requests, ${add}, ${first ? "the first read of the list" : "the read after a save with no clear answer"}`,
+        );
+        const reads = heldReads();
+        if (first) {
+          reads.hold("requests");
+          open(null, reads.api);
+          await settled();
+        } else {
+          const trip = roundTrip({ save: new LedgerError() });
+          open(null, { ...reimburse.save.api(trip), ...reads.api });
+          await reimburse.save.open();
+          pressSend(reimburse.save);
+          await dialogAnswered(reimburse.save);
+          reads.hold("requests");
+          await pressIfThere("Cancel", true);
+        }
+        const look = async (moment: string, button: string, after: string) => {
+          measure(`the ${add} button ${moment}`, buttonState(add), button);
+          await pressIfThere(add);
+          measure(
+            `the dialog when it is pressed ${moment}`,
+            dialogState(),
+            after,
+          );
+        };
+        measure("the list reads that are open", String(reads.open()), "1");
+        await look("while the list is read", "off", "closed");
+        if (reads.open() > 0) await reads.settle("fail");
+        await look("after the read failed", "off", "closed");
+        await pressIfThere("Try again");
+        measure("the dialog when the list is read", dialogState(), "closed");
+        await look("when the list is read", "on", "open");
+      }
+    report("Request and Report, until the list is read");
   });
 });
