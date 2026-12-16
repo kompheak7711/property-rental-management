@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useRef, useState } from "react";
+import { FormEvent, Fragment, useCallback, useRef, useState } from "react";
 import { centsFromText } from "../products/productsClient";
 import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
@@ -148,8 +148,13 @@ export function BillsTab({
   const list = useRead<SupplierBill[]>(active, readList);
   const form = useRead<SpendingForm>(active, readForm);
   const [filter, setFilter] = useState<BillFilter>("open");
-  const [adding, setAdding] = useState(false);
-  const [paying, setPaying] = useState<SupplierBill | null>(null);
+  // An open dialog keeps the form it was opened with, so a read that fails never takes it away
+  // (DL-395).
+  const [adding, setAdding] = useState<SpendingForm | null>(null);
+  const [paying, setPaying] = useState<{
+    bill: SupplierBill;
+    form: SpendingForm;
+  } | null>(null);
   const [reversing, setReversing] = useState<{
     bill: SupplierBill;
     payment: BillPayment;
@@ -167,10 +172,10 @@ export function BillsTab({
         rights.pay && (
           <button
             className="ui-btn primary"
-            disabled={formData === null}
+            disabled={formData === null || rows === null}
             onClick={() => {
               setDone(null);
-              setAdding(true);
+              setAdding(formData);
             }}
             aria-label={lt(language, "sb_new")}
             title={lt(language, "sb_new")}
@@ -184,32 +189,34 @@ export function BillsTab({
       summary={lt(language, "hd_bills")}
     />
   );
-  const reloadAll = (text: string) => {
-    setAdding(false);
+  const shutDialog = () => {
+    // Dialog gives the focus back to the button that opened it. When that button is gone or off,
+    // the region keeps the focus (UX-42).
+    region.current?.focus({ preventScroll: true });
+    setAdding(null);
     setPaying(null);
     setReversing(null);
+  };
+  const reloadAll = (text: string) => {
+    shutDialog();
     setDone(text);
     list.reload();
     form.reload();
   };
   const closeDialog = (notKnown: boolean) => {
-    setAdding(false);
-    setPaying(null);
-    setReversing(null);
+    shutDialog();
     if (!notKnown) return;
-    // The bill may be saved or paid, so the old rows go until the list is read (DL-395). The
-    // button in a row goes with them, so the region takes the focus (UX-42). A button in the page
-    // head stays, and Dialog gives the focus back to it.
-    region.current?.focus();
+    // The bill may be saved or paid, so the old rows go until the list is read (DL-395).
     list.startOver();
     form.reload();
   };
+  // The same key with and without the list, so a dialog stays open when the list goes.
   const dialogs = (
-    <>
-      {adding && formData !== null && (
+    <Fragment key="dialogs">
+      {adding !== null && (
         <ExpenseDialog
           api={api}
-          form={formData}
+          form={adding}
           language={language}
           onClose={closeDialog}
           onSaved={reloadAll}
@@ -229,18 +236,18 @@ export function BillsTab({
           propertyId={propertyId}
         />
       )}
-      {paying !== null && formData !== null && (
+      {paying !== null && (
         <PayBillDialog
           api={api}
-          bill={paying}
-          form={formData}
+          bill={paying.bill}
+          form={paying.form}
           language={language}
           onClose={closeDialog}
           onPaid={reloadAll}
           propertyId={propertyId}
         />
       )}
-    </>
+    </Fragment>
   );
   if (rows === null) {
     return (
@@ -264,6 +271,7 @@ export function BillsTab({
             }}
           />
         </section>
+        {dialogs}
       </>
     );
   }
@@ -509,8 +517,9 @@ export function BillsTab({
                             className="ui-btn"
                             disabled={formData === null}
                             onClick={() => {
+                              if (formData === null) return;
                               setDone(null);
-                              setPaying(bill);
+                              setPaying({ bill, form: formData });
                             }}
                             type="button"
                           >

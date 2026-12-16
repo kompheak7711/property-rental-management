@@ -67,22 +67,27 @@ export function ExpensesTab({
   );
   const [deciding, setDeciding] = useState<ExpenseHold | null>(null);
   const acts = rights.pay || rights.overLimit;
-  const [open, setOpen] = useState(false);
+  // Record a bill keeps the form it was opened with, so a read that fails never takes the dialog
+  // away (DL-395).
+  const [open, setOpen] = useState<SpendingForm | null>(null);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [shown, setShown] = useState(ROWS_STEP);
   const formData = form.data;
   const rows = list.data;
   const region = useRef<HTMLElement>(null);
-  const closeDialog = (notKnown: boolean) => {
-    setOpen(false);
+  const shutDialog = () => {
+    // Dialog gives the focus back to the button that opened it. When that button is gone or off,
+    // the region keeps the focus (UX-42).
+    region.current?.focus({ preventScroll: true });
+    setOpen(null);
     setVoiding(null);
     setDeciding(null);
+  };
+  const closeDialog = (notKnown: boolean) => {
+    shutDialog();
     if (!notKnown) return;
-    // The expense may be saved, so the old rows go until the lists are read (DL-395). The button
-    // in a row goes with them, so the region takes the focus (UX-42). A button in the page head
-    // stays, and Dialog gives the focus back to it.
-    region.current?.focus();
+    // The expense may be saved, so the old rows go until the lists are read (DL-395).
     list.startOver();
     holdList.startOver();
     form.reload();
@@ -97,7 +102,7 @@ export function ExpensesTab({
               disabled={formData === null}
               onClick={() => {
                 setDone(null);
-                setOpen(true);
+                setOpen(formData);
               }}
               aria-label={lt(language, "x_new")}
               title={lt(language, "x_new")}
@@ -363,14 +368,14 @@ export function ExpensesTab({
           propertyId={propertyId}
         />
       )}
-      {open && formData !== null && (
+      {open !== null && (
         <ExpenseDialog
           api={api}
-          form={formData}
+          form={open}
           language={language}
           onClose={closeDialog}
           onSaved={(text) => {
-            setOpen(false);
+            shutDialog();
             setDone(text);
             list.reload();
             holdList.reload();

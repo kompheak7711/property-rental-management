@@ -111,8 +111,8 @@ export async function supplierId(
     (supplier) => supplier.name.trim().toLowerCase() === key,
   );
   if (known !== undefined) return known.id;
-  // A supplier added on a save the app then refused is used again on the next try, not added
-  // twice: the form is read again only after a save goes through.
+  // A supplier added on a save the app then refused is used again on the next try with the same
+  // form, not added twice. A form that is read after that holds the supplier itself.
   const added = addedSuppliers.get(form) ?? new Map<string, string>();
   addedSuppliers.set(form, added);
   const again = added.get(key);

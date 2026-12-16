@@ -83029,7 +83029,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves has its send buttons off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the list region, or back to the button in the page head. After a 422 or a save that was never sent, Save stays on and closing reads nothing."
+      "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves has its send buttons off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the first section under the page head, or back to Record a bill. After a 422 or a save that was never sent, Save stays on and closing reads nothing. A read of the page that fails never takes away an open dialog of Supplier bills or Record a bill, also while its save is running. Add supplier bill is off until the list is read."
     },
     {
       "test_id": "TEST-FE-2774",
