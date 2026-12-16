@@ -5,6 +5,9 @@
 // booking where that step is done. The checks are the database's (migration 20270602_312):
 // paid, the deposit held, the guest's ID number, the room ready; the two ticks are asked here.
 // Display only: the server checks every step again.
+// T09c (DL-388): the guests who leave today and "N staying" come from the bookings read, with the
+// rule Home counts by. The calendar read from today on leaves out a booking whose check-out day is
+// today; it gives the other numbers (tonight, arriving, not paid, rooms to clean).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -14,7 +17,7 @@ import { hashForPage } from "../shell/navigation";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { stepProblem } from "./BookingDetail";
-import { forShortStays, nightOf } from "./nights";
+import { forShortStays, leavesOn, nightOf } from "./nights";
 import {
   addDays,
   type Booking,
@@ -45,6 +48,8 @@ interface TodayData {
   calendar: StayCalendar;
   arriving: Booking[];
   leaving: Booking[];
+  /** Every checked-in guest, also one who leaves today or is late (Home's "staying now"). */
+  staying: number;
   sites: SiteCalendar[] | null;
 }
 
@@ -106,23 +111,25 @@ export function TodayPanel({
     const operation = ++sequence.current;
     setFailed(false);
     void (async () => {
-      const calendar = await api.calendar(propertyId, today, AHEAD);
-      const all = stays(calendar);
-      const arrivingIds = all
+      const [calendar, bookings] = await Promise.all([
+        api.calendar(propertyId, today, AHEAD),
+        api.list(propertyId),
+      ]);
+      const arrivingIds = stays(calendar)
         .filter((b) => b.status === "BOOKED" && b.check_in_on === today)
         .map((b) => b.booking_id);
-      const leavingIds = all
-        .filter((b) => b.status === "CHECKED_IN" && b.check_out_on === today)
-        .map((b) => b.booking_id);
-      const [arriving, leaving, sites] = await Promise.all([
+      const leaving = bookings
+        .filter((b) => leavesOn(b, today))
+        .sort((a, b) => a.unit_number.localeCompare(b.unit_number));
+      const staying = bookings.filter((b) => b.status === "CHECKED_IN").length;
+      const [arriving, sites] = await Promise.all([
         Promise.all(arrivingIds.map((id) => api.get(propertyId, id))),
-        Promise.all(leavingIds.map((id) => api.get(propertyId, id))),
         maySites
           ? api.siteCalendars(propertyId).catch(() => null)
           : Promise.resolve(null),
       ]);
       if (operation === sequence.current)
-        setData({ calendar, arriving, leaving, sites });
+        setData({ calendar, arriving, leaving, staying, sites });
     })().catch(() => {
       if (operation === sequence.current) setFailed(true);
     });
@@ -150,7 +157,7 @@ export function TodayPanel({
       </p>
     );
 
-  const { calendar, arriving, leaving, sites } = data;
+  const { calendar, arriving, leaving, staying, sites } = data;
   // Owner 14/11/2026: "Tonight" counts only the Units a short-stay guest can have tonight.
   const forRent = calendar.units.filter((unit) =>
     forShortStays(unit, today, today, today),
@@ -158,9 +165,7 @@ export function TodayPanel({
   const freeTonight = forRent.filter(
     (unit) => nightOf(unit, today).kind === "FREE",
   ).length;
-  const all = stays(calendar);
-  const staying = all.filter((b) => b.status === "CHECKED_IN").length;
-  const unpaid = all
+  const unpaid = stays(calendar)
     .filter(
       (b) =>
         b.status === "BOOKED" &&
