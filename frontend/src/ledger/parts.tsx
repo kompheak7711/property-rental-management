@@ -4,7 +4,7 @@
 import { type ReactNode, useState } from "react";
 import { Icon } from "../shell/icons";
 import { type Language } from "../signInText";
-import { LedgerError } from "./ledgerClient";
+import { beforeSave, LedgerError } from "./ledgerClient";
 import {
   type SpendAccount,
   type SpendingApi,
@@ -18,8 +18,10 @@ function failureText(language: Language, error: unknown): string {
     if (error.status === 404) return lt(language, "er_not_found");
     if ((error.status === 422 || error.status === 409) && error.detail !== null)
       return lt(language, "f_refused", error.detail);
+    if (!error.mayBeSaved) return lt(language, "f_failed");
   }
-  return lt(language, "f_failed");
+  // No clear answer: the record may be saved, so never "not saved" (DL-395).
+  return lt(language, "f_unknown");
 }
 
 export function addDays(day: string, days: number): string {
@@ -108,7 +110,7 @@ export async function supplierId(
   addedSuppliers.set(form, added);
   const again = added.get(key);
   if (again !== undefined) return again;
-  const made = await api.addSupplier(propertyId, name);
+  const made = await beforeSave(() => api.addSupplier(propertyId, name));
   added.set(key, made);
   return made;
 }

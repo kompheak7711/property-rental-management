@@ -207,14 +207,35 @@ export interface LedgerApi {
 
 export class LedgerError extends Error {
   /** The HTTP status when the server answered: 403 no right, 404 not there, 422 refused.
-   * `code` is the server's error code, such as BILL_REPEATED (Accountant AI, DL-281). */
+   * `code` is the server's error code, such as BILL_REPEATED (Accountant AI, DL-281).
+   * `sent` is false when the save itself never left the app, or a step before it failed. */
   constructor(
     readonly status: number | null = null,
     readonly detail: string | null = null,
     readonly code: string | null = null,
+    readonly sent = true,
   ) {
     super("The ledger command was not completed.");
     this.name = "LedgerError";
+  }
+
+  /** The save was sent and the server did not refuse it (a 4xx), so it may be saved (DL-395). */
+  get mayBeSaved(): boolean {
+    const refused =
+      this.status !== null && this.status >= 400 && this.status < 500;
+    return this.sent && !refused;
+  }
+}
+
+/** Runs a step that is not the save itself, such as adding the supplier or the search for a
+ * repeated bill. When it fails the record is not saved, whatever the step's own answer was. */
+export async function beforeSave<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof LedgerError)
+      throw new LedgerError(error.status, error.detail, error.code, false);
+    throw new LedgerError(null, null, null, false);
   }
 }
 
@@ -228,9 +249,9 @@ export function csrfToken(): string {
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(prefix));
-  if (entry === undefined) throw new LedgerError();
+  if (entry === undefined) throw new LedgerError(null, null, null, false);
   const token = decodeURIComponent(entry.slice(prefix.length));
-  if (token === "") throw new LedgerError();
+  if (token === "") throw new LedgerError(null, null, null, false);
   return token;
 }
 

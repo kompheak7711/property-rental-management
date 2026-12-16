@@ -82950,7 +82950,33 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Ledger saves (UX-45): when the save itself fails, each of the eleven dialogs of Supplier bills, Expenses and Expense requests stays open and says This was not saved, no saved message shows, and the page reads nothing after it."
+      "notes": "Ledger saves (UX-45): when the server refuses the save with a reason (422), each of the eleven dialogs of Supplier bills, Expenses and Expense requests stays open and shows the reason, no saved message shows, and the page reads nothing after it."
+    },
+    {
+      "test_id": "TEST-FE-2815",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills, Expenses and Expense requests (UX-45): when a save gets no answer or a 503, each of the fourteen dialogs stays open and says it is not known if this was saved, never that it was not saved, also in Khmer; no saved message shows and the command was sent once."
+    },
+    {
+      "test_id": "TEST-FE-2817",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Ledger saves through the real client (UX-45): a lost connection, an answer that is not JSON or has no id, a 500 and a 502 say it is not known if this was saved; a 401, 403, 404, 409 and 422, a missing sign-in token (nothing is sent) and a new expense whose supplier step or repeated-bill search failed keep the text that is true."
     },
     {
       "test_id": "TEST-FE-2774",
@@ -83114,6 +83140,19 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "Bank and cash: Bank reconciliation and Cash count are underline tabs (SubTabs, UX-16), not a boxed switch (UX-17); the open tab is marked and its panel named by it."
+    },
+    {
+      "test_id": "TEST-FE-2819",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Bank and cash (UX-45): a transfer with no answer or a 503, and a saved transfer whose entry number cannot be read, say it is not known if this was saved, never that it was not saved; no saved message shows and the transfer was sent once."
     },
     {
       "test_id": "TEST-FE-2786",

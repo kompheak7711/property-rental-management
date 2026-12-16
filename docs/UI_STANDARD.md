@@ -167,7 +167,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-42 | Every control shows a focus ring when reached by keyboard, and every task can be done by keyboard. | all | UI-007 | TEST-FE-2792 (the ring's 3:1), review |
 | UX-43 | Text reaches 4.5:1 on its background and a control's edge 3:1, in light and dark. | CSS settings | UI-007 (DL-314) | TEST-FE-2566, TEST-FE-1076 |
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
-| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807, 2809, 2811 and 2813 (Ledger saves), review |
+| UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. A record that was saved is never called not saved when the read after it fails. A save with no clear answer says it is not known if it was saved, and to check first (UI-017, DL-395). Built: that sentence, on the nine Ledger pages. Not built yet (task T22c): the Save button goes off after it, on Supplier bills, Expenses and Expense requests. | `Skeleton`, `EmptyState`, notices | UI-012 to UI-017, DL-395 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807, 2809, 2811 and 2813 (Ledger saves), TEST-FE-2815, 2817 and 2819 (Ledger saves with no clear answer), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569 |
 | UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8, screen check 13 (the Supplier bills table); P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
@@ -220,6 +220,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
 | TEST-FE-2793, 2795, 2797, 2799 | `ledger/SpendingPage.test.tsx` | UX-45, UX-50 |
 | TEST-FE-2805, 2807, 2809, 2811, 2813 | `ledger/SpendingPage.test.tsx` | UX-45, UX-50 |
+| TEST-FE-2815, 2817 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2775 | `letters/LettersPage.test.tsx` | UX-04, UX-16 |
 | TEST-FE-2776 | `shell/pageHeaderRule.test.tsx` | UX-19 |
@@ -240,6 +241,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2792 | `shell/textContrast.test.tsx` | UX-42 |
 | TEST-FE-2569 | `shell/errorSummary.test.tsx` | UX-46 |
 | TEST-FE-2612 | `ledger/BankCashPage.test.tsx` | UX-09 |
+| TEST-FE-2819 | `ledger/BankCashPage.test.tsx` | UX-45 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
