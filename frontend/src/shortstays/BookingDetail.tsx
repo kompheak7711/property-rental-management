@@ -8,6 +8,7 @@ import { BackLink } from "../shell/backNav";
 
 import type { ProblemType } from "../problems/problemsClient";
 
+import { goToPlace } from "../shell/focusRefused";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
@@ -99,6 +100,14 @@ export function BookingDetail({
   const [old, setOld] = useState(false);
   const [problemTypes, setProblemTypes] = useState<ProblemType[]>([]);
   const sequence = useRef(0);
+  const message = useRef<HTMLDivElement>(null);
+
+  // The message is above all cards and the pressed button can be far under it, so the page and
+  // the focus go to it (UX-42). `run` clears it first, so the same message counts again.
+  useEffect(() => {
+    if (stepError !== null && message.current !== null)
+      goToPlace(message.current);
+  }, [stepError]);
 
   // DL-222: the problem types, read once a room check waits and the person may report a problem.
   const roomCheckDue =
@@ -192,6 +201,12 @@ export function BookingDetail({
 
   const back = <BackLink language={language} parent="shortstays" />;
 
+  const tryAgain = () => {
+    load();
+    // This button goes away, so the message of the step takes the focus.
+    if (message.current !== null) goToPlace(message.current);
+  };
+
   const waiting =
     problem === null ? (
       <p className="ui-muted" role="status">
@@ -202,7 +217,7 @@ export function BookingDetail({
         <Icon name="alert" />
         <p>{st(language, problem === "missing" ? "not_found" : "failed")}</p>
         {problem === "failed" && (
-          <button className="ui-btn" onClick={load} type="button">
+          <button className="ui-btn" onClick={tryAgain} type="button">
             {st(language, "retry")}
           </button>
         )}
@@ -278,7 +293,12 @@ export function BookingDetail({
         </div>
       )}
       {stepError !== null && (
-        <div className="ui-notice warn" role="alert">
+        <div
+          className="ui-notice warn"
+          ref={message}
+          role="alert"
+          tabIndex={-1}
+        >
           <Icon name="alert" />
           <p>{st(language, stepError)}</p>
         </div>

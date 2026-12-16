@@ -83209,6 +83209,20 @@
       "notes": "The Today panel of Short stays (UX-45): after Later or Earlier, when the panel's own read fails, the old numbers go and the failed notice and Try again show."
     },
     {
+      "test_id": "TEST-FE-2846",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-007",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "A step on the page of one booking that does not go through (UX-42, UX-45), in English and Khmer: the page moves to the message and the focus goes to it, for no clear answer, each refusal and a step never sent, also when the same message comes a second time and after Try again; what was typed stays; a step that works does not move the page."
+    },
+    {
       "test_id": "TEST-FE-2775",
       "upstream_ids": [
         "DL-388"

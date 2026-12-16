@@ -90,7 +90,10 @@ export function TodayPanel({
   today: string;
   /** Goes up each time a Calendar read ends, worked or failed; the panel then reads (0: not yet). */
   reloadKey: number;
-  /** A check-in or check-out was made: the Calendar reads again. */
+  /**
+   * The Calendar reads again: a check-in or check-out was made, was refused with 409 or 412, or
+   * got no clear answer and its dialog was closed.
+   */
   onChanged: () => void;
 }) {
   const [data, setData] = useState<TodayData | null>(null);
