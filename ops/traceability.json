@@ -83100,6 +83100,43 @@
       "notes": "The Today panel of Short stays shows no number while the bookings read runs; when that read fails the panel says it could not be loaded, and Try again reads again and shows the guest who leaves today."
     },
     {
+      "test_id": "TEST-FE-2830",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays (UX-45): when the first Calendar read fails the panel still reads and shows its numbers, and never says Loading with no read running; when both reads fail each part says it could not be loaded; the Calendar's Try again reads both parts, the panel's reads the panel only."
+    },
+    {
+      "test_id": "TEST-FE-2832",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays (UX-45), in English and Khmer: after a saved check-in or check-out the old numbers, guests and buttons go at once and the saved message stays; when the Calendar read after it fails the panel still reads again and shows the new numbers, and the Calendar's Try again repairs both."
+    },
+    {
+      "test_id": "TEST-FE-2834",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays (UX-45), in English and Khmer: when the panel's own read fails after a saved check-in or check-out, the drawer stays open with the saved message, the failed notice and Try again, and no old number, guest or button; an answer from before the save is dropped; a failed read closes no open Check out dialog."
+    },
+    {
       "test_id": "TEST-FE-2775",
       "upstream_ids": [
         "DL-388"
