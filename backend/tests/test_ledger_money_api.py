@@ -372,9 +372,10 @@ EXPENSE = {
 
 
 def test_the_ledger_routes_take_a_key_and_answer_a_reused_one() -> None:
-    """DL-397: the 12 saves of Supplier bills, Expenses and Expense requests pass their key on; a
-    save without one is taken as before; a key used for another save answers 409. The right is
-    checked before any answer, so a repeat shows nothing to a person who lost it."""
+    """DL-397: the 12 saves of Supplier bills, Expenses and Expense requests, and money moves,
+    owner money and petty cash top-ups pass their key on; a save without one is taken as before; a
+    key used for another save answers 409. The right is checked before any answer, so a repeat
+    shows nothing to a person who lost it."""
     flow = InMemoryMoney()
     base = f"/api/v1/properties/{flow.property_id}"
     target = uuid4()
@@ -409,6 +410,29 @@ def test_the_ledger_routes_take_a_key_and_answer_a_reused_one() -> None:
             f"{ledger}/bill-payments/{target}/reversal",
             "supplier_bills.pay",
             reason,
+        ),
+        (
+            "move_money",
+            f"{ledger}/money-moves",
+            "ledger.money_move",
+            {"moved_on": "2027-01-05", "from_code": "1010", "to_code": "1020", "amount_cents": 1},
+        ),
+        (
+            "owner_money",
+            f"{ledger}/owner-money",
+            "ledger.owner_money",
+            {
+                "direction": "OUT",
+                "moved_on": "2027-01-05",
+                "account_code": "1010",
+                "amount_cents": 100,
+            },
+        ),
+        (
+            "top_up_petty_cash",
+            f"{ledger}/petty-cash-top-ups",
+            "ledger.petty_cash",
+            {"topped_up_on": "2027-01-05", "from_code": "1010", "amount_cents": 100},
         ),
     )
     assert {action for action, *_ in routes} == set(KEYED)
