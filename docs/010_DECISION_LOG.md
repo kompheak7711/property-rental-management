@@ -5281,13 +5281,15 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Built.**
   - The first case on Supplier bills, Expenses and Expense requests (task T21).
   - The sentence of the second case on Supplier bills, Expenses, Expense requests, Bank and cash, Fixed assets, Month end, Budget, Books check and Opening: `LedgerError.mayBeSaved` and `beforeSave` (`frontend/src/ledger/ledgerClient.ts`), used by `failureText` and `supplierId` (`frontend/src/ledger/parts.tsx`) and `sendWithBill` (`frontend/src/ledger/BillField.tsx`).
+  - Task T22c: the Save button off after an unknown result, and Cancel reading the list again, on Supplier bills and Expenses: `notKnown` of `useBusy` (`frontend/src/ledger/parts.tsx`), `submitOff` of `Dialog` (`frontend/src/shell/ui.tsx`) and `startOver` of `useRead` (`frontend/src/ledger/LedgerPage.tsx`). The old rows do not show while the list is read. A read of the page that fails or is still running never takes away an open dialog: it stays, with its message and its send button as they are, until the person closes it or the save goes through. On Supplier bills "+ Bill" is off until the list has been read. The focus goes back to the button that opened the dialog. When that button is gone or off, the focus goes to the first section under the page head: "Expenses" (the list), or "Supplier bills to pay" (the number cards, above the table). So after an unknown result only "+ Record" on Expenses gets it back.
   - `docs/006_UI_SPECIFICATION.md` (UI-017) and `docs/UI_STANDARD.md` (UX-45 and section 5).
 - **Not built by this entry.**
-  - Task T22c: the Save button off after an unknown result, and Cancel reading the list again, on Supplier bills, Expenses and Expense requests. Until then Save stays on, and only the sentence warns the person.
+  - Task T22d: the same on Expense requests. Until then Save stays on there, and only the sentence warns the person.
+  - The list that is read after Cancel can come too early, while the server still works on the first save. Then the record is not in the list yet. Only the key on the server (task T22b) closes that.
   - Task T22b: the key against a repeat of the same save, on the server. Its plan waits for the owner.
   - The first case on Bank and cash, Fixed assets and Month end.
   - The sentence in two places with a failure text of their own: a payment method's account and the riel of a refund (`LedgerPage.tsx`), and "Write again" of the Month note (`MonthNoteCard.tsx`).
-- **Tests.** New: TEST-FE-2815, TEST-FE-2817 (Supplier bills, Expenses, Expense requests) and TEST-FE-2819 (Bank and cash). Changed: TEST-FE-2813 asked for "This was not saved" after a 500, which was the fault; it now holds a real refusal, a 422 with its reason.
+- **Tests.** New: TEST-FE-2815, TEST-FE-2817 (Supplier bills, Expenses, Expense requests), TEST-FE-2819 (Bank and cash) and TEST-FE-2821 (on Supplier bills and Expenses: Save off and the list read again, the focus, an open dialog when a read of the page fails, and "+ Bill" off until the list is read). Changed: TEST-FE-2813 asked for "This was not saved" after a 500, which was the fault; it now holds a real refusal, a 422 with its reason.
 - **Khmer:** one new sentence, `f_unknown` in `frontend/src/ledger/text.ts`. It needs the native check.
 - **Links:** DL-388.
 - **Decision date:** 2026-12-16.

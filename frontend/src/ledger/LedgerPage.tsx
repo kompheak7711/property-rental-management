@@ -144,7 +144,13 @@ export function Waiting({
 export function useRead<T>(
   active: boolean,
   read: (() => Promise<T>) | null,
-): { data: T | null; failed: boolean; reload: () => void } {
+): {
+  data: T | null;
+  failed: boolean;
+  reload: () => void;
+  /** Drops the old data, then reads: nothing old shows while the new answer is on its way. */
+  startOver: () => void;
+} {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const sequence = useRef(0);
@@ -165,10 +171,14 @@ export function useRead<T>(
       },
     );
   }, [read]);
+  const startOver = useCallback(() => {
+    setData(null);
+    reload();
+  }, [reload]);
   useEffect(() => {
     if (active) reload();
   }, [active, reload]);
-  return { data, failed, reload };
+  return { data, failed, reload, startOver };
 }
 
 export function LedgerPage({

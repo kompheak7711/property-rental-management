@@ -12,16 +12,19 @@ import {
 } from "./spendingClient";
 import { lt } from "./text";
 
+/** The record is not saved: the server refused it, or the save was never sent. Any other failure
+ * is no clear answer, and the record may be saved (DL-395). */
+function surelyNotSaved(error: unknown): error is LedgerError {
+  return error instanceof LedgerError && !error.mayBeSaved;
+}
+
 function failureText(language: Language, error: unknown): string {
-  if (error instanceof LedgerError) {
-    if (error.status === 403) return lt(language, "f_right");
-    if (error.status === 404) return lt(language, "er_not_found");
-    if ((error.status === 422 || error.status === 409) && error.detail !== null)
-      return lt(language, "f_refused", error.detail);
-    if (!error.mayBeSaved) return lt(language, "f_failed");
-  }
-  // No clear answer: the record may be saved, so never "not saved" (DL-395).
-  return lt(language, "f_unknown");
+  if (!surelyNotSaved(error)) return lt(language, "f_unknown");
+  if (error.status === 403) return lt(language, "f_right");
+  if (error.status === 404) return lt(language, "er_not_found");
+  if ((error.status === 422 || error.status === 409) && error.detail !== null)
+    return lt(language, "f_refused", error.detail);
+  return lt(language, "f_failed");
 }
 
 export function addDays(day: string, days: number): string {
@@ -33,10 +36,13 @@ export function addDays(day: string, days: number): string {
 export function useBusy(language: Language): {
   busy: boolean;
   failure: string | null;
+  /** A save got no clear answer, so this dialog must not send it again. True until it closes. */
+  notKnown: boolean;
   run: <T>(work: () => Promise<T>, done: (value: T) => void) => void;
 } {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [notKnown, setNotKnown] = useState(false);
   const run = <T,>(work: () => Promise<T>, done: (value: T) => void) => {
     setBusy(true);
     setFailure(null);
@@ -48,10 +54,11 @@ export function useBusy(language: Language): {
       (error: unknown) => {
         setBusy(false);
         setFailure(failureText(language, error));
+        if (!surelyNotSaved(error)) setNotKnown(true);
       },
     );
   };
-  return { busy, failure, run };
+  return { busy, failure, notKnown, run };
 }
 
 /* ---------- shared pieces ---------- */
@@ -104,8 +111,8 @@ export async function supplierId(
     (supplier) => supplier.name.trim().toLowerCase() === key,
   );
   if (known !== undefined) return known.id;
-  // A supplier added on a save the app then refused is used again on the next try, not added
-  // twice: the form is read again only after a save goes through.
+  // A supplier added on a save the app then refused is used again on the next try with the same
+  // form, not added twice. A form that is read after that holds the supplier itself.
   const added = addedSuppliers.get(form) ?? new Map<string, string>();
   addedSuppliers.set(form, added);
   const again = added.get(key);

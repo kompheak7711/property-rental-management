@@ -56,7 +56,8 @@ export function ExpenseDialog({
   /** Holds `expenses.approve_over_limit` (the Owner): above the limit, posts with a note. */
   overLimit: boolean;
   api: SpendingApi;
-  onClose: () => void;
+  /** True when a save got no clear answer, so the page reads its list again (DL-395). */
+  onClose: (notKnown: boolean) => void;
   onSaved: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -217,9 +218,12 @@ export function ExpenseDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={bigExpenseLabel(language, cents, limit, overLimit)}
+      submitOff={work.notKnown}
       title={lt(language, pay === "now" ? "x_new" : "sb_new")}
     >
       <BillField

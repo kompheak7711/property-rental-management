@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, Fragment, useCallback, useRef, useState } from "react";
 import { centsFromText } from "../products/productsClient";
 import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
@@ -43,7 +43,7 @@ function ReversePaymentDialog({
   bill: SupplierBill;
   payment: BillPayment;
   api: SpendingApi;
-  onClose: () => void;
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -78,9 +78,12 @@ function ReversePaymentDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "sb39_rev")}
+      submitOff={work.notKnown}
       title={lt(language, "sb39_rev_t", bill.bill_number)}
     >
       <p>
@@ -145,13 +148,19 @@ export function BillsTab({
   const list = useRead<SupplierBill[]>(active, readList);
   const form = useRead<SpendingForm>(active, readForm);
   const [filter, setFilter] = useState<BillFilter>("open");
-  const [adding, setAdding] = useState(false);
-  const [paying, setPaying] = useState<SupplierBill | null>(null);
+  // An open dialog keeps the form it was opened with, so a read that fails never takes it away
+  // (DL-395).
+  const [adding, setAdding] = useState<SpendingForm | null>(null);
+  const [paying, setPaying] = useState<{
+    bill: SupplierBill;
+    form: SpendingForm;
+  } | null>(null);
   const [reversing, setReversing] = useState<{
     bill: SupplierBill;
     payment: BillPayment;
   } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const region = useRef<HTMLElement>(null);
   const formData = form.data;
   const rows = list.data;
   // "Today" comes with the form. While it is not read, no bill is known to be late or not.
@@ -163,10 +172,10 @@ export function BillsTab({
         rights.pay && (
           <button
             className="ui-btn primary"
-            disabled={formData === null}
+            disabled={formData === null || rows === null}
             onClick={() => {
               setDone(null);
-              setAdding(true);
+              setAdding(formData);
             }}
             aria-label={lt(language, "sb_new")}
             title={lt(language, "sb_new")}
@@ -180,24 +189,36 @@ export function BillsTab({
       summary={lt(language, "hd_bills")}
     />
   );
-  const reloadAll = (text: string) => {
-    setAdding(false);
+  const shutDialog = () => {
+    // Dialog gives the focus back to the button that opened it. When that button is gone or off,
+    // the region keeps the focus (UX-42).
+    region.current?.focus({ preventScroll: true });
+    setAdding(null);
     setPaying(null);
     setReversing(null);
+  };
+  const reloadAll = (text: string) => {
+    shutDialog();
     setDone(text);
     list.reload();
     form.reload();
   };
+  const closeDialog = (notKnown: boolean) => {
+    shutDialog();
+    if (!notKnown) return;
+    // The bill may be saved or paid, so the old rows go until the list is read (DL-395).
+    list.startOver();
+    form.reload();
+  };
+  // The same key with and without the list, so a dialog stays open when the list goes.
   const dialogs = (
-    <>
-      {adding && formData !== null && (
+    <Fragment key="dialogs">
+      {adding !== null && (
         <ExpenseDialog
           api={api}
-          form={formData}
+          form={adding}
           language={language}
-          onClose={() => {
-            setAdding(false);
-          }}
+          onClose={closeDialog}
           onSaved={reloadAll}
           overLimit={rights.overLimit}
           pay="later"
@@ -209,35 +230,38 @@ export function BillsTab({
           api={api}
           bill={reversing.bill}
           language={language}
-          onClose={() => {
-            setReversing(null);
-          }}
+          onClose={closeDialog}
           onDone={reloadAll}
           payment={reversing.payment}
           propertyId={propertyId}
         />
       )}
-      {paying !== null && formData !== null && (
+      {paying !== null && (
         <PayBillDialog
           api={api}
-          bill={paying}
-          form={formData}
+          bill={paying.bill}
+          form={paying.form}
           language={language}
-          onClose={() => {
-            setPaying(null);
-          }}
+          onClose={closeDialog}
           onPaid={reloadAll}
           propertyId={propertyId}
         />
       )}
-    </>
+    </Fragment>
   );
   if (rows === null) {
     return (
       <>
         {header}
         <Done text={done} />
-        <section aria-label={lt(language, "sb_t")} className="ui-card">
+        {/* The same key as below: one region stays on the page, so it keeps the focus. */}
+        <section
+          aria-label={lt(language, "sb_t")}
+          className="ui-card"
+          key="bills"
+          ref={region}
+          tabIndex={-1}
+        >
           <Waiting
             failed={list.failed}
             language={language}
@@ -247,6 +271,7 @@ export function BillsTab({
             }}
           />
         </section>
+        {dialogs}
       </>
     );
   }
@@ -285,7 +310,13 @@ export function BillsTab({
           onRetry={form.reload}
         />
       )}
-      <section aria-label={lt(language, "sb_t")} className="ui-card">
+      <section
+        aria-label={lt(language, "sb_t")}
+        className="ui-card"
+        key="bills"
+        ref={region}
+        tabIndex={-1}
+      >
         <CardGrid>
           <CountCard
             icon="invoice"
@@ -486,8 +517,9 @@ export function BillsTab({
                             className="ui-btn"
                             disabled={formData === null}
                             onClick={() => {
+                              if (formData === null) return;
                               setDone(null);
-                              setPaying(bill);
+                              setPaying({ bill, form: formData });
                             }}
                             type="button"
                           >
@@ -526,7 +558,7 @@ function PayBillDialog({
   form: SpendingForm;
   bill: SupplierBill;
   api: SpendingApi;
-  onClose: () => void;
+  onClose: (notKnown: boolean) => void;
   onPaid: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -574,9 +606,12 @@ function PayBillDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "sb_pay")}
+      submitOff={work.notKnown}
       title={lt(language, "sb_pay_t", bill.bill_number)}
     >
       <p>

@@ -83019,6 +83019,19 @@
       "notes": "Ledger saves through the real client (UX-45): a lost connection, an answer that is not JSON or has no id, a 500 and a 502 say it is not known if this was saved; a 401, 403, 404, 409 and 422, a missing sign-in token (nothing is sent) and a new expense whose supplier step or repeated-bill search failed keep the text that is true."
     },
     {
+      "test_id": "TEST-FE-2821",
+      "upstream_ids": [
+        "DL-388",
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves has its send buttons off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the first section under the page head, or back to Record a bill. After a 422 or a save that was never sent, Save stays on and closing reads nothing. A read of the page that fails never takes away an open dialog of Supplier bills or Record a bill, also while its save is running. Add supplier bill is off until the list is read."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
