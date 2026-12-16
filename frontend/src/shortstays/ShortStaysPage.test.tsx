@@ -36,7 +36,9 @@ import {
   type NewBooking,
   type PriceLine,
   type ShortStaysApi,
+  shortStaysApi,
   ShortStaysError,
+  type SiteCalendar,
   type StayCalendar,
   type StayPrice,
   type StayQuote,
@@ -3619,6 +3621,12 @@ describe("Daily and weekly rent: Short stays", () => {
         running,
         /** How many reads there were so far. */
         count: () => reads.length,
+        /** The server has this booking changed; the reads that start from now on show it. */
+        change: (id: string, changed: Partial<Booking>) => {
+          bookings = bookings.map((each) =>
+            each.booking_id === id ? { ...each, ...changed } : each,
+          );
+        },
         /** The names of the reads that started after the first `count`. */
         since: (count: number) => reads.slice(count).map((read) => read.name),
         /** Ends the reads that run now, and not the ones that start after them. */
@@ -4043,6 +4051,972 @@ describe("Daily and weekly rent: Short stays", () => {
           `a panel read failed while the dialog "${ask}" was open: the dialog ${stays ? "stays open" : "closed by itself"}`,
         )
         .toBe(true);
+    });
+
+    // T09e (UX-45, DL-395): a step or a read with no clear answer. The steps go through the real
+    // client, so a test gives what the network gives.
+    afterEach(() => {
+      document.removeEventListener("click", focusPressed, true);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+    const SAYS = {
+      en: {
+        unknown:
+          "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.",
+        notSaved: "This was not saved. Check the connection and try again.",
+        stale: "This booking changed meanwhile. It is shown as it is now.",
+        notNow: "This cannot be done now. The booking is shown as it is now.",
+        noRight: "Your account may not do this step.",
+        refused: "This step could not be saved. Check what you entered.",
+      },
+      km: {
+        unknown:
+          "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើល មុនពេលព្យាយាមម្តងទៀត។",
+        notSaved: "មិនបានរក្សាទុកទេ។ ពិនិត្យការតភ្ជាប់ ហើយសាកម្តងទៀត។",
+        stale: "ការកក់នេះបានផ្លាស់ប្តូរ។ វាត្រូវបានបង្ហាញដូចឥឡូវនេះ។",
+        notNow: "មិនអាចធ្វើបានឥឡូវនេះទេ។ ការកក់ត្រូវបានបង្ហាញដូចឥឡូវនេះ។",
+        noRight: "គណនីរបស់អ្នកមិនអាចធ្វើជំហាននេះបានទេ។",
+        refused: "ម៉ាស៊ីនមេបានបដិសេធជំហាននេះ។ ពិនិត្យអ្វីដែលអ្នកបានវាយ។",
+      },
+    };
+    type Said = keyof (typeof SAYS)["en"];
+    /** The start of a sentence, for a short failure message. */
+    const startOf = (sentence: string) => `${sentence.slice(0, 24)}…`;
+    /** Which of those sentences an element shows in full, each by its start. */
+    function saidIn(element: Element, language: Words): string {
+      const shown = Object.values(SAYS[language]).filter((sentence) =>
+        element.textContent.includes(sentence),
+      );
+      return shown.length === 0 ? "nothing" : shown.map(startOf).join(" + ");
+    }
+
+    type Answer = () => Promise<Response>;
+    const lost: Answer = () => Promise.reject(new TypeError("Failed to fetch"));
+    const answers =
+      (status: number, body: string): Answer =>
+      () =>
+        Promise.resolve(new Response(body, { status }));
+    const refuses = (status: number) =>
+      answers(
+        status,
+        JSON.stringify({ error: { code: "REFUSED", message: "Refused" } }),
+      );
+    const unreadable = answers(200, "<html></html>");
+    /** Answers each step that is sent, after the server did its part; keeps what was sent. */
+    function network(answer: Answer, server: () => void): string[] {
+      const sent: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((path: string, init?: RequestInit) => {
+          if (init?.method !== "POST") return lost();
+          sent.push(path);
+          server();
+          return answer();
+        }),
+      );
+      return sent;
+    }
+    const TOKEN = "__Host-prm_csrf=token-1";
+    function signInToken(cookie: string) {
+      vi.spyOn(document, "cookie", "get").mockReturnValue(cookie);
+    }
+
+    /**
+     * The cases of one test. A case compares what each part shows with what it should show. The
+     * test fails once: every wrong part of the first two wrong cases, and the names of the others.
+     */
+    function caseList() {
+      const cases: { where: string; wrong: string[] }[] = [];
+      return {
+        oneCase: (where: string) => {
+          const wrong: string[] = [];
+          return {
+            measure: (part: string, found: unknown, expected: unknown) => {
+              const is = JSON.stringify(found);
+              const right = JSON.stringify(expected);
+              if (is !== right) wrong.push(`${part} ${is}, expected ${right}`);
+            },
+            report: () => {
+              if (wrong.length > 0) cases.push({ where, wrong });
+            },
+          };
+        },
+        reportAll: () => {
+          const lines = cases.map(({ where, wrong }, index) =>
+            index < 2 ? `${where}: ${wrong.join("; ")}` : `also: ${where}`,
+          );
+          expect(cases.length, `the wrong cases:\n${lines.join("\n")}\n`).toBe(
+            0,
+          );
+        },
+      };
+    }
+
+    /** A browser gives a pressed button the focus; jsdom does not. */
+    function focusPressed(event: Event) {
+      if (event.target instanceof Element)
+        event.target.closest("button")?.focus();
+    }
+    const PANEL_CONTENT = "the content of the Today panel";
+    function focusPlace(language: Words): string {
+      const place = document.activeElement;
+      if (place === null || place === document.body) return "nowhere";
+      if (place === drawerOf(language)?.querySelector(".ss-today"))
+        return PANEL_CONTENT;
+      return `the ${place.tagName.toLowerCase()} ${place.textContent}`;
+    }
+    const submitOf = (dialog: HTMLElement) =>
+      dialog.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const onOrOff = (button: HTMLButtonElement | null | undefined) =>
+      button == null ? "gone" : button.disabled ? "off" : "on";
+    /** Waits until the step has its answer; Cancel is off while it runs. */
+    async function stepEnds(dialog: HTMLElement) {
+      await waitFor(() => {
+        const cancel = dialog.querySelector<HTMLButtonElement>(
+          ".ui-dlg-buttons button",
+        );
+        expect(
+          dialog.isConnected && cancel?.disabled === true,
+          "the step has its answer",
+        ).toBe(false);
+      });
+      await pause();
+    }
+    async function sendStep(dialog: HTMLElement) {
+      for (const box of within(dialog).queryAllByRole<HTMLInputElement>(
+        "checkbox",
+      ))
+        if (!box.checked) fireEvent.click(box);
+      press(submitOf(dialog), "The dialog's button");
+      await stepEnds(dialog);
+    }
+    const guestId = (step: typeof CHECK_OUT) =>
+      step.name === "check-in" ? "b-1" : "b-3";
+    const doneStatus = (step: typeof CHECK_OUT) =>
+      step.name === "check-in" ? "CHECKED_IN" : "CHECKED_OUT";
+    /** The Today panel's desk, its steps sent by the real client. */
+    async function openRealDesk(
+      step: typeof CHECK_OUT,
+      language: Words,
+      answer: Answer,
+      changed: Partial<Booking>,
+    ) {
+      const desk = await openDesk(language);
+      vi.mocked(desk.api.step).mockImplementation(shortStaysApi.step);
+      const sent = network(answer, () => {
+        desk.change(guestId(step), changed);
+      });
+      const dialog = await askStep(step, language);
+      return { desk, sent, dialog };
+    }
+    /** The panel while it reads again: nothing old, and one "Loading…". */
+    const READING = {
+      done: 0,
+      numbers: 0,
+      rows: [] as string[],
+      loading: 1,
+      failed: 0,
+    };
+    const CALENDAR_THEN_PANEL = ["calendar 7", "calendar 14", "bookings"];
+
+    it("TEST-FE-2836 (UX-42, UX-45, T09e) a check-in or check-out in the Today panel with no clear answer says it is not known if it was saved, and cannot be sent again; Cancel and Escape take the old numbers and guests away, read again and keep the focus in the panel; a step that was never sent still says it was not saved", async () => {
+      document.addEventListener("click", focusPressed, true);
+      const { oneCase, reportAll } = caseList();
+      for (const { step, language } of STEP_CASES) {
+        const { tile: name, button, ask, done } = step[language];
+        const saved = { status: doneStatus(step), version: 9 } as const;
+        for (const { how, answer, changed, close } of [
+          {
+            how: "connection lost, the step is saved",
+            answer: lost,
+            changed: saved,
+            close: "Cancel",
+          },
+          {
+            how: "an answer that cannot be read, the step is saved",
+            answer: unreadable,
+            changed: saved,
+            close: "Escape",
+          },
+          {
+            how: "503, the step is not saved",
+            answer: refuses(503),
+            changed: {},
+            close: "Cancel",
+          },
+        ]) {
+          signInToken(TOKEN);
+          const { desk, sent, dialog } = await openRealDesk(
+            step,
+            language,
+            answer,
+            changed,
+          );
+          const { measure, report } = oneCase(
+            `(${language}) ${step.name} of ${step.guest}, ${how}`,
+          );
+          let before = desk.count();
+          await sendStep(dialog);
+          measure(
+            "the dialog says",
+            saidIn(dialog, language),
+            startOf(SAYS[language].unknown),
+          );
+          measure("its button is", onOrOff(submitOf(dialog)), "off");
+          // A changed tick does not turn the button on again.
+          for (const box of within(dialog).queryAllByRole("checkbox")) {
+            fireEvent.click(box);
+            fireEvent.click(box);
+          }
+          press(submitOf(dialog), "The dialog's button");
+          await stepEnds(dialog);
+          measure("pressed twice, the times it was sent:", sent.length, 1);
+          measure(
+            "the reads while the dialog is open:",
+            desk.since(before),
+            [],
+          );
+
+          before = desk.count();
+          if (close === "Escape")
+            fireEvent.keyDown(document, { key: "Escape" });
+          else
+            press(
+              dialog.querySelector(".ui-dlg-buttons button"),
+              "The dialog's Cancel",
+            );
+          await pause();
+          measure(
+            `after ${close} the dialog is open:`,
+            screen.queryByRole("dialog", { name: ask }) !== null,
+            false,
+          );
+          measure(`${close} started the reads`, desk.since(before), [
+            "calendar 7",
+          ]);
+          measure(
+            `after ${close} the panel shows`,
+            panelNow(language, done),
+            READING,
+          );
+          measure(
+            `after ${close} the focus is on`,
+            focusPlace(language),
+            PANEL_CONTENT,
+          );
+          await desk.finish();
+          measure(
+            `the reads after ${close}:`,
+            desk.since(before),
+            CALENDAR_THEN_PANEL,
+          );
+          const gone = changed === saved;
+          measure(
+            `read again, "${name}" shows`,
+            tileNumber(name),
+            gone ? "0" : "1",
+          );
+          measure(
+            `read again, the guest's buttons:`,
+            buttonsOf(step.guest),
+            gone ? [] : [button],
+          );
+          measure(
+            "read again, the focus is on",
+            focusPlace(language),
+            PANEL_CONTENT,
+          );
+          report();
+        }
+
+        // Nothing left the app: "not saved" is true, and the step can be sent again.
+        signInToken("");
+        const { desk, sent, dialog } = await openRealDesk(
+          step,
+          language,
+          lost,
+          {},
+        );
+        const { measure, report } = oneCase(
+          `(${language}) ${step.name} of ${step.guest}, never sent (no sign-in token)`,
+        );
+        const before = desk.count();
+        await sendStep(dialog);
+        measure("the times it was sent:", sent.length, 0);
+        measure(
+          "the dialog says",
+          saidIn(dialog, language),
+          startOf(SAYS[language].notSaved),
+        );
+        measure("its button is", onOrOff(submitOf(dialog)), "on");
+        press(
+          dialog.querySelector(".ui-dlg-buttons button"),
+          "The dialog's Cancel",
+        );
+        await pause();
+        measure("the reads after Cancel:", desk.since(before), []);
+        measure("after Cancel the guest's buttons:", buttonsOf(step.guest), [
+          button,
+        ]);
+        report();
+      }
+      reportAll();
+    });
+
+    it("TEST-FE-2838 (UX-42, UX-45, T09e) a check-in or check-out in the Today panel refused with 409 or 412 closes its dialog, reads again and says why above the new list, with the guest's name and the focus in the panel; the message goes with the panel or the next step; after another refusal the dialog stays and nothing is read", async () => {
+      document.addEventListener("click", focusPressed, true);
+      signInToken(TOKEN);
+      const { oneCase, reportAll } = caseList();
+      /** The message about a refused step in the open Today panel: its text and its bold part. */
+      const message = (language: Words, sentence: string) => {
+        const notice = Array.from(
+          drawerOf(language)?.querySelectorAll(".ui-notice.warn") ?? [],
+        ).find((each) => each.textContent.includes(sentence));
+        return {
+          text: notice?.textContent.trim() ?? "nothing",
+          bold: notice?.querySelector("b")?.textContent ?? "nothing",
+        };
+      };
+      const showsSentence = (sentence: string) =>
+        document.body.textContent.includes(sentence);
+
+      for (const { step, language } of STEP_CASES) {
+        const { tile: name, button, ask, done } = step[language];
+        const words = PANEL_WORDS[language];
+        for (const { status, says, changed } of [
+          // Another person moved the times; the guest still has the step to do.
+          {
+            status: 412,
+            says: "stale",
+            changed: { version: 9, check_in_time: 900, check_out_time: 900 },
+          },
+          // Another person did the step already.
+          {
+            status: 409,
+            says: "notNow",
+            changed: { version: 9, status: doneStatus(step) },
+          },
+        ] as const) {
+          const sentence = SAYS[language][says];
+          const { desk, dialog } = await openRealDesk(
+            step,
+            language,
+            refuses(status),
+            changed,
+          );
+          const { measure, report } = oneCase(
+            `(${language}) ${step.name} of ${step.guest} refused with ${String(status)}`,
+          );
+          const before = desk.count();
+          await sendStep(dialog);
+          const open = screen.queryByRole("dialog", { name: ask }) !== null;
+          measure("the old dialog is open:", open, false);
+          measure("the panel and the Calendar started", desk.since(before), [
+            "calendar 7",
+          ]);
+          measure("the panel shows", panelNow(language, done), READING);
+          const right = { text: `${ask} ${sentence}`, bold: ask };
+          measure("the panel says", message(language, sentence), right);
+          measure("the focus is on", focusPlace(language), PANEL_CONTENT);
+          await desk.finish();
+          measure(
+            "all the reads after it:",
+            desk.since(before),
+            CALENDAR_THEN_PANEL,
+          );
+          measure(
+            "read again, the panel says",
+            message(language, sentence),
+            right,
+          );
+          measure(
+            "read again, the focus is on",
+            focusPlace(language),
+            PANEL_CONTENT,
+          );
+          const row = panelNow(language, done).rows.find((each) =>
+            each.includes(step.guest),
+          );
+          measure(
+            "read again, the guest's row shows the new time:",
+            row?.includes("15:00") ?? "no row",
+            status === 412 ? true : "no row",
+          );
+          measure(
+            `read again, "${name}" shows`,
+            tileNumber(name),
+            status === 412 ? "1" : "0",
+          );
+          // With the old dialog still open there is no panel to go on with.
+          if (!open && status === 412) {
+            const again = await askStep(step, language);
+            measure(
+              "the next step is open, the message shows:",
+              showsSentence(sentence),
+              false,
+            );
+            measure(
+              "the next step is open, the ticks made:",
+              again.querySelectorAll("input:checked").length,
+              0,
+            );
+            await sendStep(again);
+            measure(
+              "the next step sends the version",
+              vi.mocked(desk.api.step).mock.calls.at(-1)?.[3]?.version,
+              9,
+            );
+          }
+          if (!open && status === 409) {
+            press(
+              screen.queryByRole("button", { name: words.close }),
+              words.close,
+            );
+            measure(
+              "the panel is closed, the message shows:",
+              showsSentence(sentence),
+              false,
+            );
+            press(tile(name), name);
+            measure(
+              "the panel is opened again, the message shows:",
+              showsSentence(sentence),
+              false,
+            );
+          }
+          report();
+        }
+
+        for (const { status, says } of [
+          { status: 403, says: "noRight" },
+          { status: 422, says: "refused" },
+          { status: 401, says: "notSaved" },
+        ] as const) {
+          const { desk, sent, dialog } = await openRealDesk(
+            step,
+            language,
+            refuses(status),
+            {},
+          );
+          const { measure, report } = oneCase(
+            `(${language}) ${step.name} of ${step.guest} refused with ${String(status)}`,
+          );
+          const before = desk.count();
+          await sendStep(dialog);
+          measure("the times it was sent:", sent.length, 1);
+          measure(
+            "the dialog says",
+            saidIn(dialog, language),
+            startOf(SAYS[language][says]),
+          );
+          measure("its button is", onOrOff(submitOf(dialog)), "on");
+          press(
+            dialog.querySelector(".ui-dlg-buttons button"),
+            "The dialog's Cancel",
+          );
+          await pause();
+          measure("the reads after Cancel:", desk.since(before), []);
+          measure("after Cancel the guest's buttons:", buttonsOf(step.guest), [
+            button,
+          ]);
+          report();
+        }
+      }
+
+      // The panel's read after the refusal fails: the message, the notice and Try again.
+      const { ask, done } = CHECK_OUT.en;
+      const { desk, dialog } = await openRealDesk(
+        CHECK_OUT,
+        "en",
+        refuses(412),
+        { version: 9 },
+      );
+      const { measure, report } = oneCase(
+        `(en) check-out of ${CHECK_OUT.guest} refused with 412, the panel's read after it failed`,
+      );
+      await sendStep(dialog);
+      await desk.finish((read) => read.name !== "bookings");
+      measure("the panel says", message("en", SAYS.en.stale), {
+        text: `${ask} ${SAYS.en.stale}`,
+        bold: ask,
+      });
+      measure("the panel shows", panelNow("en", done), {
+        ...READING,
+        loading: 0,
+        failed: 1,
+      });
+      measure("Try again shows:", retryOf("panel", "en") !== undefined, true);
+      report();
+      reportAll();
+    });
+
+    it("TEST-FE-2840 (UX-45, T09e) a step on the page of one booking with no clear answer says it is not known if it was saved; after it, and after a 409 or 412, the booking is read again and no step can be sent until a read works, what was typed stays, and a read that fails says so with Try again; after another refusal, or a step that was never sent, nothing is read", async () => {
+      interface PageStep {
+        name: string;
+        en: string;
+        km: string;
+        booking: Booking;
+        /** The booking once the step is saved: the button is gone. */
+        saved: Partial<Booking>;
+        /** A field the desk typed in before it pressed the button. */
+        field?: string;
+        prepare?: () => void;
+      }
+      const damage: Booking["damages"][number] = {
+        damage_id: "dm-1",
+        description: "Broken lamp",
+        amount_usd_cents: 1500,
+        status: "WAITING",
+        decided_at: null,
+        decision_note: null,
+        from_deposit_usd_cents: 0,
+        invoice_id: null,
+        invoice_number: null,
+      };
+      const bill: PageStep = {
+        name: "bill",
+        en: "Make the Invoice",
+        km: "ចេញវិក្កយបត្រ",
+        booking: BOOKING,
+        saved: { payment: "UNPAID", invoice: INVOICE },
+        field: "ss-can-why",
+      };
+      const steps: PageStep[] = [
+        bill,
+        {
+          name: "deposit",
+          en: "Take the deposit",
+          km: "ទទួលប្រាក់កក់",
+          booking: BOOKING,
+          saved: { deposit: DEPOSIT },
+          field: "ss-dep-ref",
+          prepare: () => {
+            press(
+              document.querySelectorAll('input[name="ss-dep-kind"]')[1],
+              "Card hold",
+            );
+          },
+        },
+        {
+          name: "deposit/end",
+          en: "Return the deposit",
+          km: "ប្រគល់ប្រាក់កក់វិញ",
+          booking: checkedOut({ room_check: ROOM_DONE }),
+          saved: { deposit: { ...DEPOSIT, status: "RETURNED" } },
+        },
+        {
+          name: "cancel",
+          en: "Cancel the booking",
+          km: "លុបចោលការកក់",
+          booking: BOOKING,
+          saved: { status: "CANCELLED" },
+          field: "ss-can-why",
+        },
+        {
+          name: "decide",
+          en: "Charge the guest",
+          km: "គិតថ្លៃភ្ញៀវ",
+          booking: checkedOut({ room_check: ROOM_DONE, damages: [damage] }),
+          saved: { damages: [{ ...damage, status: "APPROVED" }] },
+          field: "ss-dmg-dm-1",
+        },
+      ];
+      const TYPED = "Typed by the desk";
+      const { oneCase, reportAll } = caseList();
+
+      const check = async (
+        step: PageStep,
+        language: Words,
+        how: string,
+        {
+          answer,
+          says,
+          server = "same",
+          readsAgain = true,
+          readFails = false,
+          cookie = TOKEN,
+        }: {
+          answer: Answer;
+          says: Said;
+          /** The booking after the step was sent. */
+          server?: "saved" | "changed" | "same";
+          readsAgain?: boolean;
+          readFails?: boolean;
+          cookie?: string;
+        },
+      ) => {
+        cleanup();
+        window.location.hash = "#/shortstays/st:b-1";
+        signInToken(cookie);
+        const words = PANEL_WORDS[language];
+        let booking = step.booking;
+        const reads: ((works: boolean) => void)[] = [];
+        const api = fakeApi({
+          get: vi.fn(() => {
+            const found = booking;
+            return new Promise<Booking>((resolve, reject) => {
+              reads.push((works) => {
+                if (works) resolve(found);
+                else reject(new ShortStaysError());
+              });
+            });
+          }),
+          step: vi.fn(shortStaysApi.step),
+          decide: vi.fn(shortStaysApi.decide),
+        });
+        // The answer waits, so the test sees which controls a running step turns off.
+        let release: () => void = () => undefined;
+        const waits = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        network(
+          () => waits.then(answer),
+          () => {
+            if (server !== "same")
+              booking = {
+                ...booking,
+                ...(server === "saved" ? step.saved : {}),
+                version: 9,
+              };
+          },
+        );
+        show({
+          api,
+          language,
+          capabilities: new Set([...DESK, "damage_charges.bill"]),
+        });
+        const endRead = (works: boolean) =>
+          pause(() => {
+            reads.at(-1)?.(works);
+          });
+        await pause();
+        await endRead(true);
+
+        const button = () =>
+          Array.from(document.querySelectorAll("button")).find(
+            (each) => each.textContent === step[language],
+          );
+        const typed = () =>
+          step.field === undefined
+            ? TYPED
+            : (document.getElementById(step.field) as HTMLInputElement | null)
+                ?.value;
+        step.prepare?.();
+        if (step.field !== undefined)
+          fireEvent.change(byId(step.field), { target: { value: TYPED } });
+        const enabled = Array.from(
+          document.querySelectorAll<
+            HTMLButtonElement | HTMLInputElement | HTMLSelectElement
+          >(".ui-split :is(button, input, select)"),
+        ).filter((each) => !each.disabled);
+        const pressed = button();
+        press(pressed, step[language]);
+        /** The controls of the steps: a running step turns them off. */
+        const controls = enabled.filter((each) => each.disabled);
+        expect(
+          controls.some((each) => each === pressed),
+          `${step.name}: "${step[language]}" is off while the step runs`,
+        ).toBe(true);
+        const on = () =>
+          controls.filter((each) => each.isConnected && !each.disabled).length;
+        const times = (sentence: string) =>
+          screen.queryAllByText(sentence).length;
+
+        release();
+        await waitFor(() => {
+          expect(
+            saidIn(document.body, language),
+            `${step.name}, ${how}: the page says something`,
+          ).not.toBe("nothing");
+        });
+        await pause();
+        const { measure, report } = oneCase(
+          `(${language}) ${step.name}, ${how}`,
+        );
+        const sentence = startOf(SAYS[language][says]);
+        const said = () => saidIn(document.body, language);
+        measure("the page says", said(), sentence);
+        measure(
+          "the booking was read again, times:",
+          reads.length - 1,
+          readsAgain ? 1 : 0,
+        );
+        measure(
+          `of ${String(controls.length)} step buttons and fields, on:`,
+          on(),
+          readsAgain ? 0 : controls.length,
+        );
+        measure(
+          `"${words.loading}" shows, times:`,
+          times(words.loading),
+          readsAgain ? 1 : 0,
+        );
+        measure("what was typed:", typed(), TYPED);
+        if (!readsAgain) {
+          report();
+          return;
+        }
+
+        if (readFails) {
+          await endRead(false);
+          const retry = screen.queryByRole("button", { name: words.retry });
+          measure("the read failed, the page says", said(), sentence);
+          measure(
+            `the read failed, "${words.failed}" and "${words.retry}" show:`,
+            [times(words.failed), retry !== null],
+            [1, true],
+          );
+          measure("the read failed, step controls on:", on(), 0);
+          measure("the read failed, what was typed:", typed(), TYPED);
+          if (retry !== null) press(retry, words.retry);
+          await pause();
+          measure(
+            `${words.retry}: the booking was read again, times:`,
+            reads.length - 1,
+            2,
+          );
+          measure(
+            `${words.retry}: "${words.loading}" and "${words.failed}" show:`,
+            [times(words.loading), times(words.failed)],
+            [1, 0],
+          );
+          measure(`${words.retry}: step controls on:`, on(), 0);
+        }
+
+        await endRead(true);
+        measure("a read worked, the page says", said(), sentence);
+        measure(
+          `a read worked, "${words.loading}" and "${words.failed}" show:`,
+          [times(words.loading), times(words.failed)],
+          [0, 0],
+        );
+        measure(
+          `a read worked, "${step[language]}" is`,
+          onOrOff(button()),
+          server === "saved" ? "gone" : "on",
+        );
+        if (server === "same") {
+          measure("a read worked, step controls on:", on(), controls.length);
+          measure("a read worked, what was typed:", typed(), TYPED);
+        }
+        report();
+      };
+
+      for (const language of ["en", "km"] as const) {
+        for (const step of steps) {
+          await check(step, language, "connection lost, the step is saved", {
+            answer: lost,
+            says: "unknown",
+            server: "saved",
+          });
+          await check(step, language, "503, the step is not saved", {
+            answer: refuses(503),
+            says: "unknown",
+          });
+        }
+        await check(bill, language, "an answer that cannot be read", {
+          answer: unreadable,
+          says: "unknown",
+          server: "saved",
+        });
+        await check(bill, language, "connection lost, then the read failed", {
+          answer: lost,
+          says: "unknown",
+          readFails: true,
+        });
+        await check(bill, language, "refused with 412", {
+          answer: refuses(412),
+          says: "stale",
+          server: "changed",
+        });
+        await check(bill, language, "refused with 412, then the read failed", {
+          answer: refuses(412),
+          says: "stale",
+          server: "changed",
+          readFails: true,
+        });
+        await check(bill, language, "refused with 409", {
+          answer: refuses(409),
+          says: "notNow",
+          server: "saved",
+        });
+        for (const [status, says] of [
+          [403, "noRight"],
+          [422, "refused"],
+          [401, "notSaved"],
+        ] as const)
+          await check(bill, language, `refused with ${String(status)}`, {
+            answer: refuses(status),
+            says,
+            readsAgain: false,
+          });
+        await check(bill, language, "never sent (no sign-in token)", {
+          answer: lost,
+          says: "notSaved",
+          readsAgain: false,
+          cookie: "",
+        });
+      }
+      reportAll();
+    });
+
+    it("TEST-FE-2842 (UX-45, T09e) when only the read of the booking sites fails, the Online card says so with Try again, which reads the whole panel; an empty list still says there are no calendar links, and a person who may not see the sites has no card", async () => {
+      const ONLINE = {
+        en: { name: "Online", none: "No calendar links yet" },
+        km: { name: "អនឡាញ", none: "មិនទាន់មានតំណប្រតិទិន" },
+      };
+      const site: SiteCalendar = {
+        calendar_id: "c-1",
+        unit_id: "u-501",
+        unit_number: "U501",
+        site_name: "Agoda",
+        import_url: "https://agoda.example/ical/1",
+        active: true,
+        last_read_at: "2026-11-04T03:00:00Z",
+        last_read_ok: true,
+        last_error: null,
+        version: 2,
+        holds: 0,
+      };
+      const { oneCase, reportAll } = caseList();
+      for (const language of ["en", "km"] as const) {
+        const words = PANEL_WORDS[language];
+        const { name, none } = ONLINE[language];
+        const openSites = async (
+          read: () => Promise<SiteCalendar[]>,
+          rights = [...DESK, "short_stays.approve"],
+        ) => {
+          cleanup();
+          window.location.hash = "#/shortstays";
+          const desk = heldDesk();
+          vi.mocked(desk.api.siteCalendars).mockImplementation(read);
+          show({ api: desk.api, language, capabilities: new Set(rights) });
+          await desk.finish();
+          return desk;
+        };
+        /** What the card says, where it leads, its colour and its button. */
+        const card = () => {
+          const found = tile(name);
+          if (found === undefined) return "no card";
+          const text = found.textContent;
+          return {
+            says: [none, words.failed, "04/11 10:00"].filter((each) =>
+              text.includes(each),
+            ),
+            link:
+              (found.closest("a") ?? found.querySelector("a"))?.getAttribute(
+                "href",
+              ) ?? "no link",
+            warn: found.classList.contains("warn"),
+            retry: Array.from(found.querySelectorAll("button")).map(
+              (each) => each.textContent,
+            ),
+          };
+        };
+        const otherCards = () =>
+          Array.from(document.querySelectorAll(".ss-kpi"))
+            .filter((each) => each !== tile(name))
+            .map((each) => each.querySelector("b")?.textContent);
+        const good = { link: "#/settings/sites", warn: false, retry: [] };
+
+        let works = false;
+        const desk = await openSites(() =>
+          works
+            ? Promise.resolve([site])
+            : Promise.reject(new ShortStaysError(503)),
+        );
+        const failed = oneCase(
+          `(${language}) only the booking sites read failed`,
+        );
+        failed.measure(`the ${name} card is`, card(), {
+          says: [words.failed],
+          link: "no link",
+          warn: true,
+          retry: [words.retry],
+        });
+        // Tonight, arriving, leaving, not paid.
+        failed.measure("the other cards show", otherCards(), [
+          "1",
+          "1",
+          "1",
+          "0",
+        ]);
+        const retry = tile(name)?.querySelector("button");
+        if (retry != null) {
+          works = true;
+          const before = desk.count();
+          press(retry, words.retry);
+          await pause();
+          failed.measure(
+            `${words.retry} started the reads`,
+            desk.since(before),
+            ["calendar 14", "bookings"],
+          );
+          failed.measure(
+            `${words.retry}: "${words.loading}" shows, times:`,
+            screen.queryAllByText(words.loading).length,
+            1,
+          );
+          await desk.finish();
+          failed.measure(`${words.retry} worked, the ${name} card is`, card(), {
+            says: ["04/11 10:00"],
+            ...good,
+          });
+        }
+        failed.report();
+
+        await openSites(() => Promise.resolve([]));
+        const empty = oneCase(`(${language}) no booking site has a link`);
+        empty.measure(`the ${name} card is`, card(), { says: [none], ...good });
+        empty.report();
+
+        await openSites(
+          () => Promise.reject(new ShortStaysError(403)),
+          [...DESK],
+        );
+        const noRight = oneCase(
+          `(${language}) a person who may not see the booking sites`,
+        );
+        noRight.measure(`the ${name} card is`, card(), "no card");
+        noRight.measure("the cards show", otherCards(), ["1", "1", "1", "0"]);
+        noRight.measure(
+          `"${words.failed}" shows, times:`,
+          notices(language).panel,
+          0,
+        );
+        noRight.report();
+      }
+      reportAll();
+    });
+
+    it("TEST-FE-2844 (UX-45, T09e) Later or Earlier, and then the panel's read fails: the old numbers go, and the notice and Try again show", async () => {
+      const { failed, retry } = PANEL_WORDS.en;
+      for (const way of ["Later", "Earlier"]) {
+        const desk = await openDesk("en");
+        press(
+          screen.queryByRole("button", { name: new RegExp(`^${way}`) }),
+          way,
+        );
+        await pause();
+        await desk.end(true);
+        expect(
+          desk.running().map((read) => read.name),
+          `${way}: the Calendar's read worked and the panel reads`,
+        ).toEqual(["calendar 14", "bookings"]);
+        const numbers = () => document.querySelectorAll(".ss-kpi").length;
+        // The same count sees the old numbers while the read runs.
+        expect(numbers(), `${way}: the numbers while the panel reads`).toBe(4);
+        await desk.end(false);
+        const says = notices("en");
+        const again = retryOf("panel", "en") !== undefined;
+        expect
+          .soft(
+            { numbers: numbers(), ...says, again },
+            `${way}, then the panel's read failed: ${String(numbers())} old numbers still show and ${says.panel === 0 ? "no notice" : "the notice"}${again ? `, with "${retry}"` : ""}, expected 0 numbers and "${failed}"`,
+          )
+          .toEqual({ numbers: 0, calendar: 0, panel: 1, again: true });
+      }
     });
   });
 
