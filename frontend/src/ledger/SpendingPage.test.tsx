@@ -3069,8 +3069,68 @@ function signInToken(cookie: string): void {
   vi.spyOn(document, "cookie", "get").mockReturnValue(cookie);
 }
 
+/**
+ * The reads of one page. They answer at once until `closing` is called. From then on they are
+ * counted, and they stay open until `answer` is called; the list then holds one new row.
+ */
+function readsAfterClose() {
+  const seen = { bills: 0, expenses: 0, expenseHolds: 0, form: 0 };
+  let counted = false;
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  const read =
+    <T,>(part: keyof typeof seen, before: T, after: T) =>
+    (): Promise<T> => {
+      if (!counted) return Promise.resolve(before);
+      seen[part] += 1;
+      return opened.then(() => after);
+    };
+  const newBill = { ...at(BILLS, 0), id: "b-9", bill_number: "SB270009" };
+  const newExpense = {
+    ...at(EXPENSES, 0),
+    id: "x-9",
+    expense_number: "EX270009",
+  };
+  const api: Partial<SpendingApi> = {
+    bills: read("bills", BILLS, [newBill, ...BILLS]),
+    expenses: read("expenses", EXPENSES, [newExpense, ...EXPENSES]),
+    expenseHolds: read("expenseHolds", HOLDS, HOLDS),
+    form: read("form", FORM, FORM),
+  };
+  return {
+    seen,
+    api,
+    closing: () => {
+      counted = true;
+    },
+    answer: () =>
+      act(async () => {
+        open();
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      }),
+  };
+}
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+function focusPlace(): string {
+  const place = document.activeElement;
+  if (place === null || place === document.body) return "nowhere";
+  const name = place.getAttribute("aria-label") ?? place.textContent.trim();
+  if (place.tagName === "SECTION") return `the list region ${name}`;
+  return `the ${name} ${place.tagName.toLowerCase()}`;
+}
+
 describe("A save whose result is not known (UX-45)", () => {
   afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -3292,5 +3352,159 @@ describe("A save whose result is not known (UX-45)", () => {
       new LedgerError(503, null),
       NOT_KNOWN_KM,
     );
+  });
+
+  it("TEST-FE-2821 (UX-45) Supplier bills and Expenses: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list again without the old rows; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing", async () => {
+    document.addEventListener("click", focusPressed, true);
+    const refuse = SAVES_WITHOUT_READ.filter((save) => save.tab === "expenses");
+    const saves = [...BILL_SAVES, ...EXPENSE_SAVES, ...refuse];
+    expect(saves).toHaveLength(7);
+    /** The button that opened the dialog. One in the page head stays; one in a row goes. */
+    const openers: Record<string, { button: string; stays: boolean }> = {
+      "Supplier bills, Add supplier bill": {
+        button: "Add supplier bill",
+        stays: true,
+      },
+      "Supplier bills, Pay": { button: "Pay", stays: false },
+      "Supplier bills, Reverse payment": {
+        button: "Reverse payment",
+        stays: false,
+      },
+      "Expenses, Record a bill": { button: "Record a bill", stays: true },
+      "Expenses, Void": { button: "Void", stays: false },
+      "Expenses, Approve and post": { button: "Decide", stays: false },
+      "Expenses, Refuse": { button: "Decide", stays: false },
+    };
+    const decide = ["Approve and post", "Refuse"];
+
+    const check = async (
+      save: LedgerSave,
+      how: string,
+      error: LedgerError,
+      known: boolean,
+      close: "Cancel" | "Escape" = "Cancel",
+    ) => {
+      const opener = openers[save.name];
+      if (opener === undefined) throw new Error(`no opener for ${save.name}`);
+      const reads = readsAfterClose();
+      const trip = roundTrip({ save: error });
+      await sendSave(
+        { ...save, api: (one) => ({ ...save.api(one), ...reads.api }) },
+        trip,
+      );
+      const found: Record<string, string> = {};
+      const expected: Record<string, string> = {};
+      const measure = (part: string, is: string, right: string) => {
+        found[part] = is;
+        expected[part] = right;
+      };
+      const dialog = screen.getByRole("dialog");
+      const button = (name: string) =>
+        within(dialog).getByRole<HTMLButtonElement>("button", { name });
+      const state = (name: string) => (button(name).disabled ? "off" : "on");
+      const sends = decide.includes(save.send) ? decide : [save.send];
+
+      // 1. The dialog, before and after a field is changed.
+      const right = known ? "on" : "off";
+      for (const name of sends)
+        measure(`the ${name} button`, state(name), right);
+      fireEvent.change(
+        at(within(dialog).getAllByLabelText(/^(Amount|Reason)/), 0),
+        { target: { value: "10" } },
+      );
+      for (const name of sends)
+        measure(
+          `the ${name} button after a field is changed`,
+          state(name),
+          right,
+        );
+      measure("the Cancel button", state("Cancel"), "on");
+      if (!known) {
+        fireEvent.click(button(save.send));
+        await waitFor(() => {
+          expect(dialogState()).not.toBe("open");
+        });
+      }
+      measure(
+        known
+          ? "the times it was sent"
+          : "the times it was sent when the button is pressed again",
+        String(trip.seen.saves),
+        "1",
+      );
+
+      // 2. The page, while the list is read again.
+      reads.closing();
+      if (close === "Escape") fireEvent.keyDown(document, { key: "Escape" });
+      else fireEvent.click(button("Cancel"));
+      const region =
+        save.tab === "bills" ? "Supplier bills to pay" : "Expenses";
+      const focus =
+        known || opener.stays
+          ? `the ${opener.button} button`
+          : `the list region ${region}`;
+      measure(`the dialog after ${close}`, dialogState(), "closed");
+      measure(
+        `the old rows after ${close}`,
+        document.querySelector("tbody tr") === null ? "gone" : "shown",
+        known ? "shown" : "gone",
+      );
+      measure(
+        `the Loading text after ${close}`,
+        screen.queryByText("Loading…") === null ? "not shown" : "shown",
+        known ? "not shown" : "shown",
+      );
+      measure(`the focus after ${close}`, focusPlace(), focus);
+
+      // 3. The page, when the list is read.
+      await reads.answer();
+      const times = known ? "0" : "1";
+      const onBills = save.tab === "bills";
+      measure(
+        `the list reads after ${close}`,
+        String(onBills ? reads.seen.bills : reads.seen.expenses),
+        times,
+      );
+      if (!onBills)
+        measure(
+          `the reads of the waiting expenses after ${close}`,
+          String(reads.seen.expenseHolds),
+          times,
+        );
+      measure(`the form reads after ${close}`, String(reads.seen.form), times);
+      measure(
+        "the new row of the list",
+        screen.queryByText(onBills ? "SB270009" : "EX270009") === null
+          ? "not shown"
+          : "shown",
+        known ? "not shown" : "shown",
+      );
+      measure("the focus when the list is read", focusPlace(), focus);
+      compare(`${save.name}, ${how}`, found, expected);
+    };
+
+    const lostAnswer = "no clear answer (no answer)";
+    for (const save of saves) {
+      await check(save, lostAnswer, new LedgerError(), false);
+      await check(
+        save,
+        "no clear answer (503)",
+        new LedgerError(503, null),
+        false,
+      );
+      await check(
+        save,
+        "the server refused the save (422)",
+        new LedgerError(422, "This month is closed"),
+        true,
+      );
+      await check(
+        save,
+        "the save was never sent",
+        new LedgerError(null, null, null, false),
+        true,
+      );
+    }
+    await check(PAY, lostAnswer, new LedgerError(), false, "Escape");
   });
 });
