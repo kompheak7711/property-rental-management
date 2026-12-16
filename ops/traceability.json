@@ -83077,6 +83077,29 @@
       "notes": "The addresses of Home's Check in today and Check out today (\"?show=arriving&tab=list\", \"?show=leaving&tab=list\") open the Bookings list on exactly the guests those cards count, with one more pressed button after All; All, a status, the Bookings tab and the side menu leave it; an empty list says so; a search typed before is cleared, and one typed here stays after Back from a booking."
     },
     {
+      "test_id": "TEST-FE-2826",
+      "upstream_ids": [
+        "DL-388",
+        "UI-023"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays: Leaving today shows the guests Home's Check out today counts, in Unit order, each with Check out, and \"N staying\" counts every checked-in guest as Home does, with a made-up calendar answer that follows the server's rule (a booking whose check-out day is the first day asked is not in it). Tonight, Arriving today, Not paid yet and the rooms to clean keep their rule, also after a check-out."
+    },
+    {
+      "test_id": "TEST-FE-2828",
+      "upstream_ids": [
+        "DL-388",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shortstays/ShortStaysPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Today panel of Short stays shows no number while the bookings read runs; when that read fails the panel says it could not be loaded, and Try again reads again and shows the guest who leaves today."
+    },
+    {
       "test_id": "TEST-FE-2775",
       "upstream_ids": [
         "DL-388"
