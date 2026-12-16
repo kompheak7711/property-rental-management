@@ -3489,6 +3489,561 @@ describe("Daily and weekly rent: Short stays", () => {
         "Sok Chea · U503",
       ]);
     });
+
+    // T09d (UX-45): the Today panel after a read that failed.
+    type Words = "en" | "km";
+    const PANEL_WORDS = {
+      en: {
+        loading: "Loading…",
+        failed: "This could not be loaded.",
+        retry: "Try again",
+        close: "Close",
+        title: "Today · 04/11/2026",
+        staying: (guests: number) => `${String(guests)} staying`,
+      },
+      km: {
+        loading: "កំពុងផ្ទុក…",
+        failed: "មិនអាចអានបានទេឥឡូវនេះ។",
+        retry: "សាកម្តងទៀត",
+        close: "បិទ",
+        title: "ថ្ងៃនេះ · 04/11/2026",
+        staying: (guests: number) => `កំពុងស្នាក់ ${String(guests)}`,
+      },
+    };
+    const CHECK_OUT = {
+      name: "check-out",
+      guest: "Sok Chea",
+      /** The guests still checked in after the step. */
+      staying: 0,
+      en: {
+        tile: "Leaving today",
+        button: "Check out",
+        ask: "Check out Sok Chea",
+        done: "Sok Chea is checked out.",
+      },
+      km: {
+        tile: "ចេញថ្ងៃនេះ",
+        button: "ចេញ",
+        ask: "ចុះឈ្មោះចេញ Sok Chea",
+        done: "Sok Chea បានចុះឈ្មោះចេញ។",
+      },
+    };
+    const CHECK_IN: typeof CHECK_OUT = {
+      name: "check-in",
+      guest: "Lim Dara",
+      staying: 2,
+      en: {
+        tile: "Arriving today",
+        button: "Check in",
+        ask: "Check in Lim Dara",
+        done: "Lim Dara is checked in.",
+      },
+      km: {
+        tile: "មកដល់ថ្ងៃនេះ",
+        button: "ចូល",
+        ask: "ចុះឈ្មោះចូល Lim Dara",
+        done: "Lim Dara បានចុះឈ្មោះចូល។",
+      },
+    };
+    const STEP_CASES = [CHECK_OUT, CHECK_IN].flatMap((step) =>
+      (["en", "km"] as const).map((language) => ({ step, language })),
+    );
+
+    /** A Calendar or bookings read, which waits until the test ends it. */
+    interface HeldRead {
+      name: string;
+      running: boolean;
+      end: (works: boolean) => void;
+    }
+    /** Does one thing, then lets every answer that is there reach the page. */
+    const pause = (change: () => void = () => undefined) =>
+      act(async () => {
+        change();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    /** Lim Dara arrives today and Sok Chea leaves today; a saved step changes the next reads. */
+    function heldDesk() {
+      let bookings: Booking[] = [READY, LEAVING];
+      const reads: HeldRead[] = [];
+      const one = (id: string): Booking => {
+        const found = bookings.find((each) => each.booking_id === id);
+        if (found === undefined) throw new Error(`no booking ${id}`);
+        return found;
+      };
+      // The answer is what the server had when the read started.
+      const hold = <T,>(name: string, found: T) =>
+        new Promise<T>((resolve, reject) => {
+          const read: HeldRead = {
+            name,
+            running: true,
+            end: (works) => {
+              read.running = false;
+              if (works) resolve(found);
+              else reject(new Error("no answer"));
+            },
+          };
+          reads.push(read);
+        });
+      const api = fakeApi({
+        calendar: (_, from, days) => {
+          const found = deskDay(from, days);
+          return hold(`calendar ${String(days)}`, {
+            ...found,
+            units: found.units.map((unit) => ({
+              ...unit,
+              bookings: unit.bookings.map((each) => ({
+                ...each,
+                status: one(each.booking_id).status,
+              })),
+            })),
+          });
+        },
+        list: vi.fn(() => hold("bookings", bookings)),
+        get: vi.fn((_: string, id: string) => Promise.resolve(one(id))),
+        step: vi.fn((_: string, id: string, which: string) => {
+          bookings = bookings.map((each) =>
+            each.booking_id === id
+              ? {
+                  ...each,
+                  status: which === "check-in" ? "CHECKED_IN" : "CHECKED_OUT",
+                  version: each.version + 1,
+                }
+              : each,
+          );
+          return Promise.resolve(one(id));
+        }),
+      });
+      const running = () => reads.filter((read) => read.running);
+      return {
+        api,
+        running,
+        /** How many reads there were so far. */
+        count: () => reads.length,
+        /** The names of the reads that started after the first `count`. */
+        since: (count: number) => reads.slice(count).map((read) => read.name),
+        /** Ends the reads that run now, and not the ones that start after them. */
+        end: (works: boolean, which = running()) =>
+          pause(() => {
+            for (const read of which) read.end(works);
+          }),
+        /** Ends every read, also the ones that start meanwhile. */
+        finish: async (works: (read: HeldRead) => boolean = () => true) => {
+          for (let round = 0; round < 10 && running().length > 0; round++)
+            await pause(() => {
+              for (const read of running()) read.end(works(read));
+            });
+        },
+      };
+    }
+    function press(element: Element | null | undefined, what: string) {
+      if (element == null) throw new Error(`${what} is not on the page`);
+      fireEvent.click(element);
+    }
+    const inCalendarPart = (element: Element) =>
+      element.closest(".ss-calmain") !== null;
+    /** How many times the Calendar part and the panel say "This could not be loaded." */
+    function notices(language: Words) {
+      const all = screen.queryAllByText(PANEL_WORDS[language].failed);
+      const calendar = all.filter(inCalendarPart).length;
+      return { calendar, panel: all.length - calendar };
+    }
+    function retryOf(part: "calendar" | "panel", language: Words) {
+      return screen
+        .queryAllByRole("button", { name: PANEL_WORDS[language].retry })
+        .find((each) => inCalendarPart(each) === (part === "calendar"));
+    }
+    /** What the panel shows: the saved message, its numbers, its rows and its notices. */
+    function panelNow(language: Words, done: string) {
+      return {
+        done: screen.queryAllByText(done).length,
+        numbers: document.querySelectorAll(".ss-kpi").length,
+        rows: Array.from(document.querySelectorAll(".ss-guests li")).map(
+          (row) => row.textContent,
+        ),
+        loading: screen.queryAllByText(PANEL_WORDS[language].loading).length,
+        failed: notices(language).panel,
+      };
+    }
+    /** The step buttons a guest has in the Today panel. */
+    function buttonsOf(guest: string): string[] {
+      return Array.from(document.querySelectorAll(".ss-guests li"))
+        .filter((row) => row.textContent.includes(guest))
+        .flatMap((row) =>
+          Array.from(row.querySelectorAll("button")).map(
+            (button) => button.textContent,
+          ),
+        );
+    }
+    const drawerOf = (language: Words) =>
+      screen.queryByRole("dialog", { name: PANEL_WORDS[language].title });
+    /** The page on the Week view: its own read asks 7 days, the panel's 14. */
+    async function openDesk(language: Words) {
+      cleanup();
+      window.location.hash = "#/shortstays";
+      const desk = heldDesk();
+      show({ api: desk.api, language });
+      await desk.finish();
+      press(document.querySelector(".ss-views button"), "The Week button");
+      await desk.finish();
+      return desk;
+    }
+    /** Opens the Today panel and the Check in or Check out dialog of the step's guest. */
+    async function askStep(step: typeof CHECK_OUT, language: Words) {
+      press(tile(step[language].tile), step[language].tile);
+      const row = Array.from(document.querySelectorAll(".ss-guests li")).find(
+        (each) => each.textContent.includes(step.guest),
+      );
+      press(row?.querySelector("button"), step[language].button);
+      await pause();
+      return screen.getByRole("dialog", { name: step[language].ask });
+    }
+    async function saveStep(
+      api: ShortStaysApi,
+      step: typeof CHECK_OUT,
+      dialog: HTMLElement,
+    ) {
+      for (const box of within(dialog).queryAllByRole("checkbox"))
+        fireEvent.click(box);
+      press(
+        dialog.querySelector('button[type="submit"]'),
+        "The dialog's button",
+      );
+      await pause();
+      expect(api.step, `${step.name} of ${step.guest}`).toHaveBeenCalledTimes(
+        1,
+      );
+    }
+
+    it("TEST-FE-2830 (UX-45, T09d) when the first Calendar read fails the Today panel still reads and shows its numbers; when both fail each part says so, and each Try again reads its own part", async () => {
+      const words = PANEL_WORDS.en;
+      const checkNumbers = (when: string) => {
+        for (const [name, number] of [
+          ["Tonight", "1"],
+          ["Arriving today", "1"],
+          ["Leaving today", "1"],
+          ["Not paid yet", "0"],
+        ] as const)
+          expect
+            .soft(
+              tileNumber(name),
+              `${when}: ${name} shows ${tileNumber(name)}, expected ${number}`,
+            )
+            .toBe(number);
+      };
+
+      const first = heldDesk();
+      show({ api: first.api });
+      await pause();
+      expect(first.since(0), "the Calendar reads first").toEqual([
+        "calendar 14",
+      ]);
+      await first.end(false);
+      const when = "the first Calendar read failed";
+      const says = screen.queryByText(words.loading) !== null;
+      const running = first.running().length;
+      const panelReads = first
+        .since(0)
+        .filter((name) => name === "bookings").length;
+      expect
+        .soft(
+          { loadingForNothing: says && running === 0, panelReads },
+          `${when}: the quick numbers ${says ? "say" : "do not say"} "Loading…" with ${String(running)} reads running; the panel made ${String(panelReads)} bookings reads, expected 1`,
+        )
+        .toEqual({ loadingForNothing: false, panelReads: 1 });
+      await first.finish();
+      checkNumbers(`${when}, the panel's read worked`);
+      expect
+        .soft(
+          notices("en"),
+          `${when}, the panel's read worked: only the Calendar part says "${words.failed}"`,
+        )
+        .toEqual({ calendar: 1, panel: 0 });
+      let before = first.count();
+      press(retryOf("calendar", "en"), "The Calendar's Try again");
+      await first.finish();
+      expect
+        .soft(
+          first.since(before),
+          `${when}: the Calendar's Try again reads the Calendar, then the panel`,
+        )
+        .toEqual(["calendar 14", "calendar 14", "bookings"]);
+      checkNumbers(`${when}, then its Try again worked`);
+      expect
+        .soft(notices("en"), "the Calendar's Try again worked: no notice")
+        .toEqual({ calendar: 0, panel: 0 });
+
+      cleanup();
+      const second = heldDesk();
+      show({ api: second.api });
+      await second.finish(() => false);
+      expect
+        .soft(
+          {
+            ...notices("en"),
+            loading: screen.queryAllByText(words.loading).length,
+            numbers: document.querySelectorAll(".ss-kpi").length,
+          },
+          `the Calendar read and the panel's read failed: each part says "${words.failed}" and no number shows`,
+        )
+        .toEqual({ calendar: 1, panel: 1, loading: 0, numbers: 0 });
+      before = second.count();
+      press(
+        retryOf("panel", "en"),
+        "Both reads failed: the panel's own Try again",
+      );
+      await pause();
+      expect
+        .soft(
+          second.since(before),
+          "both reads failed: the panel's Try again reads the panel only",
+        )
+        .toEqual(["calendar 14", "bookings"]);
+      await second.finish();
+      checkNumbers("both reads failed, then the panel's Try again worked");
+      expect
+        .soft(
+          notices("en"),
+          "both reads failed, then the panel's Try again worked: the Calendar part keeps its notice",
+        )
+        .toEqual({ calendar: 1, panel: 0 });
+    });
+
+    it("TEST-FE-2832 (UX-45, T09d) after a saved check-in or check-out the old button goes at once and the saved message stays, also when the Calendar read after it fails: the panel reads again and shows the new numbers", async () => {
+      for (const { step, language } of STEP_CASES) {
+        const words = PANEL_WORDS[language];
+        const { tile: name, button, done } = step[language];
+        const desk = await openDesk(language);
+        const dialog = await askStep(step, language);
+        const before = desk.count();
+        await saveStep(desk.api, step, dialog);
+        const saved = `(${language}) ${step.name} of ${step.guest} saved`;
+
+        const checkReading = (when: string) => {
+          expect
+            .soft(
+              {
+                ...panelNow(language, done),
+                drawer: drawerOf(language) !== null,
+              },
+              `${saved}, ${when}: the open Today panel shows "${done}" and "${words.loading}", and no old number, guest or button`,
+            )
+            .toEqual({
+              done: 1,
+              numbers: 0,
+              rows: [],
+              loading: 1,
+              failed: 0,
+              drawer: true,
+            });
+        };
+        expect
+          .soft(desk.since(before), `${saved}: the Calendar reads first`)
+          .toEqual(["calendar 7"]);
+        checkReading("the Calendar read runs");
+        await desk.end(false);
+        checkReading("the Calendar read failed and the panel's read runs");
+        await desk.finish();
+
+        const failed = `${saved}, the Calendar read after it failed`;
+        const left = buttonsOf(step.guest);
+        const panelReads = desk
+          .since(before)
+          .filter((read) => read === "bookings").length;
+        expect
+          .soft(
+            { left, panelReads },
+            `${failed}: "${button}" ${left.length > 0 ? "still shows" : "does not show"} for ${step.guest} under "${done}"; the panel made ${String(panelReads)} reads after the save, expected 1`,
+          )
+          .toEqual({ left: [], panelReads: 1 });
+        const drawer = drawerOf(language);
+        expect
+          .soft(
+            {
+              done: drawer?.textContent.includes(done),
+              staying: drawer?.textContent.includes(
+                words.staying(step.staying),
+              ),
+              number: tileNumber(name),
+            },
+            `${failed}: the open Today panel keeps "${done}" and says "${words.staying(step.staying)}"; ${name} shows ${tileNumber(name)}, expected 0`,
+          )
+          .toEqual({ done: true, staying: true, number: "0" });
+        expect
+          .soft(
+            notices(language),
+            `${failed}: only the Calendar part says "${words.failed}"`,
+          )
+          .toEqual({ calendar: 1, panel: 0 });
+
+        // The Calendar's Try again, behind the panel, repairs both.
+        press(
+          screen.queryByRole("button", { name: words.close }),
+          `${failed}: ${words.close}`,
+        );
+        const beforeRetry = desk.count();
+        press(
+          retryOf("calendar", language),
+          `${failed}: the Calendar's ${words.retry}`,
+        );
+        await desk.finish();
+        expect
+          .soft(
+            desk.since(beforeRetry),
+            `${failed}: the Calendar's Try again reads the Calendar, then the panel`,
+          )
+          .toEqual(["calendar 7", "calendar 14", "bookings"]);
+        expect
+          .soft(
+            {
+              ...notices(language),
+              done: screen.queryAllByText(done).length,
+              number: tileNumber(name),
+            },
+            `${failed}, then its Try again worked: no notice, "${done}" is on the page and ${name} shows 0`,
+          )
+          .toEqual({ calendar: 0, panel: 0, done: 1, number: "0" });
+      }
+    });
+
+    it("TEST-FE-2834 (UX-45, T09d) when the panel's own read fails after a saved check-in or check-out, the Today panel stays open with the saved message and Try again; an answer from before the save is dropped, and a failed read closes no open Check out dialog", async () => {
+      for (const { step, language } of STEP_CASES) {
+        const words = PANEL_WORDS[language];
+        const { tile: name, done } = step[language];
+        const desk = await openDesk(language);
+        const dialog = await askStep(step, language);
+        await saveStep(desk.api, step, dialog);
+        await desk.finish((read) => read.name !== "bookings");
+
+        const failed = `(${language}) ${step.name} of ${step.guest} saved, the panel's read after it failed`;
+        const onlyMessages = {
+          done: 1,
+          numbers: 0,
+          rows: [],
+          loading: 0,
+          failed: 1,
+        };
+        const shown = screen.queryAllByText(done).length;
+        const drawer = drawerOf(language);
+        expect
+          .soft(
+            { done: shown, drawer: drawer !== null },
+            `${failed}: "${done}" is ${shown > 0 ? "" : "not "}on the page and the Today panel is ${drawer === null ? "closed" : "open"}`,
+          )
+          .toEqual({ done: 1, drawer: true });
+        expect
+          .soft(
+            {
+              ...panelNow(language, done),
+              retry: retryOf("panel", language) !== undefined,
+              calendar: notices(language).calendar,
+            },
+            `${failed}: the panel shows "${done}", "${words.failed}" and "${words.retry}", and no number, guest or button`,
+          )
+          .toEqual({ ...onlyMessages, retry: true, calendar: 0 });
+
+        if (drawer !== null)
+          press(
+            within(drawer).queryByRole("button", { name: words.close }),
+            `${failed}: ${words.close}`,
+          );
+        expect
+          .soft(
+            {
+              ...panelNow(language, done),
+              drawer: drawerOf(language) !== null,
+            },
+            `${failed}, then ${words.close}: "${done}" and the notice are on the page`,
+          )
+          .toEqual({ ...onlyMessages, drawer: false });
+
+        const before = desk.count();
+        press(
+          retryOf("panel", language),
+          `${failed}: the panel's ${words.retry}`,
+        );
+        await pause();
+        expect
+          .soft(
+            desk.since(before),
+            `${failed}: the panel's Try again reads the panel only`,
+          )
+          .toEqual(["calendar 14", "bookings"]);
+        expect
+          .soft(
+            panelNow(language, done),
+            `${failed}, Try again reads: "${done}" stays and no old number or guest comes back`,
+          )
+          .toEqual({ ...onlyMessages, loading: 1, failed: 0 });
+        await desk.finish();
+        expect
+          .soft(
+            {
+              done: screen.queryAllByText(done).length,
+              number: tileNumber(name),
+              failed: notices(language).panel,
+            },
+            `${failed}, then Try again worked: "${done}" stays and ${name} shows ${tileNumber(name)}, expected 0`,
+          )
+          .toEqual({ done: 1, number: "0", failed: 0 });
+        press(tile(name), `${failed}, then Try again worked: ${name}`);
+        expect
+          .soft(
+            {
+              left: buttonsOf(step.guest),
+              staying: drawerOf(language)?.textContent.includes(
+                words.staying(step.staying),
+              ),
+            },
+            `${failed}, then Try again worked: the Today panel has no button for ${step.guest} and says "${words.staying(step.staying)}"`,
+          )
+          .toEqual({ left: [], staying: true });
+      }
+
+      /** Later was pressed: the Calendar is back and the panel's read still runs. */
+      const openWhilePanelReads = async () => {
+        const desk = await openDesk("en");
+        press(screen.queryByRole("button", { name: /Later/ }), "Later");
+        await pause();
+        await desk.end(true);
+        const old = desk.running();
+        expect(
+          old.map((read) => read.name),
+          "Later: the panel reads after the Calendar",
+        ).toEqual(["calendar 14", "bookings"]);
+        const dialog = await askStep(CHECK_OUT, "en");
+        return { desk, old, dialog };
+      };
+      const { guest } = CHECK_OUT;
+      const { button, ask } = CHECK_OUT.en;
+
+      const late = await openWhilePanelReads();
+      await saveStep(late.desk.api, CHECK_OUT, late.dialog);
+      await late.desk.end(true, late.old);
+      const back = buttonsOf(guest);
+      expect
+        .soft(
+          { button: back, number: tileNumber("Leaving today") },
+          `check-out of ${guest} saved, then a panel read from before it came back: "${button}" ${back.length > 0 ? "shows" : "does not show"} for ${guest}`,
+        )
+        .toEqual({ button: [], number: "no number" });
+      await late.desk.finish();
+      expect
+        .soft(
+          tileNumber("Leaving today"),
+          `check-out of ${guest} saved: Leaving today after the new read`,
+        )
+        .toBe("0");
+
+      const open = await openWhilePanelReads();
+      await open.desk.end(false, open.old);
+      const stays = screen.queryByRole("dialog", { name: ask }) !== null;
+      expect
+        .soft(
+          stays,
+          `a panel read failed while the dialog "${ask}" was open: the dialog ${stays ? "stays open" : "closed by itself"}`,
+        )
+        .toBe(true);
+    });
   });
 
   describe("Bookings and Housekeeping (owner 13/11/2026)", () => {
