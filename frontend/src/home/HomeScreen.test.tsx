@@ -1,4 +1,4 @@
-// DL-256 (parking step 5a): the Parking taken card. TEST-FE-2352.
+// DL-256 (parking step 5a), DL-388: the Vacant parking card. TEST-FE-2352, TEST-FE-2820.
 import {
   cleanup,
   fireEvent,
@@ -607,7 +607,7 @@ describe("Home", () => {
     expect(within(tasks).getAllByRole("button")).toHaveLength(4);
   });
 
-  it("TEST-FE-1931 (owner 12/11/2026, DL-388) an Owner sees the fifteen cards in the DL-388 order: the two Short stays cards, Low stock in place of Paid on time, and Attendance as a card in the place of Absent today; a read that fails leaves only its own card out", async () => {
+  it("TEST-FE-1931 (owner 12/11/2026, DL-388) an Owner sees the fifteen cards in the DL-388 order: the two Short stays cards, Low stock in place of Paid on time, and Absent today in place of Attendance; a read that fails leaves only its own card out", async () => {
     const all = new Set([
       "reports.home",
       "visit_requests.read",
@@ -663,6 +663,7 @@ describe("Home", () => {
       },
       attendanceApi: {
         day: vi.fn().mockResolvedValue({
+          absent_today: 1,
           people: [
             { no_check_out: true, scans: [] },
             {
@@ -701,9 +702,9 @@ describe("Home", () => {
       ).map((element) => element.textContent);
 
     showAll();
-    expect(await screen.findByText("Attendance")).toBeTruthy();
+    expect(await screen.findByText("Absent today")).toBeTruthy();
     await waitFor(() => {
-      // DL-388, with no parking spaces in PAGE (so no Parking taken card).
+      // DL-388, with no parking spaces in PAGE (so no Vacant parking card).
       expect(names()).toEqual([
         "Unpaid",
         "Paid this month",
@@ -718,7 +719,7 @@ describe("Home", () => {
         "Missing readings",
         "Low stock",
         "Approvals",
-        "Attendance",
+        "Absent today",
         "Birthdays",
       ]);
     });
@@ -738,13 +739,13 @@ describe("Home", () => {
     const low = card(/Low stock/);
     expect(low.textContent).toBe("Low stock2");
     expect(low.getAttribute("href")).toBe("#/products?show=low");
-    // Three people need a look: two scans to check, two with no check-out (one has both).
-    const attendance = card(/Attendance/);
-    expect(attendance.textContent).toBe(
-      "Attendance3Needs check 2 · No check-out 2",
+    // The server's number; the note says what to check: two scans, two with no check-out.
+    const absent = card(/Absent today/);
+    expect(absent.textContent).toBe(
+      "Absent today1Needs check 2 · No check-out 2",
     );
-    expect(attendance.getAttribute("href")).toBe("#/attendance?show=day");
-    expect(attendance).toHaveClass("warn");
+    expect(absent.getAttribute("href")).toBe("#/attendance?show=day");
+    expect(absent).toHaveClass("err");
     // The old banner above the cards is gone.
     expect(screen.queryByText(/Attendance needs attention/)).toBeNull();
     expect(
@@ -759,15 +760,24 @@ describe("Home", () => {
         catalogue: vi.fn().mockRejectedValue(new Error("down")),
       },
       attendanceApi: {
-        day: vi.fn().mockResolvedValue({ people: [] }),
+        day: vi.fn().mockResolvedValue({ absent_today: 0, people: [] }),
       },
     });
-    expect(await screen.findByText("Attendance")).toBeTruthy();
-    expect(card(/Attendance/).textContent).toBe("Attendance0");
-    expect(card(/Attendance/)).toHaveClass("none");
+    expect(await screen.findByText("Absent today")).toBeTruthy();
+    expect(card(/Absent today/).textContent).toBe("Absent today0");
+    expect(card(/Absent today/)).toHaveClass("none");
     expect(names()).not.toContain("Bookings");
     expect(names()).not.toContain("Checked in");
     expect(names()).not.toContain("Low stock");
+    cleanup();
+
+    showAll({
+      attendanceApi: { day: vi.fn().mockRejectedValue(new Error("down")) },
+    });
+    await waitFor(() => {
+      expect(names()).toHaveLength(14);
+    });
+    expect(names()).not.toContain("Absent today");
     cleanup();
 
     // A person without the three rights reads none of them.
@@ -781,7 +791,7 @@ describe("Home", () => {
     expect(quiet.shortStaysApi.list).not.toHaveBeenCalled();
     expect(quiet.productsApi.catalogue).not.toHaveBeenCalled();
     expect(quiet.attendanceApi.day).not.toHaveBeenCalled();
-    expect(names()).not.toContain("Attendance");
+    expect(names()).not.toContain("Absent today");
   });
 
   it("TEST-FE-1932 (owner 12/11/2026) every Home card and Tasks card holds its number beside its name, in the card's head, with the note under it; only Paid this month has a bar", async () => {
@@ -844,7 +854,9 @@ describe("Home", () => {
               .fn()
               .mockResolvedValue({ rules: {}, categories: [], products: [] }),
           },
-          attendanceApi: { day: vi.fn().mockResolvedValue({ people: [] }) },
+          attendanceApi: {
+            day: vi.fn().mockResolvedValue({ absent_today: 0, people: [] }),
+          },
         } as object)}
       />,
     );
@@ -872,7 +884,7 @@ describe("Home", () => {
         ["Missing readings", "#/utilities?show=missing"],
         ["Low stock", "#/products?show=low"],
         ["Approvals", "#/approvals"],
-        ["Attendance", "#/attendance?show=day"],
+        ["Absent today", "#/attendance?show=day"],
         ["Birthdays", "#/customers?show=birthdays"],
       ]);
     });
@@ -937,7 +949,7 @@ describe("Home", () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
-  it("TEST-FE-2352 (DL-256) parking spaces show as Parking taken after Vacant Units, in vehicle places with the places free, and open the Parking page; no spaces, no card", async () => {
+  it("TEST-FE-2352 (DL-256, DL-388) parking spaces show as Vacant parking after Vacant Units, in vehicle places with the places taken as the note, and open the Parking page; no spaces, no card", async () => {
     show(
       () =>
         Promise.resolve({
@@ -950,10 +962,9 @@ describe("Home", () => {
         }),
       { capabilities: new Set(["units.read"]) },
     );
-    expect(await screen.findByText("Parking taken")).toBeInTheDocument();
-    const parking = card(/Parking taken/);
-    expect(parking).toHaveTextContent("18 of 24");
-    expect(parking).toHaveTextContent("6 places free");
+    expect(await screen.findByText("Vacant parking")).toBeInTheDocument();
+    const parking = card(/Vacant parking/);
+    expect(parking.textContent).toBe("Vacant parking618 of 24 taken");
     expect(parking).toHaveAttribute("href", hashForPage("parking"));
     expect(card(/Vacant Units/).compareDocumentPosition(parking)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -973,13 +984,12 @@ describe("Home", () => {
       { capabilities: new Set(["units.read"]) },
     );
     expect(await screen.findByText("Vacant Units")).toBeInTheDocument();
-    expect(screen.queryByText("Parking taken")).toBeNull();
+    expect(screen.queryByText("Vacant parking")).toBeNull();
   });
 
   it("TEST-FE-2781 (DL-388) Home shows its cards in the DL-388 order: all 16 for a person who sees every card, and the same order with no empty place when a card is hidden (no parking spaces, no right to read it)", async () => {
-    // DL-388 (Home card order, answer a). Until T09, Bookings, Checked in, Parking taken and
-    // Attendance hold the places of Check in today, Check out today, Vacant parking and
-    // Absent today.
+    // DL-388 (Home card order, answer a). Until T09b, Bookings and Checked in hold the places
+    // of Check in today and Check out today.
     const DL_388 = [
       "Unpaid",
       "Paid this month",
@@ -990,12 +1000,12 @@ describe("Home", () => {
       "Leases ending soon",
       "Notices due",
       "Vacant Units",
-      "Parking taken",
+      "Vacant parking",
       "Problem reports",
       "Missing readings",
       "Low stock",
       "Approvals",
-      "Attendance",
+      "Absent today",
       "Birthdays",
     ];
     const all = new Set([
@@ -1041,7 +1051,9 @@ describe("Home", () => {
           products: [{ low_stock: true, discontinued: false }],
         }),
       },
-      attendanceApi: { day: vi.fn().mockResolvedValue({ people: [] }) },
+      attendanceApi: {
+        day: vi.fn().mockResolvedValue({ absent_today: 0, people: [] }),
+      },
     };
     const names = () =>
       Array.from(
@@ -1054,7 +1066,7 @@ describe("Home", () => {
       "Checked in",
       "Problem reports",
       "Low stock",
-      "Attendance",
+      "Absent today",
     ]);
     const cases = [
       {
@@ -1067,7 +1079,7 @@ describe("Home", () => {
         name: "no parking spaces",
         parking: { taken: 0, total: 0 },
         capabilities: all,
-        expected: DL_388.filter((label) => label !== "Parking taken"),
+        expected: DL_388.filter((label) => label !== "Vacant parking"),
       },
       {
         name: "a person who may read only Home",
@@ -1112,6 +1124,156 @@ describe("Home", () => {
           `${each.name}: every place in the Home card grid holds a card`,
         )
         .toEqual(each.expected.map(() => "card"));
+      cleanup();
+    }
+  });
+
+  it("TEST-FE-2820 (DL-388, UX-26, UX-50) Absent today shows the server's number, red only above 0 and a dash when the server sent none, with the scans to check and missing check-outs as its note; Vacant parking shows the free places with the places taken as its note; each opens its page", async () => {
+    const cardOf = (label: string) =>
+      Array.from(document.querySelectorAll(".ui-home-kpis a.ui-home-kpi")).find(
+        (link) => link.querySelector(".ui-kpi-label")?.textContent === label,
+      );
+    const names = () =>
+      Array.from(
+        document.querySelectorAll(".ui-home-kpis .ui-home-kpi .ui-kpi-label"),
+      ).map((element) => element.textContent);
+    const colourOf = (link: Element) => {
+      if (link.classList.contains("err")) return "red";
+      if (link.classList.contains("warn")) return "amber";
+      return link.classList.contains("none") ? "quiet" : "plain";
+    };
+    /** Compares one card with what it must show; a missing card names the cards that are there. */
+    const check = (
+      name: string,
+      label: string,
+      expected: {
+        number: string;
+        note: string | null;
+        colour: string;
+        address: string;
+      },
+    ) => {
+      const link = cardOf(label);
+      if (link === undefined) {
+        expect
+          .soft(
+            link,
+            `${name}: Home has no "${label}" card; its cards are ${names().join(", ")}`,
+          )
+          .toBeDefined();
+        return;
+      }
+      expect
+        .soft(
+          {
+            number: link.querySelector(".ui-kpi-value")?.textContent,
+            note: link.querySelector(".ui-kpi-note")?.textContent ?? null,
+            colour: colourOf(link),
+            address: link.getAttribute("href"),
+          },
+          `${name}: the number, note, colour and address of the "${label}" card`,
+        )
+        .toEqual(expected);
+    };
+
+    // Two people with a scan to check and one with no check-out: three lines to check, so the
+    // number of the card can never be taken from them.
+    const toCheck = [
+      { no_check_out: false, scans: [{ needs_check: true, accepted: false }] },
+      { no_check_out: false, scans: [{ needs_check: true, accepted: false }] },
+      { no_check_out: true, scans: [] },
+    ];
+    const note = "Needs check 2 · No check-out 1";
+    const days = [
+      {
+        name: "absent_today 2",
+        day: { absent_today: 2, people: toCheck },
+        expected: { number: "2", note, colour: "red" },
+      },
+      {
+        name: "absent_today 0",
+        day: { absent_today: 0, people: [] },
+        expected: { number: "0", note: null, colour: "quiet" },
+      },
+      {
+        name: "absent_today 0 with 2 scans to check",
+        day: { absent_today: 0, people: toCheck },
+        expected: { number: "0", note, colour: "quiet" },
+      },
+      {
+        name: "absent_today null with 2 scans to check",
+        day: { absent_today: null, people: toCheck },
+        expected: { number: "—", note, colour: "quiet" },
+      },
+      {
+        name: "absent_today left out",
+        day: { people: [] },
+        expected: { number: "—", note: null, colour: "quiet" },
+      },
+    ];
+    // The nine cards of PAGE come from the Home read; the daily sheet adds one.
+    const homeReadCards = 9;
+    for (const each of days) {
+      render(
+        <HomeScreen
+          active
+          attendanceApi={{ day: vi.fn().mockResolvedValue(each.day) }}
+          capabilities={new Set(["reports.home", "hr.attendance.read"])}
+          homeApi={{ home: vi.fn(() => Promise.resolve(PAGE)) }}
+          language="en"
+          propertyId="property-1"
+        />,
+      );
+      await waitFor(() => {
+        expect(
+          names(),
+          `${each.name}: the Home cards with the one of the daily sheet`,
+        ).toHaveLength(homeReadCards + 1);
+      });
+      check(each.name, "Absent today", {
+        ...each.expected,
+        address: "#/attendance?show=day",
+      });
+      cleanup();
+    }
+
+    const spaces = [
+      {
+        name: "parking 18 of 24 taken",
+        parking: { taken: 18, total: 24 },
+        expected: { number: "6", note: "18 of 24 taken", colour: "plain" },
+      },
+      {
+        name: "parking 24 of 24 taken",
+        parking: { taken: 24, total: 24 },
+        expected: { number: "0", note: "24 of 24 taken", colour: "quiet" },
+      },
+      {
+        name: "no parking spaces",
+        parking: { taken: 0, total: 0 },
+        expected: null,
+      },
+    ];
+    for (const each of spaces) {
+      show(
+        () =>
+          Promise.resolve({
+            ...PAGE,
+            cards: { ...PAGE.cards, parking_taken: each.parking },
+          }),
+        { capabilities: new Set(["reports.home"]) },
+      );
+      expect(await screen.findByText("Vacant Units")).toBeInTheDocument();
+      if (each.expected === null) {
+        expect
+          .soft(names(), `${each.name}: Home has no parking card`)
+          .toHaveLength(homeReadCards);
+      } else {
+        check(each.name, "Vacant parking", {
+          ...each.expected,
+          address: "#/parking",
+        });
+      }
       cleanup();
     }
   });

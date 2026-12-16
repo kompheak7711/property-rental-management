@@ -1,5 +1,5 @@
 // UI v81 (B4, design v81 Home): the Owner's money box on Home ("Financial summary", owner
-// 12/11/2026) and what the Attendance card counts.
+// 12/11/2026) and what the note of the Absent today card counts (DL-388).
 // Display only: the numbers come from the Ledger reports and the Attendance day sheet the app
 // already reads; nothing here works out money of its own beyond adding report lines.
 
@@ -240,7 +240,10 @@ export function OwnerMoney({
   );
 }
 
-/** Attendance lines that need a look today: scans to check and people with no check-out. */
+/**
+ * Attendance lines that need a look today, for the note of the Absent today card: scans to
+ * check and people with no check-out.
+ */
 export function attendanceToCheck(day: AttendanceDay): {
   total: number;
   scans: number;

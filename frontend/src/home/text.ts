@@ -29,10 +29,9 @@ const TEXT = {
   // Owner 12/11/2026: the Occupancy card is a Vacant card (vacant Units only).
   k_vac: ["Vacant Units", "បន្ទប់ទំនេរ"], // new
   k_vac_s: ["{0} Units · {1} reserved", "បន្ទប់ {0} · បានកក់ {1}"], // new
-  // DL-256 (parking step 5a)
-  k_park: ["Parking taken", "ចំណតដែលមានគេជួល"],
-  k_park_v: ["{0} of {1}", "{0} នៃ {1}"],
-  k_park_s: ["{0} places free", "នៅទំនេរ {0} កន្លែង"],
+  // DL-256 (parking step 5a), DL-388: the number is the places free.
+  k_vpark: ["Vacant parking", "ចំណតទំនេរ"], // new
+  k_vpark_s: ["{0} of {1} taken", "មានគេជួល {0} នៃ {1}"], // new
   // Owner 14/11/2026: "Unpaid", the same word as the Invoices card it opens ("Total unpaid").
   k_pend: ["Unpaid", "ប្រាក់មិនទាន់បង់"],
   k_paid: ["Paid this month", "បានបង់ខែនេះ"],
@@ -158,7 +157,7 @@ const TEXT = {
   tip_lease: ["Open Lease", "បើកកិច្ចសន្យា"],
   tip_appr: ["Open the draft", "បើកសេចក្តីព្រាង"],
   tip_letter: ["Open Notices", "បើកលិខិត"],
-  // UI v81 (design v81 Home): the Owner's money box and Attendance. Owner 12/11/2026: the box
+  // UI v81 (design v81 Home): the Owner's money box and Absent today. Owner 12/11/2026: the box
   // is named "Financial summary" and no longer says "Only the Owner sees this".
   // Full test 17/11/2026 (finding 1): when the books behind these cards were last updated.
   om_books: ["Books updated {0}", "សៀវភៅបញ្ជីបានធ្វើបច្ចុប្បន្នភាព {0}"],
@@ -177,8 +176,9 @@ const TEXT = {
   om_spent_s: ["Budget {0}", "ថវិកា {0}"], // new
   om_nobudget: ["No budget for this month", "គ្មានថវិកាសម្រាប់ខែនេះ"], // new
   om_profit: ["Profit this year", "ចំណេញឆ្នាំនេះ"], // new
-  // Owner 12/11/2026: Attendance is a card like the others, named "Attendance".
-  at_t: ["Attendance", "វត្តមាន"],
+  // DL-388: the same words as the card on the Attendance page (hr/text.ts). The note says the
+  // scans to check and the missing check-outs.
+  at_absent: ["Absent today", "អវត្តមានថ្ងៃនេះ"],
   at_n: [
     "Needs check {0} · No check-out {1}",
     "ត្រូវពិនិត្យ {0} · គ្មានការចុះចេញ {1}",

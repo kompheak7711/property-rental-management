@@ -74,10 +74,11 @@ Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every scre
 |---|---|---|
 | Financial summary | Owner money (on Home) | The Owner's money box on Home. "Owner's capital and drawings" stays the Ledger term. |
 | Vacant Units | Occupancy | The card counts only the vacant Units. |
+| Vacant parking | Parking taken | The vehicle places free. The note says how many are taken. |
 | Short stay bookings | | Bookings not checked in yet. |
 | Short stays checked in | | Guests staying now. |
 | Low stock | | Products at or below their reorder level. |
-| Attendance | Attendance needs attention | The Home card; the number is the people to check today. |
+| Absent today | Attendance, Attendance needs attention (on Home) | The people absent today, as the server counts them. The note says the scans to check and the missing check-outs. |
 
 ## Settings (owner 12/11/2026)
 
