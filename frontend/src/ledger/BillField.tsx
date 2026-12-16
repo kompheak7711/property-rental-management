@@ -23,7 +23,7 @@ import {
   type RecordBill,
   type RepeatedBill,
 } from "./billClient";
-import { LedgerError } from "./ledgerClient";
+import { beforeSave, LedgerError } from "./ledgerClient";
 import { accountName, money } from "./LedgerPage";
 import { lt } from "./text";
 
@@ -91,15 +91,16 @@ export async function sendWithBill<T>(
   search: BillSearch,
   send: () => Promise<T>,
 ): Promise<{ repeats: RepeatedBill[] } | { sent: T }> {
+  const searched = () => beforeSave(() => api.repeated(propertyId, search));
   if (draft.repeatReason.trim() === "") {
-    const repeats = await api.repeated(propertyId, search);
+    const repeats = await searched();
     if (repeats.length > 0) return { repeats };
   }
   try {
     return { sent: await send() };
   } catch (error) {
     if (error instanceof LedgerError && error.code === "BILL_REPEATED") {
-      return { repeats: await api.repeated(propertyId, search) };
+      return { repeats: await searched() };
     }
     throw error;
   }

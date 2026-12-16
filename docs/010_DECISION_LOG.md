@@ -5267,3 +5267,27 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text in the app or on the website.
 - **Links:** DL-210, DL-391.
 - **Decision date:** 2026-12-14.
+
+## DL-395 — A Ledger save whose result is not known never says "not saved"
+
+- **Type:** `OWNER DECISION` (owner, task T22, 16/12/2026: the plan's "go", with the split in three and the words "Reload the page"). No route, database, money rule or permission change.
+- **Before.** On the nine Ledger pages a save whose connection was lost, whose answer could not be read or that got a 5xx said "This was not saved. Try again." The server may have saved it, so a second try could record the same expense, bill or payment twice.
+- **Rule** (UI-017, UX-45).
+  - **Saved, but the read after it failed.** The page says it was saved, shows "—" for the number and says not to send it again.
+  - **Not known if it was saved.** The save was sent, and the answer is not a clear yes or a refusal (4xx). The page says it is not known, and to reload the page and check before trying again. It never says "not saved".
+  - A refusal, a save that was never sent (no sign-in token) and a failed step before the save (adding the supplier, the search for a repeated bill) keep the text that is true for them.
+  - On Supplier bills, Expenses and Expense requests the same dialog cannot send a save again after its result is not known, and Cancel reads the list again.
+  - No text says "saved only once" until the server takes a key against a repeat.
+- **Built.**
+  - The first case on Supplier bills, Expenses and Expense requests (task T21).
+  - The sentence of the second case on Supplier bills, Expenses, Expense requests, Bank and cash, Fixed assets, Month end, Budget, Books check and Opening: `LedgerError.mayBeSaved` and `beforeSave` (`frontend/src/ledger/ledgerClient.ts`), used by `failureText` and `supplierId` (`frontend/src/ledger/parts.tsx`) and `sendWithBill` (`frontend/src/ledger/BillField.tsx`).
+  - `docs/006_UI_SPECIFICATION.md` (UI-017) and `docs/UI_STANDARD.md` (UX-45 and section 5).
+- **Not built by this entry.**
+  - Task T22c: the Save button off after an unknown result, and Cancel reading the list again, on Supplier bills, Expenses and Expense requests. Until then Save stays on, and only the sentence warns the person.
+  - Task T22b: the key against a repeat of the same save, on the server. Its plan waits for the owner.
+  - The first case on Bank and cash, Fixed assets and Month end.
+  - The sentence in two places with a failure text of their own: a payment method's account and the riel of a refund (`LedgerPage.tsx`), and "Write again" of the Month note (`MonthNoteCard.tsx`).
+- **Tests.** New: TEST-FE-2815, TEST-FE-2817 (Supplier bills, Expenses, Expense requests) and TEST-FE-2819 (Bank and cash). Changed: TEST-FE-2813 asked for "This was not saved" after a 500, which was the fault; it now holds a real refusal, a 422 with its reason.
+- **Khmer:** one new sentence, `f_unknown` in `frontend/src/ledger/text.ts`. It needs the native check.
+- **Links:** DL-388.
+- **Decision date:** 2026-12-16.
