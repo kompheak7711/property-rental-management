@@ -3624,6 +3624,18 @@ a.ui-home-kpi.none {
   }
 }
 
+/* On a desktop the controls stay on the title's line: where both do not fit, the title takes a
+   second line and the controls keep their width. */
+@media (min-width: 1024px) {
+  .ui-card.pad0 > .ui-panel-head {
+    flex-wrap: nowrap;
+  }
+
+  .ui-card.pad0 > .ui-panel-head > .ui-panel-actions {
+    flex: none;
+  }
+}
+
 /* On a phone the controls are on the row under the title, at the left. */
 @media (max-width: 639px) {
   .ui-card.pad0 > .ui-panel-head > .ui-panel-actions {
