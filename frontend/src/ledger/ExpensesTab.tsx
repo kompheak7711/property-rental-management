@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, useCallback, useRef, useState } from "react";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
@@ -73,6 +73,20 @@ export function ExpensesTab({
   const [shown, setShown] = useState(ROWS_STEP);
   const formData = form.data;
   const rows = list.data;
+  const region = useRef<HTMLElement>(null);
+  const closeDialog = (notKnown: boolean) => {
+    setOpen(false);
+    setVoiding(null);
+    setDeciding(null);
+    if (!notKnown) return;
+    // The expense may be saved, so the old rows go until the lists are read (DL-395). The button
+    // in a row goes with them, so the region takes the focus (UX-42). A button in the page head
+    // stays, and Dialog gives the focus back to it.
+    region.current?.focus();
+    list.startOver();
+    holdList.startOver();
+    form.reload();
+  };
   return (
     <>
       <PageHeader
@@ -105,7 +119,12 @@ export function ExpensesTab({
           onRetry={form.reload}
         />
       )}
-      <section aria-label={lt(language, "x_title")} className="ui-card pad0">
+      <section
+        aria-label={lt(language, "x_title")}
+        className="ui-card pad0"
+        ref={region}
+        tabIndex={-1}
+      >
         {rows !== null && holdList.data === null && (
           <div className="ui-chead pad">
             <Waiting
@@ -320,9 +339,7 @@ export function ExpensesTab({
           api={api}
           hold={deciding}
           language={language}
-          onClose={() => {
-            setDeciding(null);
-          }}
+          onClose={closeDialog}
           onDone={(text) => {
             setDeciding(null);
             setDone(text);
@@ -337,9 +354,7 @@ export function ExpensesTab({
           api={api}
           expense={voiding}
           language={language}
-          onClose={() => {
-            setVoiding(null);
-          }}
+          onClose={closeDialog}
           onDone={(text) => {
             setVoiding(null);
             setDone(text);
@@ -353,9 +368,7 @@ export function ExpensesTab({
           api={api}
           form={formData}
           language={language}
-          onClose={() => {
-            setOpen(false);
-          }}
+          onClose={closeDialog}
           onSaved={(text) => {
             setOpen(false);
             setDone(text);
@@ -385,7 +398,7 @@ function VoidExpenseDialog({
   propertyId: string;
   expense: ExpenseRow;
   api: SpendingApi;
-  onClose: () => void;
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -428,9 +441,12 @@ function VoidExpenseDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "x39_void")}
+      submitOff={work.notKnown}
       title={lt(language, "x39_void_t", expense.expense_number)}
     >
       <p>
@@ -565,7 +581,7 @@ function HoldDialog({
   propertyId: string;
   hold: ExpenseHold;
   api: SpendingApi;
-  onClose: () => void;
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -607,7 +623,7 @@ function HoldDialog({
       actions={
         <button
           className="ui-btn danger"
-          disabled={work.busy}
+          disabled={work.busy || work.notKnown}
           onClick={refuse}
           type="button"
         >
@@ -617,9 +633,12 @@ function HoldDialog({
       }
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={approve}
       submitLabel={lt(language, "hx_approve")}
+      submitOff={work.notKnown}
       title={lt(language, "hx_t", money(hold.amount_cents))}
     >
       <dl className="ui-kv">

@@ -109,6 +109,7 @@ export function Dialog({
   submitLabel,
   closeLabel,
   busy = false,
+  submitOff = false,
   wide = false,
   actions,
   noButtons = false,
@@ -123,6 +124,8 @@ export function Dialog({
   submitLabel?: string;
   closeLabel: string;
   busy?: boolean;
+  /** Only the submit button is off; Cancel, Escape and the phone's Back still close (DL-395). */
+  submitOff?: boolean;
   /** Up to 820px, for a table with many columns. */
   wide?: boolean;
   /** More buttons after Close, for a dialog without a form (such as Reject and Confirm). */
@@ -222,7 +225,11 @@ export function Dialog({
       </button>
       {actions}
       {onSubmit !== undefined && (
-        <button className="ui-btn primary" disabled={busy} type="submit">
+        <button
+          className="ui-btn primary"
+          disabled={busy || submitOff}
+          type="submit"
+        >
           {submitLabel}
         </button>
       )}

@@ -195,7 +195,8 @@ Amended by DL-395 (owner, 2026-12-16): two cases are neither a plain success nor
 1. Saved, but the read after it failed. The screen says it was saved, shows "—" for the number it could not read, and says not to send it again. It never says "not saved". Built on Supplier bills, Expenses and Expense requests. Not built yet on Bank and cash, Fixed assets and Month end, which show the sentence of case 2 when that read gets no clear answer.
 2. Not known if it was saved: the save was sent, and the connection was lost, the answer could not be read or the server answered with a 5xx. The screen never says "not saved". It says that it is not known, and to reload the page and check before trying again. A refusal (4xx), a save that was never sent and a failed step before the save are not this case: they keep the text that is true for them.
    - Built: the sentence, in the save dialogs and forms of the nine Ledger pages (Supplier bills, Expenses, Expense requests, Bank and cash, Fixed assets, Month end, Budget, Books check, Opening).
-   - Not built yet (task T22c): on Supplier bills, Expenses and Expense requests the same dialog cannot send the save again (its Save button is off), and Cancel reads the list again. Until then Save stays on, and only the sentence warns the person.
+   - Built on Supplier bills and Expenses (task T22c): the same dialog cannot send the save again (its Save button is off), and Cancel reads the list again. The old rows do not show while the list is read.
+   - Not built yet on Expense requests (task T22d): there Save stays on, and only the sentence warns the person.
    - A text may say "saved only once" only where the server takes a key against a repeat of the same save.
 
 # 5. Tables, Filters, Search, and Sorting
