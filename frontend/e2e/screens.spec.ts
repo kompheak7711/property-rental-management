@@ -23,8 +23,8 @@
 // The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
 // The top row of each Attendance card (check 15, UX-34) has padding, its controls at the right
 // and the shift switch on the next row.
-// Back on a phone (check 16, UX-45) leaves the Pay dialog of Supplier bills open while its save is
-// still running, and closes it after the answer.
+// Back on a phone (check 16, UX-45), also two steps at once, leaves the Pay dialog of Supplier
+// bills open while its save is still running, and closes it after the answer.
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -1147,8 +1147,10 @@ test("card grid, a stretched card is caught, en at 1440×900", async ({
 // 16. Back on a phone while a save is running (T22e, UX-45). On a phone a form dialog is one step
 //     of the browser history, and Back closes it. The person goes from Expense requests to
 //     Supplier bills, pays SB270043, and the answer is held. Back, pressed twice, leaves the
-//     dialog and the address as they are. Then the server answers 503: the dialog says it is not
-//     known if this was saved, its Pay button stays off, and Back closes it.
+//     dialog and the address as they are, and so does a Back of two steps at once, which passes
+//     the page's own step too. Then the server answers 503: the dialog says it is not known if
+//     this was saved, its Pay button stays off, and Back closes it. The next Back goes to Expense
+//     requests.
 test("phone back while saving, Supplier bills, en at 390×844", async ({
   page,
 }) => {
@@ -1205,9 +1207,9 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
     .toBe(1);
 
   // Back, until the page has heard it and has drawn itself again.
-  const back = () =>
+  const back = (steps = 1) =>
     page.evaluate(
-      () =>
+      (count) =>
         new Promise<void>((resolve) => {
           window.addEventListener(
             "popstate",
@@ -1216,8 +1218,9 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
             },
             { once: true },
           );
-          window.history.back();
+          window.history.go(-count);
         }),
+      steps,
     );
   const address = () => new URL(page.url()).hash;
 
@@ -1232,6 +1235,22 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
       `${what}: the address changed after ${press}, while the save is still running`,
     ).toBe(bills.hash);
   }
+
+  // Two steps at once: the dialog's own step and the page's step are both gone then.
+  await back(2);
+  const billsPage = page.locator('.shell-page[data-page="bills"]');
+  const seen = (dialogOpen: boolean, pageShown: boolean, at: string) =>
+    `the Pay dialog is ${dialogOpen ? "open" : "not on the screen"}, Supplier bills is ${pageShown ? "shown" : "hidden"}, the address is ${at}`;
+  const now = seen(
+    (await dialog.count()) === 1,
+    await billsPage.isVisible(),
+    address(),
+  );
+  const right = seen(true, true, bills.hash);
+  expect(
+    now,
+    `${what}: after a Back of two steps at once, while the save is still running: ${now}; expected: ${right}`,
+  ).toBe(right);
 
   answer();
   await expect(
@@ -1252,4 +1271,9 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
     `${what}: the address changed when Back closed the dialog`,
   ).toBe(bills.hash);
   expect(sent, `${what}: the payment was sent more than once`).toBe(1);
+  await back();
+  expect(
+    address(),
+    `${what}: the next Back, after the dialog closed, does not go to the page before`,
+  ).toBe(from.hash);
 });

@@ -8,11 +8,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PHONE } from "./screenWidths";
 import { Dialog } from "./ui";
+import { useHashPage } from "./useHashPage";
 
+const FIRST = "#/units";
 const BEFORE = "#/home";
 const PAGE = "#/customers";
 const QUESTION = "Discard your changes?";
@@ -74,6 +77,113 @@ async function pressBack(): Promise<void> {
     window.history.back();
     await heard;
   });
+}
+
+type SaveResult = "saved" | "not known";
+
+/** The app in small: a page that is left stays mounted but hidden, and its dialog with it. */
+function Pages({ save }: { save: () => Promise<SaveResult> }) {
+  const page = useHashPage();
+  const [open, setOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      {page !== "customers" && <h1>{page}</h1>}
+      <div hidden={page !== "customers"}>
+        <h1>customers</h1>
+        {open && (
+          <Dialog
+            busy={busy}
+            closeLabel="Cancel"
+            onClose={() => {
+              setOpen(false);
+            }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setBusy(true);
+              void save().then((result) => {
+                setBusy(false);
+                if (result === "saved") setOpen(false);
+              });
+            }}
+            submitLabel="Save"
+            title="Edit name"
+          >
+            <label>
+              Name
+              <input />
+            </label>
+          </Dialog>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Does one thing, then waits until the history and the page are still. */
+async function settled(action: () => void): Promise<void> {
+  // Twice: a dialog that closes takes its own history step away, and the page hears that later.
+  for (const step of [action, () => undefined])
+    await act(async () => {
+      step();
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 20);
+      });
+    });
+}
+
+/** One Back of so many steps: two fast presses, or a choice from the browser's history list. */
+async function goBack(steps: number): Promise<void> {
+  await settled(() => {
+    window.history.go(-steps);
+  });
+}
+
+/** Opens the dialog on Customers, after two other pages. Returns the answer to its save. */
+async function openCustomers(): Promise<(result: SaveResult) => void> {
+  await clearPage();
+  for (const address of [FIRST, BEFORE, PAGE])
+    window.history.pushState(null, "", address);
+  let answer: (result: SaveResult) => void = () => undefined;
+  render(
+    <Pages
+      save={() =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      }
+    />,
+  );
+  return (result) => {
+    answer(result);
+  };
+}
+
+/** What the person has in front of them, in words. */
+function seen(
+  dialog: "open" | "closed" | "hidden with its page",
+  address: string,
+  page = address.replace("#/", ""),
+): string {
+  return `the dialog is ${dialog}, the page is ${page}, the address is ${address}`;
+}
+
+function seenNow(): string {
+  const dialog =
+    screen.queryByRole("dialog") !== null
+      ? "open"
+      : screen.queryByRole("dialog", { hidden: true }) !== null
+        ? "hidden with its page"
+        : "closed";
+  const page = screen.getByRole("heading", { level: 1 }).textContent;
+  return seen(dialog, window.location.hash, page);
+}
+
+function checkSeen(when: string, right: string[]): void {
+  const now = seenNow();
+  expect
+    .soft(right, `${when}: ${now}; expected: ${right.join(", or ")}`)
+    .toContain(now);
 }
 
 describe("The phone's Back on a form dialog (UX-45)", () => {
@@ -198,5 +308,67 @@ describe("The phone's Back on a form dialog (UX-45)", () => {
         "A wide window: the dialog added a history step, expected none",
       )
       .toBe(false);
+  });
+
+  it("TEST-FE-2831 (UX-45) on a phone, a Back of two or more steps at once while a save is running keeps the dialog, its page and the address; after the save the address is still that page, and the next Back goes to the page before; with no save running it leaves the page, as before", async () => {
+    setWidth("phone");
+    const open = seen("open", PAGE);
+    const closed = seen("closed", PAGE);
+
+    // Each number is one Back and its steps. A Back of three steps passes the page before, so
+    // the next Back may go to that page or to the one before it.
+    const presses = [
+      { backs: [2, 1, 2], next: [BEFORE] },
+      { backs: [3], next: [BEFORE, FIRST] },
+    ];
+    for (const { backs, next } of presses)
+      for (const result of ["saved", "not known"] as const) {
+        const answer = await openCustomers();
+        await settled(() => {
+          fireEvent.click(screen.getByRole("button", { name: "Save" }));
+        });
+        const pressed = `Back of ${backs.join(", then ")} steps while a save is running`;
+        for (const [index, steps] of backs.entries()) {
+          await goBack(steps);
+          checkSeen(
+            `Back of ${backs.slice(0, index + 1).join(", then ")} steps while a save is running`,
+            [open],
+          );
+        }
+        await settled(() => {
+          answer(result);
+        });
+        if (result === "saved")
+          checkSeen(`${pressed}, then the save went through`, [closed]);
+        else {
+          checkSeen(`${pressed}, then no clear answer`, [open]);
+          await goBack(1);
+          checkSeen(`${pressed}, then no clear answer and one Back`, [closed]);
+        }
+        await goBack(1);
+        checkSeen(
+          `${pressed}, then the dialog closed (${result}) and the next Back`,
+          next.map((address) => seen("closed", address)),
+        );
+      }
+
+    // No save is running: the dialog closes and the page before opens, as today.
+    for (const when of ["before a save", "after no clear answer"]) {
+      const answer = await openCustomers();
+      if (when !== "before a save") {
+        await settled(() => {
+          fireEvent.click(screen.getByRole("button", { name: "Save" }));
+        });
+        await settled(() => {
+          answer("not known");
+        });
+      }
+      await goBack(2);
+      checkSeen(`Back of 2 steps ${when}`, [seen("closed", BEFORE)]);
+      await goBack(1);
+      checkSeen(`Back of 2 steps ${when}, then the next Back`, [
+        seen("closed", FIRST),
+      ]);
+    }
   });
 });
