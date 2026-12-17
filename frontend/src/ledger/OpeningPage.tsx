@@ -126,24 +126,31 @@ export function OpeningBalances({
 }: OpeningBalancesProps) {
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<OpeningSheet>(active, read);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ propertyId: string; text: string } | null>(
+    null,
+  );
   const head = <PageHeader summary={lt(language, "ob_sub")} />;
+  // Also without the sheet: what was saved stays said when the read after it fails (DL-395).
+  const saved = (
+    <Done text={done?.propertyId === propertyId ? done.text : null} />
+  );
   if (data === null) {
     return (
       <>
         {head}
+        {saved}
         <Waiting failed={failed} language={language} onRetry={reload} />
       </>
     );
   }
   const finish = (text: string) => {
-    setDone(text);
+    setDone({ propertyId, text });
     reload();
   };
   return (
     <>
       {head}
-      <Done text={done} />
+      {saved}
       {data.opening === null ? (
         <StartCard
           api={api}
@@ -162,6 +169,9 @@ export function OpeningBalances({
           data={data}
           language={language}
           onDone={finish}
+          onOpen={() => {
+            setDone(null);
+          }}
           propertyId={propertyId}
         />
       )}
@@ -258,6 +268,7 @@ function DraftCards({
   canEdit,
   api,
   onDone,
+  onOpen,
 }: {
   language: Language;
   propertyId: string;
@@ -265,6 +276,8 @@ function DraftCards({
   canEdit: boolean;
   api: OpeningApi;
   onDone: (text: string) => void;
+  /** A dialog opens: the message of an earlier save never stands beside what becomes of this one. */
+  onOpen: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [items, setItems] = useState(false);
@@ -296,6 +309,7 @@ function DraftCards({
               <button
                 className="ui-btn"
                 onClick={() => {
+                  onOpen();
                   setEditing(true);
                 }}
                 type="button"
@@ -317,6 +331,7 @@ function DraftCards({
         canEdit={canEdit}
         language={language}
         onType={() => {
+          onOpen();
           setItems(true);
         }}
         start={opening.start_date}
@@ -372,6 +387,7 @@ function DraftCards({
             className="ui-btn primary"
             disabled={!canPost}
             onClick={() => {
+              onOpen();
               setPosting(true);
             }}
             type="button"

@@ -627,12 +627,12 @@ describe("Budget", () => {
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
     await heading(2027);
 
-    // After a read that failed the page shows no amounts and no message, so only the question.
+    // After a read that failed the page shows no amounts, but the red message stays (T31).
     await sendWithNoAnswer();
     vi.mocked(api.read).mockRejectedValueOnce(new Error("no read"));
     await leaveAndComeBack(unsure.rerender, api);
     const again = await screen.findByRole("button", { name: "Try again" });
-    asks("after a read that failed", true);
+    now("after a read that failed", null, true, NOT_KNOWN);
     fireEvent.click(again);
     await heading(2027);
     now("after Try again, without the amounts", NOT_SENT.en, true);
@@ -795,6 +795,345 @@ describe("Budget", () => {
     rerender(accountantPage(api));
     await screen.findByText(/The newer budget$/);
     shows("Property 1, a newer budget sent back", "$250.00");
+
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2867 keeps the saved message, or that it is not known, when the read after it fails, only for its own Property and year", async () => {
+    const READ_FAILED = "This list could not be loaded. Try again.";
+    const LOADING = "Loading…";
+    const SENT = "Budget 2027 sent to the Owner.";
+    const problems: string[] = [];
+
+    /** What the page must show: the green message, the red one, and under them the notice of the
+     * read. What is left out must not show. */
+    interface Shows {
+      saved?: string;
+      red?: string;
+      notice?: string;
+    }
+    const look = (moment: string, { saved, red, notice }: Shows) => {
+      const parts = [
+        ["saved message", ".ui-notice.ok p", saved],
+        ["red message", '[role="alert"]', red],
+      ] as const;
+      const waiting = [READ_FAILED, LOADING].flatMap((text) =>
+        screen.queryAllByText(text),
+      );
+      const compare = (
+        name: string,
+        elements: readonly Element[],
+        want = "none",
+      ) => {
+        const found =
+          elements.map((element) => element.textContent).join(" and ") ||
+          "none";
+        if (found !== want)
+          problems.push(`${moment}: the ${name} is "${found}", want "${want}"`);
+      };
+      for (const [name, selector, want] of parts) {
+        const elements = [...document.querySelectorAll(selector)];
+        compare(name, elements, want);
+        for (const element of elements)
+          for (const under of waiting)
+            if (
+              (element.compareDocumentPosition(under) &
+                Node.DOCUMENT_POSITION_FOLLOWING) ===
+              0
+            )
+              problems.push(
+                `${moment}: the ${name} is under "${under.textContent}", want it above`,
+              );
+      }
+      compare("notice of the read", waiting, notice);
+    };
+
+    /** Does `work` and waits until the answers it asked for are on the page. */
+    const settle = async (work: () => void) => {
+      work();
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    };
+    const click = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    const giveReason = (label: RegExp, button: string) => {
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(label), {
+        target: { value: "Made-up words" },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: button }));
+    };
+
+    let sheet = NEW_BUDGET;
+    let readFails = false;
+    const api = fakeApi({
+      read: vi.fn((_: string, year: number | null) =>
+        readFails
+          ? Promise.reject(new Error("no read"))
+          : Promise.resolve({ ...sheet, year: year ?? 2027 }),
+      ),
+    });
+    const open = async (
+      start: BudgetSheet,
+      who: Partial<BudgetPageProps> = {},
+    ) => {
+      cleanup();
+      sheet = start;
+      readFails = false;
+      const { rerender } = render(accountantPage(api, who));
+      await settle(() => undefined);
+      return (props: Partial<BudgetPageProps>) => {
+        rerender(accountantPage(api, { ...who, ...props }));
+      };
+    };
+    /** Try again, with what shows while it runs and after it. */
+    const tryAgain = async (
+      moment: string,
+      fails: boolean,
+      running: Shows,
+      after: Shows,
+    ) => {
+      readFails = fails;
+      click("Try again");
+      look(
+        `${moment}, while a Try again that ${fails ? "fails" : "works"} runs`,
+        { ...running, notice: LOADING },
+      );
+      await settle(() => undefined);
+      look(
+        `${moment}, after Try again ${fails ? "failed too" : "worked"}`,
+        after,
+      );
+    };
+
+    const owner = { capabilities: OWNER, actorId: OWNER_ID };
+    const decided = (status: Budget["status"]): BudgetSheet => ({
+      ...SHEET,
+      budgets: [{ ...WAITING, status, decision_note: "Made-up words" }],
+    });
+    const send = () => {
+      click("Send to the Owner");
+    };
+    const approve = () => {
+      click("Approve budget");
+    };
+    const sendBack = () => {
+      click("Send back");
+      giveReason(/^Reason/, "Send back");
+    };
+
+    // The four saves that work, each with a read after it that fails.
+    const saves: readonly {
+      name: string;
+      who: Partial<BudgetPageProps>;
+      before: BudgetSheet;
+      press: () => void;
+      after: BudgetSheet;
+      saved: string;
+    }[] = [
+      {
+        name: "Send by the Accountant",
+        who: {},
+        before: NEW_BUDGET,
+        press: send,
+        after: SHEET,
+        saved: SENT,
+      },
+      {
+        name: "Send of the Owner's own budget",
+        who: owner,
+        before: NEW_BUDGET,
+        press: () => {
+          send();
+          giveReason(/^Note/, "Send to the Owner");
+        },
+        after: decided("APPROVED"),
+        saved: "Budget 2027 approved.",
+      },
+      {
+        name: "Approve",
+        who: owner,
+        before: SHEET,
+        press: approve,
+        after: decided("APPROVED"),
+        saved: "Budget 2027 approved.",
+      },
+      {
+        name: "Send back",
+        who: owner,
+        before: SHEET,
+        press: sendBack,
+        after: decided("REPLACED"),
+        saved: "Budget 2027 sent back.",
+      },
+    ];
+    for (const { name, who, before, press, after, saved } of saves) {
+      await open(before, who);
+      readFails = true;
+      await settle(press);
+      const failed = { saved, notice: READ_FAILED };
+      look(`${name}, the read after it failed`, failed);
+      await tryAgain(name, true, { saved }, failed);
+      sheet = after;
+      await tryAgain(name, false, { saved }, { saved });
+    }
+
+    // The three saves with no clear answer. Another page of the app and back: the read fails.
+    const notKnown: readonly {
+      name: string;
+      who: Partial<BudgetPageProps>;
+      before: BudgetSheet;
+      press: () => void;
+      /** After a read that works: the red message of a send goes, that of a decision stays. */
+      after: Shows;
+    }[] = [
+      { name: "Send", who: {}, before: NEW_BUDGET, press: send, after: {} },
+      {
+        name: "Approve",
+        who: owner,
+        before: SHEET,
+        press: approve,
+        after: { red: NOT_KNOWN },
+      },
+      {
+        name: "Send back",
+        who: owner,
+        before: SHEET,
+        press: sendBack,
+        after: { red: NOT_KNOWN },
+      },
+    ];
+    const noAnswer = async (press: () => void) => {
+      vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
+      vi.mocked(api.decide).mockRejectedValueOnce(new Error("no answer"));
+      await settle(press);
+      vi.mocked(api.send).mockReset().mockResolvedValue();
+      vi.mocked(api.decide).mockReset().mockResolvedValue();
+      // The dialog of Send back stays open after it.
+      if (screen.queryByRole("dialog") !== null) click("Cancel");
+    };
+    for (const { name, who, before, press, after } of notKnown) {
+      const moment = `${name} with no clear answer`;
+      const show = await open(before, who);
+      await noAnswer(press);
+      look(moment, { red: NOT_KNOWN });
+      show({ active: false });
+      readFails = true;
+      await settle(() => {
+        show({ active: true });
+      });
+      const failed = { red: NOT_KNOWN, notice: READ_FAILED };
+      look(`${moment}, then a read that failed`, failed);
+      await tryAgain(moment, true, { red: NOT_KNOWN }, failed);
+      await tryAgain(moment, false, { red: NOT_KNOWN }, after);
+
+      // The failed read of another year, or of another Property, has no message of this one.
+      await open(before, who);
+      await noAnswer(press);
+      readFails = true;
+      await settle(() => {
+        click("2026");
+      });
+      look(`${moment}, then a failed read of 2026`, { notice: READ_FAILED });
+
+      const move = await open(before, who);
+      await noAnswer(press);
+      readFails = true;
+      await settle(() => {
+        move({ propertyId: "prop-2" });
+      });
+      look(`${moment}, then a failed read of another Property`, {
+        notice: READ_FAILED,
+      });
+    }
+
+    // The same two for a send that went through. Its message does not come after the read works.
+    await open(NEW_BUDGET);
+    await settle(send);
+    look("Send that worked", { saved: SENT });
+    readFails = true;
+    await settle(() => {
+      click("2026");
+    });
+    const year = "Send that worked, then 2026";
+    look(`${year}, the read failed`, { notice: READ_FAILED });
+    await tryAgain(year, false, {}, {});
+    await settle(() => {
+      click("2027");
+    });
+    look(`${year}, and back on 2027`, {});
+
+    const move = await open(NEW_BUDGET);
+    await settle(send);
+    readFails = true;
+    await settle(() => {
+      move({ propertyId: "prop-2" });
+    });
+    const property = "Send that worked, then another Property";
+    look(`${property}, the read failed`, { notice: READ_FAILED });
+    await tryAgain(property, false, {}, {});
+
+    // 2027 is not known, and then a send of 2026 is refused: each year has its own red message.
+    const show = await open(NEW_BUDGET);
+    await noAnswer(send);
+    await settle(() => {
+      click("2026");
+    });
+    const waits2026 = "A budget for 2026 is already waiting for approval.";
+    const reason2026 = `This could not be completed: ${waits2026}`;
+    vi.mocked(api.send).mockRejectedValueOnce(new LedgerError(422, waits2026));
+    await settle(send);
+    const refused = "2027 not known, then 2026 refused";
+    look(refused, { red: reason2026 });
+    show({ active: false });
+    readFails = true;
+    await settle(() => {
+      show({ active: true });
+    });
+    look(`${refused}, a failed read of 2026`, {
+      red: reason2026,
+      notice: READ_FAILED,
+    });
+    await tryAgain(refused, false, { red: reason2026 }, { red: reason2026 });
+    readFails = true;
+    await settle(() => {
+      click("2027");
+    });
+    look(`${refused}, a failed read of 2027`, {
+      red: NOT_KNOWN,
+      notice: READ_FAILED,
+    });
+
+    // A send of 2027 that ends while 2026 shows: its message is for 2027 only.
+    await open(NEW_BUDGET);
+    let end: () => void = () => undefined;
+    vi.mocked(api.send).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        end = resolve;
+      }),
+    );
+    await settle(send);
+    await settle(() => {
+      click("2026");
+    });
+    await settle(() => {
+      end();
+    });
+    const late = "Send of 2027 that ended on the page of 2026";
+    look(late, {});
+    readFails = true;
+    await settle(() => {
+      click("2027");
+    });
+    look(`${late}, then a failed read of 2027`, {
+      saved: SENT,
+      notice: READ_FAILED,
+    });
+    await tryAgain(late, false, { saved: SENT }, { saved: SENT });
 
     expect(problems, problems.join("\n")).toEqual([]);
   });

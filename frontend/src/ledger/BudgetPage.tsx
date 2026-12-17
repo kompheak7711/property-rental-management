@@ -151,6 +151,19 @@ function typedKey(propertyId: string, year: number): string {
   return `${propertyId} ${String(year)}`;
 }
 
+/** If a save with this key was for what the page shows. Before a year is chosen the Property is
+ * enough, because the server says which year it is. */
+function isFor(
+  key: string | null,
+  propertyId: string,
+  year: number | null,
+): boolean {
+  if (key === null) return false;
+  return year === null
+    ? key.startsWith(`${propertyId} `)
+    : key === typedKey(propertyId, year);
+}
+
 function same(a: Amounts, b: Amounts): boolean {
   return JSON.stringify(linesOf(a)) === JSON.stringify(linesOf(b));
 }
@@ -240,7 +253,9 @@ export function BudgetPage({
   );
   const [editing, setEditing] = useState<BudgetAccount | null>(null);
   const [asking, setAsking] = useState<"own" | "back" | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ key: string; text: string } | null>(null);
+  /** The Property and year of the last send or decision: its red message is about them. */
+  const [lastSave, setLastSave] = useState<string | null>(null);
   const work = useBusy(language);
   if (propertyId === "") {
     return (
@@ -253,10 +268,28 @@ export function BudgetPage({
   // The sheet of another Property never shows here while this one is being read.
   const data = readNow?.propertyId === propertyId ? readNow.sheet : null;
   const header = <PageHeader summary={lt(language, "hd_budget")} />;
+  const savedText = (of: number | null) =>
+    done !== null && isFor(done.key, propertyId, of) ? done.text : null;
   if (data === null) {
+    // What became of a save stays said when the read after it fails (DL-395), but only for the
+    // Property and year the page was asked for.
+    const lastIsHere = isFor(lastSave, propertyId, year);
+    const here: NotKnown = {
+      sends: notKnown.sends.filter((send) => isFor(send.key, propertyId, year)),
+      refused: lastIsHere ? notKnown.refused : null,
+    };
     return (
       <>
         {header}
+        <Done text={savedText(year)} />
+        <Failure
+          text={
+            work.busy
+              ? null
+              : (notKnownText(language, here) ??
+                (lastIsHere ? work.failure : null))
+          }
+        />
         <Waiting
           failed={answer.failed}
           language={language}
@@ -298,7 +331,7 @@ export function BudgetPage({
 
   const finished = (text: string) => {
     setAsking(null);
-    setDone(text);
+    setDone({ key, text });
     reload.current();
   };
   /** Puts the amounts of one account on the page. Amounts put back to the start are not kept, but
@@ -318,6 +351,7 @@ export function BudgetPage({
     });
   };
   const sendNow = (note: string | null) => {
+    setLastSave(key);
     work.run(
       async () => {
         try {
@@ -356,6 +390,7 @@ export function BudgetPage({
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
     setNotKnown(ALL_KNOWN);
+    setLastSave(key);
     work.run(async () => {
       await api.decide(propertyId, latest.id, approve, note);
       return lt(language, approve ? "bu_done" : "bu_backed_t", label);
@@ -427,7 +462,7 @@ export function BudgetPage({
   return (
     <>
       {header}
-      <Done text={done} />
+      <Done text={savedText(shown)} />
       {warns && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
@@ -446,7 +481,8 @@ export function BudgetPage({
                 aria-pressed={item.fiscal_year === shown}
                 key={item.fiscal_year}
                 onClick={() => {
-                  setDone(null);
+                  // A save can end after its year was left: its message waits for that year.
+                  setDone((last) => (last?.key === key ? null : last));
                   setYear(item.fiscal_year);
                 }}
                 type="button"

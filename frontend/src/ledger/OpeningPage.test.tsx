@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChartPage, OpeningTab } from "./ChartPage";
-import type { Chart, LedgerApi } from "./ledgerClient";
+import { type Chart, type LedgerApi, LedgerError } from "./ledgerClient";
 import type {
   OpeningApi,
   OpeningAsset,
@@ -591,5 +592,259 @@ describe("Opening balances: things owned before the start (DL-375)", () => {
     expect(
       await screen.findByRole("link", { name: "FA270001" }),
     ).toHaveAttribute("href", "#/fassets/FA270001");
+  });
+
+  it("TEST-FE-2869 keeps the saved message when the read after it fails, only for its own Property and until the next save", async () => {
+    const READ_FAILED = "This list could not be loaded. Try again.";
+    const LOADING = "Loading…";
+    const problems: string[] = [];
+
+    /** The green message (null: none), and under it the notice of the read (null: none). */
+    const look = (
+      moment: string,
+      saved: string | null,
+      notice: string | null,
+    ) => {
+      const messages = [...document.querySelectorAll(".ui-notice.ok p")];
+      const waiting = [READ_FAILED, LOADING].flatMap((text) =>
+        screen.queryAllByText(text),
+      );
+      const compare = (
+        name: string,
+        elements: readonly Element[],
+        want: string,
+      ) => {
+        const found =
+          elements.map((element) => element.textContent).join(" and ") ||
+          "none";
+        if (found !== want)
+          problems.push(`${moment}: the ${name} is "${found}", want "${want}"`);
+      };
+      compare("saved message", messages, saved ?? "none");
+      compare("notice of the read", waiting, notice ?? "none");
+      for (const message of messages)
+        for (const under of waiting)
+          if (
+            (message.compareDocumentPosition(under) &
+              Node.DOCUMENT_POSITION_FOLLOWING) ===
+            0
+          )
+            problems.push(
+              `${moment}: the saved message is under "${under.textContent}", want it above`,
+            );
+    };
+
+    /** Does `work` and waits until the answers it asked for are on the page. */
+    const settle = async (work: () => void) => {
+      work();
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    };
+    const click = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    /** Opens a dialog and presses its last button, with what is in it already. */
+    const through = (name: string, last: string) => () => {
+      click(name);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: last }));
+    };
+
+    const saves: readonly {
+      name: string;
+      before: OpeningSheet;
+      press: () => void;
+      after: OpeningSheet;
+      saved: string;
+    }[] = [
+      {
+        name: "Start the books",
+        before: NONE,
+        press: () => {
+          click("Start the books");
+        },
+        after: DRAFT,
+        saved: "The books start on 01/01/2027. Type the opening balances next.",
+      },
+      {
+        name: "Type the opening balances",
+        before: DRAFT,
+        press: through("Type the opening balances", "Save"),
+        after: DRAFT,
+        saved: "Opening balances saved.",
+      },
+      {
+        name: "Type items",
+        before: { ...DRAFT, accounts: ASSET_ACCOUNTS, assets: [BUILDING] },
+        press: through("Type items", "Save"),
+        after: { ...DRAFT, accounts: ASSET_ACCOUNTS, assets: [BUILDING] },
+        saved: "Items saved.",
+      },
+      {
+        name: "Post",
+        before: BALANCED,
+        press: through("Post opening balances", "Post opening balances"),
+        after: POSTED,
+        saved: "Opening balances posted.",
+      },
+    ];
+    for (const { name, before, press, after, saved } of saves) {
+      let sheet = before;
+      let readFails = false;
+      const api = fakeApi(before, {
+        read: vi.fn(() =>
+          readFails
+            ? Promise.reject(new Error("no read"))
+            : Promise.resolve(sheet),
+        ),
+      });
+      const page = (propertyId: string) => (
+        <OpeningBalances
+          active
+          api={api}
+          canEdit
+          language="en"
+          propertyId={propertyId}
+        />
+      );
+      cleanup();
+      const { rerender } = render(page("prop-1"));
+      await settle(() => undefined);
+      readFails = true;
+      await settle(press);
+      look(`${name}, the read after it failed`, saved, READ_FAILED);
+
+      click("Try again");
+      look(`${name}, while Try again runs`, saved, LOADING);
+      await settle(() => undefined);
+      look(`${name}, after Try again failed too`, saved, READ_FAILED);
+
+      readFails = false;
+      sheet = after;
+      await settle(() => {
+        click("Try again");
+      });
+      look(`${name}, after Try again worked`, saved, null);
+
+      // Another Property never shows the message of this one.
+      readFails = true;
+      await settle(() => {
+        rerender(page("prop-2"));
+      });
+      look(
+        `${name}, then a failed read of another Property`,
+        null,
+        READ_FAILED,
+      );
+      readFails = false;
+      await settle(() => {
+        click("Try again");
+      });
+      look(`${name}, then a read of another Property`, null, null);
+    }
+
+    // A second save that is not known, or refused, never stands under the message of the first one.
+    const ready: OpeningSheet = {
+      ...BALANCED,
+      accounts: ASSET_ACCOUNTS,
+      assets: [BUILDING],
+    };
+    const balances = {
+      press: through("Type the opening balances", "Save"),
+      saved: "Opening balances saved.",
+    };
+    const items = {
+      press: through("Type items", "Save"),
+      saved: "Items saved.",
+    };
+    const seconds = [
+      { button: "Type the opening balances", last: "Save", first: balances },
+      { button: "Type items", last: "Save", first: items },
+      {
+        button: "Post opening balances",
+        last: "Post opening balances",
+        first: balances,
+      },
+    ];
+    const answers = [
+      {
+        how: "with no clear answer",
+        answer: new LedgerError(),
+        said: "it is not known if this was saved",
+      },
+      {
+        how: "that is refused",
+        answer: new LedgerError(422, "Made-up reason."),
+        said: "This could not be completed: Made-up reason.",
+      },
+    ];
+    for (const { button, last, first } of seconds)
+      for (const { how, answer, said } of answers) {
+        const name = `"${first.saved}", then "${button}" ${how}`;
+        let saveFails = false;
+        let readFails = false;
+        const save = vi.fn(() =>
+          saveFails ? Promise.reject(answer) : Promise.resolve(),
+        );
+        const api = fakeApi(ready, {
+          read: vi.fn(() =>
+            readFails
+              ? Promise.reject(new Error("no read"))
+              : Promise.resolve(ready),
+          ),
+          setLines: save,
+          setAssets: save,
+          post: save,
+        });
+        const page = (active: boolean) => (
+          <OpeningBalances
+            active={active}
+            api={api}
+            canEdit
+            language="en"
+            propertyId="prop-1"
+          />
+        );
+        cleanup();
+        const { rerender } = render(page(true));
+        await settle(() => undefined);
+        await settle(first.press);
+        look(`${name}, after the first save`, first.saved, null);
+
+        saveFails = true;
+        click(button);
+        const dialog = screen.getByRole("dialog");
+        look(`${name}, the dialog is open`, null, null);
+        await settle(() => {
+          fireEvent.click(within(dialog).getByRole("button", { name: last }));
+        });
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(within(dialog).getByRole("alert")).toHaveTextContent(said);
+        await settle(() => {
+          fireEvent.click(
+            within(dialog).getByRole("button", { name: "Cancel" }),
+          );
+        });
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        look(`${name}, after Cancel`, null, null);
+
+        // The person leaves the page and comes back, and the read fails.
+        readFails = true;
+        rerender(page(false));
+        await settle(() => {
+          rerender(page(true));
+        });
+        look(`${name}, after the next read failed`, null, READ_FAILED);
+        readFails = false;
+        await settle(() => {
+          click("Try again");
+        });
+        look(`${name}, after Try again worked`, null, null);
+      }
+
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 });
