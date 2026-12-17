@@ -304,11 +304,10 @@ export interface SpendingApi {
     reason: string,
     key: string,
   ) => Promise<string>;
-  /** Add fixed asset sends no key yet (DL-397, "Not built"). */
   recordExpense: (
     propertyId: string,
     body: NewExpense,
-    key?: string,
+    key: string,
   ) => Promise<ExpenseSaved>;
   /** DL-373: big expenses that wait for the Owner, and the decided ones. */
   expenseHolds: (propertyId: string) => Promise<ExpenseHold[]>;
@@ -575,7 +574,7 @@ function billOf(value: unknown): SupplierBill {
 async function post(
   path: string,
   body: object,
-  key: string | undefined,
+  key: string,
 ): Promise<Record<string, unknown>> {
   return record(
     await request(path, {
@@ -583,7 +582,7 @@ async function post(
       headers: {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrfToken(),
-        ...(key === undefined ? {} : { "Idempotency-Key": key }),
+        "Idempotency-Key": key,
       },
       body: JSON.stringify(body),
     }),
