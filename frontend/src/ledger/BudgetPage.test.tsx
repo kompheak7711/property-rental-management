@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -131,6 +132,10 @@ const OLD_SAVED = {
 const NOT_KNOWN =
   "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
 const REFUSED = "This could not be completed: Refused.";
+const WAITS = "A budget for 2027 is already waiting for approval.";
+const REASON = `This could not be completed: ${WAITS}`;
+const NOT_SAVED = "This was not saved. Try again.";
+const NEVER_LEFT = new LedgerError(null, null, null, false);
 
 /** A budget that can be edited: nothing is sent yet, and it starts with last year's $200.00 a
  * month for account 6050. */
@@ -490,15 +495,21 @@ describe("Budget", () => {
     await screen.findByRole("alert");
     now("after a refused send", NOT_SENT.en, true, REFUSED);
 
+    /** Presses Send, gets `error`, and waits until the button is on again. */
+    const sendAndGet = async (error: Error) => {
+      vi.mocked(api.send).mockRejectedValueOnce(error);
+      const send = screen.getByRole("button", { name: "Send to the Owner" });
+      fireEvent.click(send);
+      await waitFor(() => {
+        expect(send).toBeEnabled();
+      });
+    };
+    await sendAndGet(NEVER_LEFT);
+    now("after a send that never left", NOT_SENT.en, true, NOT_SAVED);
+
     // A send with no clear answer: "not saved" never shows for amounts that may be saved. Only the
     // red message does, until an amount is changed or the page is read again.
-    const sendWithNoAnswer = async () => {
-      vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
-      fireEvent.click(
-        screen.getByRole("button", { name: "Send to the Owner" }),
-      );
-      await screen.findByText(NOT_KNOWN);
-    };
+    const sendWithNoAnswer = () => sendAndGet(new Error("no answer"));
     await sendWithNoAnswer();
     now("after a send with no clear answer", null, true, NOT_KNOWN);
 
@@ -509,8 +520,13 @@ describe("Budget", () => {
     await sendWithNoAnswer();
     now("after a second send with no clear answer", null, true, NOT_KNOWN);
 
+    // The first send is remembered too: it may be the one that was stored.
+    putDecember("6050", "300");
+    now("with the amounts of the first send again", null, true, NOT_KNOWN);
+    putDecember("6050", "350");
+
     // It was not stored. The account that is new in this read shows that the page has it.
-    sheet = {
+    const notStored: BudgetSheet = {
       ...NEW_BUDGET,
       accounts: [
         ...NEW_BUDGET.accounts,
@@ -522,6 +538,7 @@ describe("Budget", () => {
         },
       ],
     };
+    sheet = notStored;
     await leaveAndComeBack(rerender, api);
     await screen.findByRole("button", { name: "6020 · Water bill" });
     now(
@@ -538,6 +555,87 @@ describe("Budget", () => {
     await leaveAndComeBack(rerender, api);
     await screen.findByText(/^You sent this budget\./);
     now("after a read that shows the amounts on the server", null, false);
+
+    // $300.00 gets no clear answer, and the next send is refused or never leaves. The first one may
+    // be saved, so the page still remembers it, until a read of this year answers.
+    const refusals: readonly [string, LedgerError, string][] = [
+      ["refused (409, a reason)", new LedgerError(409, WAITS), REASON],
+      ["refused (422, a reason)", new LedgerError(422, WAITS), REASON],
+      ["refused (422, no reason)", new LedgerError(422), NOT_KNOWN],
+      ["refused (403)", new LedgerError(403, "Forbidden."), NOT_KNOWN],
+      ["that never left", NEVER_LEFT, NOT_KNOWN],
+    ];
+    for (const [kind, error, red] of refusals)
+      for (const changed of [false, true]) {
+        cleanup();
+        sheet = NEW_BUDGET;
+        const page = render(accountantPage(api));
+        await heading(2027);
+        const moment = `no clear answer, then a send ${kind} with ${changed ? "a changed amount" : "the same amounts"}`;
+        for (const stored of [false, true]) {
+          putDecember("6050", "300");
+          await sendWithNoAnswer();
+          if (changed) putDecember("6050", "350");
+          await sendAndGet(error);
+          if (!stored) {
+            now(`${moment}:`, changed ? NOT_SENT.en : null, true, red);
+            if (changed) {
+              putDecember("6050", "300");
+              now(`${moment}, and changed back:`, null, true, red);
+            }
+          }
+          sheet = stored
+            ? { ...SHEET, budgets: [{ ...WAITING, lines: repairs(30_000) }] }
+            : notStored;
+          await leaveAndComeBack(page.rerender, api);
+          if (stored) {
+            await screen.findByText(/^You sent this budget\./);
+            now(`${moment}, and a read that shows $300.00:`, null, changed);
+          } else {
+            await screen.findByRole("button", { name: "6020 · Water bill" });
+            now(
+              `${moment}, and a read without the amounts:`,
+              NOT_SENT.en,
+              true,
+            );
+          }
+        }
+      }
+
+    // Reads that cannot tell what became of the send: it stays remembered.
+    cleanup();
+    sheet = NEW_BUDGET;
+    const unsure = render(accountantPage(api));
+    await heading(2027);
+    putDecember("6050", "300");
+    let early: (value: BudgetSheet) => void = () => undefined;
+    vi.mocked(api.read).mockReturnValueOnce(
+      new Promise((resolve) => {
+        early = resolve;
+      }),
+    );
+    await leaveAndComeBack(unsure.rerender, api);
+    await sendWithNoAnswer();
+    early(notStored);
+    await screen.findByRole("button", { name: "6020 · Water bill" });
+    now("after a read that began before the send", null, true, NOT_KNOWN);
+
+    // With another year shown, the red message is what shows that the page remembers it.
+    fireEvent.click(screen.getByRole("button", { name: "2026" }));
+    await heading(2026);
+    now("after a read of another year", null, true, NOT_KNOWN);
+    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await heading(2027);
+
+    // After a read that failed the page shows no amounts and no message, so only the question.
+    await sendWithNoAnswer();
+    vi.mocked(api.read).mockRejectedValueOnce(new Error("no read"));
+    await leaveAndComeBack(unsure.rerender, api);
+    const again = await screen.findByRole("button", { name: "Try again" });
+    asks("after a read that failed", true);
+    fireEvent.click(again);
+    await heading(2027);
+    now("after Try again, without the amounts", NOT_SENT.en, true);
 
     // A send that went through: the question is off before the page is read again.
     cleanup();
