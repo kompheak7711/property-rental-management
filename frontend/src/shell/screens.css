@@ -750,13 +750,17 @@
 /* UI v81 round 3 (owner 07/11/2026 17:30): on a list page the main table scrolls in its own
    area and its column headings stay at the top of that area (shell/tableFit.ts picks the table
    and sets the height). On a phone or a short screen the page scrolls and only the headings
-   stick, under the top bar, when the table is not wider than the screen. */
+   stick, under the top bar, when the table is not wider than the screen.
+   T29 (UX-47): only the headings in the thead stick, never a section row or a row's name. The
+   two "thead th" rules (here and under .ui-tflow) are as strong as the rules that hide the
+   headings of a list drawn as cards (ui-rowcards-md and ui-reslist below, gn-list in
+   letters/guestNotices.css). Those win only because they come later in the built stylesheet. */
 .ui-tablewrap.ui-tscroll {
   overflow: auto;
   overscroll-behavior: contain;
 }
 
-.ui-tablewrap.ui-tscroll table.ui-table th {
+.ui-tablewrap.ui-tscroll table.ui-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -797,7 +801,7 @@ body.ui-fit.ui-short .ui-card.ui-tscroll > * + * {
   overflow: visible;
 }
 
-.ui-tablewrap.ui-tflow table.ui-table th {
+.ui-tablewrap.ui-tflow table.ui-table thead th {
   position: sticky;
   top: var(--ui-top, 0px);
   z-index: 2;
@@ -1968,7 +1972,9 @@ table.ui-table td.ui-letters {
   color: var(--warn);
 }
 
-/* The readings grid keeps the Unit column in place while it scrolls sideways. */
+/* A grid (the Utilities readings, the Reports by year, Budget) keeps its first column in place
+   while it scrolls sideways. The heading of that column is over the names under it (1) and over
+   the other headings (2). */
 table.ui-table.ui-grid th[scope="row"],
 table.ui-table.ui-grid thead th:first-child {
   position: sticky;
@@ -1977,6 +1983,9 @@ table.ui-table.ui-grid thead th:first-child {
   background: var(--surface);
   text-align: left;
   font-weight: 400;
+}
+table.ui-table.ui-grid thead th:first-child {
+  z-index: 3;
 }
 table.ui-table.ui-grid th[scope="row"] {
   padding: 10px 14px;
@@ -1990,6 +1999,34 @@ table.ui-table.ui-grid th[scope="row"] {
 table.ui-table.ui-grid th[scope="row"] {
   white-space: nowrap;
 }
+
+/* A grid whose names are long (Budget): the names wrap, so the amounts keep room on a phone. The
+   line at the right edge shows where an amount goes under the names. It is a shadow because a
+   border of this table does not move with a held cell. */
+table.ui-table.ui-grid.ui-gridwrap th[scope="row"],
+table.ui-table.ui-grid.ui-gridwrap thead th:first-child {
+  min-width: 150px;
+  box-shadow: inset -1px 0 0 var(--border-strong);
+}
+table.ui-table.ui-grid.ui-gridwrap thead th:first-child {
+  font-weight: 500;
+}
+table.ui-table.ui-grid.ui-gridwrap th[scope="row"] {
+  font-weight: 700;
+  white-space: normal;
+}
+table.ui-table.ui-grid.ui-gridwrap th[scope="row"] .ui-btn.link {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+/* A section's name spans the row; the name itself stays in view while the row slides. */
+table.ui-table.ui-grid.ui-gridwrap .ui-secname {
+  display: inline-block;
+  position: sticky;
+  left: 12px;
+}
+
 .ui-rdlast-inline {
   display: none;
 }

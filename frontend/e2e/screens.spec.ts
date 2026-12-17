@@ -27,6 +27,8 @@
 // bills open while its save is still running, and closes it after the answer.
 // A new expense request saved on a phone opens its own page (check 17, UX-45), and one Back does
 // not bring the form back; check 17b shows that a lost page is caught.
+// While a table scrolls, its column headings stay in view, nothing covers them and each row name
+// stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -1495,3 +1497,545 @@ test("phone new request, a lost page is caught, en at 390×844", async ({
     `${what}: check 17 cannot fail: the page of the new request is not lost when the form takes it for a Back`,
   ).toBe(requestSeen(false, false, list.hash));
 });
+
+// 18. The column headings of a table that scrolls (T29, UX-47). The table fit (src/shell/tableFit.ts)
+//     picks one table of a page: it scrolls in its own box, or the page scrolls and the headings
+//     stick under the top bar. The check stops at five places on the way down. At each place every
+//     heading is at the top line, the heading itself is what is drawn there and not another cell,
+//     and each row name is in its own row; 2 px is allowed. The tables with row names, and two
+//     reports on a phone, must really scroll, or the check fails; the two Attendance tables get
+//     three times the recorded staff for this. Every other recorded screen is measured where its
+//     table scrolls. Then Budget, slid sideways to its last column: "Account", the account names
+//     and the section names are at the left edge and nothing covers them.
+interface HeadingTable {
+  screen: string;
+  width: number;
+  height: number;
+  languages: readonly string[];
+  /** The rows have names of their own (a row heading), so taking them away cannot pass. */
+  names?: true;
+  /** Utilities: the "All" filter is pressed first, for the readings of several months. */
+  allMonths?: true;
+  /** Attendance: the answer (by the end of its address) that gets more staff. The seven recorded
+   *  people fit the screen, or nearly, so their table does not scroll far enough. */
+  moreStaff?: string;
+}
+const HEADING_TABLES: readonly HeadingTable[] = [
+  ...["ledger-budget", "ledger-chart"].map(
+    (screen) =>
+      ({
+        screen,
+        width: 1440,
+        height: 900,
+        languages: ["en", "km"],
+        names: true,
+      }) as const,
+  ),
+  {
+    screen: "hr-attendance-week",
+    width: 1440,
+    height: 900,
+    languages: ["en", "km"],
+    names: true,
+    moreStaff: "/hr/attendance/week",
+  },
+  {
+    screen: "hr-attendance-month",
+    width: 1440,
+    height: 720,
+    languages: ["en"],
+    names: true,
+    moreStaff: "/hr/attendance/month",
+  },
+  {
+    screen: "utilities",
+    width: 1440,
+    height: 900,
+    languages: ["en"],
+    names: true,
+    allMonths: true,
+  },
+  ...["ledger-balance-sheet", "ledger-cash-flow"].map(
+    (screen) =>
+      ({
+        screen,
+        width: 390,
+        height: 844,
+        languages: ["en", "km"],
+      }) as const,
+  ),
+];
+const HEADING_STEPS = 5;
+
+interface HeadingsFound {
+  /** Why the table proves nothing (it does not scroll far enough); "" when it does. */
+  still: string;
+  /** How many row names the table has. */
+  names: number;
+  problems: string[];
+}
+
+/** Runs in the page. Scrolls the table the table fit chose, or the page, in `steps` steps. */
+async function tableHeadings(steps: number): Promise<HeadingsFound> {
+  const box = document.querySelector<HTMLElement>(
+    ".ui-tablewrap.ui-tscroll, .ui-tablewrap.ui-tflow",
+  );
+  const table = box?.querySelector<HTMLTableElement>("table.ui-table") ?? null;
+  const headRow = table?.tHead?.rows[0];
+  if (box === null || table === null || headRow === undefined)
+    return {
+      still: "no table whose headings stay while it scrolls",
+      names: 0,
+      problems: [],
+    };
+  const px = (value: number) => String(Math.round(Math.abs(value)));
+  const words = (el: Element): string => {
+    const text = el.textContent.trim().replace(/\s+/g, " ");
+    return text === ""
+      ? `<${el.tagName.toLowerCase()}>`
+      : `"${text.length > 32 ? `${text.slice(0, 32)}…` : text}"`;
+  };
+  const drawn = (el: Element): boolean => {
+    const rect = el.getBoundingClientRect();
+    return (
+      rect.width > 1 &&
+      rect.height > 1 &&
+      getComputedStyle(el).visibility !== "hidden"
+    );
+  };
+  const frames = () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
+
+  // On a phone a list drawn as cards hides its headings in a box of 1 × 1 px.
+  const head = headRow.parentElement ?? headRow;
+  const headings = drawn(head) ? [...headRow.cells].filter(drawn) : [];
+  const names = [
+    ...table.querySelectorAll<HTMLTableCellElement>("tbody th, tfoot th"),
+  ].filter(drawn);
+  if (headings.length === 0)
+    return {
+      still: "its headings are not drawn",
+      names: names.length,
+      problems: [],
+    };
+
+  // The top line: the top of the table's own box, or the bottom of the top bar.
+  const own = box.classList.contains("ui-tscroll");
+  const bar = document.querySelector(".shell-topbar");
+  const line = () =>
+    own
+      ? box.getBoundingClientRect().top + box.clientTop
+      : (bar?.getBoundingClientRect().bottom ?? 0);
+  const headHeight = Math.max(
+    ...headings.map((el) => el.getBoundingClientRect().height),
+  );
+
+  // From where the headings start to stick to where the table still has room under them.
+  window.scrollTo({ top: 0, behavior: "instant" });
+  box.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  await frames();
+  const from = own ? 0 : headRow.getBoundingClientRect().top - line();
+  const to = own
+    ? box.scrollHeight - box.clientHeight
+    : Math.min(
+        document.documentElement.scrollHeight - window.innerHeight,
+        table.getBoundingClientRect().bottom - line() - headHeight,
+      );
+  const range = to - from;
+  const still =
+    range > headHeight
+      ? ""
+      : `it scrolls only ${range > 0 ? px(range) : "0"} px under headings ${px(headHeight)} px tall`;
+  const problems: string[] = [];
+  if (range <= 1) return { still, names: names.length, problems };
+
+  for (let step = 1; step <= steps; step += 1) {
+    const top = from + (range * step) / steps;
+    if (own) box.scrollTo({ top, behavior: "instant" });
+    else window.scrollTo({ top, behavior: "instant" });
+    await frames();
+    const at = line();
+    const left = box.getBoundingClientRect().left + box.clientLeft;
+    const right = Math.min(left + box.clientWidth, window.innerWidth);
+    const off: string[] = [];
+    const covered: string[] = [];
+    for (const heading of headings) {
+      const rect = heading.getBoundingClientRect();
+      const away = rect.top - at;
+      if (Math.abs(away) > 2) {
+        off.push(
+          `the heading ${words(heading)} is ${px(away)} px ${away > 0 ? "under" : "over"} the top line`,
+        );
+        continue;
+      }
+      const start = Math.max(rect.left, left);
+      const end = Math.min(rect.right, right);
+      // Past the edge of a table wider than its box: nothing of it is drawn.
+      if (end - start < 8) continue;
+      const x = (start + end) / 2;
+      const y = (rect.top + rect.bottom) / 2;
+      // Not the corners: the card around a table has round ones.
+      for (const [pointX, pointY] of [
+        [x, y],
+        [start + 3, y],
+        [end - 3, y],
+        [x, rect.top + 4],
+        [x, rect.bottom - 4],
+      ] as const) {
+        const hit = document.elementFromPoint(pointX, pointY);
+        if (hit !== null && heading.contains(hit)) continue;
+        covered.push(
+          `the heading ${words(heading)} is covered by ${hit === null ? "nothing that can be found" : words(hit.closest("th, td") ?? hit)}`,
+        );
+        break;
+      }
+    }
+    const strayed = names.flatMap((name) => {
+      const row = name.closest("tr");
+      if (row === null) return [];
+      const away =
+        name.getBoundingClientRect().top - row.getBoundingClientRect().top;
+      return Math.abs(away) > 2
+        ? [
+            `the row name ${words(name)} is ${px(away)} px ${away > 0 ? "under" : "over"} its own row`,
+          ]
+        : [];
+    });
+    // One line for each place: the first of each kind, and how many more there are.
+    const parts = [off, covered, strayed].flatMap((list) =>
+      list[0] === undefined
+        ? []
+        : [
+            `${list[0]}${list.length > 1 ? ` (and ${String(list.length - 1)} more)` : ""}`,
+          ],
+    );
+    if (parts.length > 0)
+      problems.push(
+        `step ${String(step)} of ${String(steps)}: ${parts.join("; ")}`,
+      );
+  }
+  return { still, names: names.length, problems };
+}
+
+/** Waits until the page has drawn the rows of its table and is still. */
+async function tableDrawn(page: Page): Promise<void> {
+  await expect(
+    page.locator("#shell-view .ui-tablewrap:visible tbody tr").first(),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(600);
+}
+
+/** Opens the page again with one recorded answer changed: the one whose address ends in `path`. */
+async function reopenWith(
+  page: Page,
+  screen: Screen,
+  path: string,
+  change: (data: unknown) => unknown,
+): Promise<void> {
+  const recorded = [...loadFixture(screen.fixture)].find(([key]) =>
+    key.endsWith(path),
+  )?.[1].response.content.text;
+  if (recorded === undefined)
+    throw new Error(`no recorded answer for ${path} in ${screen.fixture}`);
+  const { data } = JSON.parse(recorded) as { data: unknown };
+  const body = JSON.stringify({ data: change(data) });
+  await page.route(
+    (url) => url.pathname.endsWith(path),
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body,
+      });
+    },
+  );
+  await page.reload();
+  await tableDrawn(page);
+}
+
+/** The recorded staff three times, each time with a number after the name: "Chan Dara 2". */
+function threeTimesTheStaff(data: unknown): unknown {
+  const answer = data as {
+    people: { employee_id: string; name_en: string; name_km: string }[];
+  };
+  return {
+    ...answer,
+    people: [1, 2, 3].flatMap((time) =>
+      answer.people.map((person) => ({
+        ...person,
+        employee_id: `${person.employee_id}-${String(time)}`,
+        name_en: `${person.name_en} ${String(time)}`,
+        name_km: `${person.name_km} ${String(time)}`,
+      })),
+    ),
+  };
+}
+
+for (const item of HEADING_TABLES)
+  for (const language of item.languages) {
+    const title = `table headings, ${item.screen}${item.allMonths === true ? " for all months" : ""}, ${language} at ${String(item.width)}×${String(item.height)}`;
+    test(title, async ({ page }) => {
+      const screen = SCREENS.find((one) => one.name === item.screen);
+      if (screen === undefined) throw new Error(`no screen ${item.screen}`);
+      await page.setViewportSize({ width: item.width, height: item.height });
+      await open(page, screen, { "chetana.language": language });
+      await tableDrawn(page);
+      if (item.moreStaff !== undefined)
+        await reopenWith(page, screen, item.moreStaff, threeTimesTheStaff);
+      if (item.allMonths === true) {
+        await page
+          .getByRole("group", { name: "Month", exact: true })
+          .getByRole("button", { name: "All", exact: true })
+          .click();
+        await expect(
+          page.locator('#shell-view tbody th[scope="row"]:visible').first(),
+        ).toBeVisible();
+        await page.waitForTimeout(600);
+      }
+      const found = await page.evaluate(tableHeadings, HEADING_STEPS);
+      const problems = [...found.problems];
+      if (found.still !== "")
+        problems.unshift(`the check proves nothing here: ${found.still}`);
+      if (item.names === true && found.names === 0)
+        problems.unshift("the rows have no names (no row heading)");
+      expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+    });
+  }
+
+// 18, the other recorded screens, in English. A screen drawn twice (the open menu, a page in
+// Khmer) is measured once. A screen with no such table, or one that does not scroll, passes.
+for (const screen of SCREENS)
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    if (
+      screen.open !== undefined ||
+      screen.storage?.["chetana.language"] === "km" ||
+      HEADING_TABLES.some(
+        (item) =>
+          item.screen === screen.name &&
+          item.width === width &&
+          item.height === height &&
+          item.allMonths !== true,
+      )
+    )
+      continue;
+    const title = `table headings, other screens, ${screen.name} at ${String(width)}×${String(height)}`;
+    test(title, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, screen, {
+        ...screen.storage,
+        "chetana.language": "en",
+      });
+      await expect(page.getByText(screen.ready).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(600);
+      const { problems } = await page.evaluate(tableHeadings, HEADING_STEPS);
+      expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+    });
+  }
+
+/** 18, Budget slid sideways to its last column. Runs in the page. Every row in turn comes to the
+ *  middle of the screen. A section name is measured by its words, since its cell is as wide as
+ *  the table. With `editable` the account names are buttons. */
+async function slidBudget(editable: boolean): Promise<string[]> {
+  const box = document.querySelector<HTMLElement>(
+    'section[aria-labelledby="bu-for"] .ui-tablewrap',
+  );
+  const table = box?.querySelector("table") ?? null;
+  const headRow = table?.tHead?.rows[0];
+  const first = headRow?.cells[0];
+  const last = headRow?.cells[headRow.cells.length - 1];
+  if (
+    box === null ||
+    table === null ||
+    headRow === undefined ||
+    first === undefined ||
+    last === undefined
+  )
+    return ["no Budget table on the page"];
+  const px = (value: number) => String(Math.round(Math.abs(value)));
+  const words = (el: Element): string => {
+    const text = el.textContent.trim().replace(/\s+/g, " ");
+    return text === ""
+      ? `<${el.tagName.toLowerCase()}>`
+      : `"${text.length > 32 ? `${text.slice(0, 32)}…` : text}"`;
+  };
+  const most = box.scrollWidth - box.clientWidth;
+  if (most < 100)
+    return [
+      `the check proves nothing here: the table slides only ${px(most)} px sideways`,
+    ];
+  const own = box.classList.contains("ui-tscroll");
+  const edge = () => box.getBoundingClientRect().left + box.clientLeft;
+
+  const show = async (row: Element) => {
+    const middle = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+    if (own)
+      box.scrollTo({
+        top:
+          box.scrollTop +
+          middle(row.getBoundingClientRect()) -
+          middle(box.getBoundingClientRect()),
+        left: most,
+        behavior: "instant",
+      });
+    else {
+      box.scrollTo({ left: most, behavior: "instant" });
+      window.scrollBy({
+        top: middle(row.getBoundingClientRect()) - window.innerHeight / 2,
+        behavior: "instant",
+      });
+    }
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
+  };
+  /** What is drawn over `cell` in the part of `rect` that shows, or null. */
+  const coverOf = (cell: Element, rect: DOMRect): string | null => {
+    const start = Math.max(rect.left, edge());
+    const end = Math.min(rect.right, edge() + box.clientWidth);
+    if (end - start < 8) return "the edge of the table";
+    const y = (rect.top + rect.bottom) / 2;
+    for (const x of [(start + end) / 2, start + 3, end - 3]) {
+      const hit = document.elementFromPoint(x, y);
+      if (hit === null) return "nothing that can be found";
+      if (!cell.contains(hit)) return words(hit.closest("th, td") ?? hit);
+    }
+    return null;
+  };
+  const held = (cell: Element, what: string, wide: boolean): string | null => {
+    let rect = cell.getBoundingClientRect();
+    if (wide) {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      rect = range.getBoundingClientRect();
+    }
+    const away = rect.left - edge();
+    // The words of a section name start after the space inside the cell.
+    if (away < -2 || away > (wide ? 24 : 2))
+      return `${what} ${words(cell)} is ${px(away)} px ${away < 0 ? "left" : "right"} of the table's left edge`;
+    const cover = coverOf(cell, rect);
+    return cover === null
+      ? null
+      : `${what} ${words(cell)} is covered by ${cover}`;
+  };
+
+  const problems: string[] = [];
+  await show(headRow);
+  const lastCover = coverOf(last, last.getBoundingClientRect());
+  if (lastCover !== null)
+    problems.push(`the heading ${words(last)} is covered by ${lastCover}`);
+  let account = held(first, "the heading", false);
+
+  const names: string[] = [];
+  const low: string[] = [];
+  let buttons = 0;
+  for (const row of [...table.tBodies].flatMap((body) => [...body.rows])) {
+    const cell = row.cells[0];
+    if (cell === undefined) continue;
+    await show(row);
+    const section = cell.colSpan > 1;
+    const problem = held(
+      cell,
+      section ? "the section name" : "the row name",
+      section,
+    );
+    if (problem !== null) names.push(problem);
+    for (const button of cell.querySelectorAll("button")) {
+      buttons += 1;
+      const { height } = button.getBoundingClientRect();
+      if (height < 44 - 0.5)
+        low.push(
+          `the button ${words(button)} is ${px(height)} px high, not 44 or more`,
+        );
+    }
+    // In a box of its own the heading also stays while the rows go up under it.
+    if (own) account ??= held(first, "the heading", false);
+  }
+  if (account !== null) problems.push(account);
+  for (const list of [names, low])
+    problems.push(
+      ...list.slice(0, 5),
+      ...(list.length > 5 ? [`and ${String(list.length - 5)} more`] : []),
+    );
+  if (editable !== buttons > 0)
+    problems.unshift(
+      `${String(buttons)} account names are buttons, so this is not the budget the check asked for`,
+    );
+  return problems;
+}
+
+// 18, the pictures of Budget: at rest, and slid sideways (on a desktop also half way down).
+for (const [width, height] of [
+  [1440, 900],
+  [768, 1024],
+  [390, 844],
+] as const)
+  for (const [look, language, scheme] of [
+    ["en light", "en", "light"],
+    ["km light", "km", "light"],
+    ["en dark", "en", "dark"],
+    ["en can be edited", "en", "light"],
+  ] as const) {
+    const size = `${String(width)}×${String(height)}`;
+    const title = `table headings, budget slid sideways, ${look} at ${size}`;
+    test(title, async ({ page }) => {
+      const editable = look === "en can be edited";
+      const screen = SCREENS.find((item) => item.name === "ledger-budget");
+      if (screen === undefined) throw new Error("no screen ledger-budget");
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await open(page, screen, { "chetana.language": language });
+      await tableDrawn(page);
+      // The recorded answer without its approved budget, whose amounts are last year's now:
+      // a new budget that starts with them and is not sent yet.
+      if (editable)
+        await reopenWith(page, screen, "/ledger/budget-sheet", (data) => {
+          const sheet = data as { budgets: { lines: unknown[] }[] };
+          return {
+            ...sheet,
+            budgets: [],
+            earlier_lines: sheet.budgets[0]?.lines ?? [],
+          };
+        });
+      const shot = async (state: string) => {
+        await page.screenshot({
+          path: join(
+            SHOTS,
+            `budget-headings-${look.replaceAll(" ", "-")}-${String(width)}x${String(height)}-${state}.png`,
+          ),
+          fullPage: true,
+        });
+      };
+      await shot("rest");
+      const problems = await page.evaluate(slidBudget, editable);
+      await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(
+          'section[aria-labelledby="bu-for"] .ui-tablewrap',
+        );
+        box?.scrollTo({
+          top: (box.scrollHeight - box.clientHeight) / 2,
+          left: box.scrollWidth,
+          behavior: "instant",
+        });
+        window.scrollTo({ top: 0, behavior: "instant" });
+      });
+      await page.waitForTimeout(100);
+      await shot("slid");
+      expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+    });
+  }

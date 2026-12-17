@@ -419,7 +419,7 @@ function BudgetTable({
   );
   return (
     <div className="ui-tablewrap">
-      <table className="ui-table">
+      <table className="ui-table ui-grid ui-gridwrap">
         <thead>
           <tr>
             <th scope="col">{lt(language, "account")}</th>
@@ -440,7 +440,9 @@ function BudgetTable({
             const out = [
               <tr key={`g-${group.type}`}>
                 <th colSpan={14} scope="colgroup">
-                  {lt(language, group.label)}
+                  <span className="ui-secname">
+                    {lt(language, group.label)}
+                  </span>
                 </th>
               </tr>,
               ...rows.map((account) => {
