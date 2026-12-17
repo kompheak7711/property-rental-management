@@ -83301,7 +83301,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Supplier bills after a bill above the Expense limit is sent (UX-45): after a save that waits for the Owner, and after Cancel with no clear answer, the list of waiting bills is read once more and the new waiting bill shows. After Cancel the old waiting rows are gone and Add supplier bill is off while it is read. After a refusal (422) and Cancel nothing is read."
+      "notes": "Supplier bills after a bill above the Expense limit is sent (UX-45): after a save that waits for the Owner, and after Cancel with no clear answer, the list of waiting bills is read once more and the new waiting bill shows. After Cancel the old waiting rows are gone and Add supplier bill is off while it is read. After a refusal (422) and Cancel nothing is read. When there was no bill and no waiting bill and the first bill is sent to the Owner, each of the three choices says Loading while the list is read and has the notice with Try again when that read fails, No supplier bills here never shows, and Add supplier bill is off until the list is read."
     },
     {
       "test_id": "TEST-FE-2774",

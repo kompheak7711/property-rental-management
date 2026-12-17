@@ -265,7 +265,8 @@ export function BillsTab({
     shutDialog();
     setDone(text);
     list.reload();
-    holdList.reload();
+    // What was saved may wait for the Owner, so the page does not know what waits until it is read.
+    holdList.startOver();
     form.reload();
   };
   const closeDialog = (notKnown: boolean) => {
