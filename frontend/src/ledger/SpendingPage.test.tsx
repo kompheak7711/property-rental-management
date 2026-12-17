@@ -6719,3 +6719,492 @@ describe("The key of a save (DL-397)", () => {
     await checkChangedBill("Expense requests, New Expense report");
   });
 });
+
+/* ---------- T48, UX-45: Supplier bills shows the bills that wait for the Owner ---------- */
+
+/** A supplier bill above the Expense limit, typed by the Accountant: it waits for the Owner. */
+const WAITING_BILL = hold({
+  id: "h-11",
+  account_code: "6050",
+  account_name: "Repairs and maintenance",
+  account_name_km: "ការជួសជុល និងថែទាំ",
+  paid_from_code: null,
+  paid_from_name: null,
+  supplier_name: "Lift Care Co.",
+  bill_number: "LC-0931",
+  due_date: "2027-03-12",
+});
+/** An older one, typed on Expenses as Pay later: it has no due date yet. */
+const OLDER_WAITING = hold({
+  id: "h-12",
+  expense_date: "2027-02-01",
+  created_at: "2027-02-01T10:00:00+07:00",
+  paid_from_code: null,
+  paid_from_name: null,
+  supplier_name: "Borey Electric",
+  bill_number: "BE-0044",
+});
+/** Not on Supplier bills: one paid at once, one the Owner refused and one the Owner approved. */
+const NOT_WAITING_BILLS: ExpenseHold[] = [
+  hold({ id: "h-13", bill_number: "PN-0501" }),
+  hold({
+    id: "h-14",
+    paid_from_code: null,
+    paid_from_name: null,
+    bill_number: "RF-0502",
+    status: "REFUSED",
+    decision_note: "Too dear, ask again",
+    decided_at: "2027-02-09T15:00:00+07:00",
+    decided_by_name: "Sok Chenda",
+  }),
+  hold({
+    id: "h-15",
+    paid_from_code: null,
+    paid_from_name: null,
+    bill_number: "AP-0503",
+    status: "APPROVED",
+    expense_number: "EX270003",
+  }),
+];
+/** The numbers by which a row of the list is known. */
+const ROW_NUMBERS = [
+  ...[WAITING_BILL, OLDER_WAITING, ...NOT_WAITING_BILLS].map(
+    (item) => item.bill_number ?? "",
+  ),
+  ...BILLS.map((bill) => bill.bill_number),
+];
+
+const BILL_WORDS = {
+  en: {
+    choices: ["Still to pay", "Overdue", "Paid"],
+    mark: "Waiting for the Owner",
+    none: "No supplier bills here.",
+    typed: "Typed by Chan Sophea, 09/02/2027 09:12",
+    account: "Repairs and maintenance",
+  },
+  km: {
+    choices: ["នៅត្រូវបង់", "យឺត", "បានបង់"],
+    mark: "រង់ចាំម្ចាស់",
+    none: "គ្មានវិក្កយបត្រអ្នកផ្គត់ផ្គង់នៅទីនេះទេ។",
+    typed: "វាយដោយ Chan Sophea, 09/02/2027 09:12",
+    account: "ការជួសជុល និងថែទាំ",
+  },
+} as const;
+
+function billRows(): HTMLTableRowElement[] {
+  return [...document.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+}
+
+/** The rows of the list from the top, each by its number. */
+function billRowNumbers(): string {
+  return (
+    billRows()
+      .map(
+        (row) =>
+          ROW_NUMBERS.find((number) => row.textContent.includes(number)) ??
+          "another row",
+      )
+      .join(", ") || "no rows"
+  );
+}
+
+function waitingRow(item: ExpenseHold = WAITING_BILL) {
+  return billRows().find((row) =>
+    row.textContent.includes(item.bill_number ?? ""),
+  );
+}
+
+function waitingShown(item?: ExpenseHold): string {
+  return shownText(waitingRow(item) !== undefined);
+}
+
+/** What the line with the mark says beside it, outside the table: how many bills wait. */
+function waitingLine(mark: string): string {
+  const chip = [...document.querySelectorAll(".ui-chip")].find(
+    (item) => item.closest("tr") === null && item.textContent.includes(mark),
+  );
+  if (chip === undefined) return "not shown";
+  const line = chip.closest("p, div")?.textContent ?? "";
+  return line.replace(mark, "").trim() || "no number";
+}
+
+describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () => {
+  it("TEST-FE-2866 (UX-45) Supplier bills: a bill to pay later that waits for the Owner is at the top of Still to pay, with no Pay and no Decide; Overdue and Paid say how many wait; the cards and the count do not hold it; one that is paid at once, refused or approved does not show; and No supplier bills here never shows while a bill waits", async () => {
+    const { state, report } = faultList();
+    const open = async (
+      language: "en" | "km",
+      bills: SupplierBill[],
+      holds: ExpenseHold[],
+    ) => {
+      cleanup();
+      show(
+        "bills",
+        fakeApi({
+          bills: vi.fn(() => Promise.resolve(bills)),
+          expenseHolds: vi.fn(() => Promise.resolve(holds)),
+        }),
+        // The Owner may decide, but not on this page.
+        language === "en" ? OWNER : ACCOUNTANT,
+        language,
+      );
+      await settled();
+    };
+    /** The three cards and the title of the open list with its count. */
+    const totals = () =>
+      [
+        ...[...document.querySelectorAll(".ui-kpis button")].map(
+          (card) => card.getAttribute("aria-label") ?? "",
+        ),
+        document.getElementById("sb-list")?.textContent ?? "no list",
+      ].join(" / ");
+
+    for (const language of ["en", "km"] as const) {
+      const words = BILL_WORDS[language];
+      const where = (what: string) =>
+        `Supplier bills in ${language === "en" ? "English" : "Khmer"}, ${what}`;
+      const [toPay] = words.choices;
+      const totalsOf = () =>
+        words.choices.map((choice) => {
+          fireEvent.click(cardOf(choice));
+          return totals();
+        });
+
+      // 1. Beside other bills: two that wait, and three records that are no waiting bill.
+      await open(language, BILLS, []);
+      const before = totalsOf();
+      await open(language, BILLS, [
+        WAITING_BILL,
+        OLDER_WAITING,
+        ...NOT_WAITING_BILLS,
+      ]);
+      {
+        const measure = state(where("with two waiting bills and three bills"));
+        const numbers = [
+          "LC-0931, BE-0044, SB270001, SB270002",
+          "SB270001",
+          "SB270003",
+        ];
+        for (const [index, choice] of words.choices.entries()) {
+          fireEvent.click(cardOf(choice));
+          const first = index === 0;
+          measure(
+            `the waiting bill under ${choice}`,
+            waitingShown(),
+            shownText(first),
+          );
+          measure(
+            `the rows under ${choice}`,
+            billRowNumbers(),
+            at(numbers, index),
+          );
+          measure(
+            `the number of waiting bills above the list under ${choice}`,
+            waitingLine(words.mark),
+            first ? "not shown" : "2",
+          );
+          measure(
+            `the cards and the list count under ${choice}`,
+            totals(),
+            at(before, index),
+          );
+        }
+
+        // Its row: the same seven cells as a bill, and nothing to press.
+        fireEvent.click(cardOf(toPay));
+        const row = waitingRow();
+        const cells = [...(row?.cells ?? [])].map((cell) =>
+          cell.textContent.trim(),
+        );
+        const cell = (index: number) => cells[index] ?? "not shown";
+        const holds = (index: number, parts: string[]) =>
+          parts.filter((part) => cell(index).includes(part)).join(" / ") ||
+          "not shown";
+        const inNumber = ["—", "09/02/2027"];
+        const inSupplier = [
+          "Lift Care Co.",
+          words.account,
+          "LC-0931",
+          words.typed,
+        ];
+        measure("the cells of the waiting row", String(cells.length), "7");
+        measure("its No. cell", holds(0, inNumber), inNumber.join(" / "));
+        measure(
+          "its Supplier cell",
+          holds(1, inSupplier),
+          inSupplier.join(" / "),
+        );
+        measure("its Due date", cell(2), "12/03/2027");
+        measure("its Amount", cell(3), "$240.00");
+        measure("its Balance due", cell(4), "—");
+        measure("its Status", cell(5), words.mark);
+        measure("its last cell", cell(6), "");
+        measure(
+          "its buttons",
+          [...(row?.querySelectorAll("button") ?? [])]
+            .map((button) => button.textContent)
+            .join(", ") || "none",
+          "none",
+        );
+        measure(
+          "the Due date of a waiting bill that has none",
+          waitingRow(OLDER_WAITING)?.cells[2]?.textContent ?? "not shown",
+          "—",
+        );
+      }
+
+      // 2. No bill at all: with a waiting bill, and with records that are no waiting bill.
+      for (const waits of [true, false]) {
+        await open(language, [], waits ? [WAITING_BILL] : NOT_WAITING_BILLS);
+        const measure = state(
+          where(
+            waits ? "with only a waiting bill" : "with no bill and none waits",
+          ),
+        );
+        for (const choice of words.choices) {
+          fireEvent.click(cardOf(choice));
+          const first = choice === toPay;
+          measure(
+            `the waiting bill under ${choice}`,
+            waitingShown(),
+            shownText(waits && first),
+          );
+          measure(
+            `the number of waiting bills above the list under ${choice}`,
+            waitingLine(words.mark),
+            waits && !first ? "1" : "not shown",
+          );
+          measure(
+            `the sentence "${words.none}" under ${choice}`,
+            shownText(screen.queryByText(words.none) !== null),
+            shownText(!waits),
+          );
+        }
+      }
+    }
+    report("The bills that wait for the Owner on Supplier bills");
+  });
+
+  it("TEST-FE-2868 (UX-45, UX-50) Supplier bills: while the waiting bills are read and when their read fails, each of the three choices says so, with Try again after a failure and never No supplier bills here, and Add supplier bill is off until they are read", async () => {
+    const { state, report } = faultList();
+    const { choices, none } = BILL_WORDS.en;
+    const add = "Add supplier bill";
+
+    for (const bills of [BILLS, []]) {
+      const beside = `Supplier bills with ${String(bills.length)} bills`;
+      const holds = failsOnce([WAITING_BILL]);
+      cleanup();
+      show(
+        "bills",
+        fakeApi({
+          bills: vi.fn(() => Promise.resolve(bills)),
+          expenseHolds: holds.read,
+        }),
+      );
+      await settled();
+      const checkChoices = (when: string, notice: string) => {
+        const measure = state(`${beside}, ${when}`);
+        for (const choice of choices) {
+          fireEvent.click(cardOf(choice));
+          measure(`the notice under ${choice}`, noticeOf(HOLDS_FAILED), notice);
+          measure(
+            `the sentence "${none}" under ${choice}`,
+            shownText(screen.queryByText(none) !== null),
+            "not shown",
+          );
+        }
+        fireEvent.click(cardOf("Still to pay"));
+        measure(
+          "the bills under Still to pay",
+          shownText(screen.queryByText("SB270001") !== null),
+          shownText(bills.length > 0),
+        );
+        return measure;
+      };
+
+      const reading = checkChoices(
+        "while the waiting bills are read",
+        "Loading…",
+      );
+      reading(`the ${add} button`, buttonState(add), "off");
+
+      await holds.fail();
+      const failed = checkChoices(
+        "after the read of the waiting bills failed",
+        WITH_RETRY,
+      );
+      failed(`the ${add} button`, buttonState(add), "off");
+
+      await retryRead(HOLDS_FAILED, /LC-0931/);
+      const again = checkChoices("after Try again", "none");
+      again("the waiting bill under Still to pay", waitingShown(), "shown");
+      again(`the ${add} button`, buttonState(add), "on");
+      again(
+        "the reads of the waiting list",
+        String(holds.read.mock.calls.length),
+        "2",
+      );
+    }
+    report("While the waiting bills are not read");
+
+    // The bills and the waiting bills both fail: one press of Try again reads both.
+    {
+      const measure = state(
+        "Supplier bills, both lists fail, after one Try again",
+      );
+      const bills = failsOnce(BILLS);
+      const holds = failsOnce([WAITING_BILL]);
+      cleanup();
+      show("bills", fakeApi({ bills: bills.read, expenseHolds: holds.read }));
+      await bills.fail();
+      await holds.fail();
+      await retryRead(LIST_FAILED, /SB270001/);
+      await settled();
+      measure(
+        "the reads of the waiting list",
+        String(holds.read.mock.calls.length),
+        "2",
+      );
+      measure("the waiting bill", waitingShown(), "shown");
+      measure("the notice", noticeOf(HOLDS_FAILED), "none");
+      measure(`the ${add} button`, buttonState(add), "on");
+    }
+    report("Try again on the list of bills");
+  });
+
+  it("TEST-FE-2870 (UX-45, DL-373) Supplier bills: after a bill is sent to the Owner, and after Cancel with no clear answer, the waiting list is read once more and the new waiting bill shows; after Cancel the old waiting rows are gone while it is read; after a refusal nothing is read", async () => {
+    const { state, report } = faultList();
+    const { none } = BILL_WORDS.en;
+    const add = "Add supplier bill";
+
+    /** Sends a bill above the limit. The waiting list then stays open until `answer`. */
+    const send = async (
+      bills: SupplierBill[],
+      result: () => ReturnType<SpendingApi["recordExpense"]>,
+    ) => {
+      let sent = false;
+      let reads = 0;
+      let open: () => void = () => undefined;
+      const opened = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      cleanup();
+      show(
+        "bills",
+        fakeApi({
+          bills: vi.fn(() => Promise.resolve(bills)),
+          recordExpense: vi.fn(result),
+          expenseHolds: () => {
+            if (!sent) return Promise.resolve([OLDER_WAITING]);
+            reads += 1;
+            return opened.then(() => [WAITING_BILL, OLDER_WAITING]);
+          },
+        }),
+      );
+      const dialog = await saveNamed(
+        "Supplier bills, Add supplier bill",
+      ).open();
+      fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
+        target: { value: "240" },
+      });
+      sent = true;
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Send to the Owner" }),
+      );
+      await waitFor(() => {
+        expect(dialogState()).not.toBe("open");
+      });
+      await settled();
+      return {
+        reads: () => String(reads),
+        answer: async () => {
+          open();
+          await settled();
+        },
+      };
+    };
+    const waiting = { id: "h-11", waiting: true };
+
+    for (const bills of [BILLS, []]) {
+      const beside = `Supplier bills with ${String(bills.length)} bills`;
+
+      // 1. The bill is saved and waits for the Owner.
+      {
+        const measure = state(`${beside}, the bill is sent to the Owner`);
+        const { reads, answer } = await send(bills, () =>
+          Promise.resolve(waiting),
+        );
+        measure("the dialog", dialogState(), "closed");
+        measure(
+          "the saved message",
+          savedMessage(),
+          "Sent to the Owner. Nothing is in the books until the Owner approves.",
+        );
+        measure("the reads of the waiting list after the save", reads(), "1");
+        await answer();
+        measure("the new waiting bill", waitingShown(), "shown");
+        measure("the old waiting bill", waitingShown(OLDER_WAITING), "shown");
+      }
+
+      // 2. No clear answer, and then Cancel.
+      {
+        const measure = state(`${beside}, no clear answer and then Cancel`);
+        const { reads, answer } = await send(bills, () =>
+          Promise.reject(new LedgerError()),
+        );
+        measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+        measure(
+          "the old waiting bill before Cancel",
+          waitingShown(OLDER_WAITING),
+          "shown",
+        );
+        measure("the reads of the waiting list before Cancel", reads(), "0");
+        await pressIfThere("Cancel", true);
+        measure("the dialog after Cancel", dialogState(), "closed");
+        measure("the reads of the waiting list after Cancel", reads(), "1");
+        measure(
+          "the old waiting bill while the list is read",
+          waitingShown(OLDER_WAITING),
+          "not shown",
+        );
+        measure(
+          `the sentence "${none}" while the list is read`,
+          shownText(screen.queryByText(none) !== null),
+          "not shown",
+        );
+        measure(
+          `the ${add} button while the list is read`,
+          buttonState(add),
+          "off",
+        );
+        await answer();
+        measure(
+          "the new waiting bill when the list is read",
+          waitingShown(),
+          "shown",
+        );
+        measure(
+          `the ${add} button when the list is read`,
+          buttonState(add),
+          "on",
+        );
+      }
+
+      // 3. The server refuses the bill: nothing changed, so nothing is read.
+      {
+        const measure = state(`${beside}, a refusal (422) and then Cancel`);
+        const { reads } = await send(bills, () =>
+          Promise.reject(new LedgerError(422, "This month is closed")),
+        );
+        await pressIfThere("Cancel", true);
+        measure("the dialog after Cancel", dialogState(), "closed");
+        measure("the reads of the waiting list after Cancel", reads(), "0");
+        measure(
+          "the old waiting bill after Cancel",
+          waitingShown(OLDER_WAITING),
+          "shown",
+        );
+      }
+    }
+    report("The waiting list after a bill is sent");
+  });
+});
