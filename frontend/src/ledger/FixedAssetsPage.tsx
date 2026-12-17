@@ -23,13 +23,12 @@ import {
 } from "./assetsClient";
 import {
   amountText,
-  type BillDraft,
   BillField,
   billProblem,
   billSent,
-  EMPTY_BILL,
   rielToCents,
   sendWithBill,
+  useBill,
 } from "./BillField";
 import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
@@ -687,13 +686,18 @@ function AddAssetDialog({
   const [from, setFrom] = useState(pick(payFrom, "1020"));
   const [supplier, setSupplier] = useState("");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  // Accountant AI (DL-281): a bought asset keeps its bill too; the AI may read it.
-  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const cents = centsFromText(cost);
   const [note, setNote] = useState("");
   const big = aboveLimit(cents, form.expense_limit_cents);
   const wholeYears = /^\d+$/.test(years.trim()) ? Number(years.trim()) : null;
   const later = from === LATER;
+  // Accountant AI (DL-281): a bought asset keeps its bill too; the AI may read it.
+  const { bill, setBill, warn, sameBill } = useBill({
+    currency: "USD",
+    amount: cents,
+    supplier: later ? supplier : null,
+    day,
+  });
   const hint =
     cents !== null && wholeYears !== null && wholeYears > 0 && day !== ""
       ? lt(
@@ -781,6 +785,7 @@ function AddAssetDialog({
               work.key,
             ),
           work.notKnown,
+          sameBill,
         );
         if ("repeats" in sent) return sent;
         // DL-373: it waits for the Owner, so there is no asset in the register yet.
@@ -804,7 +809,7 @@ function AddAssetDialog({
       },
       (result) => {
         if ("repeats" in result) {
-          setBill((now) => ({ ...now, repeats: result.repeats }));
+          warn(result.repeats);
           setErrors((now) => ({
             ...now,
             repeat: warned ? lt(language, "bl_e_repeat_why") : null,

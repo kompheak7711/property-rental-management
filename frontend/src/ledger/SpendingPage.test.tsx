@@ -6007,4 +6007,715 @@ describe("The key of a save (DL-397)", () => {
     }
     report("Record bill for a request with no supplier");
   });
+
+  /** All parts of TEST-FE-2862 for one dialog. Each dialog has a test of its own, because the four
+   * together take longer than one test may on a slow computer. */
+  const checkChangedBill = async (dialogName: string) => {
+    signInToken(SIGNED_IN);
+    const { state, report } = faultList();
+    const REASON = "Bought twice";
+    const NEW_REASON = "Two orders on one day";
+    const OTHER: RepeatedBill = { ...SEEN, id: "x-10", number: "EX270010" };
+    const repeatedBill = refuses(
+      422,
+      "This bill looks entered already",
+      "BILL_REPEATED",
+    );
+
+    /** A field that the search and the server compare. */
+    interface Counted {
+      name: string;
+      label: RegExp;
+      from: string;
+      to: string;
+      /** `from` typed another way: the same bill. */
+      same?: string;
+    }
+    const amount = (label: RegExp): Counted => ({
+      name: "another amount",
+      label,
+      from: "50",
+      to: "51",
+      same: "50.00",
+    });
+    // The server compares a bill number without its capitals and the spaces at its ends.
+    const billNumber = (label: RegExp): Counted => ({
+      name: "another bill number",
+      label,
+      from: "A-1182",
+      to: "A-1183",
+      same: " a-1182 ",
+    });
+    const day = (label: RegExp): Counted => ({
+      name: "another day",
+      label,
+      from: "10/02/2027",
+      to: "09/02/2027",
+    });
+    const supplier: Counted = {
+      name: "another supplier",
+      label: /^Supplier(?!'s)/,
+      from: "Sok Hardware",
+      to: "Kim Paint",
+      same: "SOK hardware",
+    };
+    interface BillForm {
+      save: LedgerSave;
+      /** The name of its photo field. */
+      photo: string;
+      counted: [Counted, ...Counted[]];
+      /** Fields that say nothing about which bill it is. */
+      others: [name: string, label: RegExp, value: string][];
+    }
+    const allForms: BillForm[] = [
+      {
+        save: saveNamed("Expense requests, Record bill"),
+        photo: "bring_bill",
+        counted: [amount(/^Bill amount/), billNumber(/^Reference/)],
+        others: [],
+      },
+      {
+        save: NEW_EXPENSE,
+        photo: "record_expense",
+        counted: [
+          amount(/^Amount/),
+          supplier,
+          day(/^Date/),
+          billNumber(/^Reference/),
+        ],
+        others: [
+          ["another account", /^Expense account/, "6050"],
+          ["paid from another account", /^Paid from/, "1010"],
+          ["pay later", /^Paid from/, "LATER"],
+        ],
+      },
+      {
+        save: saveNamed("Supplier bills, Add supplier bill"),
+        photo: "supplier_bill",
+        counted: [
+          amount(/^Amount/),
+          supplier,
+          day(/^Bill date/),
+          billNumber(/^Supplier's bill number/),
+        ],
+        others: [
+          ["another account", /^Expense account/, "6050"],
+          ["another due date", /^Due date/, "20/03/2027"],
+        ],
+      },
+      {
+        save: saveNamed("Expense requests, New Expense report"),
+        photo: "urgent_report",
+        counted: [
+          amount(/^Amount/),
+          {
+            name: "another currency",
+            label: /^Currency/,
+            from: "USD",
+            to: "KHR",
+          },
+          supplier,
+          day(/^Date spent/),
+          billNumber(/^Bill number/),
+        ],
+        others: [
+          ["another account", /^Purpose/, "6010"],
+          ["another Unit", /^Unit/, "unit-1"],
+        ],
+      },
+    ];
+    const forms = allForms.filter(({ save }) => save.name === dialogName);
+    expect(forms, `the forms with the name ${dialogName}`).toHaveLength(1);
+
+    const typeIn = (label: RegExp, value: string) => {
+      fireEvent.change(
+        within(screen.getByRole("dialog")).getByLabelText(label, {
+          selector: "input, select",
+        }),
+        { target: { value } },
+      );
+    };
+    const whyField = () => {
+      const dialog = screen.queryByRole("dialog");
+      return dialog === null
+        ? null
+        : within(dialog).queryByLabelText<HTMLTextAreaElement>(
+            /^Why send it again/,
+          );
+    };
+    const typeWhy = (value: string) => {
+      const field = whyField();
+      if (field !== null) fireEvent.change(field, { target: { value } });
+    };
+    const warningWith = (records: RepeatedBill[], reason: string) =>
+      `records: ${records.map((one) => one.number ?? "—").join(" and ") || "none"}, reason: ${reason}`;
+    /** "not shown", or the records of the warning and what its field holds. */
+    const warning = (): string => {
+      const notice = screen
+        .queryByText("This bill looks entered already.")
+        ?.closest(".ui-notice");
+      if (notice === null || notice === undefined) return "not shown";
+      const records = [...notice.querySelectorAll("li")].map((line) =>
+        line.textContent.replace(/ on .*$/, ""),
+      );
+      const field = whyField();
+      return `records: ${records.join(" and ") || "none"}, reason: ${field === null ? "no field" : field.value || "empty"}`;
+    };
+    const NO_REASON = "save with no reason";
+    const saveWith = (reason: string) => `save with the reason ${reason}`;
+
+    /** Opens the form with everything typed. The made-up server works like the real one: it
+     * refuses a repeated bill with no reason, and saves it with any reason. */
+    const openForm = async (
+      { save, counted }: BillForm,
+      askReading?: SpendingApi["bill"]["askReading"],
+    ) => {
+      const server: {
+        repeats: RepeatedBill[];
+        /** Its own check finds a repeated bill that the search does not find. */
+        blind: boolean;
+        /** What it answers to each save now, whatever is sent. */
+        instead: Answer | null;
+        search: Answer | null;
+      } = { repeats: [], blind: false, instead: null, search: null };
+      const reasonOf = (one: SentSave | undefined) =>
+        one === undefined
+          ? null
+          : (JSON.parse(one.body) as { bill: { repeat_reason: string | null } })
+              .bill.repeat_reason;
+      const sent: SentSave[] = keptSaves((path) => {
+        if (path.includes("/ledger/repeated-bills"))
+          return server.search ?? answers(200, { data: server.repeats });
+        if (server.instead !== null) return server.instead;
+        const repeated = server.blind || server.repeats.length > 0;
+        return repeated && reasonOf(sent.at(-1)) === null
+          ? repeatedBill
+          : recorded;
+      });
+      const reads = await openReal(save, {
+        form: () =>
+          Promise.resolve({
+            ...FORM,
+            suppliers: [...FORM.suppliers, { id: "sup-2", name: "Kim Paint" }],
+          }),
+        bill: fakeBillApi({
+          repeated: billApi.repeated,
+          ...(askReading === undefined ? {} : { askReading }),
+        }),
+      });
+      for (const field of counted) typeIn(field.label, field.from);
+      let told = 0;
+      /** The calls since the last time, in their order. */
+      const calls = () => {
+        const now = sent.slice(told).map((one) => {
+          if (one.body === "") return "search";
+          const reason = reasonOf(one);
+          return reason === null ? NO_REASON : saveWith(reason);
+        });
+        told = sent.length;
+        return now.join(", ") || "none";
+      };
+      return {
+        server,
+        reads,
+        calls,
+        saves: () => sent.filter((one) => one.body !== ""),
+        /** Presses the send button of a dialog that is still open, and gives the calls. */
+        press: async () => {
+          if (dialogState() !== "closed") await sendAndFinish(save);
+          return calls();
+        },
+      };
+    };
+    type Measure = ReturnType<typeof state>;
+    /** Opens the form, gets the warning and types a reason. */
+    const openWarned = async (
+      measure: Measure,
+      form: BillForm,
+      first: RepeatedBill[] = [SEEN],
+      askReading?: SpendingApi["bill"]["askReading"],
+    ) => {
+      const opened = await openForm(form, askReading);
+      opened.server.repeats = first;
+      measure("the calls of the first press", await opened.press(), "search");
+      measure("the first warning", warning(), warningWith(first, "empty"));
+      typeWhy(REASON);
+      return opened;
+    };
+    const savedAtLast = (measure: Measure) => {
+      measure("the dialog at the end", dialogState(), "closed");
+      measure(
+        "the saved message",
+        shownText(savedMessage() !== "not shown"),
+        "shown",
+      );
+    };
+
+    // 1. The warning right after a change, and after the change back. Nothing is pressed yet.
+    for (const form of forms)
+      for (const field of form.counted) {
+        const measure = state(`${form.save.name}, ${field.name}`);
+        const { press } = await openWarned(measure, form);
+        typeIn(field.label, field.to);
+        measure("the warning after the change", warning(), "not shown");
+        typeIn(field.label, field.from);
+        measure(
+          "the warning after the change back",
+          warning(),
+          warningWith([SEEN], REASON),
+        );
+        measure(
+          "the calls of the press after the change back",
+          await press(),
+          saveWith(REASON),
+        );
+        savedAtLast(measure);
+      }
+    report("The warning after a change of the bill");
+
+    // 2. What is no change of the bill keeps the warning and the reason.
+    for (const form of forms) {
+      const kept: [name: string, change: () => Promise<void> | void][] = [
+        ...form.counted.flatMap(({ name, label, same }): typeof kept =>
+          same === undefined
+            ? []
+            : [
+                [
+                  `${name.replace("another", "the same")} typed another way`,
+                  () => {
+                    typeIn(label, same);
+                  },
+                ],
+              ],
+        ),
+        ...form.others.map(([name, label, value]): (typeof kept)[number] => [
+          name,
+          () => {
+            typeIn(label, value);
+          },
+        ]),
+        [
+          "a second photo",
+          () => addBillPhoto(screen.getByRole("dialog"), form.photo, 2),
+        ],
+      ];
+      for (const [name, change] of kept) {
+        const measure = state(`${form.save.name}, ${name}`);
+        const { press } = await openWarned(measure, form);
+        await change();
+        measure("the warning", warning(), warningWith([SEEN], REASON));
+        measure("the calls of the next press", await press(), saveWith(REASON));
+        savedAtLast(measure);
+      }
+    }
+    report("No change of the bill");
+
+    // 3. The next press checks the changed bill: at once, and after a press with no clear answer,
+    // which makes no first search.
+    interface Outcome {
+      name: string;
+      /** The records of the first warning. */
+      first: RepeatedBill[];
+      /** The records that the changed bill repeats. */
+      repeats: RepeatedBill[];
+      blind: boolean;
+      /** The typed reason is still in the field. */
+      kept: boolean;
+    }
+    const outcome = (
+      name: string,
+      repeats: RepeatedBill[],
+      extra: Partial<Outcome> = {},
+    ): Outcome => ({
+      name,
+      first: [SEEN],
+      repeats,
+      blind: false,
+      kept: false,
+      ...extra,
+    });
+    const outcomes = [
+      outcome("it repeats another record", [OTHER]),
+      outcome("it repeats only the same record", [SEEN], { kept: true }),
+      outcome("it repeats nothing", []),
+      outcome("it repeats the same record and another one", [OTHER, SEEN]),
+      outcome("it repeats one of the two records already shown", [SEEN], {
+        first: [OTHER, SEEN],
+        kept: true,
+      }),
+      outcome("only the server's own check finds a repeated bill", [], {
+        blind: true,
+      }),
+    ];
+    const checkChange = async (
+      form: BillForm,
+      field: Counted,
+      { name, first, repeats, blind, kept }: Outcome,
+      unclear: boolean,
+    ) => {
+      const { save } = form;
+      const measure = state(
+        `${save.name}, ${field.name}${unclear ? " after no clear answer" : ""}, ${name}`,
+      );
+      const { server, press, saves } = await openWarned(measure, form, first);
+      if (unclear) {
+        server.instead = lost;
+        measure(
+          "the calls of the press with no clear answer",
+          await press(),
+          saveWith(REASON),
+        );
+        measure(
+          "the dialog after no clear answer",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        server.instead = null;
+      }
+      typeIn(field.label, field.to);
+      Object.assign(server, { repeats, blind });
+      const found = repeats.length > 0;
+      const right = unclear
+        ? [NO_REASON, ...(found || blind ? ["search"] : [])]
+        : [
+            "search",
+            ...(found ? [] : [NO_REASON]),
+            ...(blind ? ["search"] : []),
+          ];
+      measure("the calls of the next press", await press(), right.join(", "));
+      if (found || blind) {
+        measure(
+          "the warning after that press",
+          warning(),
+          warningWith(repeats, kept ? REASON : "empty"),
+        );
+        measure("the dialog after that press", dialogState(), "open");
+        // A bill that is saved by now has no more presses.
+        if (dialogState() === "closed") return;
+        measure(`the ${save.send} button`, buttonState(save.send, true), "on");
+        if (!kept) typeWhy(NEW_REASON);
+        measure(
+          "the calls of the press with a reason",
+          await press(),
+          saveWith(kept ? REASON : NEW_REASON),
+        );
+      }
+      savedAtLast(measure);
+      measure(
+        "a save with another key",
+        shownText(
+          saves().some((one) => keyBeside(one, saves()[0]) !== "the same key"),
+        ),
+        "not shown",
+      );
+    };
+    for (const unclear of [false, true]) {
+      // These are checked for each field, and the others only for the amount.
+      const eachField = outcomes.slice(0, unclear ? 1 : 3);
+      for (const form of forms)
+        for (const field of form.counted)
+          for (const one of field === form.counted[0] ? outcomes : eachField)
+            await checkChange(form, field, one, unclear);
+      report(
+        unclear
+          ? "The press after a change, after no clear answer"
+          : "The press after a change",
+      );
+    }
+
+    // 4. No clear answer: the first try was saved, or the bill is not changed.
+    for (const form of forms) {
+      const { save, counted } = form;
+      {
+        const [field] = counted;
+        const measure = state(
+          `${save.name}, ${field.name} after no clear answer, the first try was saved`,
+        );
+        const { server, press } = await openWarned(measure, form);
+        server.instead = lost;
+        await press();
+        typeIn(field.label, field.to);
+        server.instead = reusedKey;
+        measure("the calls of the next press", await press(), NO_REASON);
+        measure("the dialog", dialogState(), `open: ${EARLIER_SAVED}`);
+        measure(`the ${save.send} button`, buttonState(save.send, true), "off");
+      }
+      const measure = state(
+        `${save.name}, the same bill after no clear answer`,
+      );
+      const { server, press, saves } = await openWarned(measure, form);
+      server.instead = lost;
+      await press();
+      server.instead = null;
+      measure("the warning", warning(), warningWith([SEEN], REASON));
+      measure("the calls of the next press", await press(), saveWith(REASON));
+      const [first, second] = saves();
+      measure("its key", keyBeside(second, first), "the same key");
+      measure("its input", inputBeside(second, first), "the same input");
+      savedAtLast(measure);
+    }
+    report(
+      "After no clear answer, a first try that was saved or the same bill",
+    );
+
+    // 5. Read the bill fills the fields after the warning.
+    const NOTHING_READ: BillRead = {
+      supplier_id: null,
+      supplier_name: null,
+      supplier_read: null,
+      bill_date: null,
+      bill_number: null,
+      currency: null,
+      total_minor: null,
+      items: [],
+      account_code: null,
+      account_name: null,
+      account_name_km: null,
+      account_reason: null,
+      unit_id: null,
+      unit_number: null,
+    };
+    const readings: [
+      name: string,
+      read: Partial<BillRead>,
+      changed: boolean,
+    ][] = [
+      ["another amount", { currency: "USD", total_minor: 5_100 }, true],
+      ["another bill number", { bill_number: "A-1183" }, true],
+      [
+        "the same amount and bill number",
+        { currency: "USD", total_minor: 5_000, bill_number: "a-1182" },
+        false,
+      ],
+    ];
+    for (const form of forms)
+      for (const [name, read, changed] of readings) {
+        const measure = state(`${form.save.name}, Read the bill fills ${name}`);
+        const { server, press } = await openWarned(measure, form, [SEEN], () =>
+          Promise.resolve(reading("DONE", { ...NOTHING_READ, ...read })),
+        );
+        const dialog = screen.getByRole("dialog");
+        await readTheBill(dialog);
+        await within(dialog).findByText(/^The AI read/);
+        measure(
+          "the warning after the reading",
+          warning(),
+          changed ? "not shown" : warningWith([SEEN], REASON),
+        );
+        if (changed) server.repeats = [OTHER];
+        measure(
+          "the calls of the next press",
+          await press(),
+          changed ? "search" : saveWith(REASON),
+        );
+        measure(
+          "the warning after that press",
+          warning(),
+          changed ? warningWith([OTHER], "empty") : "not shown",
+        );
+      }
+    report("Read the bill after the warning");
+
+    // 6. The bill is changed while a press runs, and the answer is that the old bill repeats one:
+    // the dialog says that this was not saved, and shows no warning about the old bill. The same
+    // bill typed another way is no change, so its warning shows.
+    interface Meanwhile {
+      name: string;
+      /** The call that runs when the bill is changed. */
+      held: "search" | "save";
+      /** An earlier press got no clear answer, so this one makes no first search. */
+      unclear: boolean;
+      how: "typed" | "read" | "the same bill";
+    }
+    const searchRuns: Meanwhile = {
+      name: "another amount while the search runs",
+      held: "search",
+      unclear: false,
+      how: "typed",
+    };
+    const saveRuns: Meanwhile = {
+      ...searchRuns,
+      name: "another amount while the save runs",
+      held: "save",
+    };
+    const saveRunsAgain: Meanwhile = {
+      ...saveRuns,
+      name: "another amount while the save runs after no clear answer",
+      unclear: true,
+    };
+    const meanwhile: Meanwhile[] = [
+      searchRuns,
+      saveRuns,
+      saveRunsAgain,
+      {
+        ...searchRuns,
+        name: "Read the bill fills another amount while the search runs",
+        how: "read",
+      },
+      {
+        ...searchRuns,
+        name: "the same amount typed another way while the search runs",
+        how: "the same bill",
+      },
+      {
+        ...saveRuns,
+        name: "the same amount typed another way while the save runs",
+        how: "the same bill",
+      },
+    ];
+    /** Opens the form, and changes the bill while a press runs that finds a repeated bill. */
+    const changeMeanwhile = async (
+      measure: Measure,
+      form: BillForm,
+      { held, unclear, how }: Meanwhile,
+    ) => {
+      const { save, counted } = form;
+      const [field] = counted;
+      const opened = await openForm(form, () =>
+        Promise.resolve(
+          reading("DONE", {
+            ...NOTHING_READ,
+            currency: "USD",
+            total_minor: 5_100,
+          }),
+        ),
+      );
+      const { server, calls, press } = opened;
+      if (unclear) {
+        server.instead = lost;
+        measure(
+          "the calls of the press with no clear answer",
+          await press(),
+          `search, ${NO_REASON}`,
+        );
+        measure(
+          "the dialog after no clear answer",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+      }
+      const part = held === "search" ? "search" : "instead";
+      const answer =
+        held === "search" ? answers(200, { data: [SEEN] }) : repeatedBill;
+      const running: (() => void)[] = [];
+      server[part] = () =>
+        new Promise<Response>((resolve, reject) => {
+          running.push(() => {
+            answer().then(resolve, reject);
+          });
+        });
+      pressSend(save);
+      await waitFor(() => {
+        expect(running, `${save.name}: no ${held} is sent`).toHaveLength(1);
+      });
+      if (how === "read") {
+        const dialog = screen.getByRole("dialog");
+        await readTheBill(dialog);
+        await within(dialog).findByText(/^The AI read/);
+      } else
+        typeIn(
+          field.label,
+          how === "typed" ? field.to : (field.same ?? field.from),
+        );
+      // The search after the refusal of the save finds the record too.
+      server[part] = null;
+      server.repeats = [SEEN];
+      for (const finish of running) finish();
+      await waitFor(() => {
+        expect(
+          buttonState("Cancel", true),
+          `${save.name}: the ${held} does not end`,
+        ).not.toBe("off");
+      });
+      const changed = how !== "the same bill";
+      measure(
+        "the calls of the press",
+        calls(),
+        [
+          ...(unclear ? [] : ["search"]),
+          ...(held === "save" ? [NO_REASON, "search"] : []),
+        ].join(", "),
+      );
+      measure(
+        "the warning about the old bill",
+        warning(),
+        changed ? "not shown" : warningWith([SEEN], "empty"),
+      );
+      measure(
+        "the dialog after a press about the old bill",
+        dialogState(),
+        changed ? `open: ${NOT_SAVED}` : "open",
+      );
+      measure(`the ${save.send} button`, buttonState(save.send, true), "on");
+      return { ...opened, changed };
+    };
+    for (const form of forms)
+      for (const one of meanwhile) {
+        const measure = state(`${form.save.name}, ${one.name}`);
+        const { server, press, saves, changed } = await changeMeanwhile(
+          measure,
+          form,
+          one,
+        );
+        if (changed) {
+          server.repeats = [OTHER];
+          measure(
+            "the calls of the next press",
+            await press(),
+            one.unclear ? `${NO_REASON}, search` : "search",
+          );
+          measure(
+            "the warning after the next press",
+            warning(),
+            warningWith([OTHER], "empty"),
+          );
+          measure("the dialog after the next press", dialogState(), "open");
+        }
+        typeWhy(NEW_REASON);
+        measure(
+          "the calls of the press with a reason",
+          await press(),
+          saveWith(NEW_REASON),
+        );
+        savedAtLast(measure);
+        measure(
+          "a save with another key",
+          shownText(
+            saves().some(
+              (sent) => keyBeside(sent, saves()[0]) !== "the same key",
+            ),
+          ),
+          "not shown",
+        );
+      }
+    // Cancel reads the list again only after a press with no clear answer.
+    for (const form of forms)
+      for (const one of [searchRuns, saveRuns, saveRunsAgain]) {
+        const measure = state(`${form.save.name}, ${one.name}, then Cancel`);
+        const { reads } = await changeMeanwhile(measure, form, one);
+        measure(
+          "the reads of the list after Cancel",
+          await listReadsAfterCancel(form.save, reads),
+          one.unclear ? "1" : "0",
+        );
+        measure("the dialog after Cancel", dialogState(), "closed");
+      }
+    report("A change while a press runs");
+  };
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and a second photo keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expense requests, Record bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record a bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expenses, Record a bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Add supplier bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Supplier bills, Add supplier bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) New Expense report: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expense requests, New Expense report");
+  });
 });

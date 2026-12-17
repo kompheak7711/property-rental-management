@@ -6,14 +6,13 @@ import { type Language } from "../signInText";
 import {
   AiMark,
   amountText,
-  type BillDraft,
   BillField,
   billProblem,
   billSent,
-  EMPTY_BILL,
   rielToCents,
   sendWithBill,
   useAiMarks,
+  useBill,
 } from "./BillField";
 import { accountName, money } from "./LedgerPage";
 import { AmountField, Failure, FieldError, pick, useSave } from "./parts";
@@ -60,8 +59,15 @@ export function ActionDialog({
   const [amount, setAmount] = useState((request.amount_cents / 100).toFixed(2));
   const [amountError, setAmountError] = useState<string | null>(null);
   const [reference, setReference] = useState("");
+  const spent = centsFromText(amount);
   // Accountant AI (DL-281): the bill brought back keeps its photo; the AI may read it.
-  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const { bill, setBill, warn, sameBill } = useBill({
+    currency: "USD",
+    amount: spent,
+    supplier: request.supplier_id,
+    day: form.today,
+    number: reference,
+  });
   const [billErrors, setBillErrors] = useState<{
     bill: string | null;
     repeat: string | null;
@@ -80,7 +86,6 @@ export function ActionDialog({
     who,
   );
   const advanced = request.status === "PAID_OUT" ? request.amount_cents : null;
-  const spent = centsFromText(amount);
 
   let title = "";
   let label = "";
@@ -338,10 +343,11 @@ export function ActionDialog({
             },
             sendBill,
             work.notKnown,
+            sameBill,
           ),
         (result) => {
           if ("repeats" in result) {
-            setBill((now) => ({ ...now, repeats: result.repeats }));
+            warn(result.repeats);
             setBillErrors({
               bill: null,
               repeat: warned ? lt(language, "bl_e_repeat_why") : null,

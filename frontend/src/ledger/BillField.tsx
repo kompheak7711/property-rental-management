@@ -40,6 +40,8 @@ export interface BillDraft {
    * found no record; the warning and its field still show. */
   repeats: RepeatedBill[] | null;
   repeatReason: string;
+  /** Which bill the warning and its reason are about (`useBill`). */
+  repeatsOf: string | null;
   /** From the last reading: the item lines and why the AI chose the account. */
   items: string[];
   accountReason: string | null;
@@ -52,9 +54,80 @@ export const EMPTY_BILL: BillDraft = {
   billNumber: "",
   repeats: null,
   repeatReason: "",
+  repeatsOf: null,
   items: [],
   accountReason: null,
 };
+
+/** The values of a form that say which bill it is: those that the server compares to find a
+ * repeated bill. */
+export interface BillValues {
+  currency: "USD" | "KHR";
+  /** Cents, or whole riel for a riel bill. */
+  amount: number | null;
+  /** Null when the form sends no supplier. */
+  supplier: string | null;
+  day: string;
+  /** Left out when the bill number is the one of `BillField`. */
+  number?: string;
+}
+
+/** The bill of a form. The warning about a repeated bill and its reason count only for the bill
+ * they were shown for: with other values `bill` has neither, so the next press checks the changed
+ * bill and sends no old reason. With the old values again, both are back (DL-281). */
+export function useBill(values: BillValues): {
+  bill: BillDraft;
+  setBill: (next: BillDraft) => void;
+  /** Shows the warning for the bill of this render, the one that was searched. */
+  warn: (repeats: RepeatedBill[]) => void;
+  /** The dialog still holds the bill of this render: false when it was changed since the press. */
+  sameBill: () => boolean;
+} {
+  const [draft, setDraft] = useState(EMPTY_BILL);
+  const which = JSON.stringify([
+    values.currency,
+    values.amount,
+    values.supplier?.trim().toLowerCase() ?? null,
+    values.day,
+    (values.number ?? draft.billNumber).trim().toLowerCase(),
+  ]);
+  const latest = useRef(which);
+  latest.current = which;
+  return {
+    sameBill: () => latest.current === which,
+    bill:
+      draft.repeatsOf === which
+        ? draft
+        : { ...draft, repeats: null, repeatReason: "", repeatsOf: null },
+    setBill: (next) => {
+      // A bill that shows no warning must not wipe the one kept for the old values.
+      setDraft(({ repeats, repeatReason, repeatsOf }) =>
+        next.repeats === null
+          ? { ...next, repeats, repeatReason, repeatsOf }
+          : next,
+      );
+    },
+    warn: (repeats) => {
+      setDraft((now) => {
+        // A typed reason stays for the same bill, or when each record was already shown.
+        const shown =
+          repeats.length > 0 &&
+          repeats.every((repeat) =>
+            now.repeats?.some(
+              (old) => old.kind === repeat.kind && old.id === repeat.id,
+            ),
+          );
+        const keep = shown || now.repeatsOf === which;
+        return {
+          ...now,
+          repeats,
+          repeatReason: keep ? now.repeatReason : "",
+          repeatsOf: which,
+        };
+      });
+    },
+  };
+}
 
 /** The field the form must fix before sending, or null. */
 export function billProblem(
@@ -88,7 +161,9 @@ export function billSent(draft: BillDraft, withNumber = false): BillSent {
  * answers the repeats for the warning. The server checks again (BILL_REPEATED): then the answer
  * is always repeats, an empty list when the search finds no record, and the form still warns.
  * With `notKnown`, an earlier try of the same save got no clear answer: the first search is left
- * out, because it would find that try and warn about it (DL-397). */
+ * out, because it would find that try and warn about it (DL-397). When the bill was changed while
+ * the press ran (`sameBill`), repeats would warn about a bill that is no longer in the dialog: the
+ * press then fails as refused, with no reason to show, so the dialog says "not saved" (DL-281). */
 export async function sendWithBill<T>(
   api: BillApi,
   propertyId: string,
@@ -96,17 +171,22 @@ export async function sendWithBill<T>(
   search: BillSearch,
   send: () => Promise<T>,
   notKnown = false,
+  sameBill: () => boolean = () => true,
 ): Promise<{ repeats: RepeatedBill[] } | { sent: T }> {
   const searched = () => beforeSave(() => api.repeated(propertyId, search));
+  const warning = (repeats: RepeatedBill[]) => {
+    if (!sameBill()) throw new LedgerError(422, null, "BILL_REPEATED");
+    return { repeats };
+  };
   if (!notKnown && draft.repeatReason.trim() === "") {
     const repeats = await searched();
-    if (repeats.length > 0) return { repeats };
+    if (repeats.length > 0) return warning(repeats);
   }
   try {
     return { sent: await send() };
   } catch (error) {
     if (error instanceof LedgerError && error.code === "BILL_REPEATED") {
-      return { repeats: await searched() };
+      return warning(await searched());
     }
     throw error;
   }
