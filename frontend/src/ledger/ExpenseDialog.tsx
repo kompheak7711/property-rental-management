@@ -141,7 +141,7 @@ export function ExpenseDialog({
     if (problem !== null) found.bill = problem;
     setErrors(found);
     if (Object.keys(found).length > 0 || cents === null) return;
-    const warned = bill.repeats.length > 0;
+    const warned = bill.repeats !== null;
     const chosen = accounts.find((item) => item.code === account);
     const description =
       reference.trim() !== ""

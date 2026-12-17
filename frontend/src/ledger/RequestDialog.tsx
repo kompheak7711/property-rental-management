@@ -171,7 +171,7 @@ export function RequestDialog({
     if (chosenFrom === "OWN") [paidHow, paidFrom] = ["OWN_MONEY", null];
     if (chosenFrom === "LATER") [paidHow, paidFrom] = ["PAY_LATER", null];
     const riel = Number(amount.trim().replace(/[,\s]/g, ""));
-    const warned = bill.repeats.length > 0;
+    const warned = bill.repeats !== null;
     work.run(
       async () => {
         const supplierRef = await supplierId(api, propertyId, form, supplier);

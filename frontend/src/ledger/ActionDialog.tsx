@@ -317,7 +317,7 @@ export function ActionDialog({
       const problem = billProblem(language, bill);
       setBillErrors({ bill: problem, repeat: null });
       if (problem !== null) return;
-      const warned = bill.repeats.length > 0;
+      const warned = bill.repeats !== null;
       const sendBill = send;
       work.run(
         () =>
@@ -328,7 +328,8 @@ export function ActionDialog({
             {
               currency: "USD",
               spent_on: form.today,
-              supplier_id: null,
+              // The save sends no supplier: the server takes the one of the request.
+              supplier_id: request.supplier_id,
               amount_cents: spent,
               riel_amount: null,
               bill_number: reference.trim() === "" ? null : reference.trim(),
