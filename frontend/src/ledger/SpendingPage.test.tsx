@@ -7071,21 +7071,25 @@ describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () =>
     report("Try again on the list of bills");
   });
 
-  it("TEST-FE-2870 (UX-45, DL-373) Supplier bills: after a bill is sent to the Owner, and after Cancel with no clear answer, the waiting list is read once more and the new waiting bill shows; after Cancel the old waiting rows are gone while it is read; after a refusal nothing is read", async () => {
+  it("TEST-FE-2870 (UX-45, DL-373) Supplier bills: after a bill is sent to the Owner, and after Cancel with no clear answer, the waiting list is read once more and the new waiting bill shows; after Cancel the old waiting rows are gone while it is read; after a refusal nothing is read; and when the first bill of all is sent to the Owner, No supplier bills here never shows and Add supplier bill is off until the waiting list is read, also when that read fails", async () => {
     const { state, report } = faultList();
-    const { none } = BILL_WORDS.en;
+    const { choices, none } = BILL_WORDS.en;
     const add = "Add supplier bill";
 
-    /** Sends a bill above the limit. The waiting list then stays open until `answer`. */
+    /**
+     * Sends a bill above the limit. The first read of the waiting list after it stays open until
+     * `answer` or `fail`; the reads after that one answer at once.
+     */
     const send = async (
       bills: SupplierBill[],
       result: () => ReturnType<SpendingApi["recordExpense"]>,
+      before: ExpenseHold[] = [OLDER_WAITING],
     ) => {
       let sent = false;
       let reads = 0;
-      let open: () => void = () => undefined;
-      const opened = new Promise<void>((resolve) => {
-        open = resolve;
+      let finish: (how: "answer" | "fail") => void = () => undefined;
+      const finished = new Promise<"answer" | "fail">((resolve) => {
+        finish = resolve;
       });
       cleanup();
       show(
@@ -7093,10 +7097,12 @@ describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () =>
         fakeApi({
           bills: vi.fn(() => Promise.resolve(bills)),
           recordExpense: vi.fn(result),
-          expenseHolds: () => {
-            if (!sent) return Promise.resolve([OLDER_WAITING]);
+          expenseHolds: async () => {
+            if (!sent) return before;
             reads += 1;
-            return opened.then(() => [WAITING_BILL, OLDER_WAITING]);
+            if (reads === 1 && (await finished) === "fail")
+              throw new LedgerError(503, null);
+            return [WAITING_BILL, ...before];
           },
         }),
       );
@@ -7117,7 +7123,11 @@ describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () =>
       return {
         reads: () => String(reads),
         answer: async () => {
-          open();
+          finish("answer");
+          await settled();
+        },
+        fail: async () => {
+          finish("fail");
           await settled();
         },
       };
@@ -7206,5 +7216,56 @@ describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () =>
       }
     }
     report("The waiting list after a bill is sent");
+
+    // 4. No bill and no waiting bill, then the first bill is saved and waits for the Owner.
+    for (const how of ["answer", "fail"] as const) {
+      const { reads, answer, fail } = await send(
+        [],
+        () => Promise.resolve(waiting),
+        [],
+      );
+      /** The notice and the empty sentence under each choice, and the Add button. */
+      const check = (when: string, notice: string, button: string) => {
+        const measure = state(
+          `Supplier bills with no bill and no waiting bill, a bill is sent to the Owner, ${when}`,
+        );
+        for (const choice of choices) {
+          fireEvent.click(cardOf(choice));
+          measure(
+            `the sentence "${none}" under ${choice}`,
+            shownText(screen.queryByText(none) !== null),
+            "not shown",
+          );
+          measure(`the notice under ${choice}`, noticeOf(HOLDS_FAILED), notice);
+        }
+        fireEvent.click(cardOf("Still to pay"));
+        measure(`the ${add} button`, buttonState(add), button);
+        return measure;
+      };
+      const reading = check(
+        how === "answer"
+          ? "while the waiting list is read"
+          : "while the waiting list is read, before that read fails",
+        "Loading…",
+        "off",
+      );
+      reading("the dialog", dialogState(), "closed");
+      reading("the reads of the waiting list after the save", reads(), "1");
+      if (how === "answer") await answer();
+      else {
+        await fail();
+        check("after that read failed", WITH_RETRY, "off");
+        await retryRead(HOLDS_FAILED, /LC-0931/);
+      }
+      const read = check(
+        how === "answer"
+          ? "when the waiting list is read"
+          : "after that read failed and Try again",
+        "none",
+        "on",
+      );
+      read("the new waiting bill", waitingShown(), "shown");
+    }
+    report("The waiting list after the first bill is sent");
   });
 });
