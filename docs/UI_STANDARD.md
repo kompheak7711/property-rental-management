@@ -227,6 +227,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2829 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2851, 2853 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2855 | `ledger/SpendingPage.test.tsx` | UX-45 |
+| TEST-FE-2862 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2830, 2832, 2834 | `shortstays/ShortStaysPage.test.tsx` | UX-45 |
 | TEST-FE-2836, 2838, 2840, 2842, 2844, 2846 | `shortstays/ShortStaysPage.test.tsx` | UX-42, UX-45 |
@@ -254,6 +255,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2856 | `ledger/BankCashPage.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2858 | `ledger/FixedAssetsPage.test.tsx` | UX-45 |
 | TEST-FE-2860 | `ledger/FixedAssetsPage.test.tsx` | UX-42, UX-45 |
+| TEST-FE-2864 | `ledger/FixedAssetsPage.test.tsx` | UX-45 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | TEST-FE-2827, 2831 | `shell/dialogBack.test.tsx` | UX-45 |

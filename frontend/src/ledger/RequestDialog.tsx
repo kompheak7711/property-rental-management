@@ -9,13 +9,12 @@ import { type BillRead, type RepeatedBill } from "./billClient";
 import {
   AiMark,
   amountText,
-  type BillDraft,
   BillField,
   billProblem,
   billSent,
-  EMPTY_BILL,
   sendWithBill,
   useAiMarks,
+  useBill,
 } from "./BillField";
 import { accountName, money } from "./LedgerPage";
 import {
@@ -69,8 +68,6 @@ export function RequestDialog({
   const [from, setFrom] = useState<string>(startUrgent ? "OWN" : "ADV");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const work = useSave(language);
-  // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
-  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
   const marks = useAiMarks();
 
   function filled(read: BillRead) {
@@ -124,6 +121,14 @@ export function RequestDialog({
     const value = Math.round((Number(riel) * 100) / rate.khr_per_usd);
     return value > 0 ? value : null;
   }, [amount, currency, rate]);
+  const riel = Number(amount.trim().replace(/[,\s]/g, ""));
+  // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
+  const { bill, setBill, warn } = useBill({
+    currency,
+    amount: currency === "KHR" ? riel : cents,
+    supplier,
+    day,
+  });
   const limit = form.expense_limit_cents;
   const help = [
     currency === "KHR" && cents !== null && rate !== null
@@ -170,7 +175,6 @@ export function RequestDialog({
     if (chosenFrom === "ADV") [paidHow, paidFrom] = ["ADVANCE", null];
     if (chosenFrom === "OWN") [paidHow, paidFrom] = ["OWN_MONEY", null];
     if (chosenFrom === "LATER") [paidHow, paidFrom] = ["PAY_LATER", null];
-    const riel = Number(amount.trim().replace(/[,\s]/g, ""));
     const warned = bill.repeats !== null;
     work.run(
       async () => {
@@ -237,7 +241,7 @@ export function RequestDialog({
   }
 
   function warnRepeats(repeats: RepeatedBill[], warned: boolean) {
-    setBill((now) => ({ ...now, repeats }));
+    warn(repeats);
     setErrors((now) => ({
       ...now,
       repeat: warned ? lt(language, "bl_e_repeat_why") : null,

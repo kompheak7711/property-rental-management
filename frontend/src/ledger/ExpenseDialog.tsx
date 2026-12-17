@@ -8,14 +8,13 @@ import { type BillRead, type ReadingForm } from "./billClient";
 import {
   AiMark,
   amountText,
-  type BillDraft,
   BillField,
   billProblem,
   billSent,
-  EMPTY_BILL,
   rielToCents,
   sendWithBill,
   useAiMarks,
+  useBill,
 } from "./BillField";
 import { accountName, money } from "./LedgerPage";
 import {
@@ -82,7 +81,13 @@ export function ExpenseDialog({
   const limit = form.expense_limit_cents;
   const big = aboveLimit(cents, limit);
   // Accountant AI (DL-281): the expense keeps its bill; the AI may read it.
-  const [bill, setBill] = useState<BillDraft>(EMPTY_BILL);
+  const { bill, setBill, warn } = useBill({
+    currency: "USD",
+    amount: cents,
+    supplier,
+    day,
+    number: reference,
+  });
   const marks = useAiMarks();
   const readingForm: ReadingForm =
     pay === "later" || from === "LATER" ? "SUPPLIER_BILL" : "RECORD_EXPENSE";
@@ -207,7 +212,7 @@ export function ExpenseDialog({
       },
       (result) => {
         if ("repeats" in result) {
-          setBill((now) => ({ ...now, repeats: result.repeats }));
+          warn(result.repeats);
           setErrors((now) => ({
             ...now,
             repeat: warned ? lt(language, "bl_e_repeat_why") : null,

@@ -82763,6 +82763,18 @@
       "notes": "Add fixed asset after a stored save (UX-42, UX-45): a register or an expense list that cannot be read never says that the save failed. When other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them. Cancel or Escape after no clear answer takes the old register away and reads the page again. Add is off and the focus stays on the page while the register or the form is read. A form that cannot be read is said, with Try again. A read of the page while the dialog is open never takes it away and never changes what it sends. A failed read never closes Sold or thrown away, which never opens again by itself and leaves the focus on the page."
     },
     {
+      "test_id": "TEST-FE-2864",
+      "upstream_ids": [
+        "DL-281",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Add fixed asset through the real client (UX-45): the warning about a repeated bill and its reason count only for the bill they were shown for. When the cost, the day bought, the supplier or pay later changes, by hand, by Read the bill or while the search runs, the warning goes away, and the old values bring it back with its reason. The next press checks the changed bill, also after no clear answer: another record shows with an empty reason field, only records already shown keep the typed reason, and a bill that repeats nothing is saved with no reason. The same cost or supplier typed another way, and the other fields, keep the warning and the reason."
+    },
+    {
       "test_id": "test_an_expected_refusal_gets_its_own_code",
       "upstream_ids": [
         "DL-381"
@@ -83243,6 +83255,18 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "A repeated bill is never silent, through the real client (UX-45). Record bill, from the list and from the page of the request, searches with the supplier of the request and shows the record it found before anything is sent; for a request with no supplier the search names none. When the server says BILL_REPEATED and the search finds nothing, Record a bill, Add supplier bill, New Expense report and Record bill show the warning with no list and the field to write why, at a first press and after a press with no clear answer, with the send button on; a press with no reason asks for one, and a press with a reason saves. Record bill also in Khmer. Add fixed asset has no test of its own for this."
+    },
+    {
+      "test_id": "TEST-FE-2862",
+      "upstream_ids": [
+        "DL-281",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Record bill, Record a bill, Add supplier bill and New Expense report through the real client (UX-45): the warning about a repeated bill and its reason count only for the bill they were shown for. When the amount, the currency, the supplier, the day or the bill number changes, by hand, by Read the bill or while the search runs, the warning goes away, and the old values bring it back with its reason. The next press checks the changed bill, also after no clear answer: another record shows with an empty reason field, only records already shown keep the typed reason, and a bill that repeats nothing is saved with no reason. The same amount, supplier or bill number typed another way, and the other fields, keep the warning and the reason."
     },
     {
       "test_id": "TEST-FE-2774",
