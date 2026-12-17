@@ -121,11 +121,15 @@ export function BankCashPage({
   const [opened, setOpened] = useState<Opened | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const { region, keepFocus } = useKeptFocus();
-  const read = useCallback(
-    () => api.read(propertyId, month),
-    [api, propertyId, month],
-  );
-  const answer = useRead<BankCash>(active && propertyId !== "", read);
+  // The newest read that has started. Until it ends the page shows the data of an older one, and no
+  // money dialog can be opened with that (DL-397).
+  const [newest, setNewest] = useState<symbol | null>(null);
+  const read = useCallback(async () => {
+    const round = Symbol();
+    setNewest(round);
+    return { page: await api.read(propertyId, month), round };
+  }, [api, propertyId, month]);
+  const answer = useRead(active && propertyId !== "", read);
   // DL-374: cash counts whose difference waits for the Owner, and the decided ones.
   const readHolds = useCallback(
     () => api.countHolds(propertyId),
@@ -142,7 +146,8 @@ export function BankCashPage({
       </div>
     );
   }
-  const data = answer.data;
+  const data = answer.data?.page ?? null;
+  const upToDate = answer.data?.round === newest;
   const chosen = data?.month ?? null;
   const shownBank =
     data?.banks.find((bank) => bank.code === bankCode) ?? data?.banks[0];
@@ -184,7 +189,7 @@ export function BankCashPage({
             {may("ledger.petty_cash") && data?.petty !== null && (
               <button
                 className="ui-btn"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("topup");
                 }}
@@ -199,7 +204,7 @@ export function BankCashPage({
             {may("ledger.owner_money") && (
               <button
                 className="ui-btn"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("owner");
                 }}
@@ -216,7 +221,7 @@ export function BankCashPage({
             {may("ledger.money_move") && (
               <button
                 className="ui-btn primary"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("move");
                 }}
