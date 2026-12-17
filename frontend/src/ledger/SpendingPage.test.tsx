@@ -6008,7 +6008,7 @@ describe("The key of a save (DL-397)", () => {
     report("Record bill for a request with no supplier");
   });
 
-  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record bill, Record a bill, Add supplier bill and New Expense report: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason", async () => {
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record bill, Record a bill, Add supplier bill and New Expense report: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
     signInToken(SIGNED_IN);
     const { state, report } = faultList();
     const REASON = "Bought twice";
@@ -6188,7 +6188,7 @@ describe("The key of a save (DL-397)", () => {
           ? repeatedBill
           : recorded;
       });
-      await openReal(save, {
+      const reads = await openReal(save, {
         form: () =>
           Promise.resolve({
             ...FORM,
@@ -6213,6 +6213,7 @@ describe("The key of a save (DL-397)", () => {
       };
       return {
         server,
+        reads,
         calls,
         saves: () => sent.filter((one) => one.body !== ""),
         /** Presses the send button of a dialog that is still open, and gives the calls. */
@@ -6511,50 +6512,190 @@ describe("The key of a save (DL-397)", () => {
       }
     report("Read the bill after the warning");
 
-    // 6. The bill is changed while the search runs: its result is about the old bill.
-    for (const form of forms) {
+    // 6. The bill is changed while a press runs, and the answer is that the old bill repeats one:
+    // the dialog says that this was not saved, and shows no warning about the old bill. The same
+    // bill typed another way is no change, so its warning shows.
+    interface Meanwhile {
+      name: string;
+      /** The call that runs when the bill is changed. */
+      held: "search" | "save";
+      /** An earlier press got no clear answer, so this one makes no first search. */
+      unclear: boolean;
+      how: "typed" | "read" | "the same bill";
+    }
+    const searchRuns: Meanwhile = {
+      name: "another amount while the search runs",
+      held: "search",
+      unclear: false,
+      how: "typed",
+    };
+    const saveRuns: Meanwhile = {
+      ...searchRuns,
+      name: "another amount while the save runs",
+      held: "save",
+    };
+    const saveRunsAgain: Meanwhile = {
+      ...saveRuns,
+      name: "another amount while the save runs after no clear answer",
+      unclear: true,
+    };
+    const meanwhile: Meanwhile[] = [
+      searchRuns,
+      saveRuns,
+      saveRunsAgain,
+      {
+        ...searchRuns,
+        name: "Read the bill fills another amount while the search runs",
+        how: "read",
+      },
+      {
+        ...searchRuns,
+        name: "the same amount typed another way while the search runs",
+        how: "the same bill",
+      },
+      {
+        ...saveRuns,
+        name: "the same amount typed another way while the save runs",
+        how: "the same bill",
+      },
+    ];
+    /** Opens the form, and changes the bill while a press runs that finds a repeated bill. */
+    const changeMeanwhile = async (
+      measure: Measure,
+      form: BillForm,
+      { held, unclear, how }: Meanwhile,
+    ) => {
       const { save, counted } = form;
-      const measure = state(
-        `${save.name}, another amount while the search runs`,
+      const [field] = counted;
+      const opened = await openForm(form, () =>
+        Promise.resolve(
+          reading("DONE", {
+            ...NOTHING_READ,
+            currency: "USD",
+            total_minor: 5_100,
+          }),
+        ),
       );
-      const { server, calls, press } = await openForm(form);
-      let answerSearch: () => void = () => undefined;
-      server.search = () =>
+      const { server, calls, press } = opened;
+      if (unclear) {
+        server.instead = lost;
+        measure(
+          "the calls of the press with no clear answer",
+          await press(),
+          `search, ${NO_REASON}`,
+        );
+        measure(
+          "the dialog after no clear answer",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+      }
+      const part = held === "search" ? "search" : "instead";
+      const answer =
+        held === "search" ? answers(200, { data: [SEEN] }) : repeatedBill;
+      const running: (() => void)[] = [];
+      server[part] = () =>
         new Promise<Response>((resolve, reject) => {
-          answerSearch = () => {
-            answers(200, { data: [SEEN] })().then(resolve, reject);
-          };
+          running.push(() => {
+            answer().then(resolve, reject);
+          });
         });
       pressSend(save);
-      await settled();
-      typeIn(counted[0].label, counted[0].to);
-      answerSearch();
+      await waitFor(() => {
+        expect(running, `${save.name}: no ${held} is sent`).toHaveLength(1);
+      });
+      if (how === "read") {
+        const dialog = screen.getByRole("dialog");
+        await readTheBill(dialog);
+        await within(dialog).findByText(/^The AI read/);
+      } else
+        typeIn(
+          field.label,
+          how === "typed" ? field.to : (field.same ?? field.from),
+        );
+      // The search after the refusal of the save finds the record too.
+      server[part] = null;
+      server.repeats = [SEEN];
+      for (const finish of running) finish();
       await waitFor(() => {
         expect(
           buttonState("Cancel", true),
-          `${save.name}: the search does not end`,
+          `${save.name}: the ${held} does not end`,
         ).not.toBe("off");
       });
-      measure("the calls of the press", calls(), "search");
-      measure("the warning about the old bill", warning(), "not shown");
-      measure("the dialog", dialogState(), "open");
-      server.search = null;
-      server.repeats = [OTHER];
-      measure("the calls of the next press", await press(), "search");
+      const changed = how !== "the same bill";
       measure(
-        "the warning after the next press",
+        "the calls of the press",
+        calls(),
+        [
+          ...(unclear ? [] : ["search"]),
+          ...(held === "save" ? [NO_REASON, "search"] : []),
+        ].join(", "),
+      );
+      measure(
+        "the warning about the old bill",
         warning(),
-        warningWith([OTHER], "empty"),
+        changed ? "not shown" : warningWith([SEEN], "empty"),
       );
-      measure("the dialog after the next press", dialogState(), "open");
-      typeWhy(NEW_REASON);
       measure(
-        "the calls of the press with a reason",
-        await press(),
-        saveWith(NEW_REASON),
+        "the dialog after a press about the old bill",
+        dialogState(),
+        changed ? `open: ${NOT_SAVED}` : "open",
       );
-      savedAtLast(measure);
-    }
-    report("A change while the search runs");
+      measure(`the ${save.send} button`, buttonState(save.send, true), "on");
+      return { ...opened, changed };
+    };
+    for (const form of forms)
+      for (const one of meanwhile) {
+        const measure = state(`${form.save.name}, ${one.name}`);
+        const { server, press, saves, changed } = await changeMeanwhile(
+          measure,
+          form,
+          one,
+        );
+        if (changed) {
+          server.repeats = [OTHER];
+          measure(
+            "the calls of the next press",
+            await press(),
+            one.unclear ? `${NO_REASON}, search` : "search",
+          );
+          measure(
+            "the warning after the next press",
+            warning(),
+            warningWith([OTHER], "empty"),
+          );
+          measure("the dialog after the next press", dialogState(), "open");
+        }
+        typeWhy(NEW_REASON);
+        measure(
+          "the calls of the press with a reason",
+          await press(),
+          saveWith(NEW_REASON),
+        );
+        savedAtLast(measure);
+        measure(
+          "a save with another key",
+          shownText(
+            saves().some(
+              (sent) => keyBeside(sent, saves()[0]) !== "the same key",
+            ),
+          ),
+          "not shown",
+        );
+      }
+    // Cancel reads the list again only after a press with no clear answer.
+    for (const form of forms)
+      for (const one of [searchRuns, saveRuns, saveRunsAgain]) {
+        const measure = state(`${form.save.name}, ${one.name}, then Cancel`);
+        const { reads } = await changeMeanwhile(measure, form, one);
+        measure(
+          "the reads of the list after Cancel",
+          await listReadsAfterCancel(form.save, reads),
+          one.unclear ? "1" : "0",
+        );
+        measure("the dialog after Cancel", dialogState(), "closed");
+      }
+    report("A change while a press runs");
   });
 });
