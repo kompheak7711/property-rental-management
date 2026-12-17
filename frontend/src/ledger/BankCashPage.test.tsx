@@ -966,6 +966,24 @@ function realApi(reads: ReturnType<typeof pageReads>): CashApi {
   });
 }
 
+/** Shows the page. The function it returns leaves the page and comes back, which reads it again. */
+function showToReturn(api: CashApi): () => void {
+  const page = (active: boolean) => (
+    <BankCashPage
+      active={active}
+      api={api}
+      capabilities={null}
+      language="en"
+      propertyId="prop-1"
+    />
+  );
+  const { rerender } = render(page(true));
+  return () => {
+    rerender(page(false));
+    rerender(page(true));
+  };
+}
+
 /** "on", "off" or "not there". */
 function buttonState(name: string, inDialog = false): string {
   const place = inDialog ? screen.queryByRole("dialog") : document.body;
@@ -1189,7 +1207,7 @@ describe("The key of a money save (DL-397)", () => {
     report("A changed field after no clear answer");
   });
 
-  it("TEST-FE-2856 (UX-42, UX-45, DL-397) Fund transfer, Owner's capital and drawings and Top up petty cash: a saved record whose entry cannot be read is said to be saved; Cancel after no clear answer takes the old balances away and reads the page again, with the three buttons off and the focus kept; a read of the page while a dialog is open never takes the dialog away and never changes what it sends", async () => {
+  it("TEST-FE-2856 (UX-42, UX-45, DL-397) Fund transfer, Owner's capital and drawings and Top up petty cash: a saved record whose entry cannot be read is said to be saved; Cancel after no clear answer takes the old balances away and reads the page again, with the three buttons off and the focus kept; the three buttons are also off while the page is read again after a save, after a change of month and on coming back to the page, and a dialog opened after that read has the new balances; a read of the page, or a bank match or a cash count that is saved, while a dialog is open never takes the dialog away and never changes what it sends", async () => {
     const { state, report } = faultList();
 
     // 1. The record is saved, and the read of its entry number fails.
@@ -1301,8 +1319,164 @@ describe("The key of a money save (DL-397)", () => {
     await close(TRANSFER, "no clear answer", [lost], false, "Escape");
     report("The page after the dialog is closed");
 
-    // 3. The page was opened before, so it shows its balances while it reads them again, and a
-    // dialog can be opened and sent meanwhile.
+    // 3. After a save the page still shows its old balances while it reads them again. No dialog can
+    // be opened with them; one opened after the read has the new ones.
+    const withNewBalances: [
+      save: MoneySave,
+      pressSend: boolean,
+      says: string,
+    ][] = [
+      [TRANSFER, true, "The From account does not have enough funds."],
+      [RIEL_TRANSFER, false, "Book value of this riel: $51.25."],
+      // A contribution works with no balance, so its dialog only has to open.
+      [CAPITAL, false, "Capital contribution"],
+      [DRAWING, true, "The From account does not have enough funds."],
+      [TOP_UP, false, "In petty cash now $190.00."],
+    ];
+    for (const [save, pressSend, says] of withNewBalances) {
+      const measure = state(`${save.name}, after it is saved`);
+      const sent = keptSaves(
+        () => recorded,
+        () => entryRead,
+      );
+      const reads = pageReads();
+      cleanup();
+      show(realApi(reads));
+      await openDialog(save);
+      reads.hold();
+      await sendAndFinish(save);
+      measure("the dialog", dialogState(), "closed");
+      measure("the saved message", savedMessage(), save.saved("JE260570"));
+      measure("the reads of the page", reads.count(), "1");
+      measure(
+        "the three buttons while the page is read",
+        openersState(),
+        "off, off, off",
+      );
+      measure("the focus while the page is read", focusState(), "kept");
+      await reads.settle("answer");
+      measure(
+        "the balances when the page is read",
+        balanceShown(),
+        "the new ones",
+      );
+      measure(
+        "the three buttons when the page is read",
+        openersState(),
+        "on, on, on",
+      );
+      measure("the focus when the page is read", focusState(), "kept");
+      await openDialog(save);
+      if (pressSend) await pressIfThere(save.send, true);
+      const text = screen.queryByRole("dialog")?.textContent ?? "closed";
+      measure(
+        "a dialog opened when the page is read",
+        text.includes(says) ? says : text,
+        says,
+      );
+      measure("the times it was sent", String(sent.length), "1");
+    }
+    for (const how of ["a change of month", "coming back to the page"]) {
+      const measure = state(`The page after ${how}`);
+      const reads = pageReads();
+      cleanup();
+      const comeBack = showToReturn(realApi(reads));
+      await settled();
+      reads.hold();
+      if (how === "a change of month")
+        fireEvent.change(screen.getByLabelText("Month"), {
+          target: { value: "2026-09-01" },
+        });
+      else comeBack();
+      await settled();
+      measure("the reads of the page", reads.count(), "1");
+      measure(
+        "the three buttons while the page is read",
+        openersState(),
+        "off, off, off",
+      );
+      await reads.settle("answer");
+      measure(
+        "the three buttons when the page is read",
+        openersState(),
+        "on, on, on",
+      );
+    }
+    report("The three buttons while the page is read again");
+
+    // 4. A bank match or a cash count was still being saved when the dialog was opened.
+    for (const save of MONEY_SAVES)
+      for (const [name, message] of [
+        ["a bank match", "Bank reconciled for October 2026."],
+        ["a cash count", "Cash count saved for October 2026."],
+      ] as const) {
+        const measure = state(`${save.name}, ${name} is saved meanwhile`);
+        let finish: () => void = () => undefined;
+        const finished = new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        let answer: Answer = lost;
+        const sent = keptSaves(
+          () => answer,
+          () => entryRead,
+        );
+        const reads = pageReads();
+        cleanup();
+        show({
+          ...realApi(reads),
+          matchBank: () => finished.then(() => "match-1"),
+          countCash: () =>
+            finished.then(() => ({ id: "count-1", waiting: false })),
+        });
+        if (name === "a bank match") await press("Mark as reconciled");
+        else {
+          await openTab("Cash count");
+          type(document.body, "Counted 1010", "500.00");
+          type(document.body, "Counted 1011", "410,000");
+          await press("Save count");
+        }
+        await openDialog(save);
+        await sendAndFinish(save);
+        measure(
+          "the dialog before it is saved",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        reads.hold();
+        finish();
+        await settled();
+        measure("the message of the page", savedMessage(), message);
+        measure("the reads of the page", reads.count(), "1");
+        measure(
+          "the dialog while the page is read",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        await reads.settle("answer");
+        measure(
+          "the dialog when the page is read",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        answer = recorded;
+        await sendAndFinish(save);
+        measure("the times it was sent", String(sent.length), "2");
+        measure(
+          "the key of the next press",
+          keyBeside(sent[1], sent[0]),
+          "the same key",
+        );
+        measure(
+          "the input of the next press",
+          inputBeside(sent[1], sent[0]),
+          "the same input",
+        );
+        measure("the dialog after the next press", dialogState(), "closed");
+        measure("the saved message", savedMessage(), save.saved("JE260570"));
+      }
+    report("A bank match or a cash count saved while the dialog is open");
+
+    // 5. The person leaves the page and comes back while the dialog is open, so the page is read.
     for (const save of MONEY_SAVES)
       for (const how of ["answer", "fail"] as const)
         for (const running of [false, true]) {
@@ -1323,24 +1497,13 @@ describe("The key of a money save (DL-397)", () => {
             () => entryRead,
           );
           const reads = pageReads();
-          const api = realApi(reads);
-          const page = (active: boolean) => (
-            <BankCashPage
-              active={active}
-              api={api}
-              capabilities={null}
-              language="en"
-              propertyId="prop-1"
-            />
-          );
           cleanup();
-          const { rerender } = render(page(true));
-          await settled();
-          rerender(page(false));
-          reads.hold();
-          rerender(page(true));
+          const comeBack = showToReturn(realApi(reads));
           await openDialog(save);
+          reads.hold();
+          comeBack();
           await pressIfThere(save.send, true);
+          measure("the reads of the page", reads.count(), "1");
           await reads.settle(how);
           if (running) {
             measure(
