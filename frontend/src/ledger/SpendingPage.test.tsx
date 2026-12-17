@@ -5189,7 +5189,7 @@ describe("The key of a save (DL-397)", () => {
         "after no clear answer, and the server finds another bill like it",
       )
       .toEqual({ calls: "send, search", result: { repeats: [SEEN] } });
-    // No earlier try, and Add fixed asset, which does not say: the search comes first.
+    // No earlier try, or a caller that does not say: the search comes first.
     for (const notKnown of [false, undefined])
       expect
         .soft(

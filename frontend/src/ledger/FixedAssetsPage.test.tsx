@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,13 +7,42 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { billFile, fakeBillApi } from "../test/billFixtures";
+import {
+  A_KEY,
+  type Answer,
+  answers,
+  EARLIER_SAVED,
+  faultList,
+  inputBeside,
+  keptSaves,
+  keyBeside,
+  keyForm,
+  lost,
+  NOT_KNOWN,
+  NOT_SAVED,
+  refuses,
+  SAME_BUTTON,
+  signIn,
+  UNREAD,
+} from "../test/ledgerSaves";
 
-import type { AssetRegister, AssetsApi, FixedAsset } from "./assetsClient";
+import {
+  type AssetRegister,
+  type AssetsApi,
+  assetsApi,
+  type FixedAsset,
+} from "./assetsClient";
+import { billApi } from "./billClient";
 import { FixedAssetsPage } from "./FixedAssetsPage";
-import type { ExpenseRow, SpendingApi, SpendingForm } from "./spendingClient";
+import {
+  type ExpenseRow,
+  type SpendingApi,
+  spendingApi,
+  type SpendingForm,
+} from "./spendingClient";
 
 afterEach(() => {
   cleanup();
@@ -268,23 +298,27 @@ describe("Fixed assets", () => {
     expect(
       await screen.findByText("Fixed asset FA260003 added. Entry JE261104."),
     ).toBeInTheDocument();
-    expect(spending.recordExpense).toHaveBeenCalledWith("prop-1", {
-      expense_date: "2026-11-04",
-      account_code: "1530",
-      description: "Laptop",
-      amount_cents: 90_000,
-      paid_from_code: "1020",
-      supplier_id: null,
-      bill_number: null,
-      due_date: null,
-      unit_id: null,
-      bill: {
-        photo_ids: [],
-        no_bill_reason: "Bought online, the bill comes by email",
-        repeat_reason: null,
+    expect(spending.recordExpense).toHaveBeenCalledWith(
+      "prop-1",
+      {
+        expense_date: "2026-11-04",
+        account_code: "1530",
+        description: "Laptop",
+        amount_cents: 90_000,
+        paid_from_code: "1020",
+        supplier_id: null,
+        bill_number: null,
+        due_date: null,
+        unit_id: null,
+        bill: {
+          photo_ids: [],
+          no_bill_reason: "Bought online, the bill comes by email",
+          repeat_reason: null,
+        },
+        note: "New laptop for the office",
       },
-      note: "New laptop for the office",
-    });
+      A_KEY,
+    );
     expect(assets.changeLife).not.toHaveBeenCalled();
   });
 
@@ -341,6 +375,7 @@ describe("Fixed assets", () => {
         supplier_id: "sup-1",
         due_date: "2026-12-04",
       }),
+      A_KEY,
     );
     expect(assets.changeLife).toHaveBeenCalledWith(
       "prop-1",
@@ -391,6 +426,7 @@ describe("Fixed assets", () => {
     expect(spending.recordExpense).toHaveBeenCalledWith(
       "prop-1",
       expect.objectContaining({ amount_cents: 90_000, note: null }),
+      A_KEY,
     );
     expect(assets.changeLife).not.toHaveBeenCalled();
   });
@@ -528,5 +564,1163 @@ describe("Fixed assets: sold or thrown away (DL-376)", () => {
     expect(
       screen.queryByRole("button", { name: /^Sold or thrown away/ }),
     ).toBeNull();
+  });
+});
+
+/* ---------- DL-397: Add fixed asset sends a key ---------- */
+
+const OPENER = "Add fixed asset";
+const FORM_FAILED = "Some of this page could not be loaded. Try again.";
+const REPEATED = "This bill looks entered already.";
+const CLOSED_MONTH = "This could not be completed: This month is closed";
+
+const recorded = answers(201, { data: { id: "x-2", waiting: false } });
+const done = answers(200, { data: {} });
+const noBills = answers(200, { data: [] });
+/** The first try, as the search for a repeated bill finds it when it was saved. */
+const firstTry = answers(200, {
+  data: [
+    {
+      kind: "EXPENSE",
+      id: "x-2",
+      number: "EX260010",
+      spent_on: "2026-11-04",
+      amount_cents: 90_000,
+      currency: "USD",
+      original_amount_minor: null,
+      supplier_name: null,
+      why: "SAME_SUPPLIER_AMOUNT",
+    },
+  ],
+});
+const expenseList = answers(200, {
+  data: [
+    {
+      id: "x-2",
+      expense_number: "EX260010",
+      expense_date: "2026-11-04",
+      status: "POSTED",
+      account_code: "1530",
+      account_name: "Office equipment",
+      description: "Laptop",
+      amount_cents: 90_000,
+      entry_number: "JE261104",
+    },
+  ],
+});
+/** The register with the new item, and the years that the server keeps for it. */
+function registerWith(years: number, extra: Partial<AssetRegister> = {}) {
+  return answers(200, {
+    data: {
+      ...DATA,
+      assets: [SOFA, { ...LAPTOP, useful_life_years: years }],
+      ...extra,
+    },
+  });
+}
+
+const monthClosed = refuses(
+  422,
+  "This month is closed",
+  "LEDGER_MONEY_INVALID",
+);
+const conflict = refuses(409, "Changed meanwhile", "LEDGER_MONEY_CONFLICT");
+const repeatedBill = refuses(
+  422,
+  "This bill looks entered already",
+  "BILL_REPEATED",
+);
+/** The answers of the server that name nothing of the Ledger. */
+const signedOut = refuses(401, "Sign in", "UNAUTHORIZED");
+const plain403 = refuses(403, "Not permitted", "FORBIDDEN");
+const notFound = refuses(404, "Not found", "NOT_FOUND");
+const badBody = refuses(422, "Not the schema", "VALIDATION_ERROR");
+const notReady = refuses(503, "Not available", "SERVICE_UNAVAILABLE");
+/** The key is stored with another input. */
+const reusedKey = refuses(409, "Already used", "IDEMPOTENCY_KEY_REUSED");
+
+/** The register and the form after someone changed Business rules on the next day. */
+const changedRegister = registerWith(3, {
+  asset_limit_cents: 100_000,
+  years: { "1510": 20, "1520": 7, "1530": 6 },
+});
+const changedForm = answers(200, {
+  data: {
+    ...FORM,
+    today: "2026-11-05",
+    expense_limit_cents: 100_000,
+    bill_days: 15,
+    suppliers: [...FORM.suppliers, { id: "sup-new", name: "New Hardware" }],
+  },
+});
+
+/** What the made-up server answers to each call now. */
+type Server = Record<
+  | "save"
+  | "supplier"
+  | "search"
+  | "years"
+  | "dispose"
+  | "register"
+  | "expenses"
+  | "form",
+  Answer
+>;
+
+/** One way to fill Add fixed asset. */
+interface AssetForm {
+  name: string;
+  capabilities: ReadonlySet<string> | null;
+  /** What is typed after the fields that every form needs. */
+  fill: (dialog: HTMLElement) => void;
+  send: string;
+  recorded: Answer;
+  saved: string;
+}
+
+function type(dialog: HTMLElement, label: string | RegExp, value: string) {
+  fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+}
+
+function typeOwnerNote(dialog: HTMLElement) {
+  type(dialog, /^Your note/, "New laptop for the office");
+}
+
+const PAID: AssetForm = {
+  name: "Paid from the bank",
+  capabilities: null,
+  fill: typeOwnerNote,
+  send: "Save and post",
+  recorded,
+  saved: "Fixed asset FA260003 added. Entry JE261104.",
+};
+const PAY_LATER: AssetForm = {
+  ...PAID,
+  name: "Pay later",
+  fill: (dialog) => {
+    typeOwnerNote(dialog);
+    type(dialog, "Paid from", "LATER");
+    type(dialog, /^Supplier/, "Sok Hardware");
+  },
+};
+const NEW_SUPPLIER: AssetForm = {
+  ...PAY_LATER,
+  name: "Pay later, a new supplier",
+  fill: (dialog) => {
+    PAY_LATER.fill(dialog);
+    type(dialog, /^Supplier/, "New Hardware");
+  },
+};
+const FOR_THE_OWNER: AssetForm = {
+  ...PAID,
+  name: "Waits for the Owner",
+  capabilities: new Set([
+    "expenses.record",
+    "ledger.read",
+    "ledger.fixed_assets",
+  ]),
+  fill: () => undefined,
+  send: "Send to the Owner",
+  recorded: answers(201, { data: { id: "h-1", waiting: true } }),
+  saved: "Sent to the Owner. Nothing is in the books until the Owner approves.",
+};
+const NO_YEARS_RIGHT: AssetForm = {
+  ...PAID,
+  name: "A person who may not set years",
+  capabilities: new Set([
+    "expenses.record",
+    "expenses.approve_over_limit",
+    "ledger.read",
+  ]),
+};
+
+/** Lets every promise that can settle now do so, and draws the page again. */
+function settled(): Promise<void> {
+  return act(async () => {
+    for (let round = 0; round < 3; round += 1)
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+  });
+}
+
+/** The first call gets `first`, and each later one gets `then`. */
+function once(first: Answer, then: Answer): Answer {
+  let used = false;
+  return () => {
+    if (used) return then();
+    used = true;
+    return first();
+  };
+}
+
+/** Reads that stay open until `settle` gives them their answer. */
+function heldReads() {
+  let waiting: ((answer: Answer) => void)[] = [];
+  let count = 0;
+  return {
+    answer: () => {
+      count += 1;
+      return new Promise<Response>((resolve, reject) => {
+        waiting.push((answer) => {
+          answer().then(resolve, reject);
+        });
+      });
+    },
+    count: () => String(count),
+    settle: async (answer: Answer) => {
+      for (const finish of waiting) finish(answer);
+      waiting = [];
+      await settled();
+    },
+  };
+}
+
+/** Shows the page with the real clients and a made-up server. */
+function showAssets(
+  capabilities: ReadonlySet<string> | null,
+  first: Partial<Server> = {},
+) {
+  const server: Server = {
+    save: lost,
+    supplier: answers(201, { data: { id: "sup-new" } }),
+    search: noBills,
+    years: done,
+    dispose: done,
+    register: answers(200, { data: DATA }),
+    expenses: expenseList,
+    form: answers(200, { data: FORM }),
+    ...first,
+  };
+  let searches = 0;
+  const sent = keptSaves(
+    (path) => {
+      if (path.endsWith("/ledger/suppliers")) return server.supplier;
+      if (path.endsWith("/life")) return server.years;
+      if (path.endsWith("/dispose")) return server.dispose;
+      return server.save;
+    },
+    (path) => {
+      if (path.includes("/ledger/repeated-bills")) {
+        searches += 1;
+        return server.search;
+      }
+      if (path.endsWith("/asset-register")) return server.register;
+      if (path.endsWith("/expense-requests/form")) return server.form;
+      return server.expenses;
+    },
+  );
+  const spending: SpendingApi = {
+    ...spendingApi,
+    bill: fakeBillApi({ repeated: billApi.repeated }),
+  };
+  const page = (active: boolean) => (
+    <FixedAssetsPage
+      active={active}
+      api={assetsApi}
+      capabilities={capabilities}
+      language="en"
+      propertyId="prop-1"
+      spendingApi={spending}
+    />
+  );
+  cleanup();
+  const { rerender } = render(page(true));
+  const to = (end: string) => sent.filter((one) => one.path.endsWith(end));
+  return {
+    server,
+    /** How many times the app searched for a repeated bill. */
+    searches: () => String(searches),
+    saves: () => to("/ledger/expenses"),
+    suppliers: () => to("/ledger/suppliers"),
+    /** The years of each time that the years of the item were sent. */
+    yearsSent: () =>
+      to("/life")
+        .map((one) => String((JSON.parse(one.body) as { years: number }).years))
+        .join(", ") || "none",
+    /** Leaves the page and comes back, which reads it again. */
+    comeBack: () => {
+      rerender(page(false));
+      rerender(page(true));
+    },
+  };
+}
+
+async function openAndFill(form: AssetForm): Promise<void> {
+  const dialog = await openDialog();
+  type(dialog, /^Item/, "Laptop");
+  type(dialog, "Account", "1530");
+  type(dialog, /^Cost/, "900");
+  fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+  type(dialog, /^Why is there no bill/, "The bill comes by email");
+  form.fill(dialog);
+}
+
+/** Shows the page and opens Add fixed asset with everything typed in. */
+async function openAsset(form: AssetForm, years: string | null = null) {
+  const opened = showAssets(form.capabilities);
+  await openAndFill(form);
+  if (years !== null) type(screen.getByRole("dialog"), /^Useful life/, years);
+  return opened;
+}
+
+/** "closed", "open", or "open: " and what the dialog says is wrong. */
+function dialogState(): string {
+  const dialog = screen.queryByRole("dialog");
+  if (dialog === null) return "closed";
+  const alert = within(dialog).queryByRole("alert");
+  return alert === null ? "open" : `open: ${alert.textContent}`;
+}
+
+function savedMessage(): string {
+  return (
+    document.querySelector(".ui-notice.ok")?.textContent.trim() ?? "not shown"
+  );
+}
+
+/** "on", "off" or "not there". */
+function buttonState(name: string, inDialog = false): string {
+  const place = inDialog ? screen.queryByRole("dialog") : document.body;
+  const button =
+    place === null
+      ? null
+      : within(place).queryByRole<HTMLButtonElement>("button", { name });
+  if (button === null) return "not there";
+  return button.disabled ? "off" : "on";
+}
+
+/** Presses the button when it is there; the checks after it name what is wrong. */
+async function pressIfThere(name: string, inDialog = false): Promise<void> {
+  const place = inDialog ? screen.queryByRole("dialog") : document.body;
+  const button =
+    place === null ? null : within(place).queryByRole("button", { name });
+  if (button === null) return;
+  fireEvent.click(button);
+  await settled();
+}
+
+/** Presses the send button, and waits until nothing runs: Cancel is off only while a save runs. */
+async function sendAndFinish(name: string): Promise<void> {
+  await pressIfThere(name, true);
+  await waitFor(() => {
+    expect(buttonState("Cancel", true), "the save does not end").not.toBe(
+      "off",
+    );
+  });
+}
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+/** "kept", or "lost": nothing has the focus, or a button that is off, which a browser drops. */
+function focusState(): string {
+  const place = document.activeElement;
+  if (place === null || place === document.body) return "lost";
+  return place instanceof HTMLButtonElement && place.disabled ? "lost" : "kept";
+}
+
+function shownText(there: boolean): string {
+  return there ? "shown" : "not shown";
+}
+
+/** Which register the page shows: only the new one has the laptop. */
+function registerShown(): string {
+  if (screen.queryByText("Laptop") !== null) return "the new one";
+  return screen.queryByText("Sofa, Unit 205") === null ? "none" : "the old one";
+}
+
+function formNote(): string {
+  return shownText(screen.queryByText(FORM_FAILED) !== null);
+}
+
+/** The data of the page that a dialog shows when it opens. */
+async function newDialogData(): Promise<string> {
+  const dialog = within(await openDialog());
+  const years = dialog.getByLabelText<HTMLInputElement>(/^Useful life/).value;
+  const day = dialog.getByLabelText<HTMLInputElement>(/^Date bought/, {
+    selector: "input",
+  }).value;
+  return `${years} years, bought ${day}`;
+}
+
+describe("The key of Add fixed asset (DL-397)", () => {
+  beforeEach(() => {
+    signIn();
+    document.addEventListener("click", focusPressed, true);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2858 (UX-45, DL-397) Add fixed asset through the real client: the dialog sends one key; after no clear answer the second press makes no search for a repeated bill, sends the same key and the same input and is saved; a new dialog sends another key; after each other answer the dialog says what is true, and its button is on only where a press can help; when the server says BILL_REPEATED and the search finds nothing, the warning and its field show; a new supplier sends a key of its own, the same one after a lost answer", async () => {
+    const { state, report } = faultList();
+
+    // 1. No clear answer, the same button again, and then a new dialog on the same page.
+    for (const form of [PAID, PAY_LATER, FOR_THE_OWNER])
+      for (const [how, search] of [
+        ["a search would find the first try", firstTry],
+        ["a search would fail (401)", signedOut],
+      ] as const) {
+        const measure = state(`${form.name}, ${how}`);
+        const { server, saves, searches } = await openAsset(form);
+        await sendAndFinish(form.send);
+        const [first] = saves();
+        measure("the key of the first press", keyForm(first), "a UUID");
+        measure(
+          "the dialog after no clear answer",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        measure(
+          "its button after no clear answer",
+          buttonState(form.send, true),
+          "on",
+        );
+        server.save = form.recorded;
+        server.search = search;
+        server.register = registerWith(3);
+        await sendAndFinish(form.send);
+        const [, second] = saves();
+        measure("the times it was sent", String(saves().length), "2");
+        measure(
+          "the searches for a repeated bill in both presses",
+          searches(),
+          "1",
+        );
+        measure(
+          "the key of the second press",
+          keyBeside(second, first),
+          "the same key",
+        );
+        measure(
+          "the input of the second press",
+          inputBeside(second, first),
+          "the same input",
+        );
+        measure("the dialog after the second press", dialogState(), "closed");
+        measure("the saved message", savedMessage(), form.saved);
+        await pressIfThere("Cancel", true);
+        server.search = noBills;
+        const before = saves().length;
+        await openAndFill(form);
+        await sendAndFinish(form.send);
+        measure(
+          "the key of a new dialog",
+          keyBeside(saves()[before], first),
+          "another key",
+        );
+      }
+    report("The same button again after no clear answer");
+
+    // 2. What the dialog says after the last of its presses, and its button.
+    const rows: [
+      name: string,
+      presses: Partial<Server>[],
+      says: string,
+      button: "on" | "off",
+      sent: number,
+    ][] = [
+      [
+        "refused at the first press (422)",
+        [{ save: monthClosed }],
+        CLOSED_MONTH,
+        "on",
+        1,
+      ],
+      [
+        "signed out at the first press (401)",
+        [{ save: signedOut }],
+        NOT_SAVED,
+        "on",
+        1,
+      ],
+      [
+        "no right at the first press (403)",
+        [{ save: plain403 }],
+        "You do not have permission to do this.",
+        "on",
+        1,
+      ],
+      [
+        "a search that fails at the first press (503)",
+        [{ search: notReady }],
+        NOT_SAVED,
+        "on",
+        0,
+      ],
+      [
+        "refused at both presses (422)",
+        [{ save: monthClosed }, { save: monthClosed }],
+        CLOSED_MONTH,
+        "on",
+        2,
+      ],
+      [
+        "a reused key at the first press",
+        [{ save: reusedKey }],
+        EARLIER_SAVED,
+        "off",
+        1,
+      ],
+      ...(
+        [
+          ["a 422 of the Ledger", { save: monthClosed }, CLOSED_MONTH, "on"],
+          [
+            "a 403 of the Ledger",
+            { save: refuses(403, "No right", "LEDGER_MONEY_REFUSED") },
+            "You do not have permission to do this.",
+            "on",
+          ],
+          ["a 401", { save: signedOut }, NOT_KNOWN, "off"],
+          ["a plain 403", { save: plain403 }, NOT_KNOWN, "off"],
+          ["a 404", { save: notFound }, NOT_KNOWN, "off"],
+          ["a 422 for a bad body", { save: badBody }, NOT_KNOWN, "off"],
+          ["a 503", { save: notReady }, SAME_BUTTON, "on"],
+          ["no answer", { save: lost }, SAME_BUTTON, "on"],
+          [
+            "BILL_REPEATED and a search that gets a 401",
+            { save: repeatedBill, search: signedOut },
+            NOT_KNOWN,
+            "off",
+          ],
+          [
+            "BILL_REPEATED and a search that gets no answer",
+            { save: repeatedBill, search: lost },
+            SAME_BUTTON,
+            "on",
+          ],
+        ] as const
+      ).map(([name, press, says, button]): (typeof rows)[number] => [
+        `no clear answer, then ${name}`,
+        [{ save: lost }, press],
+        says,
+        button,
+        2,
+      ]),
+    ];
+    for (const [name, presses, says, button, sent] of rows) {
+      const measure = state(name);
+      const { server, saves } = await openAsset(PAID);
+      for (const press of presses) {
+        Object.assign(server, press);
+        await sendAndFinish(PAID.send);
+      }
+      measure("the dialog", dialogState(), `open: ${says}`);
+      measure("its button", buttonState(PAID.send, true), button);
+      measure("the times it was sent", String(saves().length), String(sent));
+      if (sent > 0)
+        measure(
+          "the key of the last press",
+          keyBeside(saves()[sent - 1], saves()[0]),
+          "the same key",
+        );
+      measure("the saved message", savedMessage(), "not shown");
+    }
+    report("Each answer to a press");
+
+    // 3. The first try was stored, and the second press sends something else with its key.
+    {
+      const measure = state("Another cost after no clear answer");
+      const { server, saves } = await openAsset(PAID);
+      await sendAndFinish(PAID.send);
+      type(screen.getByRole("dialog"), /^Cost/, "950");
+      server.save = reusedKey;
+      await sendAndFinish(PAID.send);
+      const [first, second] = saves();
+      measure("the input", inputBeside(second, first), "another input");
+      measure("the key", keyBeside(second, first), "the same key");
+      measure("the dialog", dialogState(), `open: ${EARLIER_SAVED}`);
+      measure("its button", buttonState(PAID.send, true), "off");
+      measure("the saved message", savedMessage(), "not shown");
+    }
+    report("A changed field after no clear answer");
+
+    // 4. The server says that the bill repeats one, and the search finds nothing.
+    for (const unclear of [false, true]) {
+      const measure = state(
+        unclear ? "At a press after no clear answer" : "At the first press",
+      );
+      const { server, saves } = await openAsset(PAID);
+      if (unclear) await sendAndFinish(PAID.send);
+      const before = saves().length;
+      server.save = repeatedBill;
+      await sendAndFinish(PAID.send);
+      const dialog = within(screen.getByRole("dialog"));
+      const notice = dialog.queryByText(REPEATED)?.closest(".ui-notice");
+      measure(
+        "the warning",
+        shownText(notice !== null && notice !== undefined),
+        "shown",
+      );
+      measure(
+        "a list of records in the warning",
+        shownText(notice?.querySelector("ul") instanceof HTMLElement),
+        "not shown",
+      );
+      measure("the dialog", dialogState(), "open");
+      measure("its button", buttonState(PAID.send, true), "on");
+      await sendAndFinish(PAID.send);
+      measure(
+        "the dialog after a press with no reason",
+        dialogState(),
+        "open: Write why you send this bill again.",
+      );
+      const why = dialog.queryByLabelText(/^Why send it again/);
+      measure("the field to write why", shownText(why !== null), "shown");
+      if (why !== null)
+        fireEvent.change(why, { target: { value: "Bought twice" } });
+      server.save = recorded;
+      server.register = registerWith(3);
+      await sendAndFinish(PAID.send);
+      const last = saves().at(-1);
+      measure(
+        "the times it was sent",
+        String(saves().length),
+        String(before + 3),
+      );
+      measure(
+        "the key of the press with a reason",
+        keyBeside(last, saves()[0]),
+        "the same key",
+      );
+      measure(
+        "the reason in that press",
+        shownText(last?.body.includes("Bought twice") === true),
+        "shown",
+      );
+      measure(
+        "the dialog after a press with a reason",
+        dialogState(),
+        "closed",
+      );
+      measure("the saved message", savedMessage(), PAID.saved);
+    }
+    report("BILL_REPEATED, and the search finds nothing");
+
+    // 5. T22f R1-03: a new supplier is a save of its own, before the expense.
+    {
+      const measure = state("A new supplier whose first answer is lost");
+      const { server, saves, suppliers } = await openAsset(NEW_SUPPLIER);
+      const added = server.supplier;
+      server.supplier = lost;
+      await sendAndFinish(NEW_SUPPLIER.send);
+      measure("the dialog", dialogState(), `open: ${NOT_SAVED}`);
+      measure("its button", buttonState(NEW_SUPPLIER.send, true), "on");
+      measure("the times the item was sent", String(saves().length), "0");
+      server.supplier = added;
+      await sendAndFinish(NEW_SUPPLIER.send);
+      server.save = recorded;
+      server.register = registerWith(3);
+      await sendAndFinish(NEW_SUPPLIER.send);
+      const [first, second] = suppliers();
+      const [item, again] = saves();
+      measure("the key of the supplier", keyForm(first), "a UUID");
+      measure(
+        "the key of the supplier at the next press",
+        keyBeside(second, first),
+        "the same key",
+      );
+      measure(
+        "the input of the supplier at the next press",
+        inputBeside(second, first),
+        "the same input",
+      );
+      measure(
+        "the times the supplier was sent",
+        String(suppliers().length),
+        "2",
+      );
+      measure(
+        "the key of the item beside the key of the supplier",
+        keyBeside(item, first),
+        "another key",
+      );
+      measure(
+        "the key of the item at the next press",
+        keyBeside(again, item),
+        "the same key",
+      );
+      measure(
+        "the new supplier in the item",
+        shownText(item?.body.includes('"supplier_id":"sup-new"') === true),
+        "shown",
+      );
+      measure("the dialog at the end", dialogState(), "closed");
+    }
+    for (const [how, answer, says, button] of [
+      ["gets no answer", lost, SAME_BUTTON, "on"],
+      ["gets a 503", notReady, SAME_BUTTON, "on"],
+      ["is refused with a 401", signedOut, NOT_KNOWN, "off"],
+      ["is refused for a reused key", reusedKey, NOT_KNOWN, "off"],
+      ["is refused by the Ledger", monthClosed, NOT_KNOWN, "off"],
+    ] as const) {
+      const measure = state(
+        `No clear answer, and then a new supplier that ${how}`,
+      );
+      const { server, saves } = await openAsset(PAY_LATER);
+      await sendAndFinish(PAY_LATER.send);
+      type(screen.getByRole("dialog"), /^Supplier/, "New Hardware");
+      server.supplier = answer;
+      await sendAndFinish(PAY_LATER.send);
+      measure("the dialog", dialogState(), `open: ${says}`);
+      measure("its button", buttonState(PAY_LATER.send, true), button);
+      measure("the times the item was sent", String(saves().length), "1");
+    }
+    report("A new supplier");
+  });
+
+  it("TEST-FE-2860 (UX-42, UX-45, DL-397) Add fixed asset after a stored save and the page around it: a register or an expense list that cannot be read never says that the save failed; when other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them; Cancel after no clear answer takes the old register away and reads the page again; Add is off and the focus stays on the page while the register or the form is being read; a form that cannot be read is said, with Try again; a read of the page while the dialog is open never takes the dialog away and never changes what it sends", async () => {
+    const { state, report } = faultList();
+    const failures: [name: string, answer: Answer][] = [
+      ["no answer", lost],
+      ["401", signedOut],
+      ["403", plain403],
+      ["409", conflict],
+      ["503", notReady],
+    ];
+
+    // 1. The item is stored with the years of the rule, and a read after the save fails.
+    for (const [how, answer] of failures)
+      for (const [what, broken, message] of [
+        ["the register", ["register"], "Fixed asset — added. Entry JE261104."],
+        [
+          "the expense list",
+          ["expenses"],
+          "Fixed asset FA260003 added. Entry —.",
+        ],
+        [
+          "the register and the expense list",
+          ["register", "expenses"],
+          "Fixed asset — added. Entry —.",
+        ],
+      ] as const) {
+        const measure = state(`${what} could not be read (${how})`);
+        const { server, saves, yearsSent } = await openAsset(PAID);
+        server.save = recorded;
+        server.register = registerWith(3);
+        for (const part of broken) server[part] = once(answer, server[part]);
+        await sendAndFinish(PAID.send);
+        measure("the dialog", dialogState(), "closed");
+        measure("the saved message", savedMessage(), `${message} ${UNREAD}`);
+        measure("the times it was sent", String(saves().length), "1");
+        measure("the years that were sent", yearsSent(), "none");
+      }
+    report("A stored item, and a read after it that failed");
+
+    // 2. Other years were typed, and they could not be set: the dialog stays open, and the next
+    // press sends the same expense with the same key, and then the years.
+    for (const [how, answer] of failures)
+      for (const what of ["the years", "the register"] as const) {
+        const measure = state(
+          what === "the years"
+            ? `the years could not be set (${how})`
+            : `the register could not be read before the years (${how})`,
+        );
+        const { server, saves, searches, yearsSent } = await openAsset(
+          PAID,
+          "4",
+        );
+        server.save = recorded;
+        server.register = registerWith(3);
+        server[what === "the years" ? "years" : "register"] = answer;
+        await sendAndFinish(PAID.send);
+        measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+        measure("its button", buttonState(PAID.send, true), "on");
+        measure("the saved message", savedMessage(), "not shown");
+        server.years = done;
+        server.register = registerWith(3);
+        server.search = firstTry;
+        await sendAndFinish(PAID.send);
+        const [first, second] = saves();
+        measure("the times the item was sent", String(saves().length), "2");
+        measure(
+          "the key of the next press",
+          keyBeside(second, first),
+          "the same key",
+        );
+        measure(
+          "the input of the next press",
+          inputBeside(second, first),
+          "the same input",
+        );
+        measure("the searches in both presses", searches(), "1");
+        measure(
+          "the years that were sent",
+          yearsSent(),
+          what === "the years" ? "4, 4" : "4",
+        );
+        measure("the dialog after the next press", dialogState(), "closed");
+        measure("the message after the next press", savedMessage(), PAID.saved);
+      }
+    report("A stored item whose other years could not be set");
+
+    // 3. The years step failed, and the next press finds or sends something else.
+    const nextPress: [
+      name: string,
+      change: (server: Server) => void,
+      input: "the same input" | "another input",
+      years: string,
+      dialog: string,
+      message: string,
+    ][] = [
+      [
+        "the years were stored",
+        (server) => {
+          server.register = registerWith(4);
+        },
+        "the same input",
+        "4",
+        "closed",
+        PAID.saved,
+      ],
+      [
+        "the person changes only the years",
+        () => {
+          type(screen.getByRole("dialog"), /^Useful life/, "6");
+        },
+        "the same input",
+        "4, 6",
+        "closed",
+        PAID.saved,
+      ],
+      [
+        "the person changes the cost",
+        (server) => {
+          type(screen.getByRole("dialog"), /^Cost/, "950");
+          server.save = reusedKey;
+        },
+        "another input",
+        "4",
+        `open: ${EARLIER_SAVED}`,
+        "not shown",
+      ],
+    ];
+    for (const [name, change, input, years, dialog, message] of nextPress) {
+      const measure = state(`The years step got no clear answer, and ${name}`);
+      const { server, saves, yearsSent } = await openAsset(PAID, "4");
+      server.save = recorded;
+      server.register = registerWith(3);
+      server.years = lost;
+      await sendAndFinish(PAID.send);
+      server.years = done;
+      change(server);
+      await sendAndFinish(PAID.send);
+      const [first, second] = saves();
+      measure("the key", keyBeside(second, first), "the same key");
+      measure("the input", inputBeside(second, first), input);
+      measure("the years that were sent", yearsSent(), years);
+      measure("the dialog", dialogState(), dialog);
+      if (dialog !== "closed")
+        measure("its button", buttonState(PAID.send, true), "off");
+      measure("the saved message", savedMessage(), message);
+    }
+    report("The next press after a years step that failed");
+
+    // 4. The rule of the day bought is 5 years, and the dialog shows today's 3.
+    for (const [form, years] of [
+      [NO_YEARS_RIGHT, "none"],
+      [PAID, "3"],
+    ] as const) {
+      const measure = state(
+        `${form.name}, the day bought has a rule of its own`,
+      );
+      const { server, saves, yearsSent } = await openAsset(form);
+      server.save = recorded;
+      server.register = registerWith(5);
+      if (form === NO_YEARS_RIGHT) server.years = plain403;
+      await sendAndFinish(form.send);
+      measure("the years that were sent", yearsSent(), years);
+      measure("the dialog", dialogState(), "closed");
+      measure("the saved message", savedMessage(), form.saved);
+      measure("the times it was sent", String(saves().length), "1");
+    }
+    report("Who sends the years");
+
+    // 5. Cancel or Escape, and what the page does after it.
+    const closings: [
+      how: string,
+      presses: Partial<Server>[],
+      known: boolean,
+      years: string | null,
+      key: "Cancel" | "Escape",
+    ][] = [
+      ["no clear answer", [{ save: lost }], false, null, "Cancel"],
+      ["no clear answer", [{ save: lost }], false, null, "Escape"],
+      ["a reused key", [{ save: reusedKey }], false, null, "Cancel"],
+      [
+        "no clear answer and then a refusal of the Ledger",
+        [{ save: lost }, { save: monthClosed }],
+        false,
+        null,
+        "Cancel",
+      ],
+      [
+        "years that could not be set",
+        [{ save: recorded, register: registerWith(3), years: lost }],
+        false,
+        "4",
+        "Cancel",
+      ],
+      ["a refusal (422)", [{ save: monthClosed }], true, null, "Cancel"],
+      ["a refusal (422)", [{ save: monthClosed }], true, null, "Escape"],
+    ];
+    for (const [how, presses, known, years, key] of closings) {
+      const measure = state(`${key} after ${how}`);
+      const { server } = await openAsset(PAID, years);
+      for (const press of presses) {
+        Object.assign(server, press);
+        await sendAndFinish(PAID.send);
+      }
+      const register = heldReads();
+      const form = heldReads();
+      server.register = register.answer;
+      server.form = form.answer;
+      if (key === "Cancel") await pressIfThere("Cancel", true);
+      else {
+        fireEvent.keyDown(document, { key: "Escape" });
+        await settled();
+      }
+      measure("the dialog", dialogState(), "closed");
+      measure("the reads of the register", register.count(), known ? "0" : "1");
+      measure("the reads of the form", form.count(), known ? "0" : "1");
+      measure(
+        "the register while the page is read",
+        registerShown(),
+        known ? "the old one" : "none",
+      );
+      measure(
+        "Add while the page is read",
+        buttonState(OPENER),
+        known ? "on" : "off",
+      );
+      measure("the focus while the page is read", focusState(), "kept");
+      if (known) continue;
+      await register.settle(notReady);
+      measure("Add after the read failed", buttonState(OPENER), "off");
+      measure("the focus after the read failed", focusState(), "kept");
+      await pressIfThere("Try again");
+      measure("the focus after Try again", focusState(), "kept");
+      await register.settle(registerWith(3));
+      measure("the register when it is read", registerShown(), "the new one");
+      measure("Add when only the register is read", buttonState(OPENER), "off");
+      await form.settle(changedForm);
+      measure("Add when both are read", buttonState(OPENER), "on");
+      measure("the focus when both are read", focusState(), "kept");
+      measure("the dialog when both are read", dialogState(), "closed");
+    }
+    report("The page after the dialog is closed");
+
+    // 6. Add while the page is read again, and a dialog opened after it.
+    {
+      const measure = state("After an item is saved");
+      const { server } = await openAsset(PAID);
+      const register = heldReads();
+      const form = heldReads();
+      server.save = recorded;
+      // The first read of the register is the one of the dialog.
+      server.register = once(registerWith(3), register.answer);
+      server.form = form.answer;
+      await sendAndFinish(PAID.send);
+      measure("the dialog", dialogState(), "closed");
+      measure("the saved message", savedMessage(), PAID.saved);
+      measure("the reads of the register", register.count(), "1");
+      measure("the reads of the form", form.count(), "1");
+      measure("Add while the page is read", buttonState(OPENER), "off");
+      measure("the focus while the page is read", focusState(), "kept");
+      await register.settle(changedRegister);
+      measure("the register when it is read", registerShown(), "the new one");
+      measure("Add when only the register is read", buttonState(OPENER), "off");
+      await form.settle(changedForm);
+      measure("Add when both are read", buttonState(OPENER), "on");
+      measure("the focus when both are read", focusState(), "kept");
+      measure(
+        "a dialog opened when both are read",
+        await newDialogData(),
+        "7 years, bought 05/11/2026",
+      );
+    }
+    {
+      const measure = state("After an item is thrown away");
+      const { server } = showAssets(null);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Sold or thrown away: Sofa, Unit 205",
+        }),
+      );
+      type(await screen.findByRole("dialog"), /^Reason/, "Broken");
+      const register = heldReads();
+      server.register = register.answer;
+      await sendAndFinish("Confirm: thrown away");
+      measure("the dialog", dialogState(), "closed");
+      measure(
+        "the saved message",
+        savedMessage(),
+        "FA260001 is out of the books.",
+      );
+      measure("the reads of the register", register.count(), "1");
+      measure("Add while the page is read", buttonState(OPENER), "off");
+      measure("the focus while the page is read", focusState(), "kept");
+      await register.settle(registerWith(3));
+      measure("Add when the page is read", buttonState(OPENER), "on");
+      measure("the focus when the page is read", focusState(), "kept");
+    }
+    for (const last of ["the register", "the form"] as const) {
+      const measure = state(`Coming back to the page, ${last} is read last`);
+      const { server, comeBack } = showAssets(null);
+      await screen.findByText("Sofa, Unit 205");
+      await settled();
+      const register = heldReads();
+      const form = heldReads();
+      server.register = register.answer;
+      server.form = form.answer;
+      comeBack();
+      await settled();
+      measure("the reads of the register", register.count(), "1");
+      measure("the reads of the form", form.count(), "1");
+      measure("Add while both are read", buttonState(OPENER), "off");
+      if (last === "the register") await form.settle(changedForm);
+      else await register.settle(changedRegister);
+      measure("Add while one is read", buttonState(OPENER), "off");
+      if (last === "the register") await register.settle(changedRegister);
+      else await form.settle(changedForm);
+      measure("Add when both are read", buttonState(OPENER), "on");
+      measure(
+        "a dialog opened when both are read",
+        await newDialogData(),
+        "7 years, bought 05/11/2026",
+      );
+    }
+    report("Add while the page is read again");
+
+    // 7. Only the form cannot be read: the page says it, and Try again reads it.
+    for (const when of [
+      "when the page opens",
+      "after Cancel",
+      "on coming back to the page",
+    ] as const) {
+      const measure = state(`The form cannot be read ${when}`);
+      const opened =
+        when === "after Cancel"
+          ? await openAsset(PAID)
+          : showAssets(
+              null,
+              when === "when the page opens" ? { form: notReady } : {},
+            );
+      const { server, comeBack } = opened;
+      if (when === "after Cancel") {
+        await sendAndFinish(PAID.send);
+        server.form = notReady;
+        await pressIfThere("Cancel", true);
+      } else {
+        await screen.findByText("Sofa, Unit 205");
+        await settled();
+        if (when === "on coming back to the page") {
+          server.form = notReady;
+          comeBack();
+          await settled();
+        }
+      }
+      measure("the sentence about it", formNote(), "shown");
+      measure("the register", registerShown(), "the old one");
+      measure("Add", buttonState(OPENER), "off");
+      const form = heldReads();
+      server.form = form.answer;
+      await pressIfThere("Try again");
+      measure("the reads of the form after Try again", form.count(), "1");
+      measure("Add while the form is read", buttonState(OPENER), "off");
+      measure("the focus while the form is read", focusState(), "kept");
+      await form.settle(changedForm);
+      measure("the sentence when it is read", formNote(), "not shown");
+      measure("Add when it is read", buttonState(OPENER), "on");
+      measure("the focus when it is read", focusState(), "kept");
+      measure("the dialog when it is read", dialogState(), "closed");
+    }
+    {
+      const measure = state("A person who only reads the register");
+      const form = heldReads();
+      showAssets(new Set(["ledger.read"]), { form: form.answer });
+      await screen.findByText("Sofa, Unit 205");
+      await settled();
+      measure("the reads of the form", form.count(), "0");
+      measure("the sentence about the form", formNote(), "not shown");
+      measure(
+        "Loading",
+        shownText(screen.queryByText("Loading…") !== null),
+        "not shown",
+      );
+    }
+    report("A form that cannot be read");
+
+    // 8. The person leaves the page and comes back while the dialog is open, so the page is read.
+    for (const form of [PAID, NEW_SUPPLIER])
+      for (const how of ["new data", "a failure"] as const)
+        for (const running of [false, true]) {
+          const measure = state(
+            `${form.name}, the page gets ${how} ${running ? "while a save is running that then gets no clear answer" : "after no clear answer"}`,
+          );
+          const { server, saves, comeBack } = await openAsset(form);
+          let lose: () => void = () => undefined;
+          if (running)
+            server.save = () =>
+              new Promise<Response>((_resolve, reject) => {
+                lose = () => {
+                  reject(new TypeError("Failed to fetch"));
+                };
+              });
+          const register = heldReads();
+          const formRead = heldReads();
+          server.register = register.answer;
+          server.form = formRead.answer;
+          if (running) await pressIfThere(form.send, true);
+          else await sendAndFinish(form.send);
+          await waitFor(() => {
+            expect(saves(), `${form.name}: the item is not sent`).toHaveLength(
+              1,
+            );
+          });
+          comeBack();
+          await settled();
+          measure("the reads of the register", register.count(), "1");
+          measure("the reads of the form", formRead.count(), "1");
+          await register.settle(
+            how === "new data" ? changedRegister : notReady,
+          );
+          await formRead.settle(how === "new data" ? changedForm : notReady);
+          if (running) {
+            measure(
+              "the dialog while the save is running",
+              dialogState(),
+              "open",
+            );
+            lose();
+            await settled();
+          }
+          measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+          measure("its button", buttonState(form.send, true), "on");
+          server.save = recorded;
+          server.register = registerWith(3);
+          server.form = changedForm;
+          await sendAndFinish(form.send);
+          const [first, second] = saves();
+          measure("the times it was sent", String(saves().length), "2");
+          measure(
+            "the key of the next press",
+            keyBeside(second, first),
+            "the same key",
+          );
+          measure(
+            "the input of the next press",
+            inputBeside(second, first),
+            "the same input",
+          );
+          measure("the dialog after the next press", dialogState(), "closed");
+          measure("the saved message", savedMessage(), form.saved);
+        }
+    report("A read of the page while the dialog is open");
   });
 });
