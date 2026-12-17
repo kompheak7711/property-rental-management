@@ -88,19 +88,55 @@ function stageOf(latest: Budget | null): Stage {
   return "DRAFT";
 }
 
-/** The last send, when it got no clear answer: what was sent, and the Property and year it was for.
- * The server may have these amounts. */
+/** The sends that got no clear answer, each with what was sent and its Property and year: the server
+ * may have any of them. `refused` is the answer to a later send that was surely not saved. It says
+ * nothing about the sends before it, so they stay. */
 interface NotKnown {
-  key: string;
-  amounts: Amounts;
+  sends: readonly { key: string; amounts: Amounts }[];
+  refused: LedgerError | null;
 }
 
-/** The sheet, with the Property it was read for. `after` is the send with no clear answer that was
- * already there when the read began: only such a read can tell what became of it. */
+const ALL_KNOWN: NotKnown = { sends: [], refused: null };
+
+/** The sheet, with the Property it was read for. `after` is what was not known when the read began:
+ * only a read that began after a send can tell what became of it. */
 interface SheetOf {
   propertyId: string;
   sheet: BudgetSheet;
-  after: NotKnown | null;
+  after: NotKnown;
+}
+
+/** What is still not known after a read. With the sends it settles, the answer that was already
+ * there when it began goes too. */
+function stillNotKnown(
+  last: NotKnown,
+  { after, propertyId, sheet }: SheetOf,
+): NotKnown {
+  if (sheet.year === null) return last;
+  const key = typedKey(propertyId, sheet.year);
+  const sends = last.sends.filter(
+    (send) => send.key !== key || !after.sends.includes(send),
+  );
+  if (sends.length === last.sends.length) return last;
+  return {
+    sends,
+    refused: last.refused === after.refused ? null : last.refused,
+  };
+}
+
+/** The red message while a send is not known: the server's reason for refusing a later one, else
+ * that it is not known. Never "not saved", because an earlier send may be saved (DL-395). */
+function notKnownText(
+  language: Language,
+  { sends, refused }: NotKnown,
+): string | null {
+  if (
+    refused !== null &&
+    (refused.status === 409 || refused.status === 422) &&
+    refused.detail !== null
+  )
+    return lt(language, "f_refused", refused.detail);
+  return sends.length > 0 ? lt(language, "f_unknown") : null;
 }
 
 /** The amounts typed for one Property and year. `sent` is what went through from this screen, until
@@ -167,7 +203,7 @@ export function BudgetPage({
   const canPrepare = may("ledger.budgets.prepare");
   const canApprove = may("ledger.budgets.approve");
   const [year, setYear] = useState<number | null>(null);
-  const [notKnown, setNotKnown] = useState<NotKnown | null>(null);
+  const [notKnown, setNotKnown] = useState(ALL_KNOWN);
   const notKnownNow = useRef(notKnown);
   useEffect(() => {
     notKnownNow.current = notKnown;
@@ -193,13 +229,7 @@ export function BudgetPage({
   useEffect(() => {
     if (readNow === null) return;
     setTyped((all) => afterRead(all, readNow));
-    const { after, propertyId: of, sheet } = readNow;
-    if (
-      after !== null &&
-      sheet.year !== null &&
-      after.key === typedKey(of, sheet.year)
-    )
-      setNotKnown((last) => (last === after ? null : last));
+    setNotKnown((last) => stillNotKnown(last, readNow));
   }, [readNow]);
   useNotSentGuard(
     Object.values(typed).some(notSentYet),
@@ -252,16 +282,16 @@ export function BudgetPage({
   const lines = linesOf(amounts);
   const mine = latest !== null && latest.created_by === actorId;
   const label = String(shown);
-  const sentNotKnown = notKnown?.key === key ? notKnown.amounts : null;
+  const sendsNotKnown = notKnown.sends.filter((send) => send.key === key);
   /** The amounts on the page are in no send: never said of amounts that may be saved (DL-395). */
   const warns =
     editable &&
     own !== undefined &&
     notSentYet(own) &&
-    (sentNotKnown === null || !same(own.amounts, sentNotKnown));
+    !sendsNotKnown.some((send) => same(own.amounts, send.amounts));
   // The page holds this message itself, not `useBusy`: a new read takes it away.
   const failure =
-    notKnown !== null && !work.busy ? lt(language, "f_unknown") : work.failure;
+    (work.busy ? null : notKnownText(language, notKnown)) ?? work.failure;
 
   const finished = (text: string) => {
     setAsking(null);
@@ -278,7 +308,7 @@ export function BudgetPage({
       const sent = before?.sent ?? null;
       return sent === null &&
         !work.busy &&
-        sentNotKnown === null &&
+        sendsNotKnown.length === 0 &&
         same(next, start)
         ? others
         : { ...others, [key]: { amounts: next, sent } };
@@ -290,18 +320,25 @@ export function BudgetPage({
         try {
           await api.send(propertyId, shown, lines, note);
         } catch (error) {
-          if (!(error instanceof LedgerError) || error.mayBeSaved) return null;
-          setNotKnown(null);
-          throw error;
+          if (!(error instanceof LedgerError) || error.mayBeSaved) {
+            setNotKnown(({ sends }) => ({
+              sends: [...sends, { key, amounts }],
+              refused: null,
+            }));
+            return null;
+          }
+          if (notKnownNow.current.sends.length === 0) {
+            setNotKnown(ALL_KNOWN);
+            throw error;
+          }
+          setNotKnown(({ sends }) => ({ sends, refused: error }));
+          return null;
         }
         return lt(language, canApprove ? "bu_done" : "bu_sent", label);
       },
       (text) => {
-        if (text === null) {
-          setNotKnown({ key, amounts });
-          return;
-        }
-        setNotKnown(null);
+        if (text === null) return;
+        setNotKnown(ALL_KNOWN);
         // An account put on the page while this was on its way stays not sent.
         setTyped((all) => {
           const now = all[key];
@@ -315,7 +352,7 @@ export function BudgetPage({
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
-    setNotKnown(null);
+    setNotKnown(ALL_KNOWN);
     work.run(async () => {
       await api.decide(propertyId, latest.id, approve, note);
       return lt(language, approve ? "bu_done" : "bu_backed_t", label);
