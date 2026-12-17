@@ -31,6 +31,7 @@
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
 // the right edge of its list; so does each amount of Books check on a phone (check 19, UX-49).
+// Budget says that amounts put on the page are not sent yet (check 20, UX-45).
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -2365,3 +2366,111 @@ for (const item of AMOUNT_SCREENS)
         expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
       });
     }
+
+// 20. Budget says that the amounts are not sent yet (T30, UX-45). On a budget that can be edited,
+//     the made-up answer of check 18, one amount of one account is changed and the last button of
+//     the dialog is pressed. The page then shows a warning with the owner's sentence, it does not
+//     say that the amounts are saved, and it is not wider than the window. One picture of the
+//     dialog, with its last button in view, and one of the page with the warning.
+const BUDGET_NOT_SENT = {
+  en: "These amounts are only on this screen. They are not saved until you send the budget. If you reload, close the app or sign out first, they are lost.",
+  km: "ចំនួនទាំងនេះនៅតែលើអេក្រង់នេះប៉ុណ្ណោះ។ វាមិនទាន់បានរក្សាទុកទេ រហូតដល់អ្នកផ្ញើថវិកា។ ប្រសិនបើអ្នកផ្ទុកទំព័រឡើងវិញ បិទកម្មវិធី ឬចាកចេញពីគណនីមុននោះ ចំនួនទាំងនេះនឹងបាត់។",
+} as const;
+const BUDGET_OLD_SAVED = {
+  en: "Budget amounts saved.",
+  km: "បានរក្សាទុកចំនួនថវិកា។",
+} as const;
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const)
+  for (const [look, language, scheme] of [
+    ["en light", "en", "light"],
+    ["km light", "km", "light"],
+    ["en dark", "en", "dark"],
+  ] as const) {
+    const title = `budget amounts not sent, ${look} at ${String(width)}×${String(height)}`;
+    test(title, async ({ page }) => {
+      const screen = SCREENS.find((item) => item.name === "ledger-budget");
+      if (screen === undefined) throw new Error("no screen ledger-budget");
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await open(page, screen, { "chetana.language": language });
+      await tableDrawn(page);
+      await reopenWith(page, screen, "/ledger/budget-sheet", (data) => {
+        const sheet = data as { budgets: { lines: unknown[] }[] };
+        return {
+          ...sheet,
+          budgets: [],
+          earlier_lines: sheet.budgets[0]?.lines ?? [],
+        };
+      });
+      const shot = async (state: string, fullPage: boolean) => {
+        await page.screenshot({
+          path: join(
+            SHOTS,
+            `budget-not-sent-${look.replaceAll(" ", "-")}-${String(width)}x${String(height)}-${state}.png`,
+          ),
+          fullPage,
+        });
+      };
+
+      const budget = page.locator('.shell-page[data-page="budget"]');
+      await budget.locator("tbody th button").first().click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await dialog.locator("#bu-1").fill("1234.56");
+      const last = dialog.getByRole("button").last();
+      await last.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot("dialog", false);
+      await last.click();
+      await expect(dialog).toHaveCount(0);
+      await expect(
+        budget.locator("tbody"),
+        `${title}: the changed amount is not on the page`,
+      ).toContainText("$1,234.56");
+      await page.waitForTimeout(600);
+      await page.evaluate(() => {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      });
+      await shot("page", true);
+
+      const said = async (selector: string) =>
+        (await budget.locator(selector).allInnerTexts()).map((text) =>
+          text.trim().replace(/\s+/g, " "),
+        );
+      const problems: string[] = [];
+      if (
+        !(await said(".ui-notice.warn:visible")).includes(
+          BUDGET_NOT_SENT[language],
+        )
+      ) {
+        const notices = await said(".ui-notice:visible");
+        problems.push(
+          `no warning that the amounts are not sent; the page says ${notices.length === 0 ? "nothing" : notices.map((text) => `"${text}"`).join(" and ")} (UX-45)`,
+        );
+      }
+      if (
+        (await budget
+          .getByText(BUDGET_OLD_SAVED[language])
+          .filter({ visible: true })
+          .count()) > 0
+      )
+        problems.push(
+          `the page says "${BUDGET_OLD_SAVED[language]}" for amounts that are not sent (UX-45)`,
+        );
+      const wide = await page.evaluate(() =>
+        Math.max(
+          document.documentElement.scrollWidth,
+          document.body.scrollWidth,
+        ),
+      );
+      if (wide > width + 1)
+        problems.push(
+          `the page is ${String(wide)} px wide in a ${String(width)} px window`,
+        );
+      expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
+    });
+  }

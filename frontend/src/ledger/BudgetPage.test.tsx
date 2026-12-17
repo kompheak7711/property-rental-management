@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,8 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Budget, BudgetApi, BudgetSheet } from "./budgetClient";
-import { BudgetPage } from "./BudgetPage";
+import type {
+  Budget,
+  BudgetApi,
+  BudgetLine,
+  BudgetSheet,
+} from "./budgetClient";
+import { BudgetPage, type BudgetPageProps } from "./BudgetPage";
+import { LedgerError } from "./ledgerClient";
 
 afterEach(() => {
   cleanup();
@@ -107,6 +114,87 @@ function show(
   );
 }
 
+// T30 (UX-45): the owner's words of 17/12/2026, character for character, and the old sentence.
+const NOT_SENT = {
+  en: "These amounts are only on this screen. They are not saved until you send the budget. If you reload, close the app or sign out first, they are lost.",
+  km: "ចំនួនទាំងនេះនៅតែលើអេក្រង់នេះប៉ុណ្ណោះ។ វាមិនទាន់បានរក្សាទុកទេ រហូតដល់អ្នកផ្ញើថវិកា។ ប្រសិនបើអ្នកផ្ទុកទំព័រឡើងវិញ បិទកម្មវិធី ឬចាកចេញពីគណនីមុននោះ ចំនួនទាំងនេះនឹងបាត់។",
+} as const;
+const USE_AMOUNTS = {
+  en: "Use these amounts",
+  km: "ប្រើចំនួនទាំងនេះ",
+} as const;
+const OLD_SAVED = {
+  en: "Budget amounts saved.",
+  km: "បានរក្សាទុកចំនួនថវិកា។",
+} as const;
+
+/** A budget that can be edited: nothing is sent yet, and it starts with last year's $200.00 a
+ * month for account 6050. */
+const NEW_BUDGET: BudgetSheet = {
+  ...SHEET,
+  budgets: [],
+  earlier_lines: REPAIRS,
+};
+
+/** Account 6050 with `cents` in December and $200.00 in the other months. */
+function repairs(cents: number): BudgetLine[] {
+  return REPAIRS.map((line) =>
+    line.month_no === 12 ? { ...line, amount_cents: cents } : line,
+  );
+}
+
+/** The page as the Accountant has it, with other properties when a test gives them. */
+function accountantPage(api: BudgetApi, props: Partial<BudgetPageProps> = {}) {
+  return (
+    <BudgetPage
+      active
+      actorId={ACCOUNTANT_ID}
+      api={api}
+      capabilities={ACCOUNTANT}
+      language="en"
+      propertyId="prop-1"
+      {...props}
+    />
+  );
+}
+
+/** Reload or close the tab: does the app make the browser ask first? */
+function reloadAsks(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+function openAccount(code: string): HTMLElement {
+  fireEvent.click(
+    screen.getByRole("button", { name: new RegExp(`^${code} ·`) }),
+  );
+  return screen.getByRole("dialog");
+}
+
+/** The button that puts the amounts on the page, found by its place and not by its name. */
+function lastButton(dialog: HTMLElement): HTMLElement {
+  const button = within(dialog).getAllByRole("button").at(-1);
+  if (button === undefined) throw new Error("the dialog has no button");
+  return button;
+}
+
+/** Types December of one account and presses the dialog's last button. */
+function putDecember(code: string, amount: string) {
+  const dialog = openAccount(code);
+  fireEvent.change(within(dialog).getByLabelText("December"), {
+    target: { value: amount },
+  });
+  fireEvent.click(lastButton(dialog));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+}
+
+/** December of one account, as the table shows it. */
+function december(code: string): string {
+  const row = screen.getByRole("row", { name: new RegExp(`^${code} ·`) });
+  return within(row).getAllByRole("cell")[11]?.textContent ?? "no cell";
+}
+
 describe("Budget", () => {
   it("TEST-FE-1203 shows a waiting budget by month with totals and lets the Owner approve it", async () => {
     const api = fakeApi();
@@ -195,10 +283,10 @@ describe("Budget", () => {
       within(dialog).getByRole("button", { name: "Fill all months" }),
     );
     expect(within(dialog).getByLabelText("December")).toHaveValue("300");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(
-      await screen.findByText("Budget amounts saved."),
-    ).toBeInTheDocument();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: USE_AMOUNTS.en }),
+    );
+    expect(await screen.findByText(NOT_SENT.en)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
     expect(
       await screen.findByText("Budget 2027 sent to the Owner."),
@@ -272,5 +360,289 @@ describe("Budget", () => {
     show(api, ACCOUNTANT, ACCOUNTANT_ID);
     fireEvent.click(await screen.findByRole("button", { name: "2026" }));
     expect(api.read).toHaveBeenLastCalledWith("prop-1", 2026);
+  });
+
+  it("TEST-FE-2861 says after the dialog of one account that the amounts are not sent, and reload asks until they are sent or put back", async () => {
+    const problems: string[] = [];
+    const quoted = (texts: readonly string[]) =>
+      texts.length === 0
+        ? "nothing"
+        : texts.map((text) => `"${text}"`).join(" and ");
+    const asks = (moment: string, want: boolean) => {
+      const found = reloadAsks();
+      if (found !== want)
+        problems.push(
+          `${moment}, reload: the app asks = ${String(found)}, want ${String(want)}`,
+        );
+    };
+    /** The sentence on the page now, old or new, and the question of a reload. */
+    const now = (moment: string, says: string | null, ask: boolean) => {
+      const found = [
+        ...Object.values(NOT_SENT),
+        ...Object.values(OLD_SAVED),
+      ].filter((text) => screen.queryAllByText(text).length > 0);
+      const right = says === null ? [] : [says];
+      if (quoted(found) !== quoted(right))
+        problems.push(
+          `${moment} the page says ${quoted(found)}, want ${quoted(right)}`,
+        );
+      asks(moment, ask);
+    };
+    const button = (language: "en" | "km", dialog: HTMLElement) => {
+      const name = lastButton(dialog).textContent;
+      if (name !== USE_AMOUNTS[language])
+        problems.push(
+          `the last button of the dialog is "${name}", want "${USE_AMOUNTS[language]}"`,
+        );
+    };
+
+    let sheet = NEW_BUDGET;
+    const api = fakeApi({
+      read: vi.fn((_: string, year: number | null) =>
+        Promise.resolve(year === 2026 ? { ...NEW_BUDGET, year } : sheet),
+      ),
+    });
+    const heading = (year: number) =>
+      screen.findByRole("heading", { name: `Budget ${String(year)}` });
+    const { rerender } = render(accountantPage(api));
+    /** Another page of the app and back: Budget reads itself again. */
+    const leaveAndComeBack = async (
+      again: (page: ReturnType<typeof accountantPage>) => void,
+      from: BudgetApi,
+    ) => {
+      again(accountantPage(from, { active: false }));
+      await act(async () => {
+        again(accountantPage(from));
+        await Promise.resolve();
+      });
+    };
+
+    await heading(2027);
+    now("before any Save", null, false);
+
+    const dialog = openAccount("6050");
+    button("en", dialog);
+    fireEvent.change(within(dialog).getByLabelText("December"), {
+      target: { value: "300" },
+    });
+    now("with the dialog open and typed in", null, false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    now("after Cancel in the dialog", null, false);
+
+    putDecember("6050", "200");
+    now("after a Save that changed nothing", null, false);
+
+    putDecember("6050", "300");
+    now("after Save for one account", NOT_SENT.en, true);
+    const notice = screen.queryByText(NOT_SENT.en)?.closest(".ui-notice");
+    if (
+      notice !== undefined &&
+      (notice?.classList.contains("warn") !== true ||
+        notice.querySelector("svg") === null)
+    )
+      problems.push("the new sentence is not a warning notice with an icon");
+
+    rerender(accountantPage(api, { language: "km" }));
+    now("after Save for one account in Khmer", NOT_SENT.km, true);
+    const khmer = openAccount("6050");
+    button("km", khmer);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    rerender(accountantPage(api, { active: false }));
+    asks("with another page of the app open", true);
+    await leaveAndComeBack(rerender, api);
+    now("back on Budget", NOT_SENT.en, true);
+
+    // The amounts of 2027 are still not sent while 2026 shows.
+    fireEvent.click(screen.getByRole("button", { name: "2026" }));
+    await heading(2026);
+    now("with another year shown", null, true);
+    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    await heading(2027);
+    now("back on the year with the amounts", NOT_SENT.en, true);
+
+    putDecember("6050", "200");
+    now("after the amounts are put back", null, false);
+
+    putDecember("6050", "300");
+    vi.mocked(api.send).mockRejectedValueOnce(
+      new LedgerError(422, "Refused.", "LEDGER_MONEY_REFUSED"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    await screen.findByRole("alert");
+    now("after a refused send", NOT_SENT.en, true);
+
+    vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    await screen.findByText(/not known if this was saved/);
+    now("after a send with no clear answer", NOT_SENT.en, true);
+
+    // That send was stored after all: the server shows the same amounts.
+    sheet = { ...SHEET, budgets: [{ ...WAITING, lines: repairs(30_000) }] };
+    await leaveAndComeBack(rerender, api);
+    await screen.findByText(/^You sent this budget\./);
+    now("after a read that shows the amounts on the server", null, false);
+
+    // A send that went through: the question is off before the page is read again.
+    cleanup();
+    const sent = fakeApi({
+      read: vi
+        .fn<BudgetApi["read"]>()
+        .mockResolvedValueOnce(NEW_BUDGET)
+        .mockReturnValue(new Promise(() => undefined)),
+    });
+    render(accountantPage(sent));
+    await heading(2027);
+    putDecember("6050", "300");
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    await screen.findByText("Budget 2027 sent to the Owner.");
+    expect(sent.read).toHaveBeenCalledTimes(2);
+    now("after a send that went through", null, false);
+
+    // Another account, put on the page while the send is running, is not in it.
+    cleanup();
+    let answer: () => void = () => undefined;
+    const slow = fakeApi({
+      read: vi
+        .fn<BudgetApi["read"]>()
+        .mockResolvedValueOnce(NEW_BUDGET)
+        .mockReturnValue(new Promise(() => undefined)),
+      send: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    });
+    render(accountantPage(slow));
+    await heading(2027);
+    putDecember("6050", "300");
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    putDecember("6010", "50");
+    answer();
+    await screen.findByText("Budget 2027 sent to the Owner.");
+    asks("with an account saved while the send was running", true);
+
+    // The year is approved or closed by somebody else: the amounts can no longer be sent.
+    const ends: readonly [string, string, BudgetSheet][] = [
+      [
+        "after the year is approved",
+        "An approved budget is locked.",
+        { ...SHEET, budgets: [{ ...WAITING, status: "APPROVED" }] },
+      ],
+      [
+        "after the year is closed",
+        "The year 2027 is closed.",
+        { ...NEW_BUDGET, years: [{ fiscal_year: 2027, status: "CLOSED" }] },
+      ],
+    ];
+    for (const [moment, words, next] of ends) {
+      cleanup();
+      const other = fakeApi({
+        read: vi
+          .fn<BudgetApi["read"]>()
+          .mockResolvedValueOnce(NEW_BUDGET)
+          .mockResolvedValue(next),
+      });
+      const shown = render(accountantPage(other));
+      await heading(2027);
+      putDecember("6050", "300");
+      await leaveAndComeBack(shown.rerender, other);
+      await screen.findByText(words);
+      now(moment, null, false);
+    }
+
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2865 keeps typed amounts by Property, and a sent copy does not hide a newer budget", async () => {
+    const problems: string[] = [];
+    const shows = (where: string, want: string) => {
+      const found = december("6050");
+      if (found !== want)
+        problems.push(
+          `${where}, account 6050, December: ${found}, want ${want}`,
+        );
+    };
+    const sentBack = (
+      id: string,
+      version: number,
+      cents: number,
+      note: string,
+    ): Budget => ({
+      ...WAITING,
+      id,
+      version,
+      status: "REPLACED",
+      approved_by_name: "Owner",
+      approved_at: "2026-11-03T02:00:00+00:00",
+      decision_note: note,
+      lines: repairs(cents),
+    });
+
+    let first = NEW_BUDGET;
+    const second: BudgetSheet = {
+      ...SHEET,
+      budgets: [sentBack("p2-1", 1, 20_000, "The budget of Property 2")],
+    };
+    const api = fakeApi({
+      read: vi.fn((propertyId: string) =>
+        Promise.resolve(propertyId === "prop-2" ? second : first),
+      ),
+    });
+    const { rerender } = render(accountantPage(api));
+    await screen.findByRole("heading", { name: "Budget 2027" });
+    putDecember("6050", "300");
+    shows("Property 1, typed", "$300.00");
+
+    // The amounts typed for Property 1 do not show for Property 2, and are not sent there.
+    rerender(accountantPage(api, { propertyId: "prop-2" }));
+    await screen.findByText(/The budget of Property 2$/);
+    shows("Property 2", "$200.00");
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    await screen.findByText("Budget 2027 sent to the Owner.");
+    const other = vi.mocked(api.send).mock.calls[0];
+    expect(other?.[0]).toBe("prop-2");
+    const sentCents = other?.[2].find(
+      (line) => line.account_code === "6050" && line.month_no === 12,
+    )?.amount_cents;
+    if (sentCents !== 20_000)
+      problems.push(
+        `sent for Property 2, account 6050, December: ${String(sentCents)} cents, want 20000`,
+      );
+
+    // Property 1 still has its own.
+    rerender(accountantPage(api));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    shows("Property 1 again", "$300.00");
+
+    // Sent, then sent back; then another person's newer budget is sent back too.
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
+    await vi.waitFor(() => {
+      expect(api.send).toHaveBeenCalledTimes(2);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    first = {
+      ...SHEET,
+      budgets: [
+        {
+          ...sentBack("p1-2", 2, 25_000, "The newer budget"),
+          created_by: "actor-other",
+          created_by_name: "Chan Dara",
+        },
+        sentBack("p1-1", 1, 30_000, "The first budget"),
+      ],
+    };
+    rerender(accountantPage(api, { active: false }));
+    rerender(accountantPage(api));
+    await screen.findByText(/The newer budget$/);
+    shows("Property 1, a newer budget sent back", "$250.00");
+
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 });

@@ -44,6 +44,7 @@ import {
   CustomerDetail,
   CustomerRequestError,
 } from "./customerClient";
+import type { BudgetApi, BudgetSheet } from "./ledger/budgetClient";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -817,6 +818,134 @@ describe("local sign-in", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     expect(api.logout).toHaveBeenCalledOnce();
+  });
+
+  it("TEST-FE-2863 asks at sign out while Budget has amounts that are not sent, and another page of the app keeps them with no question", async () => {
+    // The owner's words of 17/12/2026 (T30), character for character.
+    const question = {
+      en: "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.",
+      km: "ចាកចេញឥឡូវនេះឬ? ចំនួនថវិកាដែលអ្នកបានវាយមិនទាន់បានផ្ញើទេ។ ប្រសិនបើអ្នកចាកចេញ ចំនួនទាំងនេះនឹងបាត់។",
+    };
+    const sheet: BudgetSheet = {
+      today: "2026-08-22",
+      years: [{ fiscal_year: 2027, status: "OPEN" }],
+      year: 2027,
+      accounts: [
+        {
+          code: "6050",
+          name_en: "Repairs and maintenance",
+          name_km: null,
+          account_type: "EXPENSE",
+        },
+      ],
+      budgets: [],
+      earlier_lines: [],
+    };
+    const budgetApi: BudgetApi = {
+      read: vi.fn(() => Promise.resolve(sheet)),
+      send: vi.fn(() => Promise.resolve()),
+      decide: vi.fn(() => Promise.resolve()),
+    };
+    const authentication = mockAuthenticationApi();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    openPage("budget");
+    render(
+      <App
+        accessApi={{
+          read: vi.fn().mockResolvedValue({
+            actor_id: session.actor_id,
+            capabilities: ["ledger.read", "ledger.budgets.prepare"].map(
+              (capability) => ({ capability, property_ids: ["property-1"] }),
+            ),
+          }),
+        }}
+        api={authentication}
+        budgetApi={budgetApi}
+        buildId="test-build"
+        environment="development"
+        now={() => new Date("2026-08-22T10:10:00Z").getTime()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "accountant" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^6050 ·/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("December"), {
+      target: { value: "300" },
+    });
+    const use = within(dialog).getAllByRole("button").at(-1);
+    if (use === undefined) throw new Error("the dialog has no button");
+    fireEvent.click(use);
+
+    const questions = () => confirm.mock.calls.length;
+    /** A menu link: the address changes, and the browser says which address it was. */
+    const follow = (page: string) => {
+      const oldURL = window.location.href;
+      act(() => {
+        window.history.pushState(null, "", `#/${page}`);
+        window.dispatchEvent(
+          new HashChangeEvent("hashchange", {
+            oldURL,
+            newURL: window.location.href,
+          }),
+        );
+      });
+    };
+    const budgetShows = (moment: string) => {
+      const page = document.querySelector<HTMLElement>('[data-page="budget"]');
+      if (page === null) throw new Error(`${moment}: no Budget page`);
+      expect(page, `${moment}: Budget is not the page shown`).toBeVisible();
+      expect(
+        within(page).getByRole("row", { name: /^6050 ·/ }),
+        `${moment}: the typed amount is gone`,
+      ).toHaveTextContent("$300.00");
+    };
+
+    budgetShows("after the dialog");
+    follow("account");
+    expect(document.querySelector('[data-page="budget"]')).not.toBeVisible();
+    follow("budget");
+    expect(
+      questions(),
+      `Another page of the app and back: questions ${String(questions())}, want 0`,
+    ).toBe(0);
+    budgetShows("after another page of the app");
+
+    // Cancel: still signed in, and Budget opens again with the amounts.
+    follow("account");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(
+      questions(),
+      `Sign out with amounts not sent: questions ${String(questions())}, want 1`,
+    ).toBe(1);
+    expect(confirm).toHaveBeenLastCalledWith(question.en);
+    expect(authentication.logout).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/budget");
+    budgetShows("after Cancel");
+
+    fireEvent.click(screen.getByRole("button", { name: "ខ្មែរ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ចាកចេញ" }));
+    expect(confirm).toHaveBeenLastCalledWith(question.km);
+    expect(authentication.logout).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+
+    // OK: signed out, and nothing asks any more.
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(questions()).toBe(3);
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(authentication.logout).toHaveBeenCalledOnce();
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(
+      reload.defaultPrevented,
+      "after sign out a reload still asks about the budget",
+    ).toBe(false);
   });
 
   it("TEST-FE-013 presents recovery codes once and clears accessible material on acknowledgement", async () => {
