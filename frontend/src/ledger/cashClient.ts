@@ -169,7 +169,13 @@ export interface CashApi {
     kind: MoneyRecordKind,
     recordId: string,
   ) => Promise<string>;
-  moveMoney: (propertyId: string, body: NewMove) => Promise<string>;
+  /** `key` (DL-397): the server records the same save with the same key only once. The same for
+   * `ownerMoney` and `topUp`. */
+  moveMoney: (
+    propertyId: string,
+    body: NewMove,
+    key: string,
+  ) => Promise<string>;
   ownerMoney: (
     propertyId: string,
     body: {
@@ -179,10 +185,12 @@ export interface CashApi {
       amount_cents: number;
       note: string;
     },
+    key: string,
   ) => Promise<string>;
   topUp: (
     propertyId: string,
     body: { topped_up_on: string; from_code: string; amount_cents: number },
+    key: string,
   ) => Promise<string>;
   countCash: (propertyId: string, body: NewCount) => Promise<CountSaved>;
   /** DL-374: the cash counts that wait for the Owner, and the decided ones. */
@@ -327,6 +335,7 @@ function countHoldOf(value: unknown): CountHold {
 async function post(
   path: string,
   body: object,
+  key?: string,
 ): Promise<Record<string, unknown>> {
   return record(
     await request(path, {
@@ -334,14 +343,15 @@ async function post(
       headers: {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrfToken(),
+        ...(key === undefined ? {} : { "Idempotency-Key": key }),
       },
       body: JSON.stringify(body),
     }),
   );
 }
 
-async function send(path: string, body: object): Promise<string> {
-  return text((await post(path, body)).id);
+async function send(path: string, body: object, key?: string): Promise<string> {
+  return text((await post(path, body, key)).id);
 }
 
 export const cashApi: CashApi = {
@@ -395,14 +405,14 @@ export const cashApi: CashApi = {
     );
     return text(data.entry_number);
   },
-  moveMoney(propertyId, body) {
-    return send(`${root(propertyId)}/ledger/money-moves`, body);
+  moveMoney(propertyId, body, key) {
+    return send(`${root(propertyId)}/ledger/money-moves`, body, key);
   },
-  ownerMoney(propertyId, body) {
-    return send(`${root(propertyId)}/ledger/owner-money`, body);
+  ownerMoney(propertyId, body, key) {
+    return send(`${root(propertyId)}/ledger/owner-money`, body, key);
   },
-  topUp(propertyId, body) {
-    return send(`${root(propertyId)}/ledger/petty-cash-top-ups`, body);
+  topUp(propertyId, body, key) {
+    return send(`${root(propertyId)}/ledger/petty-cash-top-ups`, body, key);
   },
   async countCash(propertyId, body) {
     const data = await post(`${root(propertyId)}/ledger/cash-counts`, body);

@@ -26,9 +26,19 @@ import {
   type CashMonth,
   type CountHold,
   type MoneyAccount,
+  type MoneyRecordKind,
 } from "./cashClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import { AmountField, Done, Failure, FieldError, useBusy } from "./parts";
+import {
+  AmountField,
+  Done,
+  Failure,
+  FieldError,
+  useBusy,
+  useKeptFocus,
+  useSave,
+} from "./parts";
+import { afterSave, savedText } from "./spendingParts";
 import { lt, monthLabel } from "./text";
 import { PageHeader } from "../shell/layouts";
 
@@ -40,7 +50,12 @@ export interface BankCashPageProps {
   api?: CashApi;
 }
 
-type Opened = "move" | "owner" | "topup" | null;
+/** The open money dialog. It keeps the data it was opened with: a read of the page never takes the
+ * dialog away, and never changes what a second press sends (DL-397). */
+interface Opened {
+  which: "move" | "owner" | "topup";
+  data: BankCash;
+}
 
 const VIEWS = ["bank", "cash"] as const;
 
@@ -103,13 +118,18 @@ export function BankCashPage({
   // Ledger design 2 (DL-342): one bank account is matched at a time, so the page shows one list
   // of bank lines, never two tables one under the other.
   const [bankCode, setBankCode] = useState<string | null>(null);
-  const [opened, setOpened] = useState<Opened>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const read = useCallback(
-    () => api.read(propertyId, month),
-    [api, propertyId, month],
-  );
-  const answer = useRead<BankCash>(active && propertyId !== "", read);
+  const { region, keepFocus } = useKeptFocus();
+  // The newest read that has started. Until it ends the page shows the data of an older one, and no
+  // money dialog can be opened with that (DL-397).
+  const [newest, setNewest] = useState<symbol | null>(null);
+  const read = useCallback(async () => {
+    const round = Symbol();
+    setNewest(round);
+    return { page: await api.read(propertyId, month), round };
+  }, [api, propertyId, month]);
+  const answer = useRead(active && propertyId !== "", read);
   // DL-374: cash counts whose difference waits for the Owner, and the decided ones.
   const readHolds = useCallback(
     () => api.countHolds(propertyId),
@@ -126,19 +146,40 @@ export function BankCashPage({
       </div>
     );
   }
-  const data = answer.data;
+  const data = answer.data?.page ?? null;
+  const upToDate = answer.data?.round === newest;
   const chosen = data?.month ?? null;
   const shownBank =
     data?.banks.find((bank) => bank.code === bankCode) ?? data?.banks[0];
+  // Only a money dialog closes itself: a match or a count that is saved meanwhile never takes it
+  // away.
   const saved = (text: string) => {
-    setOpened(null);
     setDone(text);
     answer.reload();
     holdList.reload();
   };
-  const open = (which: Opened) => {
+  const open = (which: Opened["which"]) => {
+    if (data === null) return;
     setDone(null);
-    setOpened(which);
+    setOpened({ which, data });
+  };
+  const shutDialog = () => {
+    keepFocus();
+    setOpened(null);
+  };
+  const dialog = {
+    api,
+    language,
+    onClose: (notKnown: boolean) => {
+      shutDialog();
+      // The money may be recorded, so the old balances go until the page is read (DL-395).
+      if (notKnown) answer.startOver();
+    },
+    onSaved: (text: string) => {
+      shutDialog();
+      saved(text);
+    },
+    propertyId,
   };
   return (
     <>
@@ -148,7 +189,7 @@ export function BankCashPage({
             {may("ledger.petty_cash") && data?.petty !== null && (
               <button
                 className="ui-btn"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("topup");
                 }}
@@ -163,7 +204,7 @@ export function BankCashPage({
             {may("ledger.owner_money") && (
               <button
                 className="ui-btn"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("owner");
                 }}
@@ -180,7 +221,7 @@ export function BankCashPage({
             {may("ledger.money_move") && (
               <button
                 className="ui-btn primary"
-                disabled={data === null}
+                disabled={!upToDate}
                 onClick={() => {
                   open("move");
                 }}
@@ -197,13 +238,7 @@ export function BankCashPage({
         summary={lt(language, "hd_bankcash")}
       />
       <Done text={done} />
-      {data === null ? (
-        <Waiting
-          failed={answer.failed}
-          language={language}
-          onRetry={answer.reload}
-        />
-      ) : (
+      {data !== null && (
         <>
           {(data.petty !== null ||
             data.riel !== null ||
@@ -228,10 +263,25 @@ export function BankCashPage({
             owner={owner}
             propertyId={propertyId}
           />
-          <section
-            aria-label={lt(language, "bc_t")}
-            className="ui-card bc-work"
-          >
+        </>
+      )}
+      <section
+        aria-label={lt(language, "bc_t")}
+        className="ui-card bc-work"
+        ref={region}
+        tabIndex={-1}
+      >
+        {data === null ? (
+          <Waiting
+            failed={answer.failed}
+            language={language}
+            onRetry={() => {
+              keepFocus();
+              answer.reload();
+            }}
+          />
+        ) : (
+          <>
             {chosen !== null && (
               <SubTabs
                 current={view}
@@ -322,45 +372,17 @@ export function BankCashPage({
                 )}
               </SubTabPanel>
             )}
-          </section>
-          {opened === "move" && (
-            <MoveDialog
-              api={api}
-              data={data}
-              language={language}
-              onClose={() => {
-                setOpened(null);
-              }}
-              onSaved={saved}
-              propertyId={propertyId}
-            />
-          )}
-          {opened === "topup" && data.petty !== null && (
-            <TopUpDialog
-              api={api}
-              data={data}
-              language={language}
-              onClose={() => {
-                setOpened(null);
-              }}
-              onSaved={saved}
-              petty={data.petty}
-              propertyId={propertyId}
-            />
-          )}
-          {opened === "owner" && (
-            <OwnerDialog
-              api={api}
-              data={data}
-              language={language}
-              onClose={() => {
-                setOpened(null);
-              }}
-              onSaved={saved}
-              propertyId={propertyId}
-            />
-          )}
-        </>
+          </>
+        )}
+      </section>
+      {opened?.which === "move" && (
+        <MoveDialog {...dialog} data={opened.data} />
+      )}
+      {opened?.which === "topup" && opened.data.petty !== null && (
+        <TopUpDialog {...dialog} data={opened.data} petty={opened.data.petty} />
+      )}
+      {opened?.which === "owner" && (
+        <OwnerDialog {...dialog} data={opened.data} />
       )}
     </>
   );
@@ -1377,6 +1399,30 @@ function balanceOf(data: BankCash, code: string): number {
   );
 }
 
+/** The number of the entry that a saved record made. The record is saved by then, so a read that
+ * fails answers null, for `savedText` (DL-395). */
+function entryRead(
+  api: CashApi,
+  propertyId: string,
+  kind: MoneyRecordKind,
+  recordId: string,
+): Promise<{ number: string } | null> {
+  return afterSave(async () => ({
+    number: await api.entryOf(propertyId, kind, recordId),
+  }));
+}
+
+/** What the three money dialogs share. */
+interface MoneyDialogProps {
+  language: Language;
+  propertyId: string;
+  data: BankCash;
+  api: CashApi;
+  /** `notKnown`: the money may be recorded, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
+  onSaved: (text: string) => void;
+}
+
 function MoveDialog({
   language,
   propertyId,
@@ -1384,20 +1430,13 @@ function MoveDialog({
   api,
   onClose,
   onSaved,
-}: {
-  language: Language;
-  propertyId: string;
-  data: BankCash;
-  api: CashApi;
-  onClose: () => void;
-  onSaved: (text: string) => void;
-}) {
+}: MoneyDialogProps) {
   const accounts = data.money_accounts.filter(
     (account) => account.cash_kind !== "PETTY",
   );
   const kindOf = (code: string) =>
     accounts.find((account) => account.code === code)?.cash_kind ?? "";
-  const work = useBusy(language);
+  const work = useSave(language);
   const [from, setFrom] = useState(pickCode(accounts, "1010"));
   const [to, setTo] = useState(pickCode(accounts, "1020"));
   const [day, setDay] = useState(data.today);
@@ -1470,18 +1509,19 @@ function MoveDialog({
     }
     setError(null);
     work.run(async () => {
-      const made = await api.moveMoney(propertyId, {
-        moved_on: day,
-        from_code: from,
-        to_code: to,
-        ...body,
-        exchange_rate_record_id: out || into ? (data.rate?.id ?? null) : null,
-      });
-      return lt(
-        language,
-        "mm_done",
-        await api.entryOf(propertyId, "money-move", made),
+      const made = await api.moveMoney(
+        propertyId,
+        {
+          moved_on: day,
+          from_code: from,
+          to_code: to,
+          ...body,
+          exchange_rate_record_id: out || into ? (data.rate?.id ?? null) : null,
+        },
+        work.key,
       );
+      const entry = await entryRead(api, propertyId, "money-move", made);
+      return savedText(language, entry, "mm_done", entry?.number);
     }, onSaved);
   }
 
@@ -1489,9 +1529,12 @@ function MoveDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "mm_ok")}
+      submitOff={work.sendOff}
       aria-label={lt(language, "mm_t")}
       title={lt(language, "mm_t")}
     >
@@ -1603,15 +1646,7 @@ function TopUpDialog({
   api,
   onClose,
   onSaved,
-}: {
-  language: Language;
-  propertyId: string;
-  data: BankCash;
-  petty: NonNullable<BankCash["petty"]>;
-  api: CashApi;
-  onClose: () => void;
-  onSaved: (text: string) => void;
-}) {
+}: MoneyDialogProps & { petty: NonNullable<BankCash["petty"]> }) {
   const accounts = data.money_accounts.filter(
     (account) =>
       account.cash_kind === "CASH_USD" || account.cash_kind === "BANK",
@@ -1620,7 +1655,7 @@ function TopUpDialog({
     petty.float_cents === null
       ? 0
       : Math.max(0, petty.float_cents - petty.balance_cents);
-  const work = useBusy(language);
+  const work = useSave(language);
   const [from, setFrom] = useState(pickCode(accounts, "1010"));
   const [day, setDay] = useState(data.today);
   const [amount, setAmount] = useState((room / 100).toFixed(2));
@@ -1640,17 +1675,13 @@ function TopUpDialog({
     if (day === "") return;
     setError(null);
     work.run(async () => {
-      const made = await api.topUp(propertyId, {
-        topped_up_on: day,
-        from_code: from,
-        amount_cents: cents,
-      });
-      return lt(
-        language,
-        "pt_done",
-        money(cents),
-        await api.entryOf(propertyId, "petty-cash-top-up", made),
+      const made = await api.topUp(
+        propertyId,
+        { topped_up_on: day, from_code: from, amount_cents: cents },
+        work.key,
       );
+      const entry = await entryRead(api, propertyId, "petty-cash-top-up", made);
+      return savedText(language, entry, "pt_done", money(cents), entry?.number);
     }, onSaved);
   }
 
@@ -1658,9 +1689,12 @@ function TopUpDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "pt_ok")}
+      submitOff={work.sendOff}
       aria-label={lt(language, "pt_t")}
       title={lt(language, "pt_t")}
     >
@@ -1709,18 +1743,11 @@ function OwnerDialog({
   api,
   onClose,
   onSaved,
-}: {
-  language: Language;
-  propertyId: string;
-  data: BankCash;
-  api: CashApi;
-  onClose: () => void;
-  onSaved: (text: string) => void;
-}) {
+}: MoneyDialogProps) {
   const accounts = ["1020", "1010"]
     .map((code) => data.money_accounts.find((account) => account.code === code))
     .filter((account): account is MoneyAccount => account !== undefined);
-  const work = useBusy(language);
+  const work = useSave(language);
   const [direction, setDirection] = useState<"IN" | "OUT">("IN");
   const [account, setAccount] = useState(pickCode(accounts, "1020"));
   const [day, setDay] = useState(data.today);
@@ -1748,18 +1775,24 @@ function OwnerDialog({
     setNoteError(null);
     if (day === "") return;
     work.run(async () => {
-      const made = await api.ownerMoney(propertyId, {
-        direction,
-        moved_on: day,
-        account_code: account,
-        amount_cents: cents,
-        note: note.trim(),
-      });
-      return lt(
+      const made = await api.ownerMoney(
+        propertyId,
+        {
+          direction,
+          moved_on: day,
+          account_code: account,
+          amount_cents: cents,
+          note: note.trim(),
+        },
+        work.key,
+      );
+      const entry = await entryRead(api, propertyId, "owner-money", made);
+      return savedText(
         language,
+        entry,
         direction === "IN" ? "ow_done_in" : "ow_done_out",
         money(cents),
-        await api.entryOf(propertyId, "owner-money", made),
+        entry?.number,
       );
     }, onSaved);
   }
@@ -1768,9 +1801,12 @@ function OwnerDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "ow_ok")}
+      submitOff={work.sendOff}
       aria-label={lt(language, "ow_t")}
       title={lt(language, "ow_t")}
     >
