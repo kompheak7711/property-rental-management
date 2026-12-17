@@ -83080,7 +83080,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Supplier bills, Expenses and Expense requests (UX-45): when a save gets no answer or a 503, each of the fourteen dialogs stays open and says it is not known if this was saved, never that it was not saved, also in Khmer; no saved message shows and the command was sent once."
+      "notes": "Supplier bills, Expenses and Expense requests (UX-45): when a save gets no answer or a 503, each of the fourteen dialogs stays open and says it is not known if this was saved and to press the same button again, never that it was not saved, also in Khmer (by its length and sha256); no saved message shows and the command was sent once."
     },
     {
       "test_id": "TEST-FE-2817",
@@ -83093,7 +83093,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Ledger saves through the real client (UX-45): a lost connection, an answer that is not JSON or has no id, a 500 and a 502 say it is not known if this was saved; a 401, 403, 404, 409 and 422, a missing sign-in token (nothing is sent) and a new expense whose supplier step or repeated-bill search failed keep the text that is true."
+      "notes": "Ledger saves through the real client (UX-45): a lost connection, an answer that is not JSON or has no id, a 500 and a 502 say it is not known if this was saved and to press the same button again; a 401, 403, 404, 409 and 422, a missing sign-in token (nothing is sent) and a new expense whose supplier step or repeated-bill search failed keep the text that is true."
     },
     {
       "test_id": "TEST-FE-2821",
@@ -83106,7 +83106,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves has its send buttons off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the first section under the page head, or back to Record a bill. After a 422 or a save that was never sent, Save stays on and closing reads nothing. A read of the page that fails never takes away an open dialog of Supplier bills or Record a bill, also while its save is running. Add supplier bill is off until the list is read."
+      "notes": "Supplier bills and Expenses (UX-45): after a save with no answer or a 503, each of the seven saves keeps its send buttons on, also after a field is changed, the next press sends it again (twice in all), and Cancel or Escape closes the dialog, drops the old rows and reads the list again; the focus goes to the first section under the page head, or back to Record a bill. After a 422 or a save that was never sent, Save stays on and closing reads nothing. A read of the page that fails never takes away an open dialog of Supplier bills or Record a bill, also while its save is running. Add supplier bill is off until the list is read."
     },
     {
       "test_id": "TEST-FE-2823",
@@ -83119,7 +83119,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Expense requests (UX-42, UX-45): after a save with no answer or a 503, each of the seven saves has its send button off, also after a field is changed, and Cancel or Escape closes the dialog, drops the old rows or the old request and reads them again; the focus goes to the first section under the page head. After a 422 or a save that was never sent, the send button stays on and closing reads nothing. A read that fails, or a move from one request to the list, never takes away an open dialog, also while its save is running. Request and Report are off until the list is read."
+      "notes": "Expense requests (UX-42, UX-45): after a save with no answer or a 503, each of the seven saves keeps its send button on, also after a field is changed, the next press sends it again (twice in all), and Cancel or Escape closes the dialog, drops the old rows or the old request and reads them again; the focus goes to the first section under the page head. After a 422 or a save that was never sent, the send button stays on and closing reads nothing. A read that fails, or a move from one request to the list, never takes away an open dialog, also while its save is running. Request and Report are off until the list is read."
     },
     {
       "test_id": "TEST-FE-2825",
@@ -83143,7 +83143,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Supplier bills, Expenses and Expense requests on a phone (UX-45): Back while a save is running leaves each of the fourteen dialogs open and the address as it is; after no clear answer the dialog says it is not known if this was saved, its send button is off and it was sent once, and Back then closes it and reads the list again, on the page of one request that request too. For Pay also a save that goes through (the dialog closes and the saved message shows) and a 422 (the reason shows, Pay stays on, and Back closes the dialog and reads nothing)."
+      "notes": "Supplier bills, Expenses and Expense requests on a phone (UX-45): Back while a save is running leaves each of the fourteen dialogs open and the address as it is; after no clear answer the dialog says it is not known if this was saved and to press the same button again, its send button is on and it was sent once, and Back then closes it and reads the list again, on the page of one request that request too. For Pay also a save that goes through (the dialog closes and the saved message shows) and a 422 (the reason shows, Pay stays on, and Back closes the dialog and reads nothing)."
     },
     {
       "test_id": "TEST-FE-2835",
@@ -83180,6 +83180,32 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "Sending a form with its bill after an earlier try with no clear answer: it is sent without the first search for a repeated bill, which would find that try; after BILL_REPEATED it still searches and gives the repeats for the warning. Without an earlier try it searches first, as before, and sends nothing when the bill repeats one."
+    },
+    {
+      "test_id": "TEST-FE-2851",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills, Expenses and Expense requests through the real client (UX-45): after no clear answer the send button stays on in each of the fourteen dialogs, and the second press sends the same key and the same input, is saved and shows the saved message. For Pay, after each other answer to a second press: the Ledger's own refusal shows its reason with Pay on; a reused key says that an earlier try was saved, with Pay off; any other 4xx says it is not known, with Pay off; again no clear answer, or no sign-in token, says to press the same button again, with Pay on; Cancel then reads the list again. Both new sentences in Khmer are checked by their length and sha256."
+    },
+    {
+      "test_id": "TEST-FE-2853",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The bill forms and the waiting expense after no clear answer, through the real client (UX-45): the second press makes no search for a repeated bill, and a real repeat still warns and is sent with a reason; a changed field, a new supplier, a new photo, or Refuse after Approve goes with the same key, and when the first try was saved the dialog says so with the send button off. A supplier step, or a search after BILL_REPEATED, that fails never says that this was not saved and never that an earlier try was saved: with no clear answer, or never sent, the send button stays on; when it is refused, it goes off."
     },
     {
       "test_id": "TEST-FE-2774",

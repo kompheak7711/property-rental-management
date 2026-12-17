@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import {
   act,
   cleanup,
@@ -3053,6 +3055,42 @@ const NOT_KNOWN =
 const NOT_KNOWN_KM =
   "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើលមុនពេលអ្នកព្យាយាមម្តងទៀត។";
 
+/** No clear answer: Save stays on, and the same button sends the same key again (DL-397). */
+const SAME_BUTTON =
+  "The app did not get a clear answer, so it is not known if this was saved. Press the same button again: it is saved only once. Or press Cancel and check the page.";
+/** An earlier try was saved, and this press sent something else: Save goes off (DL-397). */
+const EARLIER_SAVED =
+  "An earlier try was saved. This last try did not change it. Press Cancel and check the page.";
+/**
+ * The same two sentences in Khmer, as the owner set them on 17/12/2026: the number of characters and
+ * the sha256, so a wrong copy cannot pass. When one fails, correct the sentence, never the number.
+ */
+const SAME_BUTTON_KM =
+  "156 bdfcd183b56461db433e0683806221f692438350da6b3b653e9677881ab7360c";
+const EARLIER_SAVED_KM =
+  "105 684222380fceefb4bf72c5c59acf0526e2877fcef1012cb45e229d47d1fa45a5";
+
+/** The number of characters (Unicode code points) of a text and its sha256 (UTF-8). */
+function twoNumbers(text: string): string {
+  const sha256 = createHash("sha256").update(text, "utf8").digest("hex");
+  return `${String(Array.from(text).length)} ${sha256}`;
+}
+
+/** What the open dialog says is wrong. */
+function alertText(): string {
+  const dialog = screen.queryByRole("dialog");
+  const alert = dialog === null ? null : within(dialog).queryByRole("alert");
+  return alert?.textContent ?? "not shown";
+}
+
+const PAY_KM: LedgerSave = {
+  ...PAY,
+  name: "Supplier bills in Khmer, Pay",
+  language: "km",
+  open: () => openFromRow("SB270002", "បង់"),
+  send: "បង់",
+};
+
 /** The saves that read nothing after them, so the tests above do not hold them. */
 const SAVES_WITHOUT_READ: LedgerSave[] = [
   {
@@ -3529,26 +3567,26 @@ describe("A save whose result is not known (UX-45)", () => {
       says: string;
       cookie?: string;
     }[] = [
-      { name: "the connection was lost", answer: lost, says: NOT_KNOWN },
+      { name: "the connection was lost", answer: lost, says: SAME_BUTTON },
       {
         name: "the answer is not JSON",
         answer: answers(200, "<html></html>"),
-        says: NOT_KNOWN,
+        says: SAME_BUTTON,
       },
       {
         name: "the answer has no id",
         answer: answers(200, { data: {} }),
-        says: NOT_KNOWN,
+        says: SAME_BUTTON,
       },
       {
         name: "500",
         answer: refuses(500, "Internal error"),
-        says: NOT_KNOWN,
+        says: SAME_BUTTON,
       },
       {
         name: "502",
         answer: answers(502, "<html></html>"),
-        says: NOT_KNOWN,
+        says: SAME_BUTTON,
       },
       { name: "401", answer: refuses(401, "Sign in"), says: NOT_SAVED },
       {
@@ -3695,11 +3733,7 @@ describe("A save whose result is not known (UX-45)", () => {
   });
 
   it("TEST-FE-2815 (UX-45) Supplier bills, Expenses and Expense requests: when a save gets no clear answer, each of the fourteen dialogs stays open and says it is not known if this was saved, never that it was not saved", async () => {
-    const check = async (
-      save: LedgerSave,
-      error: LedgerError,
-      says: string,
-    ) => {
+    const check = async (save: LedgerSave, error: LedgerError) => {
       const trip = roundTrip({ save: error });
       await sendSave(save, trip);
       compare(
@@ -3707,7 +3741,7 @@ describe("A save whose result is not known (UX-45)", () => {
         afterSave(trip),
         {
           "the saved message": "not shown",
-          "the dialog": `open: ${says}`,
+          "the dialog": `open: ${SAME_BUTTON}`,
           "the times it was sent": "1",
         },
       );
@@ -3720,23 +3754,26 @@ describe("A save whose result is not known (UX-45)", () => {
     ];
     expect(saves).toHaveLength(14);
     for (const save of saves) {
-      await check(save, new LedgerError(), NOT_KNOWN);
-      await check(save, new LedgerError(503, null), NOT_KNOWN);
+      await check(save, new LedgerError());
+      await check(save, new LedgerError(503, null));
     }
-    await check(
+    const trip = roundTrip({ save: new LedgerError(503, null) });
+    await sendSave(PAY_KM, trip);
+    compare(
+      `${PAY_KM.name}, no clear answer (503)`,
       {
-        ...PAY,
-        name: "Supplier bills in Khmer, Pay",
-        language: "km",
-        open: () => openFromRow("SB270002", "បង់"),
-        send: "បង់",
+        ...afterSave(trip),
+        "the sentence (characters, sha256)": twoNumbers(alertText()),
       },
-      new LedgerError(503, null),
-      NOT_KNOWN_KM,
+      {
+        "the saved message": "not shown",
+        "the sentence (characters, sha256)": SAME_BUTTON_KM,
+        "the times it was sent": "1",
+      },
     );
   });
 
-  it("TEST-FE-2821 (UX-45) Supplier bills and Expenses: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list again without the old rows; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read of the page that fails never takes away an open dialog; Add supplier bill is off until the list is read", async () => {
+  it("TEST-FE-2821 (UX-45, DL-397) Supplier bills and Expenses: after a save with no clear answer Save stays on in the same dialog and sends it again, and closing it reads the list again without the old rows; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read of the page that fails never takes away an open dialog; Add supplier bill is off until the list is read", async () => {
     document.addEventListener("click", focusPressed, true);
     const refuse = SAVES_WITHOUT_READ.filter((save) => save.tab === "expenses");
     const saves = [...BILL_SAVES, ...EXPENSE_SAVES, ...refuse];
@@ -3804,10 +3841,9 @@ describe("A save whose result is not known (UX-45)", () => {
       const state = (name: string) => (button(name).disabled ? "off" : "on");
       const sends = decide.includes(save.send) ? decide : [save.send];
 
-      // 1. The dialog, before and after a field is changed.
-      const right = known ? "on" : "off";
+      // 1. The dialog, before and after a field is changed, and after one more press.
       for (const name of sends)
-        measure(`the ${name} button`, state(name), right);
+        measure(`the ${name} button`, state(name), "on");
       fireEvent.change(
         at(within(dialog).getAllByLabelText(/^(Amount|Reason)/), 0),
         { target: { value: "10" } },
@@ -3816,7 +3852,7 @@ describe("A save whose result is not known (UX-45)", () => {
         measure(
           `the ${name} button after a field is changed`,
           state(name),
-          right,
+          "on",
         );
       measure("the Cancel button", state("Cancel"), "on");
       if (!known) {
@@ -3824,13 +3860,24 @@ describe("A save whose result is not known (UX-45)", () => {
         await waitFor(() => {
           expect(dialogState()).not.toBe("open");
         });
+        measure(
+          "the dialog when the button is pressed again",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        for (const name of sends)
+          measure(
+            `the ${name} button when it is pressed again`,
+            state(name),
+            "on",
+          );
       }
       measure(
         known
           ? "the times it was sent"
           : "the times it was sent when the button is pressed again",
         String(trip.seen.saves),
-        "1",
+        known ? "1" : "2",
       );
 
       // 2. The page, while the list is read again.
@@ -3937,15 +3984,15 @@ describe("A save whose result is not known (UX-45)", () => {
         name: "after a save with no clear answer",
         readFirst: false,
         result: new LedgerError(),
-        says: NOT_KNOWN,
-        send: "off",
+        says: SAME_BUTTON,
+        send: "on",
       },
       {
         name: "while a save is running that then gets no clear answer",
         readFirst: true,
         result: new LedgerError(),
-        says: NOT_KNOWN,
-        send: "off",
+        says: SAME_BUTTON,
+        send: "on",
       },
       {
         name: "after the server refused the save (422)",
@@ -4120,7 +4167,7 @@ describe("A save whose result is not known (UX-45)", () => {
     report("Add supplier bill, until the list is read");
   });
 
-  it("TEST-FE-2823 (UX-42, UX-45) Expense requests: after a save with no clear answer the same dialog cannot send it again, and closing it reads the list, or the open request, again without the old one; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read that fails or a move to the list never takes away an open dialog; Request and Report are off until the list is read", async () => {
+  it("TEST-FE-2823 (UX-42, UX-45, DL-397) Expense requests: after a save with no clear answer Save stays on in the same dialog and sends it again, and closing it reads the list, or the open request, again without the old one; after a refusal or a save that was never sent it can be sent again, and closing it reads nothing; a read that fails or a move to the list never takes away an open dialog; Request and Report are off until the list is read", async () => {
     document.addEventListener("click", focusPressed, true);
     const { state, report } = faultList();
     const saves = [
@@ -4199,9 +4246,8 @@ describe("A save whose result is not known (UX-45)", () => {
       pressSend(save);
       await dialogAnswered(save);
 
-      const right = known ? "on" : "off";
       const sendButton = `the ${save.send} button`;
-      measure(sendButton, buttonState(save.send, true), right);
+      measure(sendButton, buttonState(save.send, true), "on");
       if (field !== null) {
         // "1020" is an amount, a reason and a money account.
         fireEvent.change(within(dialog).getByLabelText(field), {
@@ -4210,20 +4256,30 @@ describe("A save whose result is not known (UX-45)", () => {
         measure(
           `${sendButton} after a field is changed`,
           buttonState(save.send, true),
-          right,
+          "on",
         );
       }
       measure("the Cancel button", buttonState("Cancel", true), "on");
       if (!known) {
         pressSend(save);
         await dialogAnswered(save);
+        measure(
+          "the dialog when the button is pressed again",
+          dialogState(),
+          `open: ${SAME_BUTTON}`,
+        );
+        measure(
+          `${sendButton} when it is pressed again`,
+          buttonState(save.send, true),
+          "on",
+        );
       }
       measure(
         known
           ? "the times it was sent"
           : "the times it was sent when the button is pressed again",
         String(trip.seen.saves),
-        "1",
+        known ? "1" : "2",
       );
 
       // The page, while it is read again.
@@ -4391,15 +4447,15 @@ describe("A save whose result is not known (UX-45)", () => {
         name: "after a save with no clear answer",
         running: false,
         result: new LedgerError(),
-        says: NOT_KNOWN,
-        send: "off",
+        says: SAME_BUTTON,
+        send: "on",
       },
       {
         name: "while a save is running that then gets no clear answer",
         running: true,
         result: new LedgerError(),
-        says: NOT_KNOWN,
-        send: "off",
+        says: SAME_BUTTON,
+        send: "on",
       },
       {
         name: "after the server refused the save (422)",
@@ -4552,7 +4608,7 @@ describe("A save whose result is not known (UX-45)", () => {
     report("Request and Report, until the list is read");
   });
 
-  it("TEST-FE-2829 (UX-45) Supplier bills, Expenses and Expense requests on a phone: Back while a save is running leaves each of the fourteen dialogs open, so a save with no clear answer still says so and cannot be sent again; Back then closes the dialog, and the list or the open request is read again", async () => {
+  it("TEST-FE-2829 (UX-45, DL-397) Supplier bills, Expenses and Expense requests on a phone: Back while a save is running leaves each of the fourteen dialogs open, so a save with no clear answer still says so and Save stays on; Back then closes the dialog, and the list or the open request is read again", async () => {
     // A window under 640 px: the dialog is one step of the browser history.
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === PHONE,
@@ -4573,6 +4629,8 @@ describe("A save whose result is not known (UX-45)", () => {
       /** What the dialog says after the answer, and its send button. No text: it was saved. */
       says: string | null,
       send: string,
+      /** How many times the list, or the open request, is read when the dialog is closed. */
+      times: string,
     ) => {
       const measure = state(`${save.name}, ${how}`);
       await leavePhonePage();
@@ -4628,7 +4686,6 @@ describe("A save whose result is not known (UX-45)", () => {
       if (dialogState() !== "closed") await pressPhoneBack();
       measure("the dialog after the next Back", dialogState(), "closed");
       await reads.answer();
-      const times = send === "off" ? "1" : "0";
       const list = save.tab === "exreqs" ? "requests" : save.tab;
       measure(
         "the list reads after the next Back",
@@ -4644,14 +4701,22 @@ describe("A save whose result is not known (UX-45)", () => {
     };
 
     for (const save of saves)
-      await check(save, "no clear answer", new LedgerError(), NOT_KNOWN, "off");
-    await check(PAY, "the save goes through", null, null, "not there");
+      await check(
+        save,
+        "no clear answer",
+        new LedgerError(),
+        SAME_BUTTON,
+        "on",
+        "1",
+      );
+    await check(PAY, "the save goes through", null, null, "not there", "0");
     await check(
       PAY,
       "the server refuses the save (422)",
       new LedgerError(422, "This month is closed"),
       "This could not be completed: This month is closed",
       "on",
+      "0",
     );
     await leavePhonePage();
     report("The phone's Back while a save is running");
@@ -4733,6 +4798,84 @@ async function sendAndWait(save: LedgerSave): Promise<void> {
   pressSend(save);
   await dialogAnswered(save);
 }
+
+/** The save with this name, one of the fourteen. */
+function saveNamed(name: string): LedgerSave {
+  const save = [
+    ...BILL_SAVES,
+    ...EXPENSE_SAVES,
+    ...REQUEST_SAVES,
+    ...SAVES_WITHOUT_READ,
+  ].find((item) => item.name === name);
+  if (save === undefined) throw new Error(`no save ${name}`);
+  return save;
+}
+
+/** Opens the dialog on a new page: its saves go through the real client, its reads are made up. */
+async function openReal(
+  save: LedgerSave,
+  extra: Partial<SpendingApi> = {},
+): Promise<ReturnType<typeof readsAfterClose>> {
+  cleanup();
+  window.location.hash = "";
+  const reads = readsAfterClose();
+  show(
+    save.tab,
+    fakeApi({ ...reads.api, ...REAL_SAVES, ...extra }),
+    OWNER,
+    save.language,
+  );
+  await save.open();
+  return reads;
+}
+
+/** Presses the send button, and waits until nothing runs: Cancel is off only while a save runs. */
+async function sendAndFinish(save: LedgerSave): Promise<void> {
+  pressSend(save);
+  await waitFor(() => {
+    expect(
+      buttonState("Cancel", true),
+      `${save.name}: the save does not end`,
+    ).not.toBe("off");
+  });
+}
+
+/** Presses Cancel, and gives how many times the list is read after it. */
+async function listReadsAfterCancel(
+  save: LedgerSave,
+  reads: ReturnType<typeof readsAfterClose>,
+): Promise<string> {
+  reads.closing();
+  await pressIfThere("Cancel", true);
+  await reads.answer();
+  return String(reads.seen[save.tab === "exreqs" ? "requests" : save.tab]);
+}
+
+/** The input of a save beside the input of an earlier one. */
+function inputBeside(
+  save: SentSave | undefined,
+  earlier: SentSave | undefined,
+): string {
+  if (save === undefined) return "nothing was sent";
+  return save.path === earlier?.path && save.body === earlier.body
+    ? "the same input"
+    : "another input";
+}
+
+function savedMessage(): string {
+  return (
+    document.querySelector(".ui-notice.ok")?.textContent.trim() ?? "not shown"
+  );
+}
+
+const SIGNED_IN = "__Host-prm_csrf=token-1";
+const recorded = answers(200, { data: { id: "new-record", waiting: false } });
+/** The answers of the server that name nothing of the Ledger, with their real codes. */
+const signedOut = refuses(401, "Sign in", "UNAUTHORIZED");
+const plain403 = refuses(403, "Not permitted", "FORBIDDEN");
+/** The key is stored with another save. */
+const reusedKey = refuses(409, "Already used", "IDEMPOTENCY_KEY_REUSED");
+const notReady = refuses(503, "Not available", "SERVICE_UNAVAILABLE");
 
 describe("The key of a save (DL-397)", () => {
   afterEach(() => {
@@ -5050,5 +5193,554 @@ describe("The key of a save (DL-397)", () => {
           `notKnown is ${String(notKnown)}, and the bill repeats one`,
         )
         .toEqual({ calls: "search", result: { repeats: [SEEN] } });
+  });
+
+  it("TEST-FE-2851 (UX-45, DL-397) Supplier bills, Expenses and Expense requests through the real client: after no clear answer Save stays on in each of the fourteen dialogs, and the second press sends the same key and the same input and is saved; after each other answer to a second press the dialog says what is true, and Save is on only where a press can help", async () => {
+    const { state, report } = faultList();
+    const saves = [
+      ...BILL_SAVES,
+      ...EXPENSE_SAVES,
+      ...REQUEST_SAVES,
+      ...SAVES_WITHOUT_READ,
+    ];
+    expect(saves).toHaveLength(14);
+
+    // 1. Each dialog: no clear answer, and the same button again.
+    signInToken(SIGNED_IN);
+    for (const save of saves) {
+      const measure = state(save.name);
+      let answer: Answer = lost;
+      const sent = keptSaves(() => answer);
+      await openReal(save, {
+        // A request with no entry yet, so the saved message has — for each number.
+        request: (_property, number) =>
+          Promise.resolve({
+            ...detailOf(number),
+            advance: null,
+            expenses: [],
+          }),
+      });
+      await sendAndWait(save);
+      measure(
+        `the ${save.send} button after no clear answer`,
+        buttonState(save.send, true),
+        "on",
+      );
+      measure(
+        "the dialog after no clear answer",
+        dialogState(),
+        `open: ${SAME_BUTTON}`,
+      );
+      answer = recorded;
+      await sendAndWait(save);
+      const [first, second] = sent;
+      measure("the times it was sent", String(sent.length), "2");
+      measure("the key of the first press", keyForm(first), "a UUID");
+      measure(
+        "the key of the second press",
+        keyBeside(second, first),
+        "the same key",
+      );
+      measure(
+        "the input of the second press",
+        inputBeside(second, first),
+        "the same input",
+      );
+      measure("the dialog after the second press", dialogState(), "closed");
+      measure("the saved message", savedMessage(), save.saved);
+    }
+    report("The same button again after no clear answer");
+
+    // 2. Pay: what the dialog says after the last of its presses, and its button.
+    const refused = (reason: string) =>
+      `This could not be completed: ${reason}`;
+    type Press = Answer | "no sign-in token";
+    const rows: [
+      name: string,
+      presses: Press[],
+      says: string,
+      send: "on" | "off",
+    ][] = [
+      // The Ledger's own refusals: this press was not saved, and the reason shows.
+      [
+        "then a 403 of the Ledger",
+        [lost, refuses(403, "No right", "LEDGER_MONEY_REFUSED")],
+        "You do not have permission to do this.",
+        "on",
+      ],
+      [
+        "then a 409 of the Ledger",
+        [lost, refuses(409, "This bill is paid", "LEDGER_MONEY_CONFLICT")],
+        refused("This bill is paid"),
+        "on",
+      ],
+      ...[
+        "LEDGER_MONEY_INVALID",
+        "BILL_NEEDED",
+        "BILL_PHOTO_NOT_FOUND",
+        "EXPENSE_OWNER_NOTE_NEEDED",
+      ].map((code): (typeof rows)[number] => [
+        `then a 422 of the Ledger (${code})`,
+        [lost, refuses(422, "This month is closed", code)],
+        refused("This month is closed"),
+        "on",
+      ]),
+      // The key is stored: an earlier try was saved, and this press changed nothing.
+      ["then a 409 for a reused key", [lost, reusedKey], EARLIER_SAVED, "off"],
+      [
+        "a 409 for a reused key at the first press",
+        [reusedKey],
+        EARLIER_SAVED,
+        "off",
+      ],
+      // Any other 4xx says nothing about the first try.
+      ["then a 401", [lost, signedOut], NOT_KNOWN, "off"],
+      ["then a plain 403", [lost, plain403], NOT_KNOWN, "off"],
+      [
+        "then a 404",
+        [lost, refuses(404, "Not found", "NOT_FOUND")],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a 400",
+        [lost, refuses(400, "Not JSON", "BAD_REQUEST")],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a 422 for a bad body",
+        [lost, refuses(422, "Not the schema", "VALIDATION_ERROR")],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a 422 with no code",
+        [lost, answers(422, { detail: "Not valid" })],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a plain 409",
+        [lost, refuses(409, "Conflict", "CONFLICT")],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a 429",
+        [lost, refuses(429, "Too many", "HTTP_ERROR")],
+        NOT_KNOWN,
+        "off",
+      ],
+      [
+        "then a 422 of the Ledger, and then a 401",
+        [
+          lost,
+          refuses(422, "This month is closed", "LEDGER_MONEY_INVALID"),
+          signedOut,
+        ],
+        NOT_KNOWN,
+        "off",
+      ],
+      // Again no clear answer, or this press was never sent.
+      ["then a 503", [lost, notReady], SAME_BUTTON, "on"],
+      ["then a 500", [lost, refuses(500, "Internal error")], SAME_BUTTON, "on"],
+      ["then no answer", [lost, lost], SAME_BUTTON, "on"],
+      [
+        "then an answer that is not JSON",
+        [lost, answers(200, "<html></html>")],
+        SAME_BUTTON,
+        "on",
+      ],
+      [
+        "then an answer with no id",
+        [lost, answers(200, { data: {} })],
+        SAME_BUTTON,
+        "on",
+      ],
+      [
+        "then a press with no sign-in token",
+        [lost, "no sign-in token"],
+        SAME_BUTTON,
+        "on",
+      ],
+    ];
+    for (const [name, presses, says, send] of rows) {
+      const measure = state(
+        `${PAY.name}, ${presses.length > 1 ? "no clear answer, " : ""}${name}`,
+      );
+      let answer: Answer = lost;
+      const sent = keptSaves(() => answer);
+      const reads = await openReal(PAY);
+      for (const press of presses) {
+        signInToken(press === "no sign-in token" ? "" : SIGNED_IN);
+        if (press !== "no sign-in token") answer = press;
+        await sendAndWait(PAY);
+      }
+      measure("the dialog", dialogState(), `open: ${says}`);
+      measure("the Pay button", buttonState("Pay", true), send);
+      measure(
+        "the times it was sent",
+        String(sent.length),
+        String(presses.filter((press) => press !== "no sign-in token").length),
+      );
+      const first = sent[0];
+      measure(
+        "a press with another key or another input",
+        shownText(
+          sent.some(
+            (one) =>
+              keyBeside(one, first) !== "the same key" ||
+              inputBeside(one, first) !== "the same input",
+          ),
+        ),
+        "not shown",
+      );
+      measure("the saved message", savedMessage(), "not shown");
+      measure(
+        "the list reads after Cancel",
+        await listReadsAfterCancel(PAY, reads),
+        "1",
+      );
+      measure("the dialog after Cancel", dialogState(), "closed");
+    }
+    report("Pay, after each answer to a second press");
+
+    // 3. The sentences in Khmer.
+    signInToken(SIGNED_IN);
+    {
+      const measure = state(PAY_KM.name);
+      const part = (after: string) =>
+        `the sentence after ${after} (characters, sha256)`;
+      let answer: Answer = lost;
+      keptSaves(() => answer);
+      for (const [last, says, after] of [
+        [reusedKey, EARLIER_SAVED_KM, "a reused key"],
+        [signedOut, twoNumbers(NOT_KNOWN_KM), "a 401"],
+      ] as const) {
+        answer = lost;
+        await openReal(PAY_KM);
+        await sendAndWait(PAY_KM);
+        measure(
+          part("no clear answer"),
+          twoNumbers(alertText()),
+          SAME_BUTTON_KM,
+        );
+        answer = last;
+        await sendAndWait(PAY_KM);
+        measure(part(after), twoNumbers(alertText()), says);
+      }
+    }
+    report("Pay in Khmer");
+  });
+
+  it("TEST-FE-2853 (UX-45, DL-397) the bill forms and the waiting expense after no clear answer: the second press makes no search for a repeated bill, and a real repeat still warns; with a changed field, a new supplier, a new photo or Refuse after Approve it sends the same key; a supplier step or a search that fails never says that this was not saved, and never that an earlier try was saved", async () => {
+    const { state, report } = faultList();
+    const forms: {
+      save: LedgerSave;
+      /** The name of its photo field. */
+      photo: string;
+      /** The last part of the address of its save. */
+      call: string;
+      /** It can add a new supplier. */
+      supplier: boolean;
+    }[] = [
+      {
+        save: NEW_EXPENSE,
+        photo: "record_expense",
+        call: "expenses",
+        supplier: true,
+      },
+      {
+        save: saveNamed("Supplier bills, Add supplier bill"),
+        photo: "supplier_bill",
+        call: "expenses",
+        supplier: true,
+      },
+      {
+        save: saveNamed("Expense requests, New Expense report"),
+        photo: "urgent_report",
+        call: "expense-requests",
+        supplier: true,
+      },
+      {
+        save: saveNamed("Expense requests, Record bill"),
+        photo: "bring_bill",
+        call: "bill",
+        supplier: false,
+      },
+    ];
+    type BillForm = (typeof forms)[number];
+    const withSupplier = forms.filter((form) => form.supplier);
+    const repeatedBill = refuses(
+      422,
+      "This bill looks entered already",
+      "BILL_REPEATED",
+    );
+
+    /** Opens the form and sends it once, with no clear answer. */
+    const openAndLose = async ({ save, call }: BillForm) => {
+      signInToken(SIGNED_IN);
+      const server: Record<"save" | "search" | "supplier", Answer> = {
+        save: lost,
+        search: answers(200, { data: [] }),
+        supplier: answers(200, { data: { id: "sup-new" } }),
+      };
+      const sent = keptSaves((path) => {
+        if (path.includes("/ledger/suppliers")) return server.supplier;
+        if (path.includes("/ledger/repeated-bills")) return server.search;
+        return server.save;
+      });
+      const reads = await openReal(save, {
+        // A form of its own: a supplier that was sent is remembered with its form.
+        form: () => Promise.resolve({ ...FORM }),
+        bill: fakeBillApi({ repeated: billApi.repeated }),
+      });
+      await sendAndFinish(save);
+      const callOf = (one: SentSave) =>
+        one.path.replace(/\?.*$/, "").replace(/^.*\//, "");
+      return {
+        server,
+        reads,
+        /** The calls after the first press, in their order. */
+        callsAfter: () => sent.slice(2).map(callOf).join(", "),
+        /** The sends of the form itself. */
+        saves: () => sent.filter((one) => callOf(one) === call),
+        suppliers: () => sent.filter((one) => callOf(one) === "suppliers"),
+      };
+    };
+    const typeSupplier = () => {
+      fireEvent.change(
+        within(screen.getByRole("dialog")).getByLabelText(
+          /^Supplier(\s?Required| \(if known\))$/,
+        ),
+        { target: { value: "New Hardware" } },
+      );
+    };
+
+    for (const form of forms) {
+      const { save, call } = form;
+      // 1. The same button again: the search would find the first try, so it is left out.
+      {
+        const measure = state(`${save.name}, and the second press is saved`);
+        const { server, callsAfter, saves } = await openAndLose(form);
+        server.save = recorded;
+        await sendAndFinish(save);
+        const [first, second] = saves();
+        measure("the calls of the second press", callsAfter(), call);
+        measure("its key", keyBeside(second, first), "the same key");
+        measure("its input", inputBeside(second, first), "the same input");
+        measure("the dialog", dialogState(), "closed");
+        measure(
+          "the saved message",
+          shownText(savedMessage() !== "not shown"),
+          "shown",
+        );
+      }
+      // 2. The server finds another bill like it: the warning, and then a reason.
+      {
+        const measure = state(`${save.name}, and the bill repeats another one`);
+        const { server, callsAfter, saves } = await openAndLose(form);
+        server.save = repeatedBill;
+        server.search = answers(200, { data: [SEEN] });
+        await sendAndFinish(save);
+        const dialog = within(screen.getByRole("dialog"));
+        measure(
+          "the calls of the second press",
+          callsAfter(),
+          `${call}, repeated-bills`,
+        );
+        measure(
+          "the warning",
+          shownText(
+            dialog.queryByText("This bill looks entered already.") !== null,
+          ),
+          "shown",
+        );
+        measure("the dialog", dialogState(), "open");
+        measure(`the ${save.send} button`, buttonState(save.send, true), "on");
+        const why = dialog.queryByLabelText(/^Why send it again/);
+        if (why !== null)
+          fireEvent.change(why, { target: { value: "Bought twice" } });
+        server.save = recorded;
+        await sendAndFinish(save);
+        const [first, , third] = saves();
+        measure(
+          "the calls with the reason",
+          callsAfter(),
+          `${call}, repeated-bills, ${call}`,
+        );
+        measure(
+          "the key with the reason",
+          keyBeside(third, first),
+          "the same key",
+        );
+        measure(
+          "the reason",
+          shownText(third?.body.includes("Bought twice") === true),
+          "shown",
+        );
+        measure("the dialog with the reason", dialogState(), "closed");
+      }
+    }
+    report("The bill forms, the second press and the repeated bill");
+
+    // 3. The person changes something before the second press. The server keeps the first try when
+    // it was saved, and else saves the second one.
+    const outcomes: [name: string, answer: Answer, dialog: string][] = [
+      ["the first try was saved", reusedKey, `open: ${EARLIER_SAVED}`],
+      ["the first try was not saved", recorded, "closed"],
+    ];
+    const changes: [
+      name: string,
+      forms: BillForm[],
+      change: (form: BillForm) => Promise<void> | void,
+    ][] = [
+      [
+        "a changed field",
+        forms,
+        () => {
+          changeField();
+        },
+      ],
+      ["a new supplier", withSupplier, typeSupplier],
+      [
+        "a new photo",
+        forms,
+        ({ photo }) => addBillPhoto(screen.getByRole("dialog"), photo, 2),
+      ],
+    ];
+    for (const [what, changed, change] of changes)
+      for (const form of changed)
+        for (const [outcome, answer, after] of outcomes) {
+          const { save, call } = form;
+          const measure = state(`${save.name}, ${what}, ${outcome}`);
+          const { server, reads, callsAfter, saves, suppliers } =
+            await openAndLose(form);
+          await change(form);
+          server.save = answer;
+          await sendAndFinish(save);
+          const [first, second] = saves();
+          const isNew = what === "a new supplier";
+          measure(
+            "the calls of the second press",
+            callsAfter(),
+            isNew ? `suppliers, ${call}` : call,
+          );
+          measure("its key", keyBeside(second, first), "the same key");
+          measure("its input", inputBeside(second, first), "another input");
+          if (isNew)
+            measure(
+              "the key of the supplier beside the key of the form",
+              keyBeside(suppliers()[0], first),
+              "another key",
+            );
+          measure("the dialog", dialogState(), after);
+          if (after === "closed") continue;
+          measure(
+            `the ${save.send} button`,
+            buttonState(save.send, true),
+            "off",
+          );
+          measure(
+            "the list reads after Cancel",
+            await listReadsAfterCancel(save, reads),
+            "1",
+          );
+        }
+    const approve = saveNamed("Expenses, Approve and post");
+    const refuse = saveNamed("Expenses, Refuse");
+    for (const [outcome, answer, after] of outcomes) {
+      const measure = state(`Expenses, Refuse after Approve, ${outcome}`);
+      signInToken(SIGNED_IN);
+      let now: Answer = lost;
+      const sent = keptSaves(() => now);
+      const reads = await openReal(approve);
+      await sendAndFinish(approve);
+      typeReason(screen.getByRole("dialog"));
+      now = answer;
+      await sendAndFinish(refuse);
+      const [first, second] = sent;
+      measure("the times it was sent", String(sent.length), "2");
+      measure("the key of Refuse", keyBeside(second, first), "the same key");
+      measure("its input", inputBeside(second, first), "another input");
+      measure("the dialog", dialogState(), after);
+      if (after === "closed") {
+        measure("the saved message", savedMessage(), refuse.saved);
+        continue;
+      }
+      for (const { send } of [approve, refuse])
+        measure(`the ${send} button`, buttonState(send, true), "off");
+      measure(
+        "the list reads after Cancel",
+        await listReadsAfterCancel(refuse, reads),
+        "1",
+      );
+    }
+    report("Something else is sent after no clear answer");
+
+    // 4. A step beside the save fails. It says nothing about the first try.
+    const failures: [
+      name: string,
+      answer: Answer,
+      says: string,
+      send: "on" | "off",
+    ][] = [
+      ["gets no answer", lost, SAME_BUTTON, "on"],
+      ["gets a 503", notReady, SAME_BUTTON, "on"],
+      ["is refused with a 401", signedOut, NOT_KNOWN, "off"],
+      ["is refused with a plain 403", plain403, NOT_KNOWN, "off"],
+      ["is refused for a reused key", reusedKey, NOT_KNOWN, "off"],
+      [
+        "is refused by the Ledger",
+        refuses(422, "Not valid", "LEDGER_MONEY_INVALID"),
+        NOT_KNOWN,
+        "off",
+      ],
+    ];
+    const checkStep = async (
+      form: BillForm,
+      step: "supplier" | "search",
+      [how, answer, says, send]: (typeof failures)[number],
+      noToken = false,
+    ) => {
+      const { save, call } = form;
+      const measure = state(
+        `${save.name}, the ${step === "supplier" ? "new supplier" : "search after BILL_REPEATED"} ${how}`,
+      );
+      const { server, reads, callsAfter } = await openAndLose(form);
+      if (step === "supplier") typeSupplier();
+      server.save = repeatedBill;
+      server[step] = answer;
+      if (noToken) signInToken("");
+      await sendAndFinish(save);
+      const calls =
+        step === "supplier" ? "suppliers" : `${call}, repeated-bills`;
+      measure(
+        "the calls of the second press",
+        callsAfter(),
+        noToken ? "" : calls,
+      );
+      measure("the dialog", dialogState(), `open: ${says}`);
+      measure(`the ${save.send} button`, buttonState(save.send, true), send);
+      measure(
+        "the list reads after Cancel",
+        await listReadsAfterCancel(save, reads),
+        "1",
+      );
+    };
+    for (const failure of failures) {
+      for (const form of withSupplier)
+        await checkStep(form, "supplier", failure);
+      for (const form of forms) await checkStep(form, "search", failure);
+    }
+    for (const form of withSupplier)
+      await checkStep(
+        form,
+        "supplier",
+        ["is never sent (no sign-in token)", lost, SAME_BUTTON, "on"],
+        true,
+      );
+    report("A step beside the save that fails after no clear answer");
   });
 });

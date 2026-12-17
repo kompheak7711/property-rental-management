@@ -33,16 +33,45 @@ export function addDays(day: string, days: number): string {
   return moved.toISOString().slice(0, 10);
 }
 
-export function useBusy(language: Language): {
+/** What a dialog or a form does after a try that failed. */
+interface AfterFailure {
+  text: string;
+  /** This try, or an earlier one, may be saved. */
+  notKnown: boolean;
+  /** Sending it once more cannot help. */
+  sendOff: boolean;
+}
+
+function afterFailure(language: Language, error: unknown): AfterFailure {
+  return {
+    text: failureText(language, error),
+    notKnown: !surelyNotSaved(error),
+    sendOff: false,
+  };
+}
+
+/** `useSave` gives its own `after`; without one the text is `failureText`. */
+export function useBusy(
+  language: Language,
+  after: (
+    language: Language,
+    error: unknown,
+    earlierNotKnown: boolean,
+  ) => AfterFailure = afterFailure,
+): {
   busy: boolean;
   failure: string | null;
-  /** A save got no clear answer, so this dialog must not send it again. True until it closes. */
+  /** A save got no clear answer, or an earlier try was saved, so closing the dialog must read the
+   * page again. True until it closes. */
   notKnown: boolean;
+  /** The send buttons must be off. Only `useSave` turns it on. */
+  sendOff: boolean;
   run: <T>(work: () => Promise<T>, done: (value: T) => void) => void;
 } {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [notKnown, setNotKnown] = useState(false);
+  const [sendOff, setSendOff] = useState(false);
   const run = <T,>(work: () => Promise<T>, done: (value: T) => void) => {
     setBusy(true);
     setFailure(null);
@@ -52,32 +81,63 @@ export function useBusy(language: Language): {
         done(value);
       },
       (error: unknown) => {
+        const next = after(language, error, notKnown);
         setBusy(false);
-        setFailure(failureText(language, error));
-        if (!surelyNotSaved(error)) setNotKnown(true);
+        setFailure(next.text);
+        if (next.notKnown) setNotKnown(true);
+        setSendOff(next.sendOff);
       },
     );
   };
-  return { busy, failure, notKnown, run };
+  return { busy, failure, notKnown, sendOff, run };
 }
 
 /** `useBusy` for a dialog whose save takes a key (DL-397): one key from when the dialog opens until
- * it closes, so every press in it sends the same one. */
-export function useSave(language: Language): ReturnType<typeof useBusy> & {
-  key: string;
-  /** The send buttons are off. `notKnown` itself says that closing reads the page again. */
-  sendOff: boolean;
-} {
+ * it closes, so every press in it sends the same one. After no clear answer the send buttons stay
+ * on, because the same key is saved only once. */
+export function useSave(
+  language: Language,
+): ReturnType<typeof useBusy> & { key: string } {
   const [key] = useState(() => crypto.randomUUID());
-  const work = useBusy(language);
-  return { ...work, key, sendOff: work.notKnown };
+  return { ...useBusy(language, afterSaveFailure), key };
+}
+
+/** What a dialog with a key says after a try that failed, and if its send buttons go off (DL-397).
+ * `earlierNotKnown`: an earlier press in this dialog got no clear answer. */
+function afterSaveFailure(
+  language: Language,
+  error: unknown,
+  earlierNotKnown: boolean,
+): AfterFailure {
+  const sameButton: AfterFailure = {
+    text: lt(language, "f_same_button"),
+    notKnown: true,
+    sendOff: false,
+  };
+  if (!surelyNotSaved(error)) return sameButton;
+  // The save itself was refused, because an earlier press with this key is stored. A step beside
+  // the save (`sent` is false) can get the same code for a key of its own.
+  if (error.sent && error.code === "IDEMPOTENCY_KEY_REUSED")
+    return {
+      text: lt(language, "f_earlier_saved"),
+      notKnown: true,
+      sendOff: true,
+    };
+  if (!earlierNotKnown || (error.sent && refusedByLedger(error)))
+    return afterFailure(language, error);
+  // From here this press says nothing about the earlier one. It was never sent, or a step beside
+  // the save got no clear answer: the same button can still help.
+  if (!error.sent && (error.status === null || error.status >= 500))
+    return sameButton;
+  return { text: lt(language, "f_unknown"), notKnown: true, sendOff: true };
 }
 
 /** The codes of the Ledger's own refusals (`ledger_money_api.py`). The server gives them after it
- * looked for the key of the save and did not find it, so no earlier send with that key is saved
- * (DL-397). Any other code leaves it not known: a 401, a plain 403 and a 422 for a bad body come
- * before the server looks for the key, and a 404 can. `IDEMPOTENCY_KEY_REUSED` (409) must never be
- * in this list: it means that an earlier save with the key is stored. */
+ * looked for the key of the save and did not find it, so no earlier send with that key was saved at
+ * the moment of the answer. A send that is still on its way can arrive later and be saved (DL-397).
+ * Any other code leaves it not known: a 401, a plain 403 and a 422 for a bad body come before the
+ * server looks for the key, and a 404 can. `IDEMPOTENCY_KEY_REUSED` (409) must never be in this
+ * list: it means that an earlier save with the key is stored. */
 const LEDGER_REFUSALS: ReadonlySet<string> = new Set([
   "LEDGER_MONEY_REFUSED",
   "LEDGER_MONEY_INVALID",
@@ -159,8 +219,8 @@ export async function supplierId(
       return await api.addSupplier(propertyId, sent, supplier.key);
     } catch (error) {
       if (!surelyNotSaved(error)) supplier.maybeAddedAs = sent;
-      // Only the Ledger's own refusal says that no earlier send added the supplier. After any other
-      // answer the name stays as it was first sent.
+      // Only the Ledger's own refusal says that no earlier send had added the supplier at the moment
+      // of the answer. After any other answer the name stays as it was first sent.
       else if (refusedByLedger(error)) supplier.maybeAddedAs = null;
       throw error;
     }
