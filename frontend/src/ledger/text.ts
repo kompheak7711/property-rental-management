@@ -1508,7 +1508,15 @@ const TEXT = {
   bu_edit_t: ["Budget: {0}", "ថវិកា៖ {0}"],
   bu_same: ["Same amount every month", "ចំនួនដូចគ្នារៀងរាល់ខែ"],
   bu_fill: ["Fill all months", "បំពេញគ្រប់ខែ"],
-  bu_saved: ["Budget amounts saved.", "បានរក្សាទុកចំនួនថវិកា។"],
+  bu_use: ["Use these amounts", "ប្រើចំនួនទាំងនេះ"],
+  bu_not_sent: [
+    "These amounts are only on this screen. They are not saved until you send the budget. If you reload, close the app or sign out first, they are lost.",
+    "ចំនួនទាំងនេះនៅតែលើអេក្រង់នេះប៉ុណ្ណោះ។ វាមិនទាន់បានរក្សាទុកទេ រហូតដល់អ្នកផ្ញើថវិកា។ ប្រសិនបើអ្នកផ្ទុកទំព័រឡើងវិញ បិទកម្មវិធី ឬចាកចេញពីគណនីមុននោះ ចំនួនទាំងនេះនឹងបាត់។",
+  ],
+  bu_leave: [
+    "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.",
+    "ចាកចេញឥឡូវនេះឬ? ចំនួនថវិកាដែលអ្នកបានវាយមិនទាន់បានផ្ញើទេ។ ប្រសិនបើអ្នកចាកចេញ ចំនួនទាំងនេះនឹងបាត់។",
+  ],
   bu_sent: ["Budget {0} sent to the Owner.", "បានផ្ញើថវិកា {0} ទៅម្ចាស់។"],
   bu_done: ["Budget {0} approved.", "បានអនុម័តថវិកា {0}។"],
   bu_backed_t: ["Budget {0} sent back.", "បានផ្ញើថវិកា {0} ត្រឡប់។"],

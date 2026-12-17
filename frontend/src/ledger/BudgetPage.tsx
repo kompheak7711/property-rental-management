@@ -6,11 +6,19 @@
 
 import "../shell/screens.css";
 
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { centsFromText } from "../products/productsClient";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { useNotSentGuard } from "../shell/leaveGuard";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -79,6 +87,63 @@ function stageOf(latest: Budget | null): Stage {
   return "DRAFT";
 }
 
+/** The sheet, with the Property it was read for. */
+interface SheetOf {
+  propertyId: string;
+  sheet: BudgetSheet;
+}
+
+/** The amounts typed for one Property and year. `sent` is what went through from this screen, until
+ * the page is read again. */
+interface Typed {
+  amounts: Amounts;
+  sent: Amounts | null;
+}
+
+function typedKey(propertyId: string, year: number): string {
+  return `${propertyId} ${String(year)}`;
+}
+
+function same(a: Amounts, b: Amounts): boolean {
+  return JSON.stringify(linesOf(a)) === JSON.stringify(linesOf(b));
+}
+
+function notSentYet({ amounts, sent }: Typed): boolean {
+  return sent === null || !same(amounts, sent);
+}
+
+/** The amounts on the server: the newest budget of the year, else last year's as a start. */
+function serverAmounts(sheet: BudgetSheet): Amounts {
+  return amountsOf(sheet.budgets[0]?.lines ?? sheet.earlier_lines);
+}
+
+function isClosed(sheet: BudgetSheet): boolean {
+  return (
+    sheet.years.find((item) => item.fiscal_year === sheet.year)?.status !==
+    "OPEN"
+  );
+}
+
+/** The typed amounts after a read: those the server has, and those of a year that is approved or
+ * closed, are dropped. */
+function afterRead(
+  typed: Record<string, Typed>,
+  { propertyId, sheet }: SheetOf,
+): Record<string, Typed> {
+  if (sheet.year === null) return typed;
+  const key = typedKey(propertyId, sheet.year);
+  const { [key]: own, ...others } = typed;
+  if (own === undefined) return typed;
+  if (
+    !notSentYet(own) ||
+    stageOf(sheet.budgets[0] ?? null) === "OK" ||
+    isClosed(sheet) ||
+    same(own.amounts, serverAmounts(sheet))
+  )
+    return others;
+  return { ...others, [key]: { amounts: own.amounts, sent: null } };
+}
+
 export function BudgetPage({
   language,
   propertyId,
@@ -93,11 +158,30 @@ export function BudgetPage({
   const canApprove = may("ledger.budgets.approve");
   const [year, setYear] = useState<number | null>(null);
   const read = useCallback(
-    () => api.read(propertyId, year),
+    () =>
+      api.read(propertyId, year).then(
+        (sheet): SheetOf => ({
+          propertyId,
+          sheet,
+        }),
+      ),
     [api, propertyId, year],
   );
-  const answer = useRead<BudgetSheet>(active && propertyId !== "", read);
-  const [typed, setTyped] = useState<Record<number, Amounts>>({});
+  const answer = useRead<SheetOf>(active && propertyId !== "", read);
+  // A send can end after the Property or the year was changed: the page then reads what it shows.
+  const reload = useRef(answer.reload);
+  useEffect(() => {
+    reload.current = answer.reload;
+  }, [answer.reload]);
+  const [typed, setTyped] = useState<Record<string, Typed>>({});
+  const readNow = answer.data;
+  useEffect(() => {
+    if (readNow !== null) setTyped((all) => afterRead(all, readNow));
+  }, [readNow]);
+  useNotSentGuard(
+    Object.values(typed).some(notSentYet),
+    lt(language, "bu_leave"),
+  );
   const [editing, setEditing] = useState<BudgetAccount | null>(null);
   const [asking, setAsking] = useState<"own" | "back" | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -110,7 +194,8 @@ export function BudgetPage({
       </div>
     );
   }
-  const data = answer.data;
+  // The sheet of another Property never shows here while this one is being read.
+  const data = readNow?.propertyId === propertyId ? readNow.sheet : null;
   const header = <PageHeader summary={lt(language, "hd_budget")} />;
   if (data === null) {
     return (
@@ -135,17 +220,12 @@ export function BudgetPage({
   }
   const latest = data.budgets[0] ?? null;
   const stage = stageOf(latest);
-  const closed =
-    data.years.find((item) => item.fiscal_year === shown)?.status !== "OPEN";
+  const closed = isClosed(data);
   const editable = stage === "DRAFT" && canPrepare && !closed;
-  const start =
-    latest?.status === "REPLACED"
-      ? amountsOf(latest.lines)
-      : amountsOf(data.earlier_lines);
-  const amounts: Amounts =
-    stage === "DRAFT"
-      ? (typed[shown] ?? start)
-      : amountsOf(latest?.lines ?? []);
+  const start = serverAmounts(data);
+  const key = typedKey(propertyId, shown);
+  const own = typed[key];
+  const amounts = stage === "DRAFT" ? (own?.amounts ?? start) : start;
   const lines = linesOf(amounts);
   const mine = latest !== null && latest.created_by === actorId;
   const label = String(shown);
@@ -153,13 +233,37 @@ export function BudgetPage({
   const finished = (text: string) => {
     setAsking(null);
     setDone(text);
-    answer.reload();
+    reload.current();
+  };
+  /** Puts the amounts of one account on the page. Amounts put back to the start are not kept, but
+   * while a send is running they are: they are not what is being sent. */
+  const keep = (code: string, values: readonly number[]) => {
+    const next = { ...amounts, [code]: values };
+    setTyped((all) => {
+      const { [key]: before, ...others } = all;
+      const sent = before?.sent ?? null;
+      return sent === null && !work.busy && same(next, start)
+        ? others
+        : { ...others, [key]: { amounts: next, sent } };
+    });
   };
   const sendNow = (note: string | null) => {
-    work.run(async () => {
-      await api.send(propertyId, shown, lines, note);
-      return lt(language, canApprove ? "bu_done" : "bu_sent", label);
-    }, finished);
+    work.run(
+      async () => {
+        await api.send(propertyId, shown, lines, note);
+        return lt(language, canApprove ? "bu_done" : "bu_sent", label);
+      },
+      (text) => {
+        // An account put on the page while this was on its way stays not sent.
+        setTyped((all) => {
+          const now = all[key];
+          return now === undefined
+            ? all
+            : { ...all, [key]: { ...now, sent: amounts } };
+        });
+        finished(text);
+      },
+    );
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
@@ -235,6 +339,12 @@ export function BudgetPage({
     <>
       {header}
       <Done text={done} />
+      {editable && own !== undefined && notSentYet(own) && (
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{lt(language, "bu_not_sent")}</p>
+        </div>
+      )}
       <section aria-labelledby="bu-for" className="ui-card">
         {data.years.length > 1 && (
           <div
@@ -298,12 +408,9 @@ export function BudgetPage({
             setEditing(null);
           }}
           onSave={(values) => {
-            setTyped({
-              ...typed,
-              [shown]: { ...amounts, [editing.code]: values },
-            });
+            keep(editing.code, values);
             setEditing(null);
-            setDone(lt(language, "bu_saved"));
+            setDone(null);
           }}
           values={amounts[editing.code] ?? MONTHS.map(() => 0)}
         />
@@ -526,7 +633,7 @@ function EditDialog({
       closeLabel={lt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={lt(language, "save")}
+      submitLabel={lt(language, "bu_use")}
       title={lt(language, "bu_edit_t", accountName(language, account))}
     >
       <div className="ui-row2">

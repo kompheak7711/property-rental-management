@@ -17,6 +17,9 @@ const TEXT = {
 
 const open = new Map<symbol, { message: string; hash: string }>();
 
+/** T30: the sign-out question of each page that holds typed values which are not sent yet. */
+const notSent = new Map<symbol, string>();
+
 function latest(): { message: string; hash: string } | undefined {
   return [...open.values()].at(-1);
 }
@@ -36,7 +39,7 @@ window.addEventListener("hashchange", (event: HashChangeEvent) => {
   window.history.pushState(null, "", new URL(event.oldURL).hash || "#/");
 });
 window.addEventListener("beforeunload", (event: BeforeUnloadEvent) => {
-  if (latest() === undefined) return;
+  if (latest() === undefined && notSent.size === 0) return;
   event.preventDefault();
 });
 
@@ -51,4 +54,23 @@ export function useLeaveGuard(active: boolean, language: Language): void {
       open.delete(id);
     };
   }, [active, message]);
+}
+
+/** While `active` (a page holds typed values that are not sent): reload and closing the tab get the
+ * browser's own question, and Sign out asks `question`. Another page of the app does not ask: every
+ * page stays mounted, so nothing is lost there. */
+export function useNotSentGuard(active: boolean, question: string): void {
+  useEffect(() => {
+    if (!active) return;
+    const id = Symbol("not sent");
+    notSent.set(id, question);
+    return () => {
+      notSent.delete(id);
+    };
+  }, [active, question]);
+}
+
+/** Asks before Sign out while typed values are not sent. False: the person stays. */
+export function confirmNotSent(): boolean {
+  return [...notSent.values()].every((question) => window.confirm(question));
 }

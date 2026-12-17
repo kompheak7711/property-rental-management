@@ -63541,6 +63541,28 @@
       "notes": "General Ledger phase 6 step 6 part 4 (Budget; mock-up v76): Switches the year."
     },
     {
+      "test_id": "TEST-FE-2861",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
+      "status": "implemented",
+      "notes": "Budget amounts that are not sent (UX-45): after the dialog of one account a warning says that the amounts are only on this screen, in English and Khmer, and reload asks. Both stop when the amounts are sent, put back, seen on the server, or when the year is approved or closed. A refused send and one with no clear answer keep both, and an account put on the page while a send is running stays not sent."
+    },
+    {
+      "test_id": "TEST-FE-2865",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
+      "status": "implemented",
+      "notes": "Typed Budget amounts are kept by Property and year (UX-45): those of one Property never show for another and are never sent there, and a sent copy does not hide a newer budget that was sent back."
+    },
+    {
       "test_id": "TEST-FE-1209",
       "upstream_ids": [
         "DL-117",
@@ -77396,6 +77418,17 @@
       "test_path": "frontend/src/App.test.tsx",
       "status": "implemented",
       "notes": "V1.3 29/11/2026: the My account page shows Khmer words and Phnom Penh times."
+    },
+    {
+      "test_id": "TEST-FE-2863",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/App.test.tsx",
+      "status": "implemented",
+      "notes": "Sign out while Budget has amounts that are not sent (UX-45): it asks in English and Khmer. Cancel stays signed in and opens Budget with the amounts; OK signs out. Another page of the app and back keeps the amounts with no question."
     },
     {
       "test_id": "TEST-FE-2500",
