@@ -1151,8 +1151,8 @@ test("card grid, a stretched card is caught, en at 1440×900", async ({
 //     Supplier bills, pays SB270043, and the answer is held. Back, pressed twice, leaves the
 //     dialog and the address as they are, and so does a Back of two steps at once, which passes
 //     the page's own step too. Then the server answers 503: the dialog says it is not known if
-//     this was saved, its Pay button stays off, and Back closes it. The next Back goes to Expense
-//     requests.
+//     this was saved and to press the same button again, its Pay button is on (T22h, DL-397), and
+//     Back closes it. The next Back goes to Expense requests.
 test("phone back while saving, Supplier bills, en at 390×844", async ({
   page,
 }) => {
@@ -1259,10 +1259,19 @@ test("phone back while saving, Supplier bills, en at 390×844", async ({
     dialog.getByRole("alert"),
     `${what}: the Pay dialog does not say that the result is not known`,
   ).toContainText("it is not known if this was saved");
-  await expect(
-    pay,
-    `${what}: the Pay button is on after a save with no clear answer`,
-  ).toBeDisabled();
+  // Soft, so one run names both: the sentence and the button.
+  await expect
+    .soft(
+      dialog.getByRole("alert"),
+      `${what}: the Pay dialog does not say to press the same button again`,
+    )
+    .toContainText("Press the same button again");
+  await expect
+    .soft(
+      pay,
+      `${what}: the Pay button is off after a save with no clear answer`,
+    )
+    .toBeEnabled();
   await back();
   await expect(
     dialog,
