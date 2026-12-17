@@ -80,6 +80,8 @@ export function useBill(values: BillValues): {
   setBill: (next: BillDraft) => void;
   /** Shows the warning for the bill of this render, the one that was searched. */
   warn: (repeats: RepeatedBill[]) => void;
+  /** The dialog still holds the bill of this render: false when it was changed since the press. */
+  sameBill: () => boolean;
 } {
   const [draft, setDraft] = useState(EMPTY_BILL);
   const which = JSON.stringify([
@@ -89,7 +91,10 @@ export function useBill(values: BillValues): {
     values.day,
     (values.number ?? draft.billNumber).trim().toLowerCase(),
   ]);
+  const latest = useRef(which);
+  latest.current = which;
   return {
+    sameBill: () => latest.current === which,
     bill:
       draft.repeatsOf === which
         ? draft
@@ -156,7 +161,9 @@ export function billSent(draft: BillDraft, withNumber = false): BillSent {
  * answers the repeats for the warning. The server checks again (BILL_REPEATED): then the answer
  * is always repeats, an empty list when the search finds no record, and the form still warns.
  * With `notKnown`, an earlier try of the same save got no clear answer: the first search is left
- * out, because it would find that try and warn about it (DL-397). */
+ * out, because it would find that try and warn about it (DL-397). When the bill was changed while
+ * the press ran (`sameBill`), repeats would warn about a bill that is no longer in the dialog: the
+ * press then fails as refused, with no reason to show, so the dialog says "not saved" (DL-281). */
 export async function sendWithBill<T>(
   api: BillApi,
   propertyId: string,
@@ -164,17 +171,22 @@ export async function sendWithBill<T>(
   search: BillSearch,
   send: () => Promise<T>,
   notKnown = false,
+  sameBill: () => boolean = () => true,
 ): Promise<{ repeats: RepeatedBill[] } | { sent: T }> {
   const searched = () => beforeSave(() => api.repeated(propertyId, search));
+  const warning = (repeats: RepeatedBill[]) => {
+    if (!sameBill()) throw new LedgerError(422, null, "BILL_REPEATED");
+    return { repeats };
+  };
   if (!notKnown && draft.repeatReason.trim() === "") {
     const repeats = await searched();
-    if (repeats.length > 0) return { repeats };
+    if (repeats.length > 0) return warning(repeats);
   }
   try {
     return { sent: await send() };
   } catch (error) {
     if (error instanceof LedgerError && error.code === "BILL_REPEATED") {
-      return { repeats: await searched() };
+      return warning(await searched());
     }
     throw error;
   }

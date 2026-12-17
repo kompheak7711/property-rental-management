@@ -61,7 +61,7 @@ export function ActionDialog({
   const [reference, setReference] = useState("");
   const spent = centsFromText(amount);
   // Accountant AI (DL-281): the bill brought back keeps its photo; the AI may read it.
-  const { bill, setBill, warn } = useBill({
+  const { bill, setBill, warn, sameBill } = useBill({
     currency: "USD",
     amount: spent,
     supplier: request.supplier_id,
@@ -343,6 +343,7 @@ export function ActionDialog({
             },
             sendBill,
             work.notKnown,
+            sameBill,
           ),
         (result) => {
           if ("repeats" in result) {

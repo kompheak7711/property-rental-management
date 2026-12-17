@@ -81,7 +81,7 @@ export function ExpenseDialog({
   const limit = form.expense_limit_cents;
   const big = aboveLimit(cents, limit);
   // Accountant AI (DL-281): the expense keeps its bill; the AI may read it.
-  const { bill, setBill, warn } = useBill({
+  const { bill, setBill, warn, sameBill } = useBill({
     currency: "USD",
     amount: cents,
     supplier,
@@ -208,6 +208,7 @@ export function ExpenseDialog({
           },
           send,
           work.notKnown,
+          sameBill,
         );
       },
       (result) => {

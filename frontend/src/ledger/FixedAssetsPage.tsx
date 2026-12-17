@@ -692,7 +692,7 @@ function AddAssetDialog({
   const wholeYears = /^\d+$/.test(years.trim()) ? Number(years.trim()) : null;
   const later = from === LATER;
   // Accountant AI (DL-281): a bought asset keeps its bill too; the AI may read it.
-  const { bill, setBill, warn } = useBill({
+  const { bill, setBill, warn, sameBill } = useBill({
     currency: "USD",
     amount: cents,
     supplier: later ? supplier : null,
@@ -785,6 +785,7 @@ function AddAssetDialog({
               work.key,
             ),
           work.notKnown,
+          sameBill,
         );
         if ("repeats" in sent) return sent;
         // DL-373: it waits for the Owner, so there is no asset in the register yet.

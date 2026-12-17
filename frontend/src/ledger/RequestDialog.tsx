@@ -123,7 +123,7 @@ export function RequestDialog({
   }, [amount, currency, rate]);
   const riel = Number(amount.trim().replace(/[,\s]/g, ""));
   // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
-  const { bill, setBill, warn } = useBill({
+  const { bill, setBill, warn, sameBill } = useBill({
     currency,
     amount: currency === "KHR" ? riel : cents,
     supplier,
@@ -228,6 +228,7 @@ export function RequestDialog({
           },
           send,
           work.notKnown,
+          sameBill,
         );
       },
       (result) => {
