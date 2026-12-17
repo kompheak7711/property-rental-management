@@ -36,7 +36,9 @@ export interface BillDraft {
   noBill: boolean;
   noBillReason: string;
   billNumber: string;
-  repeats: RepeatedBill[];
+  /** Null: no warning. An empty list: the server said that the bill repeats one, and the search
+   * found no record; the warning and its field still show. */
+  repeats: RepeatedBill[] | null;
   repeatReason: string;
   /** From the last reading: the item lines and why the AI chose the account. */
   items: string[];
@@ -48,7 +50,7 @@ export const EMPTY_BILL: BillDraft = {
   noBill: false,
   noBillReason: "",
   billNumber: "",
-  repeats: [],
+  repeats: null,
   repeatReason: "",
   items: [],
   accountReason: null,
@@ -83,9 +85,10 @@ export function billSent(draft: BillDraft, withNumber = false): BillSent {
 }
 
 /** Sends the form unless the bill repeats one already recorded and no reason is given; then
- * answers the repeats for the warning. The server checks again (BILL_REPEATED). With `notKnown`,
- * an earlier try of the same save got no clear answer: the first search is left out, because it
- * would find that try and warn about it (DL-397). */
+ * answers the repeats for the warning. The server checks again (BILL_REPEATED): then the answer
+ * is always repeats, an empty list when the search finds no record, and the form still warns.
+ * With `notKnown`, an earlier try of the same save got no clear answer: the first search is left
+ * out, because it would find that try and warn about it (DL-397). */
 export async function sendWithBill<T>(
   api: BillApi,
   propertyId: string,
@@ -539,20 +542,22 @@ export function BillField({
           {error}
         </p>
       )}
-      {value.repeats.length > 0 && (
+      {value.repeats !== null && (
         <div className="ui-notice warn bill-repeat" role="status">
           <Icon name="alert" />
           <div>
             <p>
               <b>{lt(language, "bl_repeat")}</b>
             </p>
-            <ul>
-              {value.repeats.map((repeat) => (
-                <li key={`${repeat.kind}-${repeat.id}`}>
-                  {repeatLine(language, repeat)}
-                </li>
-              ))}
-            </ul>
+            {value.repeats.length > 0 && (
+              <ul>
+                {value.repeats.map((repeat) => (
+                  <li key={`${repeat.kind}-${repeat.id}`}>
+                    {repeatLine(language, repeat)}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="ui-field">
               <label htmlFor={`${id}-again`}>
                 {lt(language, "bl_repeat_why")}

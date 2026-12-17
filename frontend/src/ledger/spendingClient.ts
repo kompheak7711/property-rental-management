@@ -62,6 +62,7 @@ export interface ExpenseRequest {
   paid_from_code: string | null;
   paid_from_name: string | null;
   paid_from_name_km: string | null;
+  supplier_id: string | null;
   supplier_name: string | null;
   unit_number: string | null;
   spent_on: string | null;
@@ -405,6 +406,7 @@ function requestOf(value: unknown): ExpenseRequest {
     paid_from_code: maybeText(row.paid_from_code),
     paid_from_name: maybeText(row.paid_from_name),
     paid_from_name_km: maybeText(row.paid_from_name_km),
+    supplier_id: maybeText(row.supplier_id),
     supplier_name: maybeText(row.supplier_name),
     unit_number: maybeText(row.unit_number),
     spent_on: maybeText(row.spent_on),

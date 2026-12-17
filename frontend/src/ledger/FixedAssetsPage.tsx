@@ -633,7 +633,7 @@ function AddAssetDialog({
     if (Object.keys(found).length > 0 || cents === null || wholeYears === null)
       return;
     const name = item.trim();
-    const warned = bill.repeats.length > 0;
+    const warned = bill.repeats !== null;
     work.run(
       async () => {
         const supplierRef = later

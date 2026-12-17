@@ -83208,6 +83208,18 @@
       "notes": "The bill forms and the waiting expense after no clear answer, through the real client (UX-45): the second press makes no search for a repeated bill, and a real repeat still warns and is sent with a reason; a changed field, a new supplier, a new photo, or Refuse after Approve goes with the same key, and when the first try was saved the dialog says so with the send button off. A supplier step, or a search after BILL_REPEATED, that fails never says that this was not saved and never that an earlier try was saved: with no clear answer, or never sent, the send button stays on; when it is refused, it goes off."
     },
     {
+      "test_id": "TEST-FE-2855",
+      "upstream_ids": [
+        "DL-281",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "A repeated bill is never silent, through the real client (UX-45). Record bill, from the list and from the page of the request, searches with the supplier of the request and shows the record it found before anything is sent; for a request with no supplier the search names none. When the server says BILL_REPEATED and the search finds nothing, Record a bill, Add supplier bill, New Expense report and Record bill show the warning with no list and the field to write why, at a first press and after a press with no clear answer, with the send button on; a press with no reason asks for one, and a press with a reason saves. Record bill also in Khmer. Add fixed asset has no test of its own for this."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
