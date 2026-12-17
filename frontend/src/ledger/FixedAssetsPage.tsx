@@ -6,7 +6,7 @@
 
 import "../shell/screens.css";
 
-import { type FormEvent, useCallback, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { centsFromText } from "../products/productsClient";
 import { DateInput } from "../shell/DateInput";
@@ -31,13 +31,20 @@ import {
   rielToCents,
   sendWithBill,
 } from "./BillField";
+import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
   type SpendingApi,
   type SpendingForm,
   spendingApi as defaultSpendingApi,
 } from "./spendingClient";
-import { aboveLimit, BigExpenseNote, bigExpenseLabel } from "./spendingParts";
+import {
+  aboveLimit,
+  afterSave,
+  BigExpenseNote,
+  bigExpenseLabel,
+  savedText,
+} from "./spendingParts";
 import {
   addDays,
   AmountField,
@@ -48,6 +55,8 @@ import {
   SupplierField,
   supplierId,
   useBusy,
+  useKeptFocus,
+  useSave,
 } from "./parts";
 import { lt, monthLabel } from "./text";
 import { PageHeader } from "../shell/layouts";
@@ -64,6 +73,39 @@ export interface FixedAssetsPageProps {
 const ASSET_ACCOUNTS = ["1520", "1530", "1510"] as const;
 const PAID_FROM = ["1020", "1010", "1030"] as const;
 const LATER = "LATER";
+
+/** The data that Add fixed asset was opened with. A read of the page never takes the dialog away, and
+ * never changes what a second press sends (DL-397). */
+interface Opened {
+  data: AssetRegister;
+  form: SpendingForm;
+}
+
+/** The same for "Sold or thrown away", which sends no key. */
+interface Leaving {
+  item: FixedAsset;
+  form: SpendingForm;
+}
+
+/** `useRead` that also says if its data is the answer of the newest read that has started. Until
+ * then Add fixed asset cannot be opened with the older data (DL-397). */
+function useNewestRead<T>(
+  active: boolean,
+  read: () => Promise<T>,
+): ReturnType<typeof useRead<T>> & { upToDate: boolean } {
+  const [newest, setNewest] = useState<symbol | null>(null);
+  const readRound = useCallback(async () => {
+    const round = Symbol();
+    setNewest(round);
+    return { value: await read(), round };
+  }, [read]);
+  const answer = useRead(active, readRound);
+  return {
+    ...answer,
+    data: answer.data?.value ?? null,
+    upToDate: answer.data?.round === newest,
+  };
+}
 
 /** The last day of the month after the one of `day`: the first depreciation entry. */
 function firstDepreciation(day: string): string {
@@ -84,19 +126,35 @@ export function FixedAssetsPage({
   const canAdd = may("expenses.record");
   // DL-376: only the Owner marks an item sold or thrown away.
   const canDispose = may("ledger.fixed_assets");
+  const needsForm = canAdd || canDispose;
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
-  const answer = useRead<AssetRegister>(active && propertyId !== "", read);
+  const answer = useNewestRead<AssetRegister>(
+    active && propertyId !== "",
+    read,
+  );
   const readForm = useCallback(
     () => spendingApi.form(propertyId),
     [spendingApi, propertyId],
   );
-  const form = useRead<SpendingForm>(
-    active && (canAdd || canDispose) && propertyId !== "",
+  const form = useNewestRead<SpendingForm>(
+    active && needsForm && propertyId !== "",
     readForm,
   );
-  const [open, setOpen] = useState(false);
-  const [leaving, setLeaving] = useState<FixedAsset | null>(null);
+  const [adding, setAdding] = useState<Opened | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  /** How many items this page has taken off the books. */
+  const [left, setLeft] = useState(0);
   const [done, setDone] = useState<string | null>(null);
+  const { region, keepFocus } = useKeptFocus();
+  const shutAdding = () => {
+    keepFocus();
+    setAdding(null);
+  };
+  // `Dialog` gives the focus back to the button of the item, which goes when the new register is
+  // read. So after that save the region takes the focus from it. This runs after `Dialog` is gone.
+  useEffect(() => {
+    if (left > 0) region.current?.focus({ preventScroll: true });
+  }, [left, region]);
   if (propertyId === "") {
     return (
       <div className="ui-notice warn" role="status">
@@ -106,6 +164,7 @@ export function FixedAssetsPage({
     );
   }
   const data = answer.data;
+  const formData = form.data;
   return (
     <>
       <PageHeader
@@ -113,10 +172,11 @@ export function FixedAssetsPage({
           canAdd && (
             <button
               className="ui-btn primary"
-              disabled={form.data === null || data === null}
+              disabled={!answer.upToDate || !form.upToDate}
               onClick={() => {
+                if (data === null || formData === null) return;
                 setDone(null);
-                setOpen(true);
+                setAdding({ data, form: formData });
               }}
               aria-label={lt(language, "fa_new")}
               title={lt(language, "fa_new")}
@@ -130,56 +190,84 @@ export function FixedAssetsPage({
         summary={lt(language, "hd_fassets")}
       />
       <Done text={done} />
-      {data === null ? (
+      {needsForm && data !== null && formData === null && (
         <Waiting
-          failed={answer.failed}
+          failed={form.failed}
+          failedText="form_failed"
           language={language}
-          onRetry={answer.reload}
-        />
-      ) : (
-        <Register
-          data={data}
-          language={language}
-          onDispose={
-            canDispose && form.data !== null
-              ? (item) => {
-                  setDone(null);
-                  setLeaving(item);
-                }
-              : undefined
-          }
+          onRetry={() => {
+            keepFocus();
+            form.reload();
+          }}
         />
       )}
-      {leaving !== null && form.data !== null && (
+      <section
+        aria-label={lt(language, "fa_list")}
+        className="ui-card"
+        ref={region}
+        tabIndex={-1}
+      >
+        {data === null ? (
+          <Waiting
+            failed={answer.failed}
+            language={language}
+            onRetry={() => {
+              keepFocus();
+              answer.reload();
+              if (form.failed) form.reload();
+            }}
+          />
+        ) : (
+          <Register
+            data={data}
+            language={language}
+            onDispose={
+              canDispose && formData !== null
+                ? (item) => {
+                    setDone(null);
+                    setLeaving({ item, form: formData });
+                  }
+                : undefined
+            }
+          />
+        )}
+      </section>
+      {leaving !== null && (
         <DisposeDialog
           api={api}
-          form={form.data}
-          item={leaving}
+          form={leaving.form}
+          item={leaving.item}
           language={language}
           onClose={() => {
+            keepFocus();
             setLeaving(null);
           }}
           onSaved={(text) => {
             setLeaving(null);
+            setLeft((count) => count + 1);
             setDone(text);
             answer.reload();
           }}
           propertyId={propertyId}
         />
       )}
-      {open && data !== null && form.data !== null && (
+      {adding !== null && (
         <AddAssetDialog
           api={api}
           canSetYears={may("ledger.fixed_assets")}
           overLimit={may("expenses.approve_over_limit")}
-          data={data}
-          form={form.data}
+          data={adding.data}
+          form={adding.form}
           language={language}
-          onClose={() => {
-            setOpen(false);
+          onClose={(notKnown) => {
+            shutAdding();
+            if (!notKnown) return;
+            // The item may be saved, so the old register goes until it is read (DL-395).
+            answer.startOver();
+            form.reload();
           }}
           onSaved={(text) => {
-            setOpen(false);
+            shutAdding();
             setDone(text);
             answer.reload();
             form.reload();
@@ -211,8 +299,8 @@ function Register({
   const matches = soFar === data.accumulated_cents;
   const last = data.last_depreciation;
   return (
-    <section aria-labelledby="fa-list" className="ui-card">
-      <h2 id="fa-list">
+    <>
+      <h2>
         {lt(language, "fa_list")}{" "}
         <span className="ui-count ui-num">{items.length}</span>
       </h2>
@@ -371,7 +459,7 @@ function Register({
           </>
         )}
       </p>
-    </section>
+    </>
   );
 }
 
@@ -575,10 +663,11 @@ function AddAssetDialog({
   overLimit: boolean;
   api: AssetsApi;
   spendingApi: SpendingApi;
-  onClose: () => void;
+  /** `notKnown`: the item may be saved, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
   onSaved: (text: string) => void;
 }) {
-  const work = useBusy(language);
+  const work = useSave(language);
   const limit = data.asset_limit_cents ?? form.asset_limit_cents ?? 0;
   const accounts = ASSET_ACCOUNTS.map((code) =>
     form.accounts.find((item) => item.code === code),
@@ -593,6 +682,8 @@ function AddAssetDialog({
   const [day, setDay] = useState(form.today);
   const [cost, setCost] = useState("");
   const [years, setYears] = useState(String(ruleYears(account) ?? ""));
+  // An earlier press sent years of its own, so the item may no longer have those of the rule.
+  const [yearsSent, setYearsSent] = useState(false);
   const [from, setFrom] = useState(pick(payFrom, "1020"));
   const [supplier, setSupplier] = useState("");
   const [errors, setErrors] = useState<Record<string, string | null>>({});
@@ -612,6 +703,24 @@ function AddAssetDialog({
           dayText(firstDepreciation(day)),
         )
       : lt(language, "fa_new_n", money(limit));
+
+  /** Sets the typed years when the stored item has others. `added` is undefined when the register
+   * could not be read. The item is stored by now, so any failure here is "no clear answer": the
+   * same button sends the same key, adds no second item and comes back to this step (DL-397). */
+  async function setTypedYears(added: FixedAsset | undefined, typed: number) {
+    if (added === undefined) {
+      if (yearsSent || typed !== ruleYears(account)) throw new LedgerError();
+      return;
+    }
+    if (added.useful_life_years === typed) return;
+    setYearsSent(true);
+    const why = lt(language, "fa_life_why");
+    try {
+      await api.changeLife(propertyId, added.id, typed, why);
+    } catch {
+      throw new LedgerError();
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -654,43 +763,42 @@ function AddAssetDialog({
             skip_expense: null,
           },
           () =>
-            spendingApi.recordExpense(propertyId, {
-              expense_date: day,
-              account_code: account,
-              description: name,
-              amount_cents: cents,
-              paid_from_code: later ? null : from,
-              supplier_id: supplierRef,
-              bill_number: null,
-              due_date: later ? addDays(day, form.bill_days) : null,
-              unit_id: unit === "" ? null : unit,
-              bill: billSent(bill),
-              note: big && overLimit ? note.trim() : null,
-            }),
+            spendingApi.recordExpense(
+              propertyId,
+              {
+                expense_date: day,
+                account_code: account,
+                description: name,
+                amount_cents: cents,
+                paid_from_code: later ? null : from,
+                supplier_id: supplierRef,
+                bill_number: null,
+                due_date: later ? addDays(day, form.bill_days) : null,
+                unit_id: unit === "" ? null : unit,
+                bill: billSent(bill),
+                note: big && overLimit ? note.trim() : null,
+              },
+              work.key,
+            ),
+          work.notKnown,
         );
         if ("repeats" in sent) return sent;
         // DL-373: it waits for the Owner, so there is no asset in the register yet.
         if (sent.sent.waiting) return { saved: lt(language, "hx_sent") };
         const made = sent.sent.id;
-        const register = await api.read(propertyId);
-        const added = register.assets.find((row) => row.expense_id === made);
-        if (added !== undefined && added.useful_life_years !== wholeYears) {
-          await api.changeLife(
-            propertyId,
-            added.id,
-            wholeYears,
-            lt(language, "fa_life_why"),
-          );
-        }
-        const row = (await spendingApi.expenses(propertyId)).find(
-          (expense) => expense.id === made,
-        );
+        const register = await afterSave(() => api.read(propertyId));
+        const added = register?.assets.find((row) => row.expense_id === made);
+        // For a person who may not set years, the item keeps the years of the server.
+        if (canSetYears) await setTypedYears(added, wholeYears);
+        const rows = await afterSave(() => spendingApi.expenses(propertyId));
+        const row = rows?.find((expense) => expense.id === made);
         return {
-          saved: lt(
+          saved: savedText(
             language,
+            register && rows,
             "fa_saved",
-            added?.asset_number ?? "",
-            row?.entry_number ?? "",
+            added?.asset_number,
+            row?.entry_number,
           ),
         };
       },
@@ -712,7 +820,9 @@ function AddAssetDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={bigExpenseLabel(
         language,
@@ -720,6 +830,7 @@ function AddAssetDialog({
         form.expense_limit_cents,
         overLimit,
       )}
+      submitOff={work.sendOff}
       aria-label={lt(language, "fa_new")}
       title={lt(language, "fa_new")}
     >

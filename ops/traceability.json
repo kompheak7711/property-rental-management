@@ -82738,6 +82738,31 @@
       "notes": "A sold item shows its day and money and leaves the total cost; only the Owner sees Sold or thrown away."
     },
     {
+      "test_id": "TEST-FE-2858",
+      "upstream_ids": [
+        "DL-395",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Add fixed asset through the real client (UX-45): the dialog sends one key. After no clear answer the second press makes no search for a repeated bill, sends the same key and the same input and is saved; a new dialog sends another key. After each other answer the dialog says what is true, and its button is on only where a press can help. When the server says BILL_REPEATED and the search finds nothing, the warning and its field show. A new supplier sends a key of its own, the same one after a lost answer."
+    },
+    {
+      "test_id": "TEST-FE-2860",
+      "upstream_ids": [
+        "DL-395",
+        "DL-397",
+        "UI-007",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Add fixed asset after a stored save (UX-42, UX-45): a register or an expense list that cannot be read never says that the save failed. When other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them. Cancel or Escape after no clear answer takes the old register away and reads the page again. Add is off and the focus stays on the page while the register or the form is read. A form that cannot be read is said, with Try again. A read of the page while the dialog is open never takes it away and never changes what it sends. A failed read never closes Sold or thrown away, which never opens again by itself and leaves the focus on the page."
+    },
+    {
       "test_id": "test_an_expected_refusal_gets_its_own_code",
       "upstream_ids": [
         "DL-381"
