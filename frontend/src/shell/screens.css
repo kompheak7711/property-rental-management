@@ -1086,6 +1086,22 @@ table.ui-table a.ui-no {
   font-weight: 400;
 }
 
+/* A value list of amounts (SF8, UX-49): the values are at the right edge. An amount stays on one
+   line with its minus and its currency sign, and the label wraps instead. */
+.ui-kv.ui-amounts {
+  max-width: 560px;
+}
+
+.ui-kv.ui-amounts dd {
+  min-width: auto;
+  overflow-wrap: normal;
+  text-align: right;
+}
+
+.ui-kv.ui-amounts dd.ui-num {
+  white-space: nowrap;
+}
+
 .ui-timeline {
   display: grid;
   gap: 12px;
@@ -1527,6 +1543,11 @@ table.ui-table a.ui-no {
   justify-content: space-between;
   gap: 4px 12px;
   overflow-wrap: anywhere;
+}
+
+/* An amount that goes under its title on a phone stays at the right (SF8, UX-49). */
+.bkc-top > .ui-num {
+  margin-left: auto;
 }
 
 .bkc-ai {
@@ -5445,15 +5466,9 @@ ul.ui-rowlist > li > :last-child:not(:first-child) {
   margin: -12px;
   cursor: pointer;
 }
-.bc-work .ui-kv.bc-sum {
-  max-width: 560px;
-}
 .bc-work .ui-kv.bc-sum :is(dt, dd).strong {
   color: var(--text);
   font-weight: 700;
-}
-.bc-work .ui-kv.bc-sum dd {
-  text-align: right;
 }
 /* Month-end close: each riel account's values beside the other's (one under the other on an
    iPad and a phone). */
