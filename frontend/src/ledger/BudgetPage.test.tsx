@@ -127,6 +127,10 @@ const OLD_SAVED = {
   en: "Budget amounts saved.",
   km: "បានរក្សាទុកចំនួនថវិកា។",
 } as const;
+/** The red message after a send with no clear answer (DL-395), and after a refused one. */
+const NOT_KNOWN =
+  "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
+const REFUSED = "This could not be completed: Refused.";
 
 /** A budget that can be edited: nothing is sent yet, and it starts with last year's $200.00 a
  * month for account 6050. */
@@ -375,8 +379,13 @@ describe("Budget", () => {
           `${moment}, reload: the app asks = ${String(found)}, want ${String(want)}`,
         );
     };
-    /** The sentence on the page now, old or new, and the question of a reload. */
-    const now = (moment: string, says: string | null, ask: boolean) => {
+    /** The sentence on the page now, old or new, the red message, and the question of a reload. */
+    const now = (
+      moment: string,
+      says: string | null,
+      ask: boolean,
+      red: string | null = null,
+    ) => {
       const found = [
         ...Object.values(NOT_SENT),
         ...Object.values(OLD_SAVED),
@@ -385,6 +394,14 @@ describe("Budget", () => {
       if (quoted(found) !== quoted(right))
         problems.push(
           `${moment} the page says ${quoted(found)}, want ${quoted(right)}`,
+        );
+      const alerts = screen
+        .queryAllByRole("alert")
+        .map((alert) => alert.textContent);
+      const rightAlerts = red === null ? [] : [red];
+      if (quoted(alerts) !== quoted(rightAlerts))
+        problems.push(
+          `${moment} the red message is ${quoted(alerts)}, want ${quoted(rightAlerts)}`,
         );
       asks(moment, ask);
     };
@@ -471,15 +488,53 @@ describe("Budget", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
     await screen.findByRole("alert");
-    now("after a refused send", NOT_SENT.en, true);
+    now("after a refused send", NOT_SENT.en, true, REFUSED);
 
-    vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
-    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
-    await screen.findByText(/not known if this was saved/);
-    now("after a send with no clear answer", NOT_SENT.en, true);
+    // A send with no clear answer: "not saved" never shows for amounts that may be saved. Only the
+    // red message does, until an amount is changed or the page is read again.
+    const sendWithNoAnswer = async () => {
+      vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Send to the Owner" }),
+      );
+      await screen.findByText(NOT_KNOWN);
+    };
+    await sendWithNoAnswer();
+    now("after a send with no clear answer", null, true, NOT_KNOWN);
+
+    // The changed amount was in no send. What the first send did is still not known.
+    putDecember("6050", "350");
+    now("after it, with a changed amount", NOT_SENT.en, true, NOT_KNOWN);
+
+    await sendWithNoAnswer();
+    now("after a second send with no clear answer", null, true, NOT_KNOWN);
+
+    // It was not stored. The account that is new in this read shows that the page has it.
+    sheet = {
+      ...NEW_BUDGET,
+      accounts: [
+        ...NEW_BUDGET.accounts,
+        {
+          code: "6020",
+          name_en: "Water bill",
+          name_km: null,
+          account_type: "EXPENSE",
+        },
+      ],
+    };
+    await leaveAndComeBack(rerender, api);
+    await screen.findByRole("button", { name: "6020 · Water bill" });
+    now(
+      "after a read that does not show the amounts on the server",
+      NOT_SENT.en,
+      true,
+    );
+
+    await sendWithNoAnswer();
+    now("after a third send with no clear answer", null, true, NOT_KNOWN);
 
     // That send was stored after all: the server shows the same amounts.
-    sheet = { ...SHEET, budgets: [{ ...WAITING, lines: repairs(30_000) }] };
+    sheet = { ...SHEET, budgets: [{ ...WAITING, lines: repairs(35_000) }] };
     await leaveAndComeBack(rerender, api);
     await screen.findByText(/^You sent this budget\./);
     now("after a read that shows the amounts on the server", null, false);
