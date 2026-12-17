@@ -6,7 +6,7 @@
 
 import "../shell/screens.css";
 
-import { type FormEvent, useCallback, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { centsFromText } from "../products/productsClient";
 import { DateInput } from "../shell/DateInput";
@@ -81,6 +81,12 @@ interface Opened {
   form: SpendingForm;
 }
 
+/** The same for "Sold or thrown away", which sends no key. */
+interface Leaving {
+  item: FixedAsset;
+  form: SpendingForm;
+}
+
 /** `useRead` that also says if its data is the answer of the newest read that has started. Until
  * then Add fixed asset cannot be opened with the older data (DL-397). */
 function useNewestRead<T>(
@@ -135,13 +141,20 @@ export function FixedAssetsPage({
     readForm,
   );
   const [adding, setAdding] = useState<Opened | null>(null);
-  const [leaving, setLeaving] = useState<FixedAsset | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  /** How many items this page has taken off the books. */
+  const [left, setLeft] = useState(0);
   const [done, setDone] = useState<string | null>(null);
   const { region, keepFocus } = useKeptFocus();
   const shutAdding = () => {
     keepFocus();
     setAdding(null);
   };
+  // `Dialog` gives the focus back to the button of the item, which goes when the new register is
+  // read. So after that save the region takes the focus from it. This runs after `Dialog` is gone.
+  useEffect(() => {
+    if (left > 0) region.current?.focus({ preventScroll: true });
+  }, [left, region]);
   if (propertyId === "") {
     return (
       <div className="ui-notice warn" role="status">
@@ -151,6 +164,7 @@ export function FixedAssetsPage({
     );
   }
   const data = answer.data;
+  const formData = form.data;
   return (
     <>
       <PageHeader
@@ -160,9 +174,9 @@ export function FixedAssetsPage({
               className="ui-btn primary"
               disabled={!answer.upToDate || !form.upToDate}
               onClick={() => {
-                if (data === null || form.data === null) return;
+                if (data === null || formData === null) return;
                 setDone(null);
-                setAdding({ data, form: form.data });
+                setAdding({ data, form: formData });
               }}
               aria-label={lt(language, "fa_new")}
               title={lt(language, "fa_new")}
@@ -176,7 +190,7 @@ export function FixedAssetsPage({
         summary={lt(language, "hd_fassets")}
       />
       <Done text={done} />
-      {needsForm && data !== null && form.data === null && (
+      {needsForm && data !== null && formData === null && (
         <Waiting
           failed={form.failed}
           failedText="form_failed"
@@ -208,27 +222,29 @@ export function FixedAssetsPage({
             data={data}
             language={language}
             onDispose={
-              canDispose && form.data !== null
+              canDispose && formData !== null
                 ? (item) => {
                     setDone(null);
-                    setLeaving(item);
+                    setLeaving({ item, form: formData });
                   }
                 : undefined
             }
           />
         )}
       </section>
-      {leaving !== null && form.data !== null && (
+      {leaving !== null && (
         <DisposeDialog
           api={api}
-          form={form.data}
-          item={leaving}
+          form={leaving.form}
+          item={leaving.item}
           language={language}
           onClose={() => {
+            keepFocus();
             setLeaving(null);
           }}
           onSaved={(text) => {
             setLeaving(null);
+            setLeft((count) => count + 1);
             setDone(text);
             answer.reload();
           }}
