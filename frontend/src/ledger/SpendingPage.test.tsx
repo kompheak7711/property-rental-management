@@ -6008,7 +6008,9 @@ describe("The key of a save (DL-397)", () => {
     report("Record bill for a request with no supplier");
   });
 
-  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record bill, Record a bill, Add supplier bill and New Expense report: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+  /** All parts of TEST-FE-2862 for one dialog. Each dialog has a test of its own, because the four
+   * together take longer than one test may on a slow computer. */
+  const checkChangedBill = async (dialogName: string) => {
     signInToken(SIGNED_IN);
     const { state, report } = faultList();
     const REASON = "Bought twice";
@@ -6065,7 +6067,7 @@ describe("The key of a save (DL-397)", () => {
       /** Fields that say nothing about which bill it is. */
       others: [name: string, label: RegExp, value: string][];
     }
-    const forms: BillForm[] = [
+    const allForms: BillForm[] = [
       {
         save: saveNamed("Expense requests, Record bill"),
         photo: "bring_bill",
@@ -6122,6 +6124,8 @@ describe("The key of a save (DL-397)", () => {
         ],
       },
     ];
+    const forms = allForms.filter(({ save }) => save.name === dialogName);
+    expect(forms, `the forms with the name ${dialogName}`).toHaveLength(1);
 
     const typeIn = (label: RegExp, value: string) => {
       fireEvent.change(
@@ -6697,5 +6701,21 @@ describe("The key of a save (DL-397)", () => {
         measure("the dialog after Cancel", dialogState(), "closed");
       }
     report("A change while a press runs");
+  };
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and a second photo keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expense requests, Record bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Record a bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expenses, Record a bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) Add supplier bill: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Supplier bills, Add supplier bill");
+  });
+
+  it("TEST-FE-2862 (UX-45, DL-281, DL-397) New Expense report: the warning about a repeated bill and its reason count only for the bill they were shown for; when the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the next press checks the changed bill and never sends the old reason for another record, also after no clear answer; the same bill typed another way and the other fields keep the warning and the reason; when the bill changes while a press runs and the old bill repeats one, the dialog says that this was not saved", async () => {
+    await checkChangedBill("Expense requests, New Expense report");
   });
 });
