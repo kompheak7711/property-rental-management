@@ -162,6 +162,7 @@ import { AppShell } from "./shell/AppShell";
 import { act } from "./account/text";
 import { ErrorSummaries } from "./shell/errorSummary";
 import { useFocusAfterRefusedForm } from "./shell/focusRefused";
+import { confirmNotSent } from "./shell/leaveGuard";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
@@ -769,6 +770,11 @@ export function App({
       );
       // V1-058 R1: show the page that holds the unsaved form.
       openPageInAddress("letters");
+      return;
+    }
+    if (!confirmNotSent()) {
+      // T30: Budget is the one page that holds amounts not sent yet.
+      openPageInAddress("budget");
       return;
     }
     setEnforcementDraftsDirty(false);

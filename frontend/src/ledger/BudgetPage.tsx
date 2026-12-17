@@ -6,11 +6,20 @@
 
 import "../shell/screens.css";
 
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { centsFromText } from "../products/productsClient";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { useNotSentGuard } from "../shell/leaveGuard";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -21,6 +30,7 @@ import {
   type BudgetSheet,
   budgetApi as defaultBudgetApi,
 } from "./budgetClient";
+import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import { Done, Failure, FieldError, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthName, monthShort } from "./text";
@@ -79,6 +89,108 @@ function stageOf(latest: Budget | null): Stage {
   return "DRAFT";
 }
 
+/** The sends that got no clear answer, each with what was sent and its Property and year: the server
+ * may have any of them. `refused` is the answer to a later send that was surely not saved. It says
+ * nothing about the sends before it, so they stay. */
+interface NotKnown {
+  sends: readonly { key: string; amounts: Amounts }[];
+  refused: LedgerError | null;
+}
+
+const ALL_KNOWN: NotKnown = { sends: [], refused: null };
+
+/** The sheet, with the Property it was read for. `after` is what was not known when the read began:
+ * only a read that began after a send can tell what became of it. */
+interface SheetOf {
+  propertyId: string;
+  sheet: BudgetSheet;
+  after: NotKnown;
+}
+
+/** What is still not known after a read. With the sends it settles, the answer that was already
+ * there when it began goes too. */
+function stillNotKnown(
+  last: NotKnown,
+  { after, propertyId, sheet }: SheetOf,
+): NotKnown {
+  if (sheet.year === null) return last;
+  const key = typedKey(propertyId, sheet.year);
+  const sends = last.sends.filter(
+    (send) => send.key !== key || !after.sends.includes(send),
+  );
+  if (sends.length === last.sends.length) return last;
+  return {
+    sends,
+    refused: last.refused === after.refused ? null : last.refused,
+  };
+}
+
+/** The red message while a send is not known: the server's reason for refusing a later one, else
+ * that it is not known. Never "not saved", because an earlier send may be saved (DL-395). */
+function notKnownText(
+  language: Language,
+  { sends, refused }: NotKnown,
+): string | null {
+  if (
+    refused !== null &&
+    (refused.status === 409 || refused.status === 422) &&
+    refused.detail !== null
+  )
+    return lt(language, "f_refused", refused.detail);
+  return sends.length > 0 ? lt(language, "f_unknown") : null;
+}
+
+/** The amounts typed for one Property and year. `sent` is what went through from this screen, until
+ * the page is read again. */
+interface Typed {
+  amounts: Amounts;
+  sent: Amounts | null;
+}
+
+function typedKey(propertyId: string, year: number): string {
+  return `${propertyId} ${String(year)}`;
+}
+
+function same(a: Amounts, b: Amounts): boolean {
+  return JSON.stringify(linesOf(a)) === JSON.stringify(linesOf(b));
+}
+
+function notSentYet({ amounts, sent }: Typed): boolean {
+  return sent === null || !same(amounts, sent);
+}
+
+/** The amounts on the server: the newest budget of the year, else last year's as a start. */
+function serverAmounts(sheet: BudgetSheet): Amounts {
+  return amountsOf(sheet.budgets[0]?.lines ?? sheet.earlier_lines);
+}
+
+function isClosed(sheet: BudgetSheet): boolean {
+  return (
+    sheet.years.find((item) => item.fiscal_year === sheet.year)?.status !==
+    "OPEN"
+  );
+}
+
+/** The typed amounts after a read: those the server has, and those of a year that is approved or
+ * closed, are dropped. */
+function afterRead(
+  typed: Record<string, Typed>,
+  { propertyId, sheet }: SheetOf,
+): Record<string, Typed> {
+  if (sheet.year === null) return typed;
+  const key = typedKey(propertyId, sheet.year);
+  const { [key]: own, ...others } = typed;
+  if (own === undefined) return typed;
+  if (
+    !notSentYet(own) ||
+    stageOf(sheet.budgets[0] ?? null) === "OK" ||
+    isClosed(sheet) ||
+    same(own.amounts, serverAmounts(sheet))
+  )
+    return others;
+  return { ...others, [key]: { amounts: own.amounts, sent: null } };
+}
+
 export function BudgetPage({
   language,
   propertyId,
@@ -92,12 +204,40 @@ export function BudgetPage({
   const canPrepare = may("ledger.budgets.prepare");
   const canApprove = may("ledger.budgets.approve");
   const [year, setYear] = useState<number | null>(null);
-  const read = useCallback(
-    () => api.read(propertyId, year),
-    [api, propertyId, year],
+  const [notKnown, setNotKnown] = useState(ALL_KNOWN);
+  const notKnownNow = useRef(notKnown);
+  // Before any read can start, so that the read knows the last send.
+  useLayoutEffect(() => {
+    notKnownNow.current = notKnown;
+  }, [notKnown]);
+  const read = useCallback(() => {
+    const after = notKnownNow.current;
+    return api.read(propertyId, year).then(
+      (sheet): SheetOf => ({
+        propertyId,
+        sheet,
+        after,
+      }),
+    );
+  }, [api, propertyId, year]);
+  const answer = useRead<SheetOf>(active && propertyId !== "", read);
+  // A send can end after the Property or the year was changed: the page then reads what it shows.
+  const reload = useRef(answer.reload);
+  useEffect(() => {
+    reload.current = answer.reload;
+  }, [answer.reload]);
+  const [typed, setTyped] = useState<Record<string, Typed>>({});
+  const readNow = answer.data;
+  // Before the screen is drawn: a new budget never shows with the message from before it.
+  useLayoutEffect(() => {
+    if (readNow === null) return;
+    setTyped((all) => afterRead(all, readNow));
+    setNotKnown((last) => stillNotKnown(last, readNow));
+  }, [readNow]);
+  useNotSentGuard(
+    Object.values(typed).some(notSentYet),
+    lt(language, "bu_leave"),
   );
-  const answer = useRead<BudgetSheet>(active && propertyId !== "", read);
-  const [typed, setTyped] = useState<Record<number, Amounts>>({});
   const [editing, setEditing] = useState<BudgetAccount | null>(null);
   const [asking, setAsking] = useState<"own" | "back" | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -110,7 +250,8 @@ export function BudgetPage({
       </div>
     );
   }
-  const data = answer.data;
+  // The sheet of another Property never shows here while this one is being read.
+  const data = readNow?.propertyId === propertyId ? readNow.sheet : null;
   const header = <PageHeader summary={lt(language, "hd_budget")} />;
   if (data === null) {
     return (
@@ -135,34 +276,86 @@ export function BudgetPage({
   }
   const latest = data.budgets[0] ?? null;
   const stage = stageOf(latest);
-  const closed =
-    data.years.find((item) => item.fiscal_year === shown)?.status !== "OPEN";
+  const closed = isClosed(data);
   const editable = stage === "DRAFT" && canPrepare && !closed;
-  const start =
-    latest?.status === "REPLACED"
-      ? amountsOf(latest.lines)
-      : amountsOf(data.earlier_lines);
-  const amounts: Amounts =
-    stage === "DRAFT"
-      ? (typed[shown] ?? start)
-      : amountsOf(latest?.lines ?? []);
+  const start = serverAmounts(data);
+  const key = typedKey(propertyId, shown);
+  const own = typed[key];
+  const amounts = stage === "DRAFT" ? (own?.amounts ?? start) : start;
   const lines = linesOf(amounts);
   const mine = latest !== null && latest.created_by === actorId;
   const label = String(shown);
+  const sendsNotKnown = notKnown.sends.filter((send) => send.key === key);
+  /** The amounts on the page are in no send: never said of amounts that may be saved (DL-395). */
+  const warns =
+    editable &&
+    own !== undefined &&
+    notSentYet(own) &&
+    !sendsNotKnown.some((send) => same(own.amounts, send.amounts));
+  // The page holds this message itself, not `useBusy`: a new read takes it away.
+  const failure =
+    (work.busy ? null : notKnownText(language, notKnown)) ?? work.failure;
 
   const finished = (text: string) => {
     setAsking(null);
     setDone(text);
-    answer.reload();
+    reload.current();
+  };
+  /** Puts the amounts of one account on the page. Amounts put back to the start are not kept, but
+   * while a send is running, or after one with no clear answer, they are: they are not what was
+   * sent. */
+  const keep = (code: string, values: readonly number[]) => {
+    const next = { ...amounts, [code]: values };
+    setTyped((all) => {
+      const { [key]: before, ...others } = all;
+      const sent = before?.sent ?? null;
+      return sent === null &&
+        !work.busy &&
+        sendsNotKnown.length === 0 &&
+        same(next, start)
+        ? others
+        : { ...others, [key]: { amounts: next, sent } };
+    });
   };
   const sendNow = (note: string | null) => {
-    work.run(async () => {
-      await api.send(propertyId, shown, lines, note);
-      return lt(language, canApprove ? "bu_done" : "bu_sent", label);
-    }, finished);
+    work.run(
+      async () => {
+        try {
+          await api.send(propertyId, shown, lines, note);
+        } catch (error) {
+          if (!(error instanceof LedgerError) || error.mayBeSaved) {
+            setNotKnown(({ sends }) => ({
+              sends: [...sends, { key, amounts }],
+              refused: null,
+            }));
+            return null;
+          }
+          if (notKnownNow.current.sends.length === 0) {
+            setNotKnown(ALL_KNOWN);
+            throw error;
+          }
+          setNotKnown(({ sends }) => ({ sends, refused: error }));
+          return null;
+        }
+        return lt(language, canApprove ? "bu_done" : "bu_sent", label);
+      },
+      (text) => {
+        if (text === null) return;
+        setNotKnown(ALL_KNOWN);
+        // An account put on the page while this was on its way stays not sent.
+        setTyped((all) => {
+          const now = all[key];
+          return now === undefined
+            ? all
+            : { ...all, [key]: { ...now, sent: amounts } };
+        });
+        finished(text);
+      },
+    );
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
+    setNotKnown(ALL_KNOWN);
     work.run(async () => {
       await api.decide(propertyId, latest.id, approve, note);
       return lt(language, approve ? "bu_done" : "bu_backed_t", label);
@@ -235,6 +428,12 @@ export function BudgetPage({
     <>
       {header}
       <Done text={done} />
+      {warns && (
+        <div className="ui-notice warn" role="status">
+          <Icon name="alert" />
+          <p>{lt(language, "bu_not_sent")}</p>
+        </div>
+      )}
       <section aria-labelledby="bu-for" className="ui-card">
         {data.years.length > 1 && (
           <div
@@ -276,7 +475,7 @@ export function BudgetPage({
             </p>
           </div>
         )}
-        <Failure text={work.failure} />
+        <Failure text={failure} />
         <BudgetTable
           accounts={data.accounts}
           amounts={amounts}
@@ -298,12 +497,9 @@ export function BudgetPage({
             setEditing(null);
           }}
           onSave={(values) => {
-            setTyped({
-              ...typed,
-              [shown]: { ...amounts, [editing.code]: values },
-            });
+            keep(editing.code, values);
             setEditing(null);
-            setDone(lt(language, "bu_saved"));
+            setDone(null);
           }}
           values={amounts[editing.code] ?? MONTHS.map(() => 0)}
         />
@@ -311,7 +507,7 @@ export function BudgetPage({
       {asking !== null && (
         <NoteDialog
           busy={work.busy}
-          failure={work.failure}
+          failure={failure}
           language={language}
           onClose={() => {
             setAsking(null);
@@ -526,7 +722,7 @@ function EditDialog({
       closeLabel={lt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={lt(language, "save")}
+      submitLabel={lt(language, "bu_use")}
       title={lt(language, "bu_edit_t", accountName(language, account))}
     >
       <div className="ui-row2">
