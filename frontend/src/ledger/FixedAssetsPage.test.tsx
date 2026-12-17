@@ -224,6 +224,15 @@ async function openDialog(): Promise<HTMLElement> {
   return screen.findByRole("dialog");
 }
 
+async function openDispose(name: string): Promise<HTMLElement> {
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: `Sold or thrown away: ${name}`,
+    }),
+  );
+  return screen.findByRole("dialog");
+}
+
 describe("Fixed assets", () => {
   it("TEST-FE-1199 shows the register with its totals and the 1590 check", async () => {
     show(fakeAssets());
@@ -433,15 +442,6 @@ describe("Fixed assets", () => {
 });
 
 describe("Fixed assets: sold or thrown away (DL-376)", () => {
-  async function openDispose(name: string): Promise<HTMLElement> {
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: `Sold or thrown away: ${name}`,
-      }),
-    );
-    return screen.findByRole("dialog");
-  }
-
   it("TEST-FE-2706 the Owner sells an item: money into an account, the gain shown and sent", async () => {
     const assets = fakeAssets();
     show(assets);
@@ -570,6 +570,20 @@ describe("Fixed assets: sold or thrown away (DL-376)", () => {
 /* ---------- DL-397: Add fixed asset sends a key ---------- */
 
 const OPENER = "Add fixed asset";
+/** The button that opens "Sold or thrown away" for the sofa. */
+const SOFA_LEAVES = "Sold or thrown away: Sofa, Unit 205";
+const THROWN_AWAY: FixedAsset = {
+  ...SOFA,
+  status: "DISPOSED",
+  value_cents: 0,
+  depreciation_cents: 0,
+  disposal: {
+    disposed_on: "2026-11-04",
+    received_cents: 0,
+    gain_cents: -51_000,
+    reason: "Broken",
+  },
+};
 const FORM_FAILED = "Some of this page could not be loaded. Try again.";
 const REPEATED = "This bill looks entered already.";
 const CLOSED_MONTH = "This could not be completed: This month is closed";
@@ -833,6 +847,7 @@ function showAssets(
     searches: () => String(searches),
     saves: () => to("/ledger/expenses"),
     suppliers: () => to("/ledger/suppliers"),
+    disposals: () => to("/dispose"),
     /** The years of each time that the years of the item were sent. */
     yearsSent: () =>
       to("/life")
@@ -933,6 +948,20 @@ function registerShown(): string {
 
 function formNote(): string {
   return shownText(screen.queryByText(FORM_FAILED) !== null);
+}
+
+/** What is typed in "Sold or thrown away": the money, its account and the reason. */
+function disposeFields(): string {
+  const dialog = screen.queryByRole("dialog");
+  if (dialog === null) return "no dialog";
+  return [/^Money received/, /^Money went to/, /^Reason/]
+    .map(
+      (label) =>
+        within(dialog).queryByLabelText<HTMLInputElement | HTMLSelectElement>(
+          label,
+        )?.value ?? "no field",
+    )
+    .join(", ");
 }
 
 /** The data of the page that a dialog shows when it opens. */
@@ -1274,7 +1303,7 @@ describe("The key of Add fixed asset (DL-397)", () => {
     report("A new supplier");
   });
 
-  it("TEST-FE-2860 (UX-42, UX-45, DL-397) Add fixed asset after a stored save and the page around it: a register or an expense list that cannot be read never says that the save failed; when other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them; Cancel after no clear answer takes the old register away and reads the page again; Add is off and the focus stays on the page while the register or the form is being read; a form that cannot be read is said, with Try again; a read of the page while the dialog is open never takes the dialog away and never changes what it sends", async () => {
+  it("TEST-FE-2860 (UX-42, UX-45, DL-397) Add fixed asset after a stored save and the page around it: a register or an expense list that cannot be read never says that the save failed; when other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them; Cancel after no clear answer takes the old register away and reads the page again; Add is off and the focus stays on the page while the register or the form is being read; a form that cannot be read is said, with Try again; a read of the page while the dialog is open never takes the dialog away and never changes what it sends; a failed read never closes the dialog Sold or thrown away, which never opens again by itself and leaves the focus on the page", async () => {
     const { state, report } = faultList();
     const failures: [name: string, answer: Answer][] = [
       ["no answer", lost],
@@ -1419,6 +1448,33 @@ describe("The key of Add fixed asset (DL-397)", () => {
         measure("its button", buttonState(PAID.send, true), "off");
       measure("the saved message", savedMessage(), message);
     }
+    {
+      // The item may have the 4 years of the first press, so the years of the rule must be sent too.
+      const measure = state(
+        "The years step got no clear answer, the person types the years of the rule, and the register cannot be read",
+      );
+      const { server, saves, yearsSent } = await openAsset(PAID, "4");
+      server.save = recorded;
+      server.register = registerWith(3);
+      server.years = lost;
+      await sendAndFinish(PAID.send);
+      measure("the years of the first press", yearsSent(), "4");
+      type(screen.getByRole("dialog"), /^Useful life/, "3");
+      server.years = done;
+      server.register = notReady;
+      await sendAndFinish(PAID.send);
+      measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+      measure("its button", buttonState(PAID.send, true), "on");
+      measure("the saved message", savedMessage(), "not shown");
+      server.register = registerWith(4);
+      await sendAndFinish(PAID.send);
+      const [first, , third] = saves();
+      measure("the key", keyBeside(third, first), "the same key");
+      measure("the input", inputBeside(third, first), "the same input");
+      measure("the years that were sent", yearsSent(), "4, 3");
+      measure("the dialog when it is read", dialogState(), "closed");
+      measure("the message when it is read", savedMessage(), PAID.saved);
+    }
     report("The next press after a years step that failed");
 
     // 4. The rule of the day bought is 5 years, and the dialog shows today's 3.
@@ -1547,12 +1603,7 @@ describe("The key of Add fixed asset (DL-397)", () => {
     {
       const measure = state("After an item is thrown away");
       const { server } = showAssets(null);
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name: "Sold or thrown away: Sofa, Unit 205",
-        }),
-      );
-      type(await screen.findByRole("dialog"), /^Reason/, "Broken");
+      type(await openDispose("Sofa, Unit 205"), /^Reason/, "Broken");
       const register = heldReads();
       server.register = register.answer;
       await sendAndFinish("Confirm: thrown away");
@@ -1565,7 +1616,10 @@ describe("The key of Add fixed asset (DL-397)", () => {
       measure("the reads of the register", register.count(), "1");
       measure("Add while the page is read", buttonState(OPENER), "off");
       measure("the focus while the page is read", focusState(), "kept");
-      await register.settle(registerWith(3));
+      // The item is out of the books, so the button that opened the dialog goes.
+      await register.settle(registerWith(3, { assets: [THROWN_AWAY, LAPTOP] }));
+      measure("the register when it is read", registerShown(), "the new one");
+      measure("the button of the item", buttonState(SOFA_LEAVES), "not there");
       measure("Add when the page is read", buttonState(OPENER), "on");
       measure("the focus when the page is read", focusState(), "kept");
     }
@@ -1722,5 +1776,65 @@ describe("The key of Add fixed asset (DL-397)", () => {
           measure("the saved message", savedMessage(), form.saved);
         }
     report("A read of the page while the dialog is open");
+
+    // 9. The same for "Sold or thrown away", which sends no key: it is open after no clear answer,
+    // and the page then cannot be read.
+    for (const broken of [["form"], ["register", "form"]] as const) {
+      const measure = state(`the ${broken.join(" and the ")} cannot be read`);
+      const { server, disposals, comeBack } = showAssets(null, {
+        dispose: lost,
+      });
+      const dialog = await openDispose("Sofa, Unit 205");
+      type(dialog, /^Money received/, "600");
+      type(dialog, "Money went to", "1020");
+      type(dialog, /^Reason/, "Sold to a tenant");
+      await sendAndFinish("Confirm: sold");
+      measure(
+        "the dialog after no clear answer",
+        dialogState(),
+        `open: ${NOT_KNOWN}`,
+      );
+      for (const part of broken) server[part] = notReady;
+      comeBack();
+      await settled();
+      measure(
+        "the dialog after the failed read",
+        dialogState(),
+        `open: ${NOT_KNOWN}`,
+      );
+      measure(
+        "the typed values after the failed read",
+        disposeFields(),
+        "600, 1020, Sold to a tenant",
+      );
+      await sendAndFinish("Confirm: sold");
+      const [first, second] = disposals();
+      measure("the times it was sent", String(disposals().length), "2");
+      measure(
+        "the input of the next press",
+        inputBeside(second, first),
+        "the same input",
+      );
+      const register = heldReads();
+      const form = heldReads();
+      server.register = register.answer;
+      server.form = form.answer;
+      await pressIfThere("Cancel", true);
+      measure("the dialog after Cancel", dialogState(), "closed");
+      measure("the focus after Cancel", focusState(), "kept");
+      measure(
+        "the reads after Cancel",
+        `${register.count()} and ${form.count()}`,
+        "0 and 0",
+      );
+      await pressIfThere("Try again");
+      measure("the reads of the form after Try again", form.count(), "1");
+      await register.settle(answers(200, { data: DATA }));
+      await form.settle(answers(200, { data: FORM }));
+      measure("the dialog when the page is read", dialogState(), "closed");
+      measure("the button that opens it", buttonState(SOFA_LEAVES), "on");
+      measure("the focus when the page is read", focusState(), "kept");
+    }
+    report("Sold or thrown away, and a read of the page that failed");
   });
 });
