@@ -63571,7 +63571,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
       "status": "implemented",
-      "notes": "Budget when the read after a save fails (UX-45): the saved message of a send, an approval or a Send back stays above the notice, also while Try again runs, after it fails again and after it works. The red message of one that is not known, or the reason of a refused send, stays in the same way. After a failed read each shows only for its own Property and year. A send that ends after the year was changed shows its saved message only on its own year."
+      "notes": "Budget when the read after a save fails (UX-45): the saved message of a send, an approval or a Send back stays above the notice, also while Try again runs, after it fails again and after it works. The red message of one that is not known, or the reason of a refused send, stays in the same way while the read fails and while Try again runs. After a read that works the red message of a send that is not known goes; that of an approval or a Send back, and the reason of a refused send, stay. After a failed read each shows only for its own Property and year. A send that ends after the year was changed shows its saved message only on its own year."
     },
     {
       "test_id": "TEST-FE-1209",
@@ -82760,7 +82760,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
       "status": "implemented",
-      "notes": "Opening when the read after a save fails (UX-45): the saved message of Start the books, Type the opening balances, Type items and Post stays above the notice, also while Try again runs, after it fails again and after it works. It never shows for another Property."
+      "notes": "Opening when the read after a save fails (UX-45): the saved message of Start the books, Type the opening balances, Type items and Post stays above the notice, also while Try again runs, after it fails again and after it works. It never shows for another Property. It goes when the dialog of the next save opens (Type the opening balances, Type items or Post), so after that save gets no clear answer or is refused it does not show: not in the open dialog, after Cancel, after a failed read or after Try again works."
     },
     {
       "test_id": "TEST-FE-2706",
