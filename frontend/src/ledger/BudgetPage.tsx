@@ -11,6 +11,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -205,7 +206,8 @@ export function BudgetPage({
   const [year, setYear] = useState<number | null>(null);
   const [notKnown, setNotKnown] = useState(ALL_KNOWN);
   const notKnownNow = useRef(notKnown);
-  useEffect(() => {
+  // Before any read can start, so that the read knows the last send.
+  useLayoutEffect(() => {
     notKnownNow.current = notKnown;
   }, [notKnown]);
   const read = useCallback(() => {
@@ -226,7 +228,8 @@ export function BudgetPage({
   }, [answer.reload]);
   const [typed, setTyped] = useState<Record<string, Typed>>({});
   const readNow = answer.data;
-  useEffect(() => {
+  // Before the screen is drawn: a new budget never shows with the message from before it.
+  useLayoutEffect(() => {
     if (readNow === null) return;
     setTyped((all) => afterRead(all, readNow));
     setNotKnown((last) => stillNotKnown(last, readNow));
