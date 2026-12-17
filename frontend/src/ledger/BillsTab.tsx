@@ -12,6 +12,7 @@ import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import { AmountField, Done, Failure, pick, useSave } from "./parts";
 import {
   type BillPayment,
+  type ExpenseHold,
   type SpendingApi,
   type SpendingForm,
   type SupplierBill,
@@ -130,6 +131,57 @@ function ReversePaymentDialog({
 
 type BillFilter = "open" | "late" | "paid";
 
+/**
+ * DL-373: a bill to pay later that waits for the Owner, with the seven cells of a bill. It has no
+ * bill number and no balance yet, and it is paid only after the Owner approves it on Expenses.
+ */
+function WaitingBillRow({
+  language,
+  hold,
+}: {
+  language: Language;
+  hold: ExpenseHold;
+}) {
+  return (
+    <tr>
+      <td>
+        —<span className="ui-sub2 ui-num">{dayText(hold.expense_date)}</span>
+      </td>
+      <td className="wrap">
+        {hold.supplier_name ?? "—"}
+        <span className="ui-sub2">
+          {accountName(language, {
+            name_en: hold.account_name,
+            name_km: hold.account_name_km,
+          })}
+        </span>
+        {hold.bill_number !== null && (
+          <span className="ui-sub2">{hold.bill_number}</span>
+        )}
+        <span className="ui-sub2">
+          {lt(
+            language,
+            "hx_typed_s",
+            hold.created_by_name ?? lt(language, "by_unknown"),
+            momentText(hold.created_at),
+          )}
+        </span>
+      </td>
+      <td className="ui-num">
+        {hold.due_date === null ? "—" : dayText(hold.due_date)}
+      </td>
+      <td className="r ui-num">{money(hold.amount_cents)}</td>
+      <td className="r ui-num">—</td>
+      <td>
+        <Chip icon="clock" tone="warn">
+          {lt(language, "hx_st_WAITING")}
+        </Chip>
+      </td>
+      <td />
+    </tr>
+  );
+}
+
 export function BillsTab({
   language,
   propertyId,
@@ -147,6 +199,17 @@ export function BillsTab({
   const readForm = useCallback(() => api.form(propertyId), [api, propertyId]);
   const list = useRead<SupplierBill[]>(active, readList);
   const form = useRead<SpendingForm>(active, readForm);
+  const readHolds = useCallback(
+    () => api.expenseHolds(propertyId),
+    [api, propertyId],
+  );
+  // DL-373: a big bill waits for the Owner and is no supplier bill yet, so the list of bills cannot
+  // show it. One that was paid at once, or refused, stays on Expenses only.
+  const holdList = useRead<ExpenseHold[]>(active, readHolds);
+  const holdsRead = holdList.data !== null;
+  const waiting = (holdList.data ?? []).filter(
+    (hold) => hold.status === "WAITING" && hold.paid_from_code === null,
+  );
   const [filter, setFilter] = useState<BillFilter>("open");
   // An open dialog keeps the form it was opened with, so a read that fails never takes it away
   // (DL-395).
@@ -172,7 +235,8 @@ export function BillsTab({
         rights.pay && (
           <button
             className="ui-btn primary"
-            disabled={formData === null || rows === null}
+            // Off until the page knows what waits, so a waiting bill is not sent again.
+            disabled={formData === null || rows === null || !holdsRead}
             onClick={() => {
               setDone(null);
               setAdding(formData);
@@ -201,13 +265,16 @@ export function BillsTab({
     shutDialog();
     setDone(text);
     list.reload();
+    // What was saved may wait for the Owner, so the page does not know what waits until it is read.
+    holdList.startOver();
     form.reload();
   };
   const closeDialog = (notKnown: boolean) => {
     shutDialog();
     if (!notKnown) return;
-    // The bill may be saved or paid, so the old rows go until the list is read (DL-395).
+    // The bill may be saved, waiting or paid, so the old rows go until the lists are read (DL-395).
     list.startOver();
+    holdList.startOver();
     form.reload();
   };
   // The same key with and without the list, so a dialog stays open when the list goes.
@@ -268,6 +335,7 @@ export function BillsTab({
             onRetry={() => {
               list.reload();
               if (form.failed) form.reload();
+              if (holdList.failed) holdList.reload();
             }}
           />
         </section>
@@ -293,6 +361,10 @@ export function BillsTab({
         ? b.bill_date.localeCompare(a.bill_date)
         : a.due_date.localeCompare(b.due_date),
     );
+  // A waiting bill is neither late nor paid, so its row is only under Still to pay. The cards and
+  // the count of the list never hold it: it is not in the books.
+  const waitingRows = filter === "open" ? waiting : [];
+  const noRows = shown.length === 0 && waitingRows.length === 0;
   const listTitle: Record<BillFilter, LedgerTextKey> = {
     open: "sb_l_open",
     late: "sb_l_late",
@@ -365,10 +437,31 @@ export function BillsTab({
             {lateUnread ? "—" : shown.length}
           </span>
         </h2>
-        {shown.length === 0 ? (
-          <p className="ui-empty pad">
-            {lateUnread ? "—" : lt(language, "sb_none")}
+        {!holdsRead && (
+          <div className="ui-chead pad">
+            <Waiting
+              failed={holdList.failed}
+              failedText="holds_failed"
+              language={language}
+              onRetry={holdList.reload}
+            />
+          </div>
+        )}
+        {filter !== "open" && waiting.length > 0 && (
+          <p className="pad">
+            <Chip icon="clock" tone="warn">
+              {lt(language, "hx_st_WAITING")}
+            </Chip>{" "}
+            <span className="ui-count ui-num">{waiting.length}</span>
           </p>
+        )}
+        {noRows ? (
+          // Never "No supplier bills here" while a bill waits, or while that is not known.
+          (lateUnread || (holdsRead && waiting.length === 0)) && (
+            <p className="ui-empty pad">
+              {lateUnread ? "—" : lt(language, "sb_none")}
+            </p>
+          )
         ) : (
           <div className="ui-tablewrap">
             <table className="ui-table">
@@ -390,6 +483,13 @@ export function BillsTab({
                 </tr>
               </thead>
               <tbody>
+                {waitingRows.map((hold) => (
+                  <WaitingBillRow
+                    hold={hold}
+                    key={hold.id}
+                    language={language}
+                  />
+                ))}
                 {shown.map((bill) => {
                   const late = lateDays(bill);
                   const unpaid = bill.still_to_pay_cents > 0;

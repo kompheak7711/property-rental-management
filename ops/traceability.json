@@ -83302,6 +83302,41 @@
       "notes": "Record bill, Record a bill, Add supplier bill and New Expense report through the real client (UX-45): the warning about a repeated bill and its reason count only for the bill they were shown for. When the amount, the currency, the supplier, the day or the bill number changes, by hand or by Read the bill, the warning goes away, and the old values bring it back with its reason. The next press checks the changed bill, also after no clear answer: another record shows with an empty reason field, only records already shown keep the typed reason, and a bill that repeats nothing is saved with no reason. The same amount, supplier or bill number typed another way, and the other fields, keep the warning and the reason. When the amount changes while the search or the save runs and the old bill repeats one, the dialog says that this was not saved and shows no warning, also after no clear answer; the key stays the same, and Cancel reads the list again only after no clear answer."
     },
     {
+      "test_id": "TEST-FE-2866",
+      "upstream_ids": [
+        "DL-373",
+        "UI-013"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills shows the bills to pay later that wait for the Owner (UX-45), in English and Khmer: their rows are at the top of Still to pay, with the seven cells of a bill, no Pay and no Decide; Overdue and Paid say above the list how many wait. A record that is paid at once, refused or approved does not show. The three cards and the count of the list are the same with and without a waiting bill, and No supplier bills here shows under no choice while a bill waits."
+    },
+    {
+      "test_id": "TEST-FE-2868",
+      "upstream_ids": [
+        "DL-373",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills while the list of waiting bills is read and when its read fails (UX-45, UX-50), with bills and with none: each of the three choices says so, with Try again after a failure and never No supplier bills here, and Add supplier bill is off until the list is read. When the list of bills failed too, one Try again reads both."
+    },
+    {
+      "test_id": "TEST-FE-2870",
+      "upstream_ids": [
+        "DL-373",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "Supplier bills after a bill above the Expense limit is sent (UX-45): after a save that waits for the Owner, and after Cancel with no clear answer, the list of waiting bills is read once more and the new waiting bill shows. After Cancel the old waiting rows are gone and Add supplier bill is off while it is read. After a refusal (422) and Cancel nothing is read. When there was no bill and no waiting bill and the first bill is sent to the Owner, each of the three choices says Loading while the list is read and has the notice with Try again when that read fails, No supplier bills here never shows, and Add supplier bill is off until the list is read."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"

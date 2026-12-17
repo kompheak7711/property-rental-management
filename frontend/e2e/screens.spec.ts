@@ -21,6 +21,7 @@
 // page, with the fitted look or without it (UX-01, UX-32). The fitted look stays (UX-32): at
 // 1440×900 Expense requests scrolls its table in its own box and the page does not scroll.
 // The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
+// A supplier bill that waits for the Owner (check 21, UX-45, UX-47) is the first row, its mark whole.
 // The top row of each Attendance card (check 15, UX-34) has padding, its controls at the right
 // and the shift switch on the next row.
 // Back on a phone (check 16, UX-45), also two steps at once, leaves the Pay dialog of Supplier
@@ -1072,6 +1073,199 @@ for (const language of ["en", "km"] as const)
           );
         return found;
       }, BILLS_LABELS[language]);
+      expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+    });
+  }
+
+// 21. A supplier bill that waits for the Owner (T48, UX-45, UX-47). The recorded waiting list is
+//     empty, so the check puts two made-up records in its answer: a bill to pay later, and an
+//     expense paid at once, which belongs on Expenses only. The bill is the first row of Still to
+//     pay: seven cells, no button, and the mark "Waiting for the Owner". The three cards read the
+//     same as without it. On a desktop window the table is not wider than its box; on a phone the
+//     page does not slide sideways. The mark is whole and nothing covers it, on a phone after the
+//     table is slid to it. 1 px is allowed.
+const WAITING_SUPPLIER_BILL = {
+  id: "00000000-0000-4000-8000-000000000021",
+  expense_date: "2027-09-22",
+  account_code: "6050",
+  account_name: "Repairs and maintenance",
+  account_name_km: "ការជួសជុល និងថែទាំ",
+  description: "AL-0955",
+  amount_cents: 180_000,
+  paid_from_code: null,
+  paid_from_name: null,
+  paid_from_name_km: null,
+  supplier_name: "Angkor Lift Service",
+  bill_number: "AL-0955",
+  due_date: "2027-10-22",
+  unit_number: null,
+  created_at: "2027-09-22T03:12:00Z",
+  created_by: "00000000-0000-4000-8000-000000000022",
+  created_by_name: "Chan Dara",
+  status: "WAITING",
+  decision_note: null,
+  decided_at: null,
+  decided_by_name: null,
+  expense_number: null,
+  photo_ids: [],
+  no_bill_reason: "Made-up bill of check 21",
+};
+const WAITING_PAID_AT_ONCE = {
+  ...WAITING_SUPPLIER_BILL,
+  id: "00000000-0000-4000-8000-000000000023",
+  description: "KA-3320",
+  bill_number: "KA-3320",
+  supplier_name: "Khmer Air Cool",
+  due_date: null,
+  paid_from_code: "1020",
+  paid_from_name: "ABA Bank · USD account",
+};
+const WAITING_MARK = {
+  en: "Waiting for the Owner",
+  km: "រង់ចាំម្ចាស់",
+} as const;
+
+/** Runs in the page: what is wrong with the row of the waiting bill. Slides the table to its mark. */
+function waitingBill({
+  bill,
+  paidAtOnce,
+  mark,
+  desktop,
+}: {
+  bill: string;
+  paidAtOnce: string;
+  mark: string;
+  desktop: boolean;
+}): string[] {
+  const problems: string[] = [];
+  const px = (value: number) => String(Math.round(value));
+  const textOf = (el: Element) => el.textContent.trim().replace(/\s+/g, " ");
+  const pageWidth = Math.max(
+    document.documentElement.scrollWidth,
+    document.body.scrollWidth,
+  );
+  if (pageWidth > window.innerWidth + 1)
+    problems.push(
+      `the page slides sideways: it is ${px(pageWidth)} px wide in a ${px(window.innerWidth)} px window`,
+    );
+  const wrap = document.querySelector<HTMLElement>(
+    'section[aria-labelledby="sb-list"] .ui-tablewrap',
+  );
+  const table = wrap?.querySelector("table") ?? null;
+  if (wrap === null || table === null)
+    return [...problems, "no table of supplier bills on the page"];
+  const tableWidth = table.getBoundingClientRect().width;
+  if (desktop && tableWidth > wrap.clientWidth + 1)
+    problems.push(
+      `the table is ${px(tableWidth - wrap.clientWidth)} px wider than its box (${px(tableWidth)} px in ${px(wrap.clientWidth)} px)`,
+    );
+  const rows = [...(table.tBodies[0]?.rows ?? [])];
+  if (rows.some((row) => textOf(row).includes(paidAtOnce)))
+    problems.push(`the expense paid at once, ${paidAtOnce}, is on the page`);
+  const waiting = rows.filter((row) => textOf(row).includes(bill));
+  const [row] = waiting;
+  if (row === undefined)
+    return [...problems, "the waiting bill is not on the page"];
+  if (waiting.length > 1)
+    problems.push(`the waiting bill has ${String(waiting.length)} rows, not 1`);
+  if (rows[0] !== row)
+    problems.push("the waiting bill is not the first row of the list");
+  if (row.cells.length !== 7)
+    problems.push(
+      `the row of the waiting bill has ${String(row.cells.length)} cells, not 7`,
+    );
+  const buttons = [...row.querySelectorAll("button")].map(textOf);
+  if (buttons.length > 0)
+    problems.push(`the waiting bill has a button: ${buttons.join(", ")}`);
+
+  const chip = [...row.querySelectorAll<HTMLElement>(".ui-chip")].find(
+    (el) => textOf(el) === mark,
+  );
+  if (chip === undefined)
+    return [...problems, `the waiting bill has no mark "${mark}"`];
+  chip.scrollIntoView({
+    block: "center",
+    inline: "nearest",
+    behavior: "instant",
+  });
+  const rect = chip.getBoundingClientRect();
+  const left = wrap.getBoundingClientRect().left + wrap.clientLeft;
+  const right = Math.min(left + wrap.clientWidth, window.innerWidth);
+  if (
+    rect.width <= 1 ||
+    rect.height <= 1 ||
+    rect.left < left - 1 ||
+    rect.right > right + 1 ||
+    chip.scrollWidth > chip.clientWidth + 1
+  )
+    problems.push(
+      `the mark "${mark}" is not whole: it is drawn from ${px(rect.left)} to ${px(rect.right)} px, and the table's box shows ${px(left)} to ${px(right)} px`,
+    );
+  const middle = (rect.top + rect.bottom) / 2;
+  const covered = [
+    rect.left + 4,
+    (rect.left + rect.right) / 2,
+    rect.right - 4,
+  ].some((x) => {
+    const hit = document.elementFromPoint(x, middle);
+    return hit === null || !chip.contains(hit);
+  });
+  if (covered) problems.push(`the mark "${mark}" is covered`);
+  return problems;
+}
+
+for (const language of ["en", "km"] as const)
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+    [390, 844],
+  ] as const) {
+    const size = `${String(width)}×${String(height)}`;
+    const title = `waiting supplier bill, ${language} at ${size}`;
+    test(title, async ({ page }) => {
+      const desktop = width >= 1024;
+      const screen = SCREENS.find((item) => item.name === "ledger-bills");
+      if (screen === undefined) throw new Error("no screen ledger-bills");
+      await page.setViewportSize({ width, height });
+      await open(page, screen, { "chetana.language": language });
+      await tableDrawn(page);
+      const cards = () =>
+        page
+          .locator("#shell-view .ui-kpis button:visible")
+          .evaluateAll((all) =>
+            all.map((card) => card.getAttribute("aria-label") ?? "no name"),
+          );
+      const before = await cards();
+      await reopenWith(page, screen, "/ledger/expense-holds", () => [
+        WAITING_SUPPLIER_BILL,
+        WAITING_PAID_AT_ONCE,
+      ]);
+      const after = await cards();
+      const shot = async (state: string) => {
+        await page.screenshot({
+          path: join(
+            SHOTS,
+            `waiting-supplier-bill-${language}-${String(width)}x${String(height)}-${state}.png`,
+          ),
+          fullPage: true,
+        });
+      };
+      await shot("rest");
+      const problems = await page.evaluate(waitingBill, {
+        bill: WAITING_SUPPLIER_BILL.bill_number,
+        paidAtOnce: WAITING_PAID_AT_ONCE.bill_number,
+        mark: WAITING_MARK[language],
+        desktop,
+      });
+      if (!desktop) await shot("slid");
+      if (before.length !== 3)
+        problems.unshift(
+          `the check proves nothing here: ${String(before.length)} cards, not 3`,
+        );
+      if (after.join(" / ") !== before.join(" / "))
+        problems.push(
+          `the cards changed with the waiting bill: "${after.join(" / ")}", not "${before.join(" / ")}"`,
+        );
       expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
     });
   }
