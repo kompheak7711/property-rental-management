@@ -126,24 +126,31 @@ export function OpeningBalances({
 }: OpeningBalancesProps) {
   const read = useCallback(() => api.read(propertyId), [api, propertyId]);
   const { data, failed, reload } = useRead<OpeningSheet>(active, read);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ propertyId: string; text: string } | null>(
+    null,
+  );
   const head = <PageHeader summary={lt(language, "ob_sub")} />;
+  // Also without the sheet: what was saved stays said when the read after it fails (DL-395).
+  const saved = (
+    <Done text={done?.propertyId === propertyId ? done.text : null} />
+  );
   if (data === null) {
     return (
       <>
         {head}
+        {saved}
         <Waiting failed={failed} language={language} onRetry={reload} />
       </>
     );
   }
   const finish = (text: string) => {
-    setDone(text);
+    setDone({ propertyId, text });
     reload();
   };
   return (
     <>
       {head}
-      <Done text={done} />
+      {saved}
       {data.opening === null ? (
         <StartCard
           api={api}
