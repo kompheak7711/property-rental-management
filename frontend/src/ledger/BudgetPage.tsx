@@ -29,6 +29,7 @@ import {
   type BudgetSheet,
   budgetApi as defaultBudgetApi,
 } from "./budgetClient";
+import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import { Done, Failure, FieldError, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthName, monthShort } from "./text";
@@ -87,10 +88,19 @@ function stageOf(latest: Budget | null): Stage {
   return "DRAFT";
 }
 
-/** The sheet, with the Property it was read for. */
+/** The last send, when it got no clear answer: what was sent, and the Property and year it was for.
+ * The server may have these amounts. */
+interface NotKnown {
+  key: string;
+  amounts: Amounts;
+}
+
+/** The sheet, with the Property it was read for. `after` is the send with no clear answer that was
+ * already there when the read began: only such a read can tell what became of it. */
 interface SheetOf {
   propertyId: string;
   sheet: BudgetSheet;
+  after: NotKnown | null;
 }
 
 /** The amounts typed for one Property and year. `sent` is what went through from this screen, until
@@ -157,16 +167,21 @@ export function BudgetPage({
   const canPrepare = may("ledger.budgets.prepare");
   const canApprove = may("ledger.budgets.approve");
   const [year, setYear] = useState<number | null>(null);
-  const read = useCallback(
-    () =>
-      api.read(propertyId, year).then(
-        (sheet): SheetOf => ({
-          propertyId,
-          sheet,
-        }),
-      ),
-    [api, propertyId, year],
-  );
+  const [notKnown, setNotKnown] = useState<NotKnown | null>(null);
+  const notKnownNow = useRef(notKnown);
+  useEffect(() => {
+    notKnownNow.current = notKnown;
+  }, [notKnown]);
+  const read = useCallback(() => {
+    const after = notKnownNow.current;
+    return api.read(propertyId, year).then(
+      (sheet): SheetOf => ({
+        propertyId,
+        sheet,
+        after,
+      }),
+    );
+  }, [api, propertyId, year]);
   const answer = useRead<SheetOf>(active && propertyId !== "", read);
   // A send can end after the Property or the year was changed: the page then reads what it shows.
   const reload = useRef(answer.reload);
@@ -176,7 +191,15 @@ export function BudgetPage({
   const [typed, setTyped] = useState<Record<string, Typed>>({});
   const readNow = answer.data;
   useEffect(() => {
-    if (readNow !== null) setTyped((all) => afterRead(all, readNow));
+    if (readNow === null) return;
+    setTyped((all) => afterRead(all, readNow));
+    const { after, propertyId: of, sheet } = readNow;
+    if (
+      after !== null &&
+      sheet.year !== null &&
+      after.key === typedKey(of, sheet.year)
+    )
+      setNotKnown((last) => (last === after ? null : last));
   }, [readNow]);
   useNotSentGuard(
     Object.values(typed).some(notSentYet),
@@ -229,6 +252,16 @@ export function BudgetPage({
   const lines = linesOf(amounts);
   const mine = latest !== null && latest.created_by === actorId;
   const label = String(shown);
+  const sentNotKnown = notKnown?.key === key ? notKnown.amounts : null;
+  /** The amounts on the page are in no send: never said of amounts that may be saved (DL-395). */
+  const warns =
+    editable &&
+    own !== undefined &&
+    notSentYet(own) &&
+    (sentNotKnown === null || !same(own.amounts, sentNotKnown));
+  // The page holds this message itself, not `useBusy`: a new read takes it away.
+  const failure =
+    notKnown !== null && !work.busy ? lt(language, "f_unknown") : work.failure;
 
   const finished = (text: string) => {
     setAsking(null);
@@ -236,13 +269,17 @@ export function BudgetPage({
     reload.current();
   };
   /** Puts the amounts of one account on the page. Amounts put back to the start are not kept, but
-   * while a send is running they are: they are not what is being sent. */
+   * while a send is running, or after one with no clear answer, they are: they are not what was
+   * sent. */
   const keep = (code: string, values: readonly number[]) => {
     const next = { ...amounts, [code]: values };
     setTyped((all) => {
       const { [key]: before, ...others } = all;
       const sent = before?.sent ?? null;
-      return sent === null && !work.busy && same(next, start)
+      return sent === null &&
+        !work.busy &&
+        sentNotKnown === null &&
+        same(next, start)
         ? others
         : { ...others, [key]: { amounts: next, sent } };
     });
@@ -250,10 +287,21 @@ export function BudgetPage({
   const sendNow = (note: string | null) => {
     work.run(
       async () => {
-        await api.send(propertyId, shown, lines, note);
+        try {
+          await api.send(propertyId, shown, lines, note);
+        } catch (error) {
+          if (!(error instanceof LedgerError) || error.mayBeSaved) return null;
+          setNotKnown(null);
+          throw error;
+        }
         return lt(language, canApprove ? "bu_done" : "bu_sent", label);
       },
       (text) => {
+        if (text === null) {
+          setNotKnown({ key, amounts });
+          return;
+        }
+        setNotKnown(null);
         // An account put on the page while this was on its way stays not sent.
         setTyped((all) => {
           const now = all[key];
@@ -267,6 +315,7 @@ export function BudgetPage({
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
+    setNotKnown(null);
     work.run(async () => {
       await api.decide(propertyId, latest.id, approve, note);
       return lt(language, approve ? "bu_done" : "bu_backed_t", label);
@@ -339,7 +388,7 @@ export function BudgetPage({
     <>
       {header}
       <Done text={done} />
-      {editable && own !== undefined && notSentYet(own) && (
+      {warns && (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{lt(language, "bu_not_sent")}</p>
@@ -386,7 +435,7 @@ export function BudgetPage({
             </p>
           </div>
         )}
-        <Failure text={work.failure} />
+        <Failure text={failure} />
         <BudgetTable
           accounts={data.accounts}
           amounts={amounts}
@@ -418,7 +467,7 @@ export function BudgetPage({
       {asking !== null && (
         <NoteDialog
           busy={work.busy}
-          failure={work.failure}
+          failure={failure}
           language={language}
           onClose={() => {
             setAsking(null);
