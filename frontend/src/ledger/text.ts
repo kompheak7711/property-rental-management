@@ -143,6 +143,17 @@ const TEXT = {
     "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.",
     "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមផ្ទុកទំព័រឡើងវិញ ហើយពិនិត្យមើលមុនពេលអ្នកព្យាយាមម្តងទៀត។",
   ],
+  // DL-397: the same, in a dialog whose save takes a key, so the same button is safe. The owner set
+  // the Khmer of this sentence and the next on 17/12/2026.
+  f_same_button: [
+    "The app did not get a clear answer, so it is not known if this was saved. Press the same button again: it is saved only once. Or press Cancel and check the page.",
+    "កម្មវិធីមិនបានទទួលចម្លើយច្បាស់លាស់ទេ ដូច្នេះមិនដឹងថាបានរក្សាទុកឬអត់។ សូមចុចប៊ូតុងដដែលម្តងទៀត៖ វានឹងរក្សាទុកតែម្តងប៉ុណ្ណោះ។ ឬចុច «បោះបង់» ហើយពិនិត្យមើលទំព័រ។",
+  ],
+  // DL-397: an earlier try was saved, and the last press sent something else with the same key.
+  f_earlier_saved: [
+    "An earlier try was saved. This last try did not change it. Press Cancel and check the page.",
+    "ការព្យាយាមមុនមួយបានរក្សាទុកហើយ។ ការព្យាយាមចុងក្រោយនេះមិនបានប្តូរវាទេ។ សូមចុច «បោះបង់» ហើយពិនិត្យមើលទំព័រ។",
+  ],
   // new
   f_refused: ["This could not be completed: {0}", "កម្មវិធីបានបដិសេធ៖ {0}"],
   // Added to the saved message when the read after the save failed. The Khmer is new and needs the
