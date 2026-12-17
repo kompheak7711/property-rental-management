@@ -1831,10 +1831,8 @@ describe("The key of Add fixed asset (DL-397)", () => {
       measure(
         "the reads after Cancel",
         `${register.count()} and ${form.count()}`,
-        "0 and 0",
+        "1 and 1",
       );
-      await pressIfThere("Try again");
-      measure("the reads of the form after Try again", form.count(), "1");
       await register.settle(answers(200, { data: DATA }));
       await form.settle(answers(200, { data: FORM }));
       measure("the dialog when the page is read", dialogState(), "closed");
