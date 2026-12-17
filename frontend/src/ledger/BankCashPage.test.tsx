@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,10 +7,33 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  A_KEY,
+  type Answer,
+  answers,
+  EARLIER_SAVED,
+  faultList,
+  inputBeside,
+  keptSaves,
+  keyBeside,
+  keyForm,
+  lost,
+  NOT_KNOWN,
+  NOT_SAVED,
+  refuses,
+  SAME_BUTTON,
+  signIn,
+  UNREAD,
+} from "../test/ledgerSaves";
 import { BankCashPage } from "./BankCashPage";
-import type { BankCash, CashApi, CountHold } from "./cashClient";
+import {
+  type BankCash,
+  type CashApi,
+  cashApi,
+  type CountHold,
+} from "./cashClient";
 import { LedgerError } from "./ledgerClient";
 
 afterEach(() => {
@@ -175,6 +199,20 @@ async function press(name: string | RegExp): Promise<void> {
 async function openTab(name: string): Promise<void> {
   const tab = await waitFor(() => screen.getByRole("tab", { name }));
   fireEvent.click(tab);
+}
+
+/** "closed", "open", or "open: " and what the dialog says is wrong. */
+function dialogState(): string {
+  const dialog = screen.queryByRole("dialog");
+  if (dialog === null) return "closed";
+  const alert = within(dialog).queryByRole("alert");
+  return alert === null ? "open" : `open: ${alert.textContent}`;
+}
+
+function savedMessage(): string {
+  return (
+    document.querySelector(".ui-notice.ok")?.textContent.trim() ?? "not shown"
+  );
 }
 
 describe("Bank and cash", () => {
@@ -570,36 +608,47 @@ describe("Bank and cash", () => {
     expect(
       await screen.findByText("Funds transferred. Entry JE260570."),
     ).toBeInTheDocument();
-    expect(api.moveMoney).toHaveBeenCalledWith("prop-1", {
-      moved_on: "2026-11-03",
-      from_code: "1010",
-      to_code: "1020",
-      amount_cents: 30_000,
-      received_cents: null,
-      riel_amount_minor: null,
-      exchange_rate_record_id: null,
-    });
+    expect(api.moveMoney).toHaveBeenCalledWith(
+      "prop-1",
+      {
+        moved_on: "2026-11-03",
+        from_code: "1010",
+        to_code: "1020",
+        amount_cents: 30_000,
+        received_cents: null,
+        riel_amount_minor: null,
+        exchange_rate_record_id: null,
+      },
+      A_KEY,
+    );
     expect(api.entryOf).toHaveBeenCalledWith("prop-1", "money-move", "move-1");
   });
 
-  it("TEST-FE-2819 (UX-45) Bank and cash: a transfer with no clear answer, and a saved transfer whose entry number cannot be read, say it is not known if this was saved, never that it was not saved", async () => {
-    const NOT_KNOWN =
-      "The app did not get a clear answer, so it is not known if this was saved. Reload the page and check before you try again.";
-    const cases: [string, Partial<CashApi>][] = [];
+  it("TEST-FE-2819 (UX-45, DL-397) Bank and cash: a transfer with no clear answer says it is not known if this was saved and to press the same button again; a saved transfer whose entry number cannot be read says that it was saved; neither says that it was not saved", async () => {
+    const cases: [
+      name: string,
+      extra: Partial<CashApi>,
+      dialog: string,
+      message: string,
+    ][] = [];
     for (const error of [new LedgerError(), new LedgerError(503, null)]) {
       const how = String(error.status ?? "no answer");
       cases.push(
         [
           `the transfer got no clear answer (${how})`,
           { moveMoney: vi.fn(() => Promise.reject(error)) },
+          `open: ${SAME_BUTTON}`,
+          "not shown",
         ],
         [
           `the transfer was saved and its entry number could not be read (${how})`,
           { entryOf: vi.fn(() => Promise.reject(error)) },
+          "closed",
+          `Funds transferred. Entry —. ${UNREAD}`,
         ],
       );
     }
-    for (const [name, extra] of cases) {
+    for (const [name, extra, right, message] of cases) {
       cleanup();
       const api = fakeApi(extra);
       show(api);
@@ -611,20 +660,12 @@ describe("Bank and cash", () => {
       fireEvent.click(
         within(dialog).getByRole("button", { name: "Transfer funds" }),
       );
-      const said = (await within(dialog).findByRole("alert")).textContent;
+      await waitFor(() => {
+        expect(dialogState()).not.toBe("open");
+      });
       const where = `Bank and cash, Fund transfer, ${name}`;
-      expect
-        .soft(
-          said,
-          `${where}: expected the dialog to say "${NOT_KNOWN}"; found "${said}"`,
-        )
-        .toBe(NOT_KNOWN);
-      expect
-        .soft(
-          document.querySelector(".ui-notice.ok"),
-          `${where}: expected no saved message`,
-        )
-        .toBeNull();
+      expect.soft(dialogState(), `${where}: the dialog`).toBe(right);
+      expect.soft(savedMessage(), `${where}: the saved message`).toBe(message);
       expect
         .soft(api.moveMoney, `${where}: the times the transfer was sent`)
         .toHaveBeenCalledTimes(1);
@@ -657,8 +698,10 @@ describe("Bank and cash", () => {
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Transfer funds" }),
     );
-    await waitFor(() => {
-      expect(api.moveMoney).toHaveBeenCalledWith("prop-1", {
+    await screen.findByText("Funds transferred. Entry JE260570.");
+    expect(api.moveMoney).toHaveBeenCalledWith(
+      "prop-1",
+      {
         moved_on: "2026-11-03",
         from_code: "1011",
         to_code: "1020",
@@ -666,8 +709,9 @@ describe("Bank and cash", () => {
         received_cents: 5_125,
         riel_amount_minor: 205_000,
         exchange_rate_record_id: "rate-1",
-      });
-    });
+      },
+      A_KEY,
+    );
   });
 
   it("TEST-FE-1188 tops up petty cash only up to the float", async () => {
@@ -693,11 +737,15 @@ describe("Bank and cash", () => {
     expect(
       await screen.findByText("Petty cash topped up $44.50. Entry JE260570."),
     ).toBeInTheDocument();
-    expect(api.topUp).toHaveBeenCalledWith("prop-1", {
-      topped_up_on: "2026-11-03",
-      from_code: "1010",
-      amount_cents: 4_450,
-    });
+    expect(api.topUp).toHaveBeenCalledWith(
+      "prop-1",
+      {
+        topped_up_on: "2026-11-03",
+        from_code: "1010",
+        amount_cents: 4_450,
+      },
+      A_KEY,
+    );
   });
 
   it("TEST-FE-1189 lets only the Owner record Owner money, with a note", async () => {
@@ -733,13 +781,595 @@ describe("Bank and cash", () => {
         "Owner's drawing of $100.00 recorded. Entry JE260570.",
       ),
     ).toBeInTheDocument();
-    expect(api.ownerMoney).toHaveBeenCalledWith("prop-1", {
-      direction: "OUT",
-      moved_on: "2026-11-03",
-      account_code: "1020",
-      amount_cents: 10_000,
-      note: "Owner's school fees",
+    expect(api.ownerMoney).toHaveBeenCalledWith(
+      "prop-1",
+      {
+        direction: "OUT",
+        moved_on: "2026-11-03",
+        account_code: "1020",
+        amount_cents: 10_000,
+        note: "Owner's school fees",
+      },
+      A_KEY,
+    );
+  });
+});
+
+/* ---------- DL-397: Fund transfer, Owner's capital and drawings, Top up petty cash send a key ---------- */
+
+/** One of the three money dialogs, with everything the save needs typed in. */
+interface MoneySave {
+  name: string;
+  /** The button of the page that opens the dialog. */
+  opener: string;
+  fill: (dialog: HTMLElement) => void;
+  send: string;
+  /** The field that a press with another input changes, and its other value. */
+  other: [label: RegExp, value: string];
+  /** The saved message, with this entry number. */
+  saved: (entry: string) => string;
+}
+
+function type(dialog: HTMLElement, label: string | RegExp, value: string) {
+  fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+}
+
+const TRANSFER: MoneySave = {
+  name: "Fund transfer",
+  opener: "Fund transfer",
+  fill: (dialog) => {
+    type(dialog, /^Amount/, "300");
+  },
+  send: "Transfer funds",
+  other: [/^Amount/, "200"],
+  saved: (entry) => `Funds transferred. Entry ${entry}.`,
+};
+
+const RIEL_TRANSFER: MoneySave = {
+  ...TRANSFER,
+  name: "Fund transfer of riel",
+  fill: (dialog) => {
+    type(dialog, "From", "1011");
+    type(dialog, /^Riel amount/, "205,000");
+  },
+  other: [/^Riel amount/, "100,000"],
+};
+
+const CAPITAL: MoneySave = {
+  name: "Capital contribution",
+  opener: "Owner's capital and drawings",
+  fill: (dialog) => {
+    type(dialog, /^Amount/, "100");
+    type(dialog, /^Note/, "For the new roof");
+  },
+  send: "Save",
+  other: [/^Amount/, "90"],
+  saved: (entry) => `Capital contribution of $100.00 recorded. Entry ${entry}.`,
+};
+
+const DRAWING: MoneySave = {
+  ...CAPITAL,
+  name: "Owner's drawing",
+  fill: (dialog) => {
+    fireEvent.click(within(dialog).getByLabelText(/^Owner's drawing/));
+    CAPITAL.fill(dialog);
+  },
+  saved: (entry) => `Owner's drawing of $100.00 recorded. Entry ${entry}.`,
+};
+
+const TOP_UP: MoneySave = {
+  name: "Top up petty cash",
+  opener: "Top up petty cash",
+  fill: (dialog) => {
+    type(dialog, /^Amount/, "44.50");
+  },
+  send: "Top up",
+  other: [/^Amount/, "40"],
+  saved: (entry) => `Petty cash topped up $44.50. Entry ${entry}.`,
+};
+
+const MONEY_SAVES = [TRANSFER, RIEL_TRANSFER, CAPITAL, DRAWING, TOP_UP];
+const OPENERS = [TOP_UP.opener, CAPITAL.opener, TRANSFER.opener];
+
+const recorded = answers(201, { data: { id: "record-1" } });
+const entryRead = answers(200, { data: { entry_number: "JE260570" } });
+const monthClosed = refuses(
+  422,
+  "This month is closed",
+  "LEDGER_MONEY_INVALID",
+);
+/** The answers of the server that name nothing of the Ledger. */
+const signedOut = refuses(401, "Sign in", "UNAUTHORIZED");
+const plain403 = refuses(403, "Not permitted", "FORBIDDEN");
+const badBody = refuses(422, "Not the schema", "VALIDATION_ERROR");
+/** The key is stored with another input. */
+const reusedKey = refuses(409, "Already used", "IDEMPOTENCY_KEY_REUSED");
+const notReady = refuses(503, "Not available", "SERVICE_UNAVAILABLE");
+const CLOSED_MONTH = "This could not be completed: This month is closed";
+
+/** The balances of `DATA` after someone else moved money, with a new exchange rate. */
+const CHANGED: BankCash = {
+  ...DATA,
+  rate: { id: "rate-2", khr_per_usd: 4_000 },
+  petty: {
+    code: "1030",
+    float_cents: 20_000,
+    balance_cents: 19_000,
+    waiting: [],
+  },
+  riel: {
+    code: "1011",
+    held_riel: 300_000,
+    book_cents: 7_500,
+    last_month_end: "2026-10-31",
+    last_entry_number: "JE260565",
+  },
+  money_accounts: DATA.money_accounts.map((account) => ({
+    ...account,
+    balance_cents: 5_000,
+  })),
+};
+/** Petty cash in `DATA` and in `CHANGED`: it shows which balances the page has. */
+const OLD_BALANCE = "$155.50";
+const NEW_BALANCE = "$190.00";
+
+/** Lets every promise that can settle now do so, and draws the page again. */
+function settled(): Promise<void> {
+  return act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
     });
+  });
+}
+
+/** The reads of the page. Those started after `hold` stay open until `settle`. */
+function pageReads() {
+  let held = false;
+  let count = 0;
+  let waiting: {
+    resolve: (data: BankCash) => void;
+    reject: (error: Error) => void;
+  }[] = [];
+  return {
+    read: () => {
+      count += 1;
+      if (!held) return Promise.resolve(DATA);
+      return new Promise<BankCash>((resolve, reject) => {
+        waiting.push({ resolve, reject });
+      });
+    },
+    /** From now on the reads stay open, and they are counted from 0. */
+    hold: () => {
+      held = true;
+      count = 0;
+    },
+    count: () => String(count),
+    /** The open reads get `CHANGED`, or they fail. The reads stay held. */
+    settle: async (how: "answer" | "fail") => {
+      for (const one of waiting)
+        if (how === "answer") one.resolve(CHANGED);
+        else one.reject(new LedgerError(503, null));
+      waiting = [];
+      await settled();
+    },
+  };
+}
+
+/** The three saves and the read of the entry go through the real client; the page is made up. */
+function realApi(reads: ReturnType<typeof pageReads>): CashApi {
+  return fakeApi({
+    read: reads.read,
+    moveMoney: cashApi.moveMoney,
+    ownerMoney: cashApi.ownerMoney,
+    topUp: cashApi.topUp,
+    entryOf: cashApi.entryOf,
+  });
+}
+
+/** "on", "off" or "not there". */
+function buttonState(name: string, inDialog = false): string {
+  const place = inDialog ? screen.queryByRole("dialog") : document.body;
+  const button =
+    place === null
+      ? null
+      : within(place).queryByRole<HTMLButtonElement>("button", { name });
+  if (button === null) return "not there";
+  return button.disabled ? "off" : "on";
+}
+
+function openersState(): string {
+  return OPENERS.map((name) => buttonState(name)).join(", ");
+}
+
+/** Presses the button when it is there; the checks after it name what is wrong. */
+async function pressIfThere(name: string, inDialog = false): Promise<void> {
+  const place = inDialog ? screen.queryByRole("dialog") : document.body;
+  const button =
+    place === null ? null : within(place).queryByRole("button", { name });
+  if (button === null) return;
+  fireEvent.click(button);
+  await settled();
+}
+
+async function openDialog(save: MoneySave): Promise<void> {
+  await press(save.opener);
+  save.fill(await screen.findByRole("dialog"));
+}
+
+/** Presses the send button, and waits until nothing runs: Cancel is off only while a save runs. */
+async function sendAndFinish(save: MoneySave): Promise<void> {
+  await pressIfThere(save.send, true);
+  await waitFor(() => {
+    expect(
+      buttonState("Cancel", true),
+      `${save.name}: the save does not end`,
+    ).not.toBe("off");
+  });
+}
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+/** "kept", or "lost": nothing has the focus, or a button that is off, which a browser drops. */
+function focusState(): string {
+  const place = document.activeElement;
+  if (place === null || place === document.body) return "lost";
+  return place instanceof HTMLButtonElement && place.disabled ? "lost" : "kept";
+}
+
+function balanceShown(): string {
+  if (screen.queryByText(OLD_BALANCE) !== null) return "the old ones";
+  return screen.queryByText(NEW_BALANCE) === null ? "none" : "the new ones";
+}
+
+describe("The key of a money save (DL-397)", () => {
+  beforeEach(() => {
+    signIn();
+    document.addEventListener("click", focusPressed, true);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2854 (UX-45, DL-397) Fund transfer, Owner's capital and drawings and Top up petty cash through the real client: each dialog sends one key; after no clear answer the second press sends the same key and the same input and is saved; a new dialog sends another key; after each other answer the dialog says what is true, and its button is on only where a press can help", async () => {
+    const { state, report } = faultList();
+
+    // 1. No clear answer, the same button again, and then a new dialog on the same page.
+    for (const save of MONEY_SAVES) {
+      const measure = state(save.name);
+      let answer: Answer = lost;
+      const sent = keptSaves(
+        () => answer,
+        () => entryRead,
+      );
+      cleanup();
+      show(realApi(pageReads()));
+      await openDialog(save);
+      await sendAndFinish(save);
+      measure("the key of the first press", keyForm(sent[0]), "a UUID");
+      measure(
+        "the dialog after no clear answer",
+        dialogState(),
+        `open: ${SAME_BUTTON}`,
+      );
+      measure(
+        "its button after no clear answer",
+        buttonState(save.send, true),
+        "on",
+      );
+      answer = recorded;
+      await sendAndFinish(save);
+      measure("the times it was sent", String(sent.length), "2");
+      measure(
+        "the key of the second press",
+        keyBeside(sent[1], sent[0]),
+        "the same key",
+      );
+      measure(
+        "the input of the second press",
+        inputBeside(sent[1], sent[0]),
+        "the same input",
+      );
+      measure("the dialog after the second press", dialogState(), "closed");
+      measure("the saved message", savedMessage(), save.saved("JE260570"));
+      await pressIfThere("Cancel", true);
+      await openDialog(save);
+      await sendAndFinish(save);
+      measure(
+        "the key of a new dialog",
+        keyBeside(sent[2], sent[0]),
+        "another key",
+      );
+    }
+    report("The same button again after no clear answer");
+
+    // 2. What the dialog says after the last of its presses, and its button.
+    const rows: [
+      name: string,
+      presses: Answer[],
+      says: string,
+      button: "on" | "off",
+    ][] = [
+      ["refused at the first press (422)", [monthClosed], CLOSED_MONTH, "on"],
+      ["signed out at the first press (401)", [signedOut], NOT_SAVED, "on"],
+      [
+        "no right at the first press (403)",
+        [plain403],
+        "You do not have permission to do this.",
+        "on",
+      ],
+      [
+        "refused at both presses (422)",
+        [monthClosed, monthClosed],
+        CLOSED_MONTH,
+        "on",
+      ],
+      ["a reused key at the first press", [reusedKey], EARLIER_SAVED, "off"],
+      [
+        "no clear answer, then a 422 of the Ledger",
+        [lost, monthClosed],
+        CLOSED_MONTH,
+        "on",
+      ],
+      ["no clear answer, then a 401", [lost, signedOut], NOT_KNOWN, "off"],
+      ["no clear answer, then a plain 403", [lost, plain403], NOT_KNOWN, "off"],
+      [
+        "no clear answer, then a 422 for a bad body",
+        [lost, badBody],
+        NOT_KNOWN,
+        "off",
+      ],
+      ["no clear answer, then a 503", [lost, notReady], SAME_BUTTON, "on"],
+    ];
+    for (const save of MONEY_SAVES)
+      for (const [name, presses, says, button] of rows) {
+        const measure = state(`${save.name}, ${name}`);
+        let answer: Answer = lost;
+        const sent = keptSaves(
+          () => answer,
+          () => entryRead,
+        );
+        cleanup();
+        show(realApi(pageReads()));
+        await openDialog(save);
+        for (const press of presses) {
+          answer = press;
+          await sendAndFinish(save);
+        }
+        measure("the dialog", dialogState(), `open: ${says}`);
+        measure("its button", buttonState(save.send, true), button);
+        measure(
+          "the times it was sent",
+          String(sent.length),
+          String(presses.length),
+        );
+        measure(
+          "the key of the last press",
+          keyBeside(sent[presses.length - 1], sent[0]),
+          "the same key",
+        );
+        measure("the saved message", savedMessage(), "not shown");
+      }
+    report("Each answer to a press");
+
+    // 3. The first try was stored, and the second press sends something else with its key.
+    for (const save of MONEY_SAVES) {
+      const measure = state(`${save.name}, changed after no clear answer`);
+      let answer: Answer = lost;
+      const sent = keptSaves(
+        () => answer,
+        () => entryRead,
+      );
+      cleanup();
+      show(realApi(pageReads()));
+      await openDialog(save);
+      await sendAndFinish(save);
+      type(screen.getByRole("dialog"), ...save.other);
+      answer = reusedKey;
+      await sendAndFinish(save);
+      measure(
+        "the input of the second press",
+        inputBeside(sent[1], sent[0]),
+        "another input",
+      );
+      measure(
+        "the key of the second press",
+        keyBeside(sent[1], sent[0]),
+        "the same key",
+      );
+      measure("the dialog", dialogState(), `open: ${EARLIER_SAVED}`);
+      measure("its button", buttonState(save.send, true), "off");
+      measure("the saved message", savedMessage(), "not shown");
+    }
+    report("A changed field after no clear answer");
+  });
+
+  it("TEST-FE-2856 (UX-42, UX-45, DL-397) Fund transfer, Owner's capital and drawings and Top up petty cash: a saved record whose entry cannot be read is said to be saved; Cancel after no clear answer takes the old balances away and reads the page again, with the three buttons off and the focus kept; a read of the page while a dialog is open never takes the dialog away and never changes what it sends", async () => {
+    const { state, report } = faultList();
+
+    // 1. The record is saved, and the read of its entry number fails.
+    for (const save of MONEY_SAVES)
+      for (const [how, entry] of [
+        ["no answer", lost],
+        ["401", signedOut],
+        ["404", refuses(404, "Not found", "NOT_FOUND")],
+        ["503", notReady],
+      ] as const) {
+        const measure = state(
+          `${save.name}, the entry could not be read (${how})`,
+        );
+        const sent = keptSaves(
+          () => recorded,
+          () => entry,
+        );
+        const reads = pageReads();
+        cleanup();
+        show(realApi(reads));
+        await openDialog(save);
+        reads.hold();
+        await sendAndFinish(save);
+        measure("the dialog", dialogState(), "closed");
+        measure(
+          "the saved message",
+          savedMessage(),
+          `${save.saved("—")} ${UNREAD}`,
+        );
+        measure("the times it was sent", String(sent.length), "1");
+        measure("the reads of the page after it", reads.count(), "1");
+      }
+    report("A saved record whose entry could not be read");
+
+    // 2. Cancel or Escape, and what the page does after it.
+    const close = async (
+      save: MoneySave,
+      how: string,
+      presses: Answer[],
+      known: boolean,
+      key: "Cancel" | "Escape" = "Cancel",
+    ) => {
+      const measure = state(`${save.name}, ${key} after ${how}`);
+      let answer: Answer = lost;
+      keptSaves(
+        () => answer,
+        () => entryRead,
+      );
+      const reads = pageReads();
+      cleanup();
+      show(realApi(reads));
+      await openDialog(save);
+      for (const press of presses) {
+        answer = press;
+        await sendAndFinish(save);
+      }
+      reads.hold();
+      if (key === "Cancel") await pressIfThere("Cancel", true);
+      else {
+        fireEvent.keyDown(document, { key: "Escape" });
+        await settled();
+      }
+      measure("the dialog", dialogState(), "closed");
+      measure("the reads of the page", reads.count(), known ? "0" : "1");
+      measure(
+        "the balances while the page is read",
+        balanceShown(),
+        known ? "the old ones" : "none",
+      );
+      measure(
+        "the three buttons while the page is read",
+        openersState(),
+        known ? "on, on, on" : "off, off, off",
+      );
+      measure("the focus while the page is read", focusState(), "kept");
+      if (known) return;
+      await reads.settle("fail");
+      measure(
+        "the three buttons after the read failed",
+        openersState(),
+        "off, off, off",
+      );
+      measure("the focus after the read failed", focusState(), "kept");
+      await pressIfThere("Try again");
+      await reads.settle("answer");
+      measure(
+        "the balances when the page is read",
+        balanceShown(),
+        "the new ones",
+      );
+      measure(
+        "the three buttons when the page is read",
+        openersState(),
+        "on, on, on",
+      );
+      measure("the dialog when the page is read", dialogState(), "closed");
+    };
+    for (const save of MONEY_SAVES) {
+      await close(save, "no clear answer", [lost], false);
+      await close(save, "a reused key", [reusedKey], false);
+      await close(
+        save,
+        "no clear answer and then a refusal of the Ledger",
+        [lost, monthClosed],
+        false,
+      );
+      await close(save, "a refusal (422)", [monthClosed], true);
+    }
+    await close(TRANSFER, "no clear answer", [lost], false, "Escape");
+    report("The page after the dialog is closed");
+
+    // 3. The page was opened before, so it shows its balances while it reads them again, and a
+    // dialog can be opened and sent meanwhile.
+    for (const save of MONEY_SAVES)
+      for (const how of ["answer", "fail"] as const)
+        for (const running of [false, true]) {
+          const measure = state(
+            `${save.name}, the page ${how === "answer" ? "gets new balances and a new rate" : "cannot be read"} ${running ? "while a save is running that then gets no clear answer" : "after no clear answer"}`,
+          );
+          let lose: () => void = () => undefined;
+          let answer: Answer = running
+            ? () =>
+                new Promise<Response>((_resolve, reject) => {
+                  lose = () => {
+                    reject(new TypeError("Failed to fetch"));
+                  };
+                })
+            : lost;
+          const sent = keptSaves(
+            () => answer,
+            () => entryRead,
+          );
+          const reads = pageReads();
+          const api = realApi(reads);
+          const page = (active: boolean) => (
+            <BankCashPage
+              active={active}
+              api={api}
+              capabilities={null}
+              language="en"
+              propertyId="prop-1"
+            />
+          );
+          cleanup();
+          const { rerender } = render(page(true));
+          await settled();
+          rerender(page(false));
+          reads.hold();
+          rerender(page(true));
+          await openDialog(save);
+          await pressIfThere(save.send, true);
+          await reads.settle(how);
+          if (running) {
+            measure(
+              "the dialog while the save is running",
+              dialogState(),
+              "open",
+            );
+            lose();
+            await settled();
+          }
+          measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+          measure("its button", buttonState(save.send, true), "on");
+          answer = recorded;
+          await sendAndFinish(save);
+          measure("the times it was sent", String(sent.length), "2");
+          measure(
+            "the key of the second press",
+            keyBeside(sent[1], sent[0]),
+            "the same key",
+          );
+          measure(
+            "the input of the second press",
+            inputBeside(sent[1], sent[0]),
+            "the same input",
+          );
+          measure("the dialog after the second press", dialogState(), "closed");
+          measure("the saved message", savedMessage(), save.saved("JE260570"));
+        }
+    report("A read of the page while the dialog is open");
   });
 });
 
