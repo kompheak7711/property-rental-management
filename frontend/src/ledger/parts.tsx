@@ -1,7 +1,7 @@
 // R8 (DL-322): the form parts the Ledger pages share (Spending, Bank and cash, Fixed assets, Month
 // end, Budget, Books check, Opening), moved word for word from SpendingPage.tsx.
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Icon } from "../shell/icons";
 import { type Language } from "../signInText";
 import { beforeSave, LedgerError } from "./ledgerClient";
@@ -150,6 +150,23 @@ const LEDGER_REFUSALS: ReadonlySet<string> = new Set([
 
 function refusedByLedger(error: LedgerError): boolean {
   return error.code !== null && LEDGER_REFUSALS.has(error.code);
+}
+
+/** Keeps the focus on a page that is read again (UX-42). `region` goes on a part that stays on the
+ * page meanwhile, with `tabIndex={-1}`. Call `keepFocus` before a dialog closes: `Dialog` gives the
+ * focus back to the button that opened it, and when that button is gone or off the region keeps
+ * it. */
+export function useKeptFocus(): {
+  region: RefObject<HTMLElement | null>;
+  keepFocus: () => void;
+} {
+  const region = useRef<HTMLElement>(null);
+  return {
+    region,
+    keepFocus: () => {
+      region.current?.focus({ preventScroll: true });
+    },
+  };
 }
 
 /* ---------- shared pieces ---------- */

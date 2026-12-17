@@ -83572,7 +83572,33 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
-      "notes": "Bank and cash (UX-45): a transfer with no answer or a 503, and a saved transfer whose entry number cannot be read, say it is not known if this was saved, never that it was not saved; no saved message shows and the transfer was sent once."
+      "notes": "Bank and cash (UX-45): a transfer with no answer or a 503 says it is not known if this was saved and to press the same button again, and no saved message shows; a saved transfer whose entry number cannot be read closes the dialog and says that it was saved, with a dash for the number, and not to send it again. Neither says that it was not saved, and the transfer was sent once."
+    },
+    {
+      "test_id": "TEST-FE-2854",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-395",
+        "DL-397",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Fund transfer (dollars and riel), Owner's capital and drawings and Top up petty cash through the real client (UX-45): each dialog sends one key; after no clear answer the button stays on and the second press sends the same key and the same input, is saved and shows the saved message; a new dialog sends another key. After each other answer, at a first or a second press: the Ledger's own refusal shows its reason with the button on; a reused key says that an earlier try was saved, with the button off, also when a field was changed; after no clear answer any other 4xx says it is not known, with the button off, and a 503 says to press the same button again."
+    },
+    {
+      "test_id": "TEST-FE-2856",
+      "upstream_ids": [
+        "DL-395",
+        "DL-397",
+        "UI-007",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The same three dialogs (UX-42, UX-45): a saved record whose entry cannot be read closes the dialog and is said to be saved, and is sent once. Cancel or Escape after no clear answer, or after a reused key, takes the old balances away and reads the page again, with the three buttons off until a read works and the focus kept; Cancel after a plain refusal reads nothing. A read of the page while a dialog is open, with new balances and a new rate or failed, never takes the dialog away and never changes the key or the input of the second press."
     },
     {
       "test_id": "TEST-FE-2786",
