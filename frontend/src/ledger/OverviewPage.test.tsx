@@ -167,12 +167,16 @@ const CASH: BankCash = {
   ],
 };
 
+/** The made-up requests have no supplier. */
+const NO_SUPPLIER = { supplier_id: null };
+
 function request(
   number: string,
   status: ExpenseRequest["status"],
   late: boolean,
 ): ExpenseRequest {
   return {
+    ...NO_SUPPLIER,
     id: number,
     request_number: number,
     kind: "REQUEST",

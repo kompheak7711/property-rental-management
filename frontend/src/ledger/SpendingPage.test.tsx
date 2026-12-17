@@ -98,8 +98,12 @@ const FORM: SpendingForm = {
   units: [{ id: "unit-1", unit_number: "U205" }],
 };
 
+/** The supplier of each made-up request, as the server sends it beside the name. */
+const REQUEST_SUPPLIER = { supplier_id: "sup-1" };
+
 function req(extra: Partial<ExpenseRequest>): ExpenseRequest {
   return {
+    ...REQUEST_SUPPLIER,
     id: "r-1",
     request_number: "ER270001",
     kind: "REQUEST",
@@ -5742,5 +5746,265 @@ describe("The key of a save (DL-397)", () => {
         true,
       );
     report("A step beside the save that fails after no clear answer");
+  });
+
+  it("TEST-FE-2855 (UX-45, DL-281) a repeated bill is never silent: Record bill searches with the supplier of the request and shows the bill it found before anything is sent; when the server says BILL_REPEATED and the search finds nothing, each of the four bill forms shows the warning and the field to write why, and a press with a reason saves", async () => {
+    signInToken(SIGNED_IN);
+    const { state, report } = faultList();
+    const ENGLISH = {
+      cancel: "Cancel",
+      repeat: "This bill looks entered already.",
+      why: "Why send it again?",
+      needed: "Write why you send this bill again.",
+    };
+    const KHMER: typeof ENGLISH = {
+      cancel: "បោះបង់",
+      repeat: "វិក្កយបត្រនេះហាក់ដូចជាបានបញ្ចូលរួចហើយ។",
+      why: "ហេតុអ្វីផ្ញើម្តងទៀត?",
+      needed: "សូមសរសេរមូលហេតុដែលអ្នកផ្ញើវិក្កយបត្រនេះម្តងទៀត។",
+    };
+    const REASON = "Bought twice";
+    const recordBill = saveNamed("Expense requests, Record bill");
+    const repeatedBill = refuses(
+      422,
+      "This bill looks entered already",
+      "BILL_REPEATED",
+    );
+
+    /** Opens the form. The made-up server saves a bill with a reason, and answers `save` to one
+     * without a reason. With `request`, the page reads that request through the real client. */
+    const openForm = async (
+      save: LedgerSave,
+      server: {
+        save: Answer;
+        search: (supplier: string | null) => RepeatedBill[];
+        request?: object;
+      },
+    ) => {
+      const supplierOf = (path: string) =>
+        new URL(path, "http://localhost").searchParams.get("supplier_id");
+      const sent: SentSave[] = keptSaves((path) => {
+        const body = sent.at(-1)?.body ?? "";
+        if (path.includes("/ledger/repeated-bills"))
+          return answers(200, { data: server.search(supplierOf(path)) });
+        if (body === "")
+          return answers(200, {
+            data: path.endsWith("/expense-requests")
+              ? [server.request]
+              : server.request,
+          });
+        return body.includes('"repeat_reason":null') ? server.save : recorded;
+      });
+      await openReal(save, {
+        form: () => Promise.resolve({ ...FORM }),
+        bill: fakeBillApi({ repeated: billApi.repeated }),
+        ...(server.request === undefined
+          ? {}
+          : { requests: spendingApi.requests, request: spendingApi.request }),
+      });
+      const saves = () => sent.filter((one) => one.body !== "");
+      return {
+        saves,
+        /** The reason in the last save. */
+        reason: () => {
+          const last = saves().at(-1);
+          if (last === undefined) return "nothing was sent";
+          const { bill } = JSON.parse(last.body) as {
+            bill: { repeat_reason: string | null };
+          };
+          return bill.repeat_reason ?? "none";
+        },
+        /** The supplier of each search, once. */
+        suppliers: () =>
+          [
+            ...new Set(
+              sent
+                .filter((one) => one.path.includes("/ledger/repeated-bills"))
+                .map((one) => supplierOf(one.path) ?? "none"),
+            ),
+          ].join(", "),
+      };
+    };
+    const pressAndFinish = async (save: LedgerSave, words = ENGLISH) => {
+      pressSend(save);
+      await waitFor(() => {
+        expect(
+          buttonState(words.cancel, true),
+          `${save.name}: the save does not end`,
+        ).not.toBe("off");
+      });
+    };
+    /** The warning of the open dialog, its records and its field. */
+    const warningOf = (words: typeof ENGLISH) => {
+      const dialog = within(screen.getByRole("dialog"));
+      const notice = dialog.queryByText(words.repeat)?.closest(".ui-notice");
+      const records = notice?.querySelector("ul");
+      return {
+        shown: shownText(notice !== null && notice !== undefined),
+        records:
+          records === null || records === undefined
+            ? "no list"
+            : [...records.querySelectorAll("li")]
+                .map((line) => line.textContent)
+                .join(", ") || "an empty list",
+        field: dialog.queryByLabelText((label) => label.startsWith(words.why)),
+      };
+    };
+    /** Presses until the bill is saved: no reason, again no reason, and then a reason. */
+    const checkWarning = async (
+      where: string,
+      save: LedgerSave,
+      { saves, reason }: Awaited<ReturnType<typeof openForm>>,
+      right: { records: string; sends: string },
+      words = ENGLISH,
+    ) => {
+      const measure = state(where);
+      measure(
+        "the warning before the press",
+        warningOf(words).shown,
+        "not shown",
+      );
+      await pressAndFinish(save, words);
+      const first = warningOf(words);
+      measure("the warning", first.shown, "shown");
+      measure("the records in the warning", first.records, right.records);
+      measure(
+        "the field to write why",
+        shownText(first.field !== null),
+        "shown",
+      );
+      measure("the dialog", dialogState(), "open");
+      measure(`the ${save.send} button`, buttonState(save.send, true), "on");
+      await pressAndFinish(save, words);
+      measure(
+        "the dialog after a press with no reason",
+        dialogState(),
+        `open: ${words.needed}`,
+      );
+      measure(
+        "the times it was sent before a reason",
+        String(saves().length),
+        right.sends,
+      );
+      const { field } = warningOf(words);
+      if (field !== null)
+        fireEvent.change(field, { target: { value: REASON } });
+      await pressAndFinish(save, words);
+      measure("the reason that was sent", reason(), REASON);
+      measure(
+        "the dialog after a press with a reason",
+        dialogState(),
+        "closed",
+      );
+      measure(
+        "the saved message",
+        shownText(savedMessage() !== "not shown"),
+        "shown",
+      );
+    };
+
+    // 1. Record bill for a request with a supplier: only a search with that supplier finds the bill.
+    const fromPage: LedgerSave = {
+      ...recordBill,
+      open: async () => {
+        window.location.hash = "#/exreqs/ER270003";
+        const dialog = await openFromHeader("Record bill");
+        await addBillPhoto(dialog, "bring_bill");
+        return dialog;
+      },
+    };
+    for (const [place, save] of [
+      ["from the list", recordBill],
+      ["from the page of the request", fromPage],
+    ] as const) {
+      const where = `Record bill ${place}, the request has a supplier`;
+      const opened = await openForm(save, {
+        save: repeatedBill,
+        search: (supplier) => (supplier === "sup-1" ? [SEEN] : []),
+        request: detailOf("ER270003"),
+      });
+      await checkWarning(where, save, opened, {
+        records:
+          "EX270002 on 09/02/2027: Sok Hardware, $2.50 (same supplier and amount)",
+        sends: "0",
+      });
+      state(where)("the supplier of the search", opened.suppliers(), "sup-1");
+    }
+    report("Record bill, the search for a repeated bill");
+
+    // 2. The server says that the bill repeats one, and the search finds nothing.
+    for (const save of [
+      NEW_EXPENSE,
+      saveNamed("Supplier bills, Add supplier bill"),
+      saveNamed("Expense requests, New Expense report"),
+      recordBill,
+    ])
+      for (const unclear of [false, true]) {
+        const server = {
+          save: unclear ? lost : repeatedBill,
+          search: () => [],
+        };
+        const opened = await openForm(save, server);
+        if (unclear) await pressAndFinish(save);
+        server.save = repeatedBill;
+        await checkWarning(
+          `${save.name}, ${unclear ? "after a press with no clear answer" : "at the first press"}`,
+          save,
+          opened,
+          { records: "no list", sends: unclear ? "3" : "2" },
+        );
+      }
+    report("BILL_REPEATED, and the search finds nothing");
+
+    // 3. The same in Khmer.
+    {
+      const save: LedgerSave = {
+        ...recordBill,
+        name: "Expense requests in Khmer, Record bill",
+        language: "km",
+        open: async () => {
+          const dialog = await openFromRow("ER270003", "កត់ត្រាវិក្កយបត្រ");
+          fireEvent.change(within(dialog).getByTestId("bill-bring_bill-file"), {
+            target: { files: [billFile()] },
+          });
+          await within(dialog).findByRole("img", {
+            name: "រូបថតវិក្កយបត្រ 1",
+          });
+          return dialog;
+        },
+        send: "កត់ត្រាវិក្កយបត្រ",
+      };
+      const opened = await openForm(save, {
+        save: repeatedBill,
+        search: () => [],
+      });
+      await checkWarning(
+        save.name,
+        save,
+        opened,
+        { records: "no list", sends: "2" },
+        KHMER,
+      );
+    }
+    report("BILL_REPEATED in Khmer, and the search finds nothing");
+
+    // 4. A request with no supplier: the search names none, and the bill is saved.
+    {
+      const measure = state("Record bill, the request has no supplier");
+      const opened = await openForm(recordBill, {
+        save: recorded,
+        search: () => [],
+        request: {
+          ...detailOf("ER270003"),
+          supplier_id: null,
+          supplier_name: null,
+        },
+      });
+      await pressAndFinish(recordBill);
+      measure("the supplier of the search", opened.suppliers(), "none");
+      measure("the times it was sent", String(opened.saves().length), "1");
+      measure("the dialog", dialogState(), "closed");
+    }
+    report("Record bill for a request with no supplier");
   });
 });
