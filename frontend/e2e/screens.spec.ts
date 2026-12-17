@@ -1503,9 +1503,10 @@ test("phone new request, a lost page is caught, en at 390×844", async ({
 //     stick under the top bar. The check stops at five places on the way down. At each place every
 //     heading is at the top line, the heading itself is what is drawn there and not another cell,
 //     and each row name is in its own row; 2 px is allowed. The tables with row names, and two
-//     reports on a phone, must really scroll, or the check fails. Every other recorded screen is
-//     measured where its table scrolls. Then Budget, slid sideways to its last column: "Account",
-//     the account names and the section names are at the left edge and nothing covers them.
+//     reports on a phone, must really scroll, or the check fails; the two Attendance tables get
+//     three times the recorded staff for this. Every other recorded screen is measured where its
+//     table scrolls. Then Budget, slid sideways to its last column: "Account", the account names
+//     and the section names are at the left edge and nothing covers them.
 interface HeadingTable {
   screen: string;
   width: number;
@@ -1515,9 +1516,12 @@ interface HeadingTable {
   names?: true;
   /** Utilities: the "All" filter is pressed first, for the readings of several months. */
   allMonths?: true;
+  /** Attendance: the answer (by the end of its address) that gets more staff. The seven recorded
+   *  people fit the screen, or nearly, so their table does not scroll far enough. */
+  moreStaff?: string;
 }
 const HEADING_TABLES: readonly HeadingTable[] = [
-  ...["ledger-budget", "ledger-chart", "hr-attendance-week"].map(
+  ...["ledger-budget", "ledger-chart"].map(
     (screen) =>
       ({
         screen,
@@ -1528,11 +1532,20 @@ const HEADING_TABLES: readonly HeadingTable[] = [
       }) as const,
   ),
   {
+    screen: "hr-attendance-week",
+    width: 1440,
+    height: 900,
+    languages: ["en", "km"],
+    names: true,
+    moreStaff: "/hr/attendance/week",
+  },
+  {
     screen: "hr-attendance-month",
     width: 1440,
     height: 720,
     languages: ["en"],
     names: true,
+    moreStaff: "/hr/attendance/month",
   },
   {
     screen: "utilities",
@@ -1719,6 +1732,52 @@ async function tableDrawn(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
+/** Opens the page again with one recorded answer changed: the one whose address ends in `path`. */
+async function reopenWith(
+  page: Page,
+  screen: Screen,
+  path: string,
+  change: (data: unknown) => unknown,
+): Promise<void> {
+  const recorded = [...loadFixture(screen.fixture)].find(([key]) =>
+    key.endsWith(path),
+  )?.[1].response.content.text;
+  if (recorded === undefined)
+    throw new Error(`no recorded answer for ${path} in ${screen.fixture}`);
+  const { data } = JSON.parse(recorded) as { data: unknown };
+  const body = JSON.stringify({ data: change(data) });
+  await page.route(
+    (url) => url.pathname.endsWith(path),
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body,
+      });
+    },
+  );
+  await page.reload();
+  await tableDrawn(page);
+}
+
+/** The recorded staff three times, each time with a number after the name: "Chan Dara 2". */
+function threeTimesTheStaff(data: unknown): unknown {
+  const answer = data as {
+    people: { employee_id: string; name_en: string; name_km: string }[];
+  };
+  return {
+    ...answer,
+    people: [1, 2, 3].flatMap((time) =>
+      answer.people.map((person) => ({
+        ...person,
+        employee_id: `${person.employee_id}-${String(time)}`,
+        name_en: `${person.name_en} ${String(time)}`,
+        name_km: `${person.name_km} ${String(time)}`,
+      })),
+    ),
+  };
+}
+
 for (const item of HEADING_TABLES)
   for (const language of item.languages) {
     const title = `table headings, ${item.screen}${item.allMonths === true ? " for all months" : ""}, ${language} at ${String(item.width)}×${String(item.height)}`;
@@ -1728,6 +1787,8 @@ for (const item of HEADING_TABLES)
       await page.setViewportSize({ width: item.width, height: item.height });
       await open(page, screen, { "chetana.language": language });
       await tableDrawn(page);
+      if (item.moreStaff !== undefined)
+        await reopenWith(page, screen, item.moreStaff, threeTimesTheStaff);
       if (item.allMonths === true) {
         await page
           .getByRole("group", { name: "Month", exact: true })
@@ -1940,37 +2001,17 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       await open(page, screen, { "chetana.language": language });
       await tableDrawn(page);
-      if (editable) {
-        // The recorded answer without its approved budget, whose amounts are last year's now:
-        // a new budget that starts with them and is not sent yet.
-        const recorded = [...loadFixture(screen.fixture)].find(([key]) =>
-          key.endsWith("/ledger/budget-sheet"),
-        )?.[1].response.content.text;
-        if (recorded === undefined)
-          throw new Error("no recorded budget in the fixture");
-        const { data } = JSON.parse(recorded) as {
-          data: { budgets: { lines: unknown[] }[] };
-        };
-        const body = JSON.stringify({
-          data: {
-            ...data,
+      // The recorded answer without its approved budget, whose amounts are last year's now:
+      // a new budget that starts with them and is not sent yet.
+      if (editable)
+        await reopenWith(page, screen, "/ledger/budget-sheet", (data) => {
+          const sheet = data as { budgets: { lines: unknown[] }[] };
+          return {
+            ...sheet,
             budgets: [],
-            earlier_lines: data.budgets[0]?.lines ?? [],
-          },
+            earlier_lines: sheet.budgets[0]?.lines ?? [],
+          };
         });
-        await page.route(
-          (url) => url.pathname.endsWith("/ledger/budget-sheet"),
-          async (route) => {
-            await route.fulfill({
-              status: 200,
-              contentType: "application/json",
-              body,
-            });
-          },
-        );
-        await page.reload();
-        await tableDrawn(page);
-      }
       const shot = async (state: string) => {
         await page.screenshot({
           path: join(
