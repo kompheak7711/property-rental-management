@@ -29,6 +29,8 @@
 // not bring the form back; check 17b shows that a lost page is caught.
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
+// Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
+// the right edge of its list; so does each amount of Books check on a phone (check 19, UX-49).
 // A screenshot of each screen and size goes to e2e/results/shots.
 
 import { mkdirSync } from "node:fs";
@@ -2039,3 +2041,327 @@ for (const [width, height] of [
       expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
     });
   }
+
+// 19. Whole amounts (SF8, UX-49). In the value lists of Bank and cash and Month end, and in the rows
+//     of Books check on a phone, each amount ($ or ៛) is on one line, with its minus and its
+//     currency sign; it ends at the right edge of its list, does not touch its label and stays in
+//     its card. 1 px is allowed. A record number in a list is on one line too. Each place has a
+//     fixed number of amounts, so a missing amount cannot pass. The lists are found by their card,
+//     not by a class name. Bank and cash is also measured with a ticked deposit, with a riel
+//     statement that does not match, and with a matched riel account; Month end also with a loss
+//     and its entry number. The last two come from a changed made-up answer.
+interface AmountPlace {
+  /** Finds the value lists, or the rows, by their card. */
+  list: string;
+  /** Finds the values in one list; the label of a value is the element before it. */
+  value: string;
+  word: "list" | "row";
+  lists: number;
+  /** How many amounts, and how many record numbers, all these lists have together. */
+  amounts: number;
+  numbers: number;
+}
+
+/** Runs in the page. */
+function wholeAmounts(places: readonly AmountPlace[]): string[] {
+  const problems: string[] = [];
+  const px = (value: number) => String(Math.round(Math.abs(value)));
+  const words = (el: Element | null | undefined): string =>
+    `"${el?.textContent.trim().replace(/\s+/g, " ") ?? "?"}"`;
+  /** The box around the drawn text of `el`, and on how many lines the text is. */
+  const drawn = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+    const lines: number[] = [];
+    for (const box of boxes) {
+      const middle = (box.top + box.bottom) / 2;
+      if (!lines.some((line) => Math.abs(line - middle) < box.height / 2))
+        lines.push(middle);
+    }
+    return {
+      lines: lines.length,
+      left: Math.min(...boxes.map((box) => box.left)),
+      right: Math.max(...boxes.map((box) => box.right)),
+      top: Math.min(...boxes.map((box) => box.top)),
+      bottom: Math.max(...boxes.map((box) => box.bottom)),
+    };
+  };
+  /** The heading over the list, else the heading of its card. */
+  const nameOf = (list: Element): string => {
+    let before = list.previousElementSibling;
+    while (before !== null && !/^H[2-4]$/.test(before.tagName))
+      before = before.previousElementSibling;
+    return words(before ?? list.closest("section")?.querySelector("h2, h3"));
+  };
+
+  for (const place of places) {
+    const lists = [...document.querySelectorAll(place.list)].filter(
+      (list) => list.getBoundingClientRect().height > 0,
+    );
+    let amounts = 0;
+    let numbers = 0;
+    for (const list of lists) {
+      const name = nameOf(list);
+      const style = getComputedStyle(list);
+      const edge =
+        list.getBoundingClientRect().right -
+        parseFloat(style.borderRightWidth) -
+        parseFloat(style.paddingRight);
+      const card = list.closest("section")?.getBoundingClientRect();
+      for (const value of list.querySelectorAll(place.value)) {
+        for (const link of value.querySelectorAll("a")) {
+          numbers += 1;
+          const { lines } = drawn(link);
+          if (lines !== 1)
+            problems.push(
+              `${name}: the record number ${words(link)} is broken over ${String(lines)} lines, not 1 (UX-49)`,
+            );
+        }
+        if (!/[$៛]/.test(value.textContent)) continue;
+        amounts += 1;
+        const what = `${name}: ${words(value)}`;
+        const text = drawn(value);
+        if (text.lines === 0) {
+          problems.push(`${what} is not drawn`);
+          continue;
+        }
+        if (text.lines > 1)
+          problems.push(
+            `${what} is broken over ${String(text.lines)} lines, not 1 (UX-49)`,
+          );
+        const away = edge - text.right;
+        if (Math.abs(away) > 1)
+          problems.push(
+            `${what} ends ${px(away)} px ${away > 0 ? "before" : "after"} the right edge of its ${place.word} (UX-49)`,
+          );
+        const label = value.previousElementSibling;
+        if (label === null) problems.push(`${what} has no label before it`);
+        else {
+          const beside = drawn(label);
+          if (
+            beside.top < text.bottom &&
+            text.top < beside.bottom &&
+            text.left - beside.right < 1
+          )
+            problems.push(`${what} touches its label ${words(label)} (UX-49)`);
+        }
+        if (
+          card !== undefined &&
+          (text.left < card.left - 1 || text.right > card.right + 1)
+        )
+          problems.push(`${what} leaves its card (UX-49)`);
+      }
+    }
+    for (const [found, wanted, kind] of [
+      [lists.length, place.lists, `${place.word}s`],
+      [amounts, place.amounts, "amounts"],
+      [numbers, place.numbers, "record numbers"],
+    ] as const)
+      if (found !== wanted)
+        problems.unshift(
+          `the check proves nothing here: ${String(found)} ${kind} at ${place.list}, not ${String(wanted)}`,
+        );
+  }
+  return problems;
+}
+
+/** The value list of one card, or of one part of a page. */
+function valueList(
+  card: string,
+  amounts: number,
+  numbers = 0,
+  lists = 1,
+): AmountPlace {
+  return {
+    list: `${card} dl`,
+    value: ":scope > dd",
+    word: "list",
+    lists,
+    amounts,
+    numbers,
+  };
+}
+
+const BANK_PART = "#bc-tab-panel-bank";
+const RIEL_AT_MONTH_END = 'section[aria-labelledby="cl-riel"]';
+
+interface AmountState {
+  name: string;
+  /** Brings the page into this state, from the state before it. */
+  show?: (page: Page, screen: Screen) => Promise<void>;
+  places: readonly AmountPlace[];
+}
+
+const AMOUNT_SCREENS: readonly {
+  screen: string;
+  /** Books check: only the phone puts an amount under its title. */
+  phoneOnly?: true;
+  states: readonly AmountState[];
+}[] = [
+  {
+    screen: "ledger-bank-cash",
+    states: [
+      {
+        name: "as recorded",
+        places: [
+          valueList('section[aria-labelledby="pc-title"]', 3),
+          valueList('section[aria-labelledby="kh-title"]', 2, 1),
+          valueList('section[aria-labelledby="khb-title"]', 2, 1),
+          valueList(BANK_PART, 5),
+        ],
+      },
+      {
+        name: "a ticked deposit",
+        show: async (page) => {
+          await page.getByRole("checkbox", { name: /JE270868/ }).check();
+          await expect(page.locator(`${BANK_PART} dl`)).toContainText(
+            "-$450.00",
+          );
+        },
+        places: [valueList(BANK_PART, 5)],
+      },
+      {
+        name: "a riel difference",
+        show: async (page) => {
+          await page.locator("#bc-bank").selectOption("1021");
+          await page.locator("#bk-s-1021").fill("9120000");
+          await expect(page.locator(`${BANK_PART} dl`)).toContainText(
+            "-1,000,000 ៛",
+          );
+        },
+        places: [valueList(BANK_PART, 5)],
+      },
+      {
+        name: "a matched riel account",
+        show: async (page, screen) => {
+          await reopenWith(page, screen, "/ledger/bank-cash", (data) => {
+            const answer = data as { banks: { code: string }[] };
+            return {
+              ...answer,
+              banks: answer.banks.map((bank) =>
+                bank.code === "1021"
+                  ? {
+                      ...bank,
+                      match: {
+                        statement_balance_cents: 200_494,
+                        statement_riel: 8_120_000,
+                        status: "MATCHED",
+                        by_name: "Owner",
+                        at: "2027-09-24T02:00:00Z",
+                        lines: 0,
+                      },
+                    }
+                  : bank,
+              ),
+            };
+          });
+          await page.locator("#bc-bank").selectOption("1021");
+          // A matched account has no box for the statement balance.
+          await expect(page.locator("#bk-s-1021")).toHaveCount(0);
+          await expect(page.locator(`${BANK_PART} dl`)).toContainText(
+            "8,120,000 ៛",
+          );
+        },
+        places: [valueList(BANK_PART, 3)],
+      },
+    ],
+  },
+  {
+    screen: "ledger-month-end",
+    states: [
+      {
+        name: "as recorded",
+        places: [valueList(RIEL_AT_MONTH_END, 8, 0, 2)],
+      },
+      {
+        name: "a loss",
+        show: async (page, screen) => {
+          await reopenWith(page, screen, "/ledger/month-end", (data) => {
+            const answer = data as {
+              riel_accounts: { before_cents: number }[];
+            };
+            return {
+              ...answer,
+              riel_accounts: answer.riel_accounts.map((account) => ({
+                ...account,
+                after_cents: account.before_cents - 2_445,
+                gain_cents: -2_445,
+                entry_number: "JE270930",
+              })),
+            };
+          });
+          await expect(
+            page.locator(`${RIEL_AT_MONTH_END} dl`).first(),
+          ).toContainText("-$24.45");
+        },
+        places: [valueList(RIEL_AT_MONTH_END, 8, 2, 2)],
+      },
+    ],
+  },
+  {
+    screen: "ledger-books-check",
+    phoneOnly: true,
+    states: [
+      {
+        name: "as recorded",
+        places: [
+          {
+            // The first part of a line: its title, then its amount. One of the four has no amount.
+            list: 'section[aria-labelledby^="bkc-g-"] li > div:first-child',
+            value: ":scope > span",
+            word: "row",
+            lists: 4,
+            amounts: 3,
+            numbers: 0,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+for (const item of AMOUNT_SCREENS)
+  for (const [look, language, scheme] of [
+    ["en light", "en", "light"],
+    ["km light", "km", "light"],
+    ["en dark", "en", "dark"],
+  ] as const)
+    for (const [width, height] of [
+      [390, 844],
+      [1024, 768],
+      [1440, 900],
+    ] as const) {
+      if (item.phoneOnly === true && width !== 390) continue;
+      // The dark look has the same rules, so it is measured at the two ends only.
+      if (scheme === "dark" && width === 1024) continue;
+      const title = `whole amounts, ${item.screen}, ${look} at ${String(width)}×${String(height)}`;
+      test(title, async ({ page }) => {
+        const screen = SCREENS.find((one) => one.name === item.screen);
+        if (screen === undefined) throw new Error(`no screen ${item.screen}`);
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await open(page, screen, { "chetana.language": language });
+        const problems: string[] = [];
+        for (const state of item.states) {
+          if (state.show !== undefined) await state.show(page, screen);
+          for (const { list } of state.places)
+            await expect(
+              page.locator(list).first(),
+              `${title}, ${state.name}: nothing at ${list}`,
+            ).toBeVisible({ timeout: 30_000 });
+          await page.waitForLoadState("networkidle");
+          await page.waitForTimeout(600);
+          await page.screenshot({
+            path: join(
+              SHOTS,
+              `whole-amounts-${item.screen}-${look.replaceAll(" ", "-")}-${String(width)}x${String(height)}-${state.name.replaceAll(" ", "-")}.png`,
+            ),
+            fullPage: true,
+          });
+          const found = await page.evaluate(wholeAmounts, state.places);
+          problems.push(...found.map((problem) => `${state.name}: ${problem}`));
+        }
+        expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
+      });
+    }

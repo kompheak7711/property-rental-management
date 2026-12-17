@@ -405,7 +405,7 @@ function PettyCard({
   return (
     <section aria-labelledby="pc-title" className="ui-card">
       <h2 id="pc-title">{lt(language, "pt_card")}</h2>
-      <dl className="ui-kv">
+      <dl className="ui-kv ui-amounts">
         <dt>{lt(language, "pt_float")}</dt>
         <dd className="ui-num">
           {petty.float_cents === null ? "—" : money(petty.float_cents)}
@@ -460,7 +460,7 @@ function RielCard({
   return (
     <section aria-labelledby={titleId} className="ui-card">
       <h2 id={titleId}>{lt(language, bank ? "kh_bt" : "kh_t")}</h2>
-      <dl className="ui-kv">
+      <dl className="ui-kv ui-amounts">
         <dt>{lt(language, "kh_q")}</dt>
         <dd className="ui-num">{riel(held.held_riel)}</dd>
         <dt>
@@ -552,7 +552,7 @@ function BankPart({
             )}
           </span>
         </p>
-        <dl className="ui-kv">
+        <dl className="ui-kv ui-amounts">
           <dt>{lt(language, "bk_stmt", end)}</dt>
           <dd className="ui-num">
             {inRiel
@@ -705,7 +705,7 @@ function BankPart({
       </a>
       <h3>{lt(language, "bk_sum")}</h3>
       {/* Ledger design 2 (DL-342): the sum is a short list of values, not a second table. */}
-      <dl className="ui-kv bc-sum">
+      <dl className="ui-kv ui-amounts bc-sum">
         <dt>{lt(language, "bk_book", end, bank.code)}</dt>
         <dd className="ui-num">{show(book)}</dd>
         <dt>{lt(language, "bk_less_tr")}</dt>

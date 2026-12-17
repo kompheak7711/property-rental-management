@@ -343,7 +343,7 @@ function RielAtMonthEnd({
               <span className="ui-num">{item.code}</span> ·{" "}
               {accountName(language, item)}
             </h3>
-            <dl className="ui-kv">
+            <dl className="ui-kv ui-amounts">
               <dt>{lt(language, "cl_rheld")}</dt>
               <dd className="ui-num">
                 {item.riel_held.toLocaleString("en-US")} ៛
