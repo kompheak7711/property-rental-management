@@ -260,6 +260,13 @@ export function BankCashPage({
             holds={holds.filter((hold) => hold.status === "WAITING")}
             language={language}
             onDone={saved}
+            onNotKnown={() => {
+              keepFocus();
+              // The count may be refused, so the old page and its waiting counts go until they are
+              // read (DL-395).
+              answer.startOver();
+              holdList.startOver();
+            }}
             owner={owner}
             propertyId={propertyId}
           />
@@ -1096,6 +1103,7 @@ function CountHoldsCard({
   owner,
   api,
   onDone,
+  onNotKnown,
 }: {
   language: Language;
   propertyId: string;
@@ -1103,6 +1111,8 @@ function CountHoldsCard({
   owner: boolean;
   api: CashApi;
   onDone: (text: string) => void;
+  /** The dialog to refuse a count is closed after no clear answer: the page must be read again. */
+  onNotKnown: () => void;
 }) {
   const work = useBusy(language);
   const [refusing, setRefusing] = useState<CountHold | null>(null);
@@ -1185,8 +1195,9 @@ function CountHoldsCard({
           api={api}
           hold={refusing}
           language={language}
-          onClose={() => {
+          onClose={(notKnown) => {
             setRefusing(null);
+            if (notKnown) onNotKnown();
           }}
           onDone={(text) => {
             setRefusing(null);
@@ -1211,7 +1222,8 @@ function RefuseCountDialog({
   propertyId: string;
   hold: CountHold;
   api: CashApi;
-  onClose: () => void;
+  /** `notKnown`: the count may be refused, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -1236,7 +1248,9 @@ function RefuseCountDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, "cx_refuse")}
       title={lt(language, "cx_refuse_t", hold.account_code)}

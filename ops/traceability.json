@@ -82815,7 +82815,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
       "status": "implemented",
-      "notes": "Add fixed asset after a stored save (UX-42, UX-45): a register or an expense list that cannot be read never says that the save failed. When other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them. Cancel or Escape after no clear answer takes the old register away and reads the page again. Add is off and the focus stays on the page while the register or the form is read. A form that cannot be read is said, with Try again. A read of the page while the dialog is open never takes it away and never changes what it sends. A failed read never closes Sold or thrown away, which never opens again by itself and leaves the focus on the page."
+      "notes": "Add fixed asset after a stored save (UX-42, UX-45): a register or an expense list that cannot be read never says that the save failed. When other years could not be set the dialog stays open, and the next press adds no second item and sets only the years that are not set; a person who may not set years never sends them. Cancel or Escape after no clear answer takes the old register away and reads the page again. Add is off and the focus stays on the page while the register or the form is read. A form that cannot be read is said, with Try again. A read of the page while the dialog is open never takes it away and never changes what it sends. A failed read never closes Sold or thrown away, which never opens again by itself and leaves the focus on the page; its Cancel after no clear answer reads the register and the form again."
     },
     {
       "test_id": "TEST-FE-2864",
@@ -83750,6 +83750,29 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "The same three dialogs (UX-42, UX-45): a saved record whose entry cannot be read closes the dialog and is said to be saved, and is sent once. Cancel or Escape after no clear answer, or after a reused key, takes the old balances away and reads the page again, with the three buttons off until a read works and the focus kept; Cancel after a plain refusal reads nothing. The three buttons are also off while the page is read again after a save, with the focus kept, after a change of month and on coming back to the page; a dialog opened after the read that follows a save has the new balances. A read of the page while a dialog is open, with new balances and a new rate or failed, and a bank match or a cash count that is saved meanwhile, never take the dialog away and never change the key or the input of the next press."
+    },
+    {
+      "test_id": "TEST-FE-2872",
+      "upstream_ids": [
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/notKnownKept.test.tsx",
+      "status": "implemented",
+      "notes": "The thirteen Ledger saves with no key, on Fixed assets, Bank and cash, Books check, Budget (Approve and Send back), Month end and Opening, through the real clients (UX-45): after a press with no clear answer, a later 409 or 422 with a reason says that it is not known if this was saved and then the reason; a 401, a 403, a 404, a 422 with no reason, a 503 and a press that was never sent say only that it is not known. A refusal with nothing unknown before it keeps its own text, also after a save that goes through where the form stays on the page. Sold or thrown away is checked in Khmer too."
+    },
+    {
+      "test_id": "TEST-FE-2874",
+      "upstream_ids": [
+        "DL-395",
+        "UI-007",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/notKnownKept.test.tsx",
+      "status": "implemented",
+      "notes": "Sold or thrown away on Fixed assets and the dialog that refuses a waiting cash count on Bank and cash (UX-42, UX-45): Cancel or Escape after no clear answer, also when a later press was refused, takes the old data away and reads the register and the form, or the balances and the waiting counts, again, with the focus kept on the page. After a refusal, or a press that was never sent, with nothing unknown before it, they read nothing."
     },
     {
       "test_id": "TEST-FE-2786",

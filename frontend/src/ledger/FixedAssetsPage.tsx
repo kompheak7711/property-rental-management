@@ -149,6 +149,12 @@ export function FixedAssetsPage({
     keepFocus();
     setAdding(null);
   };
+  // After no clear answer the save may be in the books, so the old register goes until it is read
+  // (DL-395).
+  const readAgain = () => {
+    answer.startOver();
+    form.reload();
+  };
   // `Dialog` gives the focus back to the button of the item, which goes when the new register is
   // read. So after that save the region takes the focus from it. This runs after `Dialog` is gone.
   useEffect(() => {
@@ -237,9 +243,10 @@ export function FixedAssetsPage({
           form={leaving.form}
           item={leaving.item}
           language={language}
-          onClose={() => {
+          onClose={(notKnown) => {
             keepFocus();
             setLeaving(null);
+            if (notKnown) readAgain();
           }}
           onSaved={(text) => {
             setLeaving(null);
@@ -260,10 +267,7 @@ export function FixedAssetsPage({
           language={language}
           onClose={(notKnown) => {
             shutAdding();
-            if (!notKnown) return;
-            // The item may be saved, so the old register goes until it is read (DL-395).
-            answer.startOver();
-            form.reload();
+            if (notKnown) readAgain();
           }}
           onSaved={(text) => {
             shutAdding();
@@ -483,7 +487,8 @@ function DisposeDialog({
   item: FixedAsset;
   form: SpendingForm;
   api: AssetsApi;
-  onClose: () => void;
+  /** `notKnown`: the item may be off the books, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
   onSaved: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -527,7 +532,9 @@ function DisposeDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={submit}
       submitLabel={lt(language, sold ? "fd_sold_b" : "fd_thrown_b")}
       aria-label={lt(language, "fd_t", item.item)}
