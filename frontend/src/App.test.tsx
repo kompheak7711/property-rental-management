@@ -1258,6 +1258,9 @@ describe("local sign-in", () => {
         }),
       );
       const noAnswer = async () => {
+        // T51: Budget reads itself again after no clear answer. That read fails here, so the send
+        // stays not known.
+        tab.failReads(true);
         await act(async () => {
           endSend();
           await Promise.resolve();

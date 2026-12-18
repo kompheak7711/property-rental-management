@@ -7,8 +7,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { confirmNotSent } from "../shell/leaveGuard";
 import type {
   Budget,
   BudgetApi,
@@ -134,6 +136,8 @@ const NOT_KNOWN =
 const REFUSED = "This could not be completed: Refused.";
 const WAITS = "A budget for 2027 is already waiting for approval.";
 const REASON = `This could not be completed: ${WAITS}`;
+/** A refusal after a send with no clear answer: both sentences, as T49 (T51). */
+const BOTH = `${NOT_KNOWN} ${REASON}`;
 const NOT_SAVED = "This was not saved. Try again.";
 const NEVER_LEFT = new LedgerError(null, null, null, false);
 
@@ -419,9 +423,14 @@ describe("Budget", () => {
     };
 
     let sheet = NEW_BUDGET;
+    /** T51: the page reads itself again after a send with no clear answer or one refused as a
+     * conflict. While this is true such a read gets no answer, so the state before it can be seen. */
+    let holdReads = false;
     const api = fakeApi({
       read: vi.fn((_: string, year: number | null) =>
-        Promise.resolve(year === 2026 ? { ...NEW_BUDGET, year } : sheet),
+        holdReads
+          ? new Promise<BudgetSheet>(() => undefined)
+          : Promise.resolve(year === 2026 ? { ...NEW_BUDGET, year } : sheet),
       ),
     });
     const heading = (year: number) =>
@@ -432,6 +441,7 @@ describe("Budget", () => {
       again: (page: ReturnType<typeof accountantPage>) => void,
       from: BudgetApi,
     ) => {
+      holdReads = false;
       again(accountantPage(from, { active: false }));
       await act(async () => {
         again(accountantPage(from));
@@ -508,8 +518,12 @@ describe("Budget", () => {
     now("after a send that never left", NOT_SENT.en, true, NOT_SAVED);
 
     // A send with no clear answer: "not saved" never shows for amounts that may be saved. Only the
-    // red message does, until an amount is changed or the page is read again.
-    const sendWithNoAnswer = () => sendAndGet(new Error("no answer"));
+    // red message does, until an amount is changed or the page is read again. The read the page
+    // makes by itself after it gets no answer here.
+    const sendWithNoAnswer = () => {
+      holdReads = true;
+      return sendAndGet(new Error("no answer"));
+    };
     await sendWithNoAnswer();
     now("after a send with no clear answer", null, true, NOT_KNOWN);
 
@@ -557,15 +571,23 @@ describe("Budget", () => {
     now("after a read that shows the amounts on the server", null, false);
 
     // $300.00 gets no clear answer, and the next send is refused or never leaves. The first one may
-    // be saved, so the page still remembers it, until a read of this year answers.
-    const refusals: readonly [string, LedgerError, string][] = [
-      ["refused (409, a reason)", new LedgerError(409, WAITS), REASON],
-      ["refused (422, a reason)", new LedgerError(422, WAITS), REASON],
-      ["refused (422, no reason)", new LedgerError(422), NOT_KNOWN],
-      ["refused (403)", new LedgerError(403, "Forbidden."), NOT_KNOWN],
-      ["that never left", NEVER_LEFT, NOT_KNOWN],
+    // be saved, so the page still remembers it, until a read of this year answers: "not known"
+    // first, then the reason (T51, as T49). The refusal's own words stay after that read, until the
+    // next press.
+    const NO_RIGHT = "You do not have permission to do this.";
+    const refusals: readonly [string, LedgerError, string, string][] = [
+      ["refused (409, a reason)", new LedgerError(409, WAITS), BOTH, REASON],
+      ["refused (422, a reason)", new LedgerError(422, WAITS), BOTH, REASON],
+      ["refused (422, no reason)", new LedgerError(422), NOT_KNOWN, NOT_SAVED],
+      [
+        "refused (403)",
+        new LedgerError(403, "Forbidden."),
+        NOT_KNOWN,
+        NO_RIGHT,
+      ],
+      ["that never left", NEVER_LEFT, NOT_KNOWN, NOT_SAVED],
     ];
-    for (const [kind, error, red] of refusals)
+    for (const [kind, error, red, alone] of refusals)
       for (const changed of [false, true]) {
         cleanup();
         sheet = NEW_BUDGET;
@@ -590,13 +612,19 @@ describe("Budget", () => {
           await leaveAndComeBack(page.rerender, api);
           if (stored) {
             await screen.findByText(/^You sent this budget\./);
-            now(`${moment}, and a read that shows $300.00:`, null, changed);
+            now(
+              `${moment}, and a read that shows $300.00:`,
+              null,
+              changed,
+              alone,
+            );
           } else {
             await screen.findByRole("button", { name: "6020 · Water bill" });
             now(
               `${moment}, and a read without the amounts:`,
               NOT_SENT.en,
               true,
+              alone,
             );
           }
         }
@@ -616,14 +644,22 @@ describe("Budget", () => {
     );
     await leaveAndComeBack(unsure.rerender, api);
     await sendWithNoAnswer();
-    early(notStored);
-    await screen.findByRole("button", { name: "6020 · Water bill" });
+    // Since T51 the read the page makes after the send is newer, so this early answer is not used.
+    // Either way it changes nothing.
+    await act(async () => {
+      early(notStored);
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
     now("after a read that began before the send", null, true, NOT_KNOWN);
 
-    // With another year shown, the red message is what shows that the page remembers it.
+    // With another year shown, the red message of 2027 does not show (T51). The question shows that
+    // the page remembers it.
+    holdReads = false;
     fireEvent.click(screen.getByRole("button", { name: "2026" }));
     await heading(2026);
-    now("after a read of another year", null, true, NOT_KNOWN);
+    now("after a read of another year", null, true);
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
     await heading(2027);
 
@@ -870,11 +906,15 @@ describe("Budget", () => {
 
     let sheet = NEW_BUDGET;
     let readFails = false;
+    /** A read that gets no answer: the sheet before it stays on the page. */
+    let readHeld = false;
     const api = fakeApi({
       read: vi.fn((_: string, year: number | null) =>
-        readFails
-          ? Promise.reject(new Error("no read"))
-          : Promise.resolve({ ...sheet, year: year ?? 2027 }),
+        readHeld
+          ? new Promise<BudgetSheet>(() => undefined)
+          : readFails
+            ? Promise.reject(new Error("no read"))
+            : Promise.resolve({ ...sheet, year: year ?? 2027 }),
       ),
     });
     const open = async (
@@ -884,6 +924,7 @@ describe("Budget", () => {
       cleanup();
       sheet = start;
       readFails = false;
+      readHeld = false;
       const { rerender } = render(accountantPage(api, who));
       await settle(() => undefined);
       return (props: Partial<BudgetPageProps>) => {
@@ -988,39 +1029,64 @@ describe("Budget", () => {
       who: Partial<BudgetPageProps>;
       before: BudgetSheet;
       press: () => void;
-      /** After a read that works: the red message of a send goes, that of a decision stays. */
+      /** The page reads itself again after it: after the send, or at Cancel of Send back (T51). */
+      reads: boolean;
+      /** After a read that works: the red message of a send or a decision goes (T51). */
       after: Shows;
     }[] = [
-      { name: "Send", who: {}, before: NEW_BUDGET, press: send, after: {} },
+      {
+        name: "Send",
+        who: {},
+        before: NEW_BUDGET,
+        press: send,
+        reads: true,
+        after: {},
+      },
       {
         name: "Approve",
         who: owner,
         before: SHEET,
         press: approve,
-        after: { red: NOT_KNOWN },
+        reads: false,
+        after: {},
       },
       {
         name: "Send back",
         who: owner,
         before: SHEET,
         press: sendBack,
-        after: { red: NOT_KNOWN },
+        reads: true,
+        after: {},
       },
     ];
-    const noAnswer = async (press: () => void) => {
+    /** The press gets no clear answer. The read the page makes by itself after it fails, or gets no
+     * answer. */
+    const noAnswer = async (press: () => void, readAfter: "fails" | "held") => {
+      readFails = readAfter === "fails";
+      readHeld = readAfter === "held";
       vi.mocked(api.send).mockRejectedValueOnce(new Error("no answer"));
       vi.mocked(api.decide).mockRejectedValueOnce(new Error("no answer"));
       await settle(press);
+      await settle(() => undefined);
       vi.mocked(api.send).mockReset().mockResolvedValue();
       vi.mocked(api.decide).mockReset().mockResolvedValue();
       // The dialog of Send back stays open after it.
-      if (screen.queryByRole("dialog") !== null) click("Cancel");
+      if (screen.queryByRole("dialog") !== null)
+        await settle(() => {
+          click("Cancel");
+        });
+      await settle(() => undefined);
+      readFails = false;
+      readHeld = false;
     };
-    for (const { name, who, before, press, after } of notKnown) {
+    for (const { name, who, before, press, reads, after } of notKnown) {
       const moment = `${name} with no clear answer`;
       const show = await open(before, who);
-      await noAnswer(press);
-      look(moment, { red: NOT_KNOWN });
+      await noAnswer(press, "fails");
+      look(
+        moment,
+        reads ? { red: NOT_KNOWN, notice: READ_FAILED } : { red: NOT_KNOWN },
+      );
       show({ active: false });
       readFails = true;
       await settle(() => {
@@ -1031,9 +1097,10 @@ describe("Budget", () => {
       await tryAgain(moment, true, { red: NOT_KNOWN }, failed);
       await tryAgain(moment, false, { red: NOT_KNOWN }, after);
 
-      // The failed read of another year, or of another Property, has no message of this one.
+      // The failed read of another year, or of another Property, has no message of this one. The
+      // read after the press gets no answer, so the sheet with its year buttons stays.
       await open(before, who);
-      await noAnswer(press);
+      await noAnswer(press, "held");
       readFails = true;
       await settle(() => {
         click("2026");
@@ -1041,7 +1108,7 @@ describe("Budget", () => {
       look(`${moment}, then a failed read of 2026`, { notice: READ_FAILED });
 
       const move = await open(before, who);
-      await noAnswer(press);
+      await noAnswer(press, "held");
       readFails = true;
       await settle(() => {
         move({ propertyId: "prop-2" });
@@ -1079,7 +1146,7 @@ describe("Budget", () => {
 
     // 2027 is not known, and then a send of 2026 is refused: each year has its own red message.
     const show = await open(NEW_BUDGET);
-    await noAnswer(send);
+    await noAnswer(send, "held");
     await settle(() => {
       click("2026");
     });
@@ -1134,6 +1201,458 @@ describe("Budget", () => {
       notice: READ_FAILED,
     });
     await tryAgain(late, false, { saved: SENT }, { saved: SENT });
+
+    expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2879 Budget reads itself again after a send with no clear answer, and Sign out asks a true question", async () => {
+    const problems: string[] = [];
+    // The Sign out question of today, and the owner's new one of 18/12/2026 (T51), character for
+    // character.
+    const LEAVE = {
+      en: "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.",
+      km: "ចាកចេញឥឡូវនេះឬ? ចំនួនថវិកាដែលអ្នកបានវាយមិនទាន់បានផ្ញើទេ។ ប្រសិនបើអ្នកចាកចេញ ចំនួនទាំងនេះនឹងបាត់។",
+    } as const;
+    const LEAVE_UNKNOWN = {
+      en: "Sign out now? It is not known yet if the budget amounts you sent were saved. If they were not saved, they are lost when you sign out.",
+      km: "ចាកចេញឥឡូវនេះឬ? មិនទាន់ដឹងនៅឡើយទេថា ចំនួនថវិកាដែលអ្នកបានផ្ញើ បានរក្សាទុកឬអត់។ ប្រសិនបើមិនបានរក្សាទុកទេ ចំនួនទាំងនេះនឹងបាត់នៅពេលអ្នកចាកចេញ។",
+    } as const;
+    /** The number of characters (code points) and the sha256 (UTF-8) of the new question, as the
+     * owner approved it: a wrong copy cannot pass. When one fails, correct the sentence, never the
+     * number. */
+    const LEAVE_UNKNOWN_NUMBERS = {
+      en: "133 267575ddff6ed425cca9bd593bfa69e2b3666689c9795177f490c5d6c4ea7fb4",
+      km: "138 978bd7c537a506f315c601581ec38003f7fefb09bcd4950803999211499bf4f0",
+    } as const;
+    const twoNumbers = (text: string) =>
+      `${String(Array.from(text).length)} ${createHash("sha256").update(text, "utf8").digest("hex")}`;
+    for (const language of ["en", "km"] as const)
+      if (
+        twoNumbers(LEAVE_UNKNOWN[language]) !== LEAVE_UNKNOWN_NUMBERS[language]
+      )
+        problems.push(
+          `the test's own copy of the new Sign out question (${language}) has ${twoNumbers(LEAVE_UNKNOWN[language])}, want ${LEAVE_UNKNOWN_NUMBERS[language]}`,
+        );
+
+    const quoted = (texts: readonly string[]) =>
+      texts.length === 0
+        ? "nothing"
+        : texts.map((text) => `"${text}"`).join(" and ");
+    const check = (
+      moment: string,
+      what: string,
+      found: string,
+      want: string,
+    ) => {
+      if (found !== want)
+        problems.push(`${moment}: ${what} ${found}, want ${want}`);
+    };
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    onTestFinished(() => {
+      confirm.mockRestore();
+    });
+    /** The questions Sign out asks now, word for word. */
+    const signOutAsks = (): string[] => {
+      confirm.mockClear();
+      confirmNotSent();
+      return confirm.mock.calls.map(([question]) => String(question));
+    };
+    /** The red message, the warning that the amounts are not sent, and what Sign out asks. */
+    const look = (
+      moment: string,
+      want: { red: string | null; warns: boolean; leave: string | null },
+    ) => {
+      const alerts = [...document.querySelectorAll('[role="alert"]')].map(
+        (alert) => alert.textContent,
+      );
+      check(
+        moment,
+        "the red message is",
+        quoted(alerts),
+        quoted(want.red === null ? [] : [want.red]),
+      );
+      const warns = Object.values(NOT_SENT).some(
+        (text) => screen.queryAllByText(text).length > 0,
+      );
+      check(
+        moment,
+        "the page says that the amounts are only on this screen =",
+        String(warns),
+        String(want.warns),
+      );
+      check(
+        moment,
+        "Sign out asks",
+        quoted(signOutAsks()),
+        quoted(want.leave === null ? [] : [want.leave]),
+      );
+    };
+    /** The red message in the open dialog. */
+    const dialogRed = (moment: string, want: string) => {
+      const dialog = screen.queryByRole("dialog");
+      const alerts =
+        dialog === null
+          ? []
+          : [...dialog.querySelectorAll('[role="alert"]')].map(
+              (alert) => alert.textContent,
+            );
+      check(
+        moment,
+        "the red message in the dialog is",
+        quoted(alerts),
+        quoted([want]),
+      );
+    };
+    const shows = (moment: string, text: string | RegExp, what: string) => {
+      if (screen.queryAllByText(text).length === 0)
+        problems.push(`${moment}: the page does not show ${what}`);
+    };
+
+    // The server. A read works, gets no answer until the test gives it, or fails.
+    let sheet: BudgetSheet = NEW_BUDGET;
+    let reads: "work" | "held" | "fail" = "work";
+    let held: (() => void)[] = [];
+    const readOf = (_: string, year: number | null): Promise<BudgetSheet> => {
+      if (reads === "fail") return Promise.reject(new Error("no read"));
+      if (reads === "work")
+        return Promise.resolve({ ...sheet, year: year ?? 2027 });
+      return new Promise<BudgetSheet>((resolve) => {
+        held.push(() => {
+          resolve({ ...sheet, year: year ?? 2027 });
+        });
+      });
+    };
+    const STORED: BudgetSheet = {
+      ...SHEET,
+      budgets: [{ ...WAITING, lines: repairs(30_000) }],
+    };
+    const decided = (status: Budget["status"]): BudgetSheet => ({
+      ...SHEET,
+      budgets: [{ ...WAITING, status, decision_note: "Made-up words" }],
+    });
+    const owner = { capabilities: OWNER, actorId: OWNER_ID };
+
+    const tick = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    /** Does `work` and waits until the answers it asked for, and the reads after them, are on the
+     * page. */
+    const settle = async (work: () => void) => {
+      work();
+      await tick();
+      await tick();
+      await tick();
+    };
+    let api = fakeApi();
+    let props: Partial<BudgetPageProps> = {};
+    let rerender: ReturnType<typeof render>["rerender"] = () => undefined;
+    const open = async (
+      start: BudgetSheet,
+      who: Partial<BudgetPageProps> = {},
+    ) => {
+      cleanup();
+      sheet = start;
+      reads = "work";
+      held = [];
+      api = fakeApi({ read: vi.fn(readOf) });
+      props = who;
+      rerender = render(accountantPage(api, who)).rerender;
+      await settle(() => undefined);
+    };
+    const change = (more: Partial<BudgetPageProps>) => {
+      props = { ...props, ...more };
+      rerender(accountantPage(api, props));
+    };
+    const readCount = () => vi.mocked(api.read).mock.calls.length;
+    const click = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    const send = (answer: Error | null) => {
+      if (answer !== null) vi.mocked(api.send).mockRejectedValueOnce(answer);
+      return settle(() => {
+        click("Send to the Owner");
+      });
+    };
+    const noAnswer = () => new Error("no answer");
+
+    // A. Sign out asks a true question before, while and after a send with no clear answer, and the
+    // page says "only on this screen" only of amounts that are in no send.
+    await open(NEW_BUDGET);
+    putDecember("6050", "300");
+    look("A. typed, before the send", {
+      red: null,
+      warns: true,
+      leave: LEAVE.en,
+    });
+    let endSend: () => void = () => undefined;
+    vi.mocked(api.send).mockReturnValueOnce(
+      new Promise<void>((_resolve, reject) => {
+        endSend = () => {
+          reject(noAnswer());
+        };
+      }),
+    );
+    await send(null);
+    look("A. while the send runs", {
+      red: null,
+      warns: false,
+      leave: LEAVE_UNKNOWN.en,
+    });
+    reads = "held";
+    await settle(() => {
+      endSend();
+    });
+    look("A. after a send with no clear answer", {
+      red: NOT_KNOWN,
+      warns: false,
+      leave: LEAVE_UNKNOWN.en,
+    });
+    if (!reloadAsks())
+      problems.push(
+        "A. after a send with no clear answer: a reload does not ask, want it to ask",
+      );
+    for (const language of ["km", "en"] as const) {
+      change({ language });
+      const moment = `A. after a send with no clear answer, in ${language === "en" ? "English" : "Khmer"}`;
+      const asked = signOutAsks();
+      const [only, ...more] = asked;
+      check(
+        moment,
+        "the Sign out question as built has",
+        only !== undefined && more.length === 0
+          ? twoNumbers(only)
+          : `${String(asked.length)} questions`,
+        LEAVE_UNKNOWN_NUMBERS[language],
+      );
+      check(
+        moment,
+        "Sign out asks",
+        quoted(asked),
+        quoted([LEAVE_UNKNOWN[language]]),
+      );
+    }
+    putDecember("6050", "350");
+    look("A. after it, with a changed amount", {
+      red: NOT_KNOWN,
+      warns: true,
+      leave: LEAVE.en,
+    });
+    putDecember("6050", "300");
+    look("A. with the amounts of that send again", {
+      red: NOT_KNOWN,
+      warns: false,
+      leave: LEAVE_UNKNOWN.en,
+    });
+
+    // B. After a send with no clear answer the page reads itself again, and shows what the server
+    // has. The typed amounts stay on the page while it reads.
+    for (const stored of [true, false]) {
+      const moment = `B. after a send with no clear answer, the server ${stored ? "has" : "does not have"} the amounts`;
+      await open(NEW_BUDGET);
+      putDecember("6050", "300");
+      sheet = stored ? STORED : NEW_BUDGET;
+      const before = readCount();
+      await send(noAnswer());
+      check(moment, "reads after it:", String(readCount() - before), "1");
+      look(
+        moment,
+        stored
+          ? { red: null, warns: false, leave: null }
+          : { red: null, warns: true, leave: LEAVE.en },
+      );
+      if (stored)
+        shows(moment, /^You sent this budget\./, "the budget that waits");
+    }
+
+    // C. A send refused while that read runs: "not known" first, then the reason (as T49). The read
+    // that answers after it takes away only "not known": the refusal stays until the next press.
+    await open(NEW_BUDGET);
+    putDecember("6050", "300");
+    reads = "held";
+    await send(noAnswer());
+    await send(new LedgerError(409, WAITS));
+    const refusedC = "C. no clear answer, then a send refused (409, a reason)";
+    look(refusedC, { red: BOTH, warns: false, leave: LEAVE_UNKNOWN.en });
+    sheet = STORED;
+    await settle(() => {
+      for (const answer of held) answer();
+    });
+    const answeredC = `${refusedC}, then the read answers with the amounts on the server`;
+    look(answeredC, { red: REASON, warns: false, leave: null });
+    shows(answeredC, /^You sent this budget\./, "the budget that waits");
+
+    // D. The late save: a read finds no amounts, then the server stores the send. The next send is
+    // refused as a conflict, and the page reads again: it shows the budget that waits.
+    await open(NEW_BUDGET);
+    putDecember("6050", "300");
+    await send(noAnswer());
+    look("D. a send with no clear answer, and a read without the amounts", {
+      red: null,
+      warns: true,
+      leave: LEAVE.en,
+    });
+    sheet = STORED;
+    const beforeD = readCount();
+    await send(new LedgerError(409, WAITS));
+    const lateD = "D. the late save, then a send refused (409, a reason)";
+    check(lateD, "reads after it:", String(readCount() - beforeD), "1");
+    look(lateD, { red: REASON, warns: false, leave: null });
+    shows(lateD, /^You sent this budget\./, "the budget that waits");
+
+    // E. Approve and Send back. A read that works takes away "not known". Cancel of Send back reads
+    // the page again after no clear answer in that dialog, and only then.
+    await open(SHEET, owner);
+    let beforeE = readCount();
+    vi.mocked(api.decide).mockRejectedValueOnce(noAnswer());
+    await settle(() => {
+      click("Approve budget");
+    });
+    const approveE = "E. Approve with no clear answer";
+    check(approveE, "reads after it:", String(readCount() - beforeE), "0");
+    look(approveE, { red: NOT_KNOWN, warns: false, leave: null });
+    sheet = decided("APPROVED");
+    change({ active: false });
+    await settle(() => {
+      change({ active: true });
+    });
+    look(`${approveE}, then a read that shows it approved`, {
+      red: null,
+      warns: false,
+      leave: null,
+    });
+
+    const sendBack = (answer: Error) => {
+      vi.mocked(api.decide).mockRejectedValueOnce(answer);
+      return settle(() => {
+        if (screen.queryByRole("dialog") === null) {
+          click("Send back");
+          fireEvent.change(
+            within(screen.getByRole("dialog")).getByLabelText(/^Reason/),
+            { target: { value: "Made-up words" } },
+          );
+        }
+        fireEvent.click(
+          within(screen.getByRole("dialog")).getByRole("button", {
+            name: "Send back",
+          }),
+        );
+      });
+    };
+    const MADE_UP = "Made-up reason.";
+    const refusedE = `This could not be completed: ${MADE_UP}`;
+    // Each: the answers to the presses in the dialog, its red message, the reads at Cancel, and if
+    // the page after that read is looked at.
+    const cancels: readonly [string, Error[], string, string, boolean][] = [
+      ["Send back with no clear answer", [noAnswer()], NOT_KNOWN, "1", true],
+      [
+        "Send back with no clear answer, then refused (422, a reason)",
+        [noAnswer(), new LedgerError(422, MADE_UP)],
+        `${NOT_KNOWN} ${refusedE}`,
+        "1",
+        false,
+      ],
+      [
+        "Send back refused (422, a reason)",
+        [new LedgerError(422, MADE_UP)],
+        refusedE,
+        "0",
+        false,
+      ],
+    ];
+    for (const [name, answers, red, readsAtCancel, lookAfter] of cancels) {
+      const moment = `E. ${name}`;
+      await open(SHEET, owner);
+      for (const answer of answers) await sendBack(answer);
+      dialogRed(moment, red);
+      beforeE = readCount();
+      await settle(() => {
+        click("Cancel");
+      });
+      check(
+        `${moment}, then Cancel`,
+        "reads:",
+        String(readCount() - beforeE),
+        readsAtCancel,
+      );
+      if (lookAfter)
+        look(`${moment}, then Cancel and a read that works`, {
+          red: null,
+          warns: false,
+          leave: null,
+        });
+    }
+
+    // F. A send of 2027 with no clear answer: its red message shows only on 2027.
+    await open(NEW_BUDGET);
+    putDecember("6050", "300");
+    reads = "held";
+    await send(noAnswer());
+    reads = "work";
+    await settle(() => {
+      click("2026");
+    });
+    const otherYearF = "F. 2027 not known, on the page of 2026";
+    shows(otherYearF, "Budget 2026", "the heading of 2026");
+    look(otherYearF, { red: null, warns: false, leave: LEAVE_UNKNOWN.en });
+
+    // G. A send of 2026 that goes through says nothing of the send of 2027.
+    putDecember("6050", "250");
+    await send(null);
+    const sentG = "G. 2027 not known, then a send of 2026 that went through";
+    shows(sentG, "Budget 2026 sent to the Owner.", "that 2026 was sent");
+    reads = "fail";
+    await settle(() => {
+      click("2027");
+    });
+    look(`${sentG}, then a failed read of 2027`, {
+      red: NOT_KNOWN,
+      warns: false,
+      leave: LEAVE_UNKNOWN.en,
+    });
+
+    // H. A refusal shows only on its own Property and year, on the sheet and after a failed read.
+    await open(NEW_BUDGET);
+    putDecember("6050", "300");
+    await send(new LedgerError(422, WAITS));
+    const refusedH = "H. a send of 2027 refused (422, a reason)";
+    look(refusedH, { red: REASON, warns: true, leave: LEAVE.en });
+    await settle(() => {
+      click("2026");
+    });
+    look(`${refusedH}, on the page of 2026`, {
+      red: null,
+      warns: false,
+      leave: LEAVE.en,
+    });
+    reads = "fail";
+    await settle(() => {
+      click("2027");
+    });
+    look(`${refusedH}, then a failed read of 2027`, {
+      red: REASON,
+      warns: false,
+      leave: LEAVE.en,
+    });
+    await settle(() => {
+      change({ propertyId: "prop-2" });
+    });
+    look(`${refusedH}, then a failed read of another Property`, {
+      red: null,
+      warns: false,
+      leave: LEAVE.en,
+    });
+    reads = "work";
+    await settle(() => {
+      change({ propertyId: "prop-1" });
+    });
+    look(`${refusedH}, then back on the sheet of 2027`, {
+      red: REASON,
+      warns: true,
+      leave: LEAVE.en,
+    });
 
     expect(problems, problems.join("\n")).toEqual([]);
   });
