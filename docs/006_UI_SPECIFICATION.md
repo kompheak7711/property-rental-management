@@ -1112,6 +1112,8 @@ come with login sub-slice L6.
 
 Amended by DL-081 (login sub-slice L6, Q-2026-10-24-187): the session timer opens "You were signed out" with the text for 30 minutes without use, or for the 24-hour limit when that comes first, and "Sign in again"; Sign out opens the sign-in screen with "You are signed out." Before either signed-out screen the app asks the server, and a session it still holds for the same person keeps the app open (every request moves the 30 minutes on). The person's display name shows beside Sign out. A 401 on another page still shows that page's own message until the screen rebuild. While a request runs, its button reads "Please wait…" (`aria-busy` on the form), and "Back to sign in" drops the answer of a request still running; while the set-up picture is fetched the set-up screen says "Getting your QR code…" and shows no code box, and a set-up that cannot start sends the person back to sign in with the wait or the "could not reach" message. Passwords and codes are read from their boxes and never kept in the screen's state, so they never appear in the page's HTML. The account screen shows the live recovery-code set ("Your recovery codes: N still work.", with when and how they were made) and "Replace my recovery codes", which names that set, or "Generate one-time recovery codes" when there is none.
 
+Amended by DL-399 (owner, 2026-12-17): when the session timer opens "You were signed out" while this tab holds Budget amounts that are not sent, or not known to be sent, the screen also says that they are still in this tab, and that the same person can sign in again here and open Budget to go on. It does not say that they were not sent, because a send may have ended with no clear answer.
+
 ## UI-112 — Recovery Codes and Administrative Recovery
 
 Recovery codes are presented once in a protected flow with secure-storage and single-use
@@ -1216,6 +1218,8 @@ Amended by DL-074 (owner, 2026-10-20): full work is supported on desktop, laptop
 
 Editable source-data forms warn before losing unsaved changes. Auditable commands
 are not stored for blind automatic replay after navigation or connectivity loss.
+
+Amended by DL-399 (owner, 2026-12-17): the amounts put on the Budget page stay in the memory of the open tab when the sign-in ends, and the same person finds them on Budget after a new sign-in in that tab; nothing is sent by itself. They are lost at Sign out (which asks first), at a reload or when the tab closes (the browser asks first, also on the signed-out and sign-in screens), and when another person's sign-in in that tab succeeds. Amounts in an open account dialog are lost when the sign-in ends.
 
 ## UI-103 — Connectivity Loss
 

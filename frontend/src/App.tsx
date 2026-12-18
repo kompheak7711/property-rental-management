@@ -162,7 +162,7 @@ import { AppShell } from "./shell/AppShell";
 import { act } from "./account/text";
 import { ErrorSummaries } from "./shell/errorSummary";
 import { useFocusAfterRefusedForm } from "./shell/focusRefused";
-import { confirmNotSent } from "./shell/leaveGuard";
+import { confirmNotSent, useNotSentGuard } from "./shell/leaveGuard";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
@@ -179,7 +179,14 @@ import { BankCashPage } from "./ledger/BankCashPage";
 import type { CashApi } from "./ledger/cashClient";
 import type { AssetsApi } from "./ledger/assetsClient";
 import type { BudgetApi } from "./ledger/budgetClient";
-import { BudgetPage } from "./ledger/BudgetPage";
+import {
+  type BudgetKept,
+  BudgetPage,
+  hasNotSent,
+  type KeepBudget,
+  NOTHING_KEPT,
+} from "./ledger/BudgetPage";
+import { lt } from "./ledger/text";
 import { ChartPage, OpeningTab } from "./ledger/ChartPage";
 import type { OpeningApi } from "./ledger/openingClient";
 import { FixedAssetsPage } from "./ledger/FixedAssetsPage";
@@ -310,6 +317,19 @@ export interface AppProps {
 type SubmissionState = "idle" | "submitting" | "succeeded" | "failed";
 // Login sub-slice L6: every step before the session lives in the sign-in layer.
 type Screen = "sign_in" | "authenticated";
+
+/** DL-399: what Budget must not lose when the sign-in ends, and the person it belongs to. It is only
+ * in the memory of this tab, never in browser storage (SEC-044). */
+interface BudgetOf {
+  actorId: string;
+  kept: BudgetKept;
+}
+
+/** At a sign-in that succeeded: the same person finds it again, for another person it is deleted. */
+function budgetFor(actorId: string) {
+  return (last: BudgetOf | null): BudgetOf =>
+    last?.actorId === actorId ? last : { actorId, kept: NOTHING_KEPT };
+}
 
 /** V1.3 29/11/2026: My account times as "24/10/2026 12:30" in Phnom Penh (were UTC). */
 function accountMoment(value: string): string {
@@ -509,6 +529,25 @@ export function App({
   }, [session]);
 
   const sessionActorId = session?.actor_id ?? null;
+  const [budget, setBudget] = useState<BudgetOf | null>(null);
+  // It belongs to the person who is signed in now. A send that ends later still counts for that
+  // person, and for nobody else.
+  const keepBudget = useCallback<KeepBudget>(
+    (change) => {
+      setBudget((last) => {
+        if (last === null || last.actorId !== sessionActorId) return last;
+        const kept = change(last.kept);
+        return kept === last.kept ? last : { ...last, kept };
+      });
+    },
+    [sessionActorId],
+  );
+  // While the app is open, Budget itself asks.
+  const budgetWaits =
+    (screen !== "authenticated" || session === null) &&
+    budget !== null &&
+    hasNotSent(budget.kept);
+  useNotSentGuard(budgetWaits, lt(language, "bu_leave"));
   useEffect(() => {
     if (sessionActorId === null) return;
     const ticket = ++accessSequence.current;
@@ -561,6 +600,7 @@ export function App({
     invalidatePropertyConfiguration();
     setPropertyConfigurationStatus(null);
     setSession(result.session);
+    setBudget(budgetFor(result.session.actor_id));
     // The sign-in screens may have changed the language on this device.
     setLanguage(storedLanguage());
     setCustomerCoordinationAvailable(
@@ -616,6 +656,7 @@ export function App({
           return;
         }
         setSession(restored);
+        setBudget(budgetFor(restored.actor_id));
         setCustomerCoordinationAvailable(
           stored.status !== "unavailable" && stored.status !== "invalid",
         );
@@ -654,8 +695,9 @@ export function App({
       });
     };
     const timer = window.setTimeout(() => {
-      // L6 review round 1: every request moves the server's 30 minutes on, so the server is
-      // asked first; a session it still holds for this person keeps the app open.
+      // L6 review round 1: every request of a page moves the server's 30 minutes on, so the
+      // server is asked first; a session it still holds for this person keeps the app open.
+      // This question itself only reads and moves nothing on.
       const operation = authenticationOperationSequence.current;
       void client
         .inspectSession()
@@ -786,6 +828,7 @@ export function App({
     void client
       .logout()
       .then(() => {
+        setBudget(null);
         returnToSignIn({ kind: "sign_in", signedOut: true });
       })
       .catch(() => {
@@ -1014,6 +1057,7 @@ export function App({
     return (
       <SignInScreens
         api={client}
+        budgetKept={budgetWaits}
         entry={signInEntry}
         footer={buildInformation}
         key={signInSequence}
@@ -1601,7 +1645,11 @@ export function App({
             actorId={sessionActorId}
             api={budgetApi}
             capabilities={capabilities}
+            kept={
+              budget?.actorId === session.actor_id ? budget.kept : NOTHING_KEPT
+            }
             language={language}
+            onKept={keepBudget}
             propertyId={
               propertyId || (propertyConfiguration?.property_id ?? "")
             }

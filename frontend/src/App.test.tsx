@@ -45,6 +45,7 @@ import {
   CustomerRequestError,
 } from "./customerClient";
 import type { BudgetApi, BudgetSheet } from "./ledger/budgetClient";
+import { LedgerError } from "./ledger/ledgerClient";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -946,6 +947,352 @@ describe("local sign-in", () => {
       reload.defaultPrevented,
       "after sign out a reload still asks about the budget",
     ).toBe(false);
+  });
+
+  it("TEST-FE-2871 keeps the amounts put on Budget, and its sends with no clear answer, when the sign-in ends, until the same person signs in again in this tab; a failed try of another person deletes nothing, and a sign-in of another person or Sign out deletes them", async () => {
+    // The owner's words of 17/12/2026 (T50), character for character.
+    const kept = {
+      en: "The budget amounts you put on the Budget page are still in this tab. Sign in again here and open Budget to go on. If you reload or close this tab, or another person signs in here, amounts that are not sent are lost.",
+      km: "ចំនួនថវិកាដែលអ្នកបានដាក់នៅទំព័រថវិកា នៅតែមានក្នុងផ្ទាំងនេះ។ សូមចូលម្តងទៀតនៅទីនេះ ហើយបើកទំព័រថវិកា ដើម្បីបន្ត។ ប្រសិនបើអ្នកផ្ទុកទំព័រឡើងវិញ បិទផ្ទាំងនេះ ឬមានអ្នកផ្សេងចូលនៅទីនេះ ចំនួនដែលមិនទាន់ផ្ញើនឹងបាត់។",
+    };
+    const notKnown = "it is not known if this was saved";
+    const sheet: BudgetSheet = {
+      today: "2026-08-22",
+      years: [{ fiscal_year: 2027, status: "OPEN" }],
+      year: 2027,
+      accounts: [
+        {
+          code: "6050",
+          name_en: "Repairs and maintenance",
+          name_km: null,
+          account_type: "EXPENSE",
+        },
+      ],
+      budgets: [],
+      earlier_lines: [],
+    };
+    const people = new Map([
+      ["accountant", "actor-1"],
+      ["other-accountant", "actor-2"],
+    ]);
+    const beforeTheEnd = () => new Date("2026-08-22T10:10:00Z").getTime();
+    const afterTheEnd = () => new Date("2026-08-23T10:00:01Z").getTime();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    /** The app in a new tab, with the first person signed in and 300 typed for December. */
+    const openTab = async (end: "30-minute" | "24-hour" = "30-minute") => {
+      cleanup();
+      confirm.mockClear();
+      const wrong: string[] = [];
+      let person = "";
+      let readFails = false;
+      const budgetApi: BudgetApi = {
+        read: () =>
+          readFails
+            ? Promise.reject(new LedgerError())
+            : Promise.resolve(sheet),
+        send: vi.fn(() => Promise.resolve()),
+        decide: () => Promise.resolve(),
+      };
+      const authentication = mockAuthenticationApi({
+        signIn: ({ username, password }) => {
+          if (password === "wrong")
+            return Promise.reject(new AuthenticationError());
+          if (password === "then-a-code")
+            return Promise.resolve({ phase: "mfa_required", session: null });
+          person = people.get(username) ?? "";
+          return Promise.resolve({
+            phase: "authenticated",
+            session: {
+              ...session,
+              actor_id: person,
+              // The 24-hour limit comes first when the 30 minutes end after it.
+              ...(end === "24-hour"
+                ? { idle_expires_at: "2026-08-23T10:20:00Z" }
+                : {}),
+            },
+          });
+        },
+        completeMfa: () => Promise.reject(new AuthenticationError()),
+        // The server is asked when the time is over, and says that the session ended.
+        inspectSession: () => Promise.reject(new AuthenticationError()),
+      });
+      const accessApi = {
+        read: () =>
+          Promise.resolve({
+            actor_id: person,
+            capabilities: ["ledger.read", "ledger.budgets.prepare"].map(
+              (capability) => ({ capability, property_ids: ["property-1"] }),
+            ),
+          }),
+      };
+      const at = (now: () => number) => (
+        <App
+          accessApi={accessApi}
+          api={authentication}
+          budgetApi={budgetApi}
+          buildId="test-build"
+          environment="development"
+          now={now}
+        />
+      );
+      const { rerender } = render(at(beforeTheEnd));
+
+      const budgetPage = () => {
+        const page = document.querySelector<HTMLElement>(
+          '[data-page="budget"]',
+        );
+        if (page === null) throw new Error("no Budget page");
+        return page;
+      };
+      const enter = (username: string, password: string) => {
+        const again = screen.queryByRole("button", { name: "Sign in again" });
+        if (again !== null) fireEvent.click(again);
+        fireEvent.change(screen.getByLabelText("Username"), {
+          target: { value: username },
+        });
+        fireEvent.change(screen.getByLabelText("Password"), {
+          target: { value: password },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      };
+      const signIn = async (username: string) => {
+        enter(username, "password");
+        await screen.findByRole("button", { name: "Sign out" });
+        openPage("budget");
+      };
+      /** What Budget shows for the whole year of the account. */
+      const amount = async () => {
+        const row = await within(budgetPage()).findByRole("row", {
+          name: /^6050 ·/,
+        });
+        return within(row).getAllByRole("cell").at(-1)?.textContent;
+      };
+      const tab = {
+        budgetApi,
+        budgetPage,
+        enter,
+        signIn,
+        /** The time is over: the app asks the server, and the signed-out screen shows. */
+        endSignIn: async () => {
+          rerender(at(afterTheEnd));
+          expect(
+            await screen.findByRole("heading", { name: "You were signed out" }),
+          ).toBeInTheDocument();
+          expect(
+            screen.getByText(
+              end === "24-hour"
+                ? /You were signed in for 24 hours/
+                : /Nobody used the app on this computer for 30 minutes/,
+            ),
+          ).toBeInTheDocument();
+          rerender(at(beforeTheEnd));
+        },
+        failReads: (fails: boolean) => {
+          readFails = fails;
+        },
+        wantAmount: async (moment: string, want: string) => {
+          const found = await amount();
+          if (found !== want)
+            wrong.push(
+              `${moment}: the typed amount is ${String(found)}, want ${want}`,
+            );
+        },
+        wantReload: (moment: string, want: "asks" | "does not ask") => {
+          const reload = new Event("beforeunload", { cancelable: true });
+          window.dispatchEvent(reload);
+          const found = reload.defaultPrevented ? "asks" : "does not ask";
+          if (found !== want)
+            wrong.push(`${moment}: a reload ${found}, want: ${want}`);
+        },
+        wantKept: (moment: string, language: "en" | "km" = "en") => {
+          const words = screen.getByRole("main").textContent;
+          if (!words.includes(kept[language]))
+            wrong.push(
+              `${moment}: the sentence that the amounts are still in this tab is not there (${language})`,
+            );
+          // It may be sent: only the owner's sentence speaks of amounts that are not sent.
+          if (/not sent/i.test(words.replace(kept.en, "")))
+            wrong.push(`${moment}: the screen says that they are not sent`);
+        },
+        wantNotKnown: (moment: string) => {
+          if (!budgetPage().textContent.includes(notKnown))
+            wrong.push(
+              `${moment}: Budget does not say that it is not known if the send was saved`,
+            );
+        },
+        wrong,
+        /** One line for each wrong state of this tab. */
+        report: (name: string) => {
+          expect.soft(wrong.length, `${name}:\n${wrong.join("\n")}\n`).toBe(0);
+        },
+      };
+
+      await signIn("accountant");
+      fireEvent.click(
+        await within(budgetPage()).findByRole("button", { name: /^6050 ·/ }),
+      );
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("December"), {
+        target: { value: "300" },
+      });
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Use these amounts" }),
+      );
+      expect(await amount()).toBe("$300.00");
+      return tab;
+    };
+
+    for (const end of ["30-minute", "24-hour"] as const) {
+      const tab = await openTab(end);
+      await tab.endSignIn();
+      const signedOut = `on the signed-out screen after the ${end} end`;
+      tab.wantKept(signedOut);
+      fireEvent.click(screen.getByRole("button", { name: "ខ្មែរ" }));
+      tab.wantKept(signedOut, "km");
+      fireEvent.click(screen.getByRole("button", { name: "EN" }));
+      tab.wantReload(signedOut, "asks");
+      await tab.signIn("accountant");
+      await tab.wantAmount(
+        `after the ${end} end and a new sign-in of the same person`,
+        "$300.00",
+      );
+      tab.report(`The ${end} end`);
+    }
+
+    {
+      const tab = await openTab();
+      await tab.endSignIn();
+      tab.enter("other-accountant", "wrong");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The username or password is not right.",
+      );
+      tab.wantReload("after a wrong password of another person", "asks");
+      tab.enter("other-accountant", "then-a-code");
+      fireEvent.change(await screen.findByLabelText("6-digit code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "That code is not right.",
+      );
+      tab.wantReload("after a wrong code of another person", "asks");
+      fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+      await tab.signIn("accountant");
+      await tab.wantAmount(
+        "after two failed tries of another person and a new sign-in of the first",
+        "$300.00",
+      );
+      tab.report("A failed try of another person");
+    }
+
+    {
+      const tab = await openTab();
+      let endSend = (): void => undefined;
+      vi.mocked(tab.budgetApi.send).mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          endSend = () => {
+            reject(new LedgerError());
+          };
+        }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Send to the Owner" }),
+      );
+      await tab.endSignIn();
+      await tab.signIn("other-accountant");
+      await tab.wantAmount("after a sign-in of another person", "$0.00");
+      await act(async () => {
+        endSend();
+        await Promise.resolve();
+      });
+      if (tab.budgetPage().textContent.includes(notKnown))
+        tab.wrong.push(
+          "after a sign-in of another person: Budget speaks of the first person's send",
+        );
+      tab.wantReload("after a sign-in of another person", "does not ask");
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      await screen.findByLabelText("Username");
+      if (confirm.mock.calls.length > 0)
+        tab.wrong.push(
+          "at the sign out of another person: the app asks about the first person's amounts",
+        );
+      await tab.signIn("accountant");
+      await tab.wantAmount(
+        "after another person and a new sign-in of the first",
+        "$0.00",
+      );
+      tab.report("A sign-in of another person");
+    }
+
+    {
+      const tab = await openTab();
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      await screen.findByLabelText("Username");
+      if (screen.getByRole("main").textContent.includes(kept.en))
+        tab.wrong.push(
+          "after Sign out: the screen says that the amounts are still in this tab",
+        );
+      tab.wantReload("after Sign out", "does not ask");
+      await tab.signIn("accountant");
+      await tab.wantAmount(
+        "after Sign out and a new sign-in of the same person",
+        "$0.00",
+      );
+      tab.report("Sign out");
+    }
+
+    // DL-395: a send with no clear answer may be saved, so it is never forgotten.
+    for (const ends of [
+      "before the sign-in ends",
+      "on the signed-out screen",
+      "after the new sign-in",
+    ] as const) {
+      const tab = await openTab();
+      let endSend = (): void => undefined;
+      vi.mocked(tab.budgetApi.send).mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          endSend = () => {
+            reject(new LedgerError());
+          };
+        }),
+      );
+      const noAnswer = async () => {
+        await act(async () => {
+          endSend();
+          await Promise.resolve();
+        });
+      };
+      fireEvent.click(
+        screen.getByRole("button", { name: "Send to the Owner" }),
+      );
+      if (ends === "before the sign-in ends") {
+        await noAnswer();
+        expect(tab.budgetPage()).toHaveTextContent(notKnown);
+      }
+      await tab.endSignIn();
+      if (ends === "on the signed-out screen") await noAnswer();
+      tab.wantKept("on the signed-out screen");
+      const back = "after a new sign-in of the same person";
+      if (ends === "after the new sign-in") {
+        await tab.signIn("accountant");
+        await tab.wantAmount(back, "$300.00");
+        await noAnswer();
+        tab.wantNotKnown(back);
+      } else {
+        // Only a read that works can tell what became of the send, so this one fails first.
+        tab.failReads(true);
+        await tab.signIn("accountant");
+        const retry = await within(tab.budgetPage()).findByRole("button", {
+          name: "Try again",
+        });
+        tab.wantNotKnown(back);
+        tab.failReads(false);
+        fireEvent.click(retry);
+        await tab.wantAmount(back, "$300.00");
+      }
+      tab.report(`A send that ends with no clear answer ${ends}`);
+    }
   });
 
   it("TEST-FE-013 presents recovery codes once and clears accessible material on acknowledgement", async () => {

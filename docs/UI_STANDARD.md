@@ -217,6 +217,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2861, 2865 | `ledger/BudgetPage.test.tsx` | UX-45 |
 | TEST-FE-2867 | `ledger/BudgetPage.test.tsx` | UX-45 |
 | TEST-FE-2863 | `App.test.tsx` | UX-45 |
+| TEST-FE-2871 | `App.test.tsx` | UX-45 |
 | TEST-FE-2806 | `hr/HrPages.test.tsx` | UX-04, UX-16, UX-17 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |

@@ -428,6 +428,8 @@ Sensitive data must not be persisted in browser local storage unless a reviewed
 security design requires it. Logout and session expiration must remove accessible
 session material.
 
+Amended by DL-399 (owner, 2026-12-17): when a session expires, the Budget amounts a person put on the Budget page, and the Budget sends with no clear answer, stay in the memory of the open tab, never in browser storage; the app shows them only to that person after a new sign-in in the same tab, but a skilled person at that computer could read them with the browser's tools while the tab stays open; Sign out, a reload, closing the tab or another person's successful sign-in in that tab deletes them.
+
 # 11. Database Security
 
 ## SEC-045 — Separate Database Identities
