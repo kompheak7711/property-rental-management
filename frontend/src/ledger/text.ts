@@ -1517,6 +1517,10 @@ const TEXT = {
     "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.",
     "ចាកចេញឥឡូវនេះឬ? ចំនួនថវិកាដែលអ្នកបានវាយមិនទាន់បានផ្ញើទេ។ ប្រសិនបើអ្នកចាកចេញ ចំនួនទាំងនេះនឹងបាត់។",
   ],
+  bu_leave_unknown: [
+    "Sign out now? It is not known yet if the budget amounts you sent were saved. If they were not saved, they are lost when you sign out.",
+    "ចាកចេញឥឡូវនេះឬ? មិនទាន់ដឹងនៅឡើយទេថា ចំនួនថវិកាដែលអ្នកបានផ្ញើ បានរក្សាទុកឬអត់។ ប្រសិនបើមិនបានរក្សាទុកទេ ចំនួនទាំងនេះនឹងបាត់នៅពេលអ្នកចាកចេញ។",
+  ],
   bu_sent: ["Budget {0} sent to the Owner.", "បានផ្ញើថវិកា {0} ទៅម្ចាស់។"],
   bu_done: ["Budget {0} approved.", "បានអនុម័តថវិកា {0}។"],
   bu_backed_t: ["Budget {0} sent back.", "បានផ្ញើថវិកា {0} ត្រឡប់។"],

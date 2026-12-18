@@ -63549,7 +63549,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
       "status": "implemented",
-      "notes": "Budget amounts that are not sent (UX-45): after the dialog of one account a warning says that the amounts are only on this screen, in English and Khmer, and reload asks. Both stop when the amounts are sent, put back, seen on the server, or when the year is approved or closed. A refused send keeps both. After a send with no clear answer reload still asks, the red message says that it is not known if it was saved, and the warning shows only for amounts that were in no such send. A later send that is refused or never leaves does not change this; only a reason from the server takes the place of the red message. A new read of the same year takes the red message away, and the warning is back when the server does not have the amounts; a read that began before the send ended, or one of another year, does not. After a read that failed reload still asks and the red message stays. An account put on the page while a send is running stays not sent."
+      "notes": "Budget amounts that are not sent (UX-45): after the dialog of one account a warning says that the amounts are only on this screen, in English and Khmer, and reload asks. Both stop when the amounts are sent, put back, seen on the server, or when the year is approved or closed. A refused send keeps both. After a send with no clear answer reload still asks, the red message says that it is not known if it was saved, and the warning shows only for amounts that were in no such send. A later send that is refused or never leaves keeps that sentence, with the server's reason after it when there is one (task T51). A new read of the same year takes the sentence that it is not known away, and the warning is back when the server does not have the amounts; a read that began before the send ended, or one of another year, does not. The refusal's own message stays after that read, until the next press. With another year shown the red message of 2027 does not show. After a read that failed reload still asks and the red message stays. An account put on the page while a send is running stays not sent."
     },
     {
       "test_id": "TEST-FE-2865",
@@ -63571,7 +63571,19 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
       "status": "implemented",
-      "notes": "Budget when the read after a save fails (UX-45): the saved message of a send, an approval or a Send back stays above the notice, also while Try again runs, after it fails again and after it works. The red message of one that is not known, or the reason of a refused send, stays in the same way while the read fails and while Try again runs. After a read that works the red message of a send that is not known goes; that of an approval or a Send back, and the reason of a refused send, stay. After a failed read each shows only for its own Property and year. A send that ends after the year was changed shows its saved message only on its own year."
+      "notes": "Budget when the read after a save fails (UX-45): the saved message of a send, an approval or a Send back stays above the notice, also while Try again runs, after it fails again and after it works. The red message of one that is not known, or the reason of a refused send, stays in the same way while the read fails and while Try again runs. The read that the page makes by itself after a send with no clear answer, or at Cancel of a Send back with no clear answer (task T51), is the read that fails. After a read that works the red message of a send, an approval or a Send back that is not known goes; the reason of a refused send stays until the next press. After a failed read each shows only for its own Property and year. A send that ends after the year was changed shows its saved message only on its own year."
+    },
+    {
+      "test_id": "TEST-FE-2879",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102",
+        "DL-395"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
+      "status": "implemented",
+      "notes": "Budget reads itself again, and Sign out asks a true question (task T51, UX-45, DL-395): while a send runs and after one with no clear answer, Sign out asks that it is not known yet if the amounts sent were saved, in English and Khmer with the owner's words checked by length and sha256, and the warning that the amounts are only on this screen does not show; a changed amount brings both back. After a send with no clear answer, and after a send refused as a conflict, the page reads itself once and shows what the server has. A refusal after no clear answer shows that it is not known first, then the reason, and the reason stays after the read. Approve with no clear answer reads nothing by itself; a read that works takes its red message away. Cancel of Send back reads the page once after no clear answer in the dialog, and not after a plain refusal. A send of another year that goes through leaves a send that is not known, and each red message shows only for its own Property and year."
     },
     {
       "test_id": "TEST-FE-1209",
