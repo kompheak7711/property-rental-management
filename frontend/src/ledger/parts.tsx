@@ -58,7 +58,7 @@ function firstFailure(language: Language, error: unknown): AfterFailure {
 
 /** The rule of a save with no key (DL-395). A refusal says nothing about an earlier press with no
  * clear answer, so "it is not known" stays, with the server's reason after it. */
-function afterFailure(
+export function afterFailure(
   language: Language,
   error: unknown,
   earlierNotKnown: boolean,

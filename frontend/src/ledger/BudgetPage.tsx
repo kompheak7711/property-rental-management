@@ -32,7 +32,7 @@ import {
 } from "./budgetClient";
 import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
-import { Done, Failure, FieldError, useBusy } from "./parts";
+import { afterFailure, Done, Failure, FieldError, useBusy } from "./parts";
 import { type LedgerTextKey, lt, monthName, monthShort } from "./text";
 import { PageHeader } from "../shell/layouts";
 
@@ -93,15 +93,13 @@ function stageOf(latest: Budget | null): Stage {
   return "DRAFT";
 }
 
-/** The sends that got no clear answer, each with what was sent and its Property and year: the server
- * may have any of them. `refused` is the answer to a later send that was surely not saved. It says
- * nothing about the sends before it, so they stay. */
+/** The sends and decisions that got no clear answer, each with its Property and year: the server may
+ * have any of them. `amounts` is what a send sent; it is null for an Approve or a Send back. */
 interface NotKnown {
-  sends: readonly { key: string; amounts: Amounts }[];
-  refused: LedgerError | null;
+  sends: readonly { key: string; amounts: Amounts | null }[];
 }
 
-const ALL_KNOWN: NotKnown = { sends: [], refused: null };
+const ALL_KNOWN: NotKnown = { sends: [] };
 
 /** The sheet, with the Property it was read for. `after` is what was not known when the read began:
  * only a read that began after a send can tell what became of it. */
@@ -111,8 +109,8 @@ interface SheetOf {
   after: NotKnown;
 }
 
-/** What is still not known after a read. With the sends it settles, the answer that was already
- * there when it began goes too. */
+/** What is still not known after a read: the read settles the sends and decisions of its own
+ * Property and year that were already not known when it began. */
 function stillNotKnown(
   last: NotKnown,
   { after, propertyId, sheet }: SheetOf,
@@ -122,26 +120,7 @@ function stillNotKnown(
   const sends = last.sends.filter(
     (send) => send.key !== key || !after.sends.includes(send),
   );
-  if (sends.length === last.sends.length) return last;
-  return {
-    sends,
-    refused: last.refused === after.refused ? null : last.refused,
-  };
-}
-
-/** The red message while a send is not known: the server's reason for refusing a later one, else
- * that it is not known. Never "not saved", because an earlier send may be saved (DL-395). */
-function notKnownText(
-  language: Language,
-  { sends, refused }: NotKnown,
-): string | null {
-  if (
-    refused !== null &&
-    (refused.status === 409 || refused.status === 422) &&
-    refused.detail !== null
-  )
-    return lt(language, "f_refused", refused.detail);
-  return sends.length > 0 ? lt(language, "f_unknown") : null;
+  return sends.length === last.sends.length ? last : { sends };
 }
 
 /** The amounts typed for one Property and year. `sent` is what went through from this screen, until
@@ -187,9 +166,44 @@ export type KeepBudget = (change: (last: BudgetKept) => BudgetKept) => void;
 
 export const NOTHING_KEPT: BudgetKept = { typed: {}, notKnown: ALL_KNOWN };
 
-/** If any amounts are not sent, or not known to be sent. */
+/** If any typed amounts are not known to be on the server: never sent, changed after a send, or in
+ * a send with no clear answer or one that is running. */
 export function hasNotSent({ typed }: BudgetKept): boolean {
   return Object.values(typed).some(notSentYet);
+}
+
+/** The send that is running now: its Property and year, and what it sends. */
+interface Sending {
+  key: string;
+  amounts: Amounts;
+}
+
+/** If these amounts of this Property and year are in the send that is running, or in a send with no
+ * clear answer: then they may be saved (DL-395). */
+function inASend(
+  key: string,
+  amounts: Amounts,
+  notKnown: NotKnown,
+  sending: Sending | null,
+): boolean {
+  if (sending?.key === key && same(amounts, sending.amounts)) return true;
+  return notKnown.sends.some(
+    (send) =>
+      send.key === key && send.amounts !== null && same(amounts, send.amounts),
+  );
+}
+
+/** What Sign out asks: that the amounts are not sent, unless all of them may already be saved. */
+function leaveQuestion(
+  typed: Record<string, Typed>,
+  notKnown: NotKnown,
+  sending: Sending | null,
+): LedgerTextKey {
+  const open = Object.entries(typed).filter(([, own]) => notSentYet(own));
+  return open.length > 0 &&
+    open.every(([key, own]) => inASend(key, own.amounts, notKnown, sending))
+    ? "bu_leave_unknown"
+    : "bu_leave";
 }
 
 /** The amounts on the server: the newest budget of the year, else last year's as a start. */
@@ -288,12 +302,29 @@ export function BudgetPage({
     setTyped((all) => afterRead(all, readNow));
     setNotKnown((last) => stillNotKnown(last, readNow));
   }, [readNow, setNotKnown, setTyped]);
-  useNotSentGuard(hasNotSent({ typed, notKnown }), lt(language, "bu_leave"));
+  // T51: after a send with no clear answer, a send refused as a conflict, and Cancel of Send back
+  // after no clear answer, the page reads itself again. It runs after the layout effect above, so
+  // the read knows the send it can settle. The sheet and the typed amounts stay while it reads.
+  const [readAgain, setReadAgain] = useState(0);
+  useEffect(() => {
+    if (readAgain > 0) reload.current();
+  }, [readAgain]);
+  const [sending, setSending] = useState<Sending | null>(null);
+  useNotSentGuard(
+    hasNotSent({ typed, notKnown }),
+    lt(language, leaveQuestion(typed, notKnown, sending)),
+  );
   const [editing, setEditing] = useState<BudgetAccount | null>(null);
   const [asking, setAsking] = useState<"own" | "back" | null>(null);
   const [done, setDone] = useState<{ key: string; text: string } | null>(null);
-  /** The Property and year of the last send or decision: its red message is about them. */
-  const [lastSave, setLastSave] = useState<string | null>(null);
+  /** A send or a decision that was surely not saved, with its Property and year. Every press takes
+   * it away, a read does not. */
+  const [refusal, setRefusal] = useState<{
+    key: string;
+    error: LedgerError;
+  } | null>(null);
+  /** A Send back in the open dialog got no clear answer: Cancel reads the page again. */
+  const [backNotKnown, setBackNotKnown] = useState(false);
   const work = useBusy(language);
   if (propertyId === "") {
     return (
@@ -308,26 +339,23 @@ export function BudgetPage({
   const header = <PageHeader summary={lt(language, "hd_budget")} />;
   const savedText = (of: number | null) =>
     done !== null && isFor(done.key, propertyId, of) ? done.text : null;
+  /** The red message, only of the Property and year shown, also when the read after the save fails
+   * (DL-395). A refusal after no clear answer says first that it is not known, then the reason. */
+  const redText = (of: number | null): string | null => {
+    if (work.busy) return null;
+    const unknownHere = notKnown.sends.some((send) =>
+      isFor(send.key, propertyId, of),
+    );
+    if (refusal !== null && isFor(refusal.key, propertyId, of))
+      return afterFailure(language, refusal.error, unknownHere).text;
+    return unknownHere ? lt(language, "f_unknown") : null;
+  };
   if (data === null) {
-    // What became of a save stays said when the read after it fails (DL-395), but only for the
-    // Property and year the page was asked for.
-    const lastIsHere = isFor(lastSave, propertyId, year);
-    const here: NotKnown = {
-      sends: notKnown.sends.filter((send) => isFor(send.key, propertyId, year)),
-      refused: lastIsHere ? notKnown.refused : null,
-    };
     return (
       <>
         {header}
         <Done text={savedText(year)} />
-        <Failure
-          text={
-            work.busy
-              ? null
-              : (notKnownText(language, here) ??
-                (lastIsHere ? work.failure : null))
-          }
-        />
+        <Failure text={redText(year)} />
         <Waiting
           failed={answer.failed}
           language={language}
@@ -356,16 +384,16 @@ export function BudgetPage({
   const lines = linesOf(amounts);
   const mine = latest !== null && latest.created_by === actorId;
   const label = String(shown);
-  const sendsNotKnown = notKnown.sends.filter((send) => send.key === key);
+  const sendsNotKnown = notKnown.sends.filter(
+    (send) => send.key === key && send.amounts !== null,
+  );
   /** The amounts on the page are in no send: never said of amounts that may be saved (DL-395). */
   const warns =
     editable &&
     own !== undefined &&
     notSentYet(own) &&
-    !sendsNotKnown.some((send) => same(own.amounts, send.amounts));
-  // The page holds this message itself, not `useBusy`: a new read takes it away.
-  const failure =
-    (work.busy ? null : notKnownText(language, notKnown)) ?? work.failure;
+    !inASend(key, own.amounts, notKnown, sending);
+  const failure = redText(shown);
 
   const finished = (text: string) => {
     setAsking(null);
@@ -388,55 +416,85 @@ export function BudgetPage({
         : { ...others, [key]: { amounts: next, sent } };
     });
   };
-  const sendNow = (note: string | null) => {
-    setLastSave(key);
+  /** Runs a send (with its amounts) or a decision (null). Only the sends and decisions of this
+   * Property and year that were not known at the press are settled when it goes through: one of
+   * another year, or one sent after a new sign-in while this was on its way, stays not known. */
+  const save = (
+    sent: Amounts | null,
+    call: () => Promise<void>,
+    text: string,
+    after: (ended: "saved" | "not known" | LedgerError) => void,
+  ) => {
+    setRefusal(null);
+    const known = notKnown.sends;
     work.run(
       async () => {
         try {
-          await api.send(propertyId, shown, lines, note);
-        } catch (error) {
-          if (!(error instanceof LedgerError) || error.mayBeSaved) {
-            setNotKnown(({ sends }) => ({
-              sends: [...sends, { key, amounts }],
-              refused: null,
-            }));
-            return null;
-          }
-          setNotKnown(({ sends }) =>
-            sends.length === 0 ? ALL_KNOWN : { sends, refused: error },
-          );
-          if (notKnownNow.current.sends.length === 0) throw error;
+          await call();
           return null;
+        } catch (error) {
+          return { error };
         }
-        return lt(language, canApprove ? "bu_done" : "bu_sent", label);
       },
-      (text) => {
-        if (text === null) return;
-        // It settles the sends before it. One sent after a new sign-in, while this was on its way,
-        // stays not known.
-        setNotKnown(({ sends }) => ({
-          sends: sends.filter((send) => !notKnown.sends.includes(send)),
-          refused: null,
-        }));
+      (failed) => {
+        if (failed === null) {
+          setNotKnown(({ sends }) => ({
+            sends: sends.filter(
+              (send) => send.key !== key || !known.includes(send),
+            ),
+          }));
+          after("saved");
+          finished(text);
+          return;
+        }
+        const { error } = failed;
+        if (!(error instanceof LedgerError) || error.mayBeSaved) {
+          setNotKnown(({ sends }) => ({
+            sends: [...sends, { key, amounts: sent }],
+          }));
+          after("not known");
+          return;
+        }
+        setRefusal({ key, error });
+        after(error);
+      },
+    );
+  };
+  const sendNow = (note: string | null) => {
+    setSending({ key, amounts });
+    save(
+      amounts,
+      () => api.send(propertyId, shown, lines, note),
+      lt(language, canApprove ? "bu_done" : "bu_sent", label),
+      (ended) => {
+        setSending(null);
         // An account put on the page while this was on its way stays not sent.
-        setTyped((all) => {
-          const now = all[key];
-          return now === undefined
-            ? all
-            : { ...all, [key]: { ...now, sent: amounts } };
-        });
-        finished(text);
+        if (ended === "saved")
+          setTyped((all) => {
+            const now = all[key];
+            return now === undefined
+              ? all
+              : { ...all, [key]: { ...now, sent: amounts } };
+          });
+        // What the server has now: the send may be saved, or another budget waits (409).
+        else if (
+          ended === "not known" ||
+          (ended instanceof LedgerError && ended.status === 409)
+        )
+          setReadAgain((count) => count + 1);
       },
     );
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
-    setNotKnown(() => ALL_KNOWN);
-    setLastSave(key);
-    work.run(async () => {
-      await api.decide(propertyId, latest.id, approve, note);
-      return lt(language, approve ? "bu_done" : "bu_backed_t", label);
-    }, finished);
+    save(
+      null,
+      () => api.decide(propertyId, latest.id, approve, note),
+      lt(language, approve ? "bu_done" : "bu_backed_t", label),
+      (ended) => {
+        if (!approve && ended === "not known") setBackNotKnown(true);
+      },
+    );
   };
 
   const actions: ReactNode[] = [];
@@ -466,6 +524,7 @@ export function BudgetPage({
         key="back"
         onClick={() => {
           setDone(null);
+          setBackNotKnown(false);
           setAsking("back");
         }}
         type="button"
@@ -589,6 +648,11 @@ export function BudgetPage({
           language={language}
           onClose={() => {
             setAsking(null);
+            // After a Send back with no clear answer, the page shows what the server has.
+            if (asking === "back" && backNotKnown) {
+              setBackNotKnown(false);
+              setReadAgain((count) => count + 1);
+            }
           }}
           onSend={(text) => {
             if (asking === "own") sendNow(text);
