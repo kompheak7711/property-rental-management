@@ -215,6 +215,11 @@ const text = {
     "Anything you had not saved was not saved. Sign in again to carry on.",
     "អ្វីដែលអ្នកមិនទាន់រក្សាទុក មិនត្រូវបានរក្សាទុកទេ។ សូមចូលម្តងទៀត ដើម្បីបន្ត។",
   ],
+  // The owner's words of 17/12/2026 (T50, DL-399).
+  au_out_budget: [
+    "The budget amounts you put on the Budget page are still in this tab. Sign in again here and open Budget to go on. If you reload or close this tab, or another person signs in here, amounts that are not sent are lost.",
+    "ចំនួនថវិកាដែលអ្នកបានដាក់នៅទំព័រថវិកា នៅតែមានក្នុងផ្ទាំងនេះ។ សូមចូលម្តងទៀតនៅទីនេះ ហើយបើកទំព័រថវិកា ដើម្បីបន្ត។ ប្រសិនបើអ្នកផ្ទុកទំព័រឡើងវិញ បិទផ្ទាំងនេះ ឬមានអ្នកផ្សេងចូលនៅទីនេះ ចំនួនដែលមិនទាន់ផ្ញើនឹងបាត់។",
+  ],
   au_again: ["Sign in again", "ចូលម្តងទៀត"],
   au_welcome: ["Signed in as {0}.", "បានចូលជា {0}។"],
   au_e_wait_n: [

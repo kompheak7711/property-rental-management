@@ -2,7 +2,7 @@
 // The Accountant types the budget by month for the year (ledger.budgets.prepare) and sends it
 // whole; the Owner approves it or sends it back with a reason (ledger.budgets.approve). Nobody
 // approves their own; the Owner's own budget is approved at once with a note. The amounts typed
-// stay on this screen until they are sent. The server checks everything again.
+// stay in the memory of the tab until they are sent (DL-399). The server checks everything again.
 
 import "../shell/screens.css";
 
@@ -43,6 +43,10 @@ export interface BudgetPageProps {
   capabilities: ReadonlySet<string> | null;
   actorId: string | null;
   api?: BudgetApi;
+  /** What the app holds for this person, with `onKept` to change it (DL-399). Without them the page
+   * holds it itself, and it is gone with the page. */
+  kept?: BudgetKept;
+  onKept?: KeepBudget;
 }
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
@@ -172,6 +176,22 @@ function notSentYet({ amounts, sent }: Typed): boolean {
   return sent === null || !same(amounts, sent);
 }
 
+/** What must outlive the page when the sign-in ends (DL-399): the amounts typed, and the sends with
+ * no clear answer. */
+export interface BudgetKept {
+  typed: Record<string, Typed>;
+  notKnown: NotKnown;
+}
+
+export type KeepBudget = (change: (last: BudgetKept) => BudgetKept) => void;
+
+export const NOTHING_KEPT: BudgetKept = { typed: {}, notKnown: ALL_KNOWN };
+
+/** If any amounts are not sent, or not known to be sent. */
+export function hasNotSent({ typed }: BudgetKept): boolean {
+  return Object.values(typed).some(notSentYet);
+}
+
 /** The amounts on the server: the newest budget of the year, else last year's as a start. */
 function serverAmounts(sheet: BudgetSheet): Amounts {
   return amountsOf(sheet.budgets[0]?.lines ?? sheet.earlier_lines);
@@ -211,13 +231,35 @@ export function BudgetPage({
   capabilities,
   actorId,
   api = defaultBudgetApi,
+  kept,
+  onKept,
 }: BudgetPageProps) {
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
   const canPrepare = may("ledger.budgets.prepare");
   const canApprove = may("ledger.budgets.approve");
   const [year, setYear] = useState<number | null>(null);
-  const [notKnown, setNotKnown] = useState(ALL_KNOWN);
+  const [pageKept, setPageKept] = useState(NOTHING_KEPT);
+  const { typed, notKnown } = kept ?? pageKept;
+  const change = onKept ?? setPageKept;
+  const setTyped = useCallback(
+    (next: (all: BudgetKept["typed"]) => BudgetKept["typed"]) => {
+      change((last) => {
+        const now = next(last.typed);
+        return now === last.typed ? last : { ...last, typed: now };
+      });
+    },
+    [change],
+  );
+  const setNotKnown = useCallback(
+    (next: (last: NotKnown) => NotKnown) => {
+      change((last) => {
+        const now = next(last.notKnown);
+        return now === last.notKnown ? last : { ...last, notKnown: now };
+      });
+    },
+    [change],
+  );
   const notKnownNow = useRef(notKnown);
   // Before any read can start, so that the read knows the last send.
   useLayoutEffect(() => {
@@ -239,18 +281,14 @@ export function BudgetPage({
   useEffect(() => {
     reload.current = answer.reload;
   }, [answer.reload]);
-  const [typed, setTyped] = useState<Record<string, Typed>>({});
   const readNow = answer.data;
   // Before the screen is drawn: a new budget never shows with the message from before it.
   useLayoutEffect(() => {
     if (readNow === null) return;
     setTyped((all) => afterRead(all, readNow));
     setNotKnown((last) => stillNotKnown(last, readNow));
-  }, [readNow]);
-  useNotSentGuard(
-    Object.values(typed).some(notSentYet),
-    lt(language, "bu_leave"),
-  );
+  }, [readNow, setNotKnown, setTyped]);
+  useNotSentGuard(hasNotSent({ typed, notKnown }), lt(language, "bu_leave"));
   const [editing, setEditing] = useState<BudgetAccount | null>(null);
   const [asking, setAsking] = useState<"own" | "back" | null>(null);
   const [done, setDone] = useState<{ key: string; text: string } | null>(null);
@@ -364,18 +402,22 @@ export function BudgetPage({
             }));
             return null;
           }
-          if (notKnownNow.current.sends.length === 0) {
-            setNotKnown(ALL_KNOWN);
-            throw error;
-          }
-          setNotKnown(({ sends }) => ({ sends, refused: error }));
+          setNotKnown(({ sends }) =>
+            sends.length === 0 ? ALL_KNOWN : { sends, refused: error },
+          );
+          if (notKnownNow.current.sends.length === 0) throw error;
           return null;
         }
         return lt(language, canApprove ? "bu_done" : "bu_sent", label);
       },
       (text) => {
         if (text === null) return;
-        setNotKnown(ALL_KNOWN);
+        // It settles the sends before it. One sent after a new sign-in, while this was on its way,
+        // stays not known.
+        setNotKnown(({ sends }) => ({
+          sends: sends.filter((send) => !notKnown.sends.includes(send)),
+          refused: null,
+        }));
         // An account put on the page while this was on its way stays not sent.
         setTyped((all) => {
           const now = all[key];
@@ -389,7 +431,7 @@ export function BudgetPage({
   };
   const decide = (approve: boolean, note: string | null) => {
     if (latest === null) return;
-    setNotKnown(ALL_KNOWN);
+    setNotKnown(() => ALL_KNOWN);
     setLastSave(key);
     work.run(async () => {
       await api.decide(propertyId, latest.id, approve, note);

@@ -5342,3 +5342,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** two new sentences, `f_same_button` and `f_earlier_saved` in `frontend/src/ledger/text.ts`. The owner set these words on 17/12/2026 (task T22h).
 - **Links:** DL-395.
 - **Decision date:** 2026-12-16.
+
+## DL-399 — Budget amounts stay in the open tab when the sign-in ends
+
+- **Type:** `OWNER DECISION` (owner, task T50, 17/12/2026: way 2b of six, the delete at another person's sign-in, and the sentence). No route, database, money rule, right or sign-in time changes (DL-057 stays).
+- **Before.** After 30 minutes without use, at the 24-hour limit, or when the server could not be reached at that moment, the app took every page away. The amounts typed on Budget were lost with no question.
+- **Rule** (UI-102, UI-111, SEC-044).
+  - The amounts put on the Budget page, and the sends with no clear answer (DL-395), stay in the memory of the tab, with the person they belong to. Nothing is written to browser storage, and nothing is sent by itself.
+  - The same person finds them on Budget after a new sign-in in that tab. A send that ends after the sign-in ended still counts for that person, and for nobody else.
+  - Sign out, a reload, closing the tab, or another person's sign-in that succeeded in that tab deletes them. A failed try deletes nothing.
+  - "You were signed out" says that the amounts are still in this tab. It does not say that they were not sent, because a send may have ended with no clear answer. There and on the sign-in screen a reload asks first.
+- **Risk the owner accepted.** While the tab stays open behind the sign-in screen, a skilled person at that computer could read the amounts with the browser's tools. The app shows them to nobody.
+- **Built.** `frontend/src/App.tsx` (who they belong to, and when they are deleted), `frontend/src/ledger/BudgetPage.tsx` and `frontend/src/signin/SignInScreens.tsx`.
+- **Not built.** Amounts in an open account dialog are lost until "Use these amounts" is pressed. The other pages with typed values still lose them when the sign-in ends.
+- **Tests.** New: TEST-FE-2871.
+- **Khmer:** one new sentence, `au_out_budget` in `frontend/src/signInText.ts`. The owner set these words on 17/12/2026.
+- **Links:** DL-057, DL-395.
+- **Decision date:** 2026-12-17.

@@ -77442,6 +77442,19 @@
       "notes": "Sign out while Budget has amounts that are not sent (UX-45): it asks in English and Khmer. Cancel stays signed in and opens Budget with the amounts; OK signs out. Another page of the app and back keeps the amounts with no question."
     },
     {
+      "test_id": "TEST-FE-2871",
+      "upstream_ids": [
+        "UI-102",
+        "UI-111",
+        "SEC-044",
+        "DL-399"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/App.test.tsx",
+      "status": "implemented",
+      "notes": "The sign-in ends (30 minutes, 24 hours) while Budget has amounts (UX-45): the signed-out screen says in English and Khmer that they are still in this tab, a reload asks, and the same person finds them again. A send with no clear answer before, during or after that stays not known (DL-395). A failed try of another person deletes nothing; a sign-in of another person or Sign out deletes them."
+    },
+    {
       "test_id": "TEST-FE-2500",
       "upstream_ids": [
         "UI-008"

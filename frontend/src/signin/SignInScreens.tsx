@@ -140,6 +140,8 @@ export interface SignInScreensProps {
   onAuthenticated: (result: AuthenticationData, message: string) => void;
   /** A sign-in was sent; a session restore still running must not open the app any more. */
   onSignInStarted?: () => void;
+  /** This tab still holds Budget amounts of the person whose sign-in ended (DL-399). */
+  budgetKept?: boolean;
   footer?: ReactNode;
 }
 
@@ -149,6 +151,7 @@ export function SignInScreens({
   now,
   onAuthenticated,
   onSignInStarted,
+  budgetKept = false,
   footer,
 }: SignInScreensProps) {
   const [language, setLanguage] = useState<Language>(storedLanguage);
@@ -1039,6 +1042,11 @@ export function SignInScreens({
         {heading("au_out_t")}
         <p>{t(view === "day" ? "au_out_day" : "au_out_idle")}</p>
         <p className="sign-in-muted">{t("au_out_note")}</p>
+        {budgetKept && (
+          <p className="sign-in-notice" role="status">
+            {t("au_out_budget")}
+          </p>
+        )}
         {entryNote !== null && (
           <p className="sign-in-notice" role="status">
             {entryNote}
