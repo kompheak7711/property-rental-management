@@ -25,6 +25,7 @@ import {
   NOT_SAVED,
   refuses,
   signIn,
+  UNREAD,
 } from "../test/ledgerSaves";
 import type { AssetRegister, FixedAsset } from "./assetsClient";
 import { BankCashPage } from "./BankCashPage";
@@ -269,6 +270,31 @@ const MONTH_END: MonthEnd = {
   riel_accounts: [],
 };
 
+/** Month end after both closes: October and 2025 are closed, and the year-end entry is made. */
+const ALL_CLOSED: MonthEnd = {
+  ...MONTH_END,
+  months: [
+    {
+      ...LEDGER_MONTH,
+      status: "CLOSED",
+      closed_by_name: "The Owner",
+      closed_at: "2026-11-03T09:00:00+07:00",
+    },
+  ],
+  years: [
+    {
+      id: "y-2025",
+      fiscal_year: 2025,
+      status: "CLOSED",
+      entry_number: "JE251299",
+      profit_cents: 120_000,
+      december_closed: true,
+    },
+  ],
+  month: null,
+  checks: [],
+};
+
 /** The opening sheet as the server sends it. */
 const NOT_STARTED = {
   today: "2026-11-04",
@@ -439,6 +465,23 @@ const REFUSE_COUNT: Place = {
   send: "cx_refuse",
 };
 
+const CLOSE_MONTH: Place = {
+  ...onMonthEnd,
+  name: "Month end, Close month",
+  open: (language) =>
+    pressButton(
+      lt(language, "cl_btn", monthLabel(language, LEDGER_MONTH.starts_on)),
+    ),
+  send: "gl_c_btn",
+};
+
+const CLOSE_YEAR: Place = {
+  ...onMonthEnd,
+  name: "Month end, Close year",
+  open: (language) => pressButton(lt(language, "ye_btn")),
+  send: "ye_btn",
+};
+
 /** The thirteen saves. Approve and Send back on Budget are one of them: they share one message. */
 const PLACES: Place[] = [
   SOLD_OR_THROWN_AWAY,
@@ -497,21 +540,8 @@ const PLACES: Place[] = [
     },
     send: "bu_back",
   },
-  {
-    ...onMonthEnd,
-    name: "Month end, Close month",
-    open: (language) =>
-      pressButton(
-        lt(language, "cl_btn", monthLabel(language, LEDGER_MONTH.starts_on)),
-      ),
-    send: "gl_c_btn",
-  },
-  {
-    ...onMonthEnd,
-    name: "Month end, Close year",
-    open: (language) => pressButton(lt(language, "ye_btn")),
-    send: "ye_btn",
-  },
+  CLOSE_MONTH,
+  CLOSE_YEAR,
   {
     ...onOpening,
     name: "Opening, Start the books",
@@ -659,7 +689,9 @@ async function openPlace(place: Place, language: Language = "en") {
       fireEvent.click(button);
       await settled();
       await waitFor(() => {
-        expect(button, `${place.name}: the save does not end`).toBeEnabled();
+        // A dialog that closes after a save that goes through takes its button away.
+        if (button.isConnected)
+          expect(button, `${place.name}: the save does not end`).toBeEnabled();
       });
       signIn();
       return String(sent.length - before);
@@ -715,6 +747,83 @@ function dataShown({ before, after }: { before: string; after: string }) {
   return text.includes(before) ? "the old data" : "none";
 }
 
+/** Cancel or Escape in each dialog after each ending, and the page after it: one failure for each
+ * dialog (UX-42, UX-45). */
+async function closeAfterEachEnding(
+  dialogs: [place: Place, reads: ReadAgain[]][],
+): Promise<void> {
+  const { state, report } = faultList();
+  const endings: [how: string, presses: Press[], known: boolean][] = [
+    ["no clear answer", [lost], false],
+    ["no clear answer and then a refusal", [lost, monthClosed], false],
+    ["no clear answer and then a 401", [lost, signedOut], false],
+    ["a refusal", [monthClosed], true],
+    ["a press that was never sent", [null], true],
+  ];
+  for (const [place, parts] of dialogs) {
+    for (const [how, presses, known] of endings)
+      for (const key of ["Cancel", "Escape"] as const) {
+        const measure = state(`${key} after ${how}`);
+        const { press, reads } = await openPlace(place);
+        for (const one of presses) await press(one);
+        const held = parts.map((part) => {
+          const read = heldReads();
+          reads.set(part.part, read.answer);
+          return { ...part, read };
+        });
+        if (key === "Cancel")
+          fireEvent.click(
+            within(frontPart()).getByRole("button", { name: "Cancel" }),
+          );
+        else fireEvent.keyDown(document, { key: "Escape" });
+        await settled();
+        const dialogState = () =>
+          screen.queryByRole("dialog") === null ? "closed" : "open";
+        measure("the dialog", dialogState(), "closed");
+        for (const { name, read, shows } of held) {
+          measure(
+            `the reads of ${name} after the dialog closes`,
+            read.count(),
+            known ? "0" : "1",
+          );
+          if (shows !== null)
+            measure(
+              `${name} while the page is read`,
+              dataShown(shows),
+              known ? "the old data" : "none",
+            );
+        }
+        measure("the focus while the page is read", focusState(), "kept");
+        // With no read there is no new data to wait for; the counts above name that fault.
+        if (known || held.some(({ read }) => read.count() === "0")) continue;
+        for (const [at, { name, read, changed, shows }] of held.entries()) {
+          await read.settle(answers(200, { data: changed }));
+          if (shows !== null)
+            measure(
+              `${name} when it is read`,
+              dataShown(shows),
+              "the new data",
+            );
+          for (const later of held.slice(at + 1))
+            if (later.shows !== null)
+              measure(
+                `${later.name} when only ${name} is read`,
+                dataShown(later.shows),
+                "none",
+              );
+        }
+        measure("the focus when all is read", focusState(), "kept");
+        measure("the dialog when all is read", dialogState(), "closed");
+      }
+    report(`${place.name}, the page after the dialog closes`);
+  }
+}
+
+/** The saved message on the page, or "none". */
+function savedMessage(): string {
+  return document.querySelector(".ui-notice.ok p")?.textContent ?? "none";
+}
+
 describe("A Ledger save with no key, after no clear answer (UX-45)", () => {
   beforeEach(() => {
     document.addEventListener("click", focusPressed, true);
@@ -728,8 +837,7 @@ describe("A Ledger save with no key, after no clear answer (UX-45)", () => {
   });
 
   it("TEST-FE-2874 (UX-42, UX-45, DL-395) Sold or thrown away on Fixed assets and Refuse a waiting count on Bank and cash: Cancel or Escape after no clear answer, also when a later press was refused, takes the old data away, reads the page again and keeps the focus on the page; after a refusal, or a press that was never sent, with nothing unknown before it, they read nothing", async () => {
-    const { state, report } = faultList();
-    const dialogs: [place: Place, reads: ReadAgain[]][] = [
+    await closeAfterEachEnding([
       [
         SOLD_OR_THROWN_AWAY,
         [
@@ -778,71 +886,63 @@ describe("A Ledger save with no key, after no clear answer (UX-45)", () => {
           },
         ],
       ],
+    ]);
+  });
+
+  it("TEST-FE-2878 (UX-42, UX-45, DL-395) Close month and Close year on Month end: Cancel or Escape after no clear answer, also when a later press was refused, takes the old page away, reads it again and keeps the focus on the page; after a refusal, or a press that was never sent, with nothing unknown before it, they read nothing", async () => {
+    // The old page has October to close now; the new one has the year-end entry.
+    const monthEndPage: ReadAgain = {
+      name: "the month end page",
+      part: "/ledger/month-end",
+      changed: ALL_CLOSED,
+      shows: { before: lt("en", "cl_now"), after: "JE251299" },
+    };
+    await closeAfterEachEnding([
+      [CLOSE_MONTH, [monthEndPage]],
+      [CLOSE_YEAR, [monthEndPage]],
+    ]);
+  });
+
+  it('TEST-FE-2876 (UX-45, DL-395) Close year on Month end: when the year is closed and the read after it fails, gets no clear answer or cannot be read, the dialog closes and the page says that the year is closed, with "—" for the entry and not to send it again, and nothing says that it was not saved; the close is sent once', async () => {
+    const { state, report } = faultList();
+    const unread = `Year 2025 closed. Entry —. ${UNREAD}`;
+    const cases: [how: string, read: Answer, saved: string][] = [
+      [
+        "the read works",
+        answers(200, { data: ALL_CLOSED }),
+        "Year 2025 closed. Entry JE251299.",
+      ],
+      ["no clear answer", lost, unread],
+      ["a 503", notReady, unread],
+      ["a 401", signedOut, unread],
+      ["a 403", refuses(403, "Not permitted", "FORBIDDEN"), unread],
+      ["a 404", refuses(404, "Not found", "NOT_FOUND"), unread],
+      ["a 200 that cannot be read", answers(200, "<html>"), unread],
     ];
-    const endings: [how: string, presses: Press[], known: boolean][] = [
-      ["no clear answer", [lost], false],
-      ["no clear answer and then a refusal", [lost, monthClosed], false],
-      ["no clear answer and then a 401", [lost, signedOut], false],
-      ["a refusal", [monthClosed], true],
-      ["a press that was never sent", [null], true],
-    ];
-    for (const [place, parts] of dialogs) {
-      for (const [how, presses, known] of endings)
-        for (const key of ["Cancel", "Escape"] as const) {
-          const measure = state(`${key} after ${how}`);
-          const { press, reads } = await openPlace(place);
-          for (const one of presses) await press(one);
-          const held = parts.map((part) => {
-            const read = heldReads();
-            reads.set(part.part, read.answer);
-            return { ...part, read };
-          });
-          if (key === "Cancel")
-            fireEvent.click(
-              within(frontPart()).getByRole("button", { name: "Cancel" }),
-            );
-          else fireEvent.keyDown(document, { key: "Escape" });
-          await settled();
-          const dialogState = () =>
-            screen.queryByRole("dialog") === null ? "closed" : "open";
-          measure("the dialog", dialogState(), "closed");
-          for (const { name, read, shows } of held) {
-            measure(
-              `the reads of ${name} after the dialog closes`,
-              read.count(),
-              known ? "0" : "1",
-            );
-            if (shows !== null)
-              measure(
-                `${name} while the page is read`,
-                dataShown(shows),
-                known ? "the old data" : "none",
-              );
-          }
-          measure("the focus while the page is read", focusState(), "kept");
-          // With no read there is no new data to wait for; the counts above name that fault.
-          if (known || held.some(({ read }) => read.count() === "0")) continue;
-          for (const [at, { name, read, changed, shows }] of held.entries()) {
-            await read.settle(answers(200, { data: changed }));
-            if (shows !== null)
-              measure(
-                `${name} when it is read`,
-                dataShown(shows),
-                "the new data",
-              );
-            for (const later of held.slice(at + 1))
-              if (later.shows !== null)
-                measure(
-                  `${later.name} when only ${name} is read`,
-                  dataShown(later.shows),
-                  "none",
-                );
-          }
-          measure("the focus when all is read", focusState(), "kept");
-          measure("the dialog when all is read", dialogState(), "closed");
-        }
-      report(`${place.name}, the page after the dialog closes`);
+    for (const [how, read, saved] of cases) {
+      const measure = state(`the read after the close: ${how}`);
+      const { press, reads } = await openPlace(CLOSE_YEAR);
+      // Only the first read after the close gets this answer; the page reads the closed year later.
+      let first = true;
+      reads.set("/ledger/month-end", () => {
+        const now = first ? read : answers(200, { data: ALL_CLOSED });
+        first = false;
+        return now();
+      });
+      const times = await press(
+        answers(200, { data: { id: "y-2025", status: "CLOSED" } }),
+      );
+      await settled();
+      measure(
+        "the dialog",
+        screen.queryByRole("dialog") === null ? "closed" : "open",
+        "closed",
+      );
+      measure("the red message", redMessage(), "none");
+      measure("the saved message", savedMessage(), saved);
+      measure("the times the close was sent", times, "1");
     }
+    report("Close year, when the read after the close fails");
   });
 
   it("TEST-FE-2872 (UX-45, DL-395) the thirteen Ledger saves with no key, through the real clients: after a press with no clear answer, a later refusal with a reason says that it is not known if this was saved and then the reason, and every other later answer, or a press that was never sent, says only that it is not known; a refusal with nothing unknown before it says what it said; after a save that goes through, a refusal says only the refusal again", async () => {
