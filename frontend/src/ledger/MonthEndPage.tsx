@@ -21,7 +21,8 @@ import {
   type MonthEndApi,
   monthEndApi as defaultMonthEndApi,
 } from "./monthEndClient";
-import { Done, Failure, useBusy } from "./parts";
+import { Done, Failure, useBusy, useKeptFocus } from "./parts";
+import { afterSave, savedText } from "./spendingParts";
 import { type LedgerTextKey, lt, monthLabel } from "./text";
 import { PageHeader } from "../shell/layouts";
 
@@ -136,6 +137,7 @@ export function MonthEndPage({
   const [done, setDone] = useState<string | null>(null);
   const [closing, setClosing] = useState<LedgerMonth | null>(null);
   const [year, setYear] = useState<LedgerYear | null>(null);
+  const { region, keepFocus } = useKeptFocus();
   if (propertyId === "") {
     return (
       <div className="ui-notice warn" role="status">
@@ -151,18 +153,37 @@ export function MonthEndPage({
     setDone(text);
     answer.reload();
   };
+  // After no clear answer the close may be in the books, so the old page goes until it is read
+  // (DL-395). The first card stays meanwhile and keeps the focus (UX-42).
+  const shut = (notKnown: boolean) => {
+    keepFocus();
+    setClosing(null);
+    setYear(null);
+    if (notKnown) answer.startOver();
+  };
+  // The card is named by its month heading, when there is one.
+  const named = (data?.month ?? null) !== null;
   return (
     <>
       <PageHeader summary={lt(language, "hd_lclose")} />
       <Done text={done} />
-      {data === null ? (
-        <Waiting
-          failed={answer.failed}
-          language={language}
-          onRetry={answer.reload}
-        />
-      ) : (
-        <>
+      <section
+        aria-label={named ? undefined : lt(language, "ov_close_go")}
+        aria-labelledby={named ? "cl-next" : undefined}
+        className="ui-card"
+        ref={region}
+        tabIndex={-1}
+      >
+        {data === null ? (
+          <Waiting
+            failed={answer.failed}
+            language={language}
+            onRetry={() => {
+              keepFocus();
+              answer.reload();
+            }}
+          />
+        ) : (
           <NextMonth
             canClose={canClose}
             data={data}
@@ -172,6 +193,10 @@ export function MonthEndPage({
               setClosing(month);
             }}
           />
+        )}
+      </section>
+      {data !== null && (
+        <>
           <RielAtMonthEnd data={data} language={language} />
           <MonthsTable data={data} language={language} />
           <YearsTable
@@ -188,9 +213,7 @@ export function MonthEndPage({
               api={api}
               language={language}
               month={closing}
-              onClose={() => {
-                setClosing(null);
-              }}
+              onClose={shut}
               onDone={finished}
               propertyId={propertyId}
             />
@@ -199,9 +222,7 @@ export function MonthEndPage({
             <CloseYearDialog
               api={api}
               language={language}
-              onClose={() => {
-                setYear(null);
-              }}
+              onClose={shut}
               onDone={finished}
               propertyId={propertyId}
               year={year}
@@ -230,18 +251,16 @@ function NextMonth({
       (item) => item.starts_on <= data.today && data.today <= item.ends_on,
     );
     return (
-      <section className="ui-card">
-        <p>
-          {now === undefined
-            ? lt(language, "cl_none_yet")
-            : lt(
-                language,
-                "cl_none",
-                monthLabel(language, now.starts_on),
-                dayText(now.ends_on),
-              )}
-        </p>
-      </section>
+      <p>
+        {now === undefined
+          ? lt(language, "cl_none_yet")
+          : lt(
+              language,
+              "cl_none",
+              monthLabel(language, now.starts_on),
+              dayText(now.ends_on),
+            )}
+      </p>
     );
   }
   const lines = data.checks.map((check) => ({
@@ -251,7 +270,7 @@ function NextMonth({
   const bad = data.checks.filter((check) => !check.ok).length;
   const name = monthLabel(language, month.starts_on);
   return (
-    <section aria-labelledby="cl-next" className="ui-card">
+    <>
       <div className="ui-head">
         <h2 id="cl-next">{lt(language, "cl_next", name)}</h2>
         {bad > 0 ? (
@@ -313,7 +332,7 @@ function NextMonth({
       ) : (
         <p className="ui-muted">{lt(language, "cl_owner")}</p>
       )}
-    </section>
+    </>
   );
 }
 
@@ -523,7 +542,8 @@ function CloseMonthDialog({
   propertyId: string;
   month: LedgerMonth;
   api: MonthEndApi;
-  onClose: () => void;
+  /** `notKnown`: the month may be closed, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -532,7 +552,9 @@ function CloseMonthDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         work.run(
@@ -563,7 +585,8 @@ function CloseYearDialog({
   propertyId: string;
   year: LedgerYear;
   api: MonthEndApi;
-  onClose: () => void;
+  /** `notKnown`: the year may be closed, so the page must be read again. */
+  onClose: (notKnown: boolean) => void;
   onDone: (text: string) => void;
 }) {
   const work = useBusy(language);
@@ -572,20 +595,27 @@ function CloseYearDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(work.notKnown);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         work.run(
           async () => {
             await api.closeYear(propertyId, year.id);
-            const again = await api.read(propertyId, null);
-            return (
-              again.years.find((item) => item.id === year.id)?.entry_number ??
-              ""
-            );
+            // The year is closed by now: a failed read only loses the entry number (UX-45).
+            return afterSave(() => api.read(propertyId, null));
           },
-          (entry) => {
-            onDone(lt(language, "ye_done", label, entry));
+          (again) => {
+            onDone(
+              savedText(
+                language,
+                again,
+                "ye_done",
+                label,
+                again?.years.find((item) => item.id === year.id)?.entry_number,
+              ),
+            );
           },
         );
       }}
