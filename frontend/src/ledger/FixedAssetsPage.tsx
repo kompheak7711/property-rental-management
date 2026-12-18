@@ -311,7 +311,9 @@ function Register({
         <p className="ui-muted">{lt(language, "fa_none")}</p>
       ) : (
         <div className="ui-tablewrap">
-          <table className="ui-table">
+          {/* T37 (UX-47): the long headings wrap on a desktop and the item name wraps, so the
+              table fits its box at 1440 px. */}
+          <table className="ui-table ui-thwrap">
             <thead>
               <tr>
                 <th scope="col">{lt(language, "no")}</th>
@@ -342,7 +344,7 @@ function Register({
                       {dayText(item.bought_on)}
                     </span>
                   </td>
-                  <td>
+                  <td className="wrap">
                     {item.item}
                     {item.unit_number !== null && (
                       <span className="ui-sub2">

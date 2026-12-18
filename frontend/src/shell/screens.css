@@ -4885,10 +4885,18 @@ ul.ui-unitinv li b {
 }
 
 /* Administration review fix 6 (owner 13/11/2026): a financial statement's long column names
-   ("Same month last year") wrap on a laptop, so the last column is not cut off. */
+   ("Same month last year") wrap on a laptop, so the last column is not cut off.
+   T37 (UX-47): "ui-thwrap" is the shared mark for any other table whose headings may wrap on
+   a desktop (Fixed assets), and a report's name column wraps too (Budget vs actual), so the
+   table fits its box at 1440 px. */
 @media (min-width: 1024px) {
-  table.ui-table.ui-stmt th {
+  table.ui-table:is(.ui-stmt, .ui-thwrap) th {
     white-space: normal;
+  }
+
+  table.ui-table.ui-stmt td:first-child {
+    white-space: normal;
+    min-width: 9rem;
   }
 
   table.ui-table.ui-stmt :is(th, td) {
