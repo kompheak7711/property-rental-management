@@ -18,13 +18,18 @@ function surelyNotSaved(error: unknown): error is LedgerError {
   return error instanceof LedgerError && !error.mayBeSaved;
 }
 
+/** The server's reason for a refusal, as a sentence; null when it gave none. */
+function refusedText(language: Language, error: LedgerError): string | null {
+  return (error.status === 422 || error.status === 409) && error.detail !== null
+    ? lt(language, "f_refused", error.detail)
+    : null;
+}
+
 function failureText(language: Language, error: unknown): string {
   if (!surelyNotSaved(error)) return lt(language, "f_unknown");
   if (error.status === 403) return lt(language, "f_right");
   if (error.status === 404) return lt(language, "er_not_found");
-  if ((error.status === 422 || error.status === 409) && error.detail !== null)
-    return lt(language, "f_refused", error.detail);
-  return lt(language, "f_failed");
+  return refusedText(language, error) ?? lt(language, "f_failed");
 }
 
 export function addDays(day: string, days: number): string {
@@ -42,7 +47,8 @@ interface AfterFailure {
   sendOff: boolean;
 }
 
-function afterFailure(language: Language, error: unknown): AfterFailure {
+/** The rule for this failure alone, with nothing unknown before it. */
+function firstFailure(language: Language, error: unknown): AfterFailure {
   return {
     text: failureText(language, error),
     notKnown: !surelyNotSaved(error),
@@ -50,7 +56,26 @@ function afterFailure(language: Language, error: unknown): AfterFailure {
   };
 }
 
-/** `useSave` gives its own `after`; without one the text is `failureText`. */
+/** The rule of a save with no key (DL-395). A refusal says nothing about an earlier press with no
+ * clear answer, so "it is not known" stays, with the server's reason after it. */
+function afterFailure(
+  language: Language,
+  error: unknown,
+  earlierNotKnown: boolean,
+): AfterFailure {
+  if (!earlierNotKnown || !surelyNotSaved(error))
+    return firstFailure(language, error);
+  const unknown = lt(language, "f_unknown");
+  const reason = refusedText(language, error);
+  return {
+    text: reason === null ? unknown : `${unknown} ${reason}`,
+    notKnown: true,
+    sendOff: false,
+  };
+}
+
+/** `useSave` gives its own `after` and `keepNotKnown`. Without them it is for a save with no key: a
+ * save that goes through ends `notKnown`, because its form can stay on the page for the next one. */
 export function useBusy(
   language: Language,
   after: (
@@ -58,11 +83,12 @@ export function useBusy(
     error: unknown,
     earlierNotKnown: boolean,
   ) => AfterFailure = afterFailure,
+  keepNotKnown = false,
 ): {
   busy: boolean;
   failure: string | null;
   /** A save got no clear answer, or an earlier try was saved, so closing the dialog must read the
-   * page again. True until it closes. */
+   * page again. With `useSave` it is true until the dialog closes. */
   notKnown: boolean;
   /** The send buttons must be off. Only `useSave` turns it on. */
   sendOff: boolean;
@@ -78,6 +104,7 @@ export function useBusy(
     work().then(
       (value) => {
         setBusy(false);
+        if (!keepNotKnown) setNotKnown(false);
         done(value);
       },
       (error: unknown) => {
@@ -94,12 +121,13 @@ export function useBusy(
 
 /** `useBusy` for a dialog whose save takes a key (DL-397): one key from when the dialog opens until
  * it closes, so every press in it sends the same one. After no clear answer the send buttons stay
- * on, because the same key is saved only once. */
+ * on, because the same key is saved only once. A press that ends well keeps `notKnown`: the dialog
+ * can stay open after it, with the warning about a repeated bill. */
 export function useSave(
   language: Language,
 ): ReturnType<typeof useBusy> & { key: string } {
   const [key] = useState(() => crypto.randomUUID());
-  return { ...useBusy(language, afterSaveFailure), key };
+  return { ...useBusy(language, afterSaveFailure, true), key };
 }
 
 /** What a dialog with a key says after a try that failed, and if its send buttons go off (DL-397).
@@ -124,7 +152,7 @@ function afterSaveFailure(
       sendOff: true,
     };
   if (!earlierNotKnown || (error.sent && refusedByLedger(error)))
-    return afterFailure(language, error);
+    return firstFailure(language, error);
   // From here this press says nothing about the earlier one. It was never sent, or a step beside
   // the save got no clear answer: the same button can still help.
   if (!error.sent && (error.status === null || error.status >= 500))
