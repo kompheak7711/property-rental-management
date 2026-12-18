@@ -158,11 +158,12 @@ export function ExpensesTab({
           )
         ) : (
           <div className="ui-tablewrap">
+            {/* T37 (UX-47): the table fits its box at 1440 px. The date is under the number,
+                as on Supplier bills, and the long text cells wrap. */}
             <table className="ui-table">
               <thead>
                 <tr>
                   <th scope="col">{lt(language, "no")}</th>
-                  <th scope="col">{lt(language, "date")}</th>
                   <th scope="col">{lt(language, "x_sup")}</th>
                   <th scope="col">{lt(language, "x_for")}</th>
                   <th className="r" scope="col">
@@ -203,10 +204,12 @@ export function ExpensesTab({
                           {row.expense_number}
                         </a>
                       )}
+                      <span className="ui-sub2 ui-num">
+                        {dayText(row.expense_date)}
+                      </span>
                     </td>
-                    <td className="ui-num">{dayText(row.expense_date)}</td>
-                    <td>{row.supplier_name ?? "—"}</td>
-                    <td>
+                    <td className="wrap">{row.supplier_name ?? "—"}</td>
+                    <td className="wrap">
                       {named(
                         language,
                         row.account_code,
@@ -239,7 +242,7 @@ export function ExpensesTab({
                       )}
                     </td>
                     <td className="r ui-num">{money(row.amount_cents)}</td>
-                    <td>
+                    <td className="wrap">
                       {row.paid_from_code === null
                         ? lt(language, "x_later")
                         : named(
@@ -249,7 +252,7 @@ export function ExpensesTab({
                             row.paid_from_name_km,
                           )}
                     </td>
-                    <td>
+                    <td className="wrap">
                       {row.status === "VOID" ? (
                         <>
                           <Chip tone="neutral">
@@ -274,7 +277,16 @@ export function ExpensesTab({
                       )}
                     </td>
                     {acts && (
-                      <td>
+                      <td
+                        className={
+                          rights.pay &&
+                          row.status === "POSTED" &&
+                          row.entry_number !== null &&
+                          row.bill_has_payments
+                            ? "wrap"
+                            : undefined
+                        }
+                      >
                         {rights.pay &&
                           row.status === "POSTED" &&
                           row.entry_number !== null &&
@@ -508,10 +520,11 @@ function HoldRow({
 }) {
   return (
     <tr>
-      <td>—</td>
-      <td className="ui-num">{dayText(hold.expense_date)}</td>
-      <td>{hold.supplier_name ?? "—"}</td>
       <td>
+        —<span className="ui-sub2 ui-num">{dayText(hold.expense_date)}</span>
+      </td>
+      <td className="wrap">{hold.supplier_name ?? "—"}</td>
+      <td className="wrap">
         {named(
           language,
           hold.account_code,
@@ -521,7 +534,7 @@ function HoldRow({
         <span className="ui-sub2">{hold.bill_number ?? hold.description}</span>
       </td>
       <td className="r ui-num">{money(hold.amount_cents)}</td>
-      <td>
+      <td className="wrap">
         {hold.paid_from_code === null
           ? lt(language, "x_later")
           : named(
@@ -531,7 +544,7 @@ function HoldRow({
               hold.paid_from_name_km,
             )}
       </td>
-      <td>
+      <td className="wrap">
         {hold.status === "WAITING" ? (
           <Chip icon="clock" tone="warn">
             {lt(language, "hx_st_WAITING")}

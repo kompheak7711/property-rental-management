@@ -22,6 +22,7 @@
 // 1440×900 Expense requests scrolls its table in its own box and the page does not scroll.
 // The Supplier bills table (check 13, UX-47) shows every column uncut on a desktop window.
 // A supplier bill that waits for the Owner (check 21, UX-45, UX-47) is the first row, its mark whole.
+// The tables of Expenses, Fixed assets and Budget vs actual (check 22, UX-47) fit their box too.
 // The top row of each Attendance card (check 15, UX-34) has padding, its controls at the right
 // and the shift switch on the next row.
 // Back on a phone (check 16, UX-45), also two steps at once, leaves the Pay dialog of Supplier
@@ -1269,6 +1270,178 @@ for (const language of ["en", "km"] as const)
       expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
     });
   }
+
+// 22. The tables of Expenses, Fixed assets and Budget vs actual (T37, UX-47), as check 13 does for
+//     Supplier bills: on a desktop window of 1440×900 and 1366×768, in English and Khmer, the page
+//     has one table box, the table at rest is not wider than that box, and every heading and every
+//     cell (not a section cell over several columns) is inside the box, left and right; 1 px is
+//     allowed. Nothing is taken away to make it fit: Expenses still shows the number and the date
+//     of each of its 7 rows, the void line of EX270113 and a Void button on 6 rows; Fixed assets
+//     has 7 headings and a button on each of its 5 rows; Budget vs actual has 9 headings and the
+//     rows of the accounts 4010 and 6140.
+interface FitTable {
+  screen: string;
+  /** How many column headings the table has (Expenses: not counted, its date may move). */
+  headings: number | null;
+}
+const FIT_TABLES: readonly FitTable[] = [
+  { screen: "ledger-expenses", headings: null },
+  { screen: "ledger-fixed-assets", headings: 7 },
+  { screen: "ledger-budget-vs-actual", headings: 9 },
+];
+/** The recorded expenses: number and date (dd/mm/yyyy). */
+const FIT_EXPENSES = [
+  ["EX270118", "21/09/2027"],
+  ["EX270117", "20/09/2027"],
+  ["EX270116", "17/09/2027"],
+  ["EX270115", "15/09/2027"],
+  ["EX270114", "12/09/2027"],
+  ["EX270113", "08/09/2027"],
+  ["EX270112", "08/09/2027"],
+] as const;
+const FIT_VOID = { en: "Void", km: "មោឃៈ" } as const;
+
+/** Runs in the page, on the one table box: what is wider than the box, and what was taken away. */
+function tableFits(
+  wrap: HTMLElement,
+  {
+    screen,
+    headings: wanted,
+    expenses,
+    voidLabel,
+  }: {
+    screen: string;
+    headings: number | null;
+    expenses: readonly (readonly [string, string])[];
+    voidLabel: string;
+  },
+): string[] {
+  const found: string[] = [];
+  const table = wrap.querySelector("table");
+  if (table === null) return ["no table in the box"];
+  const px = (value: number) => String(Math.round(value));
+  const textOf = (el: Element) => el.textContent.trim().replace(/\s+/g, " ");
+  const drawn = (el: Element | undefined | null): boolean => {
+    if (el === undefined || el === null) return false;
+    const rect = el.getBoundingClientRect();
+    return (
+      rect.width > 1 &&
+      rect.height > 1 &&
+      getComputedStyle(el).visibility !== "hidden"
+    );
+  };
+
+  // The table against the part of its box a person sees, without a scroll bar.
+  wrap.scrollTo({ left: 0, top: 0, behavior: "instant" });
+  const tableWidth = table.getBoundingClientRect().width;
+  const left = wrap.getBoundingClientRect().left + wrap.clientLeft;
+  const right = left + wrap.clientWidth;
+  const outside = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return rect.left < left - 1 || rect.right > right + 1;
+  };
+  const headRows = [...(table.tHead?.rows ?? [])];
+  const headings = [...(headRows[headRows.length - 1]?.cells ?? [])];
+  const cut = new Set<string>();
+  for (const row of headRows)
+    for (const cell of row.cells) if (outside(cell)) cut.add(textOf(cell));
+  for (const body of table.tBodies)
+    for (const row of body.rows)
+      for (const cell of row.cells) {
+        if (cell.colSpan > 1 || !outside(cell)) continue;
+        const heading = headings[cell.cellIndex];
+        cut.add(heading === undefined ? textOf(cell) : textOf(heading));
+      }
+  const wide: string[] = [];
+  if (tableWidth > wrap.clientWidth + 1)
+    wide.push(
+      `the table is ${px(tableWidth - wrap.clientWidth)} px wider than its box (${px(tableWidth)} px in ${px(wrap.clientWidth)} px)`,
+    );
+  if (cut.size > 0) wide.push(`cut or out of view: ${[...cut].join(", ")}`);
+  if (wide.length > 0) found.push(wide.join("; "));
+
+  // Nothing was taken away to make the table fit.
+  const rows = [...table.tBodies].flatMap((body) => [...body.rows]);
+  if (screen === "ledger-expenses") {
+    for (const [number, day] of expenses) {
+      // By its first cell: the void line of EX270113 names EX270112 too.
+      const first = (one: HTMLTableRowElement) => one.cells[0];
+      const row = rows.find((one) => {
+        const cell = first(one);
+        return cell !== undefined && textOf(cell).startsWith(number);
+      });
+      if (row === undefined) {
+        found.push(`the row of ${number} is not shown`);
+        continue;
+      }
+      const date = [...row.querySelectorAll("*")].find(
+        (el) => el.children.length === 0 && textOf(el) === day,
+      );
+      if (!drawn(date)) found.push(`the date ${day} of ${number} is not shown`);
+    }
+    const reason = "Typed twice; the right one is EX270112";
+    const line = [...table.querySelectorAll("span")].find((el) =>
+      textOf(el).includes(reason),
+    );
+    if (!drawn(line)) found.push(`the void line "${reason}" is not shown`);
+    const voids = rows.filter((row) =>
+      [...row.querySelectorAll("button.danger")].some(
+        (button) => drawn(button) && textOf(button) === voidLabel,
+      ),
+    );
+    if (voids.length !== 6)
+      found.push(
+        `${String(voids.length)} rows have a "${voidLabel}" button, not 6`,
+      );
+  } else {
+    if (wanted !== null && headings.length !== wanted)
+      found.push(`${String(headings.length)} headings, not ${String(wanted)}`);
+    if (screen === "ledger-fixed-assets") {
+      if (rows.length !== 5)
+        found.push(`${String(rows.length)} rows of fixed assets, not 5`);
+      const noButton = rows.filter(
+        (row) => ![...row.querySelectorAll("button")].some(drawn),
+      );
+      if (noButton.length > 0)
+        found.push(
+          `no button on ${String(noButton.length)} of ${String(rows.length)} fixed assets`,
+        );
+    }
+    if (screen === "ledger-budget-vs-actual")
+      for (const code of ["4010", "6140"])
+        if (!rows.some((row) => drawn(row) && textOf(row).includes(code)))
+          found.push(`the row of account ${code} is not shown`);
+  }
+  return found;
+}
+
+for (const item of FIT_TABLES)
+  for (const language of ["en", "km"] as const)
+    for (const [width, height] of [
+      [1440, 900],
+      [1366, 768],
+    ] as const) {
+      const title = `ledger table fits, ${item.screen}, ${language} at ${String(width)}×${String(height)}`;
+      test(title, async ({ page }) => {
+        const screen = SCREENS.find((one) => one.name === item.screen);
+        if (screen === undefined) throw new Error(`no screen ${item.screen}`);
+        await page.setViewportSize({ width, height });
+        await open(page, screen, { "chetana.language": language });
+        await tableDrawn(page);
+        const boxes = page.locator("#shell-view .ui-tablewrap:visible");
+        const count = await boxes.count();
+        const problems =
+          count === 1
+            ? await boxes.first().evaluate(tableFits, {
+                screen: item.screen,
+                headings: item.headings,
+                expenses: FIT_EXPENSES,
+                voidLabel: FIT_VOID[language],
+              })
+            : [`${String(count)} table boxes on the page, not 1`];
+        expect(problems, `${title}: ${problems.join("\n")}`).toEqual([]);
+      });
+    }
 
 // 12. Card grid on Home (T03; UX-21 to UX-23, DL-388). The owner saw 16 Home cards in rows of
 //     5, 5, 3 and 3 at a desktop width (live check 12/12/2026); DL-388 asks for 4 a row. The
