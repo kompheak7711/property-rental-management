@@ -313,7 +313,9 @@ export function RequestDialog({
         </label>
         <DateInput
           calendarLabel={lt(language, urgent ? "er_date_spent" : "er_date")}
+          describedBy={(errors.day ?? null) === null ? undefined : "er-day-e"}
           id="er-day"
+          invalid={(errors.day ?? null) !== null}
           language={language}
           onChange={(value) => {
             setDay(value);
@@ -343,6 +345,10 @@ export function RequestDialog({
           <AiMark language={language} show={marks.has("account")} />
         </label>
         <select
+          aria-describedby={
+            (errors.account ?? null) === null ? undefined : "er-for-e"
+          }
+          aria-invalid={(errors.account ?? null) !== null}
           id="er-for"
           onChange={(event) => {
             setAccount(event.target.value);
@@ -409,6 +415,10 @@ export function RequestDialog({
           <span className="req">{lt(language, "required")}</span>
         </label>
         <textarea
+          aria-describedby={
+            (errors.why ?? null) === null ? undefined : "er-why-e"
+          }
+          aria-invalid={(errors.why ?? null) !== null}
           id="er-why"
           onChange={(event) => {
             setWhy(event.target.value);

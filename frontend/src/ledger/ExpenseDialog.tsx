@@ -273,7 +273,9 @@ export function ExpenseDialog({
           </label>
           <DateInput
             calendarLabel={lt(language, "date")}
+            describedBy={(errors.day ?? null) === null ? undefined : "xp-day-e"}
             id="xp-day"
+            invalid={(errors.day ?? null) !== null}
             language={language}
             onChange={(value) => {
               setDay(value);
@@ -306,7 +308,11 @@ export function ExpenseDialog({
             </label>
             <DateInput
               calendarLabel={lt(language, "sb_due")}
+              describedBy={
+                (errors.due ?? null) === null ? undefined : "xp-due-e"
+              }
               id="xp-due"
+              invalid={(errors.due ?? null) !== null}
               language={language}
               onChange={setDue}
               required

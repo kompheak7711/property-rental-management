@@ -363,6 +363,7 @@ export function BigExpenseNote({
       </label>
       <input
         aria-describedby={error === null ? undefined : "hx-note-e"}
+        aria-invalid={error !== null}
         autoComplete="off"
         id="hx-note"
         maxLength={300}
