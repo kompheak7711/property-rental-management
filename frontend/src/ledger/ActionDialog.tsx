@@ -366,6 +366,7 @@ export function ActionDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
+      danger={action === "void"}
       onClose={() => {
         onClose(work.notKnown);
       }}

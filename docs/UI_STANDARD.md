@@ -78,16 +78,19 @@ checks 1 to 8), a proposed test of section 5 (P1 to P9), or "review".
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
 | UX-09 | An area (a page head, a card, a dialog, a form) shows at most one filled button: its main action. | `PageHeader`, `PanelHeader`, `Dialog` | UI-007 (DL-309) | TEST-FE-2612, TEST-FE-2773, TEST-FE-2778 (page heads); P2 |
-| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | TEST-FE-2773, TEST-FE-1145, TEST-FE-2778 (page heads), TEST-FE-2777 (Receive payment form); P2 |
-| UX-11 | A button that deletes, ends or undoes a record is red, at every width. See UI-007. | `ui-btn danger` | UI-007 (DL-306) | TEST-FE-2562 |
+| UX-10 | The main action is the rightmost button of its row, and it is the filled one. Plain buttons are to its left. One exception: in a dialog whose only job is to confirm a destructive action, the red button is the main action and is rightmost, with Cancel to its left and no filled button. | `PageHeader`, `PanelHeader`, `Dialog` | DL-388 | TEST-FE-2773, TEST-FE-1145, TEST-FE-2778 (page heads), TEST-FE-2777 (Receive payment form), TEST-FE-2888, 2890 and 2892 (a dialog that undoes a record: the red button rightmost, Cancel to its left, no filled button); P2 |
+| UX-11 | A button that deletes, ends or undoes a record is red, at every width. See UI-007. | `ui-btn danger`, `Dialog` `danger` | UI-007 (DL-306) | TEST-FE-2562, TEST-FE-2888, 2890 and 2892 (Reverse payment on a Receipt; Void, Reverse payment, Refuse a waiting count and Sold or thrown away on the Ledger) |
 | UX-12 | A red button that is not the main action (UX-10) is at the left of its row, furthest from the filled button. In a dialog only Cancel is to its left. | `PageHeader`, `Dialog` | DL-388 | TEST-FE-2771, TEST-FE-2773, TEST-FE-2778 (page heads); P2 |
 | UX-13 | A destructive action is confirmed in a dialog that names the record, before anything is saved. | `Dialog` | DL-388 | review |
 | UX-14 | A plain button is an outline button and never looks like a text box. | `ui-btn` | UI-007 (DL-107, DL-309) | TEST-FE-1076 |
 | UX-15 | A control that needs a right the user does not have is shown disabled, with "Manager only" as text beside it, never inside it; the two wrap together. A user with the right sees the control without the text. | `WithNote` (`locked`), `RightNote` | DL-277, DL-392 | Screen check 4, TEST-FE-1917, TEST-FE-2786 to 2790 |
 
-`Dialog` already draws its buttons in this order: Cancel, then the buttons the page
-sends, then the filled one (`shell/ui.tsx:217-238`). Of its 12 uses with a red button,
-11 are confirm dialogs (Cancel, red) and 1 has all three (Cancel, red, filled).
+`Dialog` draws its buttons in this order: Cancel, then the buttons the page sends, then
+its submit button (`shell/ui.tsx:220-241`). That button is filled, or red when the page
+passes `danger` for a dialog that deletes, ends or undoes a record (UX-11). Then it is
+the main action under the exception of UX-10. Close month, Close year and Post opening
+balances keep the filled button (E6). Before PF1, of its 12 uses with a red button, 11
+were confirm dialogs (Cancel, red) and 1 had all three (Cancel, red, filled).
 
 ## 3.3 Tabs and filters
 
@@ -191,7 +194,7 @@ All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of 
 | `FormLayout`, `FieldGrid`, `FullRow` | `layouts.tsx` | UX-30 |
 | `OverviewGrid` | `layouts.tsx` | UX-33 |
 | `PanelHeader` | `ui.tsx` | UX-09, UX-10, UX-34 |
-| `Dialog` | `ui.tsx` | UX-09, UX-10, UX-12, UX-13 |
+| `Dialog` | `ui.tsx` | UX-09, UX-10, UX-11, UX-12, UX-13 |
 | `Skeleton`, `EmptyState` | `ui.tsx` | UX-45 |
 | `StatusBadge`, `Chip` | `ui.tsx` | UX-44 |
 | `ErrorSummaries` | `errorSummary.tsx` | UX-46 |
@@ -237,6 +240,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2866, 2870 | `ledger/SpendingPage.test.tsx` | UX-45 |
 | TEST-FE-2868 | `ledger/SpendingPage.test.tsx` | UX-45, UX-50 |
 | TEST-FE-2885 | `ledger/SpendingPage.test.tsx` | UX-46 |
+| TEST-FE-2890 | `ledger/SpendingPage.test.tsx` | UX-10, UX-11 |
 | TEST-FE-2774 | `shortstays/ShortStaysPage.test.tsx` | UX-04, UX-05 |
 | TEST-FE-2830, 2832, 2834 | `shortstays/ShortStaysPage.test.tsx` | UX-45 |
 | TEST-FE-2836, 2838, 2840, 2842, 2844, 2846 | `shortstays/ShortStaysPage.test.tsx` | UX-42, UX-45 |
@@ -245,6 +249,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2777 | `payments/ReceivePayment.test.tsx` | UX-10 |
 | TEST-FE-2791 | `payments/ReceivePayment.test.tsx` | UX-45 |
 | TEST-FE-2778 | `payments/PaymentsList.test.tsx` | UX-09, UX-10, UX-12 |
+| TEST-FE-2888 | `payments/PaymentsList.test.tsx` | UX-10, UX-11 |
 | TEST-FE-2800, 2802 | `reports/RegisterView.test.tsx` | UX-50 |
 | TEST-FE-2804 | `customers/CustomersPage.test.tsx` | UX-50 |
 | TEST-FE-1920 | `shell/layouts.test.tsx` | UX-29, UX-30 |
@@ -271,6 +276,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2872, 2874 | `ledger/notKnownKept.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2876 | `ledger/notKnownKept.test.tsx` | UX-45 |
 | TEST-FE-2878 | `ledger/notKnownKept.test.tsx` | UX-42, UX-45 |
+| TEST-FE-2892 | `ledger/notKnownKept.test.tsx` | UX-10, UX-11 |
 | TEST-FE-2869 | `ledger/OpeningPage.test.tsx` | UX-45 |
 | TEST-FE-2883 | `ledger/OpeningPage.test.tsx` | UX-46 |
 | TEST-FE-2889 | `ledger/LedgerPage.test.tsx` | UX-46 |

@@ -295,6 +295,7 @@ function ReverseDialog({
     <Dialog
       busy={busy}
       closeLabel={pyt(language, "cancel")}
+      danger
       onClose={onClose}
       onSubmit={blocked ? undefined : save}
       submitLabel={pyt(language, "rc_reverse")}

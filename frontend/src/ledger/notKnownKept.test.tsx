@@ -990,3 +990,63 @@ describe("A Ledger save with no key, after no clear answer (UX-45)", () => {
     report("What each place says after a press");
   });
 });
+
+/** The buttons of the open dialog, in screen order, as "filled: <text>", "red: <text>" or "plain: <text>". */
+function dialogRow(): string[] {
+  const row = document.querySelector('[role="dialog"] .ui-dlg-buttons');
+  if (row === null) return ["no dialog buttons"];
+  return [...row.children].map((element) => {
+    const kind = element.classList.contains("primary")
+      ? "filled"
+      : element.classList.contains("danger")
+        ? "red"
+        : "plain";
+    return `${kind}: ${element.textContent.trim()}`;
+  });
+}
+
+describe("UX-10, UX-11 A Ledger dialog that undoes a record has a red button", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2892 (UX-10, UX-11) Refuse a waiting count and Sold or thrown away have a red dialog button and Cancel, and the Register's Sold or thrown away is red; Close month, Close year and Post opening balances keep their filled button", async () => {
+    const post = PLACES.find((place) => place.name === "Opening, Post");
+    if (post === undefined) throw new Error("no place named Opening, Post");
+    const places: [place: Place, kind: "red" | "filled"][] = [
+      [REFUSE_COUNT, "red"],
+      [SOLD_OR_THROWN_AWAY, "red"],
+      [CLOSE_MONTH, "filled"],
+      [CLOSE_YEAR, "filled"],
+      [post, "filled"],
+    ];
+    const cancel = lt("en", "cancel");
+    for (const [place, kind] of places) {
+      await openPlace(place);
+      const send = lt("en", place.send);
+      const found = dialogRow();
+      expect
+        .soft(
+          found,
+          kind === "red"
+            ? `${place.name}: the buttons must be Cancel, then a red ${send}, with no filled button; found ${found.join(" | ")}`
+            : `${place.name}: the buttons must be Cancel, then the filled ${send} (E6); found ${found.join(" | ")}`,
+        )
+        .toEqual([`plain: ${cancel}`, `${kind}: ${send}`]);
+      if (place === SOLD_OR_THROWN_AWAY) {
+        const name = lt("en", "fd_t", SOFA.item);
+        const register = [...document.querySelectorAll("button")].find(
+          (button) => button.getAttribute("aria-label") === name,
+        );
+        expect
+          .soft(
+            register?.classList.contains("danger") ?? false,
+            `the Register's Sold or thrown away button must be red; found class "${register?.className ?? "no button"}"`,
+          )
+          .toBe(true);
+      }
+    }
+  });
+});

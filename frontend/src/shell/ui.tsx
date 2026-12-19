@@ -116,6 +116,7 @@ export function Dialog({
   onEscape,
   confirmDiscard = false,
   drawer = false,
+  danger = false,
 }: {
   title: string;
   children: ReactNode;
@@ -141,6 +142,8 @@ export function Dialog({
   confirmDiscard?: boolean;
   /** Leasing batch (owner 13/11/2026): a side panel that is not a form also opens from the right. */
   drawer?: boolean;
+  /** The submit button is red, not filled: the dialog deletes, ends or undoes a record (UX-10, UX-11). */
+  danger?: boolean;
 }) {
   const headingId = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -227,7 +230,7 @@ export function Dialog({
       {actions}
       {onSubmit !== undefined && (
         <button
-          className="ui-btn primary"
+          className={danger ? "ui-btn danger" : "ui-btn primary"}
           disabled={busy || submitOff}
           type="submit"
         >

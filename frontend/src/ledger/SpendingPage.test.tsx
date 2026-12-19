@@ -991,6 +991,58 @@ describe("Expenses", () => {
     ).toBeInTheDocument();
   });
 
+  it("TEST-FE-2890 (UX-10, UX-11) Void on Expenses and on an Expense request, and Reverse payment on Supplier bills: each dialog's button is red and rightmost, with Cancel to its left and no filled button", async () => {
+    const places: [
+      place: string,
+      button: string,
+      open: () => Promise<HTMLElement>,
+    ][] = [
+      [
+        "Expenses, Void",
+        "Void",
+        () => {
+          show("expenses", fakeApi());
+          return openFromRow("EX270004", "Void");
+        },
+      ],
+      [
+        "Expense request ER270001, Void",
+        "Void",
+        async () => {
+          window.location.hash = "#/exreqs/ER270001";
+          show(
+            "exreqs",
+            fakeApi({
+              request: vi.fn(() => Promise.resolve({ ...DETAIL, ...req({}) })),
+            }),
+          );
+          await press("Void");
+          return screen.findByRole("dialog");
+        },
+      ],
+      [
+        "Supplier bills, Reverse payment",
+        "Reverse payment",
+        () => {
+          show("bills", fakeApi());
+          return openFromRow("SB270002", "Reverse payment");
+        },
+      ],
+    ];
+    for (const [place, button, open] of places) {
+      cleanup();
+      window.location.hash = "";
+      const dialog = await open();
+      const found = dialogRow(dialog);
+      expect
+        .soft(
+          found,
+          `${place}: the buttons must be Cancel, then a red ${button}, with no filled button; found ${found.join(" | ")}`,
+        )
+        .toEqual(["plain: Cancel", `red: ${button}`]);
+    }
+  });
+
   it("TEST-FE-2801 Expenses: a list longer than 80 rows says how many of how many it shows, Show more adds 80 rows, and 500 rows from the server are never called the total", async () => {
     const NOT_SHOWN = "not shown";
     const expenseNumbers = /^EX\d{6}$/;
@@ -2700,6 +2752,20 @@ async function openFromRow(text: string, button: string): Promise<HTMLElement> {
   });
   fireEvent.click(open);
   return screen.findByRole("dialog");
+}
+
+/** The buttons of a dialog, in screen order, as "filled: <text>", "red: <text>" or "plain: <text>". */
+function dialogRow(dialog: HTMLElement): string[] {
+  const row = dialog.querySelector(".ui-dlg-buttons");
+  if (row === null) throw new Error("no .ui-dlg-buttons row in the dialog");
+  return [...row.children].map((element) => {
+    const kind = element.classList.contains("primary")
+      ? "filled"
+      : element.classList.contains("danger")
+        ? "red"
+        : "plain";
+    return `${kind}: ${element.textContent.trim()}`;
+  });
 }
 
 function typeReason(dialog: HTMLElement): void {
