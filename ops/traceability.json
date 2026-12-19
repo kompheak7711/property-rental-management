@@ -83777,6 +83777,18 @@
       "notes": "The same three dialogs (UX-42, UX-45): a saved record whose entry cannot be read closes the dialog and is said to be saved, and is sent once. Cancel or Escape after no clear answer, or after a reused key, takes the old balances away and reads the page again, with the three buttons off until a read works and the focus kept; Cancel after a plain refusal reads nothing. The three buttons are also off while the page is read again after a save, with the focus kept, after a change of month and on coming back to the page; a dialog opened after the read that follows a save has the new balances. A read of the page while a dialog is open, with new balances and a new rate or failed, and a bank match or a cash count that is saved meanwhile, never take the dialog away and never change the key or the input of the next press."
     },
     {
+      "test_id": "TEST-FE-2880",
+      "upstream_ids": [
+        "DL-374",
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The cash count, which saves one account at a time, against a made-up server that refuses a repeat (UX-45): when a later account is refused or gets no clear answer, the message names the accounts already saved, those show their count as counted or waiting for the Owner with no box, and the next press sends only the others; a refusal of the first account says only the refusal."
+    },
+    {
       "test_id": "TEST-FE-2872",
       "upstream_ids": [
         "DL-395",

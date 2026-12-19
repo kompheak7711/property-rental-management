@@ -1085,6 +1085,11 @@ const TEXT = {
     "Cash count saved for {0}.",
     "បានរក្សាទុកការរាប់សាច់ប្រាក់សម្រាប់ {0}។",
   ],
+  // UX-45: a cash count saved in part names the accounts already saved. The owner read the Khmer.
+  cc_part: [
+    "Saved: {0}. Save count now sends only the other accounts.",
+    "បានរក្សាទុក៖ {0}។ ឥឡូវនេះ «រក្សាទុកការរាប់» ផ្ញើតែគណនីផ្សេងទៀតប៉ុណ្ណោះ។",
+  ],
   mm_t: ["Fund transfer", "ផ្ទេរប្រាក់"],
   mm_from: ["From", "ពី"],
   mm_to: ["To", "ទៅ"],

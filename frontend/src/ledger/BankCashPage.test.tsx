@@ -1728,3 +1728,177 @@ describe("Big cash count differences wait for the Owner (DL-374)", () => {
     expect(screen.getByLabelText("Counted 1010")).toBeInTheDocument();
   });
 });
+
+/* ---------- UX-45: a cash count that is saved in part ---------- */
+
+/** The made-up reason of the server for one account it refuses. */
+const CASH_REFUSED = "The cash was moved while it was counted";
+
+/** The sentence before the failure when some accounts of the count are saved. */
+function savedPart(accounts: string): string {
+  return `Saved: ${accounts}. Save count now sends only the other accounts.`;
+}
+
+/** What the first try of an account gets from the made-up server. */
+type FirstTry = "refused" | "no clear answer";
+
+/**
+ * A made-up server for the cash count. Like app.gl_count_cash, it keeps the accounts counted this
+ * month and refuses a repeat with 409: "already counted" for a count that posted, "waits for the
+ * Owner" for one that waits. An account in `first` is refused at its first try, or gets no clear
+ * answer while the server records it. `sent` holds the code of each account that was sent.
+ */
+function countServer(
+  first: Partial<Record<string, FirstTry>>,
+  waits: readonly string[],
+) {
+  const counted = new Map<string, boolean>();
+  const tried = new Set<string>();
+  const sent: string[] = [];
+  const countCash = vi.fn<CashApi["countCash"]>((_propertyId, body) => {
+    const code = body.account_code;
+    sent.push(code);
+    const waiting = counted.get(code);
+    if (waiting !== undefined)
+      return Promise.reject(
+        new LedgerError(
+          409,
+          waiting
+            ? `A count of account ${code} waits for the Owner`
+            : `Account ${code} is already counted for this month`,
+          "LEDGER_MONEY_CONFLICT",
+        ),
+      );
+    const answer = tried.has(code) ? undefined : first[code];
+    tried.add(code);
+    if (answer === "refused")
+      return Promise.reject(
+        new LedgerError(409, CASH_REFUSED, "LEDGER_MONEY_CONFLICT"),
+      );
+    counted.set(code, waits.includes(code));
+    if (answer === "no clear answer") return Promise.reject(new LedgerError());
+    return Promise.resolve({
+      id: `count-${code}`,
+      waiting: waits.includes(code),
+    });
+  });
+  return { countCash, sent };
+}
+
+/** The red message of the cash count form, or the saved message of the page when it has none. */
+function countMessage(): string {
+  const alert = screen
+    .queryByRole("button", { name: "Save count" })
+    ?.closest("form")
+    ?.querySelector('[role="alert"]');
+  return alert?.textContent.trim() ?? savedMessage();
+}
+
+/** "a box" while the account can be typed in; else the amount and the chip of its count. */
+function countCell(code: string): string {
+  if (document.getElementById(`cc-${code}`) !== null) return "a box";
+  const row = [
+    ...document.querySelectorAll<HTMLTableRowElement>("tbody tr"),
+  ].find(
+    (each) => each.cells.item(0)?.textContent.startsWith(`${code} ·`) === true,
+  );
+  const cell = row?.cells.item(2) ?? null;
+  if (cell === null) return "no row";
+  const amount = cell.querySelector(".ui-num")?.textContent ?? "no amount";
+  const chip = cell.querySelector(".ui-chip")?.textContent ?? "no chip";
+  return `${amount}, ${chip}`;
+}
+
+describe("A cash count that is saved in part (UX-45)", () => {
+  it("TEST-FE-2880 (UX-45, DL-374, DL-395) the cash count saves one account at a time: when a later account is refused or gets no clear answer, the message names the accounts already saved, they show as counted or waiting with no box, and the next press sends only the others; a refusal of the first account says only the refusal", async () => {
+    const { state, report } = faultList();
+    const cases: {
+      name: string;
+      first: Partial<Record<string, FirstTry>>;
+      manager: boolean;
+      counted: string;
+      message: string;
+      cell: string;
+      sent: string;
+      next: string;
+    }[] = [
+      {
+        name: "1010 posts and 1011 is refused",
+        first: { "1011": "refused" },
+        manager: false,
+        counted: "499.00",
+        message: `${savedPart("1010")} This could not be completed: ${CASH_REFUSED}`,
+        cell: "$499.00, Counted",
+        sent: "1011",
+        next: "Cash count saved for October 2026.",
+      },
+      {
+        name: "As the Manager, 1010 waits for the Owner and 1011 is refused",
+        first: { "1011": "refused" },
+        manager: true,
+        counted: "486.00",
+        message: `${savedPart("1010 (Waiting for the Owner)")} This could not be completed: ${CASH_REFUSED}`,
+        cell: "$486.00, Waiting for the Owner",
+        sent: "1011",
+        next: "Cash count for October 2026 saved. The difference of 1010 waits for the Owner.",
+      },
+      {
+        name: "1010 posts and 1011 gets no clear answer while the server records it",
+        first: { "1011": "no clear answer" },
+        manager: false,
+        counted: "499.00",
+        message: `${savedPart("1010")} ${NOT_KNOWN}`,
+        cell: "$499.00, Counted",
+        sent: "1011",
+        next: `${savedPart("1010")} ${NOT_KNOWN} This could not be completed: Account 1011 is already counted for this month`,
+      },
+      {
+        name: "1010 is refused at the first press",
+        first: { "1010": "refused" },
+        manager: false,
+        counted: "499.00",
+        message: `This could not be completed: ${CASH_REFUSED}`,
+        cell: "a box",
+        sent: "1010, 1011",
+        next: "Cash count saved for October 2026.",
+      },
+    ];
+    for (const each of cases) {
+      const measure = state(each.name);
+      const server = countServer(each.first, each.manager ? ["1010"] : []);
+      cleanup();
+      show(
+        fakeApi({ countCash: server.countCash }),
+        each.manager ? MANAGER : null,
+      );
+      await openTab("Cash count");
+      type(document.body, "Counted 1010", each.counted);
+      type(document.body, "Counted 1011", "410,000");
+      type(document.body, "Reason for any difference", "Short at the till");
+      await press("Save count");
+      await settled();
+      measure(
+        "the message after the first press",
+        countMessage(),
+        each.message,
+      );
+      measure(
+        "the count of 1010 after the first press",
+        countCell("1010"),
+        each.cell,
+      );
+      const before = server.sent.length;
+      await press("Save count");
+      await settled();
+      await settled();
+      const again = server.sent.slice(before);
+      measure(
+        "the accounts sent at the second press",
+        again.length === 0 ? "nothing" : again.join(", "),
+        each.sent,
+      );
+      measure("the message after the second press", countMessage(), each.next);
+    }
+    report("A cash count that is saved in part");
+  });
+});
