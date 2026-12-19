@@ -81217,6 +81217,16 @@
       "notes": "Balance sheet, Trial balance and Cash flow send no half-typed date (task T33, UX-46): while a date is typed key by key into As at, From or To, and while it is not a real day (30/02/2026), no report read is sent with it; the whole day 15/03/2026 is read as 2026-03-15."
     },
     {
+      "test_id": "TEST-FE-2891",
+      "upstream_ids": [
+        "UI-012"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "After a new month or date is picked on Profit and loss, Budget vs actual, Balance sheet, Trial balance or Cash flow (task T34, UX-45), the figures read for the old date are gone and the page says Loading… until the new read answers; then the new figures show."
+    },
+    {
       "test_id": "TEST-FE-2620",
       "upstream_ids": [
         "DL-343"
