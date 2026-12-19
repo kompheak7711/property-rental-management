@@ -62,6 +62,7 @@ import {
   type MonthNoteApi,
   monthNoteApi as defaultMonthNoteApi,
 } from "./monthNoteClient";
+import { afterFailure } from "./parts";
 import { PageHeader } from "../shell/layouts";
 
 export type LedgerTab =
@@ -676,6 +677,17 @@ function NeedsCheckTab({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A save in the open dialog got no clear answer, so it may be saved (UX-45, DL-395). */
+  const [notKnown, setNotKnown] = useState(false);
+  /** Both saves send no key: after no clear answer, a later refusal keeps "not known". */
+  const saveFailed = (error: unknown) => {
+    const after = afterFailure(language, error, notKnown);
+    setBusy(false);
+    if (after.notKnown) {
+      setNotKnown(true);
+      setFailure(after.text);
+    } else setFailure(refusal(language, error));
+  };
   const head = <PageHeader summary={lt(language, "hd_needscheck")} />;
   if (data === null)
     return (
@@ -906,6 +918,7 @@ function NeedsCheckTab({
           onClose={() => {
             setTyping(null);
             setFailure(null);
+            setNotKnown(false);
           }}
           onSave={(riel) => {
             setBusy(true);
@@ -915,20 +928,15 @@ function NeedsCheckTab({
                 refund_id: typing.source_id,
                 riel_minor: riel,
               })
-              .then(
-                () => {
-                  setBusy(false);
-                  setTyping(null);
-                  setNotice(
-                    lt(language, "nc_rr_saved", typing.source_number ?? ""),
-                  );
-                  reload();
-                },
-                (error: unknown) => {
-                  setBusy(false);
-                  setFailure(refusal(language, error));
-                },
-              );
+              .then(() => {
+                setBusy(false);
+                setTyping(null);
+                setNotKnown(false);
+                setNotice(
+                  lt(language, "nc_rr_saved", typing.source_number ?? ""),
+                );
+                reload();
+              }, saveFailed);
           }}
         />
       )}
@@ -950,6 +958,7 @@ function NeedsCheckTab({
           onClose={() => {
             setOpen(null);
             setFailure(null);
+            setNotKnown(false);
           }}
           onSave={(code, rielCode, from) => {
             setBusy(true);
@@ -962,18 +971,13 @@ function NeedsCheckTab({
                 effective_from: from,
                 riel_account_code: rielCode,
               })
-              .then(
-                () => {
-                  setBusy(false);
-                  setOpen(null);
-                  setNotice(lt(language, "nc_saved", open.name, code));
-                  reload();
-                },
-                (error: unknown) => {
-                  setBusy(false);
-                  setFailure(refusal(language, error));
-                },
-              );
+              .then(() => {
+                setBusy(false);
+                setOpen(null);
+                setNotKnown(false);
+                setNotice(lt(language, "nc_saved", open.name, code));
+                reload();
+              }, saveFailed);
           }}
         />
       )}

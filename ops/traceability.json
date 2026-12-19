@@ -83949,6 +83949,17 @@
       "notes": "A dialog that undoes a record has a red button (task PF1, UX-10, UX-11): the dialogs that refuse a waiting cash count and \"Sold or thrown away\" show Cancel, then the red button rightmost, with no filled button, and the Register's \"Sold or thrown away\" button is red. Close month, Close year and Post opening balances keep Cancel, then their filled button (E6)."
     },
     {
+      "test_id": "TEST-FE-2893",
+      "upstream_ids": [
+        "DL-395",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/notKnownKept.test.tsx",
+      "status": "implemented",
+      "notes": "Needs check on Ledger, Set the account of a Payment Method and Enter riel amount for a Refund, through the real client (UX-45, task T35): a lost connection, a 503 and a 200 that cannot be read say that it is not known if this was saved; a later 409 or 422 with a reason in the same dialog says that and then the reason, and every other later answer says only that it is not known. A refusal or a press that was never sent with nothing unknown before it keeps its own words, also in a dialog opened again after Cancel."
+    },
+    {
       "test_id": "TEST-FE-2786",
       "upstream_ids": [
         "DL-277",
