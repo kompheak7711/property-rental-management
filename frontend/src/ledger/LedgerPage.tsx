@@ -1728,20 +1728,28 @@ function StatementsTab({
   );
   const chart = useRead<Chart>(active && chosen !== null, chartRead);
   const read = useCallback(
-    (): Promise<Report> =>
-      api.report(
-        propertyId,
-        chosen ?? "profit-and-loss",
-        JSON.parse(key) as ReportQuery,
-      ),
+    (): Promise<{ key: string; report: Report }> =>
+      api
+        .report(
+          propertyId,
+          chosen ?? "profit-and-loss",
+          JSON.parse(key) as ReportQuery,
+        )
+        .then((report) => ({ key, report })),
     // Only read while a report is chosen (below).
     // `key` carries the values, so a new object each render does not read again.
     [api, propertyId, chosen, key],
   );
-  const { data, failed, reload } = useRead<Report>(
+  const { data, failed, reload } = useRead<{ key: string; report: Report }>(
     active,
     chosen === null ? null : read,
   );
+  // T34 (UX-45): a report read for another month or date never stands under the new one; the
+  // page shows that it is loading until the read for the chosen values answers.
+  const report =
+    data !== null && data.key === key && data.report.report === chosen
+      ? data.report
+      : null;
   const months: string[] = [];
   for (let back = 0; back < 24; back += 1) {
     const date = new Date(
@@ -1904,10 +1912,10 @@ function StatementsTab({
           </p>
         )}
       </section>
-      {data === null || data.report !== chosen ? (
+      {report === null ? (
         <Waiting failed={failed} language={language} onRetry={reload} />
       ) : (
-        <Statement chart={chart.data} language={language} report={data} />
+        <Statement chart={chart.data} language={language} report={report} />
       )}
       {/* Accountant AI step 5 (DL-283): the month's note, after the month is closed. */}
       {active && chosen === "profit-and-loss" && canNote && (

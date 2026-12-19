@@ -943,6 +943,75 @@ describe("Financial statements", () => {
         );
     }
   });
+
+  // T34 (UX-45): after a new month or date is picked, the report read for the old date must not
+  // stand under the new one; the page says it is loading until the new read answers.
+  it("TEST-FE-2891 a report says it is loading after a new month or date is picked, and never shows the old figures under the new date", async () => {
+    const cases = [
+      { report: "profit-and-loss", box: "Month" },
+      { report: "budget", box: "Month" },
+      { report: "balance-sheet", box: "As at" },
+      { report: "trial-balance", box: "As at" },
+      { report: "cash-flow", box: "From" },
+      { report: "cash-flow", box: "To" },
+    ] as const;
+    for (const { report, box } of cases) {
+      cleanup();
+      let release: (value: Report) => void = () => undefined;
+      const held = new Promise<Report>((resolve) => {
+        release = resolve;
+      });
+      let reads = 0;
+      const api = fakeApi({
+        report: vi.fn(() => {
+          reads += 1;
+          return reads === 1
+            ? Promise.resolve({ ...PROFIT, report, period: "Old period" })
+            : held;
+        }),
+      });
+      openReport(report);
+      show("statements", api);
+      expect(await screen.findByText("Old period")).toBeInTheDocument();
+
+      if (box === "Month") {
+        const month = screen.getByLabelText("Month");
+        if (!(month instanceof HTMLSelectElement))
+          throw new Error("no month box");
+        fireEvent.change(month, {
+          target: { value: at([...month.options], 1).value },
+        });
+      } else {
+        fireEvent.change(screen.getByRole("textbox", { name: box }), {
+          target: { value: "15/03/2026" },
+        });
+      }
+      await waitFor(() => {
+        expect(api.report).toHaveBeenCalledTimes(2);
+      });
+
+      expect
+        .soft(
+          screen.queryByText("Old period"),
+          `${report} "${box}": the figures read for the old date still show under the new one`,
+        )
+        .toBeNull();
+      expect
+        .soft(
+          screen.queryAllByText("Loading…"),
+          `${report} "${box}": no loading sign while the new date is read`,
+        )
+        .not.toEqual([]);
+
+      release({ ...PROFIT, report, period: "New period" });
+      await waitFor(() => {
+        expect(
+          screen.queryByText("New period"),
+          `${report} "${box}": the new figures show when the read answers`,
+        ).not.toBeNull();
+      });
+    }
+  });
 });
 
 describe("Ledger design 2 (DL-342)", () => {
