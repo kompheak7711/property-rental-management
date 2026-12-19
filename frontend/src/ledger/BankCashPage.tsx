@@ -820,6 +820,11 @@ function CashPart({
     return centsFromText(value);
   }
 
+  // UX-45: the accounts this form saved before a later one failed, and if each waits for the
+  // Owner. The next press sends only the others; a press that saves them all empties it.
+  const [sent, setSent] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const rest = open.filter((account) => !sent.has(account.code));
+
   if (open.length === 0) {
     const first = cash.find((account) => account.count !== null)?.count;
     const notes = [
@@ -877,13 +882,13 @@ function CashPart({
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
-      open.some((account) => account.cash_kind === "CASH_KHR") &&
+      rest.some((account) => account.cash_kind === "CASH_KHR") &&
       rate === null
     ) {
       setError(lt(language, "cc_e_rate"));
       return;
     }
-    const values = open.map((account) => [account, worth(account)] as const);
+    const values = rest.map((account) => [account, worth(account)] as const);
     if (values.some(([, value]) => value === null)) {
       setError(lt(language, "cc_e_all"));
       return;
@@ -899,22 +904,30 @@ function CashPart({
     setReasonError(null);
     work.run(
       async () => {
-        const waiting: string[] = [];
-        for (const [account, value] of values) {
-          const khr = account.cash_kind === "CASH_KHR";
-          const made = await api.countCash(propertyId, {
-            account_code: account.code,
-            counted_on: month.ends_on,
-            counted_cents: khr ? null : value,
-            counted_riel: khr ? rielFromText(typed[account.code] ?? "") : null,
-            exchange_rate_record_id: khr ? (rate?.id ?? null) : null,
-            reason: value === account.book_cents ? null : reason.trim(),
-          });
-          if (made.waiting) waiting.push(account.code);
+        const saved = new Map(sent);
+        try {
+          for (const [account, value] of values) {
+            const khr = account.cash_kind === "CASH_KHR";
+            const made = await api.countCash(propertyId, {
+              account_code: account.code,
+              counted_on: month.ends_on,
+              counted_cents: khr ? null : value,
+              counted_riel: khr
+                ? rielFromText(typed[account.code] ?? "")
+                : null,
+              exchange_rate_record_id: khr ? (rate?.id ?? null) : null,
+              reason: value === account.book_cents ? null : reason.trim(),
+            });
+            saved.set(account.code, made.waiting);
+          }
+        } catch (failed: unknown) {
+          setSent(saved);
+          throw failed;
         }
-        return waiting;
+        return [...saved].filter(([, held]) => held).map(([code]) => code);
       },
       (waiting) => {
+        setSent(new Map());
         const label = monthLabel(language, month.starts_on);
         onDone(
           waiting.length === 0
@@ -929,7 +942,7 @@ function CashPart({
   const big =
     !owner &&
     limit !== null &&
-    open.some((account) => {
+    rest.some((account) => {
       const value = worth(account);
       return value !== null && Math.abs(value - account.book_cents) > limit;
     });
@@ -1009,6 +1022,23 @@ function CashPart({
                           ? riel(account.count.counted_riel)
                           : money(account.count.counted_cents)}
                       </span>
+                    ) : sent.has(account.code) ? (
+                      <>
+                        <span className="ui-num">
+                          {khr
+                            ? riel(rielFromText(typed[account.code] ?? "") ?? 0)
+                            : money(value)}
+                        </span>{" "}
+                        {sent.get(account.code) === true ? (
+                          <Chip icon="clock" tone="warn">
+                            {lt(language, "cx_st_wait")}
+                          </Chip>
+                        ) : (
+                          <Chip icon="check" tone="ok">
+                            {lt(language, "cc_done")}
+                          </Chip>
+                        )}
+                      </>
                     ) : (
                       <>
                         <label className="ui-sr" htmlFor={id}>
@@ -1078,7 +1108,21 @@ function CashPart({
         />
         <FieldError id="cc-e2" text={reasonError} />
       </div>
-      <Failure text={work.failure} />
+      <Failure
+        text={
+          work.failure !== null && sent.size > 0
+            ? `${lt(
+                language,
+                "cc_part",
+                [...sent]
+                  .map(([code, held]) =>
+                    held ? `${code} (${lt(language, "cx_st_wait")})` : code,
+                  )
+                  .join(", "),
+              )} ${work.failure}`
+            : work.failure
+        }
+      />
       {canCount ? (
         <button className="ui-btn primary" disabled={work.busy} type="submit">
           <Icon name="check" small />
