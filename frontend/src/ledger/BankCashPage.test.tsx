@@ -1902,3 +1902,157 @@ describe("A cash count that is saved in part (UX-45)", () => {
     report("A cash count that is saved in part");
   });
 });
+
+/* ---------- UX-45: the waiting cash counts while they are not known ---------- */
+
+/** The sentence where the waiting cash counts go when their read failed. */
+const CX_FAILED =
+  "The cash counts that wait for the Owner could not be loaded. Try again.";
+
+/**
+ * The notes of the page outside its Bank and cash card, a dialog and the saved message: where the
+ * waiting cash counts go. "none" when there is none.
+ */
+function holdsNote(): string {
+  const notes = [...document.querySelectorAll('[role="status"]')]
+    .filter(
+      (each) =>
+        each.closest('.bc-work, [role="dialog"], .ui-notice.ok') === null,
+    )
+    .map((each) => (each.querySelector("p") ?? each).textContent.trim());
+  return notes.length === 0 ? "none" : notes.join(" | ");
+}
+
+/** The accounts the cash count offers a box for, or "none". */
+function countBoxes(): string {
+  const codes = DATA.cash
+    .map((account) => account.code)
+    .filter((code) => document.getElementById(`cc-${code}`) !== null);
+  return codes.length === 0 ? "none" : codes.join(", ");
+}
+
+function holdsCard(): string {
+  return screen.queryByRole("region", {
+    name: "Cash counts waiting for the Owner",
+  }) === null
+    ? "not shown"
+    : "shown";
+}
+
+describe("The waiting cash counts while they are not known (UX-45)", () => {
+  beforeEach(() => {
+    document.addEventListener("click", focusPressed, true);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+  });
+
+  it("TEST-FE-2882 (UX-45, DL-374, DL-395) Bank and cash: while the cash counts that wait for the Owner are being read, or when their read fails (at first, after a saved count, or after Cancel in Refuse a waiting count after no clear answer), the page says so where their card goes, with Try again, and the cash count offers no box; when the read works the card is back and only an account with no waiting count has a box", async () => {
+    const { state, report } = faultList();
+    const NOTE = "the note where the waiting counts go";
+    const BOXES = "the boxes of the cash count";
+    // 1010 waits for the Owner, so only 1011 may be counted.
+    const waiting = [countHold({})];
+    const failure = () => Promise.reject(new LedgerError(503, null));
+
+    // 1. The first read fails, and Try again reads the waiting counts.
+    {
+      const measure = state("the first read fails");
+      const countHolds = vi
+        .fn<CashApi["countHolds"]>()
+        .mockImplementationOnce(failure)
+        .mockResolvedValue(waiting);
+      cleanup();
+      show(fakeApi({ countHolds }), MANAGER);
+      await openTab("Cash count");
+      await settled();
+      measure(NOTE, holdsNote(), CX_FAILED);
+      measure(BOXES, countBoxes(), "none");
+      measure("its Try again", buttonState("Try again"), "on");
+      await pressIfThere("Try again");
+      await settled();
+      measure("the waiting counts card after Try again", holdsCard(), "shown");
+      measure("the boxes after Try again", countBoxes(), "1011");
+      measure("the focus after Try again", focusState(), "kept");
+    }
+
+    // 2. The read is still running, and then it answers.
+    {
+      const measure = state("the read is still running");
+      let release: (holds: CountHold[]) => void = () => undefined;
+      const countHolds = vi.fn<CashApi["countHolds"]>(
+        () =>
+          new Promise<CountHold[]>((resolve) => {
+            release = resolve;
+          }),
+      );
+      cleanup();
+      show(fakeApi({ countHolds }), MANAGER);
+      await openTab("Cash count");
+      await settled();
+      measure(NOTE, holdsNote(), "Loading…");
+      measure(BOXES, countBoxes(), "none");
+      release(waiting);
+      await settled();
+      measure("the boxes when the read answers", countBoxes(), "1011");
+    }
+
+    // 3. A count is saved, and the read of the waiting counts after it fails.
+    {
+      const measure = state("a saved count, and the read after it fails");
+      const countHolds = vi
+        .fn<CashApi["countHolds"]>()
+        .mockResolvedValueOnce(waiting)
+        .mockImplementation(failure);
+      cleanup();
+      show(fakeApi({ countHolds }), MANAGER);
+      await openTab("Cash count");
+      await settled();
+      type(document.body, "Counted 1011", "410,000");
+      await press("Save count");
+      await settled();
+      measure(
+        "the saved message",
+        savedMessage(),
+        "Cash count saved for October 2026.",
+      );
+      measure(NOTE, holdsNote(), CX_FAILED);
+      measure(BOXES, countBoxes(), "none");
+    }
+
+    // 4. Cancel in Refuse a waiting count after no clear answer, and the read after it fails.
+    {
+      const measure = state(
+        "Cancel in Refuse a waiting count after no clear answer, and the read after it fails",
+      );
+      const countHolds = vi
+        .fn<CashApi["countHolds"]>()
+        .mockResolvedValueOnce(waiting)
+        .mockImplementation(failure);
+      const decideCountHold = vi.fn<CashApi["decideCountHold"]>(() =>
+        Promise.reject(new LedgerError()),
+      );
+      cleanup();
+      show(fakeApi({ countHolds, decideCountHold }));
+      await openTab("Cash count");
+      await press("Refuse: count again");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Refuse the count of 1010",
+      });
+      type(dialog, /^Reason/, "Count again with me");
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Refuse: count again" }),
+      );
+      await settled();
+      await pressIfThere("Cancel", true);
+      await settled();
+      await openTab("Cash count");
+      await settled();
+      measure("the dialog after Cancel", dialogState(), "closed");
+      measure(NOTE, holdsNote(), CX_FAILED);
+      measure(BOXES, countBoxes(), "none");
+    }
+    report("The waiting cash counts while they are read");
+  });
+});
