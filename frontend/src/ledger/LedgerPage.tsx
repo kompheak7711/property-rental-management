@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 
-import { DateInput } from "../shell/DateInput";
+import { DateInput, isDay } from "../shell/DateInput";
 import {
   dayText,
   momentText,
@@ -1848,6 +1848,7 @@ function StatementsTab({
               </select>
             </div>
           )}
+          {/* T33 (UX-46): only a whole, real day is read; a half-typed date stays in the box. */}
           {"as_of" in values && (
             <div className="ui-field">
               <label htmlFor="st-asof">{lt(language, "as_of")}</label>
@@ -1856,7 +1857,7 @@ function StatementsTab({
                 id="st-asof"
                 language={language}
                 onChange={(value) => {
-                  if (value !== "") setAsOf(value);
+                  if (isDay(value)) setAsOf(value);
                 }}
                 value={asOf}
               />
@@ -1871,7 +1872,7 @@ function StatementsTab({
                   id="st-from"
                   language={language}
                   onChange={(value) => {
-                    if (value !== "") setFrom(value);
+                    if (isDay(value)) setFrom(value);
                   }}
                   value={from}
                 />
@@ -1883,7 +1884,7 @@ function StatementsTab({
                   id="st-to"
                   language={language}
                   onChange={(value) => {
-                    if (value !== "") setTo(value);
+                    if (isDay(value)) setTo(value);
                   }}
                   value={to}
                 />

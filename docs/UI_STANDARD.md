@@ -273,6 +273,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2878 | `ledger/notKnownKept.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2869 | `ledger/OpeningPage.test.tsx` | UX-45 |
 | TEST-FE-2883 | `ledger/OpeningPage.test.tsx` | UX-46 |
+| TEST-FE-2889 | `ledger/LedgerPage.test.tsx` | UX-46 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | TEST-FE-2827, 2831 | `shell/dialogBack.test.tsx` | UX-45 |
