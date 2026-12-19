@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isDay } from "../shell/DateInput";
 import {
   type Account,
   type Chart,
@@ -875,6 +876,72 @@ describe("Financial statements", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
     expect(api.report).toHaveBeenCalledTimes(reads);
+  });
+
+  // T33 (UX-46): the date boxes of these reports are not a form, so each value read goes to the
+  // server at once; a half-typed or unreal day must stay in the box and never be read.
+  it("TEST-FE-2889 Balance sheet, Trial balance and Cash flow send no half-typed date: a report is read only for a whole, real day", async () => {
+    const cases = [
+      { report: "balance-sheet", box: "As at", key: "as_of" },
+      { report: "trial-balance", box: "As at", key: "as_of" },
+      { report: "cash-flow", box: "From", key: "from" },
+      { report: "cash-flow", box: "To", key: "to" },
+    ] as const;
+    const typing = [
+      "",
+      "1",
+      "15",
+      "15/0",
+      "15/03",
+      "15/03/2",
+      "15/03/20",
+      "15/03/202",
+      "30/02/2026",
+      "15/03/2026",
+    ];
+    for (const { report, box, key } of cases) {
+      cleanup();
+      const api = fakeApi();
+      openReport(report);
+      show("statements", api);
+      await waitFor(() => {
+        expect(api.report).toHaveBeenCalledWith(
+          "prop-1",
+          report,
+          expect.any(Object),
+        );
+      });
+      vi.mocked(api.report).mockClear();
+
+      const field = screen.getByRole("textbox", { name: box });
+      for (const text of typing) {
+        fireEvent.change(field, { target: { value: text } });
+      }
+      await waitFor(() => {
+        expect(field).toHaveValue("15/03/2026");
+      });
+
+      const bad = vi
+        .mocked(api.report)
+        .mock.calls.map(([, , query]) => query[key] ?? "")
+        .filter((value) => !isDay(value));
+      expect
+        .soft(
+          bad,
+          `${report} "${box}": reads sent with a half-typed or unreal date`,
+        )
+        .toEqual([]);
+      expect
+        .soft(
+          api.report,
+          `${report} "${box}": the whole day 15/03/2026 is read`,
+        )
+        .toHaveBeenLastCalledWith(
+          "prop-1",
+          report,
+          expect.objectContaining({ [key]: "2026-03-15" }),
+        );
+    }
   });
 });
 
