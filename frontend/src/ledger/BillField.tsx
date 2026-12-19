@@ -483,6 +483,7 @@ export function BillField({
             </label>
             <textarea
               aria-describedby={error === null ? undefined : `${id}-e`}
+              aria-invalid={error !== null}
               id={`${id}-why`}
               onChange={(event) => {
                 onChange({ ...value, noBillReason: event.target.value });
@@ -644,6 +645,10 @@ export function BillField({
                 <span className="req">{lt(language, "required")}</span>
               </label>
               <textarea
+                aria-describedby={
+                  repeatError === null ? undefined : `${id}-again-e`
+                }
+                aria-invalid={repeatError !== null}
                 id={`${id}-again`}
                 onChange={(event) => {
                   onChange({ ...value, repeatReason: event.target.value });
@@ -652,7 +657,7 @@ export function BillField({
                 value={value.repeatReason}
               />
               {repeatError !== null && (
-                <p className="ui-error" role="alert">
+                <p className="ui-error" id={`${id}-again-e`} role="alert">
                   {repeatError}
                 </p>
               )}

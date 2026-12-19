@@ -317,6 +317,7 @@ export function SupplierField({
       </label>
       <input
         aria-describedby={error === null ? undefined : `${id}-e`}
+        aria-invalid={error !== null}
         autoComplete="off"
         id={id}
         list={`${id}-list`}
@@ -383,6 +384,7 @@ export function AmountField({
               .filter(Boolean)
               .join(" ") || undefined
           }
+          aria-invalid={error !== null}
           autoComplete="off"
           id={id}
           inputMode={riel ? "numeric" : "decimal"}

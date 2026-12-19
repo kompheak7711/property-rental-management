@@ -63586,6 +63586,17 @@
       "notes": "Budget reads itself again, and Sign out asks a true question (task T51, UX-45, DL-395): while a send runs and after one with no clear answer, Sign out asks that it is not known yet if the amounts sent were saved, in English and Khmer with the owner's words checked by length and sha256, and the warning that the amounts are only on this screen does not show; a changed amount brings both back. After a send with no clear answer, and after a send refused as a conflict, the page reads itself once and shows what the server has. A refusal after no clear answer shows that it is not known first, then the reason, and the reason stays after the read. Approve with no clear answer reads nothing by itself; a read that works takes its red message away. Cancel of Send back reads the page once after no clear answer in the dialog, and not after a plain refusal. A send of another year that goes through leaves a send that is not known, and each red message shows only for its own Property and year."
     },
     {
+      "test_id": "TEST-FE-2881",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
+      "status": "implemented",
+      "notes": "Budget's wrong boxes are marked (task T32, UX-46): in the edit dialog of one account, a refused \"Use these amounts\" marks exactly the months whose amount is wrong with aria-invalid, each pointing to its red message, and the error summary \"Check these 2 boxes\" lists them; the other months are not marked. In the note dialog a send with no note marks the note box, pointing to its red message."
+    },
+    {
       "test_id": "TEST-FE-1209",
       "upstream_ids": [
         "DL-117",
@@ -82788,6 +82799,17 @@
       "notes": "Opening when the read after a save fails (UX-45): the saved message of Start the books, Type the opening balances, Type items and Post stays above the notice, also while Try again runs, after it fails again and after it works. It never shows for another Property. It goes when the dialog of the next save opens (Type the opening balances, Type items or Post), so after that save gets no clear answer or is refused it does not show: not in the open dialog, after Cancel, after a failed read or after Try again works."
     },
     {
+      "test_id": "TEST-FE-2883",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/OpeningPage.test.tsx",
+      "status": "implemented",
+      "notes": "Opening's wrong boxes are marked (task T32, UX-46): the First year box of Start the books is marked when refused and names only ids that are on the page, its red message among them and its help line when it shows. In Type items each fault of a row (no name, a bad cost, a day not before the start, land with years, years out of range, depreciation above the cost) marks exactly its one box, pointing to the row's message, and the summary has one line. In Type the opening balances no account and the same account twice mark Account, a debit that is not an amount marks Debit, and a debit and a credit that are both amounts but not one of them more than zero mark both; no other box is marked, and \"Check these 5 boxes\" lists them in the form's order."
+    },
+    {
       "test_id": "TEST-FE-2706",
       "upstream_ids": [
         "DL-376"
@@ -82853,6 +82875,17 @@
       "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
       "status": "implemented",
       "notes": "Add fixed asset through the real client (UX-45): the warning about a repeated bill and its reason count only for the bill they were shown for. When the cost, the day bought, the supplier or pay later changes, by hand or by Read the bill, the warning goes away, and the old values bring it back with its reason. The next press checks the changed bill, also after no clear answer: another record shows with an empty reason field, only records already shown keep the typed reason, and a bill that repeats nothing is saved with no reason. The same cost or supplier typed another way, and the other fields, keep the warning and the reason. When the cost changes while the search or the save runs and the old bill repeats one, the dialog says that this was not saved and shows no warning, also after no clear answer; the key stays the same, and Cancel reads the page again only after no clear answer."
+    },
+    {
+      "test_id": "TEST-FE-2887",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Add fixed asset's wrong boxes are marked (task T32, UX-46): a refused save, paid later with No bill, with item, day, cost, supplier and reason empty and years 0, marks Item, Date bought, Cost, Useful life, Supplier and the reason for no bill with aria-invalid, each pointing to its red message, and the error summary \"Check these 6 boxes\" lists them in the form's order."
     },
     {
       "test_id": "test_an_expected_refusal_gets_its_own_code",
@@ -83382,6 +83415,17 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "Supplier bills after a bill above the Expense limit is sent (UX-45): after a save that waits for the Owner, and after Cancel with no clear answer, the list of waiting bills is read once more and the new waiting bill shows. After Cancel the old waiting rows are gone and Add supplier bill is off while it is read. After a refusal (422) and Cancel nothing is read. When there was no bill and no waiting bill and the first bill is sent to the Owner, each of the three choices says Loading while the list is read and has the notice with Try again when that read fails, No supplier bills here never shows, and Add supplier bill is off until the list is read."
+    },
+    {
+      "test_id": "TEST-FE-2885",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The wrong boxes of the Expense and Request dialogs are marked (task T32, UX-46): in Record a bill, Add supplier bill, New Expense report and New Expense request, every red message of a refused save has a box marked aria-invalid that points to it, and every marked box points to a red message that is shown: the date, the due date, the amount, the supplier, the Owner's note above the Expense limit, the reason for no bill, the reason to send a repeated bill again, the reason of a request and its account. The message that a photo is needed marks nothing, and Add photo is not marked. New Expense report lists its 4 wrong boxes in \"Check these 4 boxes\" in the form's order."
     },
     {
       "test_id": "TEST-FE-2774",

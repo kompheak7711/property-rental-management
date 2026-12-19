@@ -855,6 +855,7 @@ function AddAssetDialog({
         </label>
         <input
           aria-describedby={errors.item ? "fa-n-e" : undefined}
+          aria-invalid={(errors.item ?? null) !== null}
           autoComplete="off"
           id="fa-n"
           onChange={(event) => {
@@ -911,7 +912,9 @@ function AddAssetDialog({
           </label>
           <DateInput
             calendarLabel={lt(language, "fa_date")}
+            describedBy={(errors.day ?? null) === null ? undefined : "fa-d-e"}
             id="fa-d"
+            invalid={(errors.day ?? null) !== null}
             language={language}
             onChange={setDay}
             required
@@ -936,6 +939,7 @@ function AddAssetDialog({
           </label>
           <input
             aria-describedby={errors.years ? "fa-y-e" : undefined}
+            aria-invalid={(errors.years ?? null) !== null}
             autoComplete="off"
             className="short ui-num"
             disabled={!canSetYears}

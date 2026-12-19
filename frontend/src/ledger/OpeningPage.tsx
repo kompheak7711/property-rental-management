@@ -228,7 +228,14 @@ function StartCard({
               <span className="req">{lt(language, "required")}</span>
             </label>
             <input
-              aria-describedby="ob-year-n"
+              aria-describedby={
+                [
+                  typed === null ? "" : "ob-year-n",
+                  error === null ? "" : "ob-year-e",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               aria-invalid={error !== null}
               id="ob-year"
               inputMode="numeric"
@@ -565,6 +572,21 @@ function AssetsCard({
   );
 }
 
+/** A row's red message and the boxes it is about (UX-46): only those boxes are marked. */
+interface RowError {
+  text: string;
+  boxes: readonly string[];
+}
+
+/** The marks of one box of a row: wrong or not, and when wrong, its row's message. */
+function rowMark(id: string, error: RowError | undefined, box: string) {
+  const wrong = error?.boxes.includes(box) === true;
+  return {
+    "aria-describedby": wrong ? `${id}-e` : undefined,
+    "aria-invalid": wrong,
+  };
+}
+
 interface AssetRow {
   key: number;
   item: string;
@@ -619,7 +641,7 @@ function AssetsDialog({
           before: amountText(asset.depreciation_before_cents),
         })),
   );
-  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [errors, setErrors] = useState<Record<number, RowError>>({});
   const { busy, failure, run } = useBusy(language);
   const change = (key: number, patch: Partial<AssetRow>) => {
     setRows((now) =>
@@ -629,7 +651,7 @@ function AssetsDialog({
   const nextKey = rows.reduce((top, row) => Math.max(top, row.key), -1) + 1;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const found: Record<number, string> = {};
+    const found: Record<number, RowError> = {};
     const out: NewOpeningAsset[] = [];
     for (const row of rows) {
       const cost = centsFromText(row.cost);
@@ -638,17 +660,20 @@ function AssetsDialog({
       const years = /^\d+$/.test(row.years.trim())
         ? Number(row.years.trim())
         : null;
-      if (row.item.trim() === "") found[row.key] = lt(language, "oa_e_name");
-      else if (cost === null || cost < 1)
-        found[row.key] = lt(language, "oa_e_cost");
+      const wrong = (box: string, text: string) => {
+        found[row.key] = { text, boxes: [box] };
+      };
+      if (row.item.trim() === "") wrong("n", lt(language, "oa_e_name"));
+      else if (cost === null || cost < 1) wrong("c", lt(language, "oa_e_cost"));
       else if (row.bought === "" || row.bought >= start)
-        found[row.key] = lt(language, "oa_e_day", dayText(start));
+        wrong("d", lt(language, "oa_e_day", dayText(start)));
+      // Years and depreciation are hidden for land, so the message marks the account.
       else if (land && (row.years.trim() !== "" || (before ?? 0) > 0))
-        found[row.key] = lt(language, "oa_land");
+        wrong("a", lt(language, "oa_land"));
       else if (!land && (years === null || years < 1 || years > 100))
-        found[row.key] = lt(language, "oa_e_years");
+        wrong("y", lt(language, "oa_e_years"));
       else if (before === null || before > cost)
-        found[row.key] = lt(language, "oa_e_before");
+        wrong("b", lt(language, "oa_e_before"));
       else
         out.push({
           item: row.item.trim(),
@@ -683,6 +708,8 @@ function AssetsDialog({
         const id = `oa-row-${String(row.key)}`;
         const label = row.item.trim() === "" ? String(index + 1) : row.item;
         const land = row.code === "1500";
+        const mark = (box: string) => rowMark(id, errors[row.key], box);
+        const day = mark("d");
         return (
           <fieldset className="ui-field" key={row.key}>
             <legend className="ui-sr">{label}</legend>
@@ -690,6 +717,7 @@ function AssetsDialog({
               <div className="ui-field">
                 <label htmlFor={`${id}-n`}>{lt(language, "oa_item")}</label>
                 <input
+                  {...mark("n")}
                   autoComplete="off"
                   id={`${id}-n`}
                   maxLength={200}
@@ -702,6 +730,7 @@ function AssetsDialog({
               <div className="ui-field">
                 <label htmlFor={`${id}-a`}>{lt(language, "account")}</label>
                 <select
+                  {...mark("a")}
                   id={`${id}-a`}
                   onChange={(event) => {
                     const code = event.target.value;
@@ -727,7 +756,9 @@ function AssetsDialog({
                 <label htmlFor={`${id}-d`}>{lt(language, "oa_bought")}</label>
                 <DateInput
                   calendarLabel={lt(language, "oa_bought")}
+                  describedBy={day["aria-describedby"]}
                   id={`${id}-d`}
+                  invalid={day["aria-invalid"]}
                   language={language}
                   onChange={(value) => {
                     change(row.key, { bought: value });
@@ -740,6 +771,7 @@ function AssetsDialog({
                 <div className="ui-money">
                   <span aria-hidden="true">$</span>
                   <input
+                    {...mark("c")}
                     autoComplete="off"
                     id={`${id}-c`}
                     inputMode="decimal"
@@ -756,6 +788,7 @@ function AssetsDialog({
                 <div className="ui-field">
                   <label htmlFor={`${id}-y`}>{lt(language, "fa_life")}</label>
                   <input
+                    {...mark("y")}
                     autoComplete="off"
                     className="short ui-num"
                     id={`${id}-y`}
@@ -771,6 +804,7 @@ function AssetsDialog({
                   <div className="ui-money">
                     <span aria-hidden="true">$</span>
                     <input
+                      {...mark("b")}
                       autoComplete="off"
                       id={`${id}-b`}
                       inputMode="decimal"
@@ -783,7 +817,7 @@ function AssetsDialog({
                 </div>
               </div>
             )}
-            <FieldError id={`${id}-e`} text={errors[row.key] ?? null} />
+            <FieldError id={`${id}-e`} text={errors[row.key]?.text ?? null} />
             <button
               className="ui-btn"
               onClick={() => {
@@ -852,7 +886,7 @@ function TypeDialog({
           memo: line.memo ?? "",
         })),
   );
-  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [errors, setErrors] = useState<Record<number, RowError>>({});
   const [error, setError] = useState<string | null>(null);
   const { busy, failure, run } = useBusy(language);
   const change = (key: number, patch: Partial<Row>) => {
@@ -871,22 +905,30 @@ function TypeDialog({
   );
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const found: Record<number, string> = {};
+    const found: Record<number, RowError> = {};
     const seen = new Set<string>();
     const out: TypedLine[] = [];
     for (const row of rows) {
       const debit = row.debit.trim() === "" ? 0 : centsFromText(row.debit);
       const credit = row.credit.trim() === "" ? 0 : centsFromText(row.credit);
       if (row.code === "") {
-        found[row.key] = lt(language, "ob_e_acct");
+        found[row.key] = { text: lt(language, "ob_e_acct"), boxes: ["a"] };
       } else if (seen.has(row.code)) {
-        found[row.key] = lt(language, "ob_e_twice");
+        found[row.key] = { text: lt(language, "ob_e_twice"), boxes: ["a"] };
       } else if (
         debit === null ||
         credit === null ||
         debit > 0 === credit > 0
       ) {
-        found[row.key] = lt(language, "ob_e_one");
+        // The box that is not an amount; when both are amounts, both boxes.
+        const notAmounts = [
+          ...(debit === null ? ["d"] : []),
+          ...(credit === null ? ["c"] : []),
+        ];
+        found[row.key] = {
+          text: lt(language, "ob_e_one"),
+          boxes: notAmounts.length > 0 ? notAmounts : ["d", "c"],
+        };
       } else {
         out.push({
           account_code: row.code,
@@ -929,6 +971,7 @@ function TypeDialog({
           chosen === undefined
             ? String(index + 1)
             : `${chosen.code} · ${accountName(language, chosen)}`;
+        const mark = (box: string) => rowMark(id, errors[row.key], box);
         return (
           <fieldset className="ui-field" key={row.key}>
             <legend className="ui-sr">{label}</legend>
@@ -936,6 +979,7 @@ function TypeDialog({
               <div className="ui-field">
                 <label htmlFor={`${id}-a`}>{lt(language, "account")}</label>
                 <select
+                  {...mark("a")}
                   id={`${id}-a`}
                   onChange={(event) => {
                     change(row.key, { code: event.target.value });
@@ -969,6 +1013,7 @@ function TypeDialog({
                 <div className="ui-money">
                   <span aria-hidden="true">$</span>
                   <input
+                    {...mark("d")}
                     autoComplete="off"
                     id={`${id}-d`}
                     inputMode="decimal"
@@ -984,6 +1029,7 @@ function TypeDialog({
                 <div className="ui-money">
                   <span aria-hidden="true">$</span>
                   <input
+                    {...mark("c")}
                     autoComplete="off"
                     id={`${id}-c`}
                     inputMode="decimal"
@@ -995,7 +1041,7 @@ function TypeDialog({
                 </div>
               </div>
             </div>
-            <FieldError id={`${id}-e`} text={errors[row.key] ?? null} />
+            <FieldError id={`${id}-e`} text={errors[row.key]?.text ?? null} />
             <button
               className="ui-btn"
               onClick={() => {

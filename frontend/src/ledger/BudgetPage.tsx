@@ -908,6 +908,7 @@ function EditDialog({
                 aria-describedby={
                   errors[index] === true ? `bu-${String(month)}-e` : undefined
                 }
+                aria-invalid={errors[index] === true}
                 autoComplete="off"
                 id={`bu-${String(month)}`}
                 inputMode="decimal"
@@ -975,6 +976,7 @@ function NoteDialog({
         </label>
         <input
           aria-describedby={error === null ? undefined : "bu-note-e"}
+          aria-invalid={error !== null}
           autoComplete="off"
           id="bu-note"
           onChange={(event) => {
