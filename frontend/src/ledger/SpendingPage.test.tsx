@@ -11,6 +11,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
 import { PHONE } from "../shell/screenWidths";
 import { openPageInAddress } from "../shell/useHashPage";
 import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
@@ -7267,5 +7268,250 @@ describe("Supplier bills shows the bills that wait for the Owner (UX-45)", () =>
       read("the new waiting bill", waitingShown(), "shown");
     }
     report("The waiting list after the first bill is sent");
+  });
+});
+
+describe("The wrong boxes of the Expense and Request dialogs (UX-46, T32)", () => {
+  it("TEST-FE-2885 a refused Record a bill, Add supplier bill, New Expense report or New Expense request marks each wrong box aria-invalid, pointing to its red message, and the error summary lists them", async () => {
+    const PHOTO_NEEDED =
+      "Add a photo of the bill, or choose No bill and write why.";
+    const ids = (box: Element) =>
+      (box.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((id) => id !== "");
+    /** The words of a box's label, without "Required". */
+    const nameOf = (box: Element): string => {
+      const label =
+        box instanceof HTMLInputElement ||
+        box instanceof HTMLSelectElement ||
+        box instanceof HTMLTextAreaElement
+          ? box.labels?.[0]
+          : undefined;
+      if (label === undefined) return box.textContent.trim() || box.id;
+      const copy = label.cloneNode(true) as Element;
+      for (const extra of copy.querySelectorAll(".req")) extra.remove();
+      return copy.textContent.replace(/\s+/g, " ").trim();
+    };
+    const tick = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    const open = async (
+      tab: SpendingTab,
+      button: string,
+      api: SpendingApi = fakeApi(),
+      capabilities: ReadonlySet<string> = ACCOUNTANT,
+    ) => {
+      cleanup();
+      render(
+        <>
+          <SpendingPage
+            active
+            actorId={ME}
+            api={api}
+            capabilities={capabilities}
+            language="en"
+            propertyId="prop-1"
+            tab={tab}
+          />
+          <ErrorSummaries language="en" />
+        </>,
+      );
+      await press(button);
+      return screen.findByRole("dialog");
+    };
+    const type = (id: string, value: string) => {
+      const box = document.getElementById(id);
+      if (box === null) throw new Error(`the box ${id} is not on the page`);
+      fireEvent.change(box, { target: { value } });
+    };
+    const refuse = async (dialog: HTMLElement, messages: readonly string[]) => {
+      const send = dialog.querySelector<HTMLElement>('button[type="submit"]');
+      if (send === null) throw new Error("the dialog has no submit button");
+      fireEvent.click(send);
+      // The set-up: the dialog shows the red messages of this case.
+      for (const message of messages)
+        expect(await within(dialog).findByText(message)).toBeInTheDocument();
+      await tick();
+    };
+    /** One check for every case: each red message has a marked box that points to it, each
+     * marked box points to a red message that is shown, and the boxes of the case are marked. */
+    const check = (
+      name: string,
+      dialog: HTMLElement,
+      boxes: readonly string[],
+    ) => {
+      const marked = [
+        ...dialog.querySelectorAll<HTMLElement>('[aria-invalid="true"]'),
+      ];
+      for (const message of dialog.querySelectorAll<HTMLElement>(".ui-error")) {
+        const text = message.textContent;
+        // Answer 1 of director-answers-plan-2.md: "photo needed" has no box of its own and marks
+        // nothing, so it is left out.
+        if (text === PHOTO_NEEDED) continue;
+        expect
+          .soft(
+            message.id !== "" &&
+              marked.some((box) => ids(box).includes(message.id)),
+            `${name}: the message "${text}" has no box marked aria-invalid that points to it`,
+          )
+          .toBe(true);
+      }
+      for (const box of marked)
+        expect
+          .soft(
+            ids(box).some(
+              (id) =>
+                document.getElementById(id)?.classList.contains("ui-error") ===
+                true,
+            ),
+            `${name}: the ${nameOf(box)} box is marked but no red message names it`,
+          )
+          .toBe(true);
+      for (const id of boxes) {
+        const box = document.getElementById(id);
+        expect
+          .soft(
+            box?.getAttribute("aria-invalid"),
+            `${name}: the ${box === null ? id : nameOf(box)} box (${id}) is not marked aria-invalid`,
+          )
+          .toBe("true");
+      }
+      const addPhoto = within(dialog).queryByRole("button", {
+        name: "Add photo",
+      });
+      if (addPhoto !== null)
+        expect
+          .soft(
+            addPhoto.getAttribute("aria-invalid"),
+            `${name}: the Add photo button is marked, but "photo needed" marks nothing (answer 1)`,
+          )
+          .not.toBe("true");
+    };
+
+    // 1. Record a bill: no date, no amount, no supplier and no photo.
+    let dialog = await open("expenses", "Record a bill");
+    type("xp-day", "");
+    await refuse(dialog, [
+      "Type a date as dd/mm/yyyy, not after today.",
+      "Type the amount.",
+      "Type the supplier.",
+      PHOTO_NEEDED,
+    ]);
+    check("Record a bill, nothing typed", dialog, [
+      "xp-day",
+      "xp-amount",
+      "xp-sup",
+    ]);
+
+    // 2. The same with No bill and no reason.
+    dialog = await open("expenses", "Record a bill");
+    type("xp-day", "");
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    await refuse(dialog, ["Type the amount.", "Write why there is no bill."]);
+    check("Record a bill, No bill without a reason", dialog, [
+      "xp-day",
+      "xp-amount",
+      "xp-sup",
+      "bill-record_expense-why",
+    ]);
+
+    // 3. The Owner, above the Expense limit, with no note.
+    dialog = await open("expenses", "Record a bill", fakeApi(), OWNER);
+    type("xp-amount", "240");
+    type("xp-sup", "Sok Hardware");
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    type("bill-record_expense-why", "Made-up reason");
+    await refuse(dialog, [
+      "Write a short note. Your own expense above the Expense limit needs one.",
+    ]);
+    check("Record a bill by the Owner, above the limit", dialog, ["hx-note"]);
+
+    // 4. Add supplier bill: the due day before the bill date, and no supplier.
+    dialog = await open("bills", "Add supplier bill");
+    type("xp-amount", "50");
+    type("xp-due", "01/02/2027");
+    await refuse(dialog, [
+      "The due date must be on or after the bill date.",
+      "Type the supplier.",
+    ]);
+    check("Add supplier bill, due before the bill date", dialog, [
+      "xp-due",
+      "xp-sup",
+    ]);
+
+    // 5. A repeated bill, pressed again with no reason.
+    dialog = await open(
+      "expenses",
+      "Record a bill",
+      fakeApi({
+        bill: fakeBillApi({ repeated: vi.fn(() => Promise.resolve([SEEN])) }),
+      }),
+    );
+    await typeExpense(dialog, "2.50");
+    await refuse(dialog, ["This bill looks entered already."]);
+    await refuse(dialog, ["Write why you send this bill again."]);
+    check("Record a bill, sent again without a reason", dialog, [
+      "bill-record_expense-again",
+    ]);
+    const again = document.getElementById("bill-record_expense-again");
+    expect
+      .soft(
+        again === null ? [] : ids(again),
+        "Record a bill, sent again without a reason: the Why send it again box does not point to its red message bill-record_expense-again-e",
+      )
+      .toContain("bill-record_expense-again-e");
+
+    // 6. New Expense report: no date, no reason, no amount, and No bill without a reason. A long
+    // form: the summary lists the 4 boxes in the form's order.
+    dialog = await open("exreqs", "New Expense report");
+    type("er-day", "");
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    await refuse(dialog, [
+      "Write why there is no bill.",
+      "Type a date as dd/mm/yyyy, not after today.",
+      "Write why this is needed.",
+      "Type the amount.",
+    ]);
+    const report = [
+      "bill-urgent_report-why",
+      "er-day",
+      "er-why",
+      "er-amount",
+    ] as const;
+    check("New Expense report, nothing typed", dialog, report);
+    expect
+      .soft(
+        within(dialog).queryByText("Check these 4 boxes"),
+        'New Expense report: the error summary "Check these 4 boxes" is not shown',
+      )
+      .not.toBeNull();
+    const lines = [...dialog.querySelectorAll(".ui-errsum-line")].map(
+      (line) => line.textContent,
+    );
+    expect
+      .soft(
+        lines.map((line) => line.split(":")[0]),
+        "New Expense report: the error summary does not list the 4 wrong boxes in the form's order",
+      )
+      .toEqual(
+        report.map((id) => {
+          const box = document.getElementById(id);
+          return box === null ? id : nameOf(box);
+        }),
+      );
+
+    // 7. New Expense request: an expense account with an amount at the asset limit or above.
+    dialog = await open("exreqs", "New Expense request");
+    type("er-why", "Made-up reason");
+    type("er-amount", "600");
+    await refuse(dialog, [
+      "For $500.00 or more, choose an asset account (business rule).",
+    ]);
+    check("New Expense request, an asset on an expense account", dialog, [
+      "er-for",
+    ]);
   });
 });

@@ -10,6 +10,7 @@ import {
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
 import { confirmNotSent } from "../shell/leaveGuard";
 import type {
   Budget,
@@ -1655,5 +1656,125 @@ describe("Budget", () => {
     });
 
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2881 a refused Budget dialog marks its wrong boxes aria-invalid, and the error summary lists them (UX-46, T32)", async () => {
+    const tick = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    const MONTH_NAMES = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+
+    // The edit dialog of one account: 13 boxes, so a long form with an error summary.
+    render(
+      <>
+        {accountantPage(
+          fakeApi({ read: vi.fn(() => Promise.resolve(NEW_BUDGET)) }),
+        )}
+        <ErrorSummaries language="en" />
+      </>,
+    );
+    await screen.findByRole("button", { name: /^6050 ·/ });
+    const dialog = openAccount("6050");
+    const wrong = new Map([
+      ["January", "abc"],
+      ["March", "-5"],
+    ]);
+    for (const [month, value] of wrong)
+      fireEvent.change(within(dialog).getByLabelText(month), {
+        target: { value },
+      });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: USE_AMOUNTS.en }),
+    );
+    await tick();
+    MONTH_NAMES.forEach((month, index) => {
+      const box = within(dialog).getByLabelText(month);
+      const marked = box.getAttribute("aria-invalid") === "true";
+      if (wrong.has(month)) {
+        expect
+          .soft(
+            marked,
+            `Budget edit dialog: the ${month} box is not marked aria-invalid`,
+          )
+          .toBe(true);
+        const message = `bu-${String(index + 1)}-e`;
+        expect
+          .soft(
+            (box.getAttribute("aria-describedby") ?? "").split(/\s+/),
+            `Budget edit dialog: the ${month} box does not point to its red message ${message}`,
+          )
+          .toContain(message);
+      } else
+        expect
+          .soft(
+            marked,
+            `Budget edit dialog: the ${month} box is marked although its amount is right`,
+          )
+          .toBe(false);
+    });
+    expect
+      .soft(
+        within(dialog).queryByText("Check these 2 boxes"),
+        'Budget edit dialog: the error summary "Check these 2 boxes" is not shown',
+      )
+      .not.toBeNull();
+    for (const month of wrong.keys())
+      expect
+        .soft(
+          within(dialog).queryByRole("button", {
+            name: `${month}: Type an amount of 0 or more.`,
+          }),
+          `Budget edit dialog: the error summary has no line for ${month}`,
+        )
+        .not.toBeNull();
+
+    // The note dialog of the Owner's own budget, sent with no note.
+    cleanup();
+    show(
+      fakeApi({
+        read: vi.fn(() =>
+          Promise.resolve({ ...SHEET, budgets: [], earlier_lines: RENT }),
+        ),
+      }),
+      OWNER,
+      OWNER_ID,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Send to the Owner" }),
+    );
+    const note = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(note).getByRole("button", { name: "Send to the Owner" }),
+    );
+    expect(await within(note).findByText("Add a note.")).toBeInTheDocument();
+    const box = within(note).getByLabelText(/^Note/);
+    expect
+      .soft(
+        box.getAttribute("aria-invalid"),
+        "Budget note: the note box is not marked aria-invalid",
+      )
+      .toBe("true");
+    expect
+      .soft(
+        (box.getAttribute("aria-describedby") ?? "").split(/\s+/),
+        "Budget note: the note box does not point to its red message bu-note-e",
+      )
+      .toContain("bu-note-e");
   });
 });

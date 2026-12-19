@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
 import { ChartPage, OpeningTab } from "./ChartPage";
 import { type Chart, type LedgerApi, LedgerError } from "./ledgerClient";
 import type {
@@ -846,5 +847,268 @@ describe("Opening balances: things owned before the start (DL-375)", () => {
       }
 
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2883 a refused Opening form marks exactly its wrong boxes aria-invalid, each pointing to its row's message, and the error summary lists them (UX-46, T32)", async () => {
+    const tick = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    const pointsTo = (box: Element, id: string) =>
+      (box.getAttribute("aria-describedby") ?? "").split(/\s+/).includes(id);
+    /** Each row's boxes: only the boxes named in `wrong` may be marked, and each of them points
+     * to its row's red message. A box that is not on the page (hidden for land) is left out. */
+    const marks = (
+      dialog: string,
+      prefix: string,
+      rows: number,
+      names: Record<string, string>,
+      wrong: readonly string[],
+    ) => {
+      for (let row = 0; row < rows; row += 1) {
+        const id = `${prefix}-${String(row)}`;
+        for (const [suffix, name] of Object.entries(names)) {
+          const box = document.getElementById(`${id}-${suffix}`);
+          if (box === null) continue;
+          const marked = box.getAttribute("aria-invalid") === "true";
+          const where = `Opening ${dialog}, row ${String(row + 1)}`;
+          if (wrong.includes(`${id}-${suffix}`)) {
+            expect
+              .soft(
+                marked,
+                `${where}: the ${name} box is not marked aria-invalid`,
+              )
+              .toBe(true);
+            expect
+              .soft(
+                pointsTo(box, `${id}-e`),
+                `${where}: the ${name} box does not point to its row's message ${id}-e`,
+              )
+              .toBe(true);
+          } else
+            expect
+              .soft(
+                marked,
+                `${where}: the ${name} box is marked but its row's message is about another box`,
+              )
+              .toBe(false);
+        }
+      }
+    };
+    const summaryLines = (dialog: HTMLElement) =>
+      [...dialog.querySelectorAll(".ui-errsum-line")].map(
+        (line) => line.textContent,
+      );
+
+    // A. Start the books: the box names only ids that are on the page, its red message among them.
+    show(fakeApi(NONE));
+    await screen.findByRole("heading", { name: "Start the books" });
+    for (const [value, alsoHelp] of [
+      ["abc", false],
+      ["1990", true],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(/^First year/), {
+        target: { value },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Start the books" }));
+      await tick();
+      expect(screen.getByText("Type a year such as 2027.")).toHaveAttribute(
+        "id",
+        "ob-year-e",
+      );
+      const box = screen.getByLabelText(/^First year/);
+      const where = `Opening Start year (${value})`;
+      expect
+        .soft(
+          box.getAttribute("aria-invalid"),
+          `${where}: the box is not marked aria-invalid`,
+        )
+        .toBe("true");
+      for (const id of (box.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((name) => name !== ""))
+        expect
+          .soft(
+            document.getElementById(id),
+            `${where}: aria-describedby names "${id}", which is not on the page`,
+          )
+          .not.toBeNull();
+      expect
+        .soft(
+          pointsTo(box, "ob-year-e"),
+          `${where}: aria-describedby does not point to its red message ob-year-e`,
+        )
+        .toBe(true);
+      if (alsoHelp)
+        expect
+          .soft(
+            pointsTo(box, "ob-year-n"),
+            `${where}: aria-describedby does not point to its help line ob-year-n`,
+          )
+          .toBe(true);
+    }
+
+    // B. Things owned before the start: row 1 is right, row 2 has one fault per pass.
+    const GOOD: OpeningAsset = {
+      item: "Made-up water pump",
+      account_code: "1520",
+      name_en: "Furniture and appliances in Units",
+      name_km: null,
+      cost_cents: 50_000,
+      bought_on: "2020-03-01",
+      useful_life_years: 10,
+      depreciation_before_cents: 10_000,
+      asset_number: null,
+    };
+    const ASSET_BOXES = {
+      n: "Item",
+      a: "Account",
+      d: "Bought",
+      c: "Cost",
+      y: "Useful life",
+      b: "Depreciation before the start",
+    };
+    const faults: readonly [string, Partial<OpeningAsset>, string, string][] = [
+      ["no name", { item: "" }, "n", "Name the item."],
+      ["a cost of 0", { cost_cents: 0 }, "c", "Type the cost."],
+      [
+        "a day not before the start",
+        { bought_on: "2027-01-01" },
+        "d",
+        "Type a day before 01/01/2027.",
+      ],
+      [
+        "land with years",
+        { account_code: "1500", name_en: "Land", useful_life_years: 5 },
+        "a",
+        "Land is not depreciated: leave years and depreciation empty.",
+      ],
+      ["years 0", { useful_life_years: 0 }, "y", "Years are 1 to 100."],
+      [
+        "depreciation above the cost",
+        { depreciation_before_cents: 60_000 },
+        "b",
+        "Depreciation before is 0 up to the cost.",
+      ],
+    ];
+    for (const [fault, patch, suffix, message] of faults) {
+      cleanup();
+      render(
+        <>
+          <OpeningBalances
+            active
+            api={fakeApi({
+              ...DRAFT,
+              accounts: ASSET_ACCOUNTS,
+              assets: [BUILDING, { ...GOOD, ...patch }],
+            })}
+            canEdit
+            language="en"
+            propertyId="prop-1"
+          />
+          <ErrorSummaries language="en" />
+        </>,
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Type items" }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      await tick();
+      // The set-up: only row 2 is refused, with the message of this fault.
+      expect(document.getElementById("oa-row-0-e")).toBeNull();
+      expect(document.getElementById("oa-row-1-e")).toHaveTextContent(message);
+      marks(`items (${fault})`, "oa-row", 2, ASSET_BOXES, [
+        `oa-row-1-${suffix}`,
+      ]);
+      expect
+        .soft(
+          summaryLines(dialog).length,
+          `Opening items (${fault}): the error summary does not have one line`,
+        )
+        .toBe(1);
+    }
+
+    // C. Type the opening balances: a right row, then four wrong ones.
+    cleanup();
+    render(
+      <>
+        <OpeningBalances
+          active
+          api={fakeApi(DRAFT)}
+          canEdit
+          language="en"
+          propertyId="prop-1"
+        />
+        <ErrorSummaries language="en" />
+      </>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Type the opening balances" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    for (let more = 0; more < 4; more += 1)
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Add account" }),
+      );
+    const type = (id: string, value: string) => {
+      const box = document.getElementById(id);
+      if (box === null) throw new Error(`the box ${id} is not on the page`);
+      fireEvent.change(box, { target: { value } });
+    };
+    // Row 2: no account. Row 3: the account of row 1 again. Row 4: a debit that is not an
+    // amount. Row 5: a debit of 0 and a credit of 0.
+    type("ob-row-1-d", "20");
+    type("ob-row-2-a", "1010");
+    type("ob-row-2-c", "30");
+    type("ob-row-3-a", "1020");
+    type("ob-row-3-d", "abc");
+    type("ob-row-4-a", "3000");
+    type("ob-row-4-d", "0");
+    type("ob-row-4-c", "0");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await tick();
+    const ONE = "Type a debit or a credit, more than zero, not both.";
+    // The set-up: row 1 is right, and rows 2 to 5 are refused with these messages.
+    expect(
+      [0, 1, 2, 3, 4].map(
+        (row) =>
+          document.getElementById(`ob-row-${String(row)}-e`)?.textContent ??
+          null,
+      ),
+    ).toEqual([
+      null,
+      "Choose an account.",
+      "Each account goes in once.",
+      ONE,
+      ONE,
+    ]);
+    marks(
+      "balances",
+      "ob-row",
+      5,
+      { a: "Account", m: "Note", d: "Debit", c: "Credit" },
+      ["ob-row-1-a", "ob-row-2-a", "ob-row-3-d", "ob-row-4-d", "ob-row-4-c"],
+    );
+    expect
+      .soft(
+        within(dialog).queryByText("Check these 5 boxes"),
+        'Opening balances: the error summary "Check these 5 boxes" is not shown',
+      )
+      .not.toBeNull();
+    expect
+      .soft(
+        summaryLines(dialog),
+        "Opening balances: the error summary does not list the 5 wrong boxes in the form's order",
+      )
+      .toEqual([
+        "Account: Choose an account.",
+        "Account: Each account goes in once.",
+        `Debit: ${ONE}`,
+        `Debit: ${ONE}`,
+        `Credit: ${ONE}`,
+      ]);
   });
 });

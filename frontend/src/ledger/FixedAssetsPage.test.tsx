@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
 import { billFile, fakeBillApi, reading } from "../test/billFixtures";
 import {
   A_KEY,
@@ -2469,5 +2470,94 @@ describe("The key of Add fixed asset (DL-397)", () => {
       );
     }
     report("A change while a press runs");
+  });
+});
+
+describe("The wrong boxes of Add fixed asset (UX-46, T32)", () => {
+  it("TEST-FE-2887 a refused Add fixed asset marks each wrong box aria-invalid, pointing to its red message, and the error summary lists all 6", async () => {
+    render(
+      <>
+        <FixedAssetsPage
+          active
+          api={fakeAssets()}
+          capabilities={null}
+          language="en"
+          propertyId="prop-1"
+          spendingApi={fakeSpending()}
+        />
+        <ErrorSummaries language="en" />
+      </>,
+    );
+    const dialog = await openDialog();
+    // Paid later with No bill; item, day, cost, supplier and reason are empty, and years is 0.
+    fireEvent.change(within(dialog).getByLabelText("Paid from"), {
+      target: { value: "LATER" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
+    fireEvent.change(within(dialog).getByLabelText(/^Useful life/), {
+      target: { value: "0" },
+    });
+    fireEvent.change(
+      within(dialog).getByLabelText(/^Date bought/, { selector: "input" }),
+      { target: { value: "" } },
+    );
+    const send = dialog.querySelector<HTMLElement>('button[type="submit"]');
+    if (send === null) throw new Error("the dialog has no submit button");
+    fireEvent.click(send);
+    await within(dialog).findByText("Write why there is no bill.");
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    // Each box with the red message it must point to, in the form's order.
+    const boxes = [
+      ["fa-n", "fa-n-e"],
+      ["fa-d", "fa-d-e"],
+      ["fa-c", "fa-c-e"],
+      ["fa-y", "fa-y-e"],
+      ["fa-sup", "fa-sup-e"],
+      ["bill-supplier_bill-why", "bill-supplier_bill-e"],
+    ] as const;
+    const labels: string[] = [];
+    for (const [id, message] of boxes) {
+      // The set-up: the red message of this box is shown.
+      expect(document.getElementById(message)).toHaveClass("ui-error");
+      const box = document.getElementById(id);
+      if (box === null) throw new Error(`the box ${id} is not on the page`);
+      const label = (box as HTMLInputElement).labels?.[0]?.cloneNode(true) as
+        | Element
+        | undefined;
+      for (const extra of label?.querySelectorAll(".req") ?? []) extra.remove();
+      const name = label?.textContent.replace(/\s+/g, " ").trim() ?? id;
+      labels.push(name);
+      expect
+        .soft(
+          box.getAttribute("aria-invalid"),
+          `Add fixed asset: the ${name} box is not marked aria-invalid`,
+        )
+        .toBe("true");
+      expect
+        .soft(
+          (box.getAttribute("aria-describedby") ?? "").split(/\s+/),
+          `Add fixed asset: the ${name} box does not point to its red message ${message}`,
+        )
+        .toContain(message);
+    }
+    expect
+      .soft(
+        within(dialog).queryByText("Check these 6 boxes"),
+        'Add fixed asset: the error summary "Check these 6 boxes" is not shown',
+      )
+      .not.toBeNull();
+    expect
+      .soft(
+        [...dialog.querySelectorAll(".ui-errsum-line")].map(
+          (line) => line.textContent.split(":")[0],
+        ),
+        "Add fixed asset: the error summary does not list the 6 wrong boxes in the form's order",
+      )
+      .toEqual(labels);
   });
 });
