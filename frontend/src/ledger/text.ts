@@ -60,6 +60,12 @@ const TEXT = {
     "Only the Owner approves or refuses.",
     "មានតែម្ចាស់ទេ ដែលអនុម័ត ឬបដិសេធ។",
   ],
+  // UX-45 (T53): where the waiting cash counts go when their read failed. The Khmer is new and
+  // needs the native check.
+  cx_failed: [
+    "The cash counts that wait for the Owner could not be loaded. Try again.",
+    "មិនអាចអានការរាប់សាច់ប្រាក់ដែលរង់ចាំម្ចាស់បានទេឥឡូវនេះ។",
+  ],
   // Ledger design (DL-341, mock-up of 04/12/2026): each page's sub-line under its title in the
   // page head, one short sentence. The Khmer is new and needs the native check.
   hd_exreqs: [
