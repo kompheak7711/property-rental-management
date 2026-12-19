@@ -261,6 +261,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2854 | `ledger/BankCashPage.test.tsx` | UX-45 |
 | TEST-FE-2856 | `ledger/BankCashPage.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2880 | `ledger/BankCashPage.test.tsx` | UX-45 |
+| TEST-FE-2882 | `ledger/BankCashPage.test.tsx` | UX-45 |
 | TEST-FE-2858 | `ledger/FixedAssetsPage.test.tsx` | UX-45 |
 | TEST-FE-2860 | `ledger/FixedAssetsPage.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2864 | `ledger/FixedAssetsPage.test.tsx` | UX-45 |

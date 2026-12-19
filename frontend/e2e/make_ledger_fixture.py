@@ -1352,6 +1352,7 @@ def main() -> None:
         ("/ledger/budget-sheet", budget_sheet(), {}),
         ("/ledger/asset-register", asset_register(), {}),
         ("/ledger/bank-cash", bank_cash(), {}),
+        ("/ledger/cash-count-holds", [], {}),
         ("/ledger/month-end", month_end(), {}),
         ("/ledger/overview", overview(), {}),
         ("/ledger/opening-sheet", opening_sheet(), {}),

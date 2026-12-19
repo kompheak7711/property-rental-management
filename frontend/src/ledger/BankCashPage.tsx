@@ -136,7 +136,8 @@ export function BankCashPage({
     [api, propertyId],
   );
   const holdList = useRead<CountHold[]>(active && propertyId !== "", readHolds);
-  const holds = holdList.data ?? [];
+  // UX-45 (T53): null while the waiting counts are not known (still read, or the read failed).
+  const holds = holdList.data;
   const owner = may("ledger.close");
   if (propertyId === "") {
     return (
@@ -255,21 +256,35 @@ export function BankCashPage({
               )}
             </div>
           )}
-          <CountHoldsCard
-            api={api}
-            holds={holds.filter((hold) => hold.status === "WAITING")}
-            language={language}
-            onDone={saved}
-            onNotKnown={() => {
-              keepFocus();
-              // The count may be refused, so the old page and its waiting counts go until they are
-              // read (DL-395).
-              answer.startOver();
-              holdList.startOver();
-            }}
-            owner={owner}
-            propertyId={propertyId}
-          />
+          {holds === null ? (
+            // UX-45 (T53): the page says when the waiting counts are being read or cannot be read,
+            // where their card goes.
+            <Waiting
+              failed={holdList.failed}
+              failedText="cx_failed"
+              language={language}
+              onRetry={() => {
+                keepFocus();
+                holdList.reload();
+              }}
+            />
+          ) : (
+            <CountHoldsCard
+              api={api}
+              holds={holds.filter((hold) => hold.status === "WAITING")}
+              language={language}
+              onDone={saved}
+              onNotKnown={() => {
+                keepFocus();
+                // The count may be refused, so the old page and its waiting counts go until they
+                // are read (DL-395).
+                answer.startOver();
+                holdList.startOver();
+              }}
+              owner={owner}
+              propertyId={propertyId}
+            />
+          )}
         </>
       )}
       <section
@@ -285,6 +300,7 @@ export function BankCashPage({
             onRetry={() => {
               keepFocus();
               answer.reload();
+              if (holdList.failed) holdList.reload();
             }}
           />
         ) : (
@@ -364,9 +380,13 @@ export function BankCashPage({
                     api={api}
                     canCount={may("ledger.cash_count")}
                     cash={data.cash}
-                    holds={holds.filter(
-                      (hold) => hold.counted_on === chosen.ends_on,
-                    )}
+                    holds={
+                      holds === null
+                        ? null
+                        : holds.filter(
+                            (hold) => hold.counted_on === chosen.ends_on,
+                          )
+                    }
                     limit={data.cash_count_limit_cents}
                     owner={owner}
                     key={chosen.id}
@@ -777,8 +797,9 @@ function CashPart({
   month: CashMonth;
   rate: BankCash["rate"];
   canCount: boolean;
-  /** DL-374: this month's counts that wait for the Owner or were decided. */
-  holds: CountHold[];
+  /** DL-374: this month's counts that wait for the Owner or were decided; null while they are not
+   * known (UX-45). */
+  holds: CountHold[] | null;
   /** DL-374: the Cash count limit; a bigger difference waits for the Owner. */
   limit: number | null;
   /** Holds `ledger.close` (the Owner): the Owner's own count posts at once. */
@@ -788,12 +809,12 @@ function CashPart({
 }) {
   const end = dayText(month.ends_on);
   const waitingOf = (code: string) =>
-    holds.find(
+    (holds ?? []).find(
       (hold) => hold.account_code === code && hold.status === "WAITING",
     ) ?? null;
   // The newest decided count of an account still to count: a refused one is counted again.
   const refusedOf = (code: string) =>
-    holds.find(
+    (holds ?? []).find(
       (hold) => hold.account_code === code && hold.status === "REFUSED",
     ) ?? null;
   const work = useBusy(language);
@@ -878,6 +899,9 @@ function CashPart({
   if (month.status !== "OPEN") {
     return <p className="ui-muted">{lt(language, "bc_closed")}</p>;
   }
+  // UX-45 (T53): while the waiting counts are not known, any uncounted account may be waiting for
+  // the Owner, so the form offers no box. The note above the page says why.
+  if (holds === null) return null;
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

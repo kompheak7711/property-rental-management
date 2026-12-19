@@ -83789,6 +83789,19 @@
       "notes": "The cash count, which saves one account at a time, against a made-up server that refuses a repeat (UX-45): when a later account is refused or gets no clear answer, the message names the accounts already saved, those show their count as counted or waiting for the Owner with no box, and the next press sends only the others; a refusal of the first account says only the refusal."
     },
     {
+      "test_id": "TEST-FE-2882",
+      "upstream_ids": [
+        "DL-374",
+        "DL-395",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The cash counts that wait for the Owner while they are not known (UX-45): when their first read fails, when the read after a saved count fails, and when the read after Cancel in Refuse a waiting count after no clear answer fails, the page says that they could not be loaded where their card goes, with Try again, and the cash count offers no box; while the read runs it says Loading and offers no box. When a read works, after Try again with the focus kept or when the running read answers, the card is back and only the account with no waiting count has a box."
+    },
+    {
       "test_id": "TEST-FE-2872",
       "upstream_ids": [
         "DL-395",
