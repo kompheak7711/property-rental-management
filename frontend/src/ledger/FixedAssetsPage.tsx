@@ -384,7 +384,7 @@ function Register({
                     {onDispose !== undefined && item.status === "IN_USE" && (
                       <span className="ui-sub2">
                         <button
-                          className="ui-btn"
+                          className="ui-btn danger"
                           onClick={() => {
                             onDispose(item);
                           }}
@@ -534,6 +534,7 @@ function DisposeDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
+      danger
       onClose={() => {
         onClose(work.notKnown);
       }}

@@ -83428,6 +83428,18 @@
       "notes": "The wrong boxes of the Expense and Request dialogs are marked (task T32, UX-46): in Record a bill, Add supplier bill, New Expense report and New Expense request, every red message of a refused save has a box marked aria-invalid that points to it, and every marked box points to a red message that is shown: the date, the due date, the amount, the supplier, the Owner's note above the Expense limit, the reason for no bill, the reason to send a repeated bill again, the reason of a request and its account. The message that a photo is needed marks nothing, and Add photo is not marked. New Expense report lists its 4 wrong boxes in \"Check these 4 boxes\" in the form's order."
     },
     {
+      "test_id": "TEST-FE-2890",
+      "upstream_ids": [
+        "DL-306",
+        "DL-388",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "A dialog that undoes a record has a red button (task PF1, UX-10, UX-11): Void on Expenses, Void on an Expense request and Reverse payment on Supplier bills each show Cancel, then the red button rightmost, with no filled button."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
@@ -83620,6 +83632,18 @@
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
       "notes": "The Receipt head makes Print Receipt the one filled button and puts it rightmost (UX-09, UX-10), with the red Reverse payment leftmost (UX-12) and Reprint between, in English and Khmer; Print Receipt alone is still filled."
+    },
+    {
+      "test_id": "TEST-FE-2888",
+      "upstream_ids": [
+        "DL-306",
+        "DL-388",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "The Reverse payment dialog of a Receipt has a red button (task PF1, UX-10, UX-11): Cancel, then the red Reverse payment rightmost, with no filled button."
     },
     {
       "test_id": "TEST-FE-2779",
@@ -83890,6 +83914,18 @@
       "test_path": "frontend/src/ledger/notKnownKept.test.tsx",
       "status": "implemented",
       "notes": "Close month and Close year on Month end (UX-42, UX-45): Cancel or Escape after no clear answer, also when a later press was refused, takes the old page away and reads Month end again, with the focus kept on the first card of the page. After a refusal, or a press that was never sent, with nothing unknown before it, they read nothing."
+    },
+    {
+      "test_id": "TEST-FE-2892",
+      "upstream_ids": [
+        "DL-306",
+        "DL-388",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/notKnownKept.test.tsx",
+      "status": "implemented",
+      "notes": "A dialog that undoes a record has a red button (task PF1, UX-10, UX-11): the dialogs that refuse a waiting cash count and \"Sold or thrown away\" show Cancel, then the red button rightmost, with no filled button, and the Register's \"Sold or thrown away\" button is red. Close month, Close year and Post opening balances keep Cancel, then their filled button (E6)."
     },
     {
       "test_id": "TEST-FE-2786",

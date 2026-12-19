@@ -1316,6 +1316,7 @@ function RefuseCountDialog({
     <Dialog
       busy={work.busy}
       closeLabel={lt(language, "cancel")}
+      danger
       onClose={() => {
         onClose(work.notKnown);
       }}
