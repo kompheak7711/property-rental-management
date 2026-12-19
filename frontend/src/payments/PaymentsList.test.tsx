@@ -1368,3 +1368,58 @@ describe("UX-10 Receipt: Print Receipt is the filled main action", () => {
     }
   });
 });
+
+/** The buttons of a dialog, in screen order, as "filled: <text>", "red: <text>" or "plain: <text>". */
+function dialogRow(dialog: HTMLElement): string[] {
+  const row = dialog.querySelector(".ui-dlg-buttons");
+  if (row === null) throw new Error("no .ui-dlg-buttons row in the dialog");
+  return [...row.children].map((element) => {
+    const kind = element.classList.contains("primary")
+      ? "filled"
+      : element.classList.contains("danger")
+        ? "red"
+        : "plain";
+    return `${kind}: ${element.textContent.trim()}`;
+  });
+}
+
+describe("UX-10, UX-11 Receipt: the Reverse payment dialog undoes a record", () => {
+  it("TEST-FE-2888 (UX-10, UX-11) Reverse payment on a Receipt: the dialog's button is red and rightmost, with Cancel to its left and no filled button", async () => {
+    render(
+      <ReceiptPage
+        api={{
+          ...receiptApi(RECEIPT),
+          reversePayment: vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(
+            () => Promise.resolve(),
+          ),
+        }}
+        data={DATA}
+        language="en"
+        mayReprint
+        mayReverse
+        namesFailed={false}
+        onRetryNames={() => undefined}
+        paymentId="p-1"
+        propertyId="property-1"
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Reverse payment" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const found = dialogRow(dialog);
+    expect
+      .soft(
+        found,
+        `Reverse payment dialog: the buttons must be Cancel, then a red Reverse payment, with no filled button; found ${found.join(" | ")}`,
+      )
+      .toEqual(["plain: Cancel", "red: Reverse payment"]);
+    const filled = dialog.querySelectorAll(".ui-btn.primary").length;
+    expect
+      .soft(
+        filled,
+        `Reverse payment dialog: no filled button expected; found ${String(filled)}`,
+      )
+      .toBe(0);
+  });
+});
