@@ -81206,6 +81206,17 @@
       "notes": "The Books reconciliation page has one short line, no second title and one table."
     },
     {
+      "test_id": "TEST-FE-2889",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "Balance sheet, Trial balance and Cash flow send no half-typed date (task T33, UX-46): while a date is typed key by key into As at, From or To, and while it is not a real day (30/02/2026), no report read is sent with it; the whole day 15/03/2026 is read as 2026-03-15."
+    },
+    {
       "test_id": "TEST-FE-2620",
       "upstream_ids": [
         "DL-343"
