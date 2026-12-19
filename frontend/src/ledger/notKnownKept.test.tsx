@@ -35,6 +35,13 @@ import type { BudgetSheet } from "./budgetClient";
 import { BudgetPage } from "./BudgetPage";
 import type { BankCash, CountHold } from "./cashClient";
 import { FixedAssetsPage } from "./FixedAssetsPage";
+import {
+  type Chart,
+  ledgerApi,
+  type MethodAccount,
+  type PostingProblem,
+} from "./ledgerClient";
+import { LedgerPage } from "./LedgerPage";
 import type { MonthEnd } from "./monthEndClient";
 import { MonthEndPage } from "./MonthEndPage";
 import { OpeningBalances } from "./OpeningPage";
@@ -569,6 +576,105 @@ const PLACES: Place[] = [
   },
 ];
 
+/** Needs check on Ledger (T35): one Refund waits for its riel, and one Payment Method has no
+ * account. All values are made up. */
+const REFUND_WAITS: PostingProblem = {
+  posting_key: "refund:rf-7",
+  source_type: "REFUND",
+  source_id: "rf-7",
+  event_date: "2026-11-02",
+  problem: "Type the riel paid for this Refund",
+  first_seen_at: "2026-11-02T03:00:00Z",
+  source_number: "RFD270007",
+  source_link: null,
+};
+
+const METHODS: MethodAccount[] = [
+  {
+    kind: "PAYMENT",
+    method_id: "pm-1",
+    code: "KHQR",
+    name: "KHQR",
+    account_code: null,
+    account_name: null,
+    effective_from: null,
+    riel_account_code: null,
+    riel_account_name: null,
+  },
+  {
+    kind: "REFUND",
+    method_id: "rm-1",
+    code: "CASH",
+    name: "Cash",
+    account_code: "1010",
+    account_name: "Cash on hand (USD)",
+    effective_from: "2026-01-01",
+    riel_account_code: null,
+    riel_account_name: null,
+  },
+];
+
+const CHART: Chart = {
+  as_of: "2026-11-04",
+  accounts: [
+    {
+      code: "1010",
+      name_en: "Cash on hand (USD)",
+      name_km: null,
+      account_type: "ASSET",
+      control_source: null,
+      cash_kind: "CASH_USD",
+      tax_locked: false,
+      active: true,
+      used: true,
+      balance_cents: 50_000,
+    },
+  ],
+};
+
+const onNeedsCheck = {
+  // The real client; the status of the last posting pass is left out, because its read needs the
+  // `meta` part of the answer, and the made-up server answers `data` only.
+  page: (language: Language) => (
+    <LedgerPage
+      active
+      api={{ ...ledgerApi, postingStatus: undefined }}
+      capabilities={null}
+      language={language}
+      propertyId="prop-1"
+      tab="needscheck"
+    />
+  ),
+  reads: {
+    "/ledger/needs-check": [REFUND_WAITS],
+    "/ledger/method-accounts": METHODS,
+    "/ledger/accounts": CHART,
+  },
+};
+
+const SET_METHOD_ACCOUNT: Place = {
+  ...onNeedsCheck,
+  name: "Needs check, Set the account",
+  open: (language) => pressButton(lt(language, "nc_set")),
+  send: "save",
+};
+
+const ENTER_REFUND_RIEL: Place = {
+  ...onNeedsCheck,
+  name: "Needs check, Enter riel amount",
+  open: async (language) => {
+    await pressButton(lt(language, "nc_riel_type"));
+    typeIn(lt(language, "nc_rr_amt"), "410000");
+  },
+  send: "save",
+};
+
+/** What Needs check says for "not found", character for character. */
+const NEEDS_CHECK_NOT_THERE: Record<Language, string> = {
+  en: "This entry could not be found. Go back to Journal entries and try again.",
+  km: "ធាតុនេះមិនមាននៅក្នុងសៀវភៅបញ្ជីទេ។",
+};
+
 /* ---------- The answers, and what is true after each ---------- */
 
 /** What one press gets. `null`: the app has no sign-in cookie, so the press is never sent. */
@@ -675,11 +781,18 @@ async function openPlace(place: Place, language: Language = "en") {
   render(place.page(language));
   await settled();
   await place.open(language);
-  const button = within(frontPart()).getByRole("button", {
-    name: lt(language, place.send),
-  });
+  const sendButton = () =>
+    within(frontPart()).getByRole("button", {
+      name: lt(language, place.send),
+    });
+  let button = sendButton();
   return {
     reads,
+    /** Opens the dialog again after it was closed; the next press uses its new button. */
+    reopen: async () => {
+      await place.open(language);
+      button = sendButton();
+    },
     /** Presses the button of the save, waits for the end, and says how often it was sent. */
     press: async (press: Press): Promise<string> => {
       const before = sent.length;
@@ -988,6 +1101,110 @@ describe("A Ledger save with no key, after no clear answer (UX-45)", () => {
         await check(`a save that goes through and then ${how}`, one, plain);
     }
     report("What each place says after a press");
+  });
+
+  it("TEST-FE-2893 (UX-45, DL-395) Needs check on Ledger: Set the account of a Payment Method and Enter riel amount for a Refund, through the real client: a lost connection, a 503 or an answer that cannot be read say that it is not known if this was saved, and a later refusal keeps that, with its reason when there is one; a refusal or a press never sent with nothing unknown before it, also in a dialog opened again after Cancel, says what it said", async () => {
+    const { state, report } = faultList();
+    const runs: [place: Place, language: Language][] = [
+      [SET_METHOD_ACCOUNT, "en"],
+      [ENTER_REFUND_RIEL, "en"],
+      [ENTER_REFUND_RIEL, "km"],
+    ];
+    for (const [place, language] of runs) {
+      const measure = state(
+        language === "km" ? `${place.name} (Khmer)` : place.name,
+      );
+      const say = SENTENCES[language];
+      const closed = `${say.refused}${MONTH_CLOSED}`;
+      const check = async (
+        press: (one: Press) => Promise<string>,
+        how: string,
+        one: Press,
+        right: string,
+      ) => {
+        const times = await press(one);
+        measure(`the message after ${how}`, redMessage(), right);
+        measure(
+          `the times it was sent at ${how}`,
+          times,
+          one === null ? "0" : "1",
+        );
+      };
+
+      // (a) Nothing is unknown yet: each refusal says what it says today.
+      const first: [how: string, one: Press, right: string][] = [
+        ["a 422 with a reason", monthClosed, closed],
+        ["a 422 with no reason", answers(422, {}), say.notSaved],
+        ["a 401", signedOut, say.notSaved],
+        ["a 403", refuses(403, "Not permitted", "FORBIDDEN"), say.noRight],
+        [
+          "a 404",
+          refuses(404, "Not found", "NOT_FOUND"),
+          NEEDS_CHECK_NOT_THERE[language],
+        ],
+        ["a press that was never sent", null, say.notSaved],
+      ];
+      {
+        const { press } = await openPlace(place, language);
+        for (const [how, one, right] of first)
+          await check(press, `${how} at first`, one, right);
+      }
+
+      // (b) No clear answer, each in a fresh dialog.
+      const unclear: [how: string, one: Press][] = [
+        ["no clear answer", lost],
+        ["a 503", notReady],
+        ["a 200 that cannot be read", answers(200, "<html>")],
+      ];
+      for (const [how, one] of unclear) {
+        const { press } = await openPlace(place, language);
+        await check(press, `${how} in a fresh dialog`, one, say.notKnown);
+      }
+
+      // (c) No clear answer, and then each later answer in the same dialog.
+      {
+        const { press } = await openPlace(place, language);
+        await check(press, "no clear answer", lost, say.notKnown);
+        for (const [how, one, , reason] of refusals(say))
+          await check(
+            press,
+            `no clear answer and then ${how}`,
+            one,
+            reason === null ? say.notKnown : `${say.notKnown} ${reason}`,
+          );
+        await check(
+          press,
+          "no clear answer and then a 503",
+          notReady,
+          say.notKnown,
+        );
+      }
+
+      // (d) Cancel after no clear answer, and a refusal in the dialog opened again.
+      {
+        const { press, reopen } = await openPlace(place, language);
+        await press(lost);
+        fireEvent.click(
+          within(frontPart()).getByRole("button", {
+            name: lt(language, "cancel"),
+          }),
+        );
+        await settled();
+        measure(
+          "the dialog after Cancel",
+          screen.queryByRole("dialog") === null ? "closed" : "open",
+          "closed",
+        );
+        await reopen();
+        await check(
+          press,
+          "Cancel, the dialog opened again and a 422 with a reason",
+          monthClosed,
+          closed,
+        );
+      }
+    }
+    report("What the Needs check saves say after a press");
   });
 });
 
