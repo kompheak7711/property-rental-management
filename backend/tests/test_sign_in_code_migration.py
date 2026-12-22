@@ -17,6 +17,7 @@ import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -29,6 +30,7 @@ from psycopg import errors
 from pydantic import SecretStr
 from starlette.requests import Request
 
+import property_rental.app as app_module
 from property_rental.app import create_app
 from property_rental.auth_api import (
     AuthenticationPhase,
@@ -92,6 +94,10 @@ CHALLENGES_OF = (
 SESSIONS_OF = (
     "SELECT session_id, token_verifier, creation_provenance FROM app.browser_sessions "
     "WHERE actor_id = %s ORDER BY created_at"
+)
+SESSION_LENGTH_OF = (
+    "SELECT idle_expires_at - last_activity_at, absolute_expires_at - created_at "
+    "FROM app.browser_sessions WHERE token_verifier = %s"
 )
 PROOFS_OF = (
     "SELECT proof.method, proof.enrollment_id FROM app.browser_session_mfa_proofs AS proof "
@@ -996,6 +1002,56 @@ def test_the_sign_in_code_routes_answer_401_and_429_and_set_the_session_cookie(
                 assert done.headers["Cache-Control"] == "no-store"
                 assert "__Host-prm_session" in client.cookies
                 assert "__Host-prm_preauth" not in client.cookies
+
+
+def test_a_sign_in_with_the_code_gets_the_long_session_only_in_development(
+    code_database: CodeDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T55 (DL-401): a sign-in through `create_app` that is completed with the sign-in code
+    stores a session of 12 idle hours and 7 days in all with `APP_ENVIRONMENT=development`, and
+    of 30 minutes and 24 hours with `production`. The session of a sign-in with a code is
+    written at another place than the one of a password-only sign-in, so it has its own test."""
+    monkeypatch.setattr(app_module, "read_protected_totp_key", lambda _: KEY)
+    monkeypatch.setattr(app_module, "read_password_blocklist", lambda _: frozenset({"unused"}))
+    for environment, expected in (
+        ("development", (timedelta(hours=12), timedelta(days=7))),
+        ("production", (timedelta(minutes=30), timedelta(hours=24))),
+    ):
+        account = add_account(code_database, f"t55.code-{environment}")
+        monkeypatch.setenv("APP_ENVIRONMENT", environment)
+        app = create_app(
+            Settings(
+                database_url=SecretStr(code_database.runtime_url),
+                allowed_browser_origin=ORIGIN,
+                totp_key_file="/dev/fd/9",
+                password_blocklist_file="/dev/fd/8",
+            )
+        )
+        with TestClient(app, base_url="https://testserver") as client:
+            login = client.post(
+                "/api/v1/auth/login",
+                json={"username": account.username, "password": PASSWORD},
+                headers={"Origin": ORIGIN, "X-Request-ID": "t55-code"},
+            )
+            assert login.status_code == 200, login.text
+            assert login.json()["data"] == {"phase": "mfa_required", "session": None}
+            done = client.post(
+                "/api/v1/auth/mfa/challenge",
+                json={"method": "totp", "code": code_for(account, fresh_step(code_database))},
+                headers={
+                    "Origin": ORIGIN,
+                    "X-CSRF-Token": client.cookies["__Host-prm_csrf"],
+                    "X-Request-ID": "t55-code",
+                },
+            )
+            assert done.status_code == 200, done.text
+            token = client.cookies["__Host-prm_session"]
+        stored = read(code_database, SESSION_LENGTH_OF, digest(token))
+        assert stored == [expected], (
+            f"APP_ENVIRONMENT={environment}: a sign-in with the code stored (idle, in all) "
+            f"{stored}, expected {expected}"
+        )
 
 
 def test_the_challenge_steps_and_proofs_are_guarded_in_the_database(

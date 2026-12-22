@@ -47738,6 +47738,19 @@
       "notes": "A totp proof counts only while its sign-in code is active: a session made with the code is no longer read and gives no actor once the code is turned off, even without a revocation (login slice sub-slice L3c-2a review round 2, DL-081)."
     },
     {
+      "test_id": "test_a_sign_in_with_the_code_gets_the_long_session_only_in_development",
+      "upstream_ids": [
+        "API-096",
+        "DB-AUTH-004",
+        "DL-401",
+        "SEC-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_sign_in_code_migration.py",
+      "status": "implemented",
+      "notes": "A sign-in through create_app completed with the sign-in code stores a session of 12 idle hours and 7 days in all with APP_ENVIRONMENT=development, and of 30 minutes and 24 hours with production, read from the stored row (T55, DL-401)."
+    },
+    {
       "test_id": "test_the_key_identifier_of_a_new_sign_in_code_names_the_key_without_showing_it",
       "upstream_ids": [
         "DB-AUTH-003",
