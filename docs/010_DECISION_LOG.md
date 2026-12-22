@@ -5394,3 +5394,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** none added, none changed.
 - **Links:** SEC-061, DL-067, DL-248.
 - **Decision date:** 2026-12-23.
+
+## DL-404 — UI standard: the `$` sign under a currency heading, percents, the shape of a loading page, and 320 px in the review form (UX-52 to UX-54, UX-56)
+
+- **Type:** `OWNER DECISION` (owner, 23/12/2026: "yes" to the question if a column with the currency in its heading may show its amounts without the `$` sign; and the "go" on the plan of task T57 for the other wordings). Documents only: no code, test, route, database, money rule or permission change.
+- **Before.** The review of DL-400 found rules that did not agree. UX-53 asked for the `$` sign where UX-49 and UI-020 allow the currency in the heading. UX-54 said "always with 1 decimal" and then allowed 2. UX-56 accepted a spinner alone where state 13b of the review form asks for the shape of the page. UX-52 named a file with no shared part for a plain number. The steps of the review form had no 320 px size.
+- **Rule.**
+  - UX-53: a column with the currency in its heading may show its amounts without the `$` sign. Only the sign is left out.
+  - UX-54: a percent has 1 decimal. Only a rate that was set with 2 decimals shows both.
+  - UX-56: from 2 to 10 seconds, a page or a part of a page that loads shows a skeleton, not only a spinner. A save or another step a person started may show a spinner.
+  - UX-52: a plain number has no shared part; the call that formats it names `en-US` itself. The rule does not change.
+  - Review form, step 3: 320 × 568 is one of the sizes, and it replaces 390 × 844 in a quick review.
+- **Replaces.** The words of DL-400 for UX-52, UX-53, UX-54 and UX-56 where they differ, and, for a column with the currency in its heading, "Everywhere else in the app an amount keeps its dollar sign" of DL-342.
+- **Built.** `docs/UI_STANDARD.md` (UX-52, UX-53, UX-54 and UX-56) and `docs/ui-audit/06_SCREEN_CHECKLIST.md` (step 3).
+- **Not built by this entry.** Screens that do not follow these rules yet change in later pull requests. No page uses `Skeleton` yet. No screen check runs at 320 px; the smallest size is 390 px.
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-342, DL-388, DL-400.
+- **Decision date:** 2026-12-23.

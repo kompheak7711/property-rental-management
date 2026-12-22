@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388, DL-389, DL-390, DL-400. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389, DL-390, DL-400, DL-404. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -182,11 +182,11 @@ These rules point to `006`. They do not repeat its text.
 | Rule | Is it true? | Component | Source | Enforced by |
 |---|---|---|---|---|
 | UX-51 | Every screen and every main workflow works in full at 320 px wide: a person can read, type, press and save everything there, not only view it. The page has no sideways scroll (UX-19). A data table may scroll sideways inside its own box. | all | DL-400 | review (the screen checks start at 390 px) |
-| UX-52 | A number is written `1,234.56`: a comma between thousands and a point before the decimals. The code fixes this with a named locale (`en-US`). No call that formats a number leaves the locale out. | `shell/format.ts` | DL-400 | review |
-| UX-53 | An amount in US dollars is shown as `$1,234.56`, always with 2 decimals. A minus amount is `-$1,234.56` and zero is `$0.00`. Three exceptions: the 8 Ledger reports keep the look of DL-342; a price for one kWh or m³ may have more decimals; the scale of a chart and the short amounts under its columns may be rounded (`$25k`). | `usdFromCents` (`shell/format.ts`) | DL-400, DL-342 | review |
-| UX-54 | A percent is written `12.5%`, always with 1 decimal, on every screen. A rate that was set with 2 decimals shows both. A unit comes after a space (`125 kWh`) or is in the column heading. A number that is a name (phone, ID, invoice number, unit number, year) has no thousands comma and is left-aligned. | all | DL-400 | review |
+| UX-52 | A number is written `1,234.56`: a comma between thousands and a point before the decimals. The code fixes this with a named locale (`en-US`). No call that formats a number leaves the locale out. | No shared part for a plain number: the call itself names `en-US`. Dollars: `usdFromCents` (`shell/format.ts`) | DL-400, DL-404 | review |
+| UX-53 | An amount in US dollars is shown as `$1,234.56`, always with 2 decimals. A minus amount is `-$1,234.56` and zero is `$0.00`. Four exceptions: a column with the currency in its heading (UX-49) may show its amounts without the `$` sign; the 8 Ledger reports keep the look of DL-342; a price for one kWh or m³ may have more decimals; the scale of a chart and the short amounts under its columns may be rounded (`$25k`). | `usdFromCents` (`shell/format.ts`) | DL-400, DL-342, DL-404 | review |
+| UX-54 | A percent is written `12.5%`, with 1 decimal, on every screen. Only a rate that was set with 2 decimals shows both. A unit comes after a space (`125 kWh`) or is in the column heading. A number that is a name (phone, ID, invoice number, unit number, year) has no thousands comma and is left-aligned. | all | DL-400, DL-404 | review |
 | UX-55 | The main content is in one `<main>`, and a skip link, the first thing the Tab key reaches, goes to it. The page has one `<h1>` (UX-08). The headings under it are in order, with no level skipped. | the app frame (`AppShell`), `PageHeader` | DL-400 | Screen check 9 (one `<h1>`), review |
-| UX-56 | When a wait is over 1 second, the screen shows that it is working. From 2 to 10 seconds it shows a spinner or a skeleton. Over 10 seconds it shows a progress bar or the step it is on. The loading state itself is UX-45. | `Skeleton` | DL-400 | review |
+| UX-56 | When a wait is over 1 second, the screen shows that it is working. From 2 to 10 seconds, a page or a part of a page that loads shows a skeleton, the shape of what is coming, not only a spinner; a save or another step a person started may show a spinner. Over 10 seconds it shows a progress bar or the step it is on. The loading state itself is UX-45. | `Skeleton` | DL-400, DL-404 | review |
 
 # 4. Components
 
