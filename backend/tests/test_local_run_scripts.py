@@ -70,7 +70,12 @@ def test_every_local_script_parses_and_reads_secrets_only_from_files() -> None:
         assert "set -x" not in text
     start_api = (LOCAL_SCRIPTS / "start-api.sh").read_text(encoding="utf-8")
     assert 'IFS= read -r APP_DATABASE_URL < "$PRM_SECRETS/runtime_database_url"' in start_api
-    assert "APP_ENVIRONMENT=production" in start_api
+    # T55: the Mac test app runs as development, the one environment with the long session.
+    environments = [line for line in start_api.splitlines() if line.startswith("APP_ENVIRONMENT=")]
+    assert environments == ["APP_ENVIRONMENT=development"], (
+        "scripts/local/start-api.sh does not start the API as development: "
+        "a session on the Mac ends after 30 minutes"
+    )
     assert "APP_TOTP_KEY_FILE=/dev/fd/4" in start_api
     assert "--host 127.0.0.1 --port 8000" in start_api
     bootstrap = (LOCAL_SCRIPTS / "bootstrap-owner.sh").read_text(encoding="utf-8")

@@ -14,6 +14,7 @@ import secrets
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -22,6 +23,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+import property_rental.app as app_module
 from property_rental.app import create_app
 from property_rental.auth_api import (
     AuthenticationPhase,
@@ -477,3 +479,66 @@ def test_the_flood_guard_refuses_a_username_after_20_tries_and_a_source_after_10
         username="l3a-1.flood-other", password=PASSWORD, request_source="desk", request_id="l3a-1"
     )
     assert signed_in.session_token is not None
+
+
+def test_only_development_gets_12_idle_hours_and_7_days(
+    sign_in_database: SignInDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T55: a sign-in through `create_app` stores a session of 12 idle hours and 7 days in all
+    only when `APP_ENVIRONMENT` is set and is exactly `development`; unset, another spelling and
+    every other name keep 30 minutes and 24 hours (DL-057). The times are read from the stored
+    row, because the database sets them."""
+    add_staff(sign_in_database, "t55.length")
+    monkeypatch.setattr(app_module, "read_protected_totp_key", lambda _: bytes(range(32)))
+    monkeypatch.setattr(app_module, "read_password_blocklist", lambda _: frozenset({"unused"}))
+    standard = (timedelta(minutes=30), timedelta(hours=24))
+    long = (timedelta(hours=12), timedelta(days=7))
+
+    def words(length: timedelta) -> str:
+        return str(length).removesuffix(", 0:00:00")
+
+    wrong = []
+    for environment, expected in (
+        ("development", long),
+        ("Development", standard),
+        ("test", standard),
+        ("staging", standard),
+        ("production", standard),
+        (None, standard),
+    ):
+        if environment is None:
+            monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+        else:
+            monkeypatch.setenv("APP_ENVIRONMENT", environment)
+        app = create_app(
+            Settings(
+                database_url=SecretStr(sign_in_database.runtime_url),
+                allowed_browser_origin=ORIGIN,
+                totp_key_file="/dev/fd/9",
+                password_blocklist_file="/dev/fd/8",
+            )
+        )
+        with TestClient(app, base_url="https://testserver") as client:
+            signed_in = client.post(
+                "/api/v1/auth/login",
+                json={"username": "t55.length", "password": PASSWORD},
+                headers={"Origin": ORIGIN, "X-Request-ID": "t55-login"},
+            )
+            assert signed_in.status_code == 200, signed_in.text
+            token = client.cookies.get("__Host-prm_session")
+        assert token is not None
+        with psycopg.connect(sign_in_database.owner_url) as connection:
+            stored = connection.execute(
+                "SELECT idle_expires_at - last_activity_at, absolute_expires_at - created_at "
+                "FROM app.browser_sessions WHERE token_verifier = %s",
+                (digest(token),),
+            ).fetchone()
+        assert stored is not None
+        if stored != expected:
+            wrong.append(
+                f"APP_ENVIRONMENT={environment or '(unset)'}: {words(stored[0])} idle and "
+                f"{words(stored[1])} in all, expected {words(expected[0])} and "
+                f"{words(expected[1])}"
+            )
+    assert not wrong, "\n".join(wrong)
