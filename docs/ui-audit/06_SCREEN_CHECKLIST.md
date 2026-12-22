@@ -17,9 +17,10 @@ given. The UI specification wins if the two ever disagree.
 3. Check it at the five sizes of `05_RESPONSIVE_CHECKS.md`: 390 × 844 (phone),
    768 × 1024 (iPad upright), 1366 × 768, 1440 × 900 and 1920 × 1080. Add
    1024 × 768 (iPad on its side): DL-074 asks for both iPad directions, and the
-   five sizes do not cover this one yet. Add 2560 × 1440 (large monitor) and
-   5120 × 1440 (super-wide monitor). A quick review may use only 390 × 844 and
-   1366 × 768, the two hardest sizes.
+   five sizes do not cover this one yet. Add 320 × 568 (the smallest phone:
+   `docs/UI_STANDARD.md` UX-51 asks for full work at 320 px wide). Add
+   2560 × 1440 (large monitor) and 5120 × 1440 (super-wide monitor). A quick
+   review may use only 320 × 568 and 1366 × 768, the two hardest sizes.
 4. Answer every question below: **OK**, **Fix** (with what to change) or
    **N/A** (the screen has no such part).
 5. Write the result in the review record at the end of this file.
