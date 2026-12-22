@@ -1,6 +1,6 @@
 #!/bin/sh
-# Starts the API on the Mac mini for the local run (login sub-slice L7c; the L3c-1 binding:
-# APP_ENVIRONMENT=production and the protected key file always passed).
+# Starts the API on the Mac mini for the local run (login sub-slice L7c): APP_ENVIRONMENT=development
+# (DL-401), with the protected key file and the password blocklist always passed.
 #
 #   sh scripts/local/start-api.sh
 #
@@ -30,7 +30,10 @@ origin=$3
 ( : <&4 ) 2>/dev/null || prm_fail "Start it with: sh scripts/local/start-api.sh"
 IFS= read -r APP_DATABASE_URL < "$PRM_SECRETS/runtime_database_url"
 IFS= read -r APP_FINANCIAL_DATABASE_URL < "$PRM_SECRETS/financial_database_url"
-APP_ENVIRONMENT=production
+# DL-401: this is the test app, so a sign-in lasts 12 hours without use and 7 days in all. Only
+# `development` gives that; the cloud server sets `production` (30 minutes and 24 hours). In
+# `development` the API would also start without the two files below, so they are always passed.
+APP_ENVIRONMENT=development
 APP_TOTP_KEY_FILE=/dev/fd/4
 APP_PASSWORD_BLOCKLIST_FILE=$PRM_BLOCKLIST
 APP_ALLOWED_BROWSER_ORIGIN=$origin

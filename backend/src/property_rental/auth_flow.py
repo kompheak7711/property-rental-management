@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
-from typing import Final, Literal, NoReturn, cast
+from typing import Final, Literal, NoReturn, TypeAlias, cast
 from urllib.parse import quote, urlencode
 from uuid import UUID, uuid4
 
@@ -189,10 +189,15 @@ LIVE_SESSION: Final = f"""
       AND account.lifecycle_state = 'active'
       AND {SESSION_MFA_SATISFIED}
 """
+# How long a new session lives (DL-401): `standard` is 30 minutes without use and 24 hours in all,
+# `development` 12 hours and 7 days. The database sets and checks the times (migration
+# 20271016_502); `create_app` decides which one is asked for.
+SessionLength: TypeAlias = Literal["standard", "development"]
 INSERT_SESSION: Final = """
     INSERT INTO app.browser_sessions (
-        session_id, actor_id, token_verifier, verifier_algorithm, creation_provenance
-    ) VALUES (%s, %s, %s, 'sha256', %s)
+        session_id, actor_id, token_verifier, verifier_algorithm, creation_provenance,
+        session_length
+    ) VALUES (%s, %s, %s, 'sha256', %s, %s)
 """
 # The account's current password verifier, read again in the transaction that writes the
 # session (review round 1, security).
@@ -762,8 +767,10 @@ class PostgresAuthenticationFlow:
         sign_in_try_key: bytes | None = None,
         totp_protection_key: bytes | None = None,
         password_blocklist: frozenset[str] = frozenset(),
+        session_length: SessionLength = "standard",
     ) -> None:
         self._database_url = database_url
+        self._session_length = session_length
         # The local password blocklist of every new password, in comparison form (login
         # sub-slice L4); read at start-up.
         self._password_blocklist = password_blocklist
@@ -943,7 +950,10 @@ class PostgresAuthenticationFlow:
                 verifier_digest(str(current[0])), checked_verifier
             ):
                 raise AuthenticationRejected
-            connection.execute(INSERT_SESSION, (uuid4(), actor_id, digest, LOGIN_PROVENANCE))
+            connection.execute(
+                INSERT_SESSION,
+                (uuid4(), actor_id, digest, LOGIN_PROVENANCE, self._session_length),
+            )
             row = connection.execute(LIVE_SESSION, (digest,)).fetchone()
             if row is None:
                 # The account changed between the password check and the session write.
@@ -1213,8 +1223,8 @@ class PostgresAuthenticationFlow:
             raise AuthenticationRejected
         return token, cast(datetime, written[0])
 
-    @staticmethod
     def _write_proven_session(
+        self,
         connection: psycopg.Connection[tuple[object, ...]],
         *,
         challenge_id: object,
@@ -1237,7 +1247,10 @@ class PostgresAuthenticationFlow:
         ):
             raise AuthenticationRejected
         session_id = uuid4()
-        connection.execute(INSERT_SESSION, (session_id, actor_id, session_digest, provenance))
+        connection.execute(
+            INSERT_SESSION,
+            (session_id, actor_id, session_digest, provenance, self._session_length),
+        )
         method = "totp" if recovery_code_id is None else "recovery_code"
         connection.execute(
             INSERT_MFA_PROOF,

@@ -5379,3 +5379,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text.
 - **Links:** DL-074, DL-311, DL-342, DL-388.
 - **Decision date:** 2026-12-23.
+
+## DL-401 — The Mac test app keeps a sign-in for 12 hours without use and 7 days in all
+
+- **Type:** `OWNER DECISION` and `IMPLEMENTATION` (owner, task T55, 23/12/2026: a longer session in development only, 12 hours without use and 7 days in all). No route, right, money rule or wording changes. The password and the sign-in code stay as they are.
+- **Before.** Every session ended after 30 minutes without use and after 24 hours (DL-057), also on the Mac test app, which started with `APP_ENVIRONMENT=production`.
+- **Rule** (SEC-017, API-097, DB-AUTH-004, DEPLOY-069).
+  - Only an API started with `APP_ENVIRONMENT` set to exactly `development` makes sessions of 12 hours without use and 7 days in all. Unset, or with any other value, a session keeps 30 minutes and 24 hours.
+  - The Mac test app starts with `development`. This replaces the rule of login sub-slice L3c-1 (DL-081) that its start script sets `production`. The script still always passes the key file and the blocklist, because in `development` the API would start without them.
+  - The cloud server keeps `production`, so the live app keeps 30 minutes and 24 hours.
+- **Built.**
+  - Migration `20271016_502`: `app.browser_sessions.session_length`, `standard` or `development`, fixed once the session is made. The database sets and checks the times of both. Sessions made before are `standard`.
+  - `create_app` picks the length, `PostgresAuthenticationFlow` writes it at both session inserts, and `scripts/local/start-api.sh` sets `development`.
+- **Accepted by the owner.** The 7 days also count through the outside address behind Cloudflare Access (DL-391). The live database gets the same migration, so the database itself would accept a long session if its API were started with `development`.
+- **Not built.** Quitting the browser can still end the sign-in, because the cookie has no end time. The signed-out screen keeps its words "30 minutes" and "24 hours", also on the Mac. High-risk account actions still ask again after 15 minutes.
+- **Tests.** New: `test_only_development_asks_for_the_long_session`, `test_only_development_gets_12_idle_hours_and_7_days`, `test_a_development_session_ends_after_12_idle_hours_and_7_days`. Changed: `test_every_local_script_parses_and_reads_secrets_only_from_files`, `test_browser_sessions_store_only_bounded_protected_lifetime_and_revocation_state` (the new column).
+- **Khmer:** no new text.
+- **Links:** DL-057, DL-081, DL-391.
+- **Decision date:** 2026-12-23.

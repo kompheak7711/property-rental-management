@@ -96,6 +96,8 @@ file without group or other access; never a key value). The API reads it once at
 keys its wrong-try counts with a key derived from it. With `APP_DATABASE_URL` set, the API refuses
 to start without it in every `APP_ENVIRONMENT` except `development` and `test`. `APP_ENVIRONMENT`
 defaults to `development`, so a real deployment must set it (for example to `production`).
+Set to exactly `development`, it also makes a sign-in last 12 hours without use and 7 days in all
+(DL-401, the Mac test app); unset, or with any other value, it is 30 minutes and 24 hours.
 Changing the key starts every wrong-try count and wait again. The API checks sign-in codes with
 the same key; without it, sign-in codes cannot be checked, and an API started with
 `APP_DATABASE_URL` and no key file logs the warning event `security.protected_key_file_missing` at
@@ -304,7 +306,9 @@ screen.
      General, VPN & Device Management, then turn it on in Settings, General, About, Certificate
      Trust Settings.
 7. **Start the API** in one Terminal window: `sh scripts/local/start-api.sh` (sudo asks for your
-   Mac password). It listens on 127.0.0.1:8000 only, with `APP_ENVIRONMENT=production`.
+   Mac password). It listens on 127.0.0.1:8000 only, with `APP_ENVIRONMENT=development`: a sign-in
+   lasts 12 hours without use and 7 days in all, also after a restart of the app (DL-401). Quitting
+   the browser can still end it.
 8. **Start the screens** in a second Terminal window: `cd frontend && npm run dev:local`. If
    macOS asks whether "node" may accept incoming network connections, choose Allow (the iPad
    needs it).
