@@ -19,6 +19,8 @@ transitions, concurrency, and financial integrity.
 
 Layout and look (page headers, buttons, tabs, number cards, spacing, text sizes) are in `docs/UI_STANDARD.md` (DL-388). This document says what each screen shows, its states and its accessibility.
 
+Amended by DL-400 (owner, 2026-12-23): `docs/UI_STANDARD.md` also holds the rules for the smallest screen width (UX-51), for how numbers, US dollars, percents and units are written (UX-52 to UX-54), for the main area, the skip link and the order of headings (UX-55), and for what a screen shows while a person waits (UX-56). They are not repeated here.
+
 # 2. UX Principles
 
 ## UI-001 — Current, Historical, Calculated, and Editable Distinction
@@ -1215,6 +1217,8 @@ smaller screens without hiding financial context.
 
 Amended by DL-074 (owner, 2026-10-20): full work is supported on desktop, laptop and iPad, in portrait and landscape, with touch targets at least 44px tall, in the latest Chrome, Edge and Safari (Safari on iPad included). Phones are for viewing and confirming, but every screen must still display on a phone.
 
+Amended by DL-400 (owner, 2026-12-23): full work is supported on a phone too. This replaces "Phones are for viewing and confirming" in the note above. The smallest width is in `docs/UI_STANDARD.md` (UX-51).
+
 ## UI-102 — Unsaved Changes
 
 Editable source-data forms warn before losing unsaved changes. Auditable commands
@@ -1276,6 +1280,8 @@ visual branding can change without changing business workflows.
 record the certification matrix in testing/deployment configuration.
 
 **RESOLVED by DL-074 (owner, 2026-10-20):** desktop, laptop and iPad (both directions) in the latest Chrome, Edge and Safari, Safari on iPad included; phones for viewing and confirming, every screen still displays on a phone.
+
+Amended by DL-400 (owner, 2026-12-23): phones are for full work too (UI-101).
 
 **Blocking:** No.
 
