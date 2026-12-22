@@ -306,17 +306,22 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
+      # DL-402 (owner 23/12/2026): both backend audits leave out one finding and no other:
+      # CVE-2026-137940 in pillow 13.0.0. No fixed Pillow is out yet, and the app's own code does
+      # not use ImageMath, the part with the fault. Take these comments and both --ignore-vuln
+      # options out as soon as a fixed Pillow is released and locked in backend/uv.lock.
       - name: Audit locked backend runtime dependencies
         working-directory: backend
         run: >-
           uv export --locked --no-dev --no-emit-project --format requirements-txt --no-hashes |
-          uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin
+          uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin --ignore-vuln CVE-2026-137940
 
+      # DL-402: the same one exception as in the step above, taken out at the same time.
       - name: Audit locked backend development dependencies
         working-directory: backend
         run: >-
           uv export --locked --extra dev --no-emit-project --format requirements-txt --no-hashes |
-          uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin
+          uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin --ignore-vuln CVE-2026-137940
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

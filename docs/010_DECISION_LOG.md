@@ -5379,3 +5379,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text.
 - **Links:** DL-074, DL-311, DL-342, DL-388.
 - **Decision date:** 2026-12-23.
+
+## DL-402 — The CI audit leaves out one Pillow finding, CVE-2026-137940, until a fixed Pillow is locked
+
+- **Type:** `OWNER DECISION` (owner, task T56, 23/12/2026: "all recommended"). CI and documents only: no package, app code, test, route, database, money rule or permission change.
+- **Before.** Since 22/12/2026 `pip-audit` reports CVE-2026-137940 in `pillow` 13.0.0, the locked version, and no fixed Pillow is released. The CI check "Dependency security" failed on every pull request, and its last step then cancelled the other checks.
+- **The fault.** It is in `ImageMath`, the part of Pillow that works out a formula over pictures.
+- **Who uses it.** `backend/src` does not use `ImageMath`: from Pillow it imports only `Image`, `ImageChops`, `ImageOps` and `UnidentifiedImageError`. `reportlab` 4.5.1 and `weasyprint` 70.0 need Pillow too, and the app gets Pillow pictures from `pypdfium2` 5.15.2. A search of the installed packages (`reportlab` 4.5.1, `weasyprint` 70.0, `pypdfium2` 5.15.2 and `qrcode` 8.2 among them) found no use of `ImageMath`; `qrcode` names it only in a comment.
+- **Rule.** Both backend audits in `.github/workflows/ci.yml` (runtime and development packages) run with `--ignore-vuln CVE-2026-137940`. They leave out this one finding and no other.
+- **What still fails.** Every other finding still fails the check, also another finding in Pillow, and also one with no fixed release.
+- **End of the exception.** As soon as a fixed Pillow is released, it is locked in `backend/uv.lock`, and the same pull request takes out both options and their comments. Nothing takes them out by itself, and the audit does not say when they are no longer needed.
+- **Not changed.** `backend/pyproject.toml`, `backend/uv.lock`, and the frontend audit (DL-248).
+- **Built.** `.github/workflows/ci.yml`.
+- **Tests:** none added, none changed.
+- **Links:** SEC-061, DL-067, DL-248.
+- **Decision date:** 2026-12-23.
