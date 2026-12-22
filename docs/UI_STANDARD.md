@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388, DL-389, DL-390. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389, DL-390, DL-400. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -177,6 +177,17 @@ These rules point to `006`. They do not repeat its text.
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | Screen check 19 (the value lists of Bank and cash and Month end, and Books check on a phone), review |
 | UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807 and 2809 (the number in a Ledger saved message), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), review |
 
+## 3.8 Smallest width, numbers, page structure, waiting
+
+| Rule | Is it true? | Component | Source | Enforced by |
+|---|---|---|---|---|
+| UX-51 | Every screen and every main workflow works in full at 320 px wide: a person can read, type, press and save everything there, not only view it. The page has no sideways scroll (UX-19). A data table may scroll sideways inside its own box. | all | DL-400 | review (the screen checks start at 390 px) |
+| UX-52 | A number is written `1,234.56`: a comma between thousands and a point before the decimals. The code fixes this with a named locale (`en-US`). No call that formats a number leaves the locale out. | `shell/format.ts` | DL-400 | review |
+| UX-53 | An amount in US dollars is shown as `$1,234.56`, always with 2 decimals. A minus amount is `-$1,234.56` and zero is `$0.00`. Three exceptions: the 8 Ledger reports keep the look of DL-342; a price for one kWh or m³ may have more decimals; the scale of a chart and the short amounts under its columns may be rounded (`$25k`). | `usdFromCents` (`shell/format.ts`) | DL-400, DL-342 | review |
+| UX-54 | A percent is written `12.5%`, always with 1 decimal, on every screen. A rate that was set with 2 decimals shows both. A unit comes after a space (`125 kWh`) or is in the column heading. A number that is a name (phone, ID, invoice number, unit number, year) has no thousands comma and is left-aligned. | all | DL-400 | review |
+| UX-55 | The main content is in one `<main>`, and a skip link, the first thing the Tab key reaches, goes to it. The page has one `<h1>` (UX-08). The headings under it are in order, with no level skipped. | the app frame (`AppShell`), `PageHeader` | DL-400 | Screen check 9 (one `<h1>`), review |
+| UX-56 | When a wait is over 1 second, the screen shows that it is working. From 2 to 10 seconds it shows a spinner or a skeleton. Over 10 seconds it shows a progress bar or the step it is on. The loading state itself is UX-45. | `Skeleton` | DL-400 | review |
+
 # 4. Components
 
 All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of its own.
@@ -195,7 +206,7 @@ All are in `frontend/src/shell/`. A page uses these and writes no layout CSS of 
 | `OverviewGrid` | `layouts.tsx` | UX-33 |
 | `PanelHeader` | `ui.tsx` | UX-09, UX-10, UX-34 |
 | `Dialog` | `ui.tsx` | UX-09, UX-10, UX-11, UX-12, UX-13 |
-| `Skeleton`, `EmptyState` | `ui.tsx` | UX-45 |
+| `Skeleton`, `EmptyState` | `ui.tsx` | UX-45, UX-56 |
 | `StatusBadge`, `Chip` | `ui.tsx` | UX-44 |
 | `ErrorSummaries` | `errorSummary.tsx` | UX-46 |
 | CSS settings | `shell.css` `:root` | UX-35 to UX-40, UX-43, UX-48 |

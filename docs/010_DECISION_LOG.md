@@ -5361,3 +5361,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** one new sentence, `au_out_budget` in `frontend/src/signInText.ts`. The owner set these words on 17/12/2026.
 - **Links:** DL-057, DL-395.
 - **Decision date:** 2026-12-17.
+
+## DL-400 — UI standard: full work at 320 px, numbers, dollars, percents, page structure and waiting (UX-51 to UX-56)
+
+- **Type:** `OWNER DECISION` (owner, task T54, 23/12/2026: "right now, I want phones is Full work at 320 px."). Documents only: no code, test, route, database, money rule or permission change.
+- **Before.** The standard had no smallest width, no number, dollar or percent format, no rule for a skip link or the order of headings, and no waiting times. UI-101 said that phones are for viewing and confirming.
+- **Rule.** `docs/UI_STANDARD.md`, section 3.8:
+  - UX-51: every screen and every main workflow works in full at 320 px wide.
+  - UX-52 to UX-54: how a number, a US dollar amount, a percent, a unit and a number that is a name are written.
+  - UX-55: one `<main>`, a skip link, and headings in order.
+  - UX-56: what a screen shows after 1, 2 and 10 seconds of waiting.
+- **Limits.** UX-53 is for an amount that is shown, not for what a person types in a box. The 8 Ledger reports keep the look of DL-342. 320 px is a size to work at, not a new width for a media rule: UX-39 stays as it is.
+- **Replaces.** "Phones are for viewing and confirming" (DL-074; UI-101 and OOD-UI-002 in `docs/006_UI_SPECIFICATION.md`), and rule 20 of `docs/ui-audit/06_SCREEN_CHECKLIST.md`.
+- **Built.** `docs/UI_STANDARD.md` (section 3.8), `docs/006_UI_SPECIFICATION.md` (a pointer, UI-101, OOD-UI-002), `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rules 15 and 20), and `docs/audits/` in `.gitignore`.
+- **Not built by this entry.** Screens that do not follow these rules yet change in later pull requests. No screen check runs at 320 px; the smallest size is 390 px.
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-074, DL-311, DL-342, DL-388.
+- **Decision date:** 2026-12-23.
