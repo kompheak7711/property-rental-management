@@ -30,6 +30,7 @@ import {
   FinancialJsonError,
   type FinancialJson,
 } from "./financialJson";
+import { RIEL_RATE_MESSAGE, typedRielRate } from "../shell/typedAmount";
 
 const MAX_EVENT_MINOR = 9_000_000_000_000_000n;
 const MAX_AGGREGATE = 9_223_372_036_854_775_807n;
@@ -67,17 +68,11 @@ export function parseFinancialAmount(
   return amount;
 }
 
+/** A typed riel rate for one US dollar as plain text (DL-409): 4.100 is "4100". */
 export function parseFinancialRate(value: string): string {
-  if (!/^(0|[1-9][0-9]{0,13})(?:\.[0-9]{1,6})?$/.test(value))
-    throw new FinancialInputError(
-      "Enter a positive rate with at most six decimal places.",
-    );
-  const [whole = "0", fraction = ""] = value.split(".");
-  if (BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, "0")) <= 0n)
-    throw new FinancialInputError(
-      "Enter a positive rate with at most six decimal places.",
-    );
-  return value;
+  const rate = typedRielRate(value);
+  if (rate === null) throw new FinancialInputError(RIEL_RATE_MESSAGE);
+  return rate;
 }
 
 export function financialLocalInstant(value: string): string {

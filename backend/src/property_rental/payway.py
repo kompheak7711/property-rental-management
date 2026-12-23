@@ -41,6 +41,10 @@ RATE_PATH: Final = "/api/payment-gateway/v1/exchange-rate"
 # PayWay: a QR lives 3 minutes to 30 days, given in minutes.
 MIN_LIFETIME_MINUTES: Final = 3
 MAX_LIFETIME_MINUTES: Final = 30 * 24 * 60
+# A US dollar has cost between 3,000 and 6,000 riel for decades; anything else is not its rate.
+# A rate typed by hand has the same limits (DL-409).
+LOWEST_KHR_PER_USD: Final = 3000
+HIGHEST_KHR_PER_USD: Final = 6000
 TRAN_ID: Final = re.compile(r"[A-Za-z0-9-]{1,20}")
 QR_TEMPLATE: Final = "template3_color"
 
@@ -337,8 +341,7 @@ def _rate(value: Any) -> Decimal | None:
         rate = Decimal(text)
     except InvalidOperation:
         return None
-    # A US dollar has cost between 3,000 and 6,000 riel for decades; anything else is not it.
-    return rate if Decimal(3000) <= rate <= Decimal(6000) else None
+    return rate if LOWEST_KHR_PER_USD <= rate <= HIGHEST_KHR_PER_USD else None
 
 
 def exchange_rate(

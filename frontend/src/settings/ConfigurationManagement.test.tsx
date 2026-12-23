@@ -411,6 +411,106 @@ describe("ConfigurationManagement", () => {
     });
   });
 
+  it("TEST-FE-2913 (DL-409) a riel rate typed by hand is never read as less than was typed: 4.100 is 4100, and an unclear or impossible rate is refused at its box", async () => {
+    const REFUSED =
+      "Enter the riel for one US dollar, from 3,000 to 6,000, for example 4,100 or 4,100.5.";
+    /** What was typed, and the rate that is sent; null when it is refused. */
+    const forms: readonly (readonly [typed: string, rate: string | null])[] = [
+      ["4100", "4100"],
+      ["4,100", "4100"],
+      ["4 100", "4100"],
+      ["4.100", "4100"],
+      ["4100.5", "4100.5"],
+      ["4099.75", "4099.75"],
+      ["4062.125", "4062.125"],
+      ["4,100.5", "4100.5"],
+      ["4 100.5", "4100.5"],
+      ["3000", "3000"],
+      ["6000", "6000"],
+      ["2999.999999", null],
+      ["6000.000001", null],
+      ["41000", null],
+      ["41,00", null],
+      ["4100,5", null],
+      ["4.100,5", null],
+      ["4.1", null],
+      ["4.10", null],
+      ["0", null],
+      ["abc", null],
+      ["", null],
+    ];
+    const refusedWords = "refused with its message at the box";
+    const sentWords = (rate: string) =>
+      `sent as ${rate === "" ? "an empty text" : rate}`;
+    for (const [typed, right] of forms) {
+      cleanup();
+      const client = api(snapshot({ manage_exchange_rates: true }));
+      const confirm = vi.fn<EffectiveConfigurationApi["confirmExchangeRate"]>(
+        () =>
+          Promise.resolve({
+            id: "80000000-0000-4000-8000-000000000029",
+            reference_rate_khr_per_usd: "4100.000000",
+            system_rate_khr_per_usd: 4100,
+            rate_source: "ABA_EQUIVALENT_MANUAL",
+            source_reference: "Made-up evidence",
+            applicable_at: "2026-08-25T10:00:00+07:00",
+            usd_amount_cents: 1000,
+            unrounded_payable_khr: "41000.00",
+            payable_khr: 41000,
+            fallback_reason: "Made-up outage",
+          }),
+      );
+      client.confirmExchangeRate = confirm;
+      render(<ConfigurationManagement api={client} propertyId={propertyId} />);
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Load effective-dated configuration",
+        }),
+      );
+      fireEvent.change(await screen.findByLabelText("Rate source"), {
+        target: { value: "ABA_EQUIVALENT_MANUAL" },
+      });
+      const box = screen.getByLabelText("ABA-equivalent reference sell rate");
+      fireEvent.change(box, { target: { value: typed } });
+      for (const [label, value] of [
+        ["Source evidence reference", "Made-up evidence"],
+        ["Automatic-source failure reason", "Made-up outage"],
+        ["Applicable timestamp", "2026-08-25T10:00"],
+        ["Payment amount in USD cents", "1000"],
+      ] as const)
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      const form = box.closest("form");
+      if (form === null) throw new Error("Exchange form is missing");
+      fireEvent.submit(form);
+      // The form answers at once: the rate is sent, or its box is marked with the message.
+      const message = (box.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .join(" ");
+      const marked =
+        box.getAttribute("aria-invalid") === "true" &&
+        message.includes(REFUSED);
+      const sent = confirm.mock.calls.map(([, body]) =>
+        body.rate_source === "ABA_EQUIVALENT_MANUAL"
+          ? body.reference_rate_khr_per_usd
+          : "an automatic rate",
+      );
+      const got =
+        sent.length > 0
+          ? sent.map(sentWords).join(" and ")
+          : marked
+            ? refusedWords
+            : "not sent, but its box has no message";
+      const want = right === null ? refusedWords : sentWords(right);
+      if (sent.length > 0)
+        await screen.findByText(
+          "Exchange-rate evidence confirmed and calculated by the server.",
+        );
+      const what = typed === "" ? "An empty box" : typed;
+      expect.soft(got, `${what} was ${got}, expected ${want}`).toBe(want);
+    }
+  });
+
   it("TEST-FE-174 loads older protected history through the returned cursor", async () => {
     const value = { ...snapshot(), serviceNextCursor: "older-service-cursor" };
     const client = api(value);

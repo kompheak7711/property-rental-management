@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from property_rental.app import create_app
 from property_rental.configuration_api import (
@@ -557,6 +558,47 @@ def test_manual_exchange_replay_is_stable_after_provider_recovers() -> None:
     assert first.status_code == replay.status_code == 200
     assert replay.json()["data"] == first.json()["data"]
     assert len(flow.exchange_rates) == 1
+
+
+def test_manual_exchange_rate_outside_the_usual_range_is_refused() -> None:
+    """DL-409: a rate typed by hand is from 3,000 to 6,000 riel for one US dollar."""
+    flow = InMemoryConfigurationFlow(uuid4())
+    client = client_for(flow, "exchange_rates.manage")
+
+    def confirm(rate: str) -> Response:
+        response: Response = client.post(
+            f"/api/v1/properties/{flow.property_id}/exchange-rates:confirm",
+            headers=browser_headers(uuid4()),
+            json={
+                "rate_source": "ABA_EQUIVALENT_MANUAL",
+                "reference_rate_khr_per_usd": rate,
+                "source_reference": "manual evidence",
+                "applicable_at": "2026-08-25T10:00:00+07:00",
+                "automatic_source_unavailable": True,
+                "fallback_reason": "Automatic source was unavailable",
+                "usd_amount_cents": 1000,
+            },
+        )
+        return response
+
+    for rate in ("3000", "6000"):
+        taken = confirm(rate)
+        assert taken.status_code == 200, f"manual rate {rate} was refused"
+        assert taken.json()["data"]["system_rate_khr_per_usd"] == int(rate)
+    assert len(flow.exchange_rates) == 2
+
+    faults: list[str] = []
+    for rate in ("4.1", "2999.999999", "6000.000001", "41000"):
+        answer = confirm(rate)
+        if answer.status_code == 200:
+            app_rate = answer.json()["data"]["system_rate_khr_per_usd"]
+            faults.append(f"manual rate {rate} was accepted with app rate {app_rate}")
+            continue
+        assert answer.status_code == 422
+        assert answer.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert answer.json()["error"]["fields"] == ["reference_rate_khr_per_usd"]
+    assert not faults, "; ".join(faults)
+    assert len(flow.exchange_rates) == 2
 
 
 def test_configured_services_are_bounded_and_request_meta_is_canonical() -> None:

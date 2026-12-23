@@ -16,10 +16,12 @@ import psycopg
 from psycopg.types.json import Jsonb, set_json_loads
 
 from property_rental.configuration_api import (
+    MANUAL_RATE_REFUSED_MESSAGE,
     ExchangeRateProvider,
     ExchangeRateQuote,
     ExchangeRateSourceUnavailable,
     UnavailableExchangeRateProvider,
+    manual_rate_is_usual,
 )
 from property_rental.identity import AuthenticatedActor, AuthorizationRequirement, is_authorized
 from property_rental.payment_confirmation import (
@@ -249,6 +251,17 @@ class ApprovedKhrSourceUnavailable(PaymentConfirmationUnavailableError):
     """The approved provider explicitly reports no source; manual fallback may apply."""
 
 
+def manual_khr_selection(manual: ManualKhrReference) -> dict[str, object]:
+    """The rate a person typed, used when the bank gives none; DL-409 limits it."""
+    if not manual_rate_is_usual(manual.reference_rate_khr_per_usd):
+        raise PaymentConfirmationInvalidError(MANUAL_RATE_REFUSED_MESSAGE)
+    return {
+        **manual.intent(),
+        "rate_source": "ABA_EQUIVALENT_MANUAL",
+        "automatic_source_unavailable": True,
+    }
+
+
 def select_khr_reference(
     provider: ExchangeRateProvider, manual: ManualKhrReference | None
 ) -> dict[str, object]:
@@ -257,11 +270,7 @@ def select_khr_reference(
     except ExchangeRateSourceUnavailable as exc:
         if manual is None:
             raise ApprovedKhrSourceUnavailable("Approved rate source is unavailable") from exc
-        return {
-            **manual.intent(),
-            "rate_source": "ABA_EQUIVALENT_MANUAL",
-            "automatic_source_unavailable": True,
-        }
+        return manual_khr_selection(manual)
     except Exception as exc:
         raise PaymentConfirmationUnavailableError("Approved rate source is unavailable") from exc
     if manual is not None:

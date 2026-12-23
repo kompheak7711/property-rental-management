@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from property_rental.access_control import SETTINGS_MANAGE_CAPABILITY
+from property_rental.api_refusals import Refusal, RefusedRequest
 from property_rental.browser_security import require_browser_mutation
 from property_rental.identity import (
     ActorResolver,
@@ -27,6 +28,7 @@ from property_rental.identity import (
     is_authorized,
 )
 from property_rental.measurement_units import fixed_measurement_unit_input
+from property_rental.payway import HIGHEST_KHR_PER_USD, LOWEST_KHR_PER_USD
 from property_rental.settings import Settings
 
 CONFIGURATION_READ_CAPABILITY = "configuration.read"
@@ -36,6 +38,25 @@ SERVICE_RATE_MANAGE_CAPABILITY = SETTINGS_MANAGE_CAPABILITY
 UTILITY_RATE_MANAGE_CAPABILITY = SETTINGS_MANAGE_CAPABILITY
 EXCHANGE_RATE_MANAGE_CAPABILITY = "exchange_rates.manage"
 MAX_PAGE_SIZE = 100
+MANUAL_RATE_REFUSED_MESSAGE = (
+    f"The riel rate must be from {LOWEST_KHR_PER_USD:,} to {HIGHEST_KHR_PER_USD:,} riel "
+    "for one US dollar."
+)
+MANUAL_RATE_REFUSED = Refusal(
+    status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "VALIDATION_ERROR",
+    MANUAL_RATE_REFUSED_MESSAGE,
+    ("BR-MONEY-004",),
+    ("reference_rate_khr_per_usd",),
+)
+
+
+def manual_rate_is_usual(rate: Decimal) -> bool:
+    """DL-409: a riel rate typed by hand must be a possible rate, so 4.1 for 4,100 is refused.
+
+    Only for a typed rate: the bank's own rate is checked where it is read (``payway``).
+    """
+    return LOWEST_KHR_PER_USD <= rate <= HIGHEST_KHR_PER_USD
 
 
 class ConfigurationNotFound(LookupError):
@@ -1030,6 +1051,8 @@ def create_configuration_router(
             else:
                 raise HTTPException(status_code=status.HTTP_409_CONFLICT)
             reference_rate = cast(Decimal, body.reference_rate_khr_per_usd)
+            if not manual_rate_is_usual(reference_rate):
+                raise RefusedRequest(MANUAL_RATE_REFUSED)
             source_reference = cast(str, body.source_reference)
             applicable_at = cast(datetime, body.applicable_at)
             fallback_reason = cast(str, body.fallback_reason)
