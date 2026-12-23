@@ -58,8 +58,14 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.documentElement.lang = "en";
 });
+
+/** UX-57 (DL-406): the language switch is off in the app; a test that needs Khmer turns it on. */
+function turnLanguageSwitchOn() {
+  vi.stubGlobal("chetanaLanguageSwitch", true);
+}
 
 const session: SessionData = {
   actor_id: "actor-1",
@@ -136,6 +142,7 @@ function signIn(username = "sokha", password = "a password of mine") {
 
 describe("sign-in screens", () => {
   it("TEST-FE-686 switches every label between English and Khmer and remembers only the language", () => {
+    turnLanguageSwitchOn();
     renderScreens(api());
 
     expect(screen.getByRole("main")).toHaveAccessibleName("Sign in");
@@ -197,6 +204,7 @@ describe("sign-in screens", () => {
   });
 
   it("TEST-FE-688 shows the wait with the minutes left in both languages and keeps the button usable", async () => {
+    turnLanguageSwitchOn();
     const signInCall = vi
       .fn()
       .mockRejectedValueOnce(new RateLimitedError(290))
@@ -544,6 +552,7 @@ describe("sign-in screens", () => {
   });
 
   it("TEST-FE-696 shows the signed-out screens for no use, the day limit and a sign-out", () => {
+    turnLanguageSwitchOn();
     renderScreens(api(), { entry: { kind: "idle" } });
     expect(
       screen.getByRole("heading", { name: "You were signed out" }),

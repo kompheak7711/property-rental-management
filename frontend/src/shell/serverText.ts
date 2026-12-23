@@ -5,6 +5,12 @@
 
 import type { Language } from "../signInText";
 
+/**
+ * The mark of a refusal with no Khmer words yet (UX-57, DL-406), written in place of the words:
+ * a Khmer screen then shows the general line with the English in brackets.
+ */
+const ENGLISH_ONLY = "";
+
 const KM: Readonly<Record<string, string>> = {
   ADJUSTMENT_REVERSAL_ALREADY_REVERSED:
     "ការកែតម្រូវនេះត្រូវបានត្រឡប់វិញរួចហើយ។",
@@ -568,7 +574,7 @@ export function serverWords(
 ): string {
   if (language === "en") return error.message;
   const words = error.code === null ? undefined : KM[error.code];
-  if (words !== undefined) return words;
+  if (words !== undefined && words !== ENGLISH_ONLY) return words;
   return error.message.trim() === ""
     ? FALLBACK_KM
     : `${FALLBACK_KM} (${error.message})`;

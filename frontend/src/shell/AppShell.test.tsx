@@ -17,6 +17,7 @@ import type { Language } from "../signInText";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   // UI v81 side menu: what the device remembers (Collapse menu, folded groups, sub-lists).
   window.localStorage.clear();
 });
@@ -155,6 +156,8 @@ describe("V1-058 R1 app shell", () => {
   });
 
   it("TEST-FE-804 switches the menu to Khmer and back from the top bar", () => {
+    // UX-57 (DL-406): the language switch is off in the app; this test turns it on.
+    vi.stubGlobal("chetanaLanguageSwitch", true);
     const { onLanguageChange } = renderShell("home", "km");
     expect(document.documentElement.lang).toBe("km");
     const menu = screen.getByRole("navigation", { name: "ម៉ឺនុយ" });

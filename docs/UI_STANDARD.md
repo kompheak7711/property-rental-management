@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388, DL-389, DL-390, DL-400, DL-404. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389, DL-390, DL-400, DL-404, DL-406. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -51,8 +51,9 @@ included. The rest of the Receipt and Quotation pages follows every rule.
 5. **Data display.** Money is right-aligned in tabular figures. Dates are dd/mm/yyyy.
    Every number is in Latin digits (0 to 9), in Khmer too. Zeros are quiet. Colour
    appears only when a number needs attention. An empty value shows "—".
-6. **Two languages and two themes.** Every label fits in Khmer. Colours come only from
-   the CSS settings, so light and dark both work.
+6. **English screens and two themes.** While the language switch is off, the screens are
+   in English only (UX-57). A label that has Khmer text still fits in Khmer. Colours come
+   only from the CSS settings, so light and dark both work.
 
 # 3. Rules
 
@@ -172,10 +173,11 @@ These rules point to `006`. They do not repeat its text.
 | UX-44 | No state is shown by colour alone: a word or an icon goes with it. | `StatusBadge`, `Chip` | UI-007 (DL-308) | review |
 | UX-45 | The page shows the loading, empty, error, conflict, forbidden and success states of UI-012 to UI-017 with the shared parts. A record that was saved is never called not saved when the read after it fails. A save with no clear answer says it is not known if it was saved, and to check first or, where the save takes a key, to press the same button again (UI-017, DL-395, DL-397). Built: that sentence, on the nine Ledger pages and for the steps of a stay on Short stays. After it Save stays on in the dialogs of Supplier bills, Expenses and Expense requests, in the three money dialogs of Bank and cash (Move money, Owner money, Top up petty cash) and in Add fixed asset, where the same key is saved only once. There it goes off only when an answer says that an earlier try was saved, or when a later answer is a refusal that does not say if it was. In the Today panel of Short stays the button goes off. On these five pages and in the Today panel Cancel then reads the list, the open request or the page again, also in four dialogs that take no key: "Sold or thrown away" on Fixed assets, the one that refuses a waiting cash count on Bank and cash, and Close month and Close year on Month end. A Ledger save that takes no key keeps the sentence that it is not known after a later refusal too, with the server's reason after it when there is one. The cash count, which saves one account at a time, names the accounts already saved when a later one is refused or gets no clear answer, and its next press sends only the others. On Budget the page reads itself again after a send with no clear answer, after a send refused as a conflict, and at Cancel of Send back after no clear answer; Sign out asks whether amounts may already be saved. The buttons that open the three money dialogs are off whenever Bank and cash is being read, also after a save, and so is Add on Fixed assets whenever its register or its form is being read. The page of one booking, which has no dialog, reads the booking again by itself, with its steps off until a read works. While a save runs, Cancel, Escape and the phone's Back (a window under 640 px) do not close a form dialog, and a Back of two or more steps at once does not leave its page: built in `Dialog`, for every form dialog that tells it that a save is running (`busy`). DL-395 ("Not built") names the exceptions: "Add Customer" opened from another form does not tell it yet, and a Back of two or more steps can still leave the page when it goes out of the app or when the browser history is full. | `Skeleton`, `EmptyState`, notices, `Dialog` | UI-012 to UI-017, DL-395, DL-397 | TEST-FE-2791 (Receive payment reads), TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807, 2809, 2811 and 2813 (Ledger saves), TEST-FE-2815, 2817 and 2819 (Ledger saves with no clear answer), TEST-FE-2821 and 2823 (Save on after one), TEST-FE-2851 and 2853 (the second press with the same key, and what each answer to it shows), TEST-FE-2854 and 2856 (the same for the three money dialogs of Bank and cash, a failed read after the save, the page after Cancel, and their buttons off while the page is read), TEST-FE-2858 and 2860 (the same for Add fixed asset, with its years and a form that cannot be read; and "Sold or thrown away" open while a read fails), TEST-FE-2872 and 2874 (the Ledger saves that take no key: a later refusal after no clear answer, and the page after Cancel in two dialogs), TEST-FE-2876 (Close year: the read after the close fails), TEST-FE-2878 (Cancel in Close month and Close year), TEST-FE-2880 (the cash count: the accounts saved before a later one fails), TEST-FE-2836, 2838, 2840, 2842, 2844 and 2846 (Short stays: a step that does not go through, or a read that fails), TEST-FE-2827, 2829 and 2831 and screen check 16 (the phone's Back while a save runs), screen checks 17 and 17b (a new expense request saved on a phone opens its own page), TEST-FE-2861, 2863, 2865 and 2871 and screen check 20 (Budget amounts that are not sent yet, also when the sign-in ends), TEST-FE-2879 (Budget reads itself again, and the Sign out question), TEST-FE-2867 and 2869 (Budget and Opening: the message of a save stays when the read after it fails), review |
 | UX-46 | A form checks its input before it is sent. A refused long form shows the error summary at its top. | `ErrorSummaries` | DL-317 | TEST-FE-2569, TEST-FE-2881, 2883, 2885 and 2887 (the wrong boxes of Budget, Opening, the Expense and Request dialogs, Add fixed asset and the Ledger's shared fields are marked, and the summary lists them) |
-| UX-47 | Every label, button and tab fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8, screen check 13 (the Supplier bills table), screen check 21 (its row of a bill that waits for the Owner), screen check 22 (the tables of Expenses, Fixed assets and Budget vs actual at 1440×900 and 1366×768), screen check 18 (the column headings of a table that scrolls); P8 |
+| UX-47 | Every label, button and tab that has Khmer text fits in Khmer at every size, uncut. Khmer text is at least 13 px. | all | DL-313, DL-386 | Screen checks 3 and 8, screen check 13 (the Supplier bills table), screen check 21 (its row of a bill that waits for the Owner), screen check 22 (the tables of Expenses, Fixed assets and Budget vs actual at 1440×900 and 1366×768), screen check 18 (the column headings of a table that scrolls) (the Khmer checks turn the switch on, UX-57); P8 |
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | Screen check 19 (the value lists of Bank and cash and Month end, and Books check on a phone), review |
 | UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807 and 2809 (the number in a Ledger saved message), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), review |
+| UX-57 | While the language switch is off, every screen is in English and shows no language switch, also in a browser that has Khmer saved. A new screen text needs English only, written with `englishOnly("...")`; a new server refusal is written with `ENGLISH_ONLY`. Khmer text that exists stays, with its tests. When a change makes a Khmer text wrong, the text becomes `englishOnly`. A new screen check runs in English only. Words that go to another person in Khmer, or are saved in Khmer, keep both languages: the bots, the PDFs, the paper sheets, the notices and the viewing messages. | `languageSwitchOn`, `englishOnly` (`signInText.ts`), `ENGLISH_ONLY` (`shell/serverText.ts`) | DL-406 | TEST-FE-2894 |
 
 ## 3.8 Smallest width, numbers, page structure, waiting
 
@@ -234,6 +236,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2881 | `ledger/BudgetPage.test.tsx` | UX-46 |
 | TEST-FE-2863 | `App.test.tsx` | UX-45 |
 | TEST-FE-2871 | `App.test.tsx` | UX-45 |
+| TEST-FE-2894 | `languageSwitch.test.tsx` | UX-57 |
 | TEST-FE-2806 | `hr/HrPages.test.tsx` | UX-04, UX-16, UX-17 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
@@ -336,7 +339,7 @@ The sub-tab part (`ui-subtabs`) is TEST-FE-2784. It has no list: no screen file 
 | P5 | A colour typed as a number outside the settings, or `text-transform: uppercase` or letter spacing on a label other than the DEVELOPMENT mark. | UX-37, UX-40 |
 | P6 | A CSS rule under `body.ui-fit` that names the page head. | UX-03, UX-32 |
 | P7 | A boxed button row that holds links or tabs, or a `SubTabs` without the underline look. | UX-16, UX-17 |
-| P8 | The screen check run again in Khmer and in dark, for every screen. | UX-47, UX-48 |
+| P8 | The screen check run again in dark, for every screen, and in Khmer while the language switch is on. | UX-47, UX-48 |
 | P9 | A number card with a colour while its number is 0, or a colour on a card that is not a warning. | UX-25, UX-26 |
 
 The page-header part, the card-grid part and the sub-tab part of P1 are built. The

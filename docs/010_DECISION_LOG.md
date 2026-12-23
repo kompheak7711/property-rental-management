@@ -1835,7 +1835,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Settings access (answer 2; replaces the 2026-10-04 answer "Owner only"):** the Owner, or a user the Owner ticks for "Settings access", may change the settings that part 2 of docs-only rules update 2 lists (Settings and Unit setup). Only the Owner gives or removes Settings access, and the Owner always has it. It is built as its own capability, given per user. "The Owner" here is the Owner account class (`account_class` `owner`), as in DL-058 and API-099, not a role name, so SEC-021 holds. Every settings change is dated, written to the audit history, and never changes an issued Invoice, Receipt or Refund.
 - **Amended by DL-081 (owner, 2026-10-21; Settings access and the sign-in code):** any account that holds Settings access must use the sign-in code (MFA) at every sign-in, the same as Owner and Manager accounts. The Owner can give Settings access to a Staff account only after that account has set up its sign-in code; otherwise the give is refused with a plain message. No path may leave a Staff account with Settings access and no sign-in code.
 - **Health page (answer 3):** the health page (UI-093, API-081 `GET /api/v1/operations/status`) is for the Owner and the Manager by default, through a capability in their bundles.
-- **Screen language (answer 4; replaces the 2026-10-04 answer "English only in V1"):** Khmer and English in V1, with a ខ្មែរ / EN switch that changes every label. The app name stays in English in both languages. A native Khmer speaker checks the Khmer text before release.
+- **Screen language (answer 4; replaces the 2026-10-04 answer "English only in V1"):** Khmer and English in V1, with a ខ្មែរ / EN switch that changes every label. The app name stays in English in both languages. A native Khmer speaker checks the Khmer text before release. Amended by DL-406: the switch is hidden for now.
 - **Dates, times and riel (answer 5; replaces the 2026-10-04 answer "5 Nov 2026"):** dates are shown as dd/mm/yyyy everywhere, for example 05/11/2026. Periods are written 01/11/2026 - 30/11/2026. Times are 24-hour, in the Property's local time, `Asia/Phnom_Penh` (UI-095). Riel is written with ៛ after the number. The API keeps `YYYY-MM-DD` for calendar dates (docs/005); this is a display rule only.
 - **Top bar search (answer 6):** the search box in the top bar finds Units, Customer names, phone numbers, and Invoice, Receipt and Refund numbers. It never searches or shows ID numbers (DL-071). Leases and Reservations are found by their Unit; a Payment is found by its Receipt number (the Payment Number, DL-071).
 - **Devices (answer 7; replaces the 2026-10-04 answer "phones and tablets for viewing and confirming only"):** full work on desktop, laptop and iPad, in both directions (portrait and landscape), with touch targets at least 44px tall, in the latest Chrome, Edge and Safari (Safari on iPad included). Phones are for viewing and confirming, but every screen must still display on a phone. UI-101 is updated to match.
@@ -5429,4 +5429,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** none added, none changed.
 - **Khmer:** no new text.
 - **Links:** DL-342, DL-388, DL-400.
+- **Decision date:** 2026-12-23.
+
+## DL-406 — Screens in English only for now; the Khmer text stays in the code (UX-57)
+
+- **Type:** `OWNER DECISION` (owner, task T64, 23/12/2026: "I want to disable khmer version except staff telegram bot. because I am the one using this app now." and "1 hide, 2 keep, 3 yes"). No route, database, money rule or right changes.
+- **Before.** Every screen had a ខ្មែរ / EN switch, and every new text needed both languages (DL-074).
+- **Rule.**
+  - The switch is hidden on the sign-in pages and in the top bar, and every screen is in English. A saved choice of Khmer is ignored, not deleted.
+  - One setting turns it on again: `LANGUAGE_SWITCH` in `frontend/src/signInText.ts`, then a new build. It is off by default. Tests turn it on with `window.chetanaLanguageSwitch`; the app never sets it.
+  - A new screen text needs English only (UX-57). `englishOnly(` and `ENGLISH_ONLY` mark each gap, so a search of `frontend/src` lists them all.
+- **Not changed.** The staff, customer and tenant Telegram bots, the invoice PDF, the joint inspection PDF, the notices, the Receipt and Quotation sheets, the staff card and the website. None takes its language from the screen.
+- **Now always in English.** The review request to a short-stay guest, the printed draft Lease, the printed week report, and the reason and problem report a meter import saves. They follow the language of the screen.
+- **Replaces.** For now, "Khmer and English in V1, with a switch" of DL-074.
+- **Tests.** New: TEST-FE-2894. Changed: TEST-FE-686, 688, 696, 804, 950, 2499, 2863, 2871, and the opening step of the screen checks. The Khmer tests stay and turn the switch on.
+- **Khmer:** no new text.
+- **Links:** DL-074, DL-081, DL-388.
 - **Decision date:** 2026-12-23.

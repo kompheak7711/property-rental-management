@@ -30,6 +30,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 const METHODS: PaymentMethodConfiguration[] = [
@@ -347,10 +348,10 @@ describe("Settings: Business", () => {
       "Rate now: Not availableThe app cannot read the ABA rate now.",
       "Last rate used: 4,135 ៛ per $1Entered by hand, 24/10/2026 10:00.",
     ]);
-    expect(pairs(card("App preferences"))).toEqual([
-      "Time zone: Asia/Phnom_Penh (UTC+7), from the business location (Cambodia)Due dates, expiry and reading days use Phnom Penh time.",
-      "Screen language: Chosen on each phone or iPad; the browser remembers it",
-    ]);
+    // UX-57 (DL-406): no Screen language line while the language switch is off, as the app has it.
+    const timeZone =
+      "Time zone: Asia/Phnom_Penh (UTC+7), from the business location (Cambodia)Due dates, expiry and reading days use Phnom Penh time.";
+    expect(pairs(card("App preferences"))).toEqual([timeZone]);
     openSub("Document numbering");
     expect(
       rowsOf(within(card("Document numbering")).getByRole("table")),
@@ -359,6 +360,16 @@ describe("Settings: Business", () => {
       "Receipt | RCPyy000n | RCP260062",
     ]);
     expect(screen.queryByText("Same as this device")).toBeNull();
+    cleanup();
+
+    // With the switch on, the line is there again.
+    vi.stubGlobal("chetanaLanguageSwitch", true);
+    show();
+    await screen.findByRole("region", { name: "Property" });
+    expect(pairs(card("App preferences"))).toEqual([
+      timeZone,
+      "Screen language: Chosen on each phone or iPad; the browser remembers it",
+    ]);
   });
 
   it("TEST-FE-1935 (owner 12/11/2026) the Exchange card shows the riel rate now from the Receive payment read, also before any riel payment; a rate that cannot be read says so; the Business rules tables share their column widths", async () => {

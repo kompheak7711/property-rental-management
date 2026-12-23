@@ -822,6 +822,8 @@ describe("local sign-in", () => {
   });
 
   it("TEST-FE-2863 asks at sign out while Budget has amounts that are not sent, and another page of the app keeps them with no question", async () => {
+    // UX-57 (DL-406): the language switch is off in the app; this test turns it on.
+    vi.stubGlobal("chetanaLanguageSwitch", true);
     // The owner's words of 17/12/2026 (T30), character for character.
     const question = {
       en: "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.",
@@ -950,6 +952,8 @@ describe("local sign-in", () => {
   });
 
   it("TEST-FE-2871 keeps the amounts put on Budget, and its sends with no clear answer, when the sign-in ends, until the same person signs in again in this tab; a failed try of another person deletes nothing, and a sign-in of another person or Sign out deletes them", async () => {
+    // UX-57 (DL-406): the language switch is off in the app; this test turns it on.
+    vi.stubGlobal("chetanaLanguageSwitch", true);
     // The owner's words of 17/12/2026 (T50), character for character.
     const kept = {
       en: "The budget amounts you put on the Budget page are still in this tab. Sign in again here and open Budget to go on. If you reload or close this tab, or another person signs in here, amounts that are not sent are lost.",
@@ -1575,6 +1579,8 @@ describe("local sign-in", () => {
   });
 
   it("TEST-FE-2499 shows the My account page in Khmer with Phnom Penh times", async () => {
+    // UX-57 (DL-406): the language switch is off in the app; this test turns it on.
+    vi.stubGlobal("chetanaLanguageSwitch", true);
     window.localStorage.setItem("chetana.language", "km");
     openPage("account");
     vi.stubGlobal(
