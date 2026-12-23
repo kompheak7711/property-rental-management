@@ -2,7 +2,7 @@
 // the mock-up (i18n22.js, i18n26.js, i18n29.js, i18n34.js). Khmer marked "new" is not in the
 // mock-up and needs the native check, like every Khmer text before the app is used.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import type { AccountType } from "./ledgerClient";
 import { singular } from "../shell/plural";
 
@@ -1492,6 +1492,8 @@ const TEXT = {
   bu_st_WAIT: ["Pending approval", "រង់ចាំម្ចាស់"],
   bu_st_DRAFT: ["Draft", "សេចក្ដីព្រាង"],
   bu_send: ["Send to the Owner", "ផ្ញើទៅម្ចាស់"],
+  // T65: a person who may approve budgets saves and approves their own at once.
+  bu_send_own: englishOnly("Save and approve"),
   bu_ok: ["Approve budget", "អនុម័តថវិកា"],
   bu_back: ["Send back", "ផ្ញើត្រឡប់"],
   bu_ti: ["Total income", "ចំណូលសរុប"],

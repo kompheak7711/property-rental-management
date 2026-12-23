@@ -177,7 +177,7 @@ These rules point to `006`. They do not repeat its text.
 | UX-48 | The screen works in light and in dark with no rule of its own for either. | CSS settings | DL-314, DL-315 | TEST-FE-2566; P8 |
 | UX-49 | Amounts are right-aligned in tabular figures, with the currency in the heading or the cell. See UI-020. | `DataTable`, `.ui-num` | UI-020 | Screen check 19 (the value lists of Bank and cash and Month end, and Books check on a phone), review |
 | UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807 and 2809 (the number in a Ledger saved message), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), review |
-| UX-57 | While the language switch is off, every screen is in English and shows no language switch, also in a browser that has Khmer saved. A new screen text needs English only, written with `englishOnly("...")`; a new server refusal is written with `ENGLISH_ONLY`. Khmer text that exists stays, with its tests. When a change makes a Khmer text wrong, the text becomes `englishOnly`. A new screen check runs in English only. Words that go to another person in Khmer, or are saved in Khmer, keep both languages: the bots, the PDFs, the paper sheets, the notices and the viewing messages. | `languageSwitchOn`, `englishOnly` (`signInText.ts`), `ENGLISH_ONLY` (`shell/serverText.ts`) | DL-406 | TEST-FE-2894 |
+| UX-57 | While the language switch is off, every screen is in English and shows no language switch, also in a browser that has Khmer saved. A new screen text needs English only, written with `englishOnly("...")`; a new server refusal is written with `ENGLISH_ONLY`. Khmer text that exists stays, with its tests. When a change makes a Khmer text wrong, the text becomes `englishOnly`. A new screen check runs in English only. Words that go to another person in Khmer, or are saved in Khmer, keep both languages: the bots, the PDFs, the paper sheets, the notices and the viewing messages. | `languageSwitchOn`, `englishOnly` (`signInText.ts`), `ENGLISH_ONLY` (`shell/serverText.ts`) | DL-406 | TEST-FE-2894, TEST-FE-2898 (a text written with `englishOnly`) |
 
 ## 3.8 Smallest width, numbers, page structure, waiting
 
@@ -296,6 +296,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2883 | `ledger/OpeningPage.test.tsx` | UX-46 |
 | TEST-FE-2889 | `ledger/LedgerPage.test.tsx` | UX-46 |
 | TEST-FE-2891 | `ledger/LedgerPage.test.tsx` | UX-45 |
+| TEST-FE-2898 | `ledger/budgetSendWords.test.tsx` | UX-57 |
 | TEST-FE-2786 to 2790 | `invoices/InvoicesPage.test.tsx`, `invoices/LateChargeCard.test.tsx`, `leases/LeasesPage.test.tsx`, `letters/LettersPage.test.tsx`, `utilities/UtilitiesPage.test.tsx` | UX-15 |
 | TEST-FE-2610, 2630 | `shell/AppShell.test.tsx` | UX-05 |
 | TEST-FE-2827, 2831 | `shell/dialogBack.test.tsx` | UX-45 |
