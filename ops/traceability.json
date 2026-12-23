@@ -76822,7 +76822,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
-      "notes": "Accountant AI step 3: a supplier bill to pay later is read with the SUPPLIER_BILL form; the bill date sets the due date and the bill is sent."
+      "notes": "Accountant AI step 3, changed by task T61: a supplier bill to pay later is read with the SUPPLIER_BILL form. The AI reads no due date, so Due date is empty after the read, with a line that says to type it from the bill, and stays empty when the bill date changes. The bill is sent only with the due date that is typed. A due date typed before the read stays."
     },
     {
       "test_id": "TEST-FE-2465",
@@ -82960,6 +82960,16 @@
       "notes": "Add fixed asset's wrong boxes are marked (task T32, UX-46): a refused save, paid later with No bill, with item, day, cost, supplier and reason empty and years 0, marks Item, Date bought, Cost, Useful life, Supplier and the reason for no bill with aria-invalid, each pointing to its red message, and the error summary \"Check these 6 boxes\" lists them in the form's order."
     },
     {
+      "test_id": "TEST-FE-2897",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/FixedAssetsPage.test.tsx",
+      "status": "implemented",
+      "notes": "Add fixed asset says why the total of a read bill does not fill the cost (task T61): there is no riel rate, with the riel total, or no clear total was read. A total that is not used is not counted as a field that was read."
+    },
+    {
       "test_id": "test_an_expected_refusal_gets_its_own_code",
       "upstream_ids": [
         "DL-381"
@@ -83058,6 +83068,17 @@
       "test_path": "backend/tests/test_accountant_ai_read.py",
       "status": "implemented",
       "notes": "None, null and N/A from the bill reader leave the field empty; a real name stays."
+    },
+    {
+      "test_id": "test_a_riel_total_is_read_as_cambodian_bills_print_it",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "A riel total is read as whole riel with a riel sign or word, in Khmer digits, and with a comma, a dot or a space between groups of three digits (task T61). Riel cents, a minus, mixed separators and other groups are refused; dollars do not change."
     },
     {
       "test_id": "test_each_event_names_its_person_from_the_user_accounts",
@@ -83510,6 +83531,16 @@
       "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
       "status": "implemented",
       "notes": "A dialog that undoes a record has a red button (task PF1, UX-10, UX-11): Void on Expenses, Void on an Expense request and Reverse payment on Supplier bills each show Cancel, then the red button rightmost, with no filled button."
+    },
+    {
+      "test_id": "TEST-FE-2895",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "The total of a read bill that cannot fill the amount is never silent (task T61): Record a bill, Add supplier bill and Record bill say that there is no riel rate, with the riel total, or that no clear total was read; New Expense report, which keeps riel, says the second. A total that is not used is not counted as a field that was read."
     },
     {
       "test_id": "TEST-FE-2774",

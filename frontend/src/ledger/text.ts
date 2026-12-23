@@ -1690,6 +1690,18 @@ const TEXT = {
     "The AI read {0} fields. Check each one against the photo.",
     "AI បានអាន {0} ចំណុច។ សូមពិនិត្យចំណុចនីមួយៗជាមួយរូបថត។",
   ],
+  bl_no_due: [
+    "The AI does not read the due date. Type it from the bill. If the bill shows none, use {0} days after the bill date.",
+    "AI មិនអានថ្ងៃផុតកំណត់ទេ។ សូមវាយវាតាមវិក្កយបត្រ។ បើវិក្កយបត្រមិនបង្ហាញទេ សូមប្រើ {0} ថ្ងៃក្រោយកាលបរិច្ឆេទវិក្កយបត្រ។",
+  ],
+  bl_no_total: [
+    "No clear total was read from this bill. Please type the amount.",
+    "មិនបានអានចំនួនសរុបច្បាស់លាស់ពីវិក្កយបត្រនេះទេ។ សូមវាយចំនួនទឹកប្រាក់។",
+  ],
+  bl_no_rate: [
+    "The bill says {0} ៛. There is no riel rate, so the app cannot fill the amount. Please type it in dollars.",
+    "វិក្កយបត្រសរសេរ {0} ៛។ មិនមានអត្រារៀលទេ ដូច្នេះកម្មវិធីមិនអាចបំពេញចំនួនទឹកប្រាក់បានទេ។ សូមវាយវាជាដុល្លារ។",
+  ],
   bl_cannot: [
     "Could not read this bill. Please type it. The photo stays attached.",
     "មិនអាចអានវិក្កយបត្រនេះបានទេ។ សូមវាយបញ្ចូលដោយខ្លួនឯង។ រូបថតនៅភ្ជាប់ដដែល។",

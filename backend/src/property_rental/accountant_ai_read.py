@@ -60,12 +60,13 @@ Leave a field empty ("") when the bill does not show it.
 receipt (NOT_A_BILL), it shows two different totals and you cannot tell which one was paid \
 (TWO_TOTALS), or anything else stops you reading the total (OTHER). Then give why_not and leave \
 every other field empty. When readable is true, why_not is "".
-- total: the final amount to pay, exactly as printed, digits only with a dot before the cents, \
-no currency sign and no thousands separator (for example 12.50 or 48000). currency: USD for US \
-dollars, KHR for riel. When the bill shows the same total in dollars and in riel, give the \
-dollar total.
-- bill_date: the date on the bill as YYYY-MM-DD. Cambodian bills write the day first \
-(24/11/2026 is 2026-11-24).
+- total: the final amount to pay, digits only, no currency sign and no thousands separator. US \
+dollars have a dot before the cents (12.50). Riel has no cents: give whole riel (48.000 or \
+48,000 on a riel bill is 48000). currency: USD for US dollars, KHR for riel. When the bill shows \
+the same total in dollars and in riel, give the dollar total.
+- bill_date: the date the bill was made, as YYYY-MM-DD. Cambodian bills write the day first \
+(24/11/2026 is 2026-11-24). Never give the date to pay by, a meter reading date or a date of the \
+billing period; when the bill shows only those, leave it empty.
 - bill_number: the invoice or receipt number as printed.
 - supplier_name: the shop or company name as printed. supplier_match: the exact name from the \
 supplier list when it is clearly the same supplier, otherwise "".
@@ -109,7 +110,19 @@ SCHEMA: Final[dict[str, Any]] = {
 }
 
 _USD: Final = re.compile(r"^([0-9]{1,11})(?:\.([0-9]{1,2}))?$")
-_KHR: Final = re.compile(r"^([0-9]{1,15})(?:\.0{1,2})?$")
+
+# Whole riel as Cambodian bills print it: a riel sign or word before or after, and one kind of
+# separator (a comma, a dot or a space) between groups of three digits. ".00" at the end is no
+# real cents; after groups with dots it is not clear, so that total is refused.
+_RIEL: Final = r"(?:៛|KHR|riels?|រៀល)"
+_KHR: Final = re.compile(
+    rf"^(?:{_RIEL} ?)?"
+    r"(?:([0-9]{1,15}|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,4}|[1-9][0-9]{0,2}(?: [0-9]{3}){1,4})"
+    r"(?:\.0{1,2})?|([1-9][0-9]{0,2}(?:\.[0-9]{3}){1,4}))"
+    rf"(?: ?{_RIEL})?$",
+    re.IGNORECASE,
+)
+_KHMER_DIGITS: Final = str.maketrans("០១២៣៤៥៦៧៨៩", "0123456789")
 
 
 class BillReaderStore(Protocol):
@@ -218,20 +231,20 @@ class PostgresBillReaderStore:
 
 def total_minor(text: object, currency: object) -> int | None:
     """The total as printed, as whole cents (USD) or whole riel (KHR); None when it is not a
-    plain amount more than 0 (a minus sign, more than 2 decimals, riel with cents)."""
+    plain amount more than 0 (a minus sign, more than 2 decimals, riel with cents, riel not in
+    groups of three digits or with mixed separators)."""
     if not isinstance(text, str) or currency not in ("USD", "KHR"):
         return None
-    plain = text.strip().replace(",", "").replace(" ", "")
     if currency == "USD":
-        found = _USD.match(plain)
+        found = _USD.match(text.strip().replace(",", "").replace(" ", ""))
         if found is None:
             return None
         value = int(found.group(1)) * 100 + int((found.group(2) or "0").ljust(2, "0"))
     else:
-        found = _KHR.match(plain)
+        found = _KHR.match(" ".join(text.translate(_KHMER_DIGITS).split()))
         if found is None:
             return None
-        value = int(found.group(1))
+        value = int(re.sub(r"[^0-9]", "", found.group(1) or found.group(2)))
     return value if value > 0 else None
 
 

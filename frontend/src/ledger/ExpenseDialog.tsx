@@ -61,7 +61,14 @@ export function ExpenseDialog({
 }) {
   const work = useSave(language);
   const [day, setDay] = useState(form.today);
-  const [due, setDue] = useState(addDays(form.today, form.bill_days));
+  /** Due date: the bill date plus the days of the Business rule, until a bill is read. The AI reads
+   * no due date, so the box is then empty, but a day the person typed stays (DL-281, T61). */
+  const [due, setDue] = useState({
+    day: addDays(form.today, form.bill_days),
+    typed: false,
+  });
+  const [wasRead, setWasRead] = useState(false);
+  const noDue = wasRead && due.day === "";
   const [amount, setAmount] = useState("");
   const [supplier, setSupplier] = useState("");
   const accounts = form.accounts.filter((item) =>
@@ -94,9 +101,10 @@ export function ExpenseDialog({
 
   function filled(read: BillRead) {
     const fields: string[] = [];
+    setWasRead(true);
+    setDue((now) => (now.typed ? now : { day: "", typed: false }));
     if (read.bill_date !== null && read.bill_date <= form.today) {
       setDay(read.bill_date);
-      setDue(addDays(read.bill_date, form.bill_days));
       fields.push("day");
     }
     if (read.total_minor !== null && read.currency === "USD") {
@@ -138,7 +146,8 @@ export function ExpenseDialog({
     if (cents === null) found.amount = lt(language, "x_e_amt");
     if (supplier.trim() === "") found.supplier = lt(language, "x_e_sup");
     const later = pay === "later" || from === "LATER";
-    if (later && (due === "" || due < day))
+    // Record a bill has no Due date box: the server sets the day.
+    if (pay === "later" && (due.day === "" || due.day < day))
       found.due = lt(language, "sb_e_due");
     if (big && overLimit && note.trim() === "")
       found.note = lt(language, "hx_note_e");
@@ -166,7 +175,7 @@ export function ExpenseDialog({
               paid_from_code: later ? null : from,
               supplier_id: supplierRef,
               bill_number: reference.trim() === "" ? null : reference.trim(),
-              due_date: later && pay === "later" ? due : null,
+              due_date: pay === "later" ? due.day : null,
               unit_id: null,
               bill: billSent(bill),
               note: big && overLimit ? note.trim() : null,
@@ -245,6 +254,7 @@ export function ExpenseDialog({
         onChange={setBill}
         onRead={filled}
         propertyId={propertyId}
+        rate={form.rate}
         repeatError={errors.repeat ?? null}
         value={bill}
       />
@@ -280,7 +290,8 @@ export function ExpenseDialog({
             onChange={(value) => {
               setDay(value);
               marks.clear("day");
-              if (value !== "") setDue(addDays(value, form.bill_days));
+              if (value !== "" && !wasRead)
+                setDue({ day: addDays(value, form.bill_days), typed: false });
             }}
             required
             value={day}
@@ -309,15 +320,27 @@ export function ExpenseDialog({
             <DateInput
               calendarLabel={lt(language, "sb_due")}
               describedBy={
-                (errors.due ?? null) === null ? undefined : "xp-due-e"
+                [
+                  noDue ? "xp-due-h" : "",
+                  (errors.due ?? null) === null ? "" : "xp-due-e",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
               }
               id="xp-due"
               invalid={(errors.due ?? null) !== null}
               language={language}
-              onChange={setDue}
+              onChange={(value) => {
+                setDue({ day: value, typed: value !== "" });
+              }}
               required
-              value={due}
+              value={due.day}
             />
+            {noDue && (
+              <p className="ui-muted" id="xp-due-h">
+                {lt(language, "bl_no_due", String(form.bill_days))}
+              </p>
+            )}
             <FieldError id="xp-due-e" text={errors.due ?? null} />
           </div>
         )}
