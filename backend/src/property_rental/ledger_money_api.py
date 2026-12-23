@@ -797,6 +797,8 @@ BILL_HINTS = {
     "REPEATED_BILL": "BILL_REPEATED",
     # DL-373: the Owner's own expense above the Expense limit needs a note.
     "OWNER_NOTE_NEEDED": "EXPENSE_OWNER_NOTE_NEEDED",
+    # DL-411: the dollars of a Fund transfer are far from the riel rate of its day.
+    "TRANSFER_RATE_FAR": "TRANSFER_RATE_FAR",
 }
 
 

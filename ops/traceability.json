@@ -60866,6 +60866,17 @@
       "notes": "A money move, owner money in and out and a petty cash top-up sent twice with one key make one record, one entry and the same answer, also when the top-up filled petty cash; the key with other input or for another of these saves is refused; a refused save keeps no key; without a key each send is its own save."
     },
     {
+      "test_id": "test_a_riel_transfer_far_from_the_rate_of_its_day_is_refused",
+      "upstream_ids": [
+        "DB-GL-003",
+        "DL-411"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_gl_money_records_migration.py",
+      "status": "implemented",
+      "notes": "Fund transfer with riel, both ways and from riel to riel: dollars more than 5% (and 1 cent for rounding) away from the riel at the rate of the day are refused with the hint TRANSFER_RATE_FAR, also a very large amount. The rate is the newest record from 3,000 to 6,000 on or before the day in the Property's time zone, else the first one after it; with none the transfer is refused. A difference with no riel amount is refused."
+    },
+    {
       "test_id": "test_each_change_needs_its_right_and_the_browser_checks",
       "upstream_ids": [
         "API-GL-002",
@@ -82738,6 +82749,18 @@
       "notes": "Waiting is read in the transaction of the save, so a connection lost after it cannot turn a recorded expense into an error (LED-02)."
     },
     {
+      "test_id": "test_a_transfer_far_from_the_rate_keeps_its_own_code",
+      "upstream_ids": [
+        "API-GL-002",
+        "DL-397",
+        "DL-411"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_ledger_money_api.py",
+      "status": "implemented",
+      "notes": "A Fund transfer far from the riel rate of its day answers 422 TRANSFER_RATE_FAR with the sentence of the database, and its key is not kept."
+    },
+    {
       "test_id": "TEST-FE-2693",
       "upstream_ids": [
         "DL-373"
@@ -84178,7 +84201,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
-      "notes": "Fund transfer (dollars and riel), Owner's capital and drawings and Top up petty cash through the real client (UX-45): each dialog sends one key; after no clear answer the button stays on and the second press sends the same key and the same input, is saved and shows the saved message; a new dialog sends another key. After each other answer, at a first or a second press: the Ledger's own refusal shows its reason with the button on; a reused key says that an earlier try was saved, with the button off, also when a field was changed; after no clear answer any other 4xx says it is not known, with the button off, and a 503 says to press the same button again."
+      "notes": "Fund transfer (dollars and riel), Owner's capital and drawings and Top up petty cash through the real client (UX-45): each dialog sends one key; after no clear answer the button stays on and the second press sends the same key and the same input, is saved and shows the saved message; a new dialog sends another key. After each other answer, at a first or a second press: the Ledger's own refusal shows its reason with the button on, for a transfer with riel also the refusal of dollars far from the riel rate of the day (DL-411); a reused key says that an earlier try was saved, with the button off, also when a field was changed; after no clear answer any other 4xx says it is not known, with the button off, and a 503 says to press the same button again."
     },
     {
       "test_id": "TEST-FE-2856",

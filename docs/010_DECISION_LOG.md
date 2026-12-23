@@ -5481,3 +5481,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text. The message is in English only (DL-406).
 - **Links:** DL-181, DL-228, DL-406, DL-407, BR-MONEY-004.
 - **Decision date:** 2026-12-23.
+
+## DL-411 — A Fund transfer with riel stays within 5% of the riel rate of its day
+
+- **Type:** `OWNER DECISION` (owner, task T68, 24/12/2026: "T68: go, all recommended."). Migration `20271017_503`. No route, right or table changes.
+- **Before.** The browser worked out the dollars from the typed rate, and the server compared them with nothing. A typed rate of 410 in place of 4,100 put $1,000.00 in the bank for riel worth $100.00, and $900.00 on 4100 as a gain.
+- **Limit.** The dollars received are at most 5% away from the riel at the rate of the day of the transfer, with 1 cent more for rounding. The dollars paid from a dollar account have the same limit. At 4,100, 410,000 riel passes from $94.99 to $105.01. The dollars that leave a riel account are its book cost and are not compared.
+- **The rate that counts.** The newest rate record on or before the day of the transfer, in the Property's time zone, as at month end. The record that the browser sends does not decide. An old record counts.
+- **Records that are skipped.** A record outside 3,000 to 6,000 (DL-409). With no other record up to that day, the first one after it counts. With none at all, the transfer is refused.
+- **Also refused.** A difference between the dollars paid and received with no riel amount.
+- **Where.** In the database function `app.gl_move_money`, so every caller is checked. The API answers 422 `TRANSFER_RATE_FAR` and the dialog shows the sentence of the server.
+- **A real rate more than 5% away.** It cannot be recorded as a Fund transfer for now. While the bank's rate can be read, Settings takes only that rate. An exception for the Owner can be a later task.
+- **Saved records.** No saved transfer changes. A wrong one is corrected with the app's own steps, one by one, by the owner's decision.
+- **Not built by this entry.** The dialog does not yet check before it sends and does not mark the box (task T81). The book cost of the riel is still the browser's number. Expenses in riel and Refunds paid in riel are not compared with the rate.
+- **Tests.** New: `test_a_riel_transfer_far_from_the_rate_of_its_day_is_refused` and `test_a_transfer_far_from_the_rate_keeps_its_own_code`. Changed: TEST-FE-2854.
+- **Khmer:** no new text. The sentence is in English only (DL-406).
+- **Links:** DL-117, DL-397, DL-406, DL-409, DB-GL-003, API-GL-002.
+- **Decision date:** 2026-12-24.

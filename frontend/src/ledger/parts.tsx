@@ -174,6 +174,7 @@ const LEDGER_REFUSALS: ReadonlySet<string> = new Set([
   "BILL_PHOTO_NOT_FOUND",
   "BILL_REPEATED",
   "EXPENSE_OWNER_NOTE_NEEDED",
+  "TRANSFER_RATE_FAR",
 ]);
 
 function refusedByLedger(error: LedgerError): boolean {
