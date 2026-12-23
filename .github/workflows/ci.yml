@@ -46,6 +46,8 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
+        # bash turns pipefail on: a failed script fails this step, not only a failed tee.
+        shell: bash
         run: |
           range=""
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -116,16 +118,25 @@ jobs:
     needs: [changes, backend-tests]
     # Runs after the 4 parts, also when they were skipped for a frontend-only change, so this
     # check always reports; the first step fails it when a part did not pass.
-    if: ${{ !cancelled() && needs.changes.result == 'success' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check that every backend test part passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           FULL: ${{ needs.changes.outputs.full }}
           PARTS: ${{ needs.backend-tests.result }}
         run: |
           echo "Backend test parts: $PARTS (full run: $FULL)"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Find what changed did not succeed ($CHANGES)."
+            exit 1
+          fi
+          if [ "$FULL" != "true" ] && [ "$FULL" != "false" ]; then
+            echo "::error::Find what changed gave '$FULL' for full, not true or false."
+            exit 1
+          fi
           if [ "$FULL" = "true" ] && [ "$PARTS" != "success" ]; then exit 1; fi
 
       - name: Check out repository
@@ -399,17 +410,26 @@ jobs:
     needs: [changes, postgresql-chunks, postgresql-ledger]
     # Always reports, so a required check never waits; fails when a chunk or the ledger job
     # did not pass on a change that needs the database.
-    if: ${{ !cancelled() && needs.changes.result == 'success' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check that every PostgreSQL job passed
         env:
+          CHANGES: ${{ needs.changes.result }}
           DATABASE: ${{ needs.changes.outputs.database }}
           CHUNKS: ${{ needs.postgresql-chunks.result }}
           LEDGER: ${{ needs.postgresql-ledger.result }}
         run: |
           echo "Main list chunks: $CHUNKS; General Ledger tests: $LEDGER (database needed: $DATABASE)"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::Find what changed did not succeed ($CHANGES)."
+            exit 1
+          fi
+          if [ "$DATABASE" != "true" ] && [ "$DATABASE" != "false" ]; then
+            echo "::error::Find what changed gave '$DATABASE' for database, not true or false."
+            exit 1
+          fi
           if [ "$DATABASE" = "true" ] && { [ "$CHUNKS" != "success" ] || [ "$LEDGER" != "success" ]; }; then
             exit 1
           fi

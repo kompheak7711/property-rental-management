@@ -83909,6 +83909,39 @@
       "notes": "Every step of ci.yml that pipes into pip-audit has shell: bash, with which GitHub turns pipefail on, so a failed uv export fails the step. The check reads the workflow file only; it does not run GitHub Actions."
     },
     {
+      "test_id": "test_the_ci_decision_step_fails_when_its_script_fails",
+      "upstream_ids": [
+        "DL-268",
+        "DL-269"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_what_changed_gate.py",
+      "status": "implemented",
+      "notes": "The shell text of the deciding step, read from ci.yml and run with the shell its settings ask for, fails when the script fails. A run by hand and a failed git diff answer true and true, a frontend-only change false and false. The check does not run GitHub Actions."
+    },
+    {
+      "test_id": "test_the_ci_gates_fail_on_a_value_that_is_neither_true_nor_false",
+      "upstream_ids": [
+        "DL-268",
+        "DL-269"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_what_changed_gate.py",
+      "status": "implemented",
+      "notes": "The shell text of both gate steps, read from ci.yml, fails on an empty or another value of full or database. It passes on false with skipped jobs and on true with passed jobs, and fails on true with a job that did not pass. The check does not run GitHub Actions."
+    },
+    {
+      "test_id": "test_the_ci_gates_fail_when_the_deciding_job_did_not_succeed",
+      "upstream_ids": [
+        "DL-268",
+        "DL-269"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_what_changed_gate.py",
+      "status": "implemented",
+      "notes": "Both gate jobs of ci.yml run unless the run is cancelled, and the shell text of their gate step fails when the job Find what changed did not succeed, also with the value false. The check does not run GitHub Actions."
+    },
+    {
       "test_id": "TEST-FE-2791",
       "upstream_ids": [
         "DL-388",
