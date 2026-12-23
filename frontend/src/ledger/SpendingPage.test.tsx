@@ -1882,19 +1882,49 @@ describe("Bill on the Expense forms", () => {
     );
   });
 
-  it("TEST-FE-2464 reads a supplier bill to pay later, leaves its due date empty with a line that says to type it from the bill, and saves it only with the due date that is typed", async () => {
-    const bill = fakeBillApi({
-      askReading: vi.fn(() =>
-        Promise.resolve(
-          reading("DONE", {
-            ...SHOP_READ,
-            account_code: "6010",
-            total_minor: 22_000,
-            bill_number: "LC-0931",
-          }),
+  it("TEST-FE-2464 reads a supplier bill to pay later, leaves its due date empty with a line that says to type it from the bill, and saves it only with the due date that is typed; a due date typed before the read stays", async () => {
+    const aBill = () =>
+      fakeBillApi({
+        askReading: vi.fn(() =>
+          Promise.resolve(
+            reading("DONE", {
+              ...SHOP_READ,
+              account_code: "6010",
+              total_minor: 22_000,
+              bill_number: "LC-0931",
+            }),
+          ),
         ),
-      ),
+      });
+
+    // 0. A due date the person typed before the read stays.
+    show("bills", fakeApi({ bill: aBill() }));
+    await press("Add supplier bill");
+    const early = await screen.findByRole("dialog");
+    const typedDue = within(early).getByLabelText<HTMLInputElement>(
+      /^Due date/,
+      { selector: "input" },
+    );
+    fireEvent.change(typedDue, { target: { value: "22/02/2027" } });
+    await addBillPhoto(early, "supplier_bill");
+    // The set-up: the box holds the typed day until the read.
+    expect(typedDue).toHaveValue("22/02/2027");
+    await readTheBill(early);
+    await waitFor(() => {
+      expect(
+        within(early).getByLabelText(/^Bill date/, { selector: "input" }),
+      ).toHaveValue("09/02/2027");
     });
+    expect
+      .soft(
+        typedDue.value,
+        `Add supplier bill: Due date 22/02/2027, typed before the read, is ${typedDue.value === "" ? "empty" : typedDue.value} after the read; expected 22/02/2027`,
+      )
+      .toBe("22/02/2027");
+    cleanup();
+    window.location.hash = "";
+
+    const bill = aBill();
     const api = fakeApi({ bill });
     show("bills", api);
     await press("Add supplier bill");

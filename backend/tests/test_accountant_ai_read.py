@@ -193,8 +193,15 @@ def test_a_riel_total_is_read_as_cambodian_bills_print_it() -> None:
         ("48,000 រៀល", "KHR", 48000),
         ("៤៨០០០", "KHR", 48000),
         ("៤៨,០០០ ៛", "KHR", 48000),
+        # ".00" after the whole riel is no real cents: read today, and still read.
+        ("48,000.00", "KHR", 48000),
         ("48000.50", "KHR", None),
         ("48,000.50", "KHR", None),
+        # Not groups of three digits: the total is not clear, so it is not guessed.
+        ("48,00", "KHR", None),
+        ("48 00", "KHR", None),
+        ("48,00,000", "KHR", None),
+        ("48.00.000", "KHR", None),
         ("-48,000", "KHR", None),
         ("-48.000 ៛", "KHR", None),
         ("1,250.000", "KHR", None),
