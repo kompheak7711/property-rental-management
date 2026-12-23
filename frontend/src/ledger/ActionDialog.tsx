@@ -7,6 +7,7 @@ import {
   AiMark,
   amountText,
   BillField,
+  BillNumberField,
   billProblem,
   billSent,
   rielToCents,
@@ -214,42 +215,35 @@ export function ActionDialog({
           repeatError={billErrors.repeat}
           value={bill}
         />
-        <div className="ui-row2">
-          <AmountField
-            error={amountError}
-            help={
-              change > 0
-                ? lt(language, "er_s_change", money(change))
-                : change < 0
-                  ? lt(language, "er_s_extra", money(-change))
-                  : ""
-            }
-            id="eb-amount"
-            label={lt(language, "er_bill_amt")}
-            language={language}
-            mark={<AiMark language={language} show={marks.has("amount")} />}
-            onChange={(value) => {
-              setAmount(value);
-              marks.clear("amount");
-            }}
-            value={amount}
-          />
-          <div className="ui-field">
-            <label htmlFor="eb-ref">
-              {lt(language, "er_bill_ref")}
-              <AiMark language={language} show={marks.has("reference")} />
-            </label>
-            <input
-              autoComplete="off"
-              id="eb-ref"
-              onChange={(event) => {
-                setReference(event.target.value);
-                marks.clear("reference");
-              }}
-              value={reference}
-            />
-          </div>
-        </div>
+        <BillNumberField
+          id="eb-ref"
+          language={language}
+          marked={marks.has("reference")}
+          onChange={(value) => {
+            setReference(value);
+            marks.clear("reference");
+          }}
+          value={reference}
+        />
+        <AmountField
+          error={amountError}
+          help={
+            change > 0
+              ? lt(language, "er_s_change", money(change))
+              : change < 0
+                ? lt(language, "er_s_extra", money(-change))
+                : ""
+          }
+          id="eb-amount"
+          label={lt(language, "er_bill_amt")}
+          language={language}
+          mark={<AiMark language={language} show={marks.has("amount")} />}
+          onChange={(value) => {
+            setAmount(value);
+            marks.clear("amount");
+          }}
+          value={amount}
+        />
       </>
     );
     send = async () => {

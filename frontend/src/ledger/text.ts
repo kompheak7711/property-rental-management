@@ -817,7 +817,6 @@ const TEXT = {
   ],
   er_bill_t: ["Record the bill for {0}", "កត់ត្រាវិក្កយបត្រសម្រាប់ {0}"],
   er_bill_amt: ["Bill amount", "ចំនួនក្នុងវិក្កយបត្រ"],
-  er_bill_ref: ["Reference", "លេខយោង"],
   er_bill_adv: ["Advance given: {0}.", "ប្រាក់បុរេប្រទានបានផ្ដល់៖ {0}។"],
   er_bill_done: [
     "Bill recorded as expense {0}. Entry {1}.",
@@ -880,7 +879,6 @@ const TEXT = {
   x_sup: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
   x_for: ["Expense account", "គណនីចំណាយ"],
   x_from: ["Paid from", "បង់ពី"],
-  x_ref: ["Reference", "លេខយោង"],
   x_later: [
     "Pay later (supplier bill)",
     "បង់ពេលក្រោយ (វិក្កយបត្រអ្នកផ្គត់ផ្គង់)",
@@ -953,7 +951,6 @@ const TEXT = {
   sb_due: ["Due date", "ថ្ងៃផុតកំណត់"],
   sb_left: ["Balance due", "នៅសល់ត្រូវបង់"],
   sb_pay: ["Pay", "បង់"],
-  sb_ref: ["Supplier's bill number", "លេខវិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
   sb_st_paid: ["Paid", "បានបង់"],
   sb_st_late: ["{0} days overdue", "យឺត {0} ថ្ងៃ"],
   sb_st_open: ["Not yet due", "មិនទាន់ដល់ថ្ងៃ"],

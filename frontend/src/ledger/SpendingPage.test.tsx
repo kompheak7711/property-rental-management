@@ -643,7 +643,7 @@ describe("Expense requests", () => {
       target: { value: "50" },
     });
     expect(dialog).toHaveTextContent("Unspent cash returned: $10.00");
-    fireEvent.change(within(dialog).getByLabelText("Reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Bill number"), {
       target: { value: "SH-2210" },
     });
     await addBillPhoto(dialog, "bring_bill");
@@ -904,7 +904,7 @@ describe("Expenses", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Supplier\s?Required$/), {
       target: { value: "sok hardware" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Reference"), {
+    fireEvent.change(within(dialog).getByLabelText("Bill number"), {
       target: { value: "EDC 01/2027" },
     });
     await addBillPhoto(dialog, "record_expense");
@@ -1221,7 +1221,7 @@ describe("Supplier bills", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
       target: { value: "220" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Supplier's bill number"), {
+    fireEvent.change(within(dialog).getByLabelText("Bill number"), {
       target: { value: "LC-0931" },
     });
     await addBillPhoto(dialog, "supplier_bill");
@@ -1854,7 +1854,9 @@ describe("Bill on the Expense forms", () => {
     const amount = within(dialog).getByLabelText(/Bill amount/);
     expect(amount).toHaveValue("50.00");
     expect(labelOf(amount)).toHaveTextContent("AI read");
-    expect(within(dialog).getByLabelText(/^Reference/)).toHaveValue("SH-2210");
+    expect(within(dialog).getByLabelText(/^Bill number/)).toHaveValue(
+      "SH-2210",
+    );
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Record bill" }),
     );
@@ -6342,7 +6344,7 @@ describe("The key of a save (DL-397)", () => {
       {
         save: saveNamed("Expense requests, Record bill"),
         photo: "bring_bill",
-        counted: [amount(/^Bill amount/), billNumber(/^Reference/)],
+        counted: [amount(/^Bill amount/), billNumber(/^Bill number/)],
         others: [],
       },
       {
@@ -6352,7 +6354,7 @@ describe("The key of a save (DL-397)", () => {
           amount(/^Amount/),
           supplier,
           day(/^Date/),
-          billNumber(/^Reference/),
+          billNumber(/^Bill number/),
         ],
         others: [
           ["another account", /^Expense account/, "6050"],
@@ -6367,7 +6369,7 @@ describe("The key of a save (DL-397)", () => {
           amount(/^Amount/),
           supplier,
           day(/^Bill date/),
-          billNumber(/^Supplier's bill number/),
+          billNumber(/^Bill number/),
         ],
         others: [
           ["another account", /^Expense account/, "6050"],

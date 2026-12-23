@@ -9,6 +9,7 @@ import {
   AiMark,
   amountText,
   BillField,
+  BillNumberField,
   billProblem,
   billSent,
   rielToCents,
@@ -258,6 +259,16 @@ export function ExpenseDialog({
         repeatError={errors.repeat ?? null}
         value={bill}
       />
+      <BillNumberField
+        id="xp-ref"
+        language={language}
+        marked={marks.has("reference")}
+        onChange={(value) => {
+          setReference(value);
+          marks.clear("reference");
+        }}
+        value={reference}
+      />
       {pay === "later" && (
         <SupplierField
           error={errors.supplier ?? null}
@@ -402,70 +413,36 @@ export function ExpenseDialog({
         )}
       </div>
       {pay === "now" ? (
-        <>
-          <div className="ui-field">
-            <label htmlFor="xp-from">{lt(language, "x_from")}</label>
-            <select
-              id="xp-from"
-              onChange={(event) => {
-                setFrom(event.target.value);
-              }}
-              value={from}
-            >
-              {form.money_accounts.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code} · {accountName(language, item)}
-                </option>
-              ))}
-              <option value="LATER">{lt(language, "x_later")}</option>
-            </select>
-          </div>
-          <div className="ui-field">
-            <label htmlFor="xp-ref">
-              {lt(language, "x_ref")}
-              <AiMark language={language} show={marks.has("reference")} />
-            </label>
-            <input
-              autoComplete="off"
-              id="xp-ref"
-              onChange={(event) => {
-                setReference(event.target.value);
-                marks.clear("reference");
-              }}
-              value={reference}
-            />
-          </div>
-        </>
-      ) : (
-        <div className="ui-row2">
-          <AmountField
-            error={errors.amount ?? null}
-            id="xp-amount"
-            label={lt(language, "amount")}
-            language={language}
-            mark={<AiMark language={language} show={marks.has("amount")} />}
-            onChange={(value) => {
-              setAmount(value);
-              marks.clear("amount");
+        <div className="ui-field">
+          <label htmlFor="xp-from">{lt(language, "x_from")}</label>
+          <select
+            id="xp-from"
+            onChange={(event) => {
+              setFrom(event.target.value);
             }}
-            value={amount}
-          />
-          <div className="ui-field">
-            <label htmlFor="xp-ref">
-              {lt(language, "sb_ref")}
-              <AiMark language={language} show={marks.has("reference")} />
-            </label>
-            <input
-              autoComplete="off"
-              id="xp-ref"
-              onChange={(event) => {
-                setReference(event.target.value);
-                marks.clear("reference");
-              }}
-              value={reference}
-            />
-          </div>
+            value={from}
+          >
+            {form.money_accounts.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.code} · {accountName(language, item)}
+              </option>
+            ))}
+            <option value="LATER">{lt(language, "x_later")}</option>
+          </select>
         </div>
+      ) : (
+        <AmountField
+          error={errors.amount ?? null}
+          id="xp-amount"
+          label={lt(language, "amount")}
+          language={language}
+          mark={<AiMark language={language} show={marks.has("amount")} />}
+          onChange={(value) => {
+            setAmount(value);
+            marks.clear("amount");
+          }}
+          value={amount}
+        />
       )}
       <BigExpenseNote
         cents={cents}
