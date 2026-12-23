@@ -25,6 +25,7 @@ import {
 } from "./billClient";
 import { beforeSave, LedgerError } from "./ledgerClient";
 import { accountName, money } from "./LedgerPage";
+import { type SpendingForm } from "./spendingClient";
 import { lt } from "./text";
 
 /** How often the form asks for the reading, and how long it waits (the office job runs every
@@ -267,13 +268,27 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** How many fields the AI read (the person checks each one). */
-function readCount(read: BillRead): number {
+/** Why the total of a read bill does not fill the amount, or null when it does. */
+function noAmountText(
+  language: Language,
+  read: BillRead,
+  rate: SpendingForm["rate"] | undefined,
+): string | null {
+  if (read.total_minor === null || read.currency === null)
+    return lt(language, "bl_no_total");
+  return read.currency === "KHR" && rate === null
+    ? lt(language, "bl_no_rate", read.total_minor.toLocaleString("en-US"))
+    : null;
+}
+
+/** How many fields the AI read (the person checks each one). A total that does not fill the
+ * amount does not count. */
+function readCount(read: BillRead, amountFilled: boolean): number {
   return [
     read.supplier_name ?? read.supplier_read,
     read.bill_date,
     read.bill_number,
-    read.total_minor,
+    amountFilled ? read.total_minor : null,
     read.account_code,
     read.unit_id,
   ].filter((value) => value !== null).length;
@@ -289,6 +304,7 @@ export function BillField({
   onRead,
   error,
   repeatError,
+  rate,
   numberField = false,
   numberMarked = false,
   onNumberEdit,
@@ -303,6 +319,9 @@ export function BillField({
   onRead: (read: BillRead) => void;
   error: string | null;
   repeatError: string | null;
+  /** For a form that keeps dollars: the riel rate it turns a riel total with, or null when there
+   * is none. A form that keeps the riel amount leaves it out. */
+  rate?: SpendingForm["rate"];
   /** An Expense report keeps the bill number with its bill. */
   numberField?: boolean;
   numberMarked?: boolean;
@@ -313,7 +332,7 @@ export function BillField({
     limit_used: boolean;
   } | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [count, setCount] = useState(0);
+  const [lastRead, setLastRead] = useState<BillRead | null>(null);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -386,7 +405,7 @@ export function BillField({
           : latest.current.billNumber,
       });
       onRead(read);
-      setCount(readCount(read));
+      setLastRead(read);
       setPhase("done");
     } else if (reading.status === "LIMIT") setPhase("limit");
     else if (reading.status === "OFF") setPhase("off");
@@ -416,12 +435,28 @@ export function BillField({
     }
   }
 
+  const noAmount =
+    lastRead === null ? null : noAmountText(language, lastRead, rate);
   const notice: Record<Exclude<Phase, "idle" | "reading">, ReactNode> = {
-    done: (
-      <div className="ui-notice info" role="status">
-        <Icon name="zap" />
-        <p>{lt(language, "bl_read_n", String(count))}</p>
-      </div>
+    done: lastRead !== null && (
+      <>
+        <div className="ui-notice info" role="status">
+          <Icon name="zap" />
+          <p>
+            {lt(
+              language,
+              "bl_read_n",
+              String(readCount(lastRead, noAmount === null)),
+            )}
+          </p>
+        </div>
+        {noAmount !== null && (
+          <div className="ui-notice warn" role="status">
+            <Icon name="alert" />
+            <p>{noAmount}</p>
+          </div>
+        )}
+      </>
     ),
     cannot: (
       <div className="ui-notice warn" role="status">

@@ -210,6 +210,7 @@ export function ActionDialog({
             marks.set(fields);
           }}
           propertyId={propertyId}
+          rate={form.rate}
           repeatError={billErrors.repeat}
           value={bill}
         />

@@ -1011,6 +1011,7 @@ function AddAssetDialog({
           if (named !== null) setSupplier(named);
         }}
         propertyId={propertyId}
+        rate={form.rate}
         repeatError={errors.repeat ?? null}
         value={bill}
       />
