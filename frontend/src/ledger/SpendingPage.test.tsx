@@ -1882,7 +1882,7 @@ describe("Bill on the Expense forms", () => {
     );
   });
 
-  it("TEST-FE-2464 reads a supplier bill to pay later and fills its due date from the bill date", async () => {
+  it("TEST-FE-2464 reads a supplier bill to pay later, leaves its due date empty with a line that says to type it from the bill, and saves it only with the due date that is typed", async () => {
     const bill = fakeBillApi({
       askReading: vi.fn(() =>
         Promise.resolve(
@@ -1909,21 +1909,80 @@ describe("Bill on the Expense forms", () => {
       "ph-1",
       "SUPPLIER_BILL",
     );
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Send to the Owner" }),
-    );
+    const boxOf = (label: RegExp) =>
+      within(dialog).getByLabelText<HTMLInputElement>(label, {
+        selector: "input",
+      });
+    const day = boxOf(/^Bill date/);
+    const due = boxOf(/^Due date/);
+    // The date boxes show the new days once the fields have drawn again.
+    await waitFor(() => {
+      expect(day).toHaveValue("09/02/2027");
+    });
+
+    // 1. The AI does not read a due date, so the app makes none up.
+    expect
+      .soft(
+        due.value,
+        `Add supplier bill: Due date after the read is ${due.value}${due.value === "11/03/2027" ? ", the bill date plus 30 days" : ""}; expected empty`,
+      )
+      .toBe("");
+    const line =
+      "The AI does not read the due date. Type it from the bill. If the bill shows none, use 30 days after the bill date.";
+    expect
+      .soft(
+        due.closest(".ui-field")?.textContent,
+        `Add supplier bill: the line "${line}" is not under the empty Due date`,
+      )
+      .toContain(line);
+
+    // 2. A change of the bill date makes none up either.
+    fireEvent.change(day, { target: { value: "08/02/2027" } });
+    await waitFor(() => {
+      expect(day).toHaveValue("08/02/2027");
+    });
+    expect
+      .soft(
+        due.value,
+        `Add supplier bill: Due date after the read and a change of the bill date is ${due.value}; expected empty`,
+      )
+      .toBe("");
+
+    // 3. The bill is saved only with a due date, the one the person types.
+    const send = () => {
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Send to the Owner" }),
+      );
+    };
+    const refused = () =>
+      within(dialog).queryByText(
+        "The due date must be on or after the bill date.",
+      ) !== null;
+    send();
+    await waitFor(() => {
+      expect(
+        refused() || vi.mocked(api.recordExpense).mock.calls.length > 0,
+        "Add supplier bill: the press is not refused and sends nothing",
+      ).toBe(true);
+    });
+    expect(
+      api.recordExpense,
+      "Add supplier bill: the bill is sent before a due date is typed",
+    ).not.toHaveBeenCalled();
+    fireEvent.change(due, { target: { value: "22/02/2027" } });
+    send();
     await waitFor(() => {
       expect(api.recordExpense).toHaveBeenCalledWith(
         "prop-1",
         {
-          expense_date: "2027-02-09",
+          expense_date: "2027-02-08",
           account_code: "6010",
           description: "LC-0931",
           amount_cents: 22_000,
           paid_from_code: null,
           supplier_id: "sup-1",
           bill_number: "LC-0931",
-          due_date: "2027-03-11",
+          due_date: "2027-02-22",
           unit_id: null,
           bill: PHOTO_BILL,
           note: null,
@@ -1931,6 +1990,121 @@ describe("Bill on the Expense forms", () => {
         A_KEY,
       );
     });
+  });
+
+  it("TEST-FE-2895 when the total of a bill cannot fill the amount, Record a bill, Add supplier bill, Record bill and New Expense report say why after the read: no riel rate, or no clear total; a total that is not used is not counted as a field that was read", async () => {
+    const NO_RATE =
+      "The bill says 48,000 ៛. There is no riel rate, so the app cannot fill the amount. Please type it in dollars.";
+    const NO_TOTAL =
+      "No clear total was read from this bill. Please type the amount.";
+    const noRate = {
+      what: "riel with no rate",
+      total: 48_000,
+      says: NO_RATE,
+      other: NO_TOTAL,
+    };
+    const noTotal = {
+      what: "no total",
+      total: null,
+      says: NO_TOTAL,
+      other: NO_RATE,
+    };
+    const openWith =
+      (tab: SpendingTab, button: string) => async (api: SpendingApi) => {
+        show(tab, api);
+        await press(button);
+        return screen.findByRole("dialog");
+      };
+    const forms = [
+      {
+        name: "Record a bill",
+        photo: "record_expense",
+        amount: /^Amount/,
+        open: openWith("expenses", "Record a bill"),
+        cases: [noRate, noTotal],
+      },
+      {
+        name: "Add supplier bill",
+        photo: "supplier_bill",
+        amount: /^Amount/,
+        open: openWith("bills", "Add supplier bill"),
+        cases: [noRate, noTotal],
+      },
+      {
+        name: "Record bill",
+        photo: "bring_bill",
+        amount: /^Bill amount/,
+        open: async (api: SpendingApi) => {
+          show("exreqs", api);
+          fireEvent.click(
+            within(await rowOf("ER270003")).getByRole("button", {
+              name: "Record bill",
+            }),
+          );
+          return screen.findByRole("dialog");
+        },
+        cases: [noRate, noTotal],
+      },
+      {
+        // It keeps the riel amount, so it needs no rate.
+        name: "New Expense report",
+        photo: "urgent_report",
+        amount: /^Amount/,
+        open: newReport,
+        cases: [noTotal],
+      },
+    ];
+    for (const form of forms)
+      for (const { what, total, says, other } of form.cases) {
+        cleanup();
+        window.location.hash = "";
+        const where = `${form.name}, ${what}`;
+        const dialog = await form.open(
+          fakeApi({
+            form: vi.fn(() => Promise.resolve({ ...FORM, rate: null })),
+            bill: fakeBillApi({
+              askReading: vi.fn(() =>
+                Promise.resolve(
+                  reading("DONE", {
+                    ...SHOP_READ,
+                    currency: "KHR",
+                    total_minor: total,
+                  }),
+                ),
+              ),
+            }),
+          }),
+        );
+        const amount = within(dialog).getByLabelText<HTMLInputElement>(
+          form.amount,
+        );
+        const before = amount.value;
+        await addBillPhoto(dialog, form.photo);
+        await readTheBill(dialog);
+        const count = await within(dialog).findByText(/^The AI read \d/);
+        const warnings = [...dialog.querySelectorAll(".ui-notice.warn")]
+          .map((notice) => notice.textContent)
+          .join(" ");
+        // The set-up: nothing fills the amount.
+        expect(amount.value, `${where}: the amount after the read`).toBe(
+          before,
+        );
+        expect
+          .soft(
+            warnings,
+            `${where}: the amount is not filled and the dialog does not say why`,
+          )
+          .toContain(says);
+        expect
+          .soft(warnings, `${where}: the dialog gives the wrong reason`)
+          .not.toContain(other);
+        expect
+          .soft(
+            count.textContent,
+            `${where}: the total is not used, but it is counted as a field that was read`,
+          )
+          .toBe("The AI read 5 fields. Check each one against the photo.");
+      }
   });
 
   it("TEST-FE-2465 shows the approver the bill photo, what the AI read and what the person changed", async () => {
@@ -6230,6 +6404,18 @@ describe("The key of a save (DL-397)", () => {
     };
     const NO_REASON = "save with no reason";
     const saveWith = (reason: string) => `save with the reason ${reason}`;
+    /** Reads the bill, and then types a due date where the form has one: the AI reads none, and a
+     * save needs one. */
+    const readAndTypeDue = async () => {
+      const dialog = screen.getByRole("dialog");
+      await readTheBill(dialog);
+      await within(dialog).findByText(/^The AI read/);
+      const due = within(dialog).queryByLabelText(/^Due date/, {
+        selector: "input",
+      });
+      if (due !== null)
+        fireEvent.change(due, { target: { value: "20/03/2027" } });
+    };
 
     /** Opens the form with everything typed. The made-up server works like the real one: it
      * refuses a repeated bill with no reason, and saves it with any reason. */
@@ -6561,9 +6747,7 @@ describe("The key of a save (DL-397)", () => {
         const { server, press } = await openWarned(measure, form, [SEEN], () =>
           Promise.resolve(reading("DONE", { ...NOTHING_READ, ...read })),
         );
-        const dialog = screen.getByRole("dialog");
-        await readTheBill(dialog);
-        await within(dialog).findByText(/^The AI read/);
+        await readAndTypeDue();
         measure(
           "the warning after the reading",
           warning(),
@@ -6675,11 +6859,8 @@ describe("The key of a save (DL-397)", () => {
       await waitFor(() => {
         expect(running, `${save.name}: no ${held} is sent`).toHaveLength(1);
       });
-      if (how === "read") {
-        const dialog = screen.getByRole("dialog");
-        await readTheBill(dialog);
-        await within(dialog).findByText(/^The AI read/);
-      } else
+      if (how === "read") await readAndTypeDue();
+      else
         typeIn(
           field.label,
           how === "typed" ? field.to : (field.same ?? field.from),

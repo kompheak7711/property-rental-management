@@ -173,6 +173,45 @@ def test_none_null_and_n_a_count_as_no_answer() -> None:
     )
 
 
+def test_a_riel_total_is_read_as_cambodian_bills_print_it() -> None:
+    """T61 (DL-281): a riel bill with a clear total left Amount empty. Whole riel is read with a
+    riel sign or word, in Khmer digits, and with a comma, a dot or a space between groups of three
+    digits. Riel with cents, a minus and mixed separators stay refused; dollars do not change."""
+    wrong: list[str] = []
+    for printed, currency, expected in (
+        ("48,000", "KHR", 48000),
+        ("48.000", "KHR", 48000),
+        ("48 000", "KHR", 48000),
+        ("48000", "KHR", 48000),
+        ("1,250,000", "KHR", 1250000),
+        ("1.250.000", "KHR", 1250000),
+        ("1 250 000", "KHR", 1250000),
+        ("48,000 ៛", "KHR", 48000),
+        ("៛48.000", "KHR", 48000),
+        ("KHR 48,000", "KHR", 48000),
+        ("48,000 riel", "KHR", 48000),
+        ("48,000 រៀល", "KHR", 48000),
+        ("៤៨០០០", "KHR", 48000),
+        ("៤៨,០០០ ៛", "KHR", 48000),
+        ("48000.50", "KHR", None),
+        ("48,000.50", "KHR", None),
+        ("-48,000", "KHR", None),
+        ("-48.000 ៛", "KHR", None),
+        ("1,250.000", "KHR", None),
+        ("1.250,000", "KHR", None),
+        ("0", "KHR", None),
+        ("12.50", "USD", 1250),
+        ("1,250.05", "USD", 125005),
+        ("48.000", "USD", None),
+    ):
+        found = reader.total_minor(printed, currency)
+        if found != expected:
+            wrong.append(f"{printed} {currency} was read as {found}, expected {expected}")
+    assert not wrong, "; ".join(wrong)
+    shaped = reader.shape({**READ, "currency": "KHR", "total": "48.000"})
+    assert shaped["total_minor"] == 48000 and shaped["dropped"] == []
+
+
 def test_a_bill_that_cannot_be_read_or_a_refusal_finishes_at_once() -> None:
     store = FakeStore(waiting=4)
     client = FakeClient(

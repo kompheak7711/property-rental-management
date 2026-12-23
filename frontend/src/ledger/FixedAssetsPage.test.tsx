@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorSummaries } from "../shell/errorSummary";
-import { billFile, fakeBillApi, reading } from "../test/billFixtures";
+import { READ, billFile, fakeBillApi, reading } from "../test/billFixtures";
 import {
   A_KEY,
   type Answer,
@@ -2470,6 +2470,67 @@ describe("The key of Add fixed asset (DL-397)", () => {
       );
     }
     report("A change while a press runs");
+  });
+});
+
+describe("The AI read of a bill photo in Add fixed asset (DL-281, T61)", () => {
+  it("TEST-FE-2897 when the total of a bill cannot fill the cost, Add fixed asset says why after the read: no riel rate, or no clear total; a total that is not used is not counted as a field that was read", async () => {
+    const NO_RATE =
+      "The bill says 2,870,000 ៛. There is no riel rate, so the app cannot fill the amount. Please type it in dollars.";
+    const NO_TOTAL =
+      "No clear total was read from this bill. Please type the amount.";
+    for (const [what, total, says, other] of [
+      ["riel with no rate", 2_870_000, NO_RATE, NO_TOTAL],
+      ["no total", null, NO_TOTAL, NO_RATE],
+    ] as const) {
+      cleanup();
+      const where = `Add fixed asset, ${what}`;
+      const read: BillRead = {
+        ...READ,
+        bill_date: "2026-11-03",
+        currency: "KHR",
+        total_minor: total,
+      };
+      show(
+        fakeAssets(),
+        fakeSpending({
+          form: vi.fn(() => Promise.resolve({ ...FORM, rate: null })),
+          bill: fakeBillApi({
+            askReading: vi.fn(() => Promise.resolve(reading("DONE", read))),
+          }),
+        }),
+      );
+      const dialog = await openDialog();
+      const cost = within(dialog).getByLabelText<HTMLInputElement>(/^Cost/);
+      fireEvent.change(within(dialog).getByTestId("bill-record_expense-file"), {
+        target: { files: [billFile()] },
+      });
+      await within(dialog).findByRole("img", { name: "Bill photo 1" });
+      fireEvent.click(
+        await within(dialog).findByRole("button", { name: "Read the bill" }),
+      );
+      const count = await within(dialog).findByText(/^The AI read \d/);
+      const warnings = [...dialog.querySelectorAll(".ui-notice.warn")]
+        .map((notice) => notice.textContent)
+        .join(" ");
+      // The set-up: nothing fills the cost.
+      expect(cost.value, `${where}: the cost after the read`).toBe("");
+      expect
+        .soft(
+          warnings,
+          `${where}: the amount is not filled and the dialog does not say why`,
+        )
+        .toContain(says);
+      expect
+        .soft(warnings, `${where}: the dialog gives the wrong reason`)
+        .not.toContain(other);
+      expect
+        .soft(
+          count.textContent,
+          `${where}: the total is not used, but it is counted as a field that was read`,
+        )
+        .toBe("The AI read 5 fields. Check each one against the photo.");
+    }
   });
 });
 
