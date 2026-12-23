@@ -219,6 +219,95 @@ def test_a_riel_total_is_read_as_cambodian_bills_print_it() -> None:
     assert shaped["total_minor"] == 48000 and shaped["dropped"] == []
 
 
+def test_a_dollar_total_is_never_read_as_more_than_the_bill_prints() -> None:
+    """T62 (DL-281): a bill that prints 12,50 was read as $1,250.00, because every comma and space
+    was deleted first. A comma or a dot before exactly two last digits marks the cents, and groups
+    have three digits and one kind of separator. A form that is not clear is refused, not guessed.
+    Every amount here is made up."""
+    wrong: list[str] = []
+    for printed, expected in (
+        ("1250", 125000),
+        # A comma.
+        ("12,5", None),
+        ("12,50", 1250),
+        ("0,50", 50),
+        ("1250,00", 125000),
+        ("1,250", 125000),
+        ("0,500", None),
+        ("12,3456", None),
+        (",50", None),
+        ("12,", None),
+        # A dot.
+        ("12.5", 1250),
+        ("12.50", 1250),
+        ("1.250", None),
+        ("12.505", None),
+        (".50", None),
+        ("12.", None),
+        # Both separators.
+        ("1,250.50", 125050),
+        ("1,250.5", 125050),
+        ("1.250,50", 125050),
+        ("1.250,5", None),
+        ("1,250.000", None),
+        ("1.250,000", None),
+        # More than one group.
+        ("1,250,000", 125000000),
+        ("1,250,000.00", 125000000),
+        ("1.250.000,00", 125000000),
+        ("1.250.000", None),
+        ("1,250,50", None),
+        ("1,25,000", None),
+        ("1.250.50", None),
+        # Spaces.
+        ("1 250", 125000),
+        ("1 250.00", 125000),
+        ("1 250,00", 125000),
+        ("12 50", None),
+        ("12 5", None),
+        ("1250 00", None),
+        ("1,250 000", None),
+        ("12 .50", None),
+        ("12. 50", None),
+        ("1, 250.00", None),
+        # A dollar sign or word before or after; a riel sign or word is never dollars.
+        ("$12.50", 1250),
+        ("$ 12,50", 1250),
+        ("12.50$", 1250),
+        ("US$12.50", 1250),
+        ("USD 12.50", 1250),
+        ("USD $12.50", 1250),
+        ("12.50 USD", 1250),
+        ("12.50 dollars", 1250),
+        ("12.50 ដុល្លារ", 1250),
+        ("$1,250", 125000),
+        ("48,000 ៛", None),
+        ("KHR 48,000", None),
+        ("48,000 riel", None),
+        # Khmer digits.
+        ("១២.៥០", 1250),
+        ("១២,៥០", 1250),
+        ("១២.៥០ ដុល្លារ", 1250),
+        ("១,២៥០.០០", 125000),
+        ("១២ ៥០", None),
+        # Not a plain amount more than 0.
+        ("-12.50", None),
+        ("(12.50)", None),
+        ("12-50", None),
+        ("about 12", None),
+        ("0", None),
+        ("0.00", None),
+    ):
+        found = reader.total_minor(printed, "USD")
+        if found != expected:
+            wrong.append(f"{printed} USD was read as {found}, expected {expected}")
+    assert not wrong, "; ".join(wrong)
+    shaped = reader.shape({**READ, "total": "12,50"})
+    assert shaped["total_minor"] == 1250 and shaped["dropped"] == []
+    shaped = reader.shape({**READ, "total": "12 50"})
+    assert shaped["total_minor"] is None and shaped["dropped"] == ["total"]
+
+
 def test_a_bill_that_cannot_be_read_or_a_refusal_finishes_at_once() -> None:
     store = FakeStore(waiting=4)
     client = FakeClient(
