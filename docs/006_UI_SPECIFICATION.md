@@ -132,6 +132,8 @@ in an appropriate support area.
 
 Amended by DL-074 (owner, 2026-10-20): the app names itself "CHETANA Residence Management" and uses the CHETANA brand kit. Screens are in Khmer and English, with a ខ្មែរ / EN switch that changes every label; the app name stays in English in both. A native Khmer speaker checks the Khmer text before release.
 
+Amended by DL-406 (owner, 23 Dec 2026): the language switch is hidden and the screens are in English only, until the owner turns it on again.
+
 ## UI-010 — Global Search
 
 Authorized users may search by stable identifiers and approved identifying fields
@@ -1089,6 +1091,8 @@ Amended by DL-080 (owner, 2026-10-20): after 5 wrong tries the person waits 15 m
 Amended by DL-081 (owner's wait rule, recorded 2026-10-23 with login sub-slice L3b; replaces the values above): after 3 wrong tries in a row the person waits 5 minutes; after 2 more wrong tries (5 in a row) 15 minutes; after that every 2 more wrong tries mean another 15-minute wait, until a correct sign-in. The wait message is the same whether or not the account exists; the sign-in screen shows it from the API's 429 answer (L6).
 
 Amended by DL-081 (login sub-slice L6, Q-2026-10-24-187): the sign-in screens of the owner's mock-up in the CHETANA brand, in Khmer and English (a ខ្មែរ | EN switch kept on the device). A full-screen layer hides the whole app until the server says the sign-in is complete; a brand panel (logo, "Residence Management", three facts) sits beside one card, and below 900px the panel becomes a top bar. Every field has a visible label; a missing or badly shaped field shows its error under it (aria-invalid, aria-describedby) and gets focus, and nothing is sent; an answer from the server shows one notice (role alert) that gets focus. A wrong username or password gives one message ("The username or password is not right. Check both and try again."); a 429 gives "Too many tries. Wait N minutes, then try again." from the seconds of `Retry-After` (1 minute, or more rounded up). Password and code fields are cleared after every failed try. "Forgot your password?" explains that the Owner resets a Manager's or Staff member's password in person and that only the server emergency procedure resets the Owner's; it sends nothing.
+
+Amended by DL-406 (owner, 23 Dec 2026): the language switch is hidden and the screens are in English only, until the owner turns it on again.
 
 ## UI-110 — MFA Enrollment and Challenge
 

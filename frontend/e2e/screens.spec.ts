@@ -485,6 +485,9 @@ async function open(
     await page.addInitScript((entries: Record<string, string>) => {
       for (const [key, value] of Object.entries(entries))
         window.localStorage.setItem(key, value);
+      // UX-57 (DL-406): the language switch is off in the app; only a Khmer check turns it on.
+      if (entries["chetana.language"] === "km")
+        Object.assign(window, { chetanaLanguageSwitch: true });
     }, storage);
   await page.goto(`/${screen.hash}`);
 }

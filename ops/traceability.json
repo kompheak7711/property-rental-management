@@ -77529,6 +77529,18 @@
       "notes": "The sign-in ends (30 minutes, 24 hours) while Budget has amounts (UX-45): the signed-out screen says in English and Khmer that they are still in this tab, a reload asks, and the same person finds them again. A send with no clear answer before, during or after that stays not known (DL-395). A failed try of another person deletes nothing; a sign-in of another person or Sign out deletes them."
     },
     {
+      "test_id": "TEST-FE-2894",
+      "upstream_ids": [
+        "UI-009",
+        "UI-109",
+        "DL-406"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/languageSwitch.test.tsx",
+      "status": "implemented",
+      "notes": "The language switch is off by default (task T64, UX-57): with Khmer saved in the browser, the sign-in page and the signed-in app are in English with no language buttons, and the saved choice stays. With the switch on, both are in Khmer with the buttons."
+    },
+    {
       "test_id": "TEST-FE-2500",
       "upstream_ids": [
         "UI-008"

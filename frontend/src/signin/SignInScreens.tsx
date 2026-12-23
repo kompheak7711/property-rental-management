@@ -20,6 +20,7 @@ import {
 import {
   Language,
   TextKey,
+  languageSwitchOn,
   storeLanguage,
   storedLanguage,
   translate,
@@ -1092,34 +1093,36 @@ export function SignInScreens({
           </ul>
         </aside>
         <main aria-labelledby="sign-in-heading" className="sign-in-main">
-          <div className="sign-in-top">
-            <div
-              aria-label={t("au_lang")}
-              className="sign-in-language"
-              role="group"
-            >
-              <button
-                aria-pressed={language === "km"}
-                lang="km"
-                onClick={() => {
-                  chooseLanguage("km");
-                }}
-                type="button"
+          {languageSwitchOn() && (
+            <div className="sign-in-top">
+              <div
+                aria-label={t("au_lang")}
+                className="sign-in-language"
+                role="group"
               >
-                ខ្មែរ
-              </button>
-              <button
-                aria-pressed={language === "en"}
-                lang="en"
-                onClick={() => {
-                  chooseLanguage("en");
-                }}
-                type="button"
-              >
-                EN
-              </button>
+                <button
+                  aria-pressed={language === "km"}
+                  lang="km"
+                  onClick={() => {
+                    chooseLanguage("km");
+                  }}
+                  type="button"
+                >
+                  ខ្មែរ
+                </button>
+                <button
+                  aria-pressed={language === "en"}
+                  lang="en"
+                  onClick={() => {
+                    chooseLanguage("en");
+                  }}
+                  type="button"
+                >
+                  EN
+                </button>
+              </div>
             </div>
-          </div>
+          )}
           <section className="sign-in-card">{screenBody()}</section>
           {footer}
         </main>

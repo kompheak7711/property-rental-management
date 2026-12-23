@@ -41,7 +41,7 @@ import { DateInput, parseDay } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Chip, Dialog, SubTabPanel, SubTabs, useSubTab } from "../shell/ui";
-import type { Language } from "../signInText";
+import { type Language, languageSwitchOn } from "../signInText";
 import { serverWords } from "../shell/serverText";
 import type { UnitApi } from "../unitClient";
 import { allPages } from "../units/unitsData";
@@ -597,7 +597,14 @@ export function BusinessTab({
                       </span>
                     </>,
                   ],
-                  [sst(language, "se_lang"), sst(language, "se20_lang_v")],
+                  ...(languageSwitchOn()
+                    ? [
+                        [
+                          sst(language, "se_lang"),
+                          sst(language, "se20_lang_v"),
+                        ] satisfies [string, ReactNode],
+                      ]
+                    : []),
                 ]}
               />
             </Card>

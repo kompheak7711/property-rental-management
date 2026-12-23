@@ -273,8 +273,31 @@ export function translate(
 
 export const LANGUAGE_STORAGE_KEY = "chetana.language";
 
-/** The language chosen on this device; English when nothing (or nothing readable) is kept. */
+/**
+ * The one setting of the language switch (UX-57, DL-406). Off: every screen is in English and
+ * shows no language buttons. To turn it on, write `true` here and publish a new build.
+ */
+const LANGUAGE_SWITCH = false;
+
+/** True when the switch is on. Only a test sets `chetanaLanguageSwitch`; the app never does. */
+export function languageSwitchOn(): boolean {
+  return (
+    (window as Window & { chetanaLanguageSwitch?: boolean })
+      .chetanaLanguageSwitch === true || LANGUAGE_SWITCH
+  );
+}
+
+/** A screen text with no Khmer yet: the same English for both languages (UX-57). */
+export function englishOnly(words: string): readonly [string, string] {
+  return [words, words];
+}
+
+/**
+ * The language chosen on this device; English when nothing (or nothing readable) is kept, and
+ * always while the switch is off. The saved choice is then ignored, not deleted.
+ */
 export function storedLanguage(): Language {
+  if (!languageSwitchOn()) return "en";
   try {
     return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) === "km"
       ? "km"

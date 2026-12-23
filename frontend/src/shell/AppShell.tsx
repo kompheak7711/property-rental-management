@@ -21,7 +21,7 @@ import {
 
 import logoUrl from "../assets/brand/CHETANA_Logo_Horizontal_Reverse.svg";
 import { BuildingSwitch } from "./buildingChoice";
-import type { Language } from "../signInText";
+import { type Language, languageSwitchOn } from "../signInText";
 import { Icon } from "./icons";
 import { PageHeader } from "./layouts";
 import { PageHeadContext, type PageHeadSlots } from "./pageHead";
@@ -727,28 +727,30 @@ export function AppShell({
             <br />
             {t("tz")}
           </p>
-          <div aria-label={t("language")} className="shell-lang" role="group">
-            <button
-              aria-pressed={language === "km"}
-              lang="km"
-              onClick={() => {
-                onLanguageChange("km");
-              }}
-              type="button"
-            >
-              ខ្មែរ
-            </button>
-            <button
-              aria-pressed={language === "en"}
-              lang="en"
-              onClick={() => {
-                onLanguageChange("en");
-              }}
-              type="button"
-            >
-              EN
-            </button>
-          </div>
+          {languageSwitchOn() && (
+            <div aria-label={t("language")} className="shell-lang" role="group">
+              <button
+                aria-pressed={language === "km"}
+                lang="km"
+                onClick={() => {
+                  onLanguageChange("km");
+                }}
+                type="button"
+              >
+                ខ្មែរ
+              </button>
+              <button
+                aria-pressed={language === "en"}
+                lang="en"
+                onClick={() => {
+                  onLanguageChange("en");
+                }}
+                type="button"
+              >
+                EN
+              </button>
+            </div>
+          )}
         </header>
         <main
           aria-labelledby="page-title"
