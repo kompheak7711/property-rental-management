@@ -83822,6 +83822,28 @@
       "notes": "The Mac test app's tunnel starts only after the Cloudflare Access check, reaches the screen server only and checks its certificate (no TLS verify off); the address file is used only when it holds a plain address; the Access check accepts only a redirect to a cloudflareaccess.com sign-in page; the set-up refuses to run without Terminal, and off moves the files aside."
     },
     {
+      "test_id": "test_the_ci_audit_leaves_out_only_the_accepted_pillow_finding",
+      "upstream_ids": [
+        "DL-402",
+        "SEC-061"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_ci_audit_exception.py",
+      "status": "implemented",
+      "notes": "The workflow files hold no --ignore-vuln but CVE-2026-137940 in ci.yml, and not that one either once backend/uv.lock locks a Pillow newer than 13.0.0."
+    },
+    {
+      "test_id": "test_the_audit_exception_check_names_each_growth_and_a_newer_pillow",
+      "upstream_ids": [
+        "DL-402",
+        "SEC-061"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_ci_audit_exception.py",
+      "status": "implemented",
+      "notes": "On made-up workflow and lock files the check names the file, line and ID of another ID, a second ID, the option in another workflow file and an option left after a newer Pillow is locked; it accepts both forms of the option, one audit step with it, and no option."
+    },
+    {
       "test_id": "TEST-FE-2791",
       "upstream_ids": [
         "DL-388",
