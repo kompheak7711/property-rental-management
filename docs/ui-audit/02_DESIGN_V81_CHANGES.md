@@ -97,9 +97,7 @@ Phone (v81, 375): ![06-short-stay-quotes after 375](screenshots/design-v81/06-sh
 
 One "Export" button (was "Export audit" with an ALL CAPS badge). The dialog asks Excel (.xlsx) or PDF.
 
-| Before (v80, 1280) | After (v81, 1280) |
-|---|---|
-| ![07-audit-log-export before 1280](screenshots/design-v81/07-audit-log-export-before-1280.png) | ![07-audit-log-export after 1280](screenshots/design-v81/07-audit-log-export-after-1280.png) |
+The two 1280 pictures were removed: they showed a personal name (T75).
 
 Phone (v81, 375): ![07-audit-log-export after 375](screenshots/design-v81/07-audit-log-export-after-375.png)
 
@@ -145,7 +143,7 @@ Signers, Occupants and History together on one page; History shows the latest 5 
 
 | v81, 1280 | v81, 375 |
 |---|---|
-| ![12-late-charge-button 1280](screenshots/design-v81/12-late-charge-button-after-1280.png) | ![12-late-charge-button 375](screenshots/design-v81/12-late-charge-button-after-375.png) |
+| Removed: the picture showed a payment QR code on a sample Invoice, and it is not confirmed whether the code is real (T75). | ![12-late-charge-button 375](screenshots/design-v81/12-late-charge-button-after-375.png) |
 
 ### Short stay early check-out
 
