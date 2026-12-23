@@ -1018,7 +1018,7 @@ describe("Settings: Business", () => {
       source_type: "image/png" as const,
       bytes: 42_000,
       saved_at: "2026-12-02T09:40:00+00:00",
-      saved_by_name: "Kompheak",
+      saved_by_name: "Kongkear",
     };
     const bot = { ...saved, id: "bot-1", same_code_as_invoice_qr: true };
     const invoiceQr = {

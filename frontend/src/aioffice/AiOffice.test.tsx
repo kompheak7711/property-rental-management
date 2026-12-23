@@ -77,7 +77,7 @@ function task(patch: Partial<OfficeTask> = {}): OfficeTask {
     note: null,
     ended_on: null,
     ended_time: null,
-    given_by: "kompheak",
+    given_by: "kongkear",
     given_role: "OWNER",
     given_on: "2026-11-29",
     given_time: "07:42",
@@ -146,7 +146,7 @@ const DAY: AiOfficeDay = {
       open: false,
       decision: "GIVEN",
       chat_role: "OWNER",
-      decided_by: "kompheak",
+      decided_by: "kongkear",
       decided_time: "07:42",
       decided_on: "2026-11-29",
       task: {
@@ -460,7 +460,7 @@ describe("AI office page", () => {
     const given = row("data-suggestion", 12);
     expect(within(given).getByText("Task given: T-0043")).toBeTruthy();
     expect(within(given).getByText("Chanthy, due 29/11/2026")).toBeTruthy();
-    expect(within(given).getByText("kompheak, 07:42")).toBeTruthy();
+    expect(within(given).getByText("kongkear, 07:42")).toBeTruthy();
     expect(
       within(given).getByRole("link", { name: "UP-0123" }).getAttribute("href"),
     ).toBe("#/problems/pr%3Areport-123");

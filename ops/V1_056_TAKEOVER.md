@@ -1,5 +1,5 @@
 V1-056 takeover rules for Claude Code
-Version 1, written 2026-10-03. Owner: kompheak. Save in the repo as ops/V1_056_TAKEOVER.md.
+Version 1, written 2026-10-03. Owner: the app's owner. Save in the repo as ops/V1_056_TAKEOVER.md.
 
 V1-056 scope: Final Settlement, deposits, refunds and permanent correction history. Business rules: docs/010 DL-068 and DL-069, and docs/001, 002 and 003 as amended in commit 6732b8e.
 

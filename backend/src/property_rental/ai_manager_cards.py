@@ -4,8 +4,8 @@ Owner (AI staff thread, AI Manager upgrade phases 1 to 5 agreed 28 and 29 Nov 20
 - after each review (07:30 and 18:00) up to 5 suggestion cards follow, most urgent first, each
   with Give task, Change and Not now; an urgent repair nobody has taken comes with a card too;
 - Give task: the task goes at once to the employee in the Staff bot. The tapper's card says
-  "Task given by you, 07:42"; the other chat's card says "Task given by kompheak, 07:42", with no
-  buttons. The first tap wins; a later tap gets "Already decided by kompheak, 07:42";
+  "Task given by you, 07:42"; the other chat's card says "Task given by kongkear, 07:42", with no
+  buttons. The first tap wins; a later tap gets "Already decided by kongkear, 07:42";
 - Change: "Who?" with up to 6 linked employees who work today, then "Due when?" with Today,
   Tomorrow and Pick a day (the next days, up to 7 days). The card then shows Give task again;
 - Not now: the card says "Not now, by you". The same thing is not suggested for 3 days, unless

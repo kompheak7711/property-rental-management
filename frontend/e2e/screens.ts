@@ -167,7 +167,7 @@ export const SCREENS: readonly Screen[] = [
     name: "reservation",
     hash: "#/reservations/add41500-adb9-47e3-ba99-db0edb642e80",
     fixture: "reservations",
-    ready: "By Kompheak",
+    ready: "By Kongkear",
     clock: "2026-11-13T19:30:00Z",
   },
   // Leasing batch (owner 13/11/2026, design FINAL): the Short stays Calendar as a booking chart

@@ -1040,7 +1040,7 @@ export const AUDIT: RegisterPage<"audit_activity"> = {
   summary: {
     event_count: 42,
     by_actor: [
-      { actor_id: "user-1", name: "Kompheak", count: 30 },
+      { actor_id: "user-1", name: "Kongkear", count: 30 },
       { actor_id: "system", name: "System", count: 12 },
     ],
     // "invoice" and "invoice_line" are both Invoice in History, so they are added together.

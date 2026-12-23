@@ -216,7 +216,7 @@ const FAQ: FaqPage = {
       current: {
         version_id: "v-1",
         version_number: 1,
-        approved_by: "Kompheak",
+        approved_by: "Kongkear",
         approved_at: "2026-11-05T01:00:00Z",
         for_bots: "BOTH",
         question_en: "What are your office hours?",

@@ -31,7 +31,7 @@ const SAME: TenantBotQr = {
   source_type: "image/png",
   bytes: 52_000,
   saved_at: "2026-12-02T09:40:00+00:00",
-  saved_by_name: "Kompheak",
+  saved_by_name: "Kongkear",
   same_code_as_invoice_qr: true,
 };
 const OTHER: TenantBotQr = {
@@ -107,7 +107,7 @@ describe("Settings, ABA QR code for the Tenant bot (DL-299)", () => {
     );
     // The bot sends the picture whole: no QR code cut out of it.
     expect(screen.getAllByRole("img")).toHaveLength(1);
-    expect(screen.getByText(/Uploaded .* by Kompheak/)).toBeTruthy();
+    expect(screen.getByText(/Uploaded .* by Kongkear/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Upload a new one" }),

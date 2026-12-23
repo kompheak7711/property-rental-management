@@ -1328,7 +1328,7 @@ describe("Supplier bills", () => {
               reversed: true,
               reversal_reason: "Paid twice",
               reversed_at: "2027-02-10T03:00:00+00:00",
-              reversed_by_name: "Kompheak",
+              reversed_by_name: "Kongkear",
               reversal_entry_number: "JE270021",
             })),
           }
@@ -1368,7 +1368,7 @@ describe("Supplier bills", () => {
       A_KEY,
     );
     expect(
-      await screen.findByText(/Reversed by Kompheak · .* · Paid twice/),
+      await screen.findByText(/Reversed by Kongkear · .* · Paid twice/),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Reverse payment" }),

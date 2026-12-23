@@ -72,7 +72,7 @@ function task(patch: Partial<OfficeTask> = {}): OfficeTask {
     note: null,
     ended_on: null,
     ended_time: null,
-    given_by: "kompheak",
+    given_by: "kongkear",
     given_role: "OWNER",
     given_on: "2026-11-26",
     given_time: "07:42",

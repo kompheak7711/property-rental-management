@@ -274,7 +274,7 @@ describe("Budget", () => {
         {
           ...WAITING,
           status: "REPLACED",
-          approved_by_name: "Kompheak",
+          approved_by_name: "Kongkear",
           approved_at: "2026-11-03T02:00:00+00:00",
           decision_note: "Repairs look low",
         },
@@ -283,7 +283,7 @@ describe("Budget", () => {
     const api = fakeApi({ read: vi.fn(() => Promise.resolve(back)) });
     show(api, ACCOUNTANT, ACCOUNTANT_ID);
     expect(
-      await screen.findByText("Sent back by Kompheak: Repairs look low"),
+      await screen.findByText("Sent back by Kongkear: Repairs look low"),
     ).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();
     fireEvent.click(
@@ -329,8 +329,8 @@ describe("Budget", () => {
           ...WAITING,
           status: "APPROVED",
           created_by: OWNER_ID,
-          created_by_name: "Kompheak",
-          approved_by_name: "Kompheak",
+          created_by_name: "Kongkear",
+          approved_by_name: "Kongkear",
           approved_at: "2026-11-04T02:00:00+00:00",
           own_note: "My plan",
           lines: RENT,

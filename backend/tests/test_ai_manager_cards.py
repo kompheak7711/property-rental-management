@@ -2,7 +2,7 @@
 
 Owner (AI staff thread, AI Manager upgrade phases 1 to 5 agreed 28 and 29 Nov 2026): after each
 review up to 5 cards follow, each with Give task, Change and Not now. The first tap wins: the
-tapper's card says "Task given by you, 07:42", the other chat's card "Task given by kompheak,
+tapper's card says "Task given by you, 07:42", the other chat's card "Task given by kongkear,
 07:42", with no buttons. Change asks Who? (up to 6 people who work today) and Due when? (Today,
 Tomorrow, Pick a day up to 7 days). Not now holds the line back for 3 days. A card nobody taps
 closes at the end of the next day. Tests use fake stores; nothing real is called.
@@ -99,7 +99,7 @@ def _given(role: str = "OWNER", by: UUID = ACTOR) -> dict[str, Any]:
         "chat_role": role,
         "decided_at": DECIDED_AT,
         "decided_by": str(by),
-        "decided_by_name": "kompheak",
+        "decided_by_name": "kongkear",
         "task": {
             "task_id": TASK,
             "number": "T-0007",
@@ -285,11 +285,11 @@ def test_the_card_words_and_who_decided_in_both_languages() -> None:
         "Task given by you, 07:42: T-0007 to Dara, due Mon 23 Nov."
     )
     assert cards.status_line(given, "km", "MANAGER") == (
-        "បានផ្ដល់ការងារដោយ kompheak ម៉ោង 07:42៖ T-0007 ទៅ ដារ៉ា ថ្ងៃកំណត់ 23/11។"
+        "បានផ្ដល់ការងារដោយ kongkear ម៉ោង 07:42៖ T-0007 ទៅ ដារ៉ា ថ្ងៃកំណត់ 23/11។"
     )
     not_now = _card(decision=_given("MANAGER") | {"decision": "NOT_NOW", "task": None})
     assert cards.status_line(not_now, "en", "MANAGER") == "Not now, by you, 07:42."
-    assert cards.status_line(not_now, "en", "OWNER") == "Not now, by kompheak, 07:42."
+    assert cards.status_line(not_now, "en", "OWNER") == "Not now, by kongkear, 07:42."
     closed = _card(decision={"decision": "NOT_DECIDED", "decided_by": None})
     assert cards.status_line(closed, "en", "OWNER") == "Not decided."
     assert cards.closed_text("Body", closed, "km", "OWNER") == "Body\n\nមិនបានសម្រេច។"
@@ -314,7 +314,7 @@ def test_give_task_edits_both_chats_cards_and_a_later_tap_hears_who_decided() ->
         [],
     )
     assert by_chat[MANAGER][1] == (
-        "Manager card\n\nបានផ្ដល់ការងារដោយ kompheak ម៉ោង 07:42៖ T-0007 ទៅ ដារ៉ា ថ្ងៃកំណត់ 23/11។"
+        "Manager card\n\nបានផ្ដល់ការងារដោយ kongkear ម៉ោង 07:42៖ T-0007 ទៅ ដារ៉ា ថ្ងៃកំណត់ 23/11។"
     )
     assert store.closed == [("card-manager", "EDITED"), ("card-owner", "EDITED")]
 
@@ -332,7 +332,7 @@ def test_give_task_edits_both_chats_cards_and_a_later_tap_hears_who_decided() ->
             "kind": "NOTICE",
             "chat_role": "MANAGER",
             "telegram_user_id": MANAGER,
-            "body": "បានសម្រេចរួចហើយដោយ kompheak ម៉ោង 07:42។",
+            "body": "បានសម្រេចរួចហើយដោយ kongkear ម៉ោង 07:42។",
         }
     ]
     # Telegram cannot edit a card any more: it is closed as it is.
@@ -662,7 +662,7 @@ def test_the_pull_job_decides_a_card_as_the_owner_or_as_the_managers_app_user(
     assert found.decisions == [(12, "NOT_NOW", "MANAGER", MANAGER_ACTOR)]
     [notice] = answers.saved.values()
     assert notice["telegram_user_id"] == MANAGER
-    assert notice["body"] == "បានសម្រេចរួចហើយដោយ kompheak ម៉ោង 07:42។"  # Khmer: no language yet
+    assert notice["body"] == "បានសម្រេចរួចហើយដោយ kongkear ម៉ោង 07:42។"  # Khmer: no language yet
     # The same tap again (the item was not confirmed) saves the notice once.
     answerer.tap(_tap("am:no:12", MANAGER), OWNER, MANAGER)
     assert len(answers.saved) == 1

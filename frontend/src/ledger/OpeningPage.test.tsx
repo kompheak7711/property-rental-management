@@ -120,7 +120,7 @@ const POSTED: OpeningSheet = {
     start_date: "2027-01-01",
     status: "POSTED",
     entry_number: "JE270001",
-    posted_by_name: "Kompheak",
+    posted_by_name: "Kongkear",
     posted_at: "2027-01-02T03:00:00+00:00",
   },
   typed: [],
@@ -304,7 +304,7 @@ describe("Opening balances", () => {
     expect(
       screen.getByRole("link", { name: "Entry JE270001" }),
     ).toHaveAttribute("href", "#/journal/JE270001");
-    expect(screen.getByText(/^Posted by Kompheak/)).toBeInTheDocument();
+    expect(screen.getByText(/^Posted by Kongkear/)).toBeInTheDocument();
     expect(screen.getAllByText("$1,700.00")).toHaveLength(2);
     expect(
       screen.getByText(

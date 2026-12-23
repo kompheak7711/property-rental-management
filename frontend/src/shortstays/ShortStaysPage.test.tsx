@@ -168,7 +168,7 @@ const BOOKING: Booking = {
       kind: "BOOKED",
       occurred_at: "2026-11-04T02:00:00Z",
       note: null,
-      by_name: "Kompheak",
+      by_name: "Kongkear",
       by_app: false,
     },
   ],
@@ -5624,7 +5624,7 @@ describe("Daily and weekly rent: Short stays", () => {
       await screen.findByText(/^Unit checked by Sok Mony, /),
     ).toBeInTheDocument();
     const history = within(screen.getByRole("region", { name: "History" }));
-    expect(history.getByText(/By Kompheak$/)).toBeInTheDocument();
+    expect(history.getByText(/By Kongkear$/)).toBeInTheDocument();
     expect(history.getByText(/By the app, by itself$/)).toBeInTheDocument();
   });
 

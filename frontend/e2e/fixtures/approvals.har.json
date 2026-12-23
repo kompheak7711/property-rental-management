@@ -28,7 +28,7 @@
       "size": 443,
       "mimeType": "application/json",
       "compression": 0,
-      "text": "{\"data\":{\"actor_id\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"authenticated_at\":\"2026-11-13T15:04:22.312827Z\",\"last_activity_at\":\"2026-11-13T15:10:41.643912Z\",\"idle_expires_at\":\"2026-11-13T15:40:41.643912Z\",\"absolute_expires_at\":\"2026-11-14T15:04:22.312827Z\",\"mfa_assurance\":\"totp\",\"reauthenticated_at\":\"2026-11-13T15:04:22.326635Z\",\"display_name\":\"Kompheak\",\"account_class\":\"owner\"},\"meta\":{\"request_id\":\"c50a34f6-b201-48ba-8ffb-084a39d0cf8a\"}}"
+      "text": "{\"data\":{\"actor_id\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"authenticated_at\":\"2026-11-13T15:04:22.312827Z\",\"last_activity_at\":\"2026-11-13T15:10:41.643912Z\",\"idle_expires_at\":\"2026-11-13T15:40:41.643912Z\",\"absolute_expires_at\":\"2026-11-14T15:04:22.312827Z\",\"mfa_assurance\":\"totp\",\"reauthenticated_at\":\"2026-11-13T15:04:22.326635Z\",\"display_name\":\"Kongkear\",\"account_class\":\"owner\"},\"meta\":{\"request_id\":\"c50a34f6-b201-48ba-8ffb-084a39d0cf8a\"}}"
      }
     }
    },
@@ -50,7 +50,7 @@
       "size": 443,
       "mimeType": "application/json",
       "compression": 0,
-      "text": "{\"data\":{\"actor_id\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"authenticated_at\":\"2026-11-13T15:04:22.312827Z\",\"last_activity_at\":\"2026-11-13T15:10:41.643912Z\",\"idle_expires_at\":\"2026-11-13T15:40:41.643912Z\",\"absolute_expires_at\":\"2026-11-14T15:04:22.312827Z\",\"mfa_assurance\":\"totp\",\"reauthenticated_at\":\"2026-11-13T15:04:22.326635Z\",\"display_name\":\"Kompheak\",\"account_class\":\"owner\"},\"meta\":{\"request_id\":\"5b09e0e0-7da1-4272-8be7-24148228c606\"}}"
+      "text": "{\"data\":{\"actor_id\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"authenticated_at\":\"2026-11-13T15:04:22.312827Z\",\"last_activity_at\":\"2026-11-13T15:10:41.643912Z\",\"idle_expires_at\":\"2026-11-13T15:40:41.643912Z\",\"absolute_expires_at\":\"2026-11-14T15:04:22.312827Z\",\"mfa_assurance\":\"totp\",\"reauthenticated_at\":\"2026-11-13T15:04:22.326635Z\",\"display_name\":\"Kongkear\",\"account_class\":\"owner\"},\"meta\":{\"request_id\":\"5b09e0e0-7da1-4272-8be7-24148228c606\"}}"
      }
     }
    },
@@ -204,7 +204,7 @@
       "size": 1139,
       "mimeType": "application/json",
       "compression": 0,
-      "text": "{\"data\":{\"business_date\":\"2026-11-13\",\"waiting\":[{\"kind\":\"REFUND\",\"state\":\"PENDING\",\"reason\":\"Free cancel: money back to the guest\",\"payload\":{\"reason\":\"Free cancel: money back to the guest\",\"variant\":\"USD\",\"source_id\":\"be0d41e9-6a5c-4a2b-80f3-4c57005c95e3\",\"source_kind\":\"CREDIT\",\"reference_note\":\"Cash at the front desk\",\"amount_usd_cents\":6930,\"refund_method_id\":\"a3d9afdf-46df-472f-ba18-e2f434aa7c5a\"},\"summary\":{\"unit_id\":null,\"variant\":\"USD\",\"lease_id\":null,\"direction\":\"OUT\",\"customer_id\":\"1f467b7b-d975-4a06-bef1-67dc67f72adb\",\"unit_number\":null,\"deposit_type\":null,\"customer_name\":\"Mao Sophea\",\"reservation_id\":null,\"decided_by_name\":null,\"amount_usd_cents\":6930,\"prepared_by_name\":\"Kompheak\"},\"decision\":null,\"draft_id\":\"bfb6d1ea-f564-53a4-ab92-40a923b039a2\",\"prepared_at\":\"2026-11-13T15:06:44.973121+00:00\",\"prepared_by\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"property_id\":\"005abbee-4a7d-4683-b4ee-06f2b26d393e\",\"source_revision\":null,\"prepare_capability\":\"refunds.create\"}],\"decided_today\":[],\"truncated\":false},\"meta\":{\"request_id\":\"6432f734-15e9-4b32-8711-073126905d52\",\"property_id\":\"005abbee-4a7d-4683-b4ee-06f2b26d393e\"}}"
+      "text": "{\"data\":{\"business_date\":\"2026-11-13\",\"waiting\":[{\"kind\":\"REFUND\",\"state\":\"PENDING\",\"reason\":\"Free cancel: money back to the guest\",\"payload\":{\"reason\":\"Free cancel: money back to the guest\",\"variant\":\"USD\",\"source_id\":\"be0d41e9-6a5c-4a2b-80f3-4c57005c95e3\",\"source_kind\":\"CREDIT\",\"reference_note\":\"Cash at the front desk\",\"amount_usd_cents\":6930,\"refund_method_id\":\"a3d9afdf-46df-472f-ba18-e2f434aa7c5a\"},\"summary\":{\"unit_id\":null,\"variant\":\"USD\",\"lease_id\":null,\"direction\":\"OUT\",\"customer_id\":\"1f467b7b-d975-4a06-bef1-67dc67f72adb\",\"unit_number\":null,\"deposit_type\":null,\"customer_name\":\"Mao Sophea\",\"reservation_id\":null,\"decided_by_name\":null,\"amount_usd_cents\":6930,\"prepared_by_name\":\"Kongkear\"},\"decision\":null,\"draft_id\":\"bfb6d1ea-f564-53a4-ab92-40a923b039a2\",\"prepared_at\":\"2026-11-13T15:06:44.973121+00:00\",\"prepared_by\":\"3f81f72d-b022-4389-b736-6447326774b6\",\"property_id\":\"005abbee-4a7d-4683-b4ee-06f2b26d393e\",\"source_revision\":null,\"prepare_capability\":\"refunds.create\"}],\"decided_today\":[],\"truncated\":false},\"meta\":{\"request_id\":\"6432f734-15e9-4b32-8711-073126905d52\",\"property_id\":\"005abbee-4a7d-4683-b4ee-06f2b26d393e\"}}"
      }
     }
    },

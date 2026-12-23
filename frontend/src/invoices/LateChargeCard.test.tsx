@@ -548,7 +548,7 @@ describe("V1-058 R5d late-payment card", () => {
       lateApi({
         ...CARD,
         byApp: false,
-        addedBy: "Kompheak",
+        addedBy: "Kongkear",
         fullRate: false,
         // The job ran two days late; what was unpaid was measured on 06/10.
         payableAt: "2026-10-07T20:12:00Z",
@@ -568,7 +568,7 @@ describe("V1-058 R5d late-payment card", () => {
             previous: 3_000,
             resulting: 3_530,
             at: "2026-10-13T02:00:00Z",
-            by: "Kompheak",
+            by: "Kongkear",
             reasonCode: null,
             whatHappened: null,
             reason: "The reduction was a mistake",
@@ -594,7 +594,7 @@ describe("V1-058 R5d late-payment card", () => {
     ).toBeInTheDocument();
     expect(within(section).getByText("Added")).toBeInTheDocument();
     expect(
-      within(section).getByText("Added by Kompheak on 06/10/2026, 00:00."),
+      within(section).getByText("Added by Kongkear on 06/10/2026, 00:00."),
     ).toBeInTheDocument();
     expect(within(section).getByText("Reduction undone")).toBeInTheDocument();
     expect(
@@ -603,11 +603,11 @@ describe("V1-058 R5d late-payment card", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Late-payment charge $35.30 added by Kompheak"),
+      screen.getByText("Late-payment charge $35.30 added by Kongkear"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Late-payment charge reduction undone: back to $35.30, by Kompheak. The reduction was a mistake",
+        "Late-payment charge reduction undone: back to $35.30, by Kongkear. The reduction was a mistake",
       ),
     ).toBeInTheDocument();
     expect(
