@@ -1709,6 +1709,92 @@ describe("Payment entry and original KHR evidence", () => {
       screen.getByRole("region", { name: "Provisional KHR preview" }),
     ).toHaveTextContent("ABA_EQUIVALENT_MANUAL");
   });
+  it("TEST-FE-2915 (DL-409) the manual riel rate of a Payment is never read as less than was typed: 4.100 is 4100, and an unclear or impossible rate is refused with its message", async () => {
+    const REFUSED =
+      "Enter the riel for one US dollar, from 3,000 to 6,000, for example 4,100 or 4,100.5.";
+    /** What was typed, and the rate that is sent; null when it is refused. */
+    const forms: readonly (readonly [typed: string, rate: string | null])[] = [
+      ["4100", "4100"],
+      ["4,100", "4100"],
+      ["4 100", "4100"],
+      ["4.100", "4100"],
+      ["4100.5", "4100.5"],
+      ["4099.75", "4099.75"],
+      ["4062.125", "4062.125"],
+      ["4,100.5", "4100.5"],
+      ["4 100.5", "4100.5"],
+      ["3000", "3000"],
+      ["6000", "6000"],
+      ["2999.999999", null],
+      ["6000.000001", null],
+      ["41000", null],
+      ["41,00", null],
+      ["4100,5", null],
+      ["4.100,5", null],
+      ["4.1", null],
+      ["4.10", null],
+      ["0", null],
+      ["abc", null],
+      ["", null],
+    ];
+    const h = paymentHarness("payments.record");
+    h.outage();
+    h.props.capabilities["exchange_rates.manage"] = true;
+    render(<FinancialPaymentWorkspace {...h.props} />);
+    await paymentInput(h, "KHR");
+    const load = screen.getByRole("button", {
+      name: "Load provisional KHR preview",
+    });
+    fireEvent.click(load);
+    fireEvent.click(
+      await screen.findByLabelText("Use authorized manual fallback"),
+    );
+    fill("Manual source reference", "Synthetic approved equivalent source");
+    fill(/Manual reference applicable at/, "2026-09-08T10:00:00.123");
+    fill("Manual fallback reason", "Synthetic automatic-source outage");
+    /** The manual rates in the requests that the form has sent. */
+    const rates = () =>
+      h.calls.flatMap((call) => {
+        if (call.body === null) return [];
+        const manual = financialObject(
+          parseFinancialJson(call.body),
+        ).manual_reference;
+        return manual === undefined
+          ? []
+          : [
+              creditFixtureText(
+                financialObject(manual).reference_rate_khr_per_usd,
+              ),
+            ];
+      });
+    const refusedWords = "refused with the message that names the limits";
+    for (const [typed, right] of forms) {
+      const before = rates().length;
+      // A change of the box takes the last answer and its message away.
+      fill("Manual reference KHR per USD", typed);
+      expect(screen.queryByRole("alert")).toBeNull();
+      fireEvent.click(load);
+      // The press is answered: the rate is sent, or a message shows.
+      await waitFor(() => {
+        expect(
+          rates().length > before || screen.queryByRole("alert") !== null,
+        ).toBe(true);
+      });
+      const sent = rates().slice(before);
+      const message = screen.queryByRole("alert")?.textContent ?? "";
+      const got =
+        sent.length > 0
+          ? `sent as ${sent.join(" and ")}`
+          : message === REFUSED
+            ? refusedWords
+            : `refused with "${message}"`;
+      const want = right === null ? refusedWords : `sent as ${right}`;
+      const what = typed === "" ? "An empty box" : typed;
+      expect.soft(got, `${what} was ${got}, expected ${want}`).toBe(want);
+    }
+    expect(h.review).not.toHaveBeenCalled();
+    expect(h.recovery.submit).not.toHaveBeenCalled();
+  });
   it("TEST-FE-477 blocks a Payment when its selected method is no longer accepted on fresh review", async () => {
     const h = paymentHarness("payments.record");
     render(<FinancialPaymentWorkspace {...h.props} />);

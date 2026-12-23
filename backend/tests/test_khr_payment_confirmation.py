@@ -17,6 +17,7 @@ from property_rental.khr_payment_confirmation import (
     KhrPaymentConfirmationService,
     ManualKhrReference,
     _rate,
+    select_khr_reference,
 )
 from property_rental.payment_confirmation import (
     PaymentConfirmationAuthorizationError,
@@ -218,6 +219,28 @@ def test_khr_source_selection_uses_only_approved_provider_and_actual_outage_for_
     with pytest.raises(PaymentConfirmationUnavailableError) as failure:
         flow._selection(manual())
     assert "secret" not in str(failure.value)
+
+
+def test_khr_manual_rate_outside_the_usual_range_is_refused() -> None:
+    """DL-409: a rate typed by hand is from 3,000 to 6,000 riel for one US dollar."""
+    source = provider()
+    source.error = ExchangeRateSourceUnavailable()
+
+    def select(rate: str) -> object:
+        typed = replace(manual(), reference_rate_khr_per_usd=Decimal(rate))
+        return select_khr_reference(source, typed)["reference_rate_khr_per_usd"]
+
+    assert select("3000") == "3000.000000"
+    assert select("6000") == "6000.000000"
+
+    faults: list[str] = []
+    for rate in ("4.1", "2999.999999", "6000.000001", "41000"):
+        try:
+            taken = select(rate)
+        except PaymentConfirmationInvalidError:
+            continue
+        faults.append(f"manual rate {rate} was accepted for a payment as {taken}")
+    assert not faults, "; ".join(faults)
 
 
 @pytest.mark.parametrize(

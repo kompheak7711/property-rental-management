@@ -218,6 +218,35 @@ def test_financial_reference_manual_preview_requires_grant_unavailability_and_re
     )
 
 
+def test_financial_reference_manual_preview_refuses_a_rate_outside_the_usual_range() -> None:
+    """DL-409: a rate typed by hand is from 3,000 to 6,000 riel for one US dollar."""
+    prop, human = uuid4(), uuid4()
+    source = provider()
+    source.error = ExchangeRateSourceUnavailable("synthetic outage")
+    service = FinancialReferenceService("synthetic", source)
+
+    def app_rate(rate: str) -> object:
+        with patch.object(FinancialReferenceService, "_read"):
+            return service.preview(
+                prop,
+                1000,
+                replace(manual(), reference_rate_khr_per_usd=Decimal(rate)),
+                actor=actor(human, prop, "payments.record", "exchange_rates.manage"),
+            )["system_rate_khr_per_usd"]
+
+    assert app_rate("3000") == 3000
+    assert app_rate("6000") == 6000
+
+    faults: list[str] = []
+    for rate in ("4.1", "2999.999999", "6000.000001", "41000"):
+        try:
+            shown = app_rate(rate)
+        except PaymentConfirmationInvalidError:
+            continue
+        faults.append(f"manual rate {rate} gave a preview with app rate {shown}")
+    assert not faults, "; ".join(faults)
+
+
 @pytest.mark.parametrize("value", [0, -1, True, 1.5, "1", 9_000_000_000_000_001])
 def test_financial_reference_preview_invalid_amount_never_queries_or_calls_provider(
     value: int,
