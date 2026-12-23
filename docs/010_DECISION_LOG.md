@@ -5463,7 +5463,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Not built by this entry.** The riel amounts of the older payment form take plain digits only, so they never read too large. The riel rates of that form and of the older Settings form may have decimals and still read `4.100` as 4.1 (task T69). The dollar boxes of Payments, Invoices, Leases, Reservations, Short stays, Parking and Rates refuse every comma, so they never read too large. The mark-up of a Product refuses a comma. Later pull requests change them.
 - **Saved records.** None changes. The app does not keep the typed text, so a record alone does not show this fault. A wrong record is corrected with the app's own steps, one by one, by the owner's decision.
 - **Tests.** New: TEST-FE-2899 and TEST-FE-2901; for part 2 TEST-FE-2903, 2905, 2907, 2909 and 2911. Changed, for the new messages: `SpendingPage.test.tsx`, `BudgetPage.test.tsx` and `BusinessTab.test.tsx`; for part 2 TEST-FE-1185, 1701 and 2901.
-- **Khmer:** no new text. The changed messages keep their Khmer text, which has no example.
+- **Khmer:** no new text. The changed messages keep their Khmer text, which has no example, but the messages for riel and for the rate in Expense request, Expense report, Fund transfer and Cash count are in English only (DL-406).
 - **Links:** DL-117, DL-281, DL-406.
 - **Decision date:** 2026-12-23.
 

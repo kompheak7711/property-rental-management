@@ -15,6 +15,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -338,6 +339,31 @@ export function ReceivePayment({
     if (payIssue !== null) found.push("payfor");
     return found;
   };
+
+  // Only a press sets a mark. A mark goes as soon as the check of the press finds its field right
+  // (UX-46). This looks after every draw, because a tick, the rate or the Method list can put a
+  // field right too, and before the screen is painted. No clock draws the form again: "later than
+  // now" goes at the next change.
+  useLayoutEffect(() => {
+    if (problems === null || problems.length === 0) return;
+    const wrong = fieldErrors();
+    const kept = problems.filter((name) => wrong.includes(name));
+    if (kept.length === problems.length) return;
+    // The focus is not lost with a line of the summary, or with the summary itself (UX-42).
+    const box = summary.current;
+    const active = document.activeElement;
+    if (box !== null && active !== null && box.contains(active)) {
+      const right = problems.filter((name) => !wrong.includes(name));
+      const line = right.find(
+        (name) => active.getAttribute("href") === `#${IDS[name]}`,
+      );
+      const field = line ?? right[0];
+      if (kept.length === 0 && field !== undefined)
+        document.getElementById(IDS[field])?.focus();
+      else if (line !== undefined) box.focus();
+    }
+    setProblems(kept);
+  });
 
   const check = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
