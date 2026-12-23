@@ -15,6 +15,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { typedRiel } from "../shell/typedAmount";
 import { Chip, Dialog, SubTabPanel, SubTabs, useSubTab } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -1534,7 +1535,8 @@ function MoveDialog({
   const out = isRiel(kindOf(from));
   const into = isRiel(kindOf(to));
   const rielAmount = rielFromText(rielText);
-  const rate = Number(rateText.replace(/[,\s]/g, ""));
+  // Whole riel only (DL-407): 4.100 is 4100, and an unclear rate is refused, like 0.
+  const rate = typedRiel(rateText) ?? 0;
   const held = kindOf(from) === "BANK_KHR" ? data.riel_bank : data.riel;
   const bookShare =
     out && rielAmount !== null && held !== null && held.held_riel > 0

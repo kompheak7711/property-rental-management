@@ -508,7 +508,9 @@ describe("Expense requests", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     expect(dialog).toHaveTextContent("Write why this is needed.");
-    expect(dialog).toHaveTextContent("Type the amount.");
+    expect(dialog).toHaveTextContent(
+      "Type the amount, like 12.50 or 1,250.00.",
+    );
     expect(api.submitRequest).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText("Unit"), {
       target: { value: "unit-1" },
@@ -897,7 +899,9 @@ describe("Expenses", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(dialog).toHaveTextContent("Type the supplier.");
-    expect(dialog).toHaveTextContent("Type the amount.");
+    expect(dialog).toHaveTextContent(
+      "Type the amount, like 12.50 or 1,250.00.",
+    );
     fireEvent.change(within(dialog).getByLabelText(/^Amount/), {
       target: { value: "1,177" },
     });
@@ -7673,7 +7677,7 @@ describe("The wrong boxes of the Expense and Request dialogs (UX-46, T32)", () =
     type("xp-day", "");
     await refuse(dialog, [
       "Type a date as dd/mm/yyyy, not after today.",
-      "Type the amount.",
+      "Type the amount, like 12.50 or 1,250.00.",
       "Type the supplier.",
       PHOTO_NEEDED,
     ]);
@@ -7687,7 +7691,10 @@ describe("The wrong boxes of the Expense and Request dialogs (UX-46, T32)", () =
     dialog = await open("expenses", "Record a bill");
     type("xp-day", "");
     fireEvent.click(within(dialog).getByRole("button", { name: "No bill" }));
-    await refuse(dialog, ["Type the amount.", "Write why there is no bill."]);
+    await refuse(dialog, [
+      "Type the amount, like 12.50 or 1,250.00.",
+      "Write why there is no bill.",
+    ]);
     check("Record a bill, No bill without a reason", dialog, [
       "xp-day",
       "xp-amount",
@@ -7750,7 +7757,7 @@ describe("The wrong boxes of the Expense and Request dialogs (UX-46, T32)", () =
       "Write why there is no bill.",
       "Type a date as dd/mm/yyyy, not after today.",
       "Write why this is needed.",
-      "Type the amount.",
+      "Type the amount, like 12.50 or 1,250.00.",
     ]);
     const report = [
       "bill-urgent_report-why",

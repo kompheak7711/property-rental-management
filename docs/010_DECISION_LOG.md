@@ -5448,3 +5448,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text.
 - **Links:** DL-074, DL-081, DL-388.
 - **Decision date:** 2026-12-23.
+
+## DL-407 — A typed amount is never read as larger than what was typed
+
+- **Type:** `OWNER DECISION` (owner, task T67, 23/12/2026: "go, all yes, with pm's change."). No route, database or right changes.
+- **Before.** Several boxes deleted the comma first and checked the number after. `12,50` was taken as $1,250.00, `12,5` percent as 125%, and a riel rate of `4.100` in Fund transfer as 4.1.
+- **Rule.** How the number is written is checked first, and nothing is deleted before that. An unclear form is refused with a message, not guessed.
+  - Dollars: `12.50`, `12,50` and `12.5` are $12.50. `1,250`, `1 250` and `1,250.00` are $1,250.00. `1,250.50` and `1.250,50` are $1,250.50. Refused: `12,5`, `12 50`, `1.250`, `,50` and `1,25,000`.
+  - Percent: `12.5`, `12.50` and `12,50` are 12.5%. A number with groups (`1,250`) is refused: it could mean 1.25. The `%` sign is taken only at the end.
+  - Counts, days, minutes and meter readings: `1250` and `1,250` are 1250. Every other separator is refused.
+  - Riel: whole riel only. `4100`, `4,100`, `4.100` and `4 100` are 4100. `41,00`, `4.1` and `4100.50` are refused.
+- **Differences from a total that the AI reads on a bill (DL-281).** 0 is allowed where a form takes it. A minus is allowed only for the bank statement balance. The dollar boxes of the Ledger, Products, Problems and HR take at most 7 digits before the cents. Khmer digits and currency words are refused; a `$` sign is taken.
+- **Built.** `frontend/src/shell/typedAmount.ts`, used by the dollar boxes of the Ledger, Products, Problems and HR, the values of Business rules, the meter readings, and the riel rate of Fund transfer. The messages of the Ledger amount boxes and of Business rules give an example.
+- **Not built by this entry.** The other riel boxes still delete the separators first. The dollar boxes of Payments, Invoices, Leases, Reservations, Short stays, Parking and Rates refuse every comma, so they never read too large. The mark-up of a Product refuses a comma. Later pull requests change them.
+- **Saved records.** None changes. The app does not keep the typed text, so a record alone does not show this fault. A wrong record is corrected with the app's own steps, one by one, by the owner's decision.
+- **Tests.** New: TEST-FE-2899 and TEST-FE-2901. Changed, for the new messages: `SpendingPage.test.tsx`, `BudgetPage.test.tsx` and `BusinessTab.test.tsx`.
+- **Khmer:** no new text. The changed messages keep their Khmer text, which has no example.
+- **Links:** DL-117, DL-281, DL-406.
+- **Decision date:** 2026-12-23.

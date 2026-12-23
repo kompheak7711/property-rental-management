@@ -3,6 +3,7 @@
 // below 0; this client only reads and sends.
 
 import { namedRefusal } from "../shell/namedRefusal";
+import { typedCents } from "../shell/typedAmount";
 
 export type ProductKind = "ITEM" | "SERVICE";
 
@@ -538,17 +539,15 @@ export function percent(basisPoints: number | null): string {
   return basisPoints === null ? "—" : `${String(basisPoints / 100)}%`;
 }
 
-/** What a person typed as dollars, in cents; null when it does not fit. */
+/** What a person typed as dollars, in cents, at most 7 digits before the cents; null when it does
+ * not fit or is not clear (DL-407). */
 export function centsFromText(typed: string): number | null {
-  const value = typed.trim().replace(/[$,]/g, "");
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole = "0", part = ""] = value.split(".");
-  return Number(whole) * 100 + Number(part.padEnd(2, "0"));
+  return typedCents(typed, 7);
 }
 
 /** What a person typed as a percent, in basis points; null when it does not fit. */
 export function basisPointsFromText(typed: string): number | null {
-  const value = typed.trim().replace(/%/g, "");
+  const value = typed.trim().replace(/%$/, "");
   if (!/^\d{1,4}(\.\d{1,2})?$/.test(value)) return null;
   const [whole = "0", part = ""] = value.split(".");
   const points = Number(whole) * 100 + Number(part.padEnd(2, "0"));

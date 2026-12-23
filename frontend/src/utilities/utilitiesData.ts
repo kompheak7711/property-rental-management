@@ -5,6 +5,7 @@
 // still sees the readings, without the names.
 
 import { LeaseUnavailableError, type LeaseApi } from "../leaseClient";
+import { typedWhole } from "../shell/typedAmount";
 import type { UnitApi, UnitResource } from "../unitClient";
 import type {
   UtilityApi,
@@ -326,11 +327,9 @@ export function findUnit(
   return units.find((unit) => unit.unit_number.toUpperCase() === wanted);
 }
 
-/** A reading as staff type it: whole numbers only, commas allowed. */
+/** A reading as staff type it: whole numbers only, commas between thousands allowed (DL-407). */
 export function parseReading(typed: string): number | null {
-  const raw = typed.trim().replace(/,/g, "");
-  if (!/^\d{1,9}$/.test(raw)) return null;
-  return Number(raw);
+  return typedWhole(typed, 9);
 }
 
 /** Is this use much more than usual? Then staff check the meter before saving. */

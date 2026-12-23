@@ -1102,7 +1102,7 @@ const TEXT = {
   br_reason: ["Reason", "មូលហេតុ"],
   br_hist: ["History", "ប្រវត្តិ"],
   br_e_val: [
-    "Enter a value that fits the unit.",
+    "Enter a value that fits the unit, like 1,250.00 for dollars or 12.5 for a percent.",
     "សូមវាយតម្លៃដែលត្រូវនឹងឯកតា។",
   ],
   // DL-226: the late-payment charge is at most 10%, in whole percent.

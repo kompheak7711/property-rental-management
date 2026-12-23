@@ -3,6 +3,7 @@
 // reason; this client only reads and sends.
 
 import { namedRefusal } from "../shell/namedRefusal";
+import { typedBasisPoints, typedCents, typedWhole } from "../shell/typedAmount";
 
 export type RuleUnit =
   | "USD_CENTS"
@@ -379,22 +380,15 @@ export function ruleValueText(
   }
 }
 
-/** What a person typed, as the whole-number value the server keeps; null when it does not fit. */
+/** What a person typed, as the whole-number value the server keeps; null when it does not fit or
+ * is not clear (DL-407). */
 export function ruleValueFromText(
   unit: RuleUnit,
   typed: string,
 ): number | null {
-  const value = typed.trim().replace(/[$%,]/g, "");
-  if (unit === "USD_CENTS") {
-    if (!/^\d+(\.\d{1,2})?$/.test(value)) return null;
-    const [dollars = "0", cents = ""] = value.split(".");
-    return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
-  }
-  if (unit === "PERCENT") {
-    if (!/^\d+(\.\d{1,2})?$/.test(value)) return null;
-    const [whole = "0", part = ""] = value.split(".");
-    return Number(whole) * 100 + Number(part.padEnd(2, "0"));
-  }
+  if (unit === "USD_CENTS") return typedCents(typed);
+  if (unit === "PERCENT") return typedBasisPoints(typed);
+  const value = typed.trim();
   if (unit === "TIME_OF_DAY") {
     const match = /^(\d{1,2}):(\d{2})$/.exec(value);
     if (match === null) return null;
@@ -403,8 +397,8 @@ export function ruleValueFromText(
     return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
   }
   if (unit === "YES_NO") return value === "1" ? 1 : value === "0" ? 0 : null;
-  if (!/^\d{1,11}$/.test(value)) return null;
-  const number = Number(value);
+  const number = typedWhole(value);
+  if (number === null) return null;
   if (unit === "DAY_OF_MONTH" && (number < 1 || number > 31)) return null;
   return number;
 }
