@@ -60,10 +60,11 @@ Leave a field empty ("") when the bill does not show it.
 receipt (NOT_A_BILL), it shows two different totals and you cannot tell which one was paid \
 (TWO_TOTALS), or anything else stops you reading the total (OTHER). Then give why_not and leave \
 every other field empty. When readable is true, why_not is "".
-- total: the final amount to pay, digits only, no currency sign and no thousands separator. US \
-dollars have a dot before the cents (12.50). Riel has no cents: give whole riel (48.000 or \
-48,000 on a riel bill is 48000). currency: USD for US dollars, KHR for riel. When the bill shows \
-the same total in dollars and in riel, give the dollar total.
+- total: the final amount to pay, with no currency sign. US dollars: copy the number exactly as \
+printed, with every comma, dot and space (12.50 stays 12.50, 12,50 stays 12,50, 1,250.00 stays \
+1,250.00); never add, remove or change a separator. Riel has no cents: give whole riel, digits \
+only (48.000 or 48,000 on a riel bill is 48000). currency: USD for US dollars, KHR for riel. When \
+the bill shows the same total in dollars and in riel, give the dollar total.
 - bill_date: the date the bill was made, as YYYY-MM-DD. Cambodian bills write the day first \
 (24/11/2026 is 2026-11-24). Never give the date to pay by, a meter reading date or a date of the \
 billing period; when the bill shows only those, leave it empty.
@@ -109,7 +110,21 @@ SCHEMA: Final[dict[str, Any]] = {
     "additionalProperties": False,
 }
 
-_USD: Final = re.compile(r"^([0-9]{1,11})(?:\.([0-9]{1,2}))?$")
+# Dollars as bills print them, checked with their separators: 12,50 is $12.50, never $1,250.00. A
+# comma or a dot before exactly two last digits marks the cents, and a dot also before one. Groups
+# have three digits and one kind of separator: a comma, a space, or a dot when a comma and two
+# cents follow. A dollar sign or word may stand before or after. Any other form (12 50, 12,5,
+# 1.250) is not clear, so that total is refused.
+_DOLLAR: Final = r"(?:USD? ?\$|\$|USD|(?:US )?dollars?|ដុល្លារ)"
+_USD: Final = re.compile(
+    rf"^(?:{_DOLLAR} ?)?("
+    r"(?:[0-9]{1,11}|[1-9][0-9]{0,2}(?: [0-9]{3}){1,3})(?:\.[0-9]{1,2}|,[0-9]{2})?"
+    r"|[1-9][0-9]{0,2}(?:,[0-9]{3}){1,3}(?:\.[0-9]{1,2})?"
+    r"|[1-9][0-9]{0,2}(?:\.[0-9]{3}){1,3},[0-9]{2}"
+    rf")(?: ?{_DOLLAR})?$",
+    re.IGNORECASE,
+)
+_USD_CENTS: Final = re.compile(r"[.,]([0-9]{1,2})$")
 
 # Whole riel as Cambodian bills print it: a riel sign or word before or after, and one kind of
 # separator (a comma, a dot or a space) between groups of three digits. ".00" at the end is no
@@ -231,17 +246,24 @@ class PostgresBillReaderStore:
 
 def total_minor(text: object, currency: object) -> int | None:
     """The total as printed, as whole cents (USD) or whole riel (KHR); None when it is not a
-    plain amount more than 0 (a minus sign, more than 2 decimals, riel with cents, riel not in
-    groups of three digits or with mixed separators)."""
+    plain amount more than 0 (a minus sign, riel with cents, groups that do not have three digits)
+    or when its separators do not say clearly which digits are cents (12 50, 12,5 or 1.250 in
+    dollars). No separator is deleted before the form is checked: 12,50 is $12.50."""
     if not isinstance(text, str) or currency not in ("USD", "KHR"):
         return None
+    printed = " ".join(text.translate(_KHMER_DIGITS).split())
     if currency == "USD":
-        found = _USD.match(text.strip().replace(",", "").replace(" ", ""))
+        found = _USD.match(printed)
         if found is None:
             return None
-        value = int(found.group(1)) * 100 + int((found.group(2) or "0").ljust(2, "0"))
+        number = found.group(1)
+        cents = _USD_CENTS.search(number)
+        whole = number if cents is None else number[: cents.start()]
+        value = int(re.sub(r"[^0-9]", "", whole)) * 100
+        if cents is not None:
+            value += int(cents.group(1).ljust(2, "0"))
     else:
-        found = _KHR.match(" ".join(text.translate(_KHMER_DIGITS).split()))
+        found = _KHR.match(printed)
         if found is None:
             return None
         value = int(re.sub(r"[^0-9]", "", found.group(1) or found.group(2)))
