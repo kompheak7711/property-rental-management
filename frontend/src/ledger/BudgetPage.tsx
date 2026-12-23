@@ -252,6 +252,9 @@ export function BudgetPage({
     capabilities === null || capabilities.has(capability);
   const canPrepare = may("ledger.budgets.prepare");
   const canApprove = may("ledger.budgets.approve");
+  // T65: only rights that were read say that the budget is approved at once.
+  const sendWords: LedgerTextKey =
+    capabilities !== null && canApprove ? "bu_send_own" : "bu_send";
   const [year, setYear] = useState<number | null>(null);
   const [pageKept, setPageKept] = useState(NOTHING_KEPT);
   const { typed, notKnown } = kept ?? pageKept;
@@ -512,7 +515,7 @@ export function BudgetPage({
         type="button"
       >
         <Icon name="forward" small />
-        {lt(language, "bu_send")}
+        {lt(language, sendWords)}
       </button>,
     );
   }
@@ -659,6 +662,7 @@ export function BudgetPage({
             else decide(false, text);
           }}
           own={asking === "own"}
+          words={asking === "own" ? sendWords : "bu_back"}
         />
       )}
     </>
@@ -934,6 +938,7 @@ function EditDialog({
 function NoteDialog({
   language,
   own,
+  words,
   busy,
   failure,
   onClose,
@@ -941,6 +946,8 @@ function NoteDialog({
 }: {
   language: Language;
   own: boolean;
+  /** The title and the button that sends. */
+  words: LedgerTextKey;
   busy: boolean;
   failure: string | null;
   onClose: () => void;
@@ -965,8 +972,8 @@ function NoteDialog({
       closeLabel={lt(language, "cancel")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel={lt(language, own ? "bu_send" : "bu_back")}
-      title={lt(language, own ? "bu_send" : "bu_back")}
+      submitLabel={lt(language, words)}
+      title={lt(language, words)}
     >
       {own && <p>{lt(language, "bu_own_n")}</p>}
       <div className="ui-field">

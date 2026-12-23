@@ -10,6 +10,7 @@ import {
   AiMark,
   amountText,
   BillField,
+  BillNumberField,
   billProblem,
   billSent,
   sendWithBill,
@@ -288,22 +289,30 @@ export function RequestDialog({
         ))}
       </fieldset>
       {urgent && (
-        <BillField
-          api={api.bill}
-          error={errors.bill ?? null}
-          form="URGENT_REPORT"
-          language={language}
-          numberField
-          numberMarked={marks.has("bill_number")}
-          onChange={setBill}
-          onNumberEdit={() => {
-            marks.clear("bill_number");
-          }}
-          onRead={filled}
-          propertyId={propertyId}
-          repeatError={errors.repeat ?? null}
-          value={bill}
-        />
+        <>
+          <BillField
+            api={api.bill}
+            error={errors.bill ?? null}
+            form="URGENT_REPORT"
+            language={language}
+            onChange={setBill}
+            onRead={filled}
+            propertyId={propertyId}
+            readFillsNumber
+            repeatError={errors.repeat ?? null}
+            value={bill}
+          />
+          <BillNumberField
+            id="bill-urgent_report-number"
+            language={language}
+            marked={marks.has("bill_number")}
+            onChange={(value) => {
+              setBill({ ...bill, billNumber: value });
+              marks.clear("bill_number");
+            }}
+            value={bill.billNumber}
+          />
+        </>
       )}
       <div className="ui-field">
         <label htmlFor="er-day">

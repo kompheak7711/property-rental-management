@@ -344,7 +344,7 @@ describe("Budget", () => {
     const api = fakeApi({ read });
     show(api, OWNER, OWNER_ID);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Send to the Owner" }),
+      await screen.findByRole("button", { name: "Save and approve" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
@@ -354,7 +354,7 @@ describe("Budget", () => {
       target: { value: "My plan" },
     });
     fireEvent.click(
-      within(dialog).getByRole("button", { name: "Send to the Owner" }),
+      within(dialog).getByRole("button", { name: "Save and approve" }),
     );
     expect(
       await screen.findByText("Budget 2027 approved."),
@@ -365,7 +365,7 @@ describe("Budget", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Approved")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Send to the Owner" }),
+      screen.queryByRole("button", { name: "Save and approve" }),
     ).not.toBeInTheDocument();
   });
 
@@ -990,8 +990,8 @@ describe("Budget", () => {
         who: owner,
         before: NEW_BUDGET,
         press: () => {
-          send();
-          giveReason(/^Note/, "Send to the Owner");
+          click("Save and approve");
+          giveReason(/^Note/, "Save and approve");
         },
         after: decided("APPROVED"),
         saved: "Budget 2027 approved.",
@@ -1756,11 +1756,11 @@ describe("Budget", () => {
       OWNER_ID,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "Send to the Owner" }),
+      await screen.findByRole("button", { name: "Save and approve" }),
     );
     const note = await screen.findByRole("dialog");
     fireEvent.click(
-      within(note).getByRole("button", { name: "Send to the Owner" }),
+      within(note).getByRole("button", { name: "Save and approve" }),
     );
     expect(await within(note).findByText("Add a note.")).toBeInTheDocument();
     const box = within(note).getByLabelText(/^Note/);

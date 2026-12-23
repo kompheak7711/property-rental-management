@@ -84109,6 +84109,28 @@
       "notes": "Needs check on Ledger, Set the account of a Payment Method and Enter riel amount for a Refund, through the real client (UX-45, task T35): a lost connection, a 503 and a 200 that cannot be read say that it is not known if this was saved; a later 409 or 422 with a reason in the same dialog says that and then the reason, and every other later answer says only that it is not known. A refusal or a press that was never sent with nothing unknown before it keeps its own words, also in a dialog opened again after Cancel."
     },
     {
+      "test_id": "TEST-FE-2898",
+      "upstream_ids": [
+        "DL-117",
+        "DL-406",
+        "API-GL-012"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/budgetSendWords.test.tsx",
+      "status": "implemented",
+      "notes": "Budget names what the send button does (task T65, UX-57): a person who may approve budgets sees Save and approve on the page button, the dialog title and the dialog button, with the same English words on the Khmer page, and then that the budget is approved. A person who may only prepare sees Send to the Owner, with no dialog, and then that it was sent. While the rights are not read, the old words stay."
+    },
+    {
+      "test_id": "TEST-FE-2900",
+      "upstream_ids": [
+        "DL-281"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/billNumberPlace.test.tsx",
+      "status": "implemented",
+      "notes": "Record a bill, Add supplier bill, New Expense report and Record the bill for a request (task T65): the number box is called Bill number and sits directly under the Bill photo box. Read the bill fills it and marks it AI read until the person changes it. With No bill it stays in view, and the number it shows is the number sent."
+    },
+    {
       "test_id": "TEST-FE-2786",
       "upstream_ids": [
         "DL-277",

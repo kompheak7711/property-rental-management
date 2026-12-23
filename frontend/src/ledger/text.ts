@@ -2,7 +2,7 @@
 // the mock-up (i18n22.js, i18n26.js, i18n29.js, i18n34.js). Khmer marked "new" is not in the
 // mock-up and needs the native check, like every Khmer text before the app is used.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import type { AccountType } from "./ledgerClient";
 import { singular } from "../shell/plural";
 
@@ -820,7 +820,6 @@ const TEXT = {
   ],
   er_bill_t: ["Record the bill for {0}", "កត់ត្រាវិក្កយបត្រសម្រាប់ {0}"],
   er_bill_amt: ["Bill amount", "ចំនួនក្នុងវិក្កយបត្រ"],
-  er_bill_ref: ["Reference", "លេខយោង"],
   er_bill_adv: ["Advance given: {0}.", "ប្រាក់បុរេប្រទានបានផ្ដល់៖ {0}។"],
   er_bill_done: [
     "Bill recorded as expense {0}. Entry {1}.",
@@ -883,7 +882,6 @@ const TEXT = {
   x_sup: ["Supplier", "អ្នកផ្គត់ផ្គង់"],
   x_for: ["Expense account", "គណនីចំណាយ"],
   x_from: ["Paid from", "បង់ពី"],
-  x_ref: ["Reference", "លេខយោង"],
   x_later: [
     "Pay later (supplier bill)",
     "បង់ពេលក្រោយ (វិក្កយបត្រអ្នកផ្គត់ផ្គង់)",
@@ -956,7 +954,6 @@ const TEXT = {
   sb_due: ["Due date", "ថ្ងៃផុតកំណត់"],
   sb_left: ["Balance due", "នៅសល់ត្រូវបង់"],
   sb_pay: ["Pay", "បង់"],
-  sb_ref: ["Supplier's bill number", "លេខវិក្កយបត្រអ្នកផ្គត់ផ្គង់"],
   sb_st_paid: ["Paid", "បានបង់"],
   sb_st_late: ["{0} days overdue", "យឺត {0} ថ្ងៃ"],
   sb_st_open: ["Not yet due", "មិនទាន់ដល់ថ្ងៃ"],
@@ -1495,6 +1492,8 @@ const TEXT = {
   bu_st_WAIT: ["Pending approval", "រង់ចាំម្ចាស់"],
   bu_st_DRAFT: ["Draft", "សេចក្ដីព្រាង"],
   bu_send: ["Send to the Owner", "ផ្ញើទៅម្ចាស់"],
+  // T65: a person who may approve budgets saves and approves their own at once.
+  bu_send_own: englishOnly("Save and approve"),
   bu_ok: ["Approve budget", "អនុម័តថវិកា"],
   bu_back: ["Send back", "ផ្ញើត្រឡប់"],
   bu_ti: ["Total income", "ចំណូលសរុប"],

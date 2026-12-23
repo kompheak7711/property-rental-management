@@ -69,7 +69,7 @@ export interface BillValues {
   /** Null when the form sends no supplier. */
   supplier: string | null;
   day: string;
-  /** Left out when the bill number is the one of `BillField`. */
+  /** Left out when the bill number is the one of the `BillDraft`. */
   number?: string;
 }
 
@@ -305,9 +305,7 @@ export function BillField({
   error,
   repeatError,
   rate,
-  numberField = false,
-  numberMarked = false,
-  onNumberEdit,
+  readFillsNumber = false,
 }: {
   language: Language;
   propertyId: string;
@@ -322,10 +320,9 @@ export function BillField({
   /** For a form that keeps dollars: the riel rate it turns a riel total with, or null when there
    * is none. A form that keeps the riel amount leaves it out. */
   rate?: SpendingForm["rate"];
-  /** An Expense report keeps the bill number with its bill. */
-  numberField?: boolean;
-  numberMarked?: boolean;
-  onNumberEdit?: () => void;
+  /** An Expense report keeps the bill number in `value`, so Read the bill fills it there. The other
+   * forms keep it themselves and fill it in `onRead`. */
+  readFillsNumber?: boolean;
 }) {
   const [state, setState] = useState<{
     enabled: boolean;
@@ -400,7 +397,7 @@ export function BillField({
         ...latest.current,
         items: read.items,
         accountReason: read.account_reason,
-        billNumber: numberField
+        billNumber: readFillsNumber
           ? (read.bill_number ?? latest.current.billNumber)
           : latest.current.billNumber,
       });
@@ -628,24 +625,6 @@ export function BillField({
               {lt(language, "bl_items", value.items.join(", "))}
             </p>
           )}
-          {numberField && (
-            <div className="ui-field">
-              <label htmlFor={`${id}-number`}>
-                {lt(language, "bl_number")}
-                <AiMark language={language} show={numberMarked} />
-              </label>
-              <input
-                autoComplete="off"
-                id={`${id}-number`}
-                maxLength={80}
-                onChange={(event) => {
-                  onNumberEdit?.();
-                  onChange({ ...value, billNumber: event.target.value });
-                }}
-                value={value.billNumber}
-              />
-            </div>
-          )}
         </>
       )}
       {problem !== null && (
@@ -701,6 +680,41 @@ export function BillField({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** The number on the bill. Each form that keeps a bill shows it directly under `BillField`, also
+ * with "No bill", because it is sent then too. The server takes at most 80 characters. */
+export function BillNumberField({
+  id,
+  language,
+  marked,
+  value,
+  onChange,
+}: {
+  id: string;
+  language: Language;
+  /** The AI read it, and the person has not changed it. */
+  marked: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="ui-field">
+      <label htmlFor={id}>
+        {lt(language, "bl_number")}
+        <AiMark language={language} show={marked} />
+      </label>
+      <input
+        autoComplete="off"
+        id={id}
+        maxLength={80}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        value={value}
+      />
+    </div>
   );
 }
 
