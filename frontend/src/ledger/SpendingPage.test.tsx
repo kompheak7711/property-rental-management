@@ -7800,4 +7800,93 @@ describe("The wrong boxes of the Expense and Request dialogs (UX-46, T32)", () =
       "er-for",
     ]);
   });
+
+  it("TEST-FE-2905 (UX-46, DL-407) an Expense request in riel reads whole riel and never more than was typed; an unclear amount is refused with the riel message at the box, and the message goes when the currency changes", async () => {
+    const RIEL = "Type whole riel, more than 0, like 41,000.";
+    const DOLLARS = "Type the amount, like 12.50 or 1,250.00.";
+    const NOT_MARKED = "not marked";
+    /** What was typed, and the riel it is; null when it is refused. */
+    const forms: readonly (readonly [typed: string, riel: number | null])[] = [
+      ["41000", 41_000],
+      ["41,000", 41_000],
+      ["41.000", 41_000],
+      ["41 000", 41_000],
+      ["41,00", null],
+      ["12,5", null],
+      ["12.50", null],
+      ["1,25,000", null],
+      ["0", null],
+    ];
+    const set = (dialog: HTMLElement, label: string | RegExp, value: string) =>
+      fireEvent.change(within(dialog).getByLabelText(label), {
+        target: { value },
+      });
+    /** Opens a new request, types it and presses Send. */
+    const sendRequest = async (currency: "USD" | "KHR", amount: string) => {
+      cleanup();
+      window.location.hash = "";
+      const api = fakeApi();
+      show("exreqs", api);
+      await press("New Expense request");
+      const dialog = await screen.findByRole("dialog");
+      set(dialog, /Reason/, "Made-up reason");
+      set(dialog, "Currency", currency);
+      set(dialog, /^Amount/, amount);
+      const box = within(dialog).getByLabelText(/^Amount/);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+      await settled();
+      return { api, dialog, box };
+    };
+    /** The red message that a marked box points to. */
+    const messageOf = (box: HTMLElement): string =>
+      box.getAttribute("aria-invalid") !== "true"
+        ? NOT_MARKED
+        : ((box.getAttribute("aria-describedby") ?? "")
+            .split(/\s+/)
+            .map((id) => document.getElementById(id))
+            .find((element) => element?.classList.contains("ui-error") === true)
+            ?.textContent ?? "marked, and points to no message");
+    const words = (riel: readonly (number | null)[]) =>
+      riel.length === 0
+        ? "nothing sent"
+        : `sent ${riel.map(String).join(", ")}`;
+
+    for (const [typed, right] of forms) {
+      const { api, box } = await sendRequest("KHR", typed);
+      const where = `Expense request, riel "${typed}"`;
+      const got = words(
+        vi
+          .mocked(api.submitRequest)
+          .mock.calls.map(([, body]) => body.original_amount_minor),
+      );
+      const want = words(right === null ? [] : [right]);
+      expect.soft(got, `${where}: ${got}, expected ${want}`).toBe(want);
+      if (right !== null) continue;
+      const message = messageOf(box);
+      expect
+        .soft(message, `${where}: the box is "${message}", expected "${RIEL}"`)
+        .toBe(RIEL);
+    }
+
+    // The message of the old currency goes when the currency changes.
+    for (const [from, typed, says, to] of [
+      ["KHR", "12.50", RIEL, "USD"],
+      ["USD", "12,5", DOLLARS, "KHR"],
+    ] as const) {
+      const { dialog, box } = await sendRequest(from, typed);
+      const where = `Expense request, ${from} "${typed}"`;
+      const before = messageOf(box);
+      expect
+        .soft(before, `${where}: the box is "${before}", expected "${says}"`)
+        .toBe(says);
+      set(dialog, "Currency", to);
+      const after = messageOf(box);
+      expect
+        .soft(
+          after,
+          `${where}, then the currency is ${to}: the box is "${after}", expected "${NOT_MARKED}"`,
+        )
+        .toBe(NOT_MARKED);
+    }
+  });
 });

@@ -791,3 +791,54 @@ describe("UX-45 Receive payment: a failed read says so and has Retry", () => {
       .toEqual({ none: true, retry: false });
   });
 });
+
+describe("DL-407 Receive payment: typed riel", () => {
+  it("TEST-FE-2911 (DL-407) riel is whole riel and never read as more than was typed: 408,71 is refused with its message, and does not open the confirm step for 40,871 riel", async () => {
+    const REFUSED = "Enter whole riel without decimals, for example 184263.";
+    // 40,871 riel is exactly $10.01 at the app rate of 4,083.
+    const forms: readonly (readonly [typed: string, good: boolean])[] = [
+      ["40871", true],
+      ["40,871", true],
+      ["40.871", true],
+      ["40 871", true],
+      ["408,71", false],
+      ["4,08,71", false],
+      ["12,5", false],
+      ["12.50", false],
+      ["1,25,000", false],
+      ["0", false],
+    ];
+    for (const [typed, good] of forms) {
+      cleanup();
+      show(api());
+      await choose();
+      fireEvent.click(screen.getByRole("button", { name: /Riel/ }));
+      await screen.findByText(/App rate \(rounded up\): 4,083 ៛ = \$1\.00/);
+      type("rp-amt", typed);
+      type("rp-ref", "100245789");
+      fireEvent.click(screen.getByRole("button", { name: /Receive payment/ }));
+      const dialog = screen.queryByRole("dialog");
+      const message = document.getElementById("rp-amt-err")?.textContent ?? "";
+      // The confirm step, and the message for riel that is no exact dollar amount, say the riel read.
+      const read = /([\d,]+) ៛ (?:\(\$|is not an exact)/.exec(
+        dialog?.textContent ?? message,
+      )?.[1];
+      const got =
+        read !== undefined
+          ? `read as ${read}`
+          : message === REFUSED
+            ? "refused"
+            : `neither read nor refused (${message})`;
+      const want = good ? "read as 40,871" : "refused";
+      expect
+        .soft(got, `Receive payment, riel "${typed}": ${got}, expected ${want}`)
+        .toBe(want);
+      expect
+        .soft(
+          dialog !== null,
+          `Receive payment, riel "${typed}": the confirm step ${dialog === null ? "does not open" : "opens"}`,
+        )
+        .toBe(good);
+    }
+  });
+});
