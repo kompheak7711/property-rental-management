@@ -84053,6 +84053,29 @@
       "notes": "Receive payment in riel is whole riel (task T67b): 40871, 40,871, 40.871 and 40 871 open the confirm step for 40,871 riel; 408,71, 4,08,71, 12,5, 12.50, 1,25,000 and 0 are refused with a message and open no confirm step."
     },
     {
+      "test_id": "TEST-FE-2917",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment after a refused press (task T71, UX-46): a field that is put right loses its red box, its message and its summary line without a new press, and a field that is still wrong keeps true words. Dollars, riel, the time, What this money pays for, an amount filled by a tick, and two wrong fields put right one after the other."
+    },
+    {
+      "test_id": "TEST-FE-2919",
+      "upstream_ids": [
+        "DL-317",
+        "UI-007",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment after a refused press (task T71, UX-46, UX-42): a mark also goes when Cash, another currency, the riel rate or the Method list puts its field right; only a press sets a mark; the focus stays in the box being typed in, and when the focused summary line goes it moves to the summary, or to the box put right when the whole summary goes."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"

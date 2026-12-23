@@ -842,3 +842,411 @@ describe("DL-407 Receive payment: typed riel", () => {
     }
   });
 });
+
+/** The id of each field that a press can mark; its message is `<id>-err`. */
+const FIELD_IDS = {
+  amt: "rp-amt",
+  method: "rp-method",
+  when: "rp-when",
+  ref: "rp-ref",
+  payfor: "rp-pf-first",
+} as const;
+type MarkedField = keyof typeof FIELD_IDS;
+
+/** What shows that a field is wrong: its red box, its message, its lines in the summary. */
+interface Mark {
+  marked: boolean;
+  message: string | null;
+  lines: string[];
+}
+
+function errorSummary(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".ui-notice.err");
+}
+
+function summaryLine(name: MarkedField): HTMLElement | undefined {
+  return [...(errorSummary()?.querySelectorAll("a") ?? [])].find(
+    (line) => line.getAttribute("href") === `#${FIELD_IDS[name]}`,
+  );
+}
+
+function markOf(name: MarkedField): Mark {
+  const id = FIELD_IDS[name];
+  // "What this money pays for" is a group: the group is marked, not its first tick.
+  const box =
+    name === "payfor"
+      ? document.querySelector("fieldset.ui-payfor")
+      : document.getElementById(id);
+  return {
+    marked: box?.getAttribute("aria-invalid") === "true",
+    message: document.getElementById(`${id}-err`)?.textContent.trim() ?? null,
+    lines: [...(errorSummary()?.querySelectorAll("a") ?? [])]
+      .filter((line) => line.getAttribute("href") === `#${id}`)
+      .map((line) => line.textContent.trim()),
+  };
+}
+
+function markWords({ marked, message, lines }: Mark): string {
+  if (!marked && message === null && lines.length === 0)
+    return "no mark, no message and no summary line";
+  return [
+    marked ? "the box marked" : "the box not marked",
+    message === null
+      ? "no message"
+      : message === ""
+        ? "an icon with no words"
+        : `message "${message}"`,
+    `${String(lines.length)} summary line(s)${lines.length === 0 ? "" : `: ${lines.map((line) => `"${line}"`).join(", ")}`}`,
+  ].join(", ");
+}
+
+/** `message` null: the field has no mark. Else its box, message and one summary line say it. */
+function expectMark(where: string, name: MarkedField, message: string | null) {
+  const found = markOf(name);
+  const wanted: Mark =
+    message === null
+      ? { marked: false, message: null, lines: [] }
+      : { marked: true, message, lines: [message] };
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected ${markWords(wanted)}; found ${markWords(found)}`,
+    )
+    .toEqual(wanted);
+}
+
+/** `count` 0: there is no summary. Else its heading counts the things to fix. */
+function expectSummary(where: string, count: number) {
+  const found = errorSummary()?.querySelector("b")?.textContent ?? "no summary";
+  const wanted = count === 0 ? "no summary" : pyt("en", "err_sum", count);
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected the summary "${wanted}"; found "${found}"`,
+    )
+    .toBe(wanted);
+}
+
+function focusWords(): string {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return "nothing";
+  if (active === errorSummary()) return "the summary";
+  if (errorSummary()?.contains(active) === true)
+    return `the summary line "${active.textContent.trim()}"`;
+  return `the box ${active.id}`;
+}
+
+function expectFocus(where: string, wanted: string) {
+  const found = focusWords();
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected the focus on ${wanted}; found it on ${found}`,
+    )
+    .toBe(wanted);
+}
+
+/** Presses Receive payment on a form with something wrong: the summary shows and has the focus. */
+async function pressRefused() {
+  fireEvent.click(screen.getByRole("button", { name: /Receive payment/ }));
+  await waitFor(() => {
+    expect(focusWords()).toBe("the summary");
+  });
+}
+
+/** A new form with the Customer chosen and a reference typed. */
+async function openForm(overrides: Partial<PaymentsApi> = {}) {
+  cleanup();
+  show(api(overrides));
+  await choose();
+  type("rp-ref", "100245789");
+}
+
+function chooseRiel() {
+  fireEvent.click(screen.getByRole("button", { name: /Riel/ }));
+}
+
+async function rateShown() {
+  await screen.findByText(/App rate \(rounded up\): 4,083 ៛ = \$1\.00/);
+}
+
+async function openRiel() {
+  await openForm();
+  chooseRiel();
+  await rateShown();
+}
+
+/** A read that answers only when the test says so. */
+function lateRead<T>(value: T) {
+  let resolve: (found: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return {
+    read: () => promise,
+    answer: async () => {
+      await act(async () => {
+        resolve(value);
+        await promise;
+      });
+    },
+  };
+}
+
+const AMOUNT_WORDS = pyt("en", "err_amount");
+const RIEL_WORDS = pyt("en", "err_amount_khr");
+const REFERENCE_WORDS = pyt("en", "err_ref");
+/** 40,872 riel at the app rate of 4,083 is between $10.01 and $10.02. */
+const NOT_EXACT_WORDS = pyt(
+  "en",
+  "err_riel_grid",
+  "40,872",
+  "40,871",
+  "$10.01",
+  "40,912",
+  "$10.02",
+);
+
+describe("UX-46 Receive payment: a mark goes when its field is put right", () => {
+  it("TEST-FE-2917 (UX-46) after a refused press, a field that is put right loses its red box, its message and its summary line without a new press, and a field that is still wrong keeps true words: dollars, riel, the time, What this money pays for, and an amount filled by a tick", async () => {
+    // 1. Dollars.
+    await openForm();
+    type("rp-amt", "35,00");
+    await pressRefused();
+    expectMark('dollars "35,00" at the press', "amt", AMOUNT_WORDS);
+    type("rp-amt", "12.345");
+    expectMark('dollars "35,00" then "12.345"', "amt", AMOUNT_WORDS);
+    type("rp-amt", "35.00");
+    expectMark('dollars "12.345" then "35.00"', "amt", null);
+    expectSummary('dollars "12.345" then "35.00"', 0);
+
+    // 2. Riel: 40,871 riel is exactly $10.01 at the app rate.
+    await openRiel();
+    type("rp-amt", "408,71");
+    await pressRefused();
+    expectMark('riel "408,71" at the press', "amt", RIEL_WORDS);
+    type("rp-amt", "40871");
+    expectMark('riel "408,71" then "40871"', "amt", null);
+    expectSummary('riel "408,71" then "40871"', 0);
+
+    await openRiel();
+    type("rp-amt", "408,71");
+    await pressRefused();
+    type("rp-amt", "40872");
+    expectMark('riel "408,71" then "40872"', "amt", NOT_EXACT_WORDS);
+    type("rp-amt", "40871");
+    expectMark('riel "40872" then "40871"', "amt", null);
+    expectSummary('riel "40872" then "40871"', 0);
+
+    // 3. The time.
+    await openForm();
+    type("rp-amt", "35.00");
+    type("rp-when", "25/10/2099, 10:00");
+    await pressRefused();
+    expectMark("a later time at the press", "when", pyt("en", "err_future"));
+    type("rp-when", "today");
+    expectMark('a later time then "today"', "when", pyt("en", "err_when"));
+    type("rp-when", nowText(new Date(Date.now() - 3_600_000)));
+    expectMark('the time "today" then an hour ago', "when", null);
+    expectSummary('the time "today" then an hour ago', 0);
+
+    // 4. What this money pays for: money is left while INV260071 is not ticked.
+    await openForm();
+    type("rp-amt", "400.00");
+    fireEvent.click(tickBox(2));
+    type("rp-amt", "400.00");
+    await pressRefused();
+    expectMark(
+      "$11.70 left at the press",
+      "payfor",
+      pyt("en", "pf_err_more", "$11.70"),
+    );
+    type("rp-amt", "390.00");
+    expectMark(
+      "$11.70 left then $1.70 left",
+      "payfor",
+      pyt("en", "pf_err_more", "$1.70"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: pyt("en", "pf_oldest") }),
+    );
+    expectMark('money left then "Back to oldest first"', "payfor", null);
+    expectSummary('money left then "Back to oldest first"', 0);
+
+    // 5. A tick fills the amount with the ticked total, in dollars and in riel.
+    for (const currency of ["dollars", "riel"] as const) {
+      const open = currency === "dollars" ? openForm : openRiel;
+
+      await open();
+      type("rp-amt", currency === "dollars" ? "35,00" : "408,71");
+      await pressRefused();
+      fireEvent.click(tickBox(2));
+      const wrong = `${currency}, a wrong amount then a tick that fills it`;
+      expectMark(wrong, "amt", null);
+      expectSummary(wrong, 0);
+
+      await open();
+      // $400.00, in riel at the app rate of 4,083.
+      const paid = currency === "dollars" ? "400.00" : "1633200";
+      type("rp-amt", paid);
+      fireEvent.click(tickBox(2));
+      type("rp-amt", paid);
+      await pressRefused();
+      expectMark(
+        `${currency}, $11.70 left at the press`,
+        "payfor",
+        pyt("en", "pf_err_more", "$11.70"),
+      );
+      fireEvent.click(tickBox(2));
+      const left = `${currency}, money left then a tick that fills the amount`;
+      expectMark(left, "payfor", null);
+      expectSummary(left, 0);
+    }
+
+    // 6. Two wrong fields: each line goes with its own field, and the count follows.
+    await openForm();
+    type("rp-amt", "35,00");
+    type("rp-ref", "");
+    await pressRefused();
+    expectSummary("amount and reference wrong at the press", 2);
+    type("rp-ref", "100245790");
+    expectMark("two wrong, the reference put right", "ref", null);
+    expectMark("two wrong, the reference put right", "amt", AMOUNT_WORDS);
+    expectSummary("two wrong, the reference put right", 1);
+    type("rp-amt", "35.00");
+    expectMark("two wrong, both put right", "amt", null);
+    expectSummary("two wrong, both put right", 0);
+  });
+
+  it("TEST-FE-2919 (UX-46, UX-42) a mark also goes when another field, the riel rate or the Method list puts its field right, only a press sets a mark, and the focus is never lost when a summary line goes", async () => {
+    const methodList = [
+      { id: "method-aba", code: "ABA", displayName: "ABA PAY" },
+      { id: "method-cash", code: "CASH", displayName: "Cash" },
+    ];
+
+    // 1. Cash needs no reference.
+    await openForm();
+    type("rp-amt", "35.00");
+    type("rp-ref", "");
+    await pressRefused();
+    expectMark("no reference at the press", "ref", REFERENCE_WORDS);
+    type("rp-method", "method-cash");
+    expectMark("no reference then Cash", "ref", null);
+    expectSummary("no reference then Cash", 0);
+
+    // 2. The riel rate arrives after the press, with the focus on the line of the amount.
+    // The reference is still wrong, so the summary stays and takes the focus.
+    let rate = lateRead({ rate: 4_083 });
+    await openForm({ khrRate: rate.read });
+    chooseRiel();
+    type("rp-amt", "40871");
+    type("rp-ref", "");
+    await pressRefused();
+    summaryLine("amt")?.focus();
+    await rate.answer();
+    await rateShown();
+    expectMark("the rate arrives, reference still wrong", "amt", null);
+    expectMark(
+      "the rate arrives, reference still wrong",
+      "ref",
+      REFERENCE_WORDS,
+    );
+    expectSummary("the rate arrives, reference still wrong", 1);
+    expectFocus(
+      "the rate arrives with the focus on the amount's line, reference still wrong",
+      "the summary",
+    );
+
+    // 3. The same with nothing else wrong: the whole summary goes, and the box takes the focus.
+    rate = lateRead({ rate: 4_083 });
+    await openForm({ khrRate: rate.read });
+    chooseRiel();
+    type("rp-amt", "40871");
+    await pressRefused();
+    summaryLine("amt")?.focus();
+    await rate.answer();
+    await rateShown();
+    expectMark("the rate arrives, nothing else wrong", "amt", null);
+    expectSummary("the rate arrives, nothing else wrong", 0);
+    expectFocus(
+      "the rate arrives with the focus on the amount's line, nothing else wrong",
+      "the box rp-amt",
+    );
+
+    // 4. The Method list arrives after the press, with the focus on the summary itself. Until
+    // then there is no reference field, so the reference is not wrong at the press.
+    const methods = lateRead(methodList);
+    cleanup();
+    show(api({ methods: methods.read }));
+    await choose();
+    type("rp-amt", "35.00");
+    await pressRefused();
+    expectMark(
+      "no Method list at the press",
+      "method",
+      pyt("en", "err_method"),
+    );
+    await methods.answer();
+    await screen.findByRole("option", { name: "ABA PAY" });
+    expectMark("the Method list arrives", "method", null);
+    expectSummary("the Method list arrives", 0);
+    expectFocus(
+      "the Method list arrives with the focus on the summary",
+      "the box rp-method",
+    );
+
+    // 5. Another currency empties the amount and the ticks.
+    await openForm();
+    type("rp-amt", "35,00");
+    await pressRefused();
+    chooseRiel();
+    expectMark("a wrong dollar amount then Riel", "amt", RIEL_WORDS);
+    await openForm();
+    type("rp-amt", "400.00");
+    fireEvent.click(tickBox(2));
+    type("rp-amt", "400.00");
+    await pressRefused();
+    chooseRiel();
+    expectMark("money left then Riel", "payfor", null);
+    expectMark("money left then Riel", "amt", null);
+    expectSummary("money left then Riel", 0);
+
+    // 6. A mark comes back only at the next press.
+    await openForm();
+    type("rp-amt", "35,00");
+    await pressRefused();
+    type("rp-amt", "35.00");
+    type("rp-amt", "35.");
+    expectMark('dollars "35.00" then "35.", no new press', "amt", null);
+    await pressRefused();
+    expectMark('dollars "35." at the next press', "amt", AMOUNT_WORDS);
+
+    // 7. A field that was right at the press gets no mark when it is made wrong after it.
+    await openForm();
+    type("rp-amt", "35.00");
+    type("rp-ref", "");
+    await pressRefused();
+    type("rp-amt", "35,00");
+    expectMark('dollars "35.00" at the press then "35,00"', "amt", null);
+    expectMark(
+      'dollars "35.00" at the press then "35,00"',
+      "ref",
+      REFERENCE_WORDS,
+    );
+
+    // 8. The focus stays in the box being typed in, and the box is not drawn anew.
+    await openForm();
+    type("rp-amt", "35,00");
+    await pressRefused();
+    const box = document.getElementById("rp-amt");
+    box?.focus();
+    type("rp-amt", "35.00");
+    expectFocus("typing the right amount in its box", "the box rp-amt");
+    expect
+      .soft(
+        document.getElementById("rp-amt") === box,
+        "Receive payment, typing the right amount in its box: expected the same box; found a new one",
+      )
+      .toBe(true);
+  });
+});
