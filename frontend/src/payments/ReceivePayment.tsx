@@ -33,6 +33,7 @@ import {
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { useLeaveGuard } from "../shell/leaveGuard";
+import { typedRiel as wholeRiel } from "../shell/typedAmount";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -115,12 +116,10 @@ export function receivedAt(value: string): string | null {
   return iso;
 }
 
-/** Whole riel, or null. */
+/** Whole riel (DL-407), or null when it is not clear, or 0. */
 export function rielOf(text: string): number | null {
-  const plain = text.trim().replace(/,/g, "");
-  if (!/^[1-9]\d{0,14}$/.test(plain)) return null;
-  const value = Number(plain);
-  return Number.isSafeInteger(value) ? value : null;
+  const value = wholeRiel(text);
+  return value === 0 ? null : value;
 }
 
 /** Riel to pay for a dollar amount at the app rate, rounded up (BR-MONEY-005 to 008). */

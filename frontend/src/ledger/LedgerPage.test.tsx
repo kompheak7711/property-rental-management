@@ -604,7 +604,7 @@ describe("Needs check", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
       await within(dialog).findByText(
-        "Type the riel as a whole number, more than 0.",
+        "Type whole riel, more than 0, like 41,000.",
       ),
     ).toBeInTheDocument();
     expect(api.recordRefundRiel).not.toHaveBeenCalled();
@@ -630,6 +630,83 @@ describe("Needs check", () => {
       within(main).getByRole("option", { name: /1021/ }),
     ).toBeInTheDocument();
     expect(within(methodDialog).queryByLabelText("Riel account")).toBeNull();
+  });
+
+  it("TEST-FE-2907 (UX-46, DL-407) the riel paid for a Refund is whole riel and never more than was typed: an unclear amount is refused, and the box points to its message", async () => {
+    const REFUSED = "Type whole riel, more than 0, like 41,000.";
+    /** What was typed, and the riel it is; null when it is refused. */
+    const forms: readonly (readonly [typed: string, riel: number | null])[] = [
+      ["41000", 41_000],
+      ["41,000", 41_000],
+      ["41.000", 41_000],
+      ["41 000", 41_000],
+      ["41,00", null],
+      ["12,5", null],
+      ["12.50", null],
+      ["1,25,000", null],
+      ["0", null],
+    ];
+    const waiting: PostingProblem = {
+      posting_key: "refund:r-7",
+      source_type: "REFUND",
+      source_id: "r-7",
+      event_date: "2027-01-14",
+      problem: "Type the riel paid for this Refund",
+      first_seen_at: "2027-01-14T03:00:00Z",
+      source_number: "RFD270007",
+      source_link: null,
+    };
+    const words = (riel: readonly number[]) =>
+      riel.length === 0
+        ? "nothing sent"
+        : `sent ${riel.map(String).join(", ")}`;
+    for (const [typed, right] of forms) {
+      cleanup();
+      const recordRefundRiel = vi.fn<LedgerApi["recordRefundRiel"]>(() =>
+        Promise.resolve(),
+      );
+      show(
+        "needscheck",
+        fakeApi({
+          needsCheck: vi.fn(() => Promise.resolve([waiting])),
+          recordRefundRiel,
+        }),
+        new Set(["ledger.read", "ledger.money_move"]),
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Enter riel amount" }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      const box = within(dialog).getByLabelText(/Riel paid/);
+      fireEvent.change(box, { target: { value: typed } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      // The press is answered: the riel is sent, or the box is marked.
+      await waitFor(() => {
+        expect(
+          recordRefundRiel.mock.calls.length > 0 ||
+            box.getAttribute("aria-invalid") === "true",
+        ).toBe(true);
+      });
+      const where = `Refund, riel "${typed}"`;
+      const got = words(
+        recordRefundRiel.mock.calls.map(([, body]) => body.riel_minor),
+      );
+      const want = words(right === null ? [] : [right]);
+      expect.soft(got, `${where}: ${got}, expected ${want}`).toBe(want);
+      if (right !== null) continue;
+      const message =
+        (box.getAttribute("aria-describedby") ?? "")
+          .split(/\s+/)
+          .map((id) => document.getElementById(id))
+          .find((element) => element?.classList.contains("ui-error") === true)
+          ?.textContent ?? "no message";
+      expect
+        .soft(
+          message,
+          `${where}: the box points to "${message}", expected "${REFUSED}"`,
+        )
+        .toBe(REFUSED);
+    }
   });
 
   it("TEST-FE-1161 says when nothing waits", async () => {

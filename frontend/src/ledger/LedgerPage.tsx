@@ -23,6 +23,7 @@ import {
 } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { typedRiel } from "../shell/typedAmount";
 import {
   hashForShow,
   openPageInAddress,
@@ -587,14 +588,6 @@ const TYPE_RIEL = "Type the riel paid for this Refund";
 const READY = "Ready: it posts at the next run";
 const RIEL_CORRECTION = "A Refund correction on a riel account cannot post yet";
 
-/** Riel as typed: whole riel, 1 to 15 digits; commas and spaces are allowed. */
-function typedRiel(typed: string): number | null {
-  const value = typed.trim().replace(/[,\s]/g, "");
-  if (!/^\d{1,15}$/.test(value)) return null;
-  const riel = Number(value);
-  return riel > 0 ? riel : null;
-}
-
 /** The problem in the screen's language; text from the database itself is never shown. */
 function problemText(language: Language, problem: string): string {
   if (problem.startsWith(PAY_PREFIX))
@@ -1154,9 +1147,9 @@ function RefundRielDialog({
   const [bad, setBad] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const riel = typedRiel(typed);
-    setBad(riel === null);
-    if (riel !== null) onSave(riel);
+    const riel = typedRiel(typed) ?? 0;
+    setBad(riel === 0);
+    if (riel > 0) onSave(riel);
   }
   return (
     <Dialog
@@ -1173,7 +1166,7 @@ function RefundRielDialog({
           <span className="req">{lt(language, "required")}</span>
         </label>
         <input
-          aria-describedby="rr-riel-h"
+          aria-describedby={bad ? "rr-riel-h rr-riel-e" : "rr-riel-h"}
           aria-invalid={bad}
           autoComplete="off"
           className="ui-num"
@@ -1188,12 +1181,12 @@ function RefundRielDialog({
         <p className="ui-muted" id="rr-riel-h">
           {lt(language, "nc_rr_h")}
         </p>
+        {bad && (
+          <p className="ui-error" id="rr-riel-e" role="alert">
+            {lt(language, "nc_rr_bad")}
+          </p>
+        )}
       </div>
-      {bad && (
-        <p className="ui-error" role="alert">
-          {lt(language, "nc_rr_bad")}
-        </p>
-      )}
       {failure !== null && (
         <p className="ui-error" role="alert">
           {failure}

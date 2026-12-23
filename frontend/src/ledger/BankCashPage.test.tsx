@@ -29,6 +29,7 @@ import {
 } from "../test/ledgerSaves";
 import { BankCashPage } from "./BankCashPage";
 import {
+  type BankBook,
   type BankCash,
   type CashApi,
   cashApi,
@@ -533,9 +534,13 @@ describe("Bank and cash", () => {
     show(api);
     await openTab("Cash count");
     await press("Save count");
-    expect(
-      screen.getByText("Type what you counted in every box."),
-    ).toBeInTheDocument();
+    const messages = [...document.querySelectorAll(".ui-error")].map(
+      (message) => message.textContent,
+    );
+    expect(messages, "Save count with two empty boxes").toEqual([
+      "Type an amount of 0 or more, like 1,250.00.",
+      "Type whole riel, 0 or more, like 41,000.",
+    ]);
     fireEvent.change(screen.getByLabelText("Counted 1010"), {
       target: { value: "499.00" },
     });
@@ -715,7 +720,7 @@ describe("Bank and cash", () => {
   });
 
   it("TEST-FE-2901 the riel rate of Fund transfer is whole riel: 4100, 4,100, 4.100 and 4 100 are 4100, and an unclear rate is refused and never sent", async () => {
-    const REFUSED = "Type the riel amount and the rate.";
+    const REFUSED = "Type the rate in whole riel, more than 0, like 4,100.";
     // 205,000 riel at 4,100 riel for $1 is $50.00.
     const cases: readonly (readonly [typed: string, good: boolean])[] = [
       ["4100", true],
@@ -748,8 +753,8 @@ describe("Bank and cash", () => {
         { target: { value: typed } },
       );
       const shown =
-        /You receive (\$[\d,]+\.\d{2})/.exec(dialog.textContent)?.[1] ??
-        "no amount";
+        /You receive (.+?)\. Book value/.exec(dialog.textContent)?.[1] ??
+        "not shown";
       fireEvent.click(
         within(dialog).getByRole("button", { name: "Transfer funds" }),
       );
@@ -765,10 +770,10 @@ describe("Bank and cash", () => {
       const where = `Fund transfer, 205,000 riel at the rate "${typed}"`;
       expect
         .soft(
-          good ? ["$50.00"] : ["no amount", "$0.00"],
+          shown,
           `${where}: the dollars the dialog says you receive are ${shown}`,
         )
-        .toContain(shown);
+        .toBe(good ? "$50.00" : "—");
       expect
         .soft(outcome(), `${where}: the dialog after Transfer funds`)
         .toBe(good ? "closed" : REFUSED);
@@ -779,6 +784,368 @@ describe("Bank and cash", () => {
         )
         .toEqual(good ? [5_000] : []);
     }
+  });
+
+  it("TEST-FE-2903 (UX-46, DL-407) Fund transfer, Cash count and the riel bank statement read whole riel and never more than was typed; each wrong box is marked with its message at the box, the messages at the boxes go when an account of the transfer changes, and with no clear rate you receive —", async () => {
+    const RIEL = "Type whole riel, more than 0, like 41,000.";
+    const RATE = "Type the rate in whole riel, more than 0, like 4,100.";
+    const DOLLARS = "Type the amount, like 12.50 or 1,250.00.";
+    const FUNDS =
+      "The From account does not have enough funds. Enter a smaller amount.";
+    const COUNTED_RIEL = "Type whole riel, 0 or more, like 41,000.";
+    const COUNTED_DOLLARS = "Type an amount of 0 or more, like 1,250.00.";
+    const STATEMENT_RIEL =
+      "Type the statement balance in whole riel, like 41,000.";
+    const NOT_MARKED = "not marked";
+    /** What was typed, and the riel it is; null when it is refused. */
+    const forms: readonly (readonly [typed: string, riel: number | null])[] = [
+      ["41000", 41_000],
+      ["41,000", 41_000],
+      ["41.000", 41_000],
+      ["41 000", 41_000],
+      ["41,00", null],
+      ["12,5", null],
+      ["12.50", null],
+      ["1,25,000", null],
+    ];
+    /** The message at a marked box that the box points to. */
+    const messageOf = (box: HTMLElement): string => {
+      if (box.getAttribute("aria-invalid") !== "true") return NOT_MARKED;
+      const place = box.closest(".ui-field, td");
+      const messages = (box.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .map((id) => document.getElementById(id))
+        .filter(
+          (element): element is HTMLElement =>
+            element !== null &&
+            element.classList.contains("ui-error") &&
+            place?.contains(element) === true,
+        )
+        .map((element) => element.textContent);
+      return messages.length === 0
+        ? "marked, and points to no message at the box"
+        : messages.join(" | ");
+    };
+    // Each part ends with one failure (expect.soft) that lists its faults.
+    const { state, report } = faultList();
+    const checkBox = (where: string, box: HTMLElement, says: string) => {
+      state(where)("the box", messageOf(box), says);
+    };
+    const checkSent = (
+      where: string,
+      sent: readonly (number | null | undefined)[],
+      right: number | null,
+    ) => {
+      const words = (riel: readonly (number | null | undefined)[]) =>
+        riel.length === 0
+          ? "nothing sent"
+          : `sent ${riel.map(String).join(", ")} riel`;
+      state(where)(
+        "the save",
+        words(sent),
+        words(right === null ? [] : [right]),
+      );
+    };
+
+    // 1. Fund transfer. Riel cash holds 410,000 riel, worth $100.20 in the books.
+    const AMOUNT = /^Amount/;
+    const RIEL_OUT = /^Riel amount/;
+    const RIEL_IN = /^Riel received/;
+    const RATE_BOX = "Exchange rate (riel per $1)";
+    type Typed = readonly (readonly [label: string | RegExp, value: string])[];
+    const openTransfer = async (
+      api: CashApi,
+      from: string,
+      to: string,
+      typed: Typed,
+    ): Promise<HTMLElement> => {
+      cleanup();
+      show(api);
+      await press("Fund transfer");
+      const dialog = await screen.findByRole("dialog");
+      type(dialog, "From", from);
+      type(dialog, "To", to);
+      for (const [label, value] of typed) type(dialog, label, value);
+      return dialog;
+    };
+    const send = async (dialog: HTMLElement) => {
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Transfer funds" }),
+      );
+      await settled();
+    };
+    const sentRiel = (api: CashApi) =>
+      vi.mocked(api.moveMoney).mock.calls.map(([, body]) => {
+        return body.riel_amount_minor;
+      });
+    const ways: readonly {
+      name: string;
+      from: string;
+      to: string;
+      box: RegExp;
+      first: Typed;
+    }[] = [
+      { name: "riel", from: "1011", to: "1020", box: RIEL_OUT, first: [] },
+      {
+        name: "riel received",
+        from: "1010",
+        to: "1011",
+        box: RIEL_IN,
+        first: [[AMOUNT, "10"]],
+      },
+    ];
+    for (const { name, from, to, box, first } of ways)
+      for (const [typed, right] of [...forms, ["0", null] as const]) {
+        const api = fakeApi();
+        const dialog = await openTransfer(api, from, to, [
+          ...first,
+          [box, typed],
+        ]);
+        const field = within(dialog).getByLabelText(box);
+        await send(dialog);
+        const where = `Fund transfer, ${name} "${typed}"`;
+        checkSent(where, sentRiel(api), right);
+        if (right === null) checkBox(where, field, RIEL);
+      }
+
+    // The other wrong boxes; both the riel and the rate are marked at one press.
+    const wrong: readonly {
+      name: string;
+      from: string;
+      typed: Typed;
+      says: Typed;
+    }[] = [
+      {
+        name: 'riel "41,000" at the rate "41,00"',
+        from: "1011",
+        typed: [
+          [RIEL_OUT, "41,000"],
+          [RATE_BOX, "41,00"],
+        ],
+        says: [
+          [RIEL_OUT, NOT_MARKED],
+          [RATE_BOX, RATE],
+        ],
+      },
+      {
+        name: 'riel "12.50" at the rate "0"',
+        from: "1011",
+        typed: [
+          [RIEL_OUT, "12.50"],
+          [RATE_BOX, "0"],
+        ],
+        says: [
+          [RIEL_OUT, RIEL],
+          [RATE_BOX, RATE],
+        ],
+      },
+      {
+        name: 'riel "410,001", more than is held',
+        from: "1011",
+        typed: [[RIEL_OUT, "410,001"]],
+        says: [
+          [RIEL_OUT, FUNDS],
+          [RATE_BOX, NOT_MARKED],
+        ],
+      },
+      {
+        name: 'dollars "12,5"',
+        from: "1010",
+        typed: [[AMOUNT, "12,5"]],
+        says: [[AMOUNT, DOLLARS]],
+      },
+      {
+        name: 'dollars "600", more than is held',
+        from: "1010",
+        typed: [[AMOUNT, "600"]],
+        says: [[AMOUNT, FUNDS]],
+      },
+    ];
+    for (const { name, from, typed, says } of wrong) {
+      const api = fakeApi();
+      const dialog = await openTransfer(api, from, "1020", typed);
+      const fields = says.map(
+        ([label, message]) =>
+          [label, within(dialog).getByLabelText(label), message] as const,
+      );
+      await send(dialog);
+      const where = `Fund transfer, ${name}`;
+      checkSent(where, sentRiel(api), null);
+      for (const [label, field, message] of fields)
+        checkBox(`${where}, the box ${String(label)}`, field, message);
+    }
+
+    // Another account: the messages at the boxes were about the old one.
+    const changes: readonly {
+      name: string;
+      from: string;
+      typed: Typed;
+      change: readonly [label: "From" | "To", code: string];
+    }[] = [
+      {
+        name: 'riel "12.50" refused, then From is dollar cash',
+        from: "1011",
+        typed: [[RIEL_OUT, "12.50"]],
+        change: ["From", "1010"],
+      },
+      {
+        name: "not enough funds, then From is the bank",
+        from: "1010",
+        typed: [[AMOUNT, "600"]],
+        change: ["From", "1020"],
+      },
+      {
+        name: 'dollars "12,5" refused, then To is riel cash',
+        from: "1010",
+        typed: [[AMOUNT, "12,5"]],
+        change: ["To", "1011"],
+      },
+    ];
+    for (const { name, from, typed, change } of changes) {
+      const dialog = await openTransfer(fakeApi(), from, "1020", typed);
+      await send(dialog);
+      // The set-up: the first press is refused with a message.
+      expect(
+        dialog.querySelectorAll(".ui-error").length,
+        `Fund transfer, ${name}: the messages before the change`,
+      ).toBeGreaterThan(0);
+      type(dialog, ...change);
+      const left = [
+        ...dialog.querySelectorAll('[aria-invalid="true"], .ui-error'),
+      ].map((element) =>
+        element.classList.contains("ui-error")
+          ? `"${element.textContent}"`
+          : `the marked box ${element.id}`,
+      );
+      state(`Fund transfer, ${name}`)(
+        "still there after the change",
+        left.join(", ") || "nothing",
+        "nothing",
+      );
+    }
+
+    // With no clear rate the dollars are not known: "—", and no gain or loss (UX-50).
+    for (const rate of ["", "0", "41,00"]) {
+      const dialog = await openTransfer(fakeApi(), "1011", "1020", [
+        [RIEL_OUT, "205,000"],
+        [RATE_BOX, rate],
+      ]);
+      const line =
+        [...dialog.querySelectorAll("p")]
+          .map((element) => element.textContent.trim())
+          .find((text) => text.startsWith("You receive")) ?? "no line";
+      state(`Fund transfer, 205,000 riel at the rate "${rate}"`)(
+        "the dialog says",
+        line,
+        "You receive —. Book value of this riel: $50.10.",
+      );
+    }
+    report("Fund transfer");
+
+    // 2. Cash count: 0 is a count. The books hold $500.00 and $100.00 of riel.
+    const openCount = async (api: CashApi, dollars: string, riel: string) => {
+      cleanup();
+      show(api);
+      await openTab("Cash count");
+      const boxes = {
+        dollars: await screen.findByLabelText("Counted 1010"),
+        riel: screen.getByLabelText("Counted 1011"),
+      };
+      fireEvent.change(boxes.dollars, { target: { value: dollars } });
+      fireEvent.change(boxes.riel, { target: { value: riel } });
+      type(document.body, "Reason for any difference", "Made-up reason");
+      await press("Save count");
+      await settled();
+      return boxes;
+    };
+    for (const [typed, right] of [...forms, ["0", 0] as const]) {
+      const api = fakeApi();
+      const boxes = await openCount(api, "500.00", typed);
+      const where = `Cash count, riel "${typed}"`;
+      checkSent(
+        where,
+        vi
+          .mocked(api.countCash)
+          .mock.calls.filter(([, body]) => body.account_code === "1011")
+          .map(([, body]) => body.counted_riel),
+        right,
+      );
+      if (right !== null) continue;
+      checkBox(where, boxes.riel, COUNTED_RIEL);
+      checkBox(`${where}, the dollar box`, boxes.dollars, NOT_MARKED);
+    }
+    for (const [dollars, riel, rielSays] of [
+      ["12,5", "410,000", NOT_MARKED],
+      ["", "", COUNTED_RIEL],
+    ] as const) {
+      const api = fakeApi();
+      const boxes = await openCount(api, dollars, riel);
+      const where = `Cash count, dollars "${dollars}" and riel "${riel}"`;
+      state(where)(
+        "the counts sent",
+        String(vi.mocked(api.countCash).mock.calls.length),
+        "0",
+      );
+      checkBox(`${where}, the dollar box`, boxes.dollars, COUNTED_DOLLARS);
+      checkBox(`${where}, the riel box`, boxes.riel, rielSays);
+    }
+    report("Cash count");
+
+    // 3. The bank statement. A minus is allowed here. The books hold the riel that the digits alone
+    // make, so a balance that is read too large matches and can be sent.
+    const statementOf = async (bank: BankBook, typed: string) => {
+      const api = fakeApi({
+        read: vi.fn(() => Promise.resolve({ ...DATA, banks: [bank] })),
+      });
+      cleanup();
+      show(api);
+      const box = await screen.findByLabelText(
+        "ABA statement balance on 31/10/2026",
+      );
+      fireEvent.change(box, { target: { value: typed } });
+      return { api, box };
+    };
+    for (const [typed, right] of [
+      ...forms,
+      ["0", 0] as const,
+      ["-41,000", -41_000] as const,
+      ["-41,00", null] as const,
+    ]) {
+      const digits = Number(typed.replace(/\D/g, ""));
+      const { api, box } = await statementOf(
+        {
+          code: "1021",
+          name_en: "ABA Bank · KHR account",
+          name_km: null,
+          cash_kind: "BANK_KHR",
+          book_cents: 1_000,
+          riel_held: typed.startsWith("-") ? -digits : digits,
+          lines: [],
+          match: null,
+        },
+        typed,
+      );
+      const where = `Riel bank statement, "${typed}"`;
+      checkBox(where, box, right === null ? STATEMENT_RIEL : NOT_MARKED);
+      fireEvent.click(
+        screen.getByRole("button", { name: "Mark as reconciled" }),
+      );
+      await settled();
+      checkSent(
+        where,
+        vi
+          .mocked(api.matchBank)
+          .mock.calls.map(([, body]) => body.statement_riel),
+        right,
+      );
+    }
+    const { box } = await statementOf(BANK, "12,5");
+    checkBox(
+      'Dollar bank statement, "12,5"',
+      box,
+      "Type the statement balance.",
+    );
+    report("The bank statement");
   });
 
   it("TEST-FE-1188 tops up petty cash only up to the float", async () => {

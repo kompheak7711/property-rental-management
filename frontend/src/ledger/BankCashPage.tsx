@@ -65,12 +65,6 @@ function riel(amount: number): string {
   return `${Math.round(amount).toLocaleString("en-US")} ៛`;
 }
 
-/** Whole riel typed with or without commas; null when it is not a whole number. */
-function rielFromText(value: string): number | null {
-  const plain = value.replace(/[,\s]/g, "");
-  return /^\d{1,15}$/.test(plain) ? Number(plain) : null;
-}
-
 /**
  * A statement balance can be below zero when the account is overdrawn
  * (owner 28/11/2026): a leading minus sign is allowed here only.
@@ -607,10 +601,7 @@ function BankPart({
       </div>
     );
   }
-  const typed = signedFromText(
-    statement,
-    inRiel ? rielFromText : centsFromText,
-  );
+  const typed = signedFromText(statement, inRiel ? typedRiel : centsFromText);
   const less = bank.lines
     .filter((line) => notYet.has(line.line_id))
     .reduce((sum, line) => sum + amountOf(line), 0);
@@ -646,7 +637,9 @@ function BankPart({
         <div className="ui-money">
           <span aria-hidden="true">{inRiel ? "៛" : "$"}</span>
           <input
-            aria-describedby={`${fieldId}-h`}
+            aria-describedby={
+              typed === null ? `${fieldId}-h ${fieldId}-e` : `${fieldId}-h`
+            }
             aria-invalid={typed === null}
             autoComplete="off"
             disabled={!canMatch}
@@ -822,6 +815,8 @@ function CashPart({
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** The accounts whose typed count is not clear: each box is marked, with its message at the box. */
+  const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
   const [reasonError, setReasonError] = useState<string | null>(null);
   const countTable = useCardLabels();
   const open = cash.filter(
@@ -834,7 +829,7 @@ function CashPart({
     const value = (typed[account.code] ?? "").trim();
     if (value === "") return null;
     if (account.cash_kind === "CASH_KHR") {
-      const amount = rielFromText(value);
+      const amount = typedRiel(value);
       return amount === null || rate === null
         ? null
         : rielCents(amount, rate.khr_per_usd);
@@ -914,11 +909,10 @@ function CashPart({
       return;
     }
     const values = rest.map((account) => [account, worth(account)] as const);
-    if (values.some(([, value]) => value === null)) {
-      setError(lt(language, "cc_e_all"));
-      return;
-    }
+    const unclear = values.filter(([, value]) => value === null);
     setError(null);
+    setWrong(new Set(unclear.map(([account]) => account.code)));
+    if (unclear.length > 0) return;
     const differs = values.some(
       ([account, value]) => value !== account.book_cents,
     );
@@ -937,9 +931,7 @@ function CashPart({
               account_code: account.code,
               counted_on: month.ends_on,
               counted_cents: khr ? null : value,
-              counted_riel: khr
-                ? rielFromText(typed[account.code] ?? "")
-                : null,
+              counted_riel: khr ? typedRiel(typed[account.code] ?? "") : null,
               exchange_rate_record_id: khr ? (rate?.id ?? null) : null,
               reason: value === account.book_cents ? null : reason.trim(),
             });
@@ -1051,7 +1043,7 @@ function CashPart({
                       <>
                         <span className="ui-num">
                           {khr
-                            ? riel(rielFromText(typed[account.code] ?? "") ?? 0)
+                            ? riel(typedRiel(typed[account.code] ?? "") ?? 0)
                             : money(value)}
                         </span>{" "}
                         {sent.get(account.code) === true ? (
@@ -1072,6 +1064,10 @@ function CashPart({
                         <div className="ui-money">
                           <span aria-hidden="true">{khr ? "៛" : "$"}</span>
                           <input
+                            aria-describedby={
+                              wrong.has(account.code) ? `${id}-e` : undefined
+                            }
+                            aria-invalid={wrong.has(account.code)}
                             autoComplete="off"
                             disabled={!canCount}
                             id={id}
@@ -1085,6 +1081,14 @@ function CashPart({
                             value={typed[account.code] ?? ""}
                           />
                         </div>
+                        <FieldError
+                          id={`${id}-e`}
+                          text={
+                            wrong.has(account.code)
+                              ? lt(language, khr ? "cc_e_riel" : "bu_e_amt")
+                              : null
+                          }
+                        />
                       </>
                     )}
                   </td>
@@ -1507,6 +1511,14 @@ interface MoneyDialogProps {
   onSaved: (text: string) => void;
 }
 
+interface MoveErrors {
+  dollars: string | null;
+  riel: string | null;
+  rate: string | null;
+}
+
+const NO_MOVE_ERRORS: MoveErrors = { dollars: null, riel: null, rate: null };
+
 function MoveDialog({
   language,
   propertyId,
@@ -1529,22 +1541,46 @@ function MoveDialog({
   const [rateText, setRateText] = useState(
     data.rate === null ? "" : String(data.rate.khr_per_usd),
   );
+  /** The message at the foot: about the accounts or today's rate, not about a typed amount. */
   const [error, setError] = useState<string | null>(null);
+  /** The messages at the boxes. */
+  const [wrong, setWrong] = useState<MoveErrors>(NO_MOVE_ERRORS);
   // Riel cash and the riel bank account both take riel (owner 04/11/2026).
   const isRiel = (kind: string) => kind === "CASH_KHR" || kind === "BANK_KHR";
   const out = isRiel(kindOf(from));
   const into = isRiel(kindOf(to));
-  const rielAmount = rielFromText(rielText);
-  // Whole riel only (DL-407): 4.100 is 4100, and an unclear rate is refused, like 0.
+  // Whole riel only (DL-407): 4.100 is 4100. An unclear amount or rate is refused, like 0.
+  const rielAmount = typedRiel(rielText);
   const rate = typedRiel(rateText) ?? 0;
   const held = kindOf(from) === "BANK_KHR" ? data.riel_bank : data.riel;
   const bookShare =
     out && rielAmount !== null && held !== null && held.held_riel > 0
       ? Math.round((held.book_cents * rielAmount) / held.held_riel)
       : 0;
+  // Null while the dollars are not known: the dialog then says "—", never $0.00 (UX-50).
   const got =
-    out && rielAmount !== null && rate > 0 ? rielCents(rielAmount, rate) : 0;
-  const gain = got - bookShare;
+    out && rielAmount !== null && rate > 0 ? rielCents(rielAmount, rate) : null;
+  const gain = got === null ? null : got - bookShare;
+
+  /** The dollar and the riel box replace each other, and "not enough funds" was about the old
+   * account, so the messages at the boxes go with a new account. */
+  function changeAccount(set: (code: string) => void, code: string) {
+    set(code);
+    setWrong(NO_MOVE_ERRORS);
+  }
+
+  function rielOutError(): string | null {
+    if (rielAmount === null || rielAmount <= 0)
+      return lt(language, "er_e_riel");
+    return held === null || rielAmount > held.held_riel || bookShare < 1
+      ? lt(language, "mm_e_bal")
+      : null;
+  }
+
+  function dollarsError(cents: number | null): string | null {
+    if (cents === null || cents <= 0) return lt(language, "x_e_amt");
+    return cents > balanceOf(data, from) ? lt(language, "mm_e_bal") : null;
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1557,42 +1593,31 @@ function MoveDialog({
       return;
     }
     if (day === "") return;
-    let body;
-    if (out) {
-      if (rielAmount === null || rielAmount <= 0 || !(rate > 0)) {
-        setError(lt(language, "mm_e_riel"));
-        return;
-      }
-      if (held === null || rielAmount > held.held_riel || bookShare < 1) {
-        setError(lt(language, "mm_e_bal"));
-        return;
-      }
-      body = {
-        amount_cents: bookShare,
-        received_cents: got,
-        riel_amount_minor: rielAmount,
-      };
-    } else {
-      const cents = centsFromText(amount);
-      if (cents === null || cents <= 0) {
-        setError(lt(language, "x_e_amt"));
-        return;
-      }
-      if (cents > balanceOf(data, from)) {
-        setError(lt(language, "mm_e_bal"));
-        return;
-      }
-      if (into && (rielAmount === null || rielAmount <= 0)) {
-        setError(lt(language, "mm_e_riel"));
-        return;
-      }
-      body = {
-        amount_cents: cents,
-        received_cents: null,
-        riel_amount_minor: into ? rielAmount : null,
-      };
-    }
+    const cents = out ? bookShare : centsFromText(amount);
+    const rielInWrong = into && (rielAmount === null || rielAmount <= 0);
+    const found: MoveErrors = out
+      ? {
+          dollars: null,
+          riel: rielOutError(),
+          rate: rate > 0 ? null : lt(language, "mm_e_rate"),
+        }
+      : {
+          dollars: dollarsError(cents),
+          riel: rielInWrong ? lt(language, "er_e_riel") : null,
+          rate: null,
+        };
     setError(null);
+    setWrong(found);
+    if (
+      cents === null ||
+      Object.values(found).some((message) => message !== null)
+    )
+      return;
+    const body = {
+      amount_cents: cents,
+      received_cents: got,
+      riel_amount_minor: out || into ? rielAmount : null,
+    };
     work.run(async () => {
       const made = await api.moveMoney(
         propertyId,
@@ -1629,7 +1654,9 @@ function MoveDialog({
           id="mm-from"
           label={lt(language, "mm_from")}
           language={language}
-          onChange={setFrom}
+          onChange={(code) => {
+            changeAccount(setFrom, code);
+          }}
           value={from}
         />
         <AccountSelect
@@ -1637,7 +1664,9 @@ function MoveDialog({
           id="mm-to"
           label={lt(language, "mm_to")}
           language={language}
-          onChange={setTo}
+          onChange={(code) => {
+            changeAccount(setTo, code);
+          }}
           value={to}
         />
       </div>
@@ -1650,7 +1679,7 @@ function MoveDialog({
         />
         {!out && (
           <AmountField
-            error={null}
+            error={wrong.dollars}
             id="mm-amount"
             label={lt(language, "amount")}
             language={language}
@@ -1662,7 +1691,7 @@ function MoveDialog({
       {out && (
         <div className="ui-row2">
           <AmountField
-            error={null}
+            error={wrong.riel}
             id="mm-riel"
             label={lt(language, "mm_riel")}
             language={language}
@@ -1673,7 +1702,10 @@ function MoveDialog({
           <div className="ui-field">
             <label htmlFor="mm-rate">{lt(language, "mm_rate")}</label>
             <input
-              aria-describedby="mm-rate-h"
+              aria-describedby={
+                wrong.rate === null ? "mm-rate-h" : "mm-rate-h mm-rate-e"
+              }
+              aria-invalid={wrong.rate !== null}
               autoComplete="off"
               className="ui-num"
               id="mm-rate"
@@ -1686,12 +1718,14 @@ function MoveDialog({
             <p className="ui-muted" id="mm-rate-h">
               {lt(language, "mm_rate_h")}
             </p>
+            <FieldError id="mm-rate-e" text={wrong.rate} />
           </div>
         </div>
       )}
       {into && (
         <AmountField
-          error={null}
+          // From riel to riel, one amount fills both boxes: only the first is marked.
+          error={out ? null : wrong.riel}
           help={lt(language, "mm_riel_in_h")}
           id="mm-riel-in"
           label={lt(language, "mm_riel_in")}
@@ -1706,11 +1740,13 @@ function MoveDialog({
           {lt(
             language,
             "mm_prev",
-            money(got),
+            got === null ? "—" : money(got),
             money(bookShare),
-            gain >= 0
-              ? lt(language, "mm_gain", money(gain))
-              : lt(language, "mm_loss", money(-gain)),
+            gain === null
+              ? ""
+              : gain >= 0
+                ? lt(language, "mm_gain", money(gain))
+                : lt(language, "mm_loss", money(-gain)),
           )}
         </p>
       )}

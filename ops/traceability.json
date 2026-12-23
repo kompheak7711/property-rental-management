@@ -70471,6 +70471,16 @@
       "notes": "Property screen (owner 14/11/2026): on the New Problem report form a long type name takes two boxes, Yes and No sit in one row, and Save is the last button."
     },
     {
+      "test_id": "TEST-FE-2909",
+      "upstream_ids": [
+        "DL-407"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/problems/ProblemReportsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A Repair cost in riel is whole riel (task T67b): 41000, 41,000, 41.000 and 41 000 are sent as 41,000 riel; 41,00, 12,5, 12.50, 1,25,000 and 0 are refused with a message and never sent."
+    },
+    {
       "test_id": "test_migrations_411_and_412_follow_401_and_are_forward_only",
       "upstream_ids": [
         "UI-008"
@@ -81290,6 +81300,17 @@
       "notes": "After a new month or date is picked on Profit and loss, Budget vs actual, Balance sheet, Trial balance or Cash flow (task T34, UX-45), the figures read for the old date are gone and the page says Loading… until the new read answers; then the new figures show."
     },
     {
+      "test_id": "TEST-FE-2907",
+      "upstream_ids": [
+        "DL-317",
+        "DL-407"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/LedgerPage.test.tsx",
+      "status": "implemented",
+      "notes": "The riel paid for a Refund is whole riel (task T67b, UX-46): 41000, 41,000, 41.000 and 41 000 are sent as 41,000 riel; 41,00, 12,5, 12.50, 1,25,000 and 0 are never sent, and the marked box points to its message."
+    },
+    {
       "test_id": "TEST-FE-2620",
       "upstream_ids": [
         "DL-343"
@@ -83566,6 +83587,17 @@
       "notes": "The total of a read bill that cannot fill the amount is never silent (task T61): Record a bill, Add supplier bill and Record bill say that there is no riel rate, with the riel total, or that no clear total was read; New Expense report, which keeps riel, says the second. A total that is not used is not counted as a field that was read."
     },
     {
+      "test_id": "TEST-FE-2905",
+      "upstream_ids": [
+        "DL-317",
+        "DL-407"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/SpendingPage.test.tsx",
+      "status": "implemented",
+      "notes": "An Expense request in riel is whole riel (task T67b, UX-46): 41000, 41,000, 41.000 and 41 000 are sent as 41,000 riel; 41,00, 12,5, 12.50, 1,25,000 and 0 are never sent, and the marked box points to the riel message. A change of currency takes the old message away."
+    },
+    {
       "test_id": "TEST-FE-2774",
       "upstream_ids": [
         "DL-388"
@@ -83921,6 +83953,16 @@
       "notes": "Receive payment (UX-45): while the payment methods load the Method list says Loading; a failed methods or riel rate read shows the failed notice with Retry, never an empty Method list and never Not available; Retry reads again; a real no-rate answer stays Not available with no Retry."
     },
     {
+      "test_id": "TEST-FE-2911",
+      "upstream_ids": [
+        "DL-407"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment in riel is whole riel (task T67b): 40871, 40,871, 40.871 and 40 871 open the confirm step for 40,871 riel; 408,71, 4,08,71, 12,5, 12.50, 1,25,000 and 0 are refused with a message and open no confirm step."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"
@@ -84049,6 +84091,18 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "The riel rate of Fund transfer is whole riel: 4100, 4,100, 4.100 and 4 100 are 4100 riel for $1, so 205,000 riel is $50.00 on the screen and in what is sent. An unclear rate (41,00, 41 00, 4,1,00, 4.1, 4100.50) and 0 are refused with a message, show no dollars received and are never sent."
+    },
+    {
+      "test_id": "TEST-FE-2903",
+      "upstream_ids": [
+        "DL-317",
+        "DL-407",
+        "UI-013"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Fund transfer, Cash count and the riel bank statement read whole riel (task T67b, UX-46): 41000, 41,000, 41.000 and 41 000 are 41,000 riel; 41,00, 12,5, 12.50 and 1,25,000 are never sent. Each wrong box, the rate and the dollar boxes too, is marked and points to its message at the box; in Fund transfer these messages go when the From or To account changes. With an empty, unclear or 0 rate Fund transfer says You receive — with the book value and no gain or loss (UX-50)."
     },
     {
       "test_id": "TEST-FE-2872",

@@ -924,6 +924,66 @@ describe("Building › Problem reports (V1.1 part 7, DL-124)", () => {
     ).toBeNull();
   });
 
+  it("TEST-FE-2909 (DL-407) a Repair cost in riel is whole riel and never more than was typed: an unclear amount is refused with its message", async () => {
+    const REFUSED = "Enter whole riel, for example 40000.";
+    /** What was typed, and the riel it is; null when it is refused. */
+    const forms: readonly (readonly [typed: string, riel: number | null])[] = [
+      ["41000", 41_000],
+      ["41,000", 41_000],
+      ["41.000", 41_000],
+      ["41 000", 41_000],
+      ["41,00", null],
+      ["12,5", null],
+      ["12.50", null],
+      ["1,25,000", null],
+      ["0", null],
+    ];
+    const done = report({
+      status: "DONE",
+      state: "DONE",
+      pays: "OWNER",
+      done_at: "2026-11-04T02:30:00Z",
+      version: 7,
+    });
+    const words = (riel: readonly number[]) =>
+      riel.length === 0
+        ? "nothing sent"
+        : `sent ${riel.map(String).join(", ")}`;
+    for (const [typed, right] of forms) {
+      cleanup();
+      window.location.hash = "#/problems/pr:r-1";
+      const cost = vi.fn<ProblemsApi["cost"]>(() => Promise.resolve(done));
+      show(apiOf({ get: vi.fn(() => Promise.resolve(done)), cost }), STAFF);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Enter the cost" }),
+      );
+      const dialog = screen.getByRole("dialog");
+      for (const [label, value] of [
+        ["Kind", "PARTS"],
+        ["What", "New tap"],
+        ["Currency", "KHR"],
+        ["Amount", typed],
+      ] as const)
+        fireEvent.change(within(dialog).getByLabelText(label), {
+          target: { value },
+        });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      const refused = () => within(dialog).queryByText(REFUSED) !== null;
+      // The press is answered: the cost is sent, or the message shows.
+      await waitFor(() => {
+        expect(cost.mock.calls.length > 0 || refused()).toBe(true);
+      });
+      const where = `Repair cost, riel "${typed}"`;
+      const got = words(
+        cost.mock.calls.flatMap(([, , body]) =>
+          body.lines.map((line) => line.amount_minor),
+        ),
+      );
+      const want = words(right === null ? [] : [right]);
+      expect.soft(got, `${where}: ${got}, expected ${want}`).toBe(want);
+    }
+  });
+
   it("TEST-FE-1292 Repair cost check: a Manager with Check repair costs confirms the receipt, how it was paid and the day; the box then shows the Expense reports with links and their status", async () => {
     window.location.hash = "#/problems/pr:r-1";
     const waiting = report({
