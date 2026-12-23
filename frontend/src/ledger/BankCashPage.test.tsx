@@ -714,6 +714,73 @@ describe("Bank and cash", () => {
     );
   });
 
+  it("TEST-FE-2901 the riel rate of Fund transfer is whole riel: 4100, 4,100, 4.100 and 4 100 are 4100, and an unclear rate is refused and never sent", async () => {
+    const REFUSED = "Type the riel amount and the rate.";
+    // 205,000 riel at 4,100 riel for $1 is $50.00.
+    const cases: readonly (readonly [typed: string, good: boolean])[] = [
+      ["4100", true],
+      ["4,100", true],
+      ["4.100", true],
+      ["4 100", true],
+      ["41,00", false],
+      ["41 00", false],
+      ["4,1,00", false],
+      ["4.1", false],
+      ["4100.50", false],
+      ["0", false],
+    ];
+    for (const [typed, good] of cases) {
+      cleanup();
+      const moveMoney = vi.fn<CashApi["moveMoney"]>(() =>
+        Promise.resolve("move-1"),
+      );
+      show(fakeApi({ moveMoney }));
+      await press("Fund transfer");
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("From"), {
+        target: { value: "1011" },
+      });
+      fireEvent.change(within(dialog).getByLabelText(/^Riel amount/), {
+        target: { value: "205,000" },
+      });
+      fireEvent.change(
+        within(dialog).getByLabelText("Exchange rate (riel per $1)"),
+        { target: { value: typed } },
+      );
+      const shown =
+        /You receive (\$[\d,]+\.\d{2})/.exec(dialog.textContent)?.[1] ??
+        "no amount";
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Transfer funds" }),
+      );
+      const outcome = () => {
+        const open = screen.queryByRole("dialog");
+        return open === null
+          ? "closed"
+          : (open.querySelector(".ui-error")?.textContent ?? "open");
+      };
+      await waitFor(() => {
+        expect(outcome()).not.toBe("open");
+      });
+      const where = `Fund transfer, 205,000 riel at the rate "${typed}"`;
+      expect
+        .soft(
+          good ? ["$50.00"] : ["no amount", "$0.00"],
+          `${where}: the dollars the dialog says you receive are ${shown}`,
+        )
+        .toContain(shown);
+      expect
+        .soft(outcome(), `${where}: the dialog after Transfer funds`)
+        .toBe(good ? "closed" : REFUSED);
+      expect
+        .soft(
+          moveMoney.mock.calls.map(([, body]) => body.received_cents),
+          `${where}: the cents received that the app sent`,
+        )
+        .toEqual(good ? [5_000] : []);
+    }
+  });
+
   it("TEST-FE-1188 tops up petty cash only up to the float", async () => {
     const api = fakeApi();
     show(api);
