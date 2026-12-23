@@ -47021,6 +47021,19 @@
       "notes": "The coarse per-process flood guard refuses a username after 20 tries in 15 minutes even with the right password, and a source after 100 tries, with the same rejection and no session; from sub-slice L3b the database wait answers first (the 3rd wrong try for the username and the 20th from one source start waits), the flood guard still refuses the 21st and the 101st try, the username's wait survives a new flow object and another account signs in from another source (login slice sub-slice L3a-1 review round 1 and L3b, DL-081)."
     },
     {
+      "test_id": "test_only_development_gets_12_idle_hours_and_7_days",
+      "upstream_ids": [
+        "API-097",
+        "DB-AUTH-004",
+        "DL-401",
+        "SEC-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_auth_flow_migration.py",
+      "status": "implemented",
+      "notes": "A sign-in through create_app stores a session of 12 idle hours and 7 days in all only when APP_ENVIRONMENT is set and is exactly development; unset, another spelling, test, staging and production store 30 minutes and 24 hours, read from the stored row (T55, DL-401)."
+    },
+    {
       "test_id": "test_the_resolver_gives_the_session_account_its_bundle_grants_and_records_activity",
       "upstream_ids": [
         "API-008",
@@ -47067,6 +47080,19 @@
       "test_path": "backend/tests/test_session_actor_migration.py",
       "status": "implemented",
       "notes": "No cookie, an unknown or too long token, a signed-out session, a session idle for 31 minutes, the session of an account disabled after sign-in and a session of a Manager (MFA policy required) all give no actor, and the disabled, idle and Manager sessions get no activity (login slice sub-slice L3a-2 and its review round 2, DL-081)."
+    },
+    {
+      "test_id": "test_a_development_session_ends_after_12_idle_hours_and_7_days",
+      "upstream_ids": [
+        "API-097",
+        "DB-AUTH-004",
+        "DL-401",
+        "SEC-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_session_actor_migration.py",
+      "status": "implemented",
+      "notes": "A development session gives its actor one minute before 12 idle hours and one minute before 7 days in all, and none one minute after each; activity moves the idle end on by 12 hours but never past the 7 days, which never move; the session length cannot be changed, and the runtime role can write it only at the insert (T55, DL-401)."
     },
     {
       "test_id": "test_only_identity_read_self_gets_the_actor_scope_of_the_actor_itself",
@@ -47710,6 +47736,19 @@
       "test_path": "backend/tests/test_sign_in_code_migration.py",
       "status": "implemented",
       "notes": "A totp proof counts only while its sign-in code is active: a session made with the code is no longer read and gives no actor once the code is turned off, even without a revocation (login slice sub-slice L3c-2a review round 2, DL-081)."
+    },
+    {
+      "test_id": "test_a_sign_in_with_the_code_gets_the_long_session_only_in_development",
+      "upstream_ids": [
+        "API-096",
+        "DB-AUTH-004",
+        "DL-401",
+        "SEC-017"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_sign_in_code_migration.py",
+      "status": "implemented",
+      "notes": "A sign-in through create_app completed with the sign-in code stores a session of 12 idle hours and 7 days in all with APP_ENVIRONMENT=development, and of 30 minutes and 24 hours with production, read from the stored row (T55, DL-401)."
     },
     {
       "test_id": "test_the_key_identifier_of_a_new_sign_in_code_names_the_key_without_showing_it",
@@ -50127,12 +50166,13 @@
       "upstream_ids": [
         "SEC-073",
         "DEPLOY-019",
-        "DL-081"
+        "DL-081",
+        "DL-401"
       ],
       "test_level": "operational",
       "test_path": "backend/tests/test_local_run_scripts.py",
       "status": "implemented",
-      "notes": "Every script of scripts/local parses, never expands a secret from `cat` into a command argument and never traces; the API reads its database addresses from their files and starts in production mode with the key on descriptor 4 on 127.0.0.1:8000; the Owner set-up opens the bootstrap address on descriptor 3 and the blocklist on 5 (login slice sub-slice L7c, Q-2026-10-24-189, DL-081)."
+      "notes": "Every script of scripts/local parses, never expands a secret from `cat` into a command argument and never traces; the API reads its database addresses from their files and starts as development (the long session of DL-401) with the key on descriptor 4 on 127.0.0.1:8000; the Owner set-up opens the bootstrap address on descriptor 3 and the blocklist on 5 (login slice sub-slice L7c, Q-2026-10-24-189, DL-081)."
     },
     {
       "test_id": "test_the_secrets_script_makes_private_files_and_prints_no_secret",
@@ -50265,6 +50305,17 @@
       "test_path": "backend/tests/test_runtime_secrets.py",
       "status": "implemented",
       "notes": "The key reader's copy of an inherited /dev/fd/<n> refuses a closed descriptor, a pipe (at once, never waiting) and, when not run as root, a private file the person owns (login slice sub-slice L7c review round 3, DL-081)."
+    },
+    {
+      "test_id": "test_only_development_asks_for_the_long_session",
+      "upstream_ids": [
+        "DL-401",
+        "SEC-017"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_runtime_secrets.py",
+      "status": "implemented",
+      "notes": "create_app asks the sign-in flow for the long development session only when APP_ENVIRONMENT is set and is exactly development; unset, another spelling, test, staging and production ask for the standard one (T55, DL-401)."
     },
     {
       "test_id": "test_install_uses_kwh_or_m3_and_refuses_another_unit_code",

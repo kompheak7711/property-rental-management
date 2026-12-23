@@ -673,6 +673,11 @@ absolute expiry at 24 hours. Operators may not weaken these values through an
 undocumented environment override. TLS, Secure/HttpOnly/SameSite cookies where
 applicable, CSRF controls, revocation, and high-risk reauthentication remain enabled.
 
+Amended by DL-401: the one documented exception is `APP_ENVIRONMENT=development`, which the Mac
+test app uses: 12 hours without use and 7 days in all. The cloud server sets
+`APP_ENVIRONMENT=production` and keeps 30 minutes and 24 hours, as does an API with the setting
+unset. Never set `development` on a server that holds the live data.
+
 ## DEPLOY-070 — Initial Owner Bootstrap Operation
 
 Deployment documentation provides a protected server-side command-line bootstrap that

@@ -86,7 +86,7 @@ from property_rental.auth_api import (
     UnavailableAuthenticationFlow,
     create_auth_router,
 )
-from property_rental.auth_flow import PostgresAuthenticationFlow
+from property_rental.auth_flow import PostgresAuthenticationFlow, SessionLength
 from property_rental.billing_run import PostgresBillingRunService
 from property_rental.billing_run_api import (
     BillingRunFlow,
@@ -610,6 +610,16 @@ NEW_PASSWORD_RULE_MESSAGE: Final = (
 )
 # The only environments where the wrong-try digests may be plain sha256 (login sub-slice L3c-1).
 PLAIN_DIGEST_ENVIRONMENTS: Final = frozenset({"development", "test"})
+
+
+def _session_length(settings: Settings) -> SessionLength:
+    """How long a new session lives (DL-401, SEC-017): the long `development` session only when
+    `APP_ENVIRONMENT` is set and is exactly `development`. Unset (the setting then reads
+    `development` too), another spelling or any other name keeps 30 minutes and 24 hours, so a
+    deployment that forgets the setting never gets the long session."""
+    if "environment" in settings.model_fields_set and settings.environment == "development":
+        return "development"
+    return "standard"
 
 
 def _totp_protection_key(settings: Settings) -> bytes | None:
@@ -1383,6 +1393,7 @@ def create_app(
                     sign_in_try_key=sign_in_try_key,
                     totp_protection_key=totp_protection_key,
                     password_blocklist=password_blocklist,
+                    session_length=_session_length(resolved_settings),
                 )
                 if resolved_settings.database_url is not None
                 else UnavailableAuthenticationFlow()

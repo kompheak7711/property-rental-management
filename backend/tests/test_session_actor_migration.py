@@ -13,6 +13,7 @@ import secrets
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -47,6 +48,21 @@ ADD_OLD_SESSION = """
            moment.created + interval '24 hours', 'login-slice-l3a-2-test'
     FROM (SELECT statement_timestamp() - %s::interval AS created) AS moment
 """
+# The two end times are left out: the database sets them (migration 20271016_502).
+ADD_DEVELOPMENT_SESSION = """
+    INSERT INTO app.browser_sessions (
+        session_id, actor_id, token_verifier, verifier_algorithm, created_at, last_activity_at,
+        creation_provenance, session_length
+    ) VALUES (
+        %s, %s, %s, 'sha256', statement_timestamp() - %s::interval,
+        statement_timestamp() - %s::interval, 't55-test', 'development'
+    )
+    RETURNING created_at, last_activity_at, idle_expires_at, absolute_expires_at
+"""
+SESSION_TIMES = (
+    "SELECT last_activity_at, idle_expires_at, absolute_expires_at FROM app.browser_sessions "
+    "WHERE token_verifier = %s"
+)
 LAST_ACTIVITY = "SELECT last_activity_at FROM app.browser_sessions WHERE token_verifier = %s"
 
 
@@ -248,3 +264,53 @@ def test_no_actor_without_a_live_session_of_an_active_account_that_needs_no_mfa(
         assert resolver(request_with(session_cookie(token))) is None
         # Review round 2: a session the resolver refuses gets no activity.
         assert last_activity(actor_database, token) == before
+
+
+def test_a_development_session_ends_after_12_idle_hours_and_7_days(
+    actor_database: ActorDatabase,
+) -> None:
+    """T55 (DL-401): a `development` session gives its actor just before 12 hours without use and
+    just before 7 days in all, and no actor just after each. An activity moves the idle end on by
+    12 hours, never past the 7 days, and never moves the 7 days. The length is fixed once the
+    session is made, and the runtime role may not write it then."""
+    staff, _ = signed_in_staff(actor_database, "t55.limits")
+    resolver = PostgresSessionActorResolver(actor_database.runtime_url)
+    idle_limit, whole_limit = timedelta(hours=12), timedelta(days=7)
+    minute = timedelta(minutes=1)
+    for case, created_ago, active_ago, live in (
+        ("just before 12 idle hours", idle_limit - minute, idle_limit - minute, True),
+        ("just after 12 idle hours", idle_limit + minute, idle_limit + minute, False),
+        ("just before 7 days", whole_limit - minute, timedelta(hours=1), True),
+        ("just after 7 days", whole_limit + minute, timedelta(hours=1), False),
+    ):
+        token = secrets.token_urlsafe(32)
+        verifier = hashlib.sha256(token.encode("utf-8")).digest()
+        with psycopg.connect(actor_database.owner_url) as connection:
+            made = connection.execute(
+                ADD_DEVELOPMENT_SESSION, (uuid.uuid4(), staff, verifier, created_ago, active_ago)
+            ).fetchone()
+        assert made is not None
+        created_at, first_activity, first_idle_end, whole_end = made
+        assert whole_end - created_at == whole_limit, case
+        assert first_idle_end == min(first_activity + idle_limit, whole_end), case
+
+        actor = resolver(request_with(session_cookie(token)))
+        assert (actor is not None) == live, case
+        with psycopg.connect(actor_database.owner_url) as connection:
+            stored = connection.execute(SESSION_TIMES, (verifier,)).fetchone()
+        assert stored is not None
+        activity, idle_end, whole_end_now = stored
+        assert (activity > first_activity) == live, case
+        assert idle_end == min(activity + idle_limit, whole_end), case
+        assert whole_end_now == whole_end, case
+
+        for url, refusal in (
+            (actor_database.owner_url, psycopg.errors.IntegrityConstraintViolation),
+            (actor_database.runtime_url, psycopg.errors.InsufficientPrivilege),
+        ):
+            with psycopg.connect(url) as connection, pytest.raises(refusal):
+                connection.execute(
+                    "UPDATE app.browser_sessions SET session_length = 'standard' "
+                    "WHERE token_verifier = %s",
+                    (verifier,),
+                )

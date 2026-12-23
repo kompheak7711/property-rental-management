@@ -5236,6 +5236,14 @@ of its statement time and the session's last activity, so an activity that a par
 committed after the revoking statement started never makes the revocation fail
 (`app.protect_browser_session_lifecycle` replaced with the same signature, owner, privileges and
 attributes).
+Amended by DL-401 (migration `20271016_502`): `app.browser_sessions.session_length` is `standard`
+(the default, and every session made before) or `development`. A `standard` session keeps
+30 minutes and 24 hours; a `development` session has 12 hours without use and 168 hours (7 days)
+in all, set at the insert by the trigger `browser_sessions_set_development_times`. The two length
+checks and `app.protect_browser_session_lifecycle` read the length, and the length cannot change
+once the row is made. The runtime role may insert the column, not read or update it. The database
+accepts both lengths; the API asks for `development` only with `APP_ENVIRONMENT=development`
+(SEC-017).
 Amended by DL-081 (login sub-slice L3c-2a, migration `20270130_187`): a session made by a
 completed sign-in code challenge gets one row of `app.browser_session_mfa_proofs` (the session,
 the challenge, the method `totp` or `recovery_code`, the enrollment for `totp`; append-only; the

@@ -231,6 +231,7 @@ def test_create_app_gives_the_derived_key_to_the_sign_in_flow(
         sign_in_try_key: bytes | None = None,
         totp_protection_key: bytes | None = None,
         password_blocklist: frozenset[str] = frozenset(),
+        session_length: str = "standard",
     ) -> UnavailableAuthenticationFlow:
         seen.append(sign_in_try_key)
         protection_keys.append(totp_protection_key)
@@ -254,6 +255,56 @@ def test_create_app_gives_the_derived_key_to_the_sign_in_flow(
     assert protection_keys == [bytes.fromhex(KEY_HEX), None]
     # Login sub-slice L4: the flow also gets the blocklist, and none without the file.
     assert blocklists == [BLOCKLIST, frozenset()]
+
+
+def test_only_development_asks_for_the_long_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """T55: the sign-in flow is told to make long sessions only when `APP_ENVIRONMENT` is set and
+    is exactly `development`. Unset (although the setting then reads `development`), another
+    spelling and every other name keep the standard length. The flow's own default is standard."""
+    lengths: list[str] = []
+
+    def recording_flow(
+        database_url: str,
+        *,
+        sign_in_try_key: bytes | None = None,
+        totp_protection_key: bytes | None = None,
+        password_blocklist: frozenset[str] = frozenset(),
+        session_length: str = "standard",
+    ) -> UnavailableAuthenticationFlow:
+        lengths.append(session_length)
+        return UnavailableAuthenticationFlow()
+
+    monkeypatch.setattr(app_module, "read_protected_totp_key", lambda _: bytes.fromhex(KEY_HEX))
+    monkeypatch.setattr(app_module, "read_password_blocklist", lambda _: BLOCKLIST)
+    monkeypatch.setattr(app_module, "PostgresAuthenticationFlow", recording_flow)
+    wrong = []
+    for environment, expected in (
+        ("development", "development"),
+        ("Development", "standard"),
+        ("test", "standard"),
+        ("staging", "standard"),
+        ("production", "standard"),
+        (None, "standard"),
+    ):
+        if environment is None:
+            monkeypatch.delenv("APP_ENVIRONMENT", raising=False)
+        else:
+            monkeypatch.setenv("APP_ENVIRONMENT", environment)
+        lengths.clear()
+        create_app(
+            Settings(
+                database_url=SecretStr(UNUSED_DATABASE),
+                totp_key_file="/dev/fd/9",
+                password_blocklist_file="/dev/fd/8",
+            )
+        )
+        assert len(lengths) == 1
+        if lengths != [expected]:
+            wrong.append(
+                f"APP_ENVIRONMENT={environment or '(unset)'}: new sessions are "
+                f"'{lengths[0]}', expected '{expected}'"
+            )
+    assert not wrong, "\n".join(wrong)
 
 
 def start_and_stop(app: FastAPI) -> None:
