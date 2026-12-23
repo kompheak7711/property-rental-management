@@ -11,6 +11,7 @@ import { DateInput } from "../shell/DateInput";
 import { momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { typedRiel } from "../shell/typedAmount";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { problemRefusal } from "./NewProblemReport";
@@ -22,14 +23,6 @@ import type {
   RepairCost,
 } from "./problemsClient";
 import { pt, type ProblemsTextKey } from "./text";
-
-/** Riel as typed: whole riel, 1 to 12 digits; commas and spaces are allowed. */
-export function rielFromText(typed: string): number | null {
-  const value = typed.trim().replace(/[,\s]/g, "");
-  if (!/^\d{1,12}$/.test(value)) return null;
-  const riel = Number(value);
-  return riel > 0 ? riel : null;
-}
 
 export function costText(currency: CostCurrency, minor: number): string {
   return currency === "USD"
@@ -199,13 +192,13 @@ const EMPTY_LINE: TypedLine = {
   amount: "",
 };
 
+/** Cents, or whole riel for a riel line (DL-407); null when it is not clear, or 0. */
 function amountOf(line: TypedLine): number | null {
-  return line.currency === "USD"
-    ? (() => {
-        const cents = centsFromText(line.amount);
-        return cents !== null && cents > 0 ? cents : null;
-      })()
-    : rielFromText(line.amount);
+  const amount =
+    line.currency === "USD"
+      ? centsFromText(line.amount)
+      : typedRiel(line.amount);
+  return amount !== null && amount > 0 ? amount : null;
 }
 
 export function CostDialog({

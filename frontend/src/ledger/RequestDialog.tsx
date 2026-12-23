@@ -3,6 +3,7 @@ import { centsFromText } from "../products/productsClient";
 import { DateInput } from "../shell/DateInput";
 import { dayText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { typedRiel } from "../shell/typedAmount";
 import { Chip, Dialog } from "../shell/ui";
 import { type Language } from "../signInText";
 import { type BillRead, type RepeatedBill } from "./billClient";
@@ -71,6 +72,12 @@ export function RequestDialog({
   const work = useSave(language);
   const marks = useAiMarks();
 
+  /** The old message at the amount was about the other currency. */
+  function changeCurrency(next: "USD" | "KHR") {
+    setCurrency(next);
+    setErrors((now) => ({ ...now, amount: null }));
+  }
+
   function filled(read: BillRead) {
     const fields: string[] = [];
     if (read.bill_date !== null && read.bill_date <= form.today) {
@@ -92,7 +99,7 @@ export function RequestDialog({
       fields.push("unit");
     }
     if (read.total_minor !== null && read.currency !== null) {
-      setCurrency(read.currency);
+      changeCurrency(read.currency);
       setAmount(amountText(read.total_minor, read.currency));
       fields.push("amount", "currency");
     }
@@ -117,12 +124,12 @@ export function RequestDialog({
   const rate = form.rate;
   const cents = useMemo(() => {
     if (currency === "USD") return centsFromText(amount);
-    const riel = amount.trim().replace(/[,\s]/g, "");
-    if (!/^\d{1,12}$/.test(riel) || rate === null) return null;
-    const value = Math.round((Number(riel) * 100) / rate.khr_per_usd);
+    const typed = typedRiel(amount);
+    if (typed === null || rate === null) return null;
+    const value = Math.round((typed * 100) / rate.khr_per_usd);
     return value > 0 ? value : null;
   }, [amount, currency, rate]);
-  const riel = Number(amount.trim().replace(/[,\s]/g, ""));
+  const riel = typedRiel(amount);
   // Accountant AI (DL-281): an Expense report keeps its bill; the AI may read it.
   const { bill, setBill, warn, sameBill } = useBill({
     currency,
@@ -159,7 +166,11 @@ export function RequestDialog({
     if (why.trim() === "") found.why = lt(language, "er_e_why");
     if (currency === "KHR" && rate === null)
       found.amount = lt(language, "er_no_rate");
-    else if (cents === null) found.amount = lt(language, "er_e_amt");
+    else if (cents === null)
+      found.amount = lt(
+        language,
+        currency === "KHR" ? "er_e_riel" : "er_e_amt",
+      );
     if (
       cents !== null &&
       chosenAccount?.account_type === "EXPENSE" &&
@@ -446,7 +457,7 @@ export function RequestDialog({
           <select
             id="er-cur"
             onChange={(event) => {
-              setCurrency(event.target.value === "KHR" ? "KHR" : "USD");
+              changeCurrency(event.target.value === "KHR" ? "KHR" : "USD");
               marks.clear("currency");
             }}
             value={currency}

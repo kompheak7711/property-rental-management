@@ -392,7 +392,7 @@ const TEXT = {
     "ចំនួនរៀលគត់ ដូចលើបង្កាន់ដៃធនាគារ។ វាយបញ្ចូលតែម្ដង៖ មិនអាចប្ដូរក្រោយបានទេ។",
   ],
   nc_rr_bad: [
-    "Type the riel as a whole number, more than 0.",
+    "Type whole riel, more than 0, like 41,000.",
     "វាយបញ្ចូលរៀលជាចំនួនគត់ ធំជាង ០។",
   ],
   nc_rr_saved: [
@@ -751,6 +751,8 @@ const TEXT = {
     "Type the amount, like 12.50 or 1,250.00.",
     "សូមវាយចំនួនទឹកប្រាក់។",
   ],
+  // DL-407: a riel amount in an Expense request, an Expense report and Fund transfer.
+  er_e_riel: englishOnly("Type whole riel, more than 0, like 41,000."),
   er_e_date: [
     "Type a date as dd/mm/yyyy, not after today.",
     "វាយកាលបរិច្ឆេទជា dd/mm/yyyy មិនក្រោយថ្ងៃនេះ។",
@@ -1026,7 +1028,7 @@ const TEXT = {
     "វាយសមតុល្យរៀលចុងគ្រាដែលបោះពុម្ពលើរបាយការណ៍គណនីរៀល ABA។",
   ],
   bk_e_stmt_r: [
-    "Type the statement balance in whole riel.",
+    "Type the statement balance in whole riel, like 41,000.",
     "សូមវាយសមតុល្យរបាយការណ៍ជារៀលគត់។",
   ],
   bk_worth: ["Value in dollars on {0}", "តម្លៃជាដុល្លារនៅ {0}"],
@@ -1077,10 +1079,7 @@ const TEXT = {
     "Count the cash on hand and the petty cash at the end of {0}, then enter the amounts counted.",
     "រាប់សាច់ប្រាក់ការិយាល័យ និងសាច់ប្រាក់រាយនៅចុង {0} រួចវាយចំនួនដែលបានរាប់។",
   ],
-  cc_e_all: [
-    "Type what you counted in every box.",
-    "សូមវាយចំនួនដែលបានរាប់គ្រប់ប្រអប់។",
-  ],
+  cc_e_riel: englishOnly("Type whole riel, 0 or more, like 41,000."),
   cc_why: ["Reason for any difference", "មូលហេតុនៃភាពខុសគ្នា"],
   cc_why_h: [
     "Needed only when a count is different. The difference goes to 6180 Cash short or over.",
@@ -1124,7 +1123,9 @@ const TEXT = {
   mm_ok: ["Transfer funds", "ផ្ទេរប្រាក់"],
   mm_done: ["Funds transferred. Entry {0}.", "បានផ្ទេរប្រាក់។ ធាតុ {0}។"],
   mm_e_same: ["Choose two different accounts.", "ជ្រើសកន្លែងពីរផ្សេងគ្នា។"],
-  mm_e_riel: ["Type the riel amount and the rate.", "វាយចំនួនរៀល និងអត្រា។"],
+  mm_e_rate: englishOnly(
+    "Type the rate in whole riel, more than 0, like 4,100.",
+  ),
   mm_e_bal: [
     "The From account does not have enough funds. Enter a smaller amount.",
     "មិនមានប្រាក់ច្រើនដល់ម្ល៉េះទេ។",
