@@ -83093,6 +83093,17 @@
       "notes": "A riel total is read as whole riel with a riel sign or word, in Khmer digits, and with a comma, a dot or a space between groups of three digits (task T61). Riel cents, a minus, mixed separators and other groups are refused; dollars do not change."
     },
     {
+      "test_id": "test_a_dollar_total_is_never_read_as_more_than_the_bill_prints",
+      "upstream_ids": [
+        "DL-281",
+        "DB-AI-016"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_accountant_ai_read.py",
+      "status": "implemented",
+      "notes": "A dollar total with a comma or a dot before two last digits is read with those digits as cents, so 12,50 is $12.50 (task T62). Groups need three digits and one kind of separator; a dollar sign or word and Khmer digits are read; a form that is not clear, such as 12 50, is refused."
+    },
+    {
       "test_id": "test_each_event_names_its_person_from_the_user_accounts",
       "upstream_ids": [
         "DL-384"
