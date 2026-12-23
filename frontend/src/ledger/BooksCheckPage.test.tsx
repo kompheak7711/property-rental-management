@@ -279,7 +279,7 @@ describe("Books check page", () => {
                     ref: "SB000011",
                     amount_cents: 8600,
                     note: "Paid in cash on Friday",
-                    by_name: "Kompheak",
+                    by_name: "Kongkear",
                     at: "2026-11-25T03:15:00Z",
                   },
                 ],
@@ -332,7 +332,7 @@ describe("Books check page", () => {
     const lately = screen.getByRole("region", { name: "Checked lately" });
     expect(
       within(lately).getByText(
-        'Supplier bill due SB000011: "Paid in cash on Friday" (Kompheak, 25/11/2026 10:15)',
+        'Supplier bill due SB000011: "Paid in cash on Friday" (Kongkear, 25/11/2026 10:15)',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("2 to check")).toBeInTheDocument();

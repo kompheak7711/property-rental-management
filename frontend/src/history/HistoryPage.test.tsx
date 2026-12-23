@@ -79,7 +79,7 @@ function setup(
   const people = vi.fn(() =>
     namesRead
       ? Promise.resolve([
-          { user_id: ME, display_name: "Kompheak" },
+          { user_id: ME, display_name: "Kongkear" },
           { user_id: DARA, display_name: "Chan Dara" },
         ])
       : Promise.reject(new Error("not allowed")),
@@ -113,7 +113,7 @@ function setup(
       capabilities={capabilities}
       exporter={exporter}
       language="en"
-      me={{ id: ME, name: "Kompheak" }}
+      me={{ id: ME, name: "Kongkear" }}
       people={people}
       propertyId="property-1"
       today="2026-10-25"
@@ -138,7 +138,7 @@ describe("History", () => {
     const page: Page = {
       events: [
         event({ actor_name: "Chan Dara" }),
-        event({ event_id: "e2", actor_id: ME, actor_name: "Kompheak" }),
+        event({ event_id: "e2", actor_id: ME, actor_name: "Kongkear" }),
         event({ event_id: "e3", actor_id: GONE, actor_name: null }),
       ],
       nextCursor: null,
@@ -147,7 +147,7 @@ describe("History", () => {
     await waitFor(() => {
       expect(rows().map((row) => row[1])).toEqual([
         "Chan Dara",
-        expect.stringContaining("Kompheak"),
+        expect.stringContaining("Kongkear"),
         expect.stringContaining(GONE.slice(0, 8)),
       ]);
     });
@@ -251,7 +251,7 @@ describe("History", () => {
       ],
       [
         "24/10/2026 17:00",
-        "Kompheak (you)",
+        "Kongkear (you)",
         "Unit",
         "Unit status changedReason: Repair done",
         "U203",
@@ -449,7 +449,7 @@ describe("History", () => {
     setup(undefined, null, false);
     await screen.findByRole("table");
     expect(rows()[0]?.[1]).toBe("A user (22222222)");
-    expect(rows()[1]?.[1]).toBe("Kompheak (you)");
+    expect(rows()[1]?.[1]).toBe("Kongkear (you)");
     cleanup();
 
     // React's StrictMode runs effects twice: still one search, and the list shows.
@@ -462,7 +462,7 @@ describe("History", () => {
           capabilities={null}
           exporter={{ exportAudit: vi.fn(), download: vi.fn() }}
           language="en"
-          me={{ id: ME, name: "Kompheak" }}
+          me={{ id: ME, name: "Kongkear" }}
           people={() => Promise.resolve([])}
           propertyId="property-1"
           today="2026-10-25"

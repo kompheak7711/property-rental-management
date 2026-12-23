@@ -44,7 +44,7 @@ const DATA: MonthEnd = {
       ends_on: "2026-09-30",
       status: "CLOSED",
       fiscal_year: 2026,
-      closed_by_name: "Kompheak",
+      closed_by_name: "Kongkear",
       closed_at: "2026-10-05T10:00:00+07:00",
     },
   ],
@@ -150,7 +150,7 @@ describe("Month-end close", () => {
     ).toBeDisabled();
     expect(screen.getByText("Fix the red lines first.")).toBeInTheDocument();
     expect(screen.getByText("To close now")).toBeInTheDocument();
-    expect(screen.getByText(/^Closed by Kompheak/)).toBeInTheDocument();
+    expect(screen.getByText(/^Closed by Kongkear/)).toBeInTheDocument();
   });
 
   it("TEST-FE-1700 shows each riel account's month-end value with the rate and the gain or loss", async () => {

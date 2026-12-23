@@ -759,7 +759,7 @@ describe("Make Reservation on the list (V1-060 B7)", () => {
 describe("Reservations batch 6", () => {
   it("TEST-FE-2145 the Reservation page has one head with Back on top, and History names the person for every step", async () => {
     const named = reservation("U301", {
-      made_by_name: "Kompheak",
+      made_by_name: "Kongkear",
       receipts: [
         {
           receipt_id: "receipt-U301",
@@ -798,7 +798,7 @@ describe("Reservations batch 6", () => {
     expect(steps.map((step) => step.textContent)).toEqual([
       expect.stringContaining("Approved by Sok Dara"),
       expect.stringContaining("By Chan Dara"),
-      expect.stringContaining("By Kompheak"),
+      expect.stringContaining("By Kongkear"),
     ]);
     expect(steps[2]).toHaveTextContent("Reservation made for Customer U301.");
   });

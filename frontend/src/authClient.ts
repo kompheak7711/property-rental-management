@@ -17,7 +17,7 @@ export interface SessionData {
   // The account's display name, when it has one (shown after sign-in, login sub-slice L6).
   display_name?: string | null;
   // UI v81 (owner 08/11/2026, side menu): the account's class, named as the role on the menu's
-  // user card ("Kompheak · Owner").
+  // user card ("Kongkear · Owner").
   account_class?: "owner" | "manager" | "staff" | null;
 }
 

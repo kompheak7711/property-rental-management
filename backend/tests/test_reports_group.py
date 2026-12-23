@@ -146,7 +146,7 @@ def _group(
 def _message(**fields: Any) -> dict[str, Any]:
     message = {
         "message_id": 31,
-        "from": {"id": OWNER, "first_name": "Kompheak"},
+        "from": {"id": OWNER, "first_name": "Kongkear"},
         "chat": {"id": GROUP, "type": "supergroup", "title": "CHETANA Reports", "is_forum": True},
     } | fields
     return {"v": 1, "telegram_user_id": OWNER, "chat_id": GROUP, "payload": {"message": message}}

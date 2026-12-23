@@ -30,7 +30,7 @@ const SAVED: InvoiceQr = {
   source_type: "application/pdf",
   bytes: 42_000,
   saved_at: "2026-11-23T09:40:00+00:00",
-  saved_by_name: "Kompheak",
+  saved_by_name: "Kongkear",
 };
 
 function fakeApi(first: InvoiceQr | null): InvoiceQrApi & {
@@ -91,7 +91,7 @@ describe("Settings, ABA QR code on Invoices (DL-270)", () => {
       screen.getByText("Tenant bot shows, while it has no QR of its own"),
     ).toBeTruthy();
     expect(screen.getByText("Invoices print")).toBeTruthy();
-    expect(screen.getByText(/Uploaded .* by Kompheak/)).toBeTruthy();
+    expect(screen.getByText(/Uploaded .* by Kongkear/)).toBeTruthy();
     expect(screen.getByText("From a PDF (its first page)")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Upload a new one" }),

@@ -776,7 +776,7 @@ describe("Registers", () => {
     expect(
       bodyRows(within(summary).getByRole("table", { name: "By person" })),
     ).toEqual([
-      ["Kompheak", "30"],
+      ["Kongkear", "30"],
       ["System", "12"],
     ]);
     expect(

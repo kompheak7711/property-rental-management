@@ -48,7 +48,7 @@ class SessionView:
     # The signed-in person's display name, for the shell (login sub-slice L3a-1).
     display_name: str | None = None
     # UI v81 (owner 08/11/2026, side menu): the account's class, shown as the role on the menu's
-    # user card ("Kompheak · Owner"). Display only: every route still checks the capability.
+    # user card ("Kongkear · Owner"). Display only: every route still checks the capability.
     account_class: Literal["owner", "manager", "staff"] | None = None
 
 
