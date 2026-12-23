@@ -83898,6 +83898,17 @@
       "notes": "On made-up workflow and lock files the check names the file, line and ID of another ID, a second ID, the option in another workflow file and an option left after a newer Pillow is locked; it accepts both forms of the option, one audit step with it, and no option."
     },
     {
+      "test_id": "test_the_ci_audit_steps_fail_when_the_package_export_fails",
+      "upstream_ids": [
+        "DL-402",
+        "SEC-061"
+      ],
+      "test_level": "security",
+      "test_path": "backend/tests/test_ci_audit_exception.py",
+      "status": "implemented",
+      "notes": "Every step of ci.yml that pipes into pip-audit has shell: bash, with which GitHub turns pipefail on, so a failed uv export fails the step. The check reads the workflow file only; it does not run GitHub Actions."
+    },
+    {
       "test_id": "TEST-FE-2791",
       "upstream_ids": [
         "DL-388",

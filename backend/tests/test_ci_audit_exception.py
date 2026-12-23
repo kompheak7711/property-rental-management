@@ -4,6 +4,9 @@ Both backend audits in ci.yml leave out one finding in Pillow 13.0.0. Another --
 makes pip-audit report less, so CI would stay green. These checks read the workflow files and
 backend/uv.lock only (no network): no other finding is left out, no other workflow file leaves
 one out, and the option goes as soon as a newer Pillow is locked.
+
+Both audits read the package list from a pipe. Without pipefail a failed uv export goes unseen and
+the audit is green on an empty list. The last check stays when the exception ends.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import yaml  # type: ignore[import-untyped]  # PyYAML comes with uvicorn[standard]
 from packaging.version import Version
 
 REPOSITORY_ROOT: Final = Path(__file__).resolve().parents[2]
@@ -191,4 +195,22 @@ def test_the_audit_exception_check_names_each_growth_and_a_newer_pillow(
 
 def test_the_ci_audit_leaves_out_only_the_accepted_pillow_finding() -> None:
     problems = audit_exception_problems(REPOSITORY_ROOT)
+    assert not problems, "\n".join(problems)
+
+
+def test_the_ci_audit_steps_fail_when_the_package_export_fails() -> None:
+    workflow = yaml.safe_load((REPOSITORY_ROOT / CI).read_text(encoding="utf-8"))
+    audits = [
+        step
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if "pip-audit" in step.get("run", "")
+    ]
+    assert audits, f"{CI}: no step runs pip-audit"
+    problems = [
+        f"{CI}: step '{step['name']}': shell is {step.get('shell', 'not set')}, not bash:"
+        " without pipefail a failed uv export goes unseen"
+        for step in audits
+        if "|" in step["run"] and step.get("shell") != "bash"
+    ]
     assert not problems, "\n".join(problems)
