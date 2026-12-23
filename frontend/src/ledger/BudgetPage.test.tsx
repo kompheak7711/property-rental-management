@@ -1738,7 +1738,7 @@ describe("Budget", () => {
       expect
         .soft(
           within(dialog).queryByRole("button", {
-            name: `${month}: Type an amount of 0 or more.`,
+            name: `${month}: Type an amount of 0 or more, like 1,250.00.`,
           }),
           `Budget edit dialog: the error summary has no line for ${month}`,
         )

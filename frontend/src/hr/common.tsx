@@ -10,6 +10,7 @@ import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
 import { serverWords } from "../shell/serverText";
+import { typedCents } from "../shell/typedAmount";
 import { HrError, type Named, type ShiftCode } from "./hrClient";
 import { codeText, ht } from "./text";
 
@@ -215,13 +216,11 @@ export function ReasonField({
   );
 }
 
-/** "120", "120.5" or "$1,200.00" in whole cents; null when it is not an amount. */
+/** "120", "120.5" or "$1,200.00" in whole cents; null when it is 0 or not a clear amount
+ * (DL-407). */
 export function centsOf(typed: string): number | null {
-  const value = typed.trim().replace(/[$,]/g, "");
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole = "0", part = ""] = value.split(".");
-  const cents = Number(whole) * 100 + Number(part.padEnd(2, "0"));
-  return cents > 0 ? cents : null;
+  const cents = typedCents(typed, 7);
+  return cents !== null && cents > 0 ? cents : null;
 }
 
 /** A typed time "7:05" or "07:05" as "07:05"; null when it is not a time. */

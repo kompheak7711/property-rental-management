@@ -758,7 +758,9 @@ describe("Settings: Business", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(
-      within(dialog).getByText("Enter a value that fits the unit."),
+      within(dialog).getByText(
+        "Enter a value that fits the unit, like 1,250.00 for dollars or 12.5 for a percent.",
+      ),
     ).toBeTruthy();
     expect(
       within(dialog).getByText(

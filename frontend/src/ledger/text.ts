@@ -747,7 +747,10 @@ const TEXT = {
     "ផ្ញើរបាយការណ៍ចំណាយជាមួយវិក្កយបត្រក្នុងរយៈពេល {0} ថ្ងៃក្រោយចំណាយ (ច្បាប់អាជីវកម្ម)។",
   ],
   er_e_why: ["Write why this is needed.", "សូមសរសេរហេតុផល។"],
-  er_e_amt: ["Type the amount.", "សូមវាយចំនួនទឹកប្រាក់។"],
+  er_e_amt: [
+    "Type the amount, like 12.50 or 1,250.00.",
+    "សូមវាយចំនួនទឹកប្រាក់។",
+  ],
   er_e_date: [
     "Type a date as dd/mm/yyyy, not after today.",
     "វាយកាលបរិច្ឆេទជា dd/mm/yyyy មិនក្រោយថ្ងៃនេះ។",
@@ -886,7 +889,7 @@ const TEXT = {
     "បង់ពេលក្រោយ (វិក្កយបត្រអ្នកផ្គត់ផ្គង់)",
   ],
   x_e_sup: ["Type the supplier.", "សូមវាយអ្នកផ្គត់ផ្គង់។"],
-  x_e_amt: ["Type the amount.", "សូមវាយចំនួន។"],
+  x_e_amt: ["Type the amount, like 12.50 or 1,250.00.", "សូមវាយចំនួន។"],
   x_saved: [
     "Expense {0} recorded. Entry {1}.",
     "បានកត់ត្រាចំណាយ {0}។ ធាតុ {1}។",
@@ -1543,7 +1546,10 @@ const TEXT = {
   // new
   bu_e_note: ["Add a note.", "សូមបន្ថែមកំណត់ចំណាំ។"],
   // new
-  bu_e_amt: ["Type an amount of 0 or more.", "សូមវាយចំនួនចាប់ពី ០ ឡើងទៅ។"],
+  bu_e_amt: [
+    "Type an amount of 0 or more, like 1,250.00.",
+    "សូមវាយចំនួនចាប់ពី ០ ឡើងទៅ។",
+  ],
   // new
   bu_no_year: [
     "The ledger has no year yet.",

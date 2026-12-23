@@ -83944,6 +83944,17 @@
       "notes": "The shared Dialog on a phone (UX-45), on a page opened after two others: a Back of two or three steps at once while a save is running, also several of them, keeps the dialog, its page and the address. After a save that goes through, and after Back closed the dialog on no clear answer, the address is still that page and the next Back goes to an earlier page. With no save running, a Back of two steps closes the dialog and opens the page before."
     },
     {
+      "test_id": "TEST-FE-2899",
+      "upstream_ids": [
+        "DL-281",
+        "DL-407"
+      ],
+      "test_level": "unit",
+      "test_path": "frontend/src/shell/typedAmounts.test.tsx",
+      "status": "implemented",
+      "notes": "Typed dollars (Ledger, Products, HR and Business rules), percents, counts, days and meter readings: how the number is written is checked first. 12,50 is $12.50 and never $1,250.00, 12,5 and 1.250 are refused, 1,250.50 and 1.250,50 are $1,250.50, a percent of 1,250 is refused, a count of 1,250 is 1250, and a percent sign is taken only at the end."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"
@@ -84016,6 +84027,17 @@
       "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
       "status": "implemented",
       "notes": "The cash counts that wait for the Owner while they are not known (UX-45): when their first read fails, when the read after a saved count fails, and when the read after Cancel in Refuse a waiting count after no clear answer fails, the page says that they could not be loaded where their card goes, with Try again, and the cash count offers no box; while the read runs it says Loading and offers no box. When a read works, after Try again with the focus kept or when the running read answers, the card is back and only the account with no waiting count has a box."
+    },
+    {
+      "test_id": "TEST-FE-2901",
+      "upstream_ids": [
+        "DL-117",
+        "DL-407"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "The riel rate of Fund transfer is whole riel: 4100, 4,100, 4.100 and 4 100 are 4100 riel for $1, so 205,000 riel is $50.00 on the screen and in what is sent. An unclear rate (41,00, 41 00, 4,1,00, 4.1, 4100.50) and 0 are refused with a message, show no dollars received and are never sent."
     },
     {
       "test_id": "TEST-FE-2872",
