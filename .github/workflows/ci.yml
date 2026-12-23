@@ -312,6 +312,8 @@ jobs:
       # options out as soon as a fixed Pillow is released and locked in backend/uv.lock.
       - name: Audit locked backend runtime dependencies
         working-directory: backend
+        # bash turns pipefail on: a failed uv export fails the step. Keep this when DL-402 ends.
+        shell: bash
         run: >-
           uv export --locked --no-dev --no-emit-project --format requirements-txt --no-hashes |
           uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin --ignore-vuln CVE-2026-137940
@@ -319,6 +321,8 @@ jobs:
       # DL-402: the same one exception as in the step above, taken out at the same time.
       - name: Audit locked backend development dependencies
         working-directory: backend
+        # bash turns pipefail on, as in the step above. Keep this when DL-402 ends.
+        shell: bash
         run: >-
           uv export --locked --extra dev --no-emit-project --format requirements-txt --no-hashes |
           uvx --from pip-audit==2.10.1 pip-audit -r /dev/stdin --ignore-vuln CVE-2026-137940
