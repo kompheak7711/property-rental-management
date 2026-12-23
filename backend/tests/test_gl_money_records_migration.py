@@ -16,11 +16,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from time import monotonic, sleep
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import psycopg
 import pytest
@@ -1346,6 +1347,172 @@ def test_a_money_move_owner_money_and_a_top_up_sent_twice_are_recorded_once(
         sender.send("top_up_petty_cash", books.manager, uuid4(), **last)
     assert sender.send("top_up_petty_cash", books.manager, top_up_key, **last) == filled
     assert sender.counts() == after
+
+
+def test_a_riel_transfer_far_from_the_rate_of_its_day_is_refused(books: Books) -> None:
+    """DL-411: the dollars of a Fund transfer with riel are at most 5% (and 1 cent for rounding)
+    away from the riel at the rate of its day. That rate is the newest record from 3,000 to 6,000
+    on or before the day, in the Property's time zone; with none, the first one after it; with none
+    at all the transfer is refused. A difference with no riel amount is refused too."""
+    connection, today, owner = books.connection, books.today, books.owner
+    zone = ZoneInfo(
+        str(
+            books.scalar(
+                "SELECT timezone_name FROM app.properties WHERE id = %s", (books.property_id,)
+            )
+        )
+    )
+    to_dollars, to_riel, riel_to_riel = ("1011", "1020"), ("1010", "1011"), ("1011", "1021")
+
+    def rate(khr: int, at: datetime | None = None) -> UUID:
+        """A made-up rate record, used from the time given, or from now."""
+        rate_id = uuid4()
+        connection.execute(
+            "INSERT INTO app.exchange_rate_records (id, reference_rate_khr_per_usd, "
+            "markup_basis_points, system_rate_khr_per_usd, rate_source, source_reference, "
+            "applicable_at, entered_by, calculation_trace) VALUES (%s, %s, 0, %s, "
+            "'ABA_EQUIVALENT_MANUAL', 'Ledger test', "
+            "coalesce(%s::timestamptz, statement_timestamp()), %s, %s)",
+            (rate_id, khr, khr, at, owner, Jsonb({"system_rate_khr_per_usd": khr})),
+        )
+        return rate_id
+
+    def move(
+        day: date, way: tuple[str, str], riel: int | None, paid: int, received: int, record: Any
+    ) -> psycopg.Error | None:
+        """Sends one transfer: None when it is posted, else the refusal."""
+        try:
+            with connection.transaction():
+                books.call(
+                    "gl_move_money",
+                    books.property_id,
+                    books.manager,
+                    day,
+                    *way,
+                    paid,
+                    received,
+                    riel,
+                    record,
+                    None,
+                )
+        except psycopg.Error as error:
+            return error
+        return None
+
+    def posted(
+        khr: int, day: date, way: tuple[str, str], riel: int, paid: int, received: int, record: UUID
+    ) -> None:
+        refusal = move(day, way, riel, paid, received, record)
+        assert refusal is None, (
+            f"{riel:,} riel at {khr:,} was refused with {paid} cents paid and {received} cents "
+            f"received ({way[0]} to {way[1]}, {day:%d/%m/%Y}): {refusal}"
+        )
+
+    def refused(
+        khr: int, day: date, way: tuple[str, str], riel: int, paid: int, received: int, record: UUID
+    ) -> str:
+        refusal = move(day, way, riel, paid, received, record)
+        far = max(paid, received, key=lambda cents: abs(cents * khr - riel * 100))
+        where = f"{way[0]} to {way[1]}, {day:%d/%m/%Y}"
+        if refusal is None:
+            pytest.fail(
+                f"{riel:,} riel at {khr:,} was posted as {far} cents; expected a refusal ({where})"
+            )
+        found = (refusal.sqlstate, refusal.diag.message_hint)
+        assert found == ("22023", "TRANSFER_RATE_FAR"), (riel, far, where, str(refusal))
+        message = str(refusal.diag.message_primary)
+        assert message.endswith(f", {khr:,} riel for $1"), (riel, far, where, message)
+        return message
+
+    # 1. Today, at 4,100 riel for $1. The book cost of riel (paid) is not the rate of the day.
+    with connection.transaction(force_rollback=True):
+        record = rate(4_100)
+        for way, riel, paid, received in (
+            (to_riel, 4_100_000, 100_000, 100_000),
+            (to_dollars, 410_000, 10_000, 10_000),
+            (to_dollars, 410_000, 10_000, 10_250),
+            (to_dollars, 410_000, 10_000, 9_499),
+            (to_dollars, 410_000, 10_000, 10_501),
+            (to_dollars, 410_000, 9_400, 10_000),
+            (to_dollars, 1_000, 24, 23),
+            (to_dollars, 1_000, 24, 26),
+            (to_dollars, 100, 2, 2),
+            (to_dollars, 100, 2, 3),
+            (to_riel, 410_000, 9_499, 9_499),
+            (to_riel, 410_000, 10_501, 10_501),
+            (riel_to_riel, 410_000, 10_000, 10_000),
+        ):
+            posted(4_100, today, way, riel, paid, received, record)
+        for way, riel, paid, received in (
+            (to_dollars, 410_000, 10_000, 100_000),
+            (to_dollars, 410_000, 10_000, 1_000),
+            (to_dollars, 410_000, 10_000, 10_250_000),
+            (to_dollars, 410_000, 10_000, 9_498),
+            (to_dollars, 410_000, 10_000, 10_502),
+            (to_dollars, 1_000, 24, 22),
+            (to_dollars, 1_000, 24, 27),
+            (to_dollars, 100, 2, 1),
+            (to_dollars, 100, 2, 4),
+            # The most that a line can hold: the check itself never overflows.
+            (to_dollars, 410_000, 10_000, 9 * 10**15),
+            (riel_to_riel, 410_000, 10_000, 100_000),
+            (to_riel, 410_000, 100_000, 100_000),
+            (to_riel, 410_000, 1_000, 1_000),
+            (to_riel, 410_000, 9_498, 9_498),
+            (to_riel, 410_000, 10_502, 10_502),
+            # From dollars both amounts are checked: what was paid, and what goes on the riel.
+            (to_riel, 410_000, 100_000, 10_000),
+            (to_riel, 410_000, 10_000, 100_000),
+        ):
+            assert refused(4_100, today, way, riel, paid, received, record) == (
+                "The dollars are more than 5% away from the riel rate of "
+                f"{today:%d/%m/%Y}, 4,100 riel for $1"
+            )
+        for way in (to_dollars, to_riel):
+            no_riel = move(today, way, None, 10_000, 100_000, None)
+            if no_riel is None:
+                pytest.fail(
+                    f"10000 cents from {way[0]} were posted as 100000 cents on {way[1]} with no "
+                    "riel amount; expected a refusal"
+                )
+            assert no_riel.sqlstate == "22023", no_riel
+        # A newer record counts only from 3,000 to 6,000.
+        for khr, used in ((2_999, 4_100), (6_001, 4_100), (3_000, 3_000), (6_000, 6_000)):
+            record = rate(khr)
+            posted(used, today, to_dollars, used * 100, 10_000, 10_000, record)
+            refused(used, today, to_dollars, used * 100, 10_000, 10_600, record)
+
+    # 2. Each day has its own rate, whatever record is sent: the page always sends the newest one.
+    # The records of 23:30 and 00:30 are of two days here, and of one day in UTC.
+    assert books.scalar("SELECT count(*) FROM app.exchange_rate_records") == 0, (
+        "This part needs a database with no saved rate: run the ledger list on a new database"
+    )
+    before, first, second, yesterday = (today - timedelta(days=back) for back in (4, 3, 2, 1))
+    connection.execute(
+        "SELECT app.gl_start_ledger(%s, %s::smallint, %s)",
+        (books.property_id, before.year, owner),
+    )
+    with connection.transaction(force_rollback=True):
+        rate(5_000, datetime.combine(first, time(23, 30), zone))
+        rate(4_500, datetime.combine(second, time(0, 30), zone))
+        newest = rate(4_100)
+        for day, khr in (
+            (before, 5_000),
+            (first, 5_000),
+            (second, 4_500),
+            (yesterday, 4_500),
+            (today, 4_100),
+        ):
+            posted(khr, day, to_dollars, khr * 100, 10_000, 10_000, newest)
+            for other in (5_000, 4_500, 4_100):
+                if other != khr:
+                    refused(khr, day, to_dollars, other * 100, 10_000, 10_000, newest)
+
+    # 3. No record from 3,000 to 6,000 at all.
+    unusable = move(today, to_dollars, 410_000, 10_000, 10_000, rate(2_999))
+    if unusable is None:
+        pytest.fail("A transfer was posted with no rate from 3,000 to 6,000; expected a refusal")
+    assert unusable.sqlstate == "22023", unusable
 
 
 def test_a_second_ledger_send_waits_for_the_first() -> None:

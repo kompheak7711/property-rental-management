@@ -1320,6 +1320,14 @@ const badBody = refuses(422, "Not the schema", "VALIDATION_ERROR");
 const reusedKey = refuses(409, "Already used", "IDEMPOTENCY_KEY_REUSED");
 const notReady = refuses(503, "Not available", "SERVICE_UNAVAILABLE");
 const CLOSED_MONTH = "This could not be completed: This month is closed";
+/** The dollars are far from the riel rate of the day (DL-411). */
+const rateFar = refuses(
+  422,
+  "The dollars are more than 5% away from the riel rate of 03/11/2026, 4,100 riel for $1",
+  "TRANSFER_RATE_FAR",
+);
+const RATE_FAR =
+  "This could not be completed: The dollars are more than 5% away from the riel rate of 03/11/2026, 4,100 riel for $1";
 
 /** The balances of `DATA` after someone else moved money, with a new exchange rate. */
 const CHANGED: BankCash = {
@@ -1578,8 +1586,20 @@ describe("The key of a money save (DL-397)", () => {
       ],
       ["no clear answer, then a 503", [lost, notReady], SAME_BUTTON, "on"],
     ];
+    // DL-411: only a transfer with riel can be far from the riel rate of its day.
+    const rielRows: typeof rows = [
+      ["far from the rate at the first press", [rateFar], RATE_FAR, "on"],
+      [
+        "no clear answer, then far from the rate",
+        [lost, rateFar],
+        RATE_FAR,
+        "on",
+      ],
+    ];
     for (const save of MONEY_SAVES)
-      for (const [name, presses, says, button] of rows) {
+      for (const [name, presses, says, button] of save === RIEL_TRANSFER
+        ? [...rows, ...rielRows]
+        : rows) {
         const measure = state(`${save.name}, ${name}`);
         let answer: Answer = lost;
         const sent = keptSaves(
