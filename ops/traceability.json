@@ -53230,6 +53230,18 @@
       "notes": "The allocation proposal view shows a late-payment charge target as a charge of its Invoice, without Invoice-only facts or duplicate keys (V1-056 slice 11g-4, the late-payment charge right after its own Invoice in the payment proposal; DL-088; ops/reviews/V1-056-slice-11g-4.md)."
     },
     {
+      "test_id": "TEST-FE-2915",
+      "upstream_ids": [
+        "BR-MONEY-004",
+        "DL-407",
+        "DL-409"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/financial/FinancialWorkspaces.test.tsx",
+      "status": "implemented",
+      "notes": "The manual riel rate of the older payment form (task T69): 4100, 4,100, 4 100 and 4.100 are sent as 4100 and decimals are kept; an unclear rate or one outside 3,000 to 6,000 is not sent, and the form shows the message with the limits."
+    },
+    {
       "test_id": "test_settings_access_adds_a_refund_method_that_starts_on_and_is_audited",
       "upstream_ids": [
         "BR-REFUND-014",
@@ -68326,6 +68338,39 @@
       "notes": "DL-181 ABA riel rate from ABA PayWay: the rate is off until the payway keys are saved."
     },
     {
+      "test_id": "test_manual_exchange_rate_outside_the_usual_range_is_refused",
+      "upstream_ids": [
+        "BR-MONEY-004",
+        "DL-409"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_configuration_api.py",
+      "status": "implemented",
+      "notes": "A rate typed by hand in Settings (task T69): 3000 and 6000 are saved; 4.1, 2999.999999, 6000.000001 and 41000 answer 422 with the field of the rate, and nothing is saved."
+    },
+    {
+      "test_id": "test_khr_manual_rate_outside_the_usual_range_is_refused",
+      "upstream_ids": [
+        "BR-MONEY-004",
+        "DL-409"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_khr_payment_confirmation.py",
+      "status": "implemented",
+      "notes": "A riel Payment with a rate typed by hand (task T69): 3000 and 6000 are taken; 4.1, 2999.999999, 6000.000001 and 41000 are refused."
+    },
+    {
+      "test_id": "test_financial_reference_manual_preview_refuses_a_rate_outside_the_usual_range",
+      "upstream_ids": [
+        "BR-MONEY-004",
+        "DL-409"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_financial_reference.py",
+      "status": "implemented",
+      "notes": "The riel preview of a Payment with a rate typed by hand (task T69): 3000 and 6000 give a preview; 4.1, 2999.999999, 6000.000001 and 41000 are refused."
+    },
+    {
       "test_id": "TEST-FE-2100",
       "upstream_ids": [
         "TEST-117",
@@ -80615,6 +80660,18 @@
       "test_path": "frontend/src/settings/BusinessTab.test.tsx",
       "status": "implemented",
       "notes": "Settings, General shows ABA QR code on Invoices and under it ABA QR code for the Tenant bot; a new Invoice QR makes the Tenant bot card read again and warn when the codes differ."
+    },
+    {
+      "test_id": "TEST-FE-2913",
+      "upstream_ids": [
+        "BR-MONEY-004",
+        "DL-407",
+        "DL-409"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/ConfigurationManagement.test.tsx",
+      "status": "implemented",
+      "notes": "The riel rate typed by hand in the older Settings form (task T69): 4100, 4,100, 4 100 and 4.100 are sent as 4100 and decimals are kept; an unclear rate or one outside 3,000 to 6,000 is not sent, and its box is marked with its message."
     },
     {
       "test_id": "test_an_invoice_to_pay_is_the_same_page_on_the_screen_and_in_the_tenant_bots_pdf",

@@ -68,3 +68,38 @@ export function typedRiel(typed: string): number | null {
   const value = typed.trim();
   return RIEL.test(value) ? digitsOf(value, MOST_DIGITS) : null;
 }
+
+// DL-409: a riel rate may have decimals after a dot. One to three digits, a dot and three digits
+// are thousands: 4.100 is 4100, because 4.1 riel for a dollar is far outside the limits.
+const RATE =
+  /^([1-9]\d*|[1-9]\d{0,2}(?:(?:,\d{3})+|(?: \d{3})+))(?:\.(\d{1,6}))?$/;
+const RATE_IN_THOUSANDS = /^[1-9]\d{0,2}\.\d{3}$/;
+
+// The server has the same limits for a rate typed by hand (payway.py).
+const LOWEST_RIEL_RATE = 3000;
+const HIGHEST_RIEL_RATE = 6000;
+
+export const RIEL_RATE_MESSAGE =
+  "Enter the riel for one US dollar, from 3,000 to 6,000, for example 4,100 or 4,100.5.";
+
+/**
+ * A typed riel rate for one US dollar as plain text, its decimals as typed: 4,100.5 is "4100.5"
+ * and 4.100 is "4100"; null when not clear or outside the limits.
+ */
+export function typedRielRate(typed: string): string | null {
+  const value = typed.trim();
+  const parts = RATE_IN_THOUSANDS.test(value)
+    ? [value, value]
+    : RATE.exec(value);
+  if (parts === null) return null;
+  const whole = (parts[1] ?? "").replace(/[., ]/g, "");
+  const decimals = parts[2] ?? "";
+  const riel = Number(whole);
+  if (
+    riel < LOWEST_RIEL_RATE ||
+    riel > HIGHEST_RIEL_RATE ||
+    (riel === HIGHEST_RIEL_RATE && /[1-9]/.test(decimals))
+  )
+    return null;
+  return decimals === "" ? whole : `${whole}.${decimals}`;
+}

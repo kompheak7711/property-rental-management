@@ -5466,3 +5466,18 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Khmer:** no new text. The changed messages keep their Khmer text, which has no example.
 - **Links:** DL-117, DL-281, DL-406.
 - **Decision date:** 2026-12-23.
+
+## DL-409 — A riel rate typed by hand is from 3,000 to 6,000 riel for one US dollar
+
+- **Type:** `OWNER DECISION` (owner, task T69, 23/12/2026: "T69 go, all yes."). No route, database or right changes.
+- **Before.** The older Settings form and the older payment form read a rate typed as `4.100` as 4.1, and the server asked only for a rate above 0. It rounded 4.1 up to an app rate of 5, so the Ledger then counted 41,000 riel as $8,200.00 instead of $10.00. A rate of 41000 was also taken.
+- **Limit.** A rate typed by hand must be from 3,000 to 6,000, both included. The reader of the bank's own rate already has these limits (`payway.py`). The server refuses any other typed rate with 422 when a rate is confirmed in Settings, when a riel Payment is confirmed and in its preview. A repeat of a request that was already saved still gets its saved answer.
+- **How a typed rate is read in the two forms.** `4100`, `4,100`, `4 100` and `4.100` are 4100. `4100.5`, `4,100.5` and `4 100.5` are 4100.5, with at most 6 decimals. One to three digits, a dot and three digits are always thousands, because 4.1 riel for a dollar is outside the limit; `4062.125` has four digits before the dot and stays a decimal number. Refused: `41,00`, `4100,5`, `4.100,5`, `4.1`, `4.10`, 0 and `41000`. This replaces, for these two forms, the sentence of DL-407 that they still read `4.100` as 4.1.
+- **Channel rate.** "Actual channel KHR per USD" of the payment form has the same reader and limit in the form. The server still takes any channel rate above 0, because it records what the bank or KHQR really did.
+- **When the real rate leaves the limits.** The bank's rate and a typed rate are then both refused, so no new riel rate can be saved until the limits in the code change. Dollar payments still work, and the Ledger keeps the last saved rate.
+- **Not built.** The database has no such limit: only the API checks it. The older payment form shows the message under the form and does not mark the box.
+- **Saved records.** None changes. A wrong rate is corrected with a new record that has a later time.
+- **Tests.** New: TEST-FE-2913 and TEST-FE-2915, `test_manual_exchange_rate_outside_the_usual_range_is_refused`, `test_khr_manual_rate_outside_the_usual_range_is_refused` and `test_financial_reference_manual_preview_refuses_a_rate_outside_the_usual_range`. Changed: TEST-FE-413.
+- **Khmer:** no new text. The message is in English only (DL-406).
+- **Links:** DL-181, DL-228, DL-406, DL-407, BR-MONEY-004.
+- **Decision date:** 2026-12-23.

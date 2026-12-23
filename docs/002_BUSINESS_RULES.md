@@ -1326,7 +1326,7 @@ App rate = ABA Sell rate, rounded up to the next whole riel
 Example:   ABA sells 1 USD for 4,076.25 riel, so the app rate is 4,077 riel for 1 USD
 ```
 
-There is no mark-up (DL-228, owner 13 Nov 2026: "Always 0%, no setting"). It is not a Settings value. If the ABA rate cannot be read automatically, an authorized user may type the ABA Sell rate by hand. The app then uses the same rounding. Typing by hand never skips the formula.
+There is no mark-up (DL-228, owner 13 Nov 2026: "Always 0%, no setting"). It is not a Settings value. If the ABA rate cannot be read automatically, an authorized user may type the ABA Sell rate by hand. The app then uses the same rounding. Typing by hand never skips the formula. A rate typed by hand must be from 3,000 to 6,000 riel for one US dollar, both included; any other rate is refused (DL-409).
 
 Riel Payments saved before 13 Nov 2026 used ABA Sell rate × 1.005 (a 0.5% mark-up). They keep that rate; it is never worked out again.
 

@@ -17,6 +17,7 @@ from property_rental.khr_payment_confirmation import (
     ApprovedKhrSourceUnavailable,
     ManualKhrReference,
     _money,
+    manual_khr_selection,
     select_khr_reference,
 )
 from property_rental.payment_confirmation import (
@@ -234,11 +235,7 @@ class FinancialReferenceService:
                     "status": "source_unavailable",
                     "manual_fallback_allowed": allowed,
                 }
-            selected = {
-                **manual.intent(),
-                "rate_source": "ABA_EQUIVALENT_MANUAL",
-                "automatic_source_unavailable": True,
-            }
+            selected = manual_khr_selection(manual)
         applicable = datetime.fromisoformat(cast(str, selected["applicable_at"]))
         if applicable > datetime.now(UTC):
             if selected["automatic_source_unavailable"] is True:

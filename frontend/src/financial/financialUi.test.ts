@@ -58,15 +58,16 @@ describe("staff financial inputs and confirmation snapshots", () => {
     for (const value of ["1.0", "0.01", "9000000000000001"])
       expect(() => parseFinancialAmount(value, "KHR")).toThrow();
     expect(parseFinancialRate("4062.000001")).toBe("4062.000001");
-    expect(parseFinancialRate("0.000001")).toBe("0.000001");
+    expect(parseFinancialRate(" 4062")).toBe("4062");
     for (const value of [
       "0",
       "0.000000",
+      "0.000001",
       "1e3",
       "-1",
       "1.0000001",
+      "4062.0000001",
       "100000000000000",
-      " 4062",
     ])
       expect(() => parseFinancialRate(value)).toThrow();
   });

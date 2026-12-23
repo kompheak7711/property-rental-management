@@ -12,6 +12,7 @@ import {
   EffectiveConfigurationSnapshot,
   EffectiveConfigurationUnavailableError,
 } from "../configurationClient";
+import { RIEL_RATE_MESSAGE, typedRielRate } from "../shell/typedAmount";
 
 export interface ConfigurationManagementProps {
   api: EffectiveConfigurationApi;
@@ -31,6 +32,7 @@ export function ConfigurationManagement({
   const [exchangeSource, setExchangeSource] = useState<
     "ABA_AUTOMATIC" | "ABA_EQUIVALENT_MANUAL"
   >("ABA_AUTOMATIC");
+  const [rateRefused, setRateRefused] = useState(false);
   const pendingKeys = useRef<
     Record<string, { payload: string; key: string } | undefined>
   >({});
@@ -203,6 +205,11 @@ export function ConfigurationManagement({
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const typedRate = typedRielRate(text(data, "exchange-reference-rate"));
+    const refused =
+      exchangeSource === "ABA_EQUIVALENT_MANUAL" && typedRate === null;
+    setRateRefused(refused);
+    if (refused) return;
     const payload =
       exchangeSource === "ABA_AUTOMATIC"
         ? {
@@ -211,7 +218,7 @@ export function ConfigurationManagement({
           }
         : {
             rate_source: "ABA_EQUIVALENT_MANUAL" as const,
-            reference_rate_khr_per_usd: text(data, "exchange-reference-rate"),
+            reference_rate_khr_per_usd: typedRate ?? "",
             source_reference: text(data, "exchange-reference").trim(),
             applicable_at: cambodiaTimestamp(
               text(data, "exchange-applicable-at"),
@@ -600,6 +607,7 @@ export function ConfigurationManagement({
                   <select
                     name="exchange-source"
                     onChange={(event) => {
+                      setRateRefused(false);
                       setExchangeSource(
                         event.target.value === "ABA_EQUIVALENT_MANUAL"
                           ? "ABA_EQUIVALENT_MANUAL"
@@ -619,13 +627,28 @@ export function ConfigurationManagement({
                     <label>
                       ABA-equivalent reference sell rate
                       <input
-                        min="0.000001"
+                        aria-describedby={
+                          rateRefused ? "exchange-reference-rate-e" : undefined
+                        }
+                        aria-invalid={rateRefused}
+                        autoComplete="off"
+                        inputMode="decimal"
                         name="exchange-reference-rate"
+                        onChange={() => {
+                          setRateRefused(false);
+                        }}
                         required
-                        step="0.000001"
-                        type="number"
                       />
                     </label>
+                    {rateRefused && (
+                      <p
+                        className="ui-error"
+                        id="exchange-reference-rate-e"
+                        role="alert"
+                      >
+                        {RIEL_RATE_MESSAGE}
+                      </p>
+                    )}
                     <label>
                       Source evidence reference
                       <input
