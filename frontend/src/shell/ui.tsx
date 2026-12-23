@@ -330,11 +330,44 @@ function DiscardAsk({
   );
 }
 
+/** The history step of a drawer that just closed, until the running code ends. */
+interface DrawerStep {
+  mark: string;
+  /** The state of the page under the drawer. */
+  base: unknown;
+}
+let freeStep: DrawerStep | null = null;
+
+/** The drawer with this mark has the current step of the browser history. */
+function onDrawerStep(mark: string): boolean {
+  const now: unknown = window.history.state;
+  return (
+    typeof now === "object" &&
+    now !== null &&
+    (now as { v81Drawer?: string }).v81Drawer === mark
+  );
+}
+
+/**
+ * Takes a closed drawer's step away, but only when the running code has ended: a drawer that opens
+ * in the same moment takes the step over. A Back sent at once would reach that new drawer, which
+ * would read it as the person's Back and close.
+ */
+function leaveDrawerStep(step: DrawerStep): void {
+  freeStep = step;
+  queueMicrotask(() => {
+    if (freeStep !== step) return;
+    freeStep = null;
+    if (onDrawerStep(step.mark)) window.history.back();
+  });
+}
+
 /**
  * UI v81 (B3): on a phone a drawer is one step of the browser history, so the phone's Back
  * closes the drawer first. While a save is running (`saving`) the drawer, its page and the address
  * stay, also when Back goes more than one step at once (UX-45). Off on wider screens and where the
- * browser cannot tell the width.
+ * browser cannot tell the width. A drawer that opens in the moment another one closes, or that
+ * React closes and opens again in development (StrictMode), keeps the one step.
  */
 function useDrawerHistory(
   active: boolean,
@@ -348,17 +381,18 @@ function useDrawerHistory(
     if (!window.matchMedia(PHONE).matches) return;
     const mark = `drawer-${Math.random().toString(36).slice(2)}`;
     const address = window.location.href;
-    const base: unknown = window.history.state;
+    const free =
+      freeStep !== null && onDrawerStep(freeStep.mark) ? freeStep : null;
+    freeStep = null;
+    const base: unknown = free === null ? window.history.state : free.base;
     const baseObject = typeof base === "object" && base !== null ? base : {};
-    window.history.pushState({ ...baseObject, v81Drawer: mark }, "");
+    if (free === null)
+      window.history.pushState({ ...baseObject, v81Drawer: mark }, "");
+    else window.history.replaceState({ ...baseObject, v81Drawer: mark }, "");
     let steps = window.history.length;
     function onPop() {
       const now: unknown = window.history.state;
-      const open =
-        typeof now === "object" &&
-        now !== null &&
-        (now as { v81Drawer?: string }).v81Drawer === mark;
-      if (open) return;
+      if (onDrawerStep(mark)) return;
       // Not a Back but a new step, such as the page of a request that was just saved: it has no
       // state and makes the history longer. A full history (50 steps) does not get longer.
       const isNew =
@@ -376,13 +410,7 @@ function useDrawerHistory(
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
-      const now: unknown = window.history.state;
-      if (
-        typeof now === "object" &&
-        now !== null &&
-        (now as { v81Drawer?: string }).v81Drawer === mark
-      )
-        window.history.back();
+      if (onDrawerStep(mark)) leaveDrawerStep({ mark, base });
     };
   }, [active, saving]);
 }

@@ -29,6 +29,7 @@
 // bills open while its save is still running, and closes it after the answer.
 // A new expense request saved on a phone opens its own page (check 17, UX-45), and one Back does
 // not bring the form back; check 17b shows that a lost page is caught.
+// A form that opens from another form on a phone stays open (check 23), and one Back closes it.
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
@@ -1869,6 +1870,93 @@ test("phone new request, a lost page is caught, en at 390×844", async ({
     await now(),
     `${what}: check 17 cannot fail: the page of the new request is not lost when the form takes it for a Back`,
   ).toBe(requestSeen(false, false, list.hash));
+});
+
+// 23. A form that opens from another form on a phone (T74). On a signed Lease, Terminate with the
+//     ground "Rent unpaid after the day-30 notice" has the button "Record termination notice". It
+//     closes Terminate and opens the form "Termination notice" in the same moment, and each form is
+//     one step of the browser history. The step that Terminate takes away is not a press of Back, so
+//     the new form must stay open. Its Close shows Terminate again, which must stay open too; then
+//     one Back closes it, and the address is still the Lease. The warnings and the notices of the
+//     Lease are not recorded: both answers are an empty list. Nothing is saved.
+test("phone form to form, Termination notice, en at 390×844", async ({
+  page,
+}) => {
+  const what = "phone form to form";
+  const lease = SCREENS.find((item) => item.name === "lease-details");
+  if (lease === undefined) throw new Error("no screen lease-details");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, lease, { "chetana.language": "en" });
+  await page.route(
+    (url) =>
+      /\/leases\/[^/]+\/(violation-warnings|termination-notices)$/.test(
+        url.pathname,
+      ),
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { items: [] } }),
+      });
+    },
+  );
+  await expect(page.getByText(lease.ready).first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const terminate = page.getByRole("dialog", { name: "Terminate the Lease" });
+  const notice = page.getByRole("dialog", { name: "Termination notice" });
+  /** The form on the screen, once the history and the page are still. */
+  const formNow = async () => {
+    await page.waitForTimeout(600);
+    if ((await notice.count()) > 0) return "Termination notice";
+    return (await terminate.count()) > 0 ? "Terminate the Lease" : "no form";
+  };
+
+  await page.getByRole("button", { name: "Terminate", exact: true }).click();
+  expect(
+    await formNow(),
+    `${what}: the Terminate form is not on the screen after "Terminate"`,
+  ).toBe("Terminate the Lease");
+  await terminate
+    .getByRole("radio", { name: "Rent unpaid after the day-30 notice" })
+    .check();
+  await terminate
+    .getByRole("button", { name: "Record termination notice", exact: true })
+    .click();
+  expect(
+    await formNow(),
+    `${what}: the Termination notice form is not on the screen after "Record termination notice"`,
+  ).toBe("Termination notice");
+
+  await notice.getByRole("button", { name: "Close", exact: true }).click();
+  expect(
+    await formNow(),
+    `${what}: the Terminate form is not on the screen after Close of the Termination notice form`,
+  ).toBe("Terminate the Lease");
+
+  // One Back, until the page has heard it.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener(
+          "popstate",
+          () => {
+            resolve();
+          },
+          { once: true },
+        );
+        window.history.back();
+      }),
+  );
+  expect(
+    await formNow(),
+    `${what}: one Back does not close the Terminate form`,
+  ).toBe("no form");
+  expect(
+    await page.evaluate(() => window.location.hash),
+    `${what}: the address changed when Back closed the Terminate form`,
+  ).toBe(lease.hash);
 });
 
 // 18. The column headings of a table that scrolls (T29, UX-47). The table fit (src/shell/tableFit.ts)

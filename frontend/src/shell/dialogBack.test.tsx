@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PHONE } from "./screenWidths";
@@ -186,9 +186,83 @@ function checkSeen(when: string, right: string[]): void {
     .toContain(now);
 }
 
+/**
+ * A Back sent by the app itself, as a real browser does it: a step that is added after it does not
+ * cancel it, and it goes to the step before the one it was sent from. The test browser (jsdom)
+ * cancels it, so a form that is closed by such a Back would stay open here.
+ */
+function backAsInABrowser(): void {
+  const pushed = vi.spyOn(window.history, "pushState");
+  vi.spyOn(window.history, "back").mockImplementation(() => {
+    const before = pushed.mock.calls.length;
+    window.setTimeout(() => {
+      window.history.go(before - pushed.mock.calls.length - 1);
+    }, 0);
+  });
+}
+
+/** Shows Customers after two other pages, and waits until the history and the page are still. */
+async function showCustomers(app: ReactElement): Promise<void> {
+  await clearPage();
+  for (const address of [FIRST, BEFORE, PAGE])
+    window.history.pushState(null, "", address);
+  await settled(() => {
+    render(app);
+  });
+}
+
+/** Two forms, never open together: each one opens the other in the moment it closes. */
+function TwoForms() {
+  const page = useHashPage();
+  const [form, setForm] = useState<"first" | "second" | null>("first");
+  return (
+    <>
+      <h1>{page}</h1>
+      {form === "first" && (
+        <Dialog
+          closeLabel="Close"
+          onClose={() => {
+            setForm(null);
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
+          submitLabel="Save"
+          title="First form"
+        >
+          <button
+            onClick={() => {
+              setForm("second");
+            }}
+            type="button"
+          >
+            Open the second form
+          </button>
+        </Dialog>
+      )}
+      {form === "second" && (
+        <Dialog
+          closeLabel="Close"
+          onClose={() => {
+            setForm("first");
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
+          submitLabel="Save"
+          title="Second form"
+        >
+          <p>Name</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 describe("The phone's Back on a form dialog (UX-45)", () => {
   afterEach(async () => {
     await clearPage();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -370,5 +444,57 @@ describe("The phone's Back on a form dialog (UX-45)", () => {
         seen("closed", FIRST),
       ]);
     }
+  });
+
+  it("TEST-FE-2916 on a phone, a form stays open when React runs its effects twice, as on the test app (StrictMode); one Back closes it and stays on the page, and the next Back goes to the page before", async () => {
+    setWidth("phone");
+    backAsInABrowser();
+    await showCustomers(
+      <StrictMode>
+        <Pages save={() => Promise.resolve("saved")} />
+      </StrictMode>,
+    );
+    checkSeen("StrictMode, after the form opened", [seen("open", PAGE)]);
+    await goBack(1);
+    checkSeen("StrictMode, after one Back", [seen("closed", PAGE)]);
+    await goBack(1);
+    checkSeen("StrictMode, after the next Back", [seen("closed", BEFORE)]);
+  });
+
+  it("TEST-FE-2918 on a phone, a form that opens in the moment another form closes stays open, and so does the first form on the way back; then one Back closes it and stays on the page, and the next Back goes to the page before", async () => {
+    setWidth("phone");
+    backAsInABrowser();
+    // Not soft: the next step presses a button of the form that must be open.
+    const check = (
+      when: string,
+      form: "First form" | "Second form" | null,
+      address: string,
+    ) => {
+      const now = seenNow();
+      const right = seen(form === null ? "closed" : "open", address);
+      expect(now, `${when}: ${now}; expected: ${right}`).toBe(right);
+      if (form !== null)
+        expect(
+          screen.queryByRole("dialog", { name: form }),
+          `${when}: a dialog is open, but it is not "${form}"`,
+        ).not.toBeNull();
+    };
+
+    await showCustomers(<TwoForms />);
+    check("the first form opened", "First form", PAGE);
+    await settled(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open the second form" }),
+      );
+    });
+    check("the second form opened from the first", "Second form", PAGE);
+    await settled(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    });
+    check("the second form went back to the first", "First form", PAGE);
+    await goBack(1);
+    check("the first form open again, after one Back", null, PAGE);
+    await goBack(1);
+    check("the first form open again, after the next Back", null, BEFORE);
   });
 });
