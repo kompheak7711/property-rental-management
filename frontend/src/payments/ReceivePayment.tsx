@@ -336,7 +336,9 @@ export function ReceivePayment({
     if (at === null || new Date(at).getTime() > Date.now() + 60_000)
       found.push("when");
     if (needsReference(method) && reference.trim() === "") found.push("ref");
-    if (payIssue !== null) found.push("payfor");
+    // Without the list of what the chosen Customer owes, nothing can be received (UX-45).
+    if (payIssue !== null || (chosen !== undefined && items === null))
+      found.push("payfor");
     return found;
   };
 
@@ -367,7 +369,6 @@ export function ReceivePayment({
 
   const check = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (items === null && chosen !== undefined) return;
     const found = fieldErrors();
     setProblems(found);
     if (found.length > 0) {
@@ -558,10 +559,14 @@ export function ReceivePayment({
       case "cust":
         return pyt(language, "err_cust");
       case "amt":
-        if (currency === "KHR" && fx === "failed")
-          return pyt(language, "failed");
         if (currency === "KHR" && rate === null)
           return pyt(language, "err_rate");
+        // A wrong riel amount comes before a missing rate: it can be put right now.
+        if (typedRiel !== null && rate === undefined)
+          return pyt(
+            language,
+            fx === "failed" ? "err_rate_failed" : "err_rate_loading",
+          );
         if (currency === "KHR" && typedRiel !== null && rate) {
           const lower = Math.floor((typedRiel * 100) / rate);
           return pyt(
@@ -587,6 +592,11 @@ export function ReceivePayment({
       case "ref":
         return pyt(language, "err_ref");
       case "payfor":
+        if (items === null)
+          return pyt(
+            language,
+            itemsFailed ? "pf_err_failed" : "pf_err_loading",
+          );
         return payIssue === null
           ? ""
           : payIssue.kind === "pick"
@@ -983,9 +993,16 @@ export function ReceivePayment({
                 </p>
               </div>
               <FullRow>
+                {/* With no tick box to go to, the summary's line leads to the group itself. It
+                    keeps its tabIndex, so the focus stays when the list arrives (UX-42). */}
                 <fieldset
+                  aria-describedby={
+                    list.length === 0 ? describedBy("payfor", false) : undefined
+                  }
                   aria-invalid={shown.has("payfor")}
                   className="ui-payfor"
+                  id={list.length === 0 ? IDS.payfor : undefined}
+                  tabIndex={-1}
                 >
                   <legend>{pyt(language, "pf_t")}</legend>
                   {payFor()}

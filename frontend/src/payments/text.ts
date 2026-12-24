@@ -2,7 +2,7 @@
 // (i18n.js, i18n6.js). Khmer needs the native check before the app is used. Lines marked "new"
 // are not in the mock-up.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -96,6 +96,12 @@ const TEXT = {
     "Today's riel rate is not available yet. Record the payment in US dollars, or try again later.",
     "អត្រារៀលថ្ងៃនេះមិនទាន់មានទេ។ សូមកត់ត្រាជាដុល្លារ ឬព្យាយាមម្តងទៀតពេលក្រោយ។",
   ],
+  err_rate_loading: englishOnly(
+    "The riel rate is still loading. Wait until it has loaded, then press Receive payment again.",
+  ),
+  err_rate_failed: englishOnly(
+    'The riel rate could not be loaded. Press Retry in "Exchange rate for riel", then press Receive payment again.',
+  ),
   pf_t: ["What this money pays for", "ប្រាក់នេះបង់សម្រាប់អ្វី"],
   pf_help: [
     "The app ticks the oldest Due Date first. Change the ticks only if the Customer names an Invoice; the amount follows the ticks. Saving pays them at once.",
@@ -159,6 +165,12 @@ const TEXT = {
     "{0} is left and other Invoices are still unpaid. Tick another Invoice.",
     "នៅសល់ {0} ហើយវិក្កយបត្រផ្សេងទៀតមិនទាន់បង់។ សូមធីកវិក្កយបត្រមួយទៀត។",
   ],
+  pf_err_loading: englishOnly(
+    "The list of what this Customer owes is still loading. Wait until it has loaded, then press Receive payment again.",
+  ),
+  pf_err_failed: englishOnly(
+    'The list of what this Customer owes could not be loaded. Press Retry in "What this money pays for", then press Receive payment again.',
+  ),
   pf_two: [
     "The payment and what it pays for are saved as two separate records in History.",
     "ការបង់ប្រាក់ និងអ្វីដែលវាបង់ ត្រូវរក្សាទុកជាកំណត់ត្រាពីរដាច់ដោយឡែកក្នុងប្រវត្តិ។",
