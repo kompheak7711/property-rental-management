@@ -1027,12 +1027,16 @@ function AddLineDialog({
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { busy, failure, run: go } = useHrBusy(language);
+  const [amountWrong, setAmountWrong] = useState(false);
+  const { busy, failure, setFailure, run: go } = useHrBusy(language);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cents = centsOf(amount);
+    setAmountWrong(cents === null);
     if (cents === null) {
-      setError(ht(language, "amount_bad"));
+      // The message is at the box (UX-46), so no older one stays at the foot.
+      setError(null);
+      setFailure(null);
       return;
     }
     if (reason.trim() === "") {
@@ -1094,6 +1098,7 @@ function AddLineDialog({
         </select>
       </Field>
       <Field
+        error={amountWrong ? ht(language, "amount_bad") : null}
         id="hr-pl-amt"
         label={ht(language, "p_amount")}
         note={ht(language, "required")}
@@ -1101,11 +1106,14 @@ function AddLineDialog({
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
+            aria-describedby={amountWrong ? "hr-pl-amt-e" : undefined}
+            aria-invalid={amountWrong}
             autoComplete="off"
             id="hr-pl-amt"
             inputMode="decimal"
             onChange={(event) => {
               setAmount(event.target.value);
+              if (centsOf(event.target.value) !== null) setAmountWrong(false);
             }}
             value={amount}
           />

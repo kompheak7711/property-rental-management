@@ -362,7 +362,9 @@ function NewLoanDialog({
   const [asked, setAsked] = useState(data.today);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { busy, failure, run } = useHrBusy(language);
+  const [amountWrong, setAmountWrong] = useState(false);
+  const [monthlyWrong, setMonthlyWrong] = useState(false);
+  const { busy, failure, setFailure, run } = useHrBusy(language);
   const person = people.find((one) => one.employee_id === employee) ?? null;
   const salary = person?.pay?.monthly_salary_usd_cents ?? null;
   const limit =
@@ -371,8 +373,15 @@ function NewLoanDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (person === null) return;
-    if (cents === null) {
-      setError(ht(language, "amount_bad"));
+    // Both amounts are checked in one press, each marked at its own box (UX-46).
+    const byMonth = plan === "MONTHLY_AMOUNT";
+    const each = byMonth ? centsOf(monthly) : null;
+    const eachWrong = byMonth && each === null;
+    setAmountWrong(cents === null);
+    setMonthlyWrong(eachWrong);
+    if (cents === null || eachWrong) {
+      setError(null);
+      setFailure(null);
       return;
     }
     if (reason.trim() === "") {
@@ -388,14 +397,7 @@ function NewLoanDialog({
       requested_on: asked,
       reason: reason.trim(),
     };
-    if (plan === "MONTHLY_AMOUNT") {
-      const each = centsOf(monthly);
-      if (each === null) {
-        setError(ht(language, "amount_bad"));
-        return;
-      }
-      body.monthly_repayment_usd_cents = each;
-    }
+    if (byMonth) body.monthly_repayment_usd_cents = each;
     setError(null);
     run(
       () => api.addLoan(propertyId, body),
@@ -429,6 +431,7 @@ function NewLoanDialog({
         </select>
       </Field>
       <Field
+        error={amountWrong ? ht(language, "amount_bad") : null}
         id="hr-nl-amt"
         label={ht(language, "l_amount")}
         note={ht(language, "required")}
@@ -441,11 +444,14 @@ function NewLoanDialog({
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
+            aria-describedby={amountWrong ? "hr-nl-amt-e" : undefined}
+            aria-invalid={amountWrong}
             autoComplete="off"
             id="hr-nl-amt"
             inputMode="decimal"
             onChange={(event) => {
               setAmount(event.target.value);
+              if (centsOf(event.target.value) !== null) setAmountWrong(false);
             }}
             value={amount}
           />
@@ -485,6 +491,7 @@ function NewLoanDialog({
                 name="hr-nl-plan"
                 onChange={() => {
                   setPlan(code);
+                  setMonthlyWrong(false);
                 }}
                 type="radio"
               />
@@ -495,6 +502,7 @@ function NewLoanDialog({
       </fieldset>
       {plan === "MONTHLY_AMOUNT" && (
         <Field
+          error={monthlyWrong ? ht(language, "amount_bad") : null}
           id="hr-nl-each"
           label={ht(language, "l_monthly_amount")}
           note={ht(language, "required")}
@@ -502,11 +510,15 @@ function NewLoanDialog({
           <div className="ui-money">
             <span aria-hidden="true">$</span>
             <input
+              aria-describedby={monthlyWrong ? "hr-nl-each-e" : undefined}
+              aria-invalid={monthlyWrong}
               autoComplete="off"
               id="hr-nl-each"
               inputMode="decimal"
               onChange={(event) => {
                 setMonthly(event.target.value);
+                if (centsOf(event.target.value) !== null)
+                  setMonthlyWrong(false);
               }}
               value={monthly}
             />

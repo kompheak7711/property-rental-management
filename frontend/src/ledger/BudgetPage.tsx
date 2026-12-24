@@ -18,6 +18,7 @@ import {
 
 import { centsFromText } from "../products/productsClient";
 import { momentText } from "../shell/format";
+import { goToPlace } from "../shell/focusRefused";
 import { Icon } from "../shell/icons";
 import { useNotSentGuard } from "../shell/leaveGuard";
 import { Chip, Dialog } from "../shell/ui";
@@ -851,9 +852,31 @@ function EditDialog({
   const [same, setSame] = useState("");
   const [months, setMonths] = useState(values.map(centsText));
   const [errors, setErrors] = useState<readonly boolean[]>([]);
+  // How many times "Fill all months" was refused in a row; the box is marked while it is not 0.
+  const [refused, setRefused] = useState(0);
+  const sameBox = useRef<HTMLInputElement>(null);
+  const sameWrong = refused > 0;
+
+  // "Fill all months" does not submit the form, so the cursor rule for refused forms does not see
+  // it. The cursor goes to the box after its mark and message are drawn (UX-46).
+  useEffect(() => {
+    if (refused > 0 && sameBox.current !== null) goToPlace(sameBox.current);
+  }, [refused]);
+
+  function fill() {
+    if (centsFromText(same) === null) {
+      setRefused((times) => times + 1);
+      return;
+    }
+    setRefused(0);
+    setErrors([]);
+    setMonths(MONTHS.map(() => same));
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // This press does not read the "Same amount every month" box.
+    setRefused(0);
     const cents = months.map((value) =>
       value.trim() === "" ? 0 : centsFromText(value),
     );
@@ -877,25 +900,27 @@ function EditDialog({
           <div className="ui-money">
             <span aria-hidden="true">$</span>
             <input
+              aria-describedby={sameWrong ? "bu-all-e" : undefined}
+              aria-invalid={sameWrong}
               autoComplete="off"
               id="bu-all"
               inputMode="decimal"
               onChange={(event) => {
                 setSame(event.target.value);
+                if (centsFromText(event.target.value) !== null) setRefused(0);
               }}
+              ref={sameBox}
               value={same}
             />
           </div>
+          <FieldError
+            id="bu-all-e"
+            text={sameWrong ? lt(language, "bu_e_amt") : null}
+          />
         </div>
         <div className="ui-field">
           <span aria-hidden="true">&nbsp;</span>
-          <button
-            className="ui-btn"
-            onClick={() => {
-              if (same.trim() !== "") setMonths(MONTHS.map(() => same));
-            }}
-            type="button"
-          >
+          <button className="ui-btn" onClick={fill} type="button">
             {lt(language, "bu_fill")}
           </button>
         </div>

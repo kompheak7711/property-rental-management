@@ -575,6 +575,7 @@ export function PayFields({
   prefix,
   salary,
   setSalary,
+  salaryError,
   method,
   setMethod,
   abaName,
@@ -586,6 +587,8 @@ export function PayFields({
   prefix: string;
   salary: string;
   setSalary: (value: string) => void;
+  /** The message under the Salary box, which is then marked wrong (UX-46). */
+  salaryError: string | null;
   method: PayMethod;
   setMethod: (value: PayMethod) => void;
   abaName: string;
@@ -595,10 +598,20 @@ export function PayFields({
 }) {
   return (
     <>
-      <Field id={`${prefix}-sal`} label={ht(language, "e_salary")}>
+      <Field
+        error={salaryError}
+        id={`${prefix}-sal`}
+        label={ht(language, "e_salary")}
+      >
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
+            {...(salaryError === null
+              ? {}
+              : {
+                  "aria-invalid": true,
+                  "aria-describedby": `${prefix}-sal-e`,
+                })}
             autoComplete="off"
             id={`${prefix}-sal`}
             inputMode="decimal"

@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ErrorSummaries } from "../shell/errorSummary";
+import { useFocusAfterRefusedForm } from "../shell/focusRefused";
 import { confirmNotSent } from "../shell/leaveGuard";
 import type {
   Budget,
@@ -1776,5 +1777,221 @@ describe("Budget", () => {
         "Budget note: the note box does not point to its red message bu-note-e",
       )
       .toContain("bu-note-e");
+  });
+
+  it('TEST-FE-2922 (UX-46) "Fill all months" copies only a clear amount: an unclear or empty "Same amount every month" keeps the months, and is marked at its own box with the cursor on it until it is right', async () => {
+    const MESSAGE = "Type an amount of 0 or more, like 1,250.00.";
+    const SAME = "Same amount every month";
+    const FILL = "Fill all months";
+    const MONTH_NAMES = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+    /** $200.00 in every month, and December typed by hand, so a fill that went through shows. */
+    const BEFORE = MONTH_NAMES.map((month) =>
+      month === "December" ? "300" : "200.00",
+    );
+
+    /** The page with the two rules that App draws once for every form. */
+    function AsInApp() {
+      useFocusAfterRefusedForm();
+      return (
+        <>
+          {accountantPage(
+            fakeApi({ read: vi.fn(() => Promise.resolve(NEW_BUDGET)) }),
+          )}
+          <ErrorSummaries language="en" />
+        </>
+      );
+    }
+    const open = async () => {
+      cleanup();
+      render(<AsInApp />);
+      await screen.findByRole("button", { name: /^6050 ·/ });
+      openAccount("6050");
+      type("December", "300");
+    };
+    const box = (label: string) =>
+      within(screen.getByRole("dialog")).getByLabelText<HTMLInputElement>(
+        label,
+      );
+    const type = (label: string, value: string) => {
+      fireEvent.change(box(label), { target: { value } });
+    };
+    /** Presses a button of the dialog as a person does: the cursor is on it first. */
+    const press = async (name: string) => {
+      const button = within(screen.getByRole("dialog")).getByRole("button", {
+        name,
+      });
+      button.focus();
+      fireEvent.click(button);
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    };
+    const months = (moment: string, want: readonly string[]) => {
+      const found = MONTH_NAMES.map((month) => box(month).value);
+      const at = found.findIndex((value, index) => value !== want[index]);
+      expect
+        .soft(
+          found,
+          `${moment}: ${MONTH_NAMES[at] ?? "every month"} is "${found[at] ?? ""}", want "${want[at] ?? ""}"`,
+        )
+        .toEqual(want);
+    };
+    /** The mark of the box and the message it points to in its own field. */
+    const look = (moment: string, wrong: boolean) => {
+      const same = box(SAME);
+      const marked = same.getAttribute("aria-invalid") === "true";
+      expect
+        .soft(
+          marked,
+          `${moment}: the "${SAME}" box is ${marked ? "" : "not "}marked aria-invalid`,
+        )
+        .toBe(wrong);
+      const said = (same.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .map((id) => document.getElementById(id))
+        .filter(
+          (one) =>
+            one?.classList.contains("ui-error") === true &&
+            same.closest(".ui-field")?.contains(one) === true,
+        )
+        .map((one) => one?.textContent)
+        .join(" ");
+      expect
+        .soft(
+          said,
+          `${moment}: the message that the "${SAME}" box points to in its own field is "${said}"`,
+        )
+        .toBe(wrong ? MESSAGE : "");
+    };
+    /** After "Use these amounts": the dialog is closed, and the page has this December. */
+    const used = (moment: string, want: string) => {
+      const closed = screen.queryByRole("dialog") === null;
+      expect
+        .soft(
+          closed,
+          `${moment}: "${USE_AMOUNTS.en}" is refused, and the dialog stays open`,
+        )
+        .toBe(true);
+      if (!closed) return;
+      const found = december("6050");
+      expect
+        .soft(found, `${moment}: December on the page is ${found}`)
+        .toBe(want);
+    };
+
+    const cases: readonly { typed: string; page: string | null }[] = [
+      { typed: "12,5", page: null },
+      { typed: "1.250", page: null },
+      { typed: "", page: null },
+      { typed: "0", page: "$0.00" },
+      { typed: "1,250", page: "$1,250.00" },
+    ];
+    for (const { typed, page } of cases) {
+      const moment = `Same amount "${typed}"`;
+      await open();
+      type(SAME, typed);
+      look(`${moment}, before the press`, false);
+      await press(FILL);
+      const filled = `${moment}, after "${FILL}"`;
+
+      if (page !== null) {
+        months(
+          filled,
+          MONTH_NAMES.map(() => typed),
+        );
+        look(filled, false);
+        await press(USE_AMOUNTS.en);
+        used(filled, page);
+        continue;
+      }
+
+      months(filled, BEFORE);
+      look(filled, true);
+      const at = document.activeElement;
+      expect
+        .soft(
+          at === box(SAME),
+          `${filled}: the cursor is on ${at instanceof HTMLButtonElement ? `the button "${at.textContent}"` : "another place"}, not on the "${SAME}" box`,
+        )
+        .toBe(true);
+
+      type(SAME, "abc");
+      look(`${filled}, then "abc" typed`, true);
+      type(SAME, "1,250");
+      const right = `${filled}, then "1,250" typed without a press`;
+      look(right, false);
+      months(right, BEFORE);
+      type(SAME, "12,5");
+      look(`${right}, then "12,5" typed without a press`, false);
+      type(SAME, "1,250");
+      await press(FILL);
+      months(
+        `${filled}, then "1,250" and "${FILL}"`,
+        MONTH_NAMES.map(() => "1,250"),
+      );
+    }
+
+    // "Use these amounts" does not read this box: an unclear text in it does not stop the form.
+    const unread = `Same amount "12,5", "${FILL}", then "${USE_AMOUNTS.en}"`;
+    await open();
+    type(SAME, "12,5");
+    await press(FILL);
+    await press(USE_AMOUNTS.en);
+    used(unread, "$300.00");
+
+    // A press that a month stops takes the mark of this box away, so the summary has only the month.
+    const stopped = `${unread} with a wrong January`;
+    await open();
+    type(SAME, "12,5");
+    await press(FILL);
+    type("January", "abc");
+    await press(USE_AMOUNTS.en);
+    look(stopped, false);
+    const lines = within(screen.getByRole("dialog"))
+      .queryAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) => text.endsWith(MESSAGE));
+    expect
+      .soft(
+        lines,
+        `${stopped}: the summary at the top lists ${String(lines.length)} boxes: ${lines.join(" ")}`,
+      )
+      .toEqual([`January: ${MESSAGE}`]);
+
+    // A good fill makes every month right, so it takes the old marks of the months away.
+    const cleared = `Same amount "300" and "${FILL}" after a refused January`;
+    await open();
+    type("January", "abc");
+    await press(USE_AMOUNTS.en);
+    expect(box("January")).toHaveAttribute("aria-invalid", "true");
+    type(SAME, "300");
+    await press(FILL);
+    months(
+      cleared,
+      MONTH_NAMES.map(() => "300"),
+    );
+    const marked = MONTH_NAMES.filter(
+      (month) => box(month).getAttribute("aria-invalid") === "true",
+    );
+    expect
+      .soft(marked, `${cleared}: still marked: ${marked.join(", ")}`)
+      .toEqual([]);
+    await press(USE_AMOUNTS.en);
+    used(cleared, "$300.00");
   });
 });

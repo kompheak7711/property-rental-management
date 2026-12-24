@@ -56,6 +56,7 @@ type AddBox =
   | "pob"
   | "addr"
   | "photo"
+  | "sal"
   | ContactBox
   | ContractBox;
 
@@ -132,6 +133,10 @@ export function AddEmployeeDialog({
     else if (photo.size > ID_PHOTO_MAX_BYTES) found.photo = "e_id_photo_big";
     else if (!ID_PHOTO_TYPES.includes(photo.type))
       found.photo = "e_id_photo_note";
+    // An empty salary is allowed: it can be set later.
+    const withPay = choices.can_change_salaries && salary.trim() !== "";
+    const cents = centsOf(salary);
+    if (withPay && cents === null) found.sal = "amount_bad";
     setWrong(found);
     if (job === "") {
       setError(ht(language, "e_no_jobs"));
@@ -161,12 +166,7 @@ export function AddEmployeeDialog({
     if (hireAgain) body.hire_again = true;
     if (phone.trim() !== "") body.phone = phone.trim();
     if (user !== "") body.user_actor_id = user;
-    if (choices.can_change_salaries && salary.trim() !== "") {
-      const cents = centsOf(salary);
-      if (cents === null) {
-        setError(ht(language, "amount_bad"));
-        return;
-      }
+    if (withPay) {
       body.pay = {
         monthly_salary_usd_cents: cents,
         payment_method: method,
@@ -471,10 +471,16 @@ export function AddEmployeeDialog({
             method={method}
             prefix="hr-ae"
             salary={salary}
+            salaryError={boxError("sal")}
             setAbaName={setAbaName}
             setAbaNumber={setAbaNumber}
             setMethod={setMethod}
-            setSalary={setSalary}
+            setSalary={(value) => {
+              setSalary(value);
+              // The mark goes as soon as the salary is right, without a new press (UX-46).
+              if (value.trim() === "" || centsOf(value) !== null)
+                setWrong((all) => ({ ...all, sal: undefined }));
+            }}
           />
         </>
       ) : (
