@@ -216,6 +216,27 @@ function savedMessage(): string {
   );
 }
 
+const NOT_MARKED = "not marked";
+
+/** The message at a marked box that the box points to. */
+function messageOf(box: HTMLElement): string {
+  if (box.getAttribute("aria-invalid") !== "true") return NOT_MARKED;
+  const place = box.closest(".ui-field, td");
+  const messages = (box.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/)
+    .map((id) => document.getElementById(id))
+    .filter(
+      (element): element is HTMLElement =>
+        element !== null &&
+        element.classList.contains("ui-error") &&
+        place?.contains(element) === true,
+    )
+    .map((element) => element.textContent);
+  return messages.length === 0
+    ? "marked, and points to no message at the box"
+    : messages.join(" | ");
+}
+
 describe("Bank and cash", () => {
   it("TEST-FE-2612 (DL-341) Transfer is the head's one filled button; Top up and Capital are outline", async () => {
     show(fakeApi());
@@ -796,7 +817,6 @@ describe("Bank and cash", () => {
     const COUNTED_DOLLARS = "Type an amount of 0 or more, like 1,250.00.";
     const STATEMENT_RIEL =
       "Type the statement balance in whole riel, like 41,000.";
-    const NOT_MARKED = "not marked";
     /** What was typed, and the riel it is; null when it is refused. */
     const forms: readonly (readonly [typed: string, riel: number | null])[] = [
       ["41000", 41_000],
@@ -808,24 +828,6 @@ describe("Bank and cash", () => {
       ["12.50", null],
       ["1,25,000", null],
     ];
-    /** The message at a marked box that the box points to. */
-    const messageOf = (box: HTMLElement): string => {
-      if (box.getAttribute("aria-invalid") !== "true") return NOT_MARKED;
-      const place = box.closest(".ui-field, td");
-      const messages = (box.getAttribute("aria-describedby") ?? "")
-        .split(/\s+/)
-        .map((id) => document.getElementById(id))
-        .filter(
-          (element): element is HTMLElement =>
-            element !== null &&
-            element.classList.contains("ui-error") &&
-            place?.contains(element) === true,
-        )
-        .map((element) => element.textContent);
-      return messages.length === 0
-        ? "marked, and points to no message at the box"
-        : messages.join(" | ");
-    };
     // Each part ends with one failure (expect.soft) that lists its faults.
     const { state, report } = faultList();
     const checkBox = (where: string, box: HTMLElement, says: string) => {
@@ -1146,6 +1148,399 @@ describe("Bank and cash", () => {
       "Type the statement balance.",
     );
     report("The bank statement");
+  });
+
+  it("TEST-FE-2921 (UX-46, DL-411) Fund transfer stops a rate or a riel amount far from the app's rate at its box and sends nothing; the same values pressed again are sent and the server decides; for another day, or a saved rate outside 3,000 to 6,000, the server decides at once; after its refusal the same box is marked, and a corrected press sends the same key", async () => {
+    const AMOUNT = /^Amount/;
+    const RIEL_OUT = /^Riel amount/;
+    const RIEL_IN = /^Riel received/;
+    const RATE_BOX = "Exchange rate (riel per $1)";
+    const BOXES = [
+      ["Amount", AMOUNT],
+      ["Riel amount", RIEL_OUT],
+      ["Exchange rate", RATE_BOX],
+      ["Riel received", RIEL_IN],
+    ] as const;
+    const FUNDS =
+      "The From account does not have enough funds. Enter a smaller amount.";
+    const REASON =
+      "The dollars are more than 5% away from the riel rate of 03/11/2026, 4,100 riel for $1";
+    const FOOT = `open: This could not be completed: ${REASON}`;
+    const farAnswer = new LedgerError(422, REASON, "TRANSFER_RATE_FAR");
+    const closedMonth = new LedgerError(
+      422,
+      "This month is closed",
+      "LEDGER_MONEY_INVALID",
+    );
+    const noAnswer = new LedgerError();
+    const SAVED = "Funds transferred. Entry JE260570.";
+    /** The app's rate is 4,100. Riel cash holds 410,000 riel; there is a riel bank account too. */
+    const PAGE: BankCash = {
+      ...DATA,
+      riel_bank: {
+        code: "1021",
+        held_riel: 820_000,
+        book_cents: 20_000,
+        last_month_end: "2026-10-31",
+        last_entry_number: "JE260566",
+      },
+      money_accounts: [
+        ...DATA.money_accounts,
+        {
+          code: "1021",
+          name_en: "ABA Bank · KHR account",
+          name_km: null,
+          cash_kind: "BANK_KHR",
+          balance_cents: 20_000,
+        },
+      ],
+    };
+
+    type Label = string | RegExp;
+    /** One direction of a transfer, with the boxes that make its dollars. */
+    interface Way {
+      name: string;
+      from: string;
+      to: string;
+      riel: Label;
+      /** The other box: the rate, or the dollars. */
+      other: Label;
+      at: string;
+      /** What is marked when the dollars are far from the riel at the app's rate. */
+      far: (rate: string) => string;
+      /** What is marked after the refusal of the server. */
+      refused: string;
+      /** Values for 410,000 riel: far, good, and another good one, with the cents each sends. */
+      wrong: readonly [typed: string, cents: number];
+      good: readonly [typed: string, cents: number];
+      better: readonly [typed: string, cents: number];
+      /** Another account in place of the first one. */
+      account: readonly [label: "From" | "To", code: string];
+    }
+    const fromRiel = {
+      from: "1011",
+      riel: RIEL_OUT,
+      other: RATE_BOX,
+      at: "at the rate",
+      far: (rate: string) =>
+        `Exchange rate: At this rate the dollars are more than 5% away from the app's rate, ${rate} riel for $1. Check the rate.`,
+      refused:
+        "Exchange rate: The server refused this rate. The reason is below.",
+      wrong: ["410", 100_000],
+      good: ["4,100", 10_000],
+      better: ["4,000", 10_250],
+    } as const;
+    const toDollars: Way = {
+      ...fromRiel,
+      name: "riel to dollars",
+      to: "1020",
+      account: ["To", "1010"],
+    };
+    const toRiel: Way = {
+      name: "dollars to riel",
+      from: "1010",
+      to: "1011",
+      riel: RIEL_IN,
+      other: AMOUNT,
+      at: "for the dollars",
+      far: (rate) =>
+        `Riel received: The dollars are more than 5% away from this riel at the app's rate, ${rate} riel for $1. Check both amounts.`,
+      refused:
+        "Riel received: The server refused this amount. The reason is below.",
+      wrong: ["10.00", 1_000],
+      good: ["100.00", 10_000],
+      better: ["101.00", 10_100],
+      account: ["From", "1020"],
+    };
+    const rielToRiel: Way = {
+      ...fromRiel,
+      name: "riel to riel",
+      to: "1021",
+      account: ["To", "1020"],
+    };
+    const WAYS = [toDollars, toRiel, rielToRiel];
+
+    /** Opens the dialog and fills it. Each send gets the next failure; after them it is saved. */
+    const open = async (
+      way: Way,
+      riel: string,
+      other: string,
+      failures: readonly LedgerError[] = [],
+      page: BankCash = PAGE,
+    ) => {
+      cleanup();
+      const left = [...failures];
+      const moveMoney = vi.fn<CashApi["moveMoney"]>(() => {
+        const failure = left.shift();
+        return failure === undefined
+          ? Promise.resolve("move-1")
+          : Promise.reject(failure);
+      });
+      show(fakeApi({ read: vi.fn(() => Promise.resolve(page)), moveMoney }));
+      await press("Fund transfer");
+      const dialog = await screen.findByRole("dialog");
+      type(dialog, "From", way.from);
+      type(dialog, "To", way.to);
+      type(dialog, way.riel, riel);
+      type(dialog, way.other, other);
+      return moveMoney;
+    };
+    const send = () => sendAndFinish(TRANSFER);
+    /** Types in the dialog while it is open; the checks after it name what is wrong. */
+    const change = (label: Label, value: string) => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog !== null) type(dialog, label, value);
+    };
+    /** Every marked box of the dialog, with its message. */
+    const marks = (): string => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "the dialog is closed";
+      const marked = BOXES.flatMap(([name, label]) => {
+        const box = within(dialog).queryByLabelText(label);
+        const message = box === null ? NOT_MARKED : messageOf(box);
+        return message === NOT_MARKED ? [] : [`${name}: ${message}`];
+      });
+      return marked.join(" | ") || "none";
+    };
+    const cents = (...all: number[]) =>
+      all.length === 0 ? "nothing sent" : `sent ${all.join(", ")} cents`;
+    /** The dollars of each send that the server compares with the riel. */
+    const sentBy = (moveMoney: Awaited<ReturnType<typeof open>>) =>
+      cents(
+        ...moveMoney.mock.calls.map(
+          ([, body]) => body.received_cents ?? body.amount_cents,
+        ),
+      );
+    const { state, report } = faultList();
+
+    // 1. Each edge of the limit: 5% of the riel at 4,100, and 1 cent for rounding. A far transfer is
+    // stopped at the first press and sent at the second.
+    const edges: readonly (readonly [
+      way: Way,
+      riel: string,
+      typed: string,
+      cents: number,
+      is: "near" | "far",
+    ])[] = [
+      [toDollars, "410,000", "4,100", 10_000, "near"],
+      [toDollars, "410,000", "3,905", 10_499, "near"],
+      [toDollars, "410,000", "4,316", 9_500, "near"],
+      [toDollars, "410,000", "410", 100_000, "far"],
+      [toDollars, "410,000", "3,904", 10_502, "far"],
+      [toDollars, "410,000", "4,317", 9_497, "far"],
+      [toDollars, "1,000", "4,348", 23, "near"],
+      [toDollars, "1,000", "3,846", 26, "near"],
+      [toDollars, "1,000", "4,545", 22, "far"],
+      [toDollars, "1,000", "3,703", 27, "far"],
+      [toDollars, "100", "5,000", 2, "near"],
+      [toDollars, "100", "3,333", 3, "near"],
+      [toDollars, "100", "10,000", 1, "far"],
+      [toDollars, "100", "2,500", 4, "far"],
+      [toRiel, "410,000", "94.99", 9_499, "near"],
+      [toRiel, "410,000", "105.01", 10_501, "near"],
+      [toRiel, "410,000", "94.98", 9_498, "far"],
+      [toRiel, "410,000", "105.02", 10_502, "far"],
+      [toRiel, "1,000", "0.23", 23, "near"],
+      [toRiel, "1,000", "0.26", 26, "near"],
+      [toRiel, "1,000", "0.22", 22, "far"],
+      [toRiel, "1,000", "0.27", 27, "far"],
+      [toRiel, "100", "0.02", 2, "near"],
+      [toRiel, "100", "0.03", 3, "near"],
+      [toRiel, "100", "0.01", 1, "far"],
+      [toRiel, "100", "0.04", 4, "far"],
+      [rielToRiel, "410,000", "4,100", 10_000, "near"],
+      [rielToRiel, "410,000", "410", 100_000, "far"],
+    ];
+    for (const [way, riel, typed, right, is] of edges) {
+      const measure = state(
+        `Fund transfer, ${way.name}, ${riel} riel ${way.at} "${typed}"`,
+      );
+      const moveMoney = await open(way, riel, typed);
+      await send();
+      if (is === "far") {
+        measure("the save", sentBy(moveMoney), cents());
+        measure("the marked boxes", marks(), way.far("4,100"));
+        measure("the dialog", dialogState(), "open");
+        await send();
+      }
+      const press = is === "far" ? "the second press" : "the press";
+      measure(`the save after ${press}`, sentBy(moveMoney), cents(right));
+      measure(`the dialog after ${press}`, dialogState(), "closed");
+    }
+    report("Near and far from the app's rate");
+
+    // 2. More riel than is held, at a far rate: both boxes are marked at one press.
+    {
+      const measure = state("Fund transfer, 410,001 riel at the rate 410");
+      const moveMoney = await open(toDollars, "410,001", "410");
+      await send();
+      measure("the save", sentBy(moveMoney), cents());
+      measure(
+        "the marked boxes",
+        marks(),
+        `Riel amount: ${FUNDS} | ${toDollars.far("4,100")}`,
+      );
+      report("More riel than is held, at a far rate");
+    }
+
+    // 3. A value changed after the stop is checked again, and then sent when it is pressed again.
+    const changes: readonly (readonly [
+      way: Way,
+      what: string,
+      label: Label,
+      value: string,
+      cents: number,
+    ])[] = [
+      [toDollars, "another far rate", RATE_BOX, "411", 99_757],
+      [toDollars, "other riel", RIEL_OUT, "400,000", 97_561],
+      [toDollars, "another account", ...toDollars.account, 100_000],
+      [toRiel, "other far dollars", AMOUNT, "10.01", 1_001],
+      [toRiel, "other riel", RIEL_IN, "400,000", 1_000],
+      [toRiel, "another account", ...toRiel.account, 1_000],
+    ];
+    for (const [way, what, label, value, right] of changes) {
+      const measure = state(`Fund transfer, ${way.name}, stopped, ${what}`);
+      const moveMoney = await open(way, "410,000", way.wrong[0]);
+      await send();
+      change(label, value);
+      await send();
+      measure("the save after the change", sentBy(moveMoney), cents());
+      measure("the marked boxes after the change", marks(), way.far("4,100"));
+      await send();
+      measure(
+        "the save after the same values again",
+        sentBy(moveMoney),
+        cents(right),
+      );
+    }
+    report("A value that is changed after the stop");
+
+    // 4. The dialog knows only the newest rate, and the server skips one outside 3,000 to 6,000.
+    // "Today" is the day that the server gave, 03/11/2026.
+    for (const way of [toDollars, toRiel]) {
+      for (const day of ["02/11/2026", "04/11/2026"]) {
+        const measure = state(`Fund transfer, ${way.name}, dated ${day}`);
+        const moveMoney = await open(way, "410,000", way.wrong[0]);
+        fireEvent.change(
+          within(screen.getByRole("dialog")).getByLabelText(/^Date/, {
+            selector: "input",
+          }),
+          { target: { value: day } },
+        );
+        await send();
+        measure("the save", sentBy(moveMoney), cents(way.wrong[1]));
+        measure(
+          "the day sent",
+          moveMoney.mock.calls[0]?.[1].moved_on ?? "none",
+          day.split("/").reverse().join("-"),
+        );
+      }
+      // $100.00 for 410,000 riel is far from each of these rates.
+      for (const [saved, shown, checks] of [
+        [2_999, "2,999", false],
+        [3_000, "3,000", true],
+        [6_000, "6,000", true],
+        [6_001, "6,001", false],
+      ] as const) {
+        const measure = state(
+          `Fund transfer, ${way.name}, the app's rate is ${shown}`,
+        );
+        const moveMoney = await open(way, "410,000", way.good[0], [], {
+          ...PAGE,
+          rate: { id: "rate-1", khr_per_usd: saved },
+        });
+        await send();
+        measure(
+          "the save",
+          sentBy(moveMoney),
+          checks ? cents() : cents(way.good[1]),
+        );
+        measure(
+          "the marked boxes",
+          marks(),
+          checks ? way.far(shown) : "the dialog is closed",
+        );
+      }
+    }
+    report("Who decides: the dialog or the server");
+
+    // 5. The server refuses what the dialog let through, at the first press or after no clear answer.
+    for (const way of WAYS) {
+      const [good, goodCents] = way.good;
+      const [better, betterCents] = way.better;
+      for (const [when, failures] of [
+        ["at the first press", [farAnswer]],
+        ["after no clear answer", [noAnswer, farAnswer]],
+      ] as const) {
+        const measure = state(
+          `Fund transfer, ${way.name}, refused by the server ${when}`,
+        );
+        const moveMoney = await open(way, "410,000", good, failures);
+        await send();
+        if (failures.length > 1) await send();
+        measure("the marked boxes", marks(), way.refused);
+        measure("the dialog", dialogState(), FOOT);
+        measure("its button", buttonState(TRANSFER.send, true), "on");
+        change(way.other, better);
+        await send();
+        measure(
+          "the saves with the corrected press",
+          sentBy(moveMoney),
+          cents(...failures.map(() => goodCents), betterCents),
+        );
+        const keys = new Set(moveMoney.mock.calls.map(([, , key]) => key));
+        measure("the keys of its presses", String(keys.size), "1");
+        measure(
+          "the dialog after the corrected press",
+          dialogState(),
+          "closed",
+        );
+        measure("the saved message", savedMessage(), SAVED);
+      }
+
+      // Another refusal of the server is not about the rate, so it marks no box.
+      const other = state(`Fund transfer, ${way.name}, the month is closed`);
+      await open(way, "410,000", good, [closedMonth]);
+      await send();
+      other("the marked boxes", marks(), "none");
+
+      // No clear answer, and then the dialog stops a far value: the first try may still be saved.
+      const measure = state(
+        `Fund transfer, ${way.name}, no clear answer, then a far value`,
+      );
+      const moveMoney = await open(way, "410,000", good, [noAnswer]);
+      await send();
+      change(way.other, way.wrong[0]);
+      await send();
+      measure("the saves", sentBy(moveMoney), cents(goodCents));
+      measure("the marked boxes", marks(), way.far("4,100"));
+      measure("the dialog", dialogState(), `open: ${SAME_BUTTON}`);
+      measure("its button", buttonState(TRANSFER.send, true), "on");
+    }
+    report("After an answer of the server");
+
+    // 6. A mark stays while the value is typed. It goes at the next press or with another account.
+    for (const way of WAYS)
+      for (const [who, first, failures, mark] of [
+        ["the dialog", way.wrong[0], [], way.far("4,100")],
+        ["the server", way.good[0], [farAnswer], way.refused],
+      ] as const) {
+        const measure = state(`Fund transfer, ${way.name}, marked by ${who}`);
+        // The press after the mark gets no clear answer, so the dialog stays open.
+        await open(way, "410,000", first, [...failures, noAnswer]);
+        await send();
+        change(way.other, way.better[0]);
+        measure("the marked boxes while typing", marks(), mark);
+        await send();
+        measure("the marked boxes after the next press", marks(), "none");
+
+        await open(way, "410,000", first, [...failures, noAnswer]);
+        await send();
+        measure("the marked boxes before another account", marks(), mark);
+        change(...way.account);
+        measure("the marked boxes with another account", marks(), "none");
+      }
+    report("When a mark goes");
   });
 
   it("TEST-FE-1188 tops up petty cash only up to the float", async () => {

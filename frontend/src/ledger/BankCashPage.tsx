@@ -29,6 +29,7 @@ import {
   type MoneyAccount,
   type MoneyRecordKind,
 } from "./cashClient";
+import { LedgerError } from "./ledgerClient";
 import { accountName, money, useRead, Waiting } from "./LedgerPage";
 import {
   AmountField,
@@ -82,6 +83,17 @@ function signedFromText(
 /** What riel is worth in cents at a rate of riel for one dollar. */
 function rielCents(amount: number, rate: number): number {
   return Math.round((amount * 100) / rate);
+}
+
+/**
+ * DL-411: true when dollars are more than 5%, and 1 cent for rounding, away from riel at a rate of
+ * riel for one dollar. The same condition as `app.gl_move_money`, in whole numbers only.
+ */
+function farFromRate(cents: number, rielAmount: number, rate: number): boolean {
+  const riel = BigInt(rielAmount);
+  const perDollar = BigInt(rate);
+  const away = BigInt(cents) * perDollar - riel * 100n;
+  return (away < 0n ? -away : away) * 100n > 500n * riel + 100n * perDollar;
 }
 
 function EntryLink({ number }: { number: string | null }) {
@@ -1545,6 +1557,8 @@ function MoveDialog({
   const [error, setError] = useState<string | null>(null);
   /** The messages at the boxes. */
   const [wrong, setWrong] = useState<MoveErrors>(NO_MOVE_ERRORS);
+  /** The accounts, riel and dollars that `farText` stopped last. Pressed again, they are sent. */
+  const [stopped, setStopped] = useState<string | null>(null);
   // Riel cash and the riel bank account both take riel (owner 04/11/2026).
   const isRiel = (kind: string) => kind === "CASH_KHR" || kind === "BANK_KHR";
   const out = isRiel(kindOf(from));
@@ -1582,6 +1596,27 @@ function MoveDialog({
     return cents > balanceOf(data, from) ? lt(language, "mm_e_bal") : null;
   }
 
+  /** DL-411: the message when the dollars are far from the riel at the app's rate. The dialog has
+   * only the newest rate, and the server skips one outside 3,000 to 6,000, so the server alone
+   * decides for such a rate and for another day. */
+  function farText(dollars: number | null): string | null {
+    const appRate = data.rate?.khr_per_usd ?? 0;
+    if (day !== data.today || appRate < 3000 || appRate > 6000) return null;
+    if (dollars === null || rielAmount === null || rielAmount <= 0) return null;
+    return farFromRate(dollars, rielAmount, appRate)
+      ? lt(
+          language,
+          out ? "mm_e_rate_far" : "mm_e_riel_far",
+          appRate.toLocaleString("en-US"),
+        )
+      : null;
+  }
+
+  /** From riel the typed rate makes the dollars, so its box is marked; else the riel box. */
+  function markFar(found: MoveErrors, text: string): MoveErrors {
+    return out ? { ...found, rate: text } : { ...found, riel: text };
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (from === to) {
@@ -1606,30 +1641,50 @@ function MoveDialog({
           riel: rielInWrong ? lt(language, "er_e_riel") : null,
           rate: null,
         };
+    const othersRight = Object.values(found).every(
+      (message) => message === null,
+    );
+    // The app's rate can be newer than this dialog, so the same values pressed again go to the
+    // server, which decides (DL-411). A transfer from riel to dollars has its dollars in `got`.
+    const dollars = out ? got : cents === 0 ? null : cents;
+    const values = [from, to, rielAmount, dollars].join(" ");
+    const far = out || into ? farText(dollars) : null;
+    const stop = far !== null && values !== stopped;
     setError(null);
-    setWrong(found);
-    if (
-      cents === null ||
-      Object.values(found).some((message) => message !== null)
-    )
-      return;
+    setWrong(stop ? markFar(found, far) : found);
+    if (stop && othersRight) setStopped(values);
+    if (cents === null || !othersRight || stop) return;
     const body = {
       amount_cents: cents,
       received_cents: got,
       riel_amount_minor: out || into ? rielAmount : null,
     };
     work.run(async () => {
-      const made = await api.moveMoney(
-        propertyId,
-        {
-          moved_on: day,
-          from_code: from,
-          to_code: to,
-          ...body,
-          exchange_rate_record_id: out || into ? (data.rate?.id ?? null) : null,
-        },
-        work.key,
-      );
+      let made: string;
+      try {
+        made = await api.moveMoney(
+          propertyId,
+          {
+            moved_on: day,
+            from_code: from,
+            to_code: to,
+            ...body,
+            exchange_rate_record_id:
+              out || into ? (data.rate?.id ?? null) : null,
+          },
+          work.key,
+        );
+      } catch (error) {
+        // The reason itself is at the foot, as for every other refusal.
+        if (error instanceof LedgerError && error.code === "TRANSFER_RATE_FAR")
+          setWrong(
+            markFar(
+              NO_MOVE_ERRORS,
+              lt(language, out ? "mm_e_rate_refused" : "mm_e_riel_refused"),
+            ),
+          );
+        throw error;
+      }
       const entry = await entryRead(api, propertyId, "money-move", made);
       return savedText(language, entry, "mm_done", entry?.number);
     }, onSaved);

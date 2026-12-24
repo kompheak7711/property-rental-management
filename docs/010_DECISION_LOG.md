@@ -5510,8 +5510,9 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Where.** In the database function `app.gl_move_money`, so every caller is checked. The API answers 422 `TRANSFER_RATE_FAR` and the dialog shows the sentence of the server.
 - **A real rate more than 5% away.** It cannot be recorded as a Fund transfer for now. While the bank's rate can be read, Settings takes only that rate. An exception for the Owner can be a later task.
 - **Saved records.** No saved transfer changes. A wrong one is corrected with the app's own steps, one by one, by the owner's decision.
-- **Not built by this entry.** The dialog does not yet check before it sends and does not mark the box (task T81). The book cost of the riel is still the browser's number. Expenses in riel and Refunds paid in riel are not compared with the rate.
-- **Tests.** New: `test_a_riel_transfer_far_from_the_rate_of_its_day_is_refused` and `test_a_transfer_far_from_the_rate_keeps_its_own_code`. Changed: TEST-FE-2854.
-- **Khmer:** no new text. The sentence is in English only (DL-406).
+- **Built by task T81 (owner, 24/12/2026: "T81 go, all recommended").** The dialog checks a transfer dated today against the rate it was opened with, with the same limit, before it sends. From riel it marks the rate box, from dollars to riel the riel box. That rate can be older than the server's, so the dialog stops a far transfer once: the same accounts, riel and dollars pressed again are sent, and the server decides. For another day, or when that rate is outside 3,000 to 6,000, the server alone decides. After `TRANSFER_RATE_FAR` the same box is marked, with the server's sentence at the foot. A mark goes at the next press or with another account.
+- **Not built by this entry.** The book cost of the riel is still the browser's number. Expenses in riel and Refunds paid in riel are not compared with the rate.
+- **Tests.** New: `test_a_riel_transfer_far_from_the_rate_of_its_day_is_refused` and `test_a_transfer_far_from_the_rate_keeps_its_own_code`; for task T81 TEST-FE-2921. Changed: TEST-FE-2854.
+- **Khmer:** no new text. The sentences are in English only (DL-406).
 - **Links:** DL-117, DL-397, DL-406, DL-409, DB-GL-003, API-GL-002.
 - **Decision date:** 2026-12-24.

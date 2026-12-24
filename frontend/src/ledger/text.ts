@@ -1126,6 +1126,19 @@ const TEXT = {
   mm_e_rate: englishOnly(
     "Type the rate in whole riel, more than 0, like 4,100.",
   ),
+  // DL-411: {0} is the app's rate.
+  mm_e_rate_far: englishOnly(
+    "At this rate the dollars are more than 5% away from the app's rate, {0} riel for $1. Check the rate.",
+  ),
+  mm_e_riel_far: englishOnly(
+    "The dollars are more than 5% away from this riel at the app's rate, {0} riel for $1. Check both amounts.",
+  ),
+  mm_e_rate_refused: englishOnly(
+    "The server refused this rate. The reason is below.",
+  ),
+  mm_e_riel_refused: englishOnly(
+    "The server refused this amount. The reason is below.",
+  ),
   mm_e_bal: [
     "The From account does not have enough funds. Enter a smaller amount.",
     "មិនមានប្រាក់ច្រើនដល់ម្ល៉េះទេ។",
