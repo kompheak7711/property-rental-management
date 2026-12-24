@@ -2320,7 +2320,10 @@ const STILL_REFUSED =
 const ANSWER_NOT_FETCHED =
   "An earlier press was saved. What you entered after it was not. Press Receive payment again to see the saved payment, or look in Payments. Do not record it again.";
 
-/** A text that names payments, such as "$400.00 from Test Tenant", between two fixed parts. */
+/**
+ * A text that names payments between two fixed parts, such as "$400.00 from Test Tenant" or
+ * "1,633,200 ៛ from Test Tenant".
+ */
 interface NamingText {
   start: string;
   end: string;
@@ -2343,7 +2346,7 @@ const SAVED_SAME_MONEY =
 /** Both texts about an earlier press that was saved start with this. */
 const BY_EARLIER_PRESS = "This payment was saved by an earlier press.";
 const PAYMENT_NAME =
-  /\$\d+\.\d\d from (?:Test Tenant|Second Tenant|Test Guest)/g;
+  /(?:\$\d+\.\d\d|\d{1,3}(?:,\d{3})* ៛) from (?:Test Tenant|Second Tenant|Test Guest)/g;
 
 function naming({ start, end }: NamingText, ...payments: string[]): string {
   return `${start}${[...payments].sort().join(", ")}${end}`;
@@ -2931,15 +2934,14 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
       await press();
       where = `two presses with no clear answer, the ${which} one saved`;
       expectNeverNotSaved(where);
-      await cancel();
-      // How the warning names two payments is not fixed by the plan, so only its start is checked.
-      const kept = noticesShown();
-      const warned = `a warning that starts with "${NOT_KNOWN.start}"`;
-      expectWords(
-        `${where}, then Cancel`,
-        warned,
-        kept.startsWith(NOT_KNOWN.start) ? warned : kept,
+      const both = naming(
+        NOT_KNOWN,
+        "$400.00 from Test Tenant",
+        "$450.00 from Test Tenant",
       );
+      expectNotices(where, both, true);
+      await cancel();
+      expectNotices(`${where}, then Cancel`, both, false);
       type("rp-amt", "460.00");
       presses = await pressOn();
       where = `${where}, then a third press with other values`;
@@ -2990,6 +2992,107 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
       where = `no clear answer, ${what}`;
       expectPayments(where, server, 1, 1);
       expectResult(where, presses, FIRST_SAVED, other);
+    }
+
+    // 10. Two presses with other values and no clear answer: the confirm step names each payment
+    // that may be saved, before Cancel too, and the same money once. Dollars and riel are two
+    // amounts, also when the riel is worth the same dollars. Then the second press is sent again.
+    const DOLLARS = "$400.00 from Test Tenant";
+    const RIEL = "1,633,200 ៛ from Test Tenant";
+    const inDollars = () => fill(TENANT, "400.00");
+    const inRiel = async () => {
+      chooseRiel();
+      await fill(TENANT, "1633200");
+    };
+    for (const { what, enter, first, change, second } of [
+      {
+        what: "a changed note",
+        enter: inDollars,
+        first: DOLLARS,
+        change: changeNote,
+        second: DOLLARS,
+      },
+      {
+        what: "the payment of another Customer",
+        enter: inDollars,
+        first: DOLLARS,
+        change: () => fill(SECOND, "250.00"),
+        second: "$250.00 from Second Tenant",
+      },
+      {
+        what: "riel worth the same dollars",
+        enter: inDollars,
+        first: DOLLARS,
+        change: async () => {
+          chooseRiel();
+          type("rp-amt", "1633200");
+          await settle();
+        },
+        second: RIEL,
+      },
+      {
+        what: "the dollars that the riel is worth",
+        enter: inRiel,
+        first: RIEL,
+        change: async () => {
+          fireEvent.click(screen.getByRole("button", { name: /US dollar/ }));
+          type("rp-amt", "400.00");
+          await settle();
+        },
+        second: DOLLARS,
+      },
+    ])
+      for (const firstSaved of [false, true]) {
+        const send = firstSaved ? "answer lost" : "not arrived";
+        server = paymentServer([send, send]);
+        await open(server);
+        await enter();
+        await press();
+        const start = `${first}, ${firstSaved ? "saved" : "not saved"} and with no clear answer`;
+        expectNotices(start, NO_ANSWER, true);
+        await cancel();
+        expectNotices(`${start}, then Cancel`, naming(NOT_KNOWN, first), false);
+        await change();
+        await press();
+        where = `${start}, then ${what} with no clear answer`;
+        const maybeSaved = naming(NOT_KNOWN, ...new Set([first, second]));
+        expectNotices(where, maybeSaved, true);
+        await cancel();
+        expectNotices(`${where}, then Cancel`, maybeSaved, false);
+        presses = await pressOn();
+        where = `${where}, then the same press again`;
+        expectPayments(where, server, 1, 1);
+        const sameMoneyWords = firstSaved ? SAVED_SAME_MONEY : null;
+        expectResult(
+          where,
+          presses,
+          `${firstSaved ? first : second}. Receipt RCP260101`,
+          first === second
+            ? sameMoneyWords
+            : naming(
+                firstSaved ? SAVED_EARLIER : EARLIER_NOT_SAVED,
+                firstSaved ? second : first,
+              ),
+        );
+      }
+
+    // 11. A second press with the same values, in the open confirm step or after Cancel: there is
+    // only one payment, so the first words stay.
+    for (const cancelled of [false, true]) {
+      server = paymentServer(["not arrived", "not arrived"]);
+      await open(server);
+      await fill(TENANT, "400.00");
+      await press();
+      if (cancelled) await cancel();
+      await press();
+      where = `two presses with the same values and no clear answer${cancelled ? ", Cancel between them" : ""}`;
+      expectNotices(where, NO_ANSWER, true);
+      await cancel();
+      expectNotices(`${where}, then Cancel`, warning, false);
+      presses = await pressOn();
+      where = `${where}, then the same press again`;
+      expectPayments(where, server, 1, 1);
+      expectResult(where, presses, FIRST_SAVED, null);
     }
   });
 });
