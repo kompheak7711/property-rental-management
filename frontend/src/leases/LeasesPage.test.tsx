@@ -2404,10 +2404,41 @@ describe("New Lease and Renew", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(screen.getByText("Enter the monthly Rent.")).toBeInTheDocument();
 
+    const preview = screen.getByRole("region", { name: "What will be billed" });
+    // T67c (DL-407): how the Rent is written is checked, and a good comma is read. The bill
+    // names the Rent it read; an unclear form gives no Rent.
+    const rentForms: readonly (readonly [string, string | null])[] = [
+      ["12.50", "$12.50"],
+      ["12,50", "$12.50"],
+      ["1,250", "$1,250.00"],
+      ["1,250.50", "$1,250.50"],
+      ["1.250,50", "$1,250.50"],
+      ["1 250", "$1,250.00"],
+      ["$12.50", "$12.50"],
+      ["12,5", null],
+      ["1.250", null],
+      ["12 50", null],
+      ["12,345,678", null],
+      ["0", null],
+      ["-5", null],
+    ];
+    for (const [typed, expected] of rentForms) {
+      fireEvent.change(screen.getByLabelText("Monthly Rent"), {
+        target: { value: typed },
+      });
+      const got =
+        /(\$[\d,.]+) × 10 ÷ 31 days/.exec(preview.textContent)?.[1] ?? null;
+      expect
+        .soft(
+          got,
+          `New Lease, Monthly Rent "${typed}": ${got ?? "no Rent"} read, expected ${expected ?? "no Rent"}`,
+        )
+        .toBe(expected);
+    }
+
     fireEvent.change(screen.getByLabelText("Monthly Rent"), {
       target: { value: "310" },
     });
-    const preview = screen.getByRole("region", { name: "What will be billed" });
     // 22 to 31 December is 10 of 31 days; day 21 or later adds January.
     expect(preview).toHaveTextContent(
       "Initial Rent $410.00, paid with the Security Deposit when the Lease is signed (its Invoice shows the Due Date 27/12/2026).",

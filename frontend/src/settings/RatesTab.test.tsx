@@ -515,6 +515,111 @@ describe("Settings: Rates and services", () => {
       },
       expect.any(String),
     );
+
+    // T67c (DL-407): how a rate is written is checked, and a comma before two last digits marks
+    // the cents. Each form is typed in a new dialog; null means it is refused and its box marked.
+    const outcome = (sent: string | number | undefined, box: HTMLElement) =>
+      sent !== undefined
+        ? `sent as ${String(sent)}`
+        : box.getAttribute("aria-invalid") === "true"
+          ? "refused"
+          : "not sent, and its box is not marked";
+    const wanted = (expected: string | number | null) =>
+      expected === null ? "refused" : `sent as ${String(expected)}`;
+
+    // A price for one unit: 1,250 could be 1.25 or 1250, so it is refused.
+    const utilityForms: readonly (readonly [string, string | null])[] = [
+      ["0,25", "0.25"],
+      ["12,50", "12.50"],
+      ["12.50", "12.50"],
+      ["1.250", "1.250"],
+      ["0.12345678", "0.12345678"],
+      ["12,5", null],
+      ["1,250", null],
+      ["1,250.50", null],
+      ["1.250,50", null],
+      ["12 50", null],
+      ["1 250", null],
+      ["12345", null],
+      ["12345,50", null],
+      ["$12.50", null],
+      ["0", null],
+      ["0,00", null],
+      ["-5", null],
+    ];
+    for (const [typed, expected] of utilityForms) {
+      cleanup();
+      const fresh = show();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Schedule a new Rate" }),
+      );
+      const form = within(
+        screen.getByRole("dialog", { name: "Schedule a new Rate" }),
+      );
+      const box = form.getByLabelText(/^Rate per kWh/);
+      fireEvent.change(box, { target: { value: typed } });
+      fireEvent.change(form.getByLabelText(/^Starts on/), {
+        target: { value: "2026-12-24" },
+      });
+      fireEvent.change(form.getByLabelText(/^How the tenants were told/), {
+        target: { value: "Telegram group" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      const got = outcome(
+        fresh.createUtilityRate.mock.calls[0]?.[1].rate_usd_per_unit,
+        box,
+      );
+      expect
+        .soft(
+          got,
+          `Utility rate "${typed}": ${got}, expected ${wanted(expected)}`,
+        )
+        .toBe(wanted(expected));
+    }
+
+    // A monthly rate is money, in cents.
+    const serviceForms: readonly (readonly [string, number | null])[] = [
+      ["12.50", 1_250],
+      ["12,50", 1_250],
+      ["1,250", 125_000],
+      ["1,250.50", 125_050],
+      ["1.250,50", 125_050],
+      ["1 250", 125_000],
+      ["$12.50", 1_250],
+      ["1,234,567.89", 123_456_789],
+      ["12,5", null],
+      ["1.250", null],
+      ["12 50", null],
+      ["12,345,678", null],
+      ["0", null],
+      ["-5", null],
+    ];
+    for (const [typed, expected] of serviceForms) {
+      cleanup();
+      const fresh = show();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "New rate: Parking" }),
+      );
+      const form = within(
+        screen.getByRole("dialog", { name: "New rate · Parking" }),
+      );
+      const box = form.getByLabelText(/^Monthly rate/);
+      fireEvent.change(box, { target: { value: typed } });
+      fireEvent.change(form.getByLabelText(/^Starts on/), {
+        target: { value: "2026-11-01" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      const got = outcome(
+        fresh.createServiceRate.mock.calls[0]?.[1].monthly_rate_usd_cents,
+        box,
+      );
+      expect
+        .soft(
+          got,
+          `Service rate "${typed}": ${got}, expected ${wanted(expected)}`,
+        )
+        .toBe(wanted(expected));
+    }
   });
 
   it("TEST-FE-957 a rate that met another says so in the open form and reads again; a Property change during a save frees the form; no right to change hides the buttons; no right to read says so; a failed read offers Retry; Khmer words", async () => {
