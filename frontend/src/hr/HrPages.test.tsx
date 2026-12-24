@@ -1,6 +1,7 @@
 // HRIS phase 6: the four HR screens with a fake server. Sample names and salaries only.
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import {
   afterEach,
   beforeEach,
@@ -19,6 +21,7 @@ import {
 } from "vitest";
 
 import { ErrorSummaries } from "../shell/errorSummary";
+import { useFocusAfterRefusedForm } from "../shell/focusRefused";
 import { MENU, pageAllowed } from "../shell/navigation";
 import { AttendancePage } from "./AttendancePage";
 import { failureText } from "./common";
@@ -3641,5 +3644,346 @@ describe("HR design PR 5: Payroll, Salary loans and Attendance (DL-361, owner 04
         `Absent today: the server marks Keo Sophea and Heng Rithy absent; HR overview names ${named.join(", ")}`,
       )
       .toEqual(["Keo Sophea", "Heng Rithy"]);
+  });
+});
+
+describe("The message about an amount is at its box (UX-46, T67d)", () => {
+  const MESSAGE = "Enter an amount, for example 120.00.";
+
+  /** The page with the two rules that App draws once for every form. */
+  function AsInApp({ children }: { children: ReactNode }) {
+    useFocusAfterRefusedForm();
+    return (
+      <>
+        {children}
+        <ErrorSummaries language="en" />
+      </>
+    );
+  }
+
+  const tick = () =>
+    act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+  const type = (label: string | RegExp, value: string) => {
+    fireEvent.change(within(dialog()).getByLabelText(label), {
+      target: { value },
+    });
+  };
+
+  /** Presses a button of the open form as a person does: the cursor is on it first. */
+  const press = async (name: string) => {
+    const button = within(dialog()).getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    await tick();
+  };
+
+  /** Where the cursor is, in words for a failure. */
+  const cursor = () => {
+    const at = document.activeElement;
+    if (at instanceof HTMLButtonElement)
+      return `the button "${at.textContent}"`;
+    return at === null || at.id === ""
+      ? "no box"
+      : `the box with the id ${at.id}`;
+  };
+
+  /** The mark of one box and the message it points to in its own field, and that the form has no
+   * such message at its foot. */
+  const look = (
+    form: string,
+    name: string,
+    label: string | RegExp,
+    moment: string,
+    wrong: boolean,
+  ) => {
+    const input = within(dialog()).getByLabelText(label);
+    const marked = input.getAttribute("aria-invalid") === "true";
+    expect
+      .soft(
+        marked,
+        `${form}: the ${name} box is ${marked ? "" : "not "}marked aria-invalid ${moment}`,
+      )
+      .toBe(wrong);
+    const said = (input.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .map((id) => document.getElementById(id))
+      .filter(
+        (one) =>
+          one?.classList.contains("ui-error") === true &&
+          input.closest(".ui-field")?.contains(one) === true,
+      )
+      .map((one) => one?.textContent)
+      .join(" ");
+    expect
+      .soft(
+        said,
+        `${form}: the message that the ${name} box points to in its own field is "${said}" ${moment}`,
+      )
+      .toBe(wrong ? MESSAGE : "");
+    const foot = within(dialog())
+      .queryAllByRole("alert")
+      .filter((one) => one.textContent === MESSAGE).length;
+    expect
+      .soft(
+        foot,
+        `${form}: "${MESSAGE}" is at the foot of the form, not at the ${name} box, ${moment}`,
+      )
+      .toBe(0);
+  };
+
+  const cursorOn = (
+    form: string,
+    name: string,
+    label: string | RegExp,
+    moment: string,
+  ) => {
+    expect
+      .soft(
+        document.activeElement === within(dialog()).getByLabelText(label),
+        `${form}: the cursor is on ${cursor()}, not on the ${name} box, ${moment}`,
+      )
+      .toBe(true);
+  };
+
+  const show = (page: ReactNode) => {
+    cleanup();
+    render(<AsInApp>{page}</AsInApp>);
+  };
+  const openAddEmployee = async (api: HrApi) => {
+    window.history.replaceState(null, "", "#/employees");
+    show(
+      <EmployeesPage
+        active
+        api={api}
+        capabilities={null}
+        language="en"
+        propertyId={PROPERTY}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add employee" }),
+    );
+  };
+  const openNewLoan = async (api: HrApi) => {
+    window.history.replaceState(null, "", "#/loans");
+    show(<LoansPage active api={api} language="en" propertyId={PROPERTY} />);
+    await screen.findByText("Pending approval");
+    await waitFor(() => {
+      expect(api.employees).toHaveBeenCalled();
+    });
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "New salary loan" }));
+    type(/^Reason/, "Made-up reason");
+  };
+  const MONTHLY_PLAN = "Monthly installment (set by the Owner)";
+  const MONTHLY_BOX = /^Monthly installment ?Required/;
+
+  it("TEST-FE-2920 (UX-46) an unclear amount in the HR forms is marked at its own box with its message under it and the cursor on the first wrong box, and the mark goes as soon as the amount is right", async () => {
+    interface AmountForm {
+      form: string;
+      name: string;
+      label: string | RegExp;
+      button: string;
+      /** Opens the form with every other box right. */
+      open: (api: HrApi) => Promise<void>;
+      /** The cents of this box in every request that was sent. */
+      sent: (api: HrApi) => unknown[];
+    }
+    const forms: readonly AmountForm[] = [
+      {
+        form: "Add employee",
+        name: "Salary",
+        label: "Salary",
+        button: "Add employee",
+        open: async (api) => {
+          await openAddEmployee(api);
+          type(/^Name in English/, "Keo Sophea");
+          type(/^Name in Khmer/, "កែវ សុភា");
+          fillId(dialog());
+        },
+        sent: (api) =>
+          vi
+            .mocked(api.addEmployee)
+            .mock.calls.map(
+              ([, body]) =>
+                (body.pay as { monthly_salary_usd_cents: number } | undefined)
+                  ?.monthly_salary_usd_cents,
+            ),
+      },
+      {
+        form: "Change salary",
+        name: "Salary",
+        label: "Salary",
+        button: "Save",
+        open: async (api) => {
+          window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
+          show(
+            <EmployeesPage
+              active
+              api={api}
+              capabilities={null}
+              language="en"
+              propertyId={PROPERTY}
+            />,
+          );
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Change salary" }),
+          );
+          type(/^Reason/, "Made-up reason");
+        },
+        sent: (api) =>
+          vi
+            .mocked(api.employeeStep)
+            .mock.calls.map(([, , body]) => body.monthly_salary_usd_cents),
+      },
+      {
+        form: "New salary loan",
+        name: "Amount",
+        label: /^Amount/,
+        button: "Send for approval",
+        open: openNewLoan,
+        sent: (api) =>
+          vi
+            .mocked(api.addLoan)
+            .mock.calls.map(([, body]) => body.amount_usd_cents),
+      },
+      {
+        form: "New salary loan",
+        name: "Monthly installment",
+        label: MONTHLY_BOX,
+        button: "Send for approval",
+        open: async (api) => {
+          await openNewLoan(api);
+          type(/^Amount/, "120");
+          fireEvent.click(within(dialog()).getByLabelText(MONTHLY_PLAN));
+        },
+        sent: (api) =>
+          vi
+            .mocked(api.addLoan)
+            .mock.calls.map(([, body]) => body.monthly_repayment_usd_cents),
+      },
+      {
+        form: "Payroll, Add item",
+        name: "Amount",
+        label: /^Amount/,
+        button: "Add item",
+        open: async (api) => {
+          window.history.replaceState(null, "", "#/payroll/run-1");
+          show(
+            <PayrollPage
+              active
+              api={api}
+              language="en"
+              propertyId={PROPERTY}
+            />,
+          );
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Add item" }),
+          );
+          type(/^Reason/, "Made-up reason");
+        },
+        sent: (api) =>
+          vi
+            .mocked(api.payrollStep)
+            .mock.calls.map(([, , body]) => body.amount_usd_cents),
+      },
+    ];
+
+    for (const { form, name, label, button, open, sent } of forms) {
+      const api = fakeApi();
+      await open(api);
+      type(label, "12,5");
+      look(form, name, label, 'with "12,5" typed, before the press', false);
+
+      await press(button);
+      look(form, name, label, 'after "12,5"', true);
+      cursorOn(form, name, label, 'after "12,5"');
+      expect
+        .soft(sent(api), `${form}: "12,5" in the ${name} box was sent`)
+        .toEqual([]);
+
+      type(label, "1.250");
+      look(form, name, label, 'after "12,5" was changed to "1.250"', true);
+      type(label, "12,50");
+      look(
+        form,
+        name,
+        label,
+        'after it was changed to "12,50", without a press',
+        false,
+      );
+      type(label, "12,5");
+      look(form, name, label, 'with "12,5" typed again, before a press', false);
+
+      type(label, "12,50");
+      await press(button);
+      await waitFor(() => {
+        expect(
+          sent(api),
+          `${form}: the cents sent for "12,50" in the ${name} box`,
+        ).toEqual([1_250]);
+      });
+    }
+
+    // Add employee: Salary is marked in the same press as the other wrong boxes, and has its line
+    // in the summary at the top. The cursor is on the first wrong box.
+    const all = 'after "12,5" with the other boxes empty';
+    const add = fakeApi();
+    await openAddEmployee(add);
+    type("Salary", "12,5");
+    await press("Add employee");
+    look("Add employee", "Salary", "Salary", all, true);
+    cursorOn("Add employee", "Name in English", /^Name in English/, all);
+    expect
+      .soft(
+        within(dialog()).queryByRole("button", { name: `Salary: ${MESSAGE}` }),
+        `Add employee: the summary at the top has no line for Salary ${all}`,
+      )
+      .not.toBeNull();
+    // An empty Salary is allowed, so it is right.
+    type("Salary", "");
+    look("Add employee", "Salary", "Salary", "after it was emptied", false);
+    expect(add.addEmployee).not.toHaveBeenCalled();
+
+    // New salary loan: both amounts are marked in one press.
+    const both = 'after "12,5" and "1.250" in one press';
+    const loan = fakeApi();
+    await openNewLoan(loan);
+    type(/^Amount/, "12,5");
+    fireEvent.click(within(dialog()).getByLabelText(MONTHLY_PLAN));
+    type(MONTHLY_BOX, "1.250");
+    await press("Send for approval");
+    const loanLook = (name: string, moment: string, wrong: boolean) => {
+      look(
+        "New salary loan",
+        name,
+        name === "Amount" ? /^Amount/ : MONTHLY_BOX,
+        moment,
+        wrong,
+      );
+    };
+    loanLook("Amount", both, true);
+    loanLook("Monthly installment", both, true);
+    cursorOn("New salary loan", "Amount", /^Amount/, both);
+    type(/^Amount/, "120");
+    const first = "after only the Amount was put right";
+    loanLook("Amount", first, false);
+    loanLook("Monthly installment", first, true);
+    // Another repayment plan and back: the box is new, and only a press sets a mark.
+    fireEvent.click(
+      within(dialog()).getByLabelText("In full from the next salary"),
+    );
+    fireEvent.click(within(dialog()).getByLabelText(MONTHLY_PLAN));
+    loanLook(
+      "Monthly installment",
+      "after the repayment plan was changed and changed back",
+      false,
+    );
+    expect(loan.addLoan).not.toHaveBeenCalled();
   });
 });
