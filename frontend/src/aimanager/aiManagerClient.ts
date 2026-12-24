@@ -1,6 +1,8 @@
 // AI Manager step 3 (DL-263, mock-up phase 4 "App pages"): the Owner's settings card and the
 // "AI Manager history" page. Owner only (ai_manager.manage); the server checks the right.
 
+import { typedCents } from "../shell/typedAmount";
+
 /** DL-288: an app user who may be the Manager in the AI Manager bot. */
 export interface AiManagerChoice {
   actor_id: string;
@@ -408,13 +410,10 @@ export const aiManagerApi: AiManagerApi = {
   },
 };
 
-/** Whole dollars and cents typed by a person ("500" or "500.00") to integer cents. */
+/** Typed dollars as cents, 0 allowed, at most 7 digits before the cents; null when it does not
+ * fit or is not clear (DL-407). */
 export function centsFromText(text: string): number | null {
-  const match = /^\s*\$?\s*(\d{1,7})(?:\.(\d{1,2}))?\s*$/.exec(text);
-  if (match === null) return null;
-  const whole = Number(match[1]);
-  const part = Number((match[2] ?? "").padEnd(2, "0"));
-  return whole * 100 + part;
+  return typedCents(text, 7);
 }
 
 /** Integer cents to "$1,234.50". */

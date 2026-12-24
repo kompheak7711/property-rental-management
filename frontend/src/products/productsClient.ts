@@ -3,7 +3,12 @@
 // below 0; this client only reads and sends.
 
 import { namedRefusal } from "../shell/namedRefusal";
-import { typedCents } from "../shell/typedAmount";
+import {
+  typedBasisPoints,
+  typedCents,
+  typedDecimal,
+  typedWhole,
+} from "../shell/typedAmount";
 
 export type ProductKind = "ITEM" | "SERVICE";
 
@@ -545,23 +550,19 @@ export function centsFromText(typed: string): number | null {
   return typedCents(typed, 7);
 }
 
-/** What a person typed as a percent, in basis points; null when it does not fit. */
+/** What a person typed as a percent, in basis points, at most 1000%; null when it does not fit or
+ * is not clear (DL-407). */
 export function basisPointsFromText(typed: string): number | null {
-  const value = typed.trim().replace(/%$/, "");
-  if (!/^\d{1,4}(\.\d{1,2})?$/.test(value)) return null;
-  const [whole = "0", part = ""] = value.split(".");
-  const points = Number(whole) * 100 + Number(part.padEnd(2, "0"));
-  return points <= 100000 ? points : null;
+  const points = typedBasisPoints(typed);
+  return points !== null && points <= 100000 ? points : null;
 }
 
-/** A typed quantity the server takes ("3", "2.5"), or null. */
+/** A typed quantity above 0 as the text the server takes ("3", "2.5"), never with a comma; null
+ * when it does not fit or is not clear (DL-412). */
 export function quantityFromText(typed: string, unit: string): string | null {
-  const value = typed.trim();
-  const shape = WHOLE_UNITS.has(unit)
-    ? /^[1-9]\d{0,8}$/
-    : /^\d{1,9}(\.\d{1,3})?$/;
-  if (!shape.test(value) || Number(value) <= 0) return null;
-  return value;
+  if (!WHOLE_UNITS.has(unit)) return typedDecimal(typed, 9, 3);
+  const count = typedWhole(typed, 9);
+  return count === null || count === 0 ? null : String(count);
 }
 
 /** The price the server will set: cost × (1 + mark-up), rounded up to the step. */

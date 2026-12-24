@@ -5482,6 +5482,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-181, DL-228, DL-406, DL-407, BR-MONEY-004.
 - **Decision date:** 2026-12-23.
 
+## DL-412 — The boxes that refused every comma read a typed number by the rule of DL-407
+
+- **Type:** `OWNER DECISION` (owner, task T67c, 24/12/2026: "T67c go, all yes"). No route, database or right changes.
+- **Before.** The dollar boxes outside the Ledger, Products, Problems and HR, the utility rate, and the mark-up and the quantity of a Product had checks of their own that refused every comma. A good `1,250` or `12,50` was refused. None read too large.
+- **Dollars.** The rule of DL-407, with at most 7 digits before the cents. `12,50` is $12.50 and `1,250` is $1,250.00. 0 is refused, but the AI cards take it.
+- **Utility rate, and a quantity in metres, kilograms, litres or hours.** `12.50` and `12,50` are 12.50. `1.250` stays 1.25, because a quantity takes 3 decimals and a rate 8. `1,250` is refused: it could mean 1.25 or 1250. So is every other number with groups.
+- **Quantity in whole units (pieces, sets, boxes and the like).** `1250` and `1,250` are 1250. Every other separator is refused.
+- **Mark-up.** The percent rule of DL-407, at most 1000%. `12,50` is 12.5% and `1,250` is refused.
+- **What is sent.** Dollars in whole cents and the mark-up in basis points. A rate and a quantity are sent as text with a dot and never with a comma, so the check against the stock compares the right number.
+- **Built.** The shared readers of `frontend/src/shell/typedAmount.ts`, used by the dollar boxes of Payments, Invoices, Quotations, Move-out, Services, Cleaning rates, Parking, Unit setup, Rent terms, Reservations, Receive deposit, Leases and Short stays, the Service rate and the Utility rate in Settings, the AI cards, and the mark-up and the quantity in Products. This replaces, for these boxes, the sentences of DL-407 that they refuse every comma.
+- **Not built by this entry.** The older English forms for Invoices, Payments and deposits, the meter reading of the Joint Inspection (task T84), the staff Telegram app, and the number boxes that the browser reads itself. All refuse a comma, so none reads too large. Some messages do not say why `12,5` is refused (task T85).
+- **Saved records.** None changes.
+- **Tests.** Changed: TEST-FE-857, 956 and 2899; and TEST-FE-2917 and 2919, where the wrong amount is now `35,0`, because `35,00` is a good $35.00.
+- **Khmer:** no new text.
+- **Links:** DL-406, DL-407, DL-409.
+- **Decision date:** 2026-12-24.
+
 ## DL-411 — A Fund transfer with riel stays within 5% of the riel rate of its day
 
 - **Type:** `OWNER DECISION` (owner, task T68, 24/12/2026: "T68: go, all recommended."). Migration `20271017_503`. No route, right or table changes.

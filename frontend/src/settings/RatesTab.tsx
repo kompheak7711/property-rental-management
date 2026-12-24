@@ -27,6 +27,7 @@ import { DateInput, isDay } from "../shell/DateInput";
 import { dayText, todayInPhnomPenh, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { typedCentsAboveZero, typedDecimal } from "../shell/typedAmount";
 import { Chip, Dialog, SubTabs, useSubTab } from "../shell/ui";
 import type { Language } from "../signInText";
 import { Problem } from "./BusinessTab";
@@ -1077,10 +1078,8 @@ function UtilityDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Record<string, string | undefined> = {};
-    const value = rate.trim();
-    if (!/^\d{1,4}(\.\d{1,8})?$/.test(value) || Number(value) <= 0) {
-      found["ur-rate"] = sst(language, "e_util_rate");
-    }
+    const value = typedDecimal(rate, 4, 8);
+    if (value === null) found["ur-rate"] = sst(language, "e_util_rate");
     if (!isDay(day) || Number(day.slice(8)) !== READING_DAY || day <= today) {
       found["ur-day"] = sst(
         language,
@@ -1099,7 +1098,11 @@ function UtilityDialog({
     }
     if (how.trim() === "") found["ur-how"] = sst(language, "e_told_how");
     setErrors(found);
-    if (focusFirst(found, ["ur-rate", "ur-day", "ur-told", "ur-how"])) return;
+    if (
+      focusFirst(found, ["ur-rate", "ur-day", "ur-told", "ur-how"]) ||
+      value === null
+    )
+      return;
     onSave({ kind, rate: value, day, toldOn, how: how.trim() });
   }
 
@@ -1254,11 +1257,8 @@ function ServiceRateDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Record<string, string | undefined> = {};
-    const value = amount.trim();
-    const cents = /^\d{1,7}(\.\d{1,2})?$/.test(value)
-      ? Math.round(Number(value) * 100)
-      : 0;
-    if (cents <= 0) found["sr-amt"] = sst(language, "err_amount");
+    const cents = typedCentsAboveZero(amount);
+    if (cents === null) found["sr-amt"] = sst(language, "err_amount");
     if (!(isDay(day) && day.endsWith("-01")) || day <= today) {
       found["sr-day"] = sst(
         language,
@@ -1269,7 +1269,7 @@ function ServiceRateDialog({
       found["sr-day"] = sst(language, "se_e_same");
     }
     setErrors(found);
-    if (focusFirst(found, ["sr-amt", "sr-day"])) return;
+    if (focusFirst(found, ["sr-amt", "sr-day"]) || cents === null) return;
     onSave({ cents, day, note: note.trim() || null });
   }
 

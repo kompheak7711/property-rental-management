@@ -14,6 +14,7 @@ import { DateInput } from "../shell/DateInput";
 import { dayText, momentText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
+import { typedCentsAboveZero } from "../shell/typedAmount";
 import { Chip, Dialog, type Tone } from "../shell/ui";
 import type { ProblemType } from "../problems/problemsClient";
 import type { Language } from "../signInText";
@@ -58,14 +59,11 @@ function isPaid(booking: Booking): boolean {
   return booking.payment === "PAID" || booking.payment === "PAID_ON_SITE";
 }
 
-/** "80" or "80.50" dollars as cents; null when it is not a money amount. */
-export function centsOf(text: string): number | null {
-  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim());
-  if (match === null) return null;
-  const cents =
-    Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return cents > 0 ? cents : null;
-}
+/** Typed dollars as cents; null when not clear or not above zero (DL-407). */
+export const centsOf = typedCentsAboveZero;
+
+/** The longest amount that is taken, "$ 1,234,567.89". */
+const AMOUNT_LENGTH = 14;
 
 function Done({ ok, text }: { ok: boolean; text: string }) {
   return (
@@ -826,7 +824,7 @@ function DamageDecisionForm({
                 disabled={busy}
                 id="ss-dmg-amount"
                 inputMode="decimal"
-                maxLength={10}
+                maxLength={AMOUNT_LENGTH}
                 onChange={(event) => {
                   setAmount(event.currentTarget.value);
                 }}
@@ -1402,7 +1400,7 @@ export function CancelledCard({
                 disabled={busy}
                 id="ss-cr-amount"
                 inputMode="decimal"
-                maxLength={10}
+                maxLength={AMOUNT_LENGTH}
                 onChange={(event) => {
                   setAmount(event.currentTarget.value);
                 }}

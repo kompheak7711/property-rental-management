@@ -10,6 +10,7 @@ import type {
   Money,
 } from "../invoiceClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
+import { typedCentsAboveZero } from "../shell/typedAmount";
 import { invoiceTypeOf } from "./text";
 
 export interface InvoicesData {
@@ -138,14 +139,8 @@ export function payerIds(data: InvoicesData): string[] {
   return [...ids];
 }
 
-/** "500.00" or "500" as cents; null when it is not a whole-cent amount above zero. */
-export function centsOf(text: string): number | null {
-  const value = text.trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [dollars = "0", part = ""] = value.split(".");
-  const amount = Number(dollars) * 100 + Number(part.padEnd(2, "0"));
-  return amount > 0 ? amount : null;
-}
+/** Typed dollars as cents; null when not clear or not above zero (DL-407). */
+export const centsOf = typedCentsAboveZero;
 
 /** Whole cents of an amount; the server sends at most a few thousand dollars per Invoice. */
 export function cents(money: Money): number {
