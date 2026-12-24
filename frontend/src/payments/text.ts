@@ -258,11 +258,33 @@ const TEXT = {
     "This Customer owes more than 100 items. Tick only what the Customer names.",
     "អតិថិជននេះជំពាក់ច្រើនជាង 100 មុខ។ សូមធីកតែអ្វីដែលអតិថិជនប្រាប់។",
   ],
-  // new
-  out_reused: [
-    "These values changed after a press with no answer. Press Clear and enter the payment again.",
-    "តម្លៃបានប្តូរក្រោយការចុចដែលគ្មានចម្លើយ។ សូមចុចសម្អាត ហើយបញ្ចូលការបង់ប្រាក់ម្តងទៀត។",
-  ],
+  // After a press with no clear answer (DL-413): while it is not known what was saved, no text
+  // says that the payment was not saved.
+  out_reused: englishOnly(
+    "An earlier press was saved. What you entered after it was not. Press Receive payment again to see the saved payment, or look in Payments. Do not record it again.",
+  ),
+  out_not_known: englishOnly(
+    "It is not known if a payment was saved: {0}. Press Receive payment again to find out. Only one payment is saved, also if you change something first. Or look in Payments before you record it again.",
+  ),
+  out_still_changed: englishOnly(
+    "This Customer's Invoices changed meanwhile, so this press did not go through. Check the ticks, then press Receive payment again.",
+  ),
+  out_still_refused: englishOnly(
+    "This press did not go through. Check the values, then press Receive payment again.",
+  ),
+  // How these texts name a press: "$400.00 from <Customer>", and more than one with "and".
+  out_press: englishOnly("{0} from {1}"),
+  out_press_and: englishOnly("{0} and {1}"),
+  // On the result, once the answer is known.
+  done_earlier: englishOnly(
+    "This payment was saved by an earlier press. Not saved: {0}. If that is another payment, press Receive another payment and enter it. If the saved payment is wrong, a Manager reverses it on its Receipt.",
+  ),
+  done_earlier_same: englishOnly(
+    "This payment was saved by an earlier press. What you changed after that press was not saved, for example the ticks, the note, the reference or the time. Do not record the same money again. If the saved payment is wrong, a Manager reverses it on its Receipt.",
+  ),
+  done_earlier_not: englishOnly(
+    "An earlier press was not saved: {0}. Only this payment is saved.",
+  ),
   // R5c-3: the Payments list and the Receipt page (mock-up i18n.js unless marked "new").
   pc_period: ["Period", "រយៈពេល"],
   pc_today: ["Today", "ថ្ងៃនេះ"],

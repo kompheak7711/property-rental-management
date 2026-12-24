@@ -84168,6 +84168,17 @@
       "notes": "Receive payment inside its real page, a read of the lists that fails (task T92, UX-45): with no data the page shows the failed notice with Retry; after a save Payment recorded stays with its receipt number, says that the payment is saved and not to record it again, and Retry only reads; the open form keeps what was typed and the key of its payment, also while the payment is sent and after no clear answer; a Customer that the new list no longer has stays in the open form and in the result."
     },
     {
+      "test_id": "TEST-FE-2927",
+      "upstream_ids": [
+        "DL-413",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment after a press with no clear answer (task T95, UX-45): every later press keeps the key, so a changed value, Cancel, Clear, another Customer or a new list without the guest saves one payment in all; the warning stays, and reload asks, until the answer is known; no message says before that that the payment was not saved; when an earlier press was the saved one, its payment is shown, and the result names what was not saved, but never the same amount from the same Customer; a press with a clear answer says and sends what it did before."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"
