@@ -670,11 +670,11 @@ Every Invoice comes from a real business event:
 - Rent and its Service lines: the signed Lease (BR-RENT-015, BR-SVC-001).
 - Utilities: valid readings or an approved estimate, times the rate (BR-UTIL-001).
 - Products: a signed Quotation. Each item is a line with a whole quantity and a unit price in US cents, and its amount is exactly quantity times unit price, with no rounding. An Invoice made with the old Create Invoice step holds 1 to 20 items, with one reason and one approval for all.
-- Damage: a recorded finding of the Move-out inspection, or a Repair Quotation the Customer agreed (BR-MOVEOUT-006).
+- Damage: a recorded finding of the Move-out inspection, or a Problem report whose amount the tenant agreed to or whose repair is marked "Urgent: repair now" (the mark is not in the app yet, see BR-MOVEOUT-006).
 - Other charges: their own rule (BR-MOVEOUT-013 and the correction rules).
 
 Replaces: BR-INV-006, BR-INV-008, BR-INV-039, BR-INV-040, BR-INV-041, BR-INV-042.
-Decisions: DL-020, DL-103, DL-123, DL-221, DL-231.
+Decisions: DL-020, DL-103, DL-123, DL-124, DL-221, DL-231.
 
 ### BR-INV-015 — Invoice Status
 
@@ -1103,14 +1103,15 @@ A violation, and the right to end the Lease for it, must come from the signed Le
 - Property Management sends at least three written warning letters before ending a Lease for a violation. Each letter names the violation, the date, the Lease article and how it was sent. A hidden pet follows this rule too.
 - A serious breach, meaning a crime or a danger to people or the building, may end the Lease at once, with no warning letters.
 - For unpaid Rent the letters are the three notices of day 10, day 20 and day 25, then the termination letter of day 30 (BR-LEASE-026). No other letters are needed.
+- For an unpaid Damage Invoice a notice is sent three times before the Lease is ended, the same as for unpaid monthly Rent. This holds for every unpaid Damage Invoice, not only after an urgent repair (BR-MOVEOUT-006). Not in the app yet (task T96, Appendix B): the app has no such notices, and their days and the day they are counted from are not decided.
 - Article 2.5 of the standard Lease (Security Deposit or Initial Rent not fully paid within five days after the Lease Start Date): the app has no step for it, because Sign Lease receives this money first (BR-LEASE-001, DL-240).
 
 Replaces: BR-LEASE-025.
-Decisions: DL-064, DL-070, DL-073, DL-237.
+Decisions: DL-064, DL-070, DL-073, DL-237, DL-414.
 
 ## BR-LEASE-026 — Unpaid Rent: Notices on Day 10, 20 and 25, Termination Letter on Day 30
 
-This rule is only for monthly Rent Invoices. The Initial Rent Invoice never starts it.
+This rule is only for monthly Rent Invoices. The Initial Rent Invoice never starts it. An unpaid Damage Invoice follows BR-LEASE-024: a notice is sent three times there too, but the days below are not decided for it, and the app has no such notices yet (task T96).
 
 - Days are counted in the Property's time zone from a fixed day 1: the first day of the billed month. Day N is day 1 plus N − 1 days. For August Rent, day 10 is 10 August, day 20 is 20 August, day 25 is 25 August and day 30 is 30 August. For February Rent in a normal year, day 30 is 2 March.
 - No notice comes before the Due Date has passed. The Due Date in Settings may be day 1 to 28. With a Due Date on the 15th, the day-10 notice waits for the 16th. The late-payment charge follows its own rule and does not change this count.
@@ -1159,13 +1160,17 @@ When the tenant never moved in, the Customer gets no Utilities charge and no Dam
 
 The inspection results and every valid Rent, Utilities, Service, Damage, Other charge and Adjustment that belongs in the Final Settlement are made final from their own sources. This rule makes no new charge or fee.
 
-A Damage charge is made only from a recorded damage finding: of the Move-out inspection, of the Check report of a Repair Check, or of a Joint Inspection. A manager or staff member with the Damage-charge right types the amount with a reason and a proof reference. Each finding is billed once at most. The charge must match the finding's Customer, Lease and Unit. An inspection alone makes no charge. There is no standard damage fee, and a Pet Deposit is never kept automatically. The Due Date follows BR-INV-018.
+A Damage charge is made only from a recorded damage finding of the Move-out inspection, or from a Problem report whose amount the tenant agreed to or whose repair is marked "Urgent: repair now" (the mark is not in the app yet, see below). At move-out, the lines of the Joint Inspection ticked "Tenant caused" become findings of the Move-out inspection. For a finding, a manager or staff member with the Damage-charge right types the amount with a reason and a proof reference. Each finding and each Problem report is billed once at most. The charge must match the Customer, Lease and Unit of the finding or the Problem report. An inspection alone makes no charge. There is no standard damage fee, and a Pet Deposit is never kept automatically. The Due Date follows BR-INV-018.
 
-During a Lease, a repair the Customer caused first gets a Repair Quotation (valid 7 days). The Customer's agreement is recorded with its date and how. The Damage charge is exactly the agreed price; a higher cost needs a new agreed Quotation; a refusal makes no charge. A repair marked "Urgent: repair now" with a reason by the Owner or a Manager starts without agreement, and its Damage charge is the real cost with proof.
+During a Lease, damage the Customer caused is handled on a Problem report. After the check, a person with the right "Plan repairs" (a Manager or the Owner) sets the amount the tenant pays, with a reason. A person with the same right records the tenant's answer: agreed or not, the day, and how it came (a signed paper, Telegram, by phone or in person). The answer has no time limit. When the tenant agrees, the Damage Invoice draft is made at once for exactly that amount, and what the repair really costs never changes it. When the tenant does not agree, what the tenant said is recorded and the report makes no charge: the Owner pays and the repair goes ahead, or the report closes and the damage waits for the Move-out inspection.
+
+An urgent repair may be done at the check, before it is decided who pays. This is not the mark "Urgent: repair now" of the next paragraph.
+
+**Not in the app yet (task T96, Appendix B).** When damage the Customer caused cannot wait, the Owner or a Manager marks the Problem report "Urgent: repair now" with a reason. The repair then starts at once, without the Customer's agreement. Staff tell the Customer the cost. The Damage charge is the real cost of the repair with proof, for example a photo of the receipt, and the Customer must pay it. If the Customer does not pay, the rules for an unpaid Invoice apply, and a Manager may start ending the Lease. A notice is sent three times before the Lease is ended. That holds for every unpaid Damage Invoice, not only for an urgent repair (BR-LEASE-024). The app has no such notices yet either (task T96). Until this is built, a Problem report makes a Damage charge only after the tenant agrees to the amount.
 
 After the Final Settlement is closed, no Move-out inspection of that Lease is replaced. Damage found later is a new, separate inspection, and it is billed only by a correction after settlement (BR-SETTLE-012).
 
-Decisions: DL-115.
+Decisions: DL-115, DL-124, DL-130, DL-243, DL-414.
 
 ## BR-MOVEOUT-013 — Unit Cleaning Charge
 
@@ -1831,7 +1836,7 @@ A number in bold is still a rule heading. Every other number now lives in the ru
 
 The owner decided these on 12 November 2026 (DL-226). The app does not do them yet, so the rules above still say what the app does today. Each one changes its rule in this document in the same change that builds it.
 
-Nothing is left in this list.
+From DL-226 nothing is left in this list. From DL-115 (29 October 2026) one rule is left, and the owner kept it on 24 December 2026 (DL-414): a repair of damage the Customer caused, marked "Urgent: repair now" with a reason by the Owner or a Manager, starts without the Customer's agreement, and its Damage charge is the real cost with proof. The app does not do this yet. BR-MOVEOUT-006 holds the rule and says so. Task T96 builds it. On 24 December 2026 the owner added one more rule (DL-414): before a Lease is ended over an unpaid Damage Invoice, a notice is sent three times, the same as for unpaid monthly Rent. The app has no such notices yet, and their days are not decided. BR-LEASE-024 holds the rule and says so. Task T96 builds it.
 
 Built already: D2, the late-payment rate in Settings is at most 10% (BR-LATE-001). D1, a hand-back before the 5th pays only the days used (BR-RENT-012, DL-229). Q3, the Utilities rate is chosen by the first day of the period of use (BR-UTIL-014, DL-230). T1, the seven Invoice types are kept on the Invoice (BR-INV-016, DL-231). D3, an amount missed on a fully paid line keeps the type of what was missed (BR-INV-021, DL-232). L1, the late-payment charge is an Invoice of the type Late-payment (BR-LATE-001, BR-LATE-004, DL-233). D4, the Pet Deposit for a pet kept from the start is received at Sign Lease (BR-DEP-010, BR-DEP-006, DL-234). D5, extra money at Receive payment becomes Customer Credit at once (BR-PAY-030, BR-CREDIT-002, DL-235). D6, a Draft Invoice is changed with no reason and a Draft made by a person may be deleted (BR-INV-015, DL-239). C1, the ending of an old Lease for unpaid Initial Rent or Security Deposit is taken out of the app (BR-LEASE-001, BR-LEASE-024, BR-DEP-023, DL-240). C2, who holds a Unit is worked out from the dates of its records and staff set only its condition (BR-UNIT-002, BR-UNIT-004, BR-UNIT-008, BR-UNIT-009, DL-241).
 

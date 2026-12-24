@@ -5499,6 +5499,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-406, DL-407, DL-409.
 - **Decision date:** 2026-12-24.
 
+## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
+
+- **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.
+- **Before.** DL-124 replaced the Repair Quotation of DL-115 (C) with the Problem report, but BR-INV-016 and BR-MOVEOUT-006 still named it. DL-124 did not say what happens to three points of DL-115 (C).
+- **Dropped.** (1) The price is valid for 7 days: the tenant's answer has no time limit. (2) A higher cost needs a new Quotation: the charge stays the amount the tenant agreed to (DL-130 (D)).
+- **Kept, not built yet.** (3) "Urgent: repair now", as DL-115 (C) says it: when damage the Customer caused cannot wait, the Owner or a Manager marks the report with a reason, and the repair starts at once without the Customer's agreement. Staff tell the Customer the cost. The Damage Invoice is the real cost with proof, and the Customer must pay it.
+- **Added, not built yet.** Three notices before a Lease is ended over an unpaid Damage Invoice. The owner on 24/12/2026, own words: "Ending a Lease over an unpaid damage bill: we will send a notice 3 times the same as unpaid monthly." The answer has no limit to an urgent repair, so it holds for every unpaid Damage Invoice. BR-LEASE-024 holds the rule. BR-LEASE-026 stays only for monthly Rent. The app has no such notices yet (task T96).
+- **The app today.** It has no such mark. "Urgent" on a Problem report is something else: it sets how soon the visit must be planned, and the repair may be done at the check. A Problem report makes a Damage charge only after the tenant agrees to the amount. The app also has no notices for an unpaid Damage Invoice: its three notices are only for monthly Rent. A tenant linked to the Tenant bot gets the Damage Invoice and one reminder before its Due Date, as for other Invoices. Staff can only record a Lease breach warning by hand. Task T96 builds both rules and needs a migration.
+- **Open for T96.** DL-115 does not say: if the mark can come before the check has found the cause, or after a repair done at the check; which right it needs; what counts in the real cost, and what proof is enough without a receipt; when the Damage Invoice is made; and how it is recorded that the Customer was told the cost. The owner did not say for the three notices: on which days they are sent; from which day the days are counted; which other parts of BR-LEASE-026 apply, for example who sends them and the termination letter; and which Lease article gives the right to end the Lease (BR-LEASE-024).
+- **Changed with this entry.** BR-INV-016, BR-LEASE-024, BR-LEASE-026, BR-MOVEOUT-006 and Appendix B in docs/002, and notes in docs/001 and docs/003.
+- **Not built by this entry.** "Urgent: repair now" and the three notices for an unpaid Damage Invoice (task T96). Settings › Business still lists the rule "Repair Quotation valid for", marked "Not used yet" (task T98).
+- **Links:** DL-115, DL-118, DL-124, DL-130, DL-237, DL-243; BR-LEASE-024, BR-LEASE-026.
+- **Decision date:** 2026-12-24.
+
 ## DL-411 — A Fund transfer with riel stays within 5% of the riel rate of its day
 
 - **Type:** `OWNER DECISION` (owner, task T68, 24/12/2026: "T68: go, all recommended."). Migration `20271017_503`. No route, right or table changes.

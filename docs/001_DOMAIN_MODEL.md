@@ -56,6 +56,8 @@ These domains may be integrated in the future but are outside the scope of this 
 
 Amended by DL-115 (owner, 2026-10-29): V1.1 adds new-customer requests, Repair Requests with Repair Quotations (a simple list of reported problems, not building maintenance work orders), the move-in Joint Inspection and the Unit Check, staff reports from Telegram, photos, Customer birthdays, the Unit care history, "Paid on time", Unit features and the Services Invoice kind. Still outside: a CRM for current tenants, the General Ledger, recording repair costs that CHETANA pays, planned maintenance, supplier lists and procurement.
 
+Amended by DL-124 (owner, 2026-11-04): a reported problem, its check and its repair are one Problem report. There is no Repair Quotation.
+
 ---
 
 # 3. Domain Vision
