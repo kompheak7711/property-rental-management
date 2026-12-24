@@ -1,6 +1,7 @@
-// UX-46 (task T87): in the Products dialogs a wrong amount, percent, quantity or reorder number is
-// marked at its own box, with its message under it. The shared rules then put the cursor on the
-// first wrong box (focusRefused.ts) and fill the summary of a long form (errorSummary.tsx).
+// UX-46 (tasks T87 and T94): in the Products dialogs a wrong amount, percent, quantity or reorder
+// number, and a missing name, product, place or reason, is marked at its own box, with its message
+// under it. The shared rules then put the cursor on the first wrong box (focusRefused.ts) and fill
+// the summary of a long form (errorSummary.tsx).
 
 import { useState } from "react";
 
@@ -13,6 +14,19 @@ import { pt } from "./text";
  * function: it gets the message shown now and says what stays of it. */
 type Fault = string | null | ((shown: string) => string | null);
 
+/** What a box needs to show its mark. */
+export interface BoxMark {
+  id: string;
+  "aria-invalid": true | undefined;
+  "aria-describedby": string | undefined;
+}
+
+/** What is wrong with a product's name in English. */
+export function nameFault(language: Language, typed: string): string | null {
+  const name = typed.trim();
+  return name === "" || name.length > 120 ? pt(language, "e_name") : null;
+}
+
 /** What is wrong with an amount of money that must be above 0. */
 export function moneyFault(
   language: Language,
@@ -21,16 +35,22 @@ export function moneyFault(
   return cents === null || cents <= 0 ? pt(language, "e_money") : null;
 }
 
-/** What is wrong with a typed quantity. `there` is what the place holds, null for no limit. */
+/** What is wrong with a typed quantity. `there` is what the place holds, null for no limit.
+ * `unit` is null while no product is chosen: then only what is wrong for every unit is wrong. */
 export function quantityFault(
   language: Language,
   typed: string,
-  unit: string,
+  unit: string | null,
   there: string | number | null,
 ): string | null {
-  const amount = quantityFromText(typed, unit);
+  const amount =
+    unit === null
+      ? (quantityFromText(typed, "PIECE") ?? quantityFromText(typed, "METRE"))
+      : quantityFromText(typed, unit);
   if (amount === null) {
-    const kind = WHOLE_UNITS.has(unit) ? "e_qty_whole" : "e_qty_part";
+    // A whole number is right for every unit.
+    const kind =
+      unit === null || WHOLE_UNITS.has(unit) ? "e_qty_whole" : "e_qty_part";
     return pt(language, "e_qty", pt(language, kind));
   }
   return there !== null && Number(amount) > Number(there)
@@ -48,7 +68,7 @@ export function useBoxMarks<Id extends string>(
   faults: Record<Id, Fault>,
 ) {
   const [marks, setMarks] = useState<ReadonlyMap<string, string>>(new Map());
-  const [error, setFormError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // A refused press hides the server's older message until the next send, which clears it.
   const [hidden, setHidden] = useState(false);
   if (hidden && failure === null) setHidden(false);
@@ -65,24 +85,27 @@ export function useBoxMarks<Id extends string>(
   return {
     /** The message at the foot of the form. */
     foot: error ?? (hidden ? null : failure),
-    /** Refuses a press with a message at the foot, or takes that message away (null). */
-    setError: (text: string | null) => {
-      setFormError(text);
-      if (text === null) return;
-      setMarks(new Map());
-      setHidden(failure !== null);
-    },
-    /** Refuses a press for its wrong boxes: marks each of them and empties the foot. */
-    refuse: () => {
+    /** Whether a box is wrong now, marked or not. */
+    wrong: Object.values<Fault>(faults).some(
+      (fault) => typeof fault === "string",
+    ),
+    /** Refuses a press for its wrong boxes: marks each of them. The foot gets `atFoot`, the
+     * message about something that has no box on the screen, or is emptied. */
+    refuse: (atFoot: string | null = null) => {
       const wrong = new Map<string, string>();
       for (const [id, fault] of Object.entries<Fault>(faults))
         if (typeof fault === "string") wrong.set(id, fault);
       setMarks(wrong);
-      setFormError(null);
+      setError(atFoot);
       setHidden(failure !== null);
     },
+    /** Takes away every mark and the form's own message at the foot. */
+    clear: () => {
+      setMarks(new Map());
+      setError(null);
+    },
     /** The id, the mark and the description of a box: its message first, then its help text. */
-    box: (id: Id, help?: string) => {
+    box: (id: Id, help?: string): BoxMark => {
       const wrong = now.has(id);
       return {
         id,

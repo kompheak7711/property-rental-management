@@ -7,7 +7,7 @@ import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
-import { moneyFault, useBoxMarks } from "./boxMarks";
+import { moneyFault, nameFault, useBoxMarks } from "./boxMarks";
 import {
   basisPointsFromText,
   type Catalogue,
@@ -113,32 +113,22 @@ export function ProductDialog({
   const reorderQuantity = kind === "SERVICE" ? null : wholeOrNull(quantity);
   const asksCost = kind === "SERVICE" && product === null;
   const serviceCost = asksCost ? centsFromText(cost) : null;
-  const costFault = asksCost ? moneyFault(language, serviceCost) : null;
   const whole = pt(language, "e_whole");
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+  const { box, message, foot, wrong, refuse } = useBoxMarks(failure, {
+    "pd-name": nameFault(language, nameEn),
     "pd-level": reorderLevel === "bad" ? whole : null,
     "pd-qty": reorderQuantity === "bad" || reorderQuantity === 0 ? whole : null,
-    "pd-cost": costFault,
+    "pd-cost": asksCost ? moneyFault(language, serviceCost) : null,
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const english = nameEn.trim();
-    if (english === "" || english.length > 120) {
-      setError(pt(language, "e_name"));
-      return;
-    }
-    if (
-      reorderLevel === "bad" ||
-      reorderQuantity === "bad" ||
-      reorderQuantity === 0 ||
-      costFault !== null
-    ) {
+    if (wrong || reorderLevel === "bad" || reorderQuantity === "bad") {
       refuse();
       return;
     }
     const fields: ProductFields = {
-      name_en: english,
+      name_en: nameEn.trim(),
       name_kh: nameKh.trim() === "" ? null : nameKh.trim(),
       description: description.trim() === "" ? null : description.trim(),
       category_code: category,
@@ -172,15 +162,15 @@ export function ProductDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <input
+          {...box("pd-name")}
           autoComplete="off"
-          id="pd-name"
           maxLength={120}
           onChange={(event) => {
             setNameEn(event.currentTarget.value);
-            setError(null);
           }}
           value={nameEn}
         />
+        {message("pd-name")}
       </div>
       <div className="ui-field">
         <label htmlFor="pd-name-kh">{pt(language, "pd_name_kh")}</label>
@@ -255,7 +245,6 @@ export function ProductDialog({
               inputMode="numeric"
               onChange={(event) => {
                 setLevel(event.currentTarget.value);
-                setError(null);
               }}
               value={level}
             />
@@ -271,7 +260,6 @@ export function ProductDialog({
               inputMode="numeric"
               onChange={(event) => {
                 setQuantity(event.currentTarget.value);
-                setError(null);
               }}
               value={quantity}
             />
@@ -293,7 +281,6 @@ export function ProductDialog({
               inputMode="decimal"
               onChange={(event) => {
                 setCost(event.currentTarget.value);
-                setError(null);
               }}
               placeholder="0.00"
               value={cost}
@@ -364,7 +351,7 @@ export function MarkUpDialog({
     ((low !== null && typed < low) || (high !== null && typed > high));
   const unclear = pt(language, "e_percent");
   const range = pt(language, "mu_range");
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+  const { box, message, foot, refuse } = useBoxMarks(failure, {
     "mu-mark-up":
       typed === null
         ? unclear
@@ -419,7 +406,6 @@ export function MarkUpDialog({
             inputMode="decimal"
             onChange={(event) => {
               set(event.currentTarget.value);
-              setError(null);
             }}
             value={value}
           />
@@ -462,7 +448,7 @@ export function ServiceCostDialog({
       : (product.cost_usd_cents / 100).toFixed(2),
   );
   const cents = centsFromText(cost);
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+  const { box, message, foot, refuse } = useBoxMarks(failure, {
     "sc-cost": moneyFault(language, cents),
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -489,7 +475,6 @@ export function ServiceCostDialog({
           inputMode="decimal"
           onChange={(event) => {
             setCost(event.currentTarget.value);
-            setError(null);
           }}
           value={cost}
         />
