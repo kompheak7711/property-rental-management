@@ -229,6 +229,13 @@ const TEXT = {
     "{0} from {1}. Receipt {2} is ready. It paid {3}.",
     "{0} ពី {1}។ បង្កាន់ដៃ {2} រួចរាល់។ វាបានបង់ {3}។",
   ],
+  // The read of the list after a save, or while the form is open, failed (UX-45).
+  done_customers_old: englishOnly(
+    "This payment is saved. Do not record it again. The list of Customers could not be loaded again, so it may be old.",
+  ),
+  customers_old: englishOnly(
+    "The list of Customers could not be loaded again, so it may be old.",
+  ),
   // new
   done_again: ["Receive another payment", "ទទួលការបង់ប្រាក់មួយទៀត"],
   // new
