@@ -62189,6 +62189,17 @@
       "notes": "The message about a wrong box in Take out and New purchase of the Unit inventory is at its box (task T87, UX-46): a wrong Qty or Cost of one is not sent, its box is marked with aria-invalid, pointing to its message, the foot is empty, and the cursor goes to the first wrong box. Both are marked in one press. The mark goes as soon as the box is right, also when a chosen product fills in its last cost or has another unit. An older message of the server does not come back while typing. New product, a long form, lists both boxes in the error summary."
     },
     {
+      "test_id": "TEST-FE-2928",
+      "upstream_ids": [
+        "DL-122",
+        "API-PS-001"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/UnitInventory.test.tsx",
+      "status": "implemented",
+      "notes": "New product in New purchase of the Unit inventory uses nothing of the product chosen before under Reorder purchase (task T93): its Qty is whole pieces, the last cost that the form filled in and the line about the price are gone, and the saved message names the new product. What the person typed stays in both directions, and back on Reorder purchase the product and its last cost are there again. Inside Reorder purchase, a product with no last cost does not keep the cost filled in for another product; a typed cost stays."
+    },
+    {
       "test_id": "test_migration_275_follows_the_products",
       "upstream_ids": [
         "DL-123",
