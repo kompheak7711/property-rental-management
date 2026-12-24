@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
+import { moneyFault, quantityFault, useBoxMarks } from "./boxMarks";
 import {
   type Catalogue,
   centsFromText,
@@ -19,7 +20,6 @@ import {
   percent,
   priceFor,
   quantityFromText,
-  WHOLE_UNITS,
 } from "./productsClient";
 import { productName } from "./ProductDialogs";
 import { pt, unitName } from "./text";
@@ -133,7 +133,6 @@ export function MovementDialog({
   const [supplier, setSupplier] = useState("");
   const [receipt, setReceipt] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const items = catalogue.products.filter(
     (product) =>
@@ -153,6 +152,19 @@ export function MovementDialog({
   const byKey = new Map(locations.places.map((place) => [keyOf(place), place]));
   const typedCost = centsFromText(cost);
   const step = catalogue.rules.price_round_up_usd_cents ?? 10;
+  const source = takes ? (byKey.get(from) ?? null) : null;
+  const target = puts ? (byKey.get(to) ?? null) : null;
+  // What the chosen place holds; null while there is no limit.
+  const there = source === null ? null : (held(source, productId) ?? "0");
+  const costFault =
+    mode === "PURCHASE" ? moneyFault(language, typedCost) : null;
+  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+    "md-qty":
+      product === null
+        ? null
+        : quantityFault(language, quantity, product.measure_unit, there),
+    "md-cost": costFault,
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,23 +173,10 @@ export function MovementDialog({
       return;
     }
     const amount = quantityFromText(quantity, product.measure_unit);
-    if (amount === null) {
-      setError(
-        pt(
-          language,
-          "e_qty",
-          pt(
-            language,
-            WHOLE_UNITS.has(product.measure_unit)
-              ? "e_qty_whole"
-              : "e_qty_part",
-          ),
-        ),
-      );
+    if (amount === null || costFault !== null) {
+      refuse();
       return;
     }
-    const source = takes ? (byKey.get(from) ?? null) : null;
-    const target = puts ? (byKey.get(to) ?? null) : null;
     if ((takes && source === null) || (puts && target === null)) {
       setError(pt(language, "e_place"));
       return;
@@ -186,15 +185,8 @@ export function MovementDialog({
       setError(pt(language, "e_same"));
       return;
     }
-    if (source !== null) {
-      const there = held(source, product.product_id) ?? "0";
-      if (Number(amount) > Number(there)) {
-        setError(pt(language, "e_short", there));
-        return;
-      }
-    }
-    if (mode === "PURCHASE" && (typedCost === null || typedCost <= 0)) {
-      setError(pt(language, "e_money"));
+    if (there !== null && Number(amount) > Number(there)) {
+      refuse();
       return;
     }
     if (mode === "ADJUST" && reason.trim() === "") {
@@ -287,7 +279,7 @@ export function MovementDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <input
-          id="md-qty"
+          {...box("md-qty")}
           inputMode="decimal"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
@@ -295,6 +287,7 @@ export function MovementDialog({
           }}
           value={quantity}
         />
+        {message("md-qty")}
       </div>
       {takes && (
         <PlaceSelect
@@ -337,8 +330,12 @@ export function MovementDialog({
               <span className="req">{pt(language, "required")}</span>
             </label>
             <input
-              aria-describedby={product === null ? undefined : "md-cost-h"}
-              id="md-cost"
+              {...box(
+                "md-cost",
+                product === null || costFault !== null
+                  ? undefined
+                  : "md-cost-h",
+              )}
               inputMode="decimal"
               onChange={(event) => {
                 setCost(event.currentTarget.value);
@@ -351,6 +348,7 @@ export function MovementDialog({
               }
               value={cost}
             />
+            {message("md-cost")}
             {product !== null && typedCost !== null && typedCost > 0 && (
               <p className="help" id="md-cost-h">
                 {pt(
@@ -411,10 +409,10 @@ export function MovementDialog({
           />
         </div>
       )}
-      {(error ?? failure) !== null && (
+      {foot !== null && (
         <p className="ui-error" role="alert">
           <Icon name="alert" small />
-          <span>{error ?? failure}</span>
+          <span>{foot}</span>
         </p>
       )}
     </Dialog>

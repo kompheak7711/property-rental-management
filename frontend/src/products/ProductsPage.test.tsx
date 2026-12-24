@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,8 +7,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ErrorSummaries } from "../shell/errorSummary";
+import { useFocusAfterRefusedForm } from "../shell/focusRefused";
 import {
   type Catalogue,
   type Locations,
@@ -266,6 +270,53 @@ function change(label: string | RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
+/** The texts a box points to with aria-describedby, in their order. */
+function describedBy(box: HTMLElement): string[] {
+  return (box.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/)
+    .map((id) => document.getElementById(id))
+    .filter((one) => one !== null)
+    .map((one) => one.textContent);
+}
+
+/** The red message that a box points to in its own field; "" when there is none. */
+function messageAt(box: HTMLElement): string {
+  return (box.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/)
+    .map((id) => document.getElementById(id))
+    .filter((one) => one !== null)
+    .filter(
+      (one) =>
+        one.classList.contains("ui-error") &&
+        box.closest(".ui-field")?.contains(one) === true,
+    )
+    .map((one) => one.textContent)
+    .join(" ");
+}
+
+/** A refused box is marked, and the message it points to in its own field has these words. */
+function refusedAt(
+  form: string,
+  name: string,
+  label: string | RegExp,
+  words: string,
+) {
+  const box = screen.getByLabelText(label);
+  expect
+    .soft(
+      box.getAttribute("aria-invalid"),
+      `${form}: the ${name} box is not marked aria-invalid`,
+    )
+    .toBe("true");
+  const said = messageAt(box);
+  expect
+    .soft(
+      said,
+      `${form}: the message that the ${name} box points to in its own field is "${said}"`,
+    )
+    .toContain(words);
+}
+
 describe("Building › Products (V1.1 part 4, DL-121)", () => {
   it("TEST-FE-1143 the Products tab shows each product's stock, cost, mark-up and price with Low stock and Discontinued, and only the buttons the person's rights allow", async () => {
     const api = apiOf();
@@ -386,7 +437,10 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
       "Bag",
     ]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByRole("alert").textContent).toContain(
+    refusedAt(
+      "Add product",
+      "Cost of one",
+      /^Cost of one/,
       "Enter an amount above 0",
     );
     change(/^Cost of one/, "3.33");
@@ -442,7 +496,10 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     expect(within(dialog).getByText("New price $13.00")).toBeTruthy();
     change("Maximum (%)", "25");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByRole("alert").textContent).toContain(
+    refusedAt(
+      "Mark-up",
+      "Mark-up",
+      "Mark-up (%)",
       "between the minimum and the maximum",
     );
     change("Maximum (%)", "40");
@@ -528,9 +585,7 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     change(/^Product/, "p-fan");
     change(/^Qty/, "1.5");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByRole("alert").textContent).toContain(
-      "a whole number",
-    );
+    refusedAt("New purchase", "Qty", /^Qty/, "a whole number");
     change(/^Qty/, "4");
     change(/^Put in/, "unit-w01|item-cabinet|2");
     change(/^Cost of one/, "8");
@@ -589,9 +644,7 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     );
     change(/^To/, "unit-102|item-bedroom|1");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByRole("alert").textContent).toContain(
-      "There is only 2 at this place.",
-    );
+    refusedAt("Move stock", "Qty", /^Qty/, "There is only 2 at this place.");
     change(/^Qty/, "2");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect((await within(dialog).findByRole("alert")).textContent).toContain(
@@ -754,5 +807,695 @@ describe("Building › Products (V1.1 part 4, DL-121)", () => {
     );
     await screen.findByRole("region", { name: "Products" });
     expect(screen.queryByRole("button", { name: /^Low stock/ })).toBeNull();
+  });
+});
+
+describe("The message about a wrong box is at its box (UX-46, T87)", () => {
+  const WHOLE = "Enter a whole number, like 2.";
+  const MONEY = "Enter an amount above 0, like 12.50.";
+  const PERCENT = "Enter a percent, like 20.";
+  const RANGE = "The mark-up is between the minimum and the maximum.";
+  const QTY_WHOLE = "Enter a quantity above 0 (a whole number).";
+  const QTY_PART = "Enter a quantity above 0 (up to 3 decimals).";
+  const NOT_SAVED = "Not saved: Made-up refusal";
+  const LEVEL_HELP =
+    "Low stock shows when the stock is at this level or below.";
+  const COST_HELP =
+    "A Service's cost is entered by a Manager or the Owner. The app sets the price from it.";
+
+  const CABLE = product({
+    product_id: "p-cable",
+    sku: "P0006",
+    name_en: "Cable",
+    name_kh: null,
+    measure_unit: "METRE",
+    stock: "2.5",
+  });
+  const CABINET_1 = "unit-w01|item-cabinet|1";
+  const CABINET_2 = "unit-w01|item-cabinet|2";
+  const U101 = "unit-101|item-bedroom|1";
+  const U102 = "unit-102|item-bedroom|1";
+  const stockLine = (item: Product, quantity: string) => ({
+    product_id: item.product_id,
+    sku: item.sku,
+    name_en: item.name_en,
+    measure_unit: item.measure_unit,
+    quantity,
+  });
+  /** Fan: 2 in Cabinet 1, 1 in U101 and 4 in U102. Cable: 2.5 metres in Cabinet 1. */
+  const PLACES: Locations = {
+    ...LOCATIONS,
+    places: LOCATIONS.places.map((place) =>
+      place.unit_id === "unit-102"
+        ? { ...place, stock: [stockLine(FAN, "4")] }
+        : place.unit_id === "unit-w01" && place.number === 1
+          ? { ...place, stock: [...place.stock, stockLine(CABLE, "2.5")] }
+          : place,
+    ),
+  };
+
+  /** A server that refuses every save with the same words. */
+  function refusingApi(): ProductsApi {
+    const refuse = () =>
+      Promise.reject(new ProductsError(409, "Made-up refusal"));
+    return apiOf({
+      catalogue: vi.fn(() =>
+        Promise.resolve({
+          ...CATALOGUE,
+          products: [...CATALOGUE.products, CABLE],
+        }),
+      ),
+      locations: vi.fn(() => Promise.resolve(PLACES)),
+      addProduct: vi.fn(refuse),
+      changeProduct: vi.fn(refuse),
+      setMarkUps: vi.fn(refuse),
+      setServiceCost: vi.fn(refuse),
+      recordMovement: vi.fn(refuse),
+    });
+  }
+
+  /** The page with the two rules that App draws once for every form. */
+  function AsInApp({ children }: { children: ReactNode }) {
+    useFocusAfterRefusedForm();
+    return (
+      <>
+        {children}
+        <ErrorSummaries language="en" />
+      </>
+    );
+  }
+
+  const tick = () =>
+    act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+  const dialog = () => screen.getByRole("dialog");
+
+  const type = (label: string | RegExp, value: string) => {
+    fireEvent.change(within(dialog()).getByLabelText(label), {
+      target: { value },
+    });
+  };
+
+  /** Presses Save as a person does: the cursor is on it first. */
+  const press = async () => {
+    const button = within(dialog()).getByRole("button", { name: "Save" });
+    button.focus();
+    fireEvent.click(button);
+    await tick();
+  };
+
+  /** Where the cursor is, in words for a failure. */
+  const cursor = () => {
+    const at = document.activeElement;
+    if (at instanceof HTMLButtonElement)
+      return `the button "${at.textContent}"`;
+    return at === null || at.id === ""
+      ? "no box"
+      : `the box with the id ${at.id}`;
+  };
+
+  /** The mark of one box and the message it points to in its own field; null for a right box. */
+  const look = (
+    form: string,
+    name: string,
+    label: string | RegExp,
+    moment: string,
+    message: string | null,
+  ) => {
+    const box = within(dialog()).getByLabelText(label);
+    const marked = box.getAttribute("aria-invalid") === "true";
+    expect
+      .soft(
+        marked,
+        `${form}: the ${name} box is ${marked ? "" : "not "}marked aria-invalid ${moment}`,
+      )
+      .toBe(message !== null);
+    const said = messageAt(box);
+    expect
+      .soft(
+        said,
+        `${form}: the message that the ${name} box points to in its own field is "${said}" ${moment}`,
+      )
+      .toBe(message ?? "");
+  };
+
+  /** The message outside every field, at the foot of the form; "" when there is none. */
+  const foot = () =>
+    Array.from(
+      dialog().querySelectorAll<HTMLElement>('[role="alert"], .ui-error'),
+    )
+      .filter((one) => one.closest(".ui-field") === null)
+      .map((one) => one.textContent)
+      .join(" ");
+
+  const footSays = (form: string, moment: string, words: string) => {
+    const said = foot();
+    expect
+      .soft(said, `${form}: the foot of the form says "${said}" ${moment}`)
+      .toBe(words);
+  };
+
+  const cursorOn = (
+    form: string,
+    name: string,
+    label: string | RegExp,
+    moment: string,
+  ) => {
+    expect
+      .soft(
+        document.activeElement === within(dialog()).getByLabelText(label),
+        `${form}: the cursor is on ${cursor()}, not on the ${name} box, ${moment}`,
+      )
+      .toBe(true);
+  };
+
+  const openPage = (tab: ProductsTab, api: ProductsApi) => {
+    cleanup();
+    render(
+      <AsInApp>
+        <ProductsPage
+          active
+          api={api}
+          capabilities={OWNER}
+          language="en"
+          propertyId="property-1"
+          tab={tab}
+        />
+      </AsInApp>,
+    );
+    return screen.findByRole("region", {
+      name: tab === "products" ? "Products" : "Stock movements",
+    });
+  };
+  const openAdd = async (api: ProductsApi) => {
+    await openPage("products", api);
+    fireEvent.click(screen.getByRole("button", { name: "Add product" }));
+    type(/^Name in English/, "Made-up product");
+  };
+  const openService = async (api: ProductsApi) => {
+    await openAdd(api);
+    type("Category", "SERVICES");
+  };
+  const openRow = async (api: ProductsApi, name: string, button: string) => {
+    const table = await openPage("products", api);
+    await openEdit(table, name);
+    fireEvent.click(screen.getByRole("button", { name: `${button}: ${name}` }));
+  };
+  const openDetails = (api: ProductsApi) => openRow(api, "Fan", "Details");
+  const openMarkUp = (api: ProductsApi) => openRow(api, "Fan", "Mark-up");
+  const openStock = async (api: ProductsApi, button: string) => {
+    await openPage("stock", api);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+  };
+  const openPurchase = async (api: ProductsApi) => {
+    await openStock(api, "New purchase");
+    type(/^Product/, "p-fan");
+    type(/^Qty/, "4");
+    type(/^Put in/, CABINET_2);
+    type(/^Cost of one/, "8");
+  };
+  const openMove = async (api: ProductsApi) => {
+    await openStock(api, "Move stock");
+    type(/^Product/, "p-fan");
+    type(/^From/, CABINET_1);
+    type(/^To/, CABINET_2);
+  };
+  const openTakeAway = async (api: ProductsApi) => {
+    await openStock(api, "Adjust stock");
+    type(/^Product/, "p-fan");
+    type(/^Take from/, CABINET_1);
+    type(/^Reason/, "Made-up reason");
+  };
+  const openPutBack = async (api: ProductsApi) => {
+    await openStock(api, "Adjust stock");
+    fireEvent.click(within(dialog()).getByLabelText(/^Add to stock/));
+    type(/^Product/, "p-fan");
+    type(/^Put in/, CABINET_1);
+    type(/^Reason/, "Made-up reason");
+  };
+
+  it("TEST-FE-2924 (UX-46) a wrong amount, percent, quantity or reorder number in the Products and Stock dialogs is marked at its own box with its message under it and the cursor on the first wrong box, the mark goes as soon as the box is right, and an older message at the foot does not come back", async () => {
+    interface WrongBox {
+      form: string;
+      name: string;
+      label: string | RegExp;
+      message: string;
+      /** The help text under the box, which stays described after the message. */
+      help?: string;
+      wrong: readonly [string, string];
+      right: string;
+      /** What the server gets for the right value. */
+      value: unknown;
+      /** Opens the form with every other box right. */
+      open: (api: ProductsApi) => Promise<void>;
+      /** The value of this box in every request that was sent. */
+      sent: (api: ProductsApi) => unknown[];
+    }
+    const added = (api: ProductsApi) =>
+      vi.mocked(api.addProduct).mock.calls.map(([, body]) => body);
+    const changed = (api: ProductsApi) =>
+      vi.mocked(api.changeProduct).mock.calls.map(([, , body]) => body);
+    const markUps = (api: ProductsApi) =>
+      vi.mocked(api.setMarkUps).mock.calls.map(([, , body]) => body);
+    const moved = (api: ProductsApi) =>
+      vi.mocked(api.recordMovement).mock.calls.map(([, body]) => body);
+    const quantities = (api: ProductsApi) =>
+      moved(api).map((body) => body.quantity);
+    const level = {
+      name: "Reorder level",
+      label: "Reorder level",
+      message: WHOLE,
+      help: LEVEL_HELP,
+      wrong: ["1.5", "2,5"],
+      right: "4",
+      value: 4,
+    } as const;
+    const reorder = {
+      name: "Reorder quantity",
+      label: "Reorder quantity",
+      message: WHOLE,
+      wrong: ["0", "1.5"],
+      right: "6",
+      value: 6,
+    } as const;
+    const cost = {
+      name: "Cost of one",
+      label: /^Cost of one/,
+      message: MONEY,
+      wrong: ["12,5", "1.250"],
+      right: "12,50",
+      value: 1_250,
+    } as const;
+    const percentBox = {
+      message: PERCENT,
+      wrong: ["12,5", "1,250"],
+    } as const;
+    const quantity = {
+      name: "Qty",
+      label: /^Qty/,
+      message: QTY_WHOLE,
+      wrong: ["1.5", "0"],
+      right: "2",
+      value: "2",
+    } as const;
+    const tooMany = {
+      ...quantity,
+      message: "There is only 2 at this place.",
+      wrong: ["3", "5"],
+    } as const;
+    const boxes: readonly WrongBox[] = [
+      {
+        ...level,
+        form: "Add product",
+        open: openAdd,
+        sent: (api) => added(api).map((body) => body.reorder_level),
+      },
+      {
+        ...reorder,
+        form: "Add product",
+        open: openAdd,
+        sent: (api) => added(api).map((body) => body.reorder_quantity),
+      },
+      {
+        ...cost,
+        form: "Add product",
+        help: COST_HELP,
+        open: openService,
+        sent: (api) => added(api).map((body) => body.service_cost_usd_cents),
+      },
+      {
+        ...level,
+        form: "Edit product",
+        open: openDetails,
+        sent: (api) => changed(api).map((body) => body.reorder_level),
+      },
+      {
+        ...reorder,
+        form: "Edit product",
+        open: openDetails,
+        sent: (api) => changed(api).map((body) => body.reorder_quantity),
+      },
+      {
+        ...cost,
+        form: "Cost of a Service",
+        help: COST_HELP,
+        open: (api) => openRow(api, "Room cleaning", "Cost"),
+        sent: (api) =>
+          vi.mocked(api.setServiceCost).mock.calls.map(([, , cents]) => cents),
+      },
+      {
+        ...percentBox,
+        form: "Mark-up",
+        name: "Mark-up",
+        label: "Mark-up (%)",
+        right: "25",
+        value: 2_500,
+        open: openMarkUp,
+        sent: (api) => markUps(api).map((body) => body.mark_up_basis_points),
+      },
+      {
+        ...percentBox,
+        form: "Mark-up",
+        name: "Minimum",
+        label: "Minimum (%)",
+        right: "10",
+        value: 1_000,
+        open: openMarkUp,
+        sent: (api) =>
+          markUps(api).map((body) => body.min_mark_up_basis_points),
+      },
+      {
+        ...percentBox,
+        form: "Mark-up",
+        name: "Maximum",
+        label: "Maximum (%)",
+        help: "Leave empty for no maximum.",
+        right: "40",
+        value: 4_000,
+        open: openMarkUp,
+        sent: (api) =>
+          markUps(api).map((body) => body.max_mark_up_basis_points),
+      },
+      {
+        ...quantity,
+        form: "New purchase",
+        open: openPurchase,
+        sent: quantities,
+      },
+      {
+        ...cost,
+        form: "New purchase",
+        open: openPurchase,
+        sent: (api) => moved(api).map((body) => body.unit_cost_usd_cents),
+      },
+      { ...quantity, form: "Move stock", open: openMove, sent: quantities },
+      { ...tooMany, form: "Move stock", open: openMove, sent: quantities },
+      {
+        ...quantity,
+        form: "Adjust stock, take out",
+        open: openTakeAway,
+        sent: quantities,
+      },
+      {
+        ...tooMany,
+        form: "Adjust stock, take out",
+        open: openTakeAway,
+        sent: quantities,
+      },
+      {
+        ...quantity,
+        form: "Adjust stock, add",
+        open: openPutBack,
+        sent: quantities,
+      },
+    ];
+
+    for (const one of boxes) {
+      const { form, name, label, message, help, right, value, open, sent } =
+        one;
+      const [first, second] = one.wrong;
+      const api = refusingApi();
+      await open(api);
+      type(label, first);
+      look(form, name, label, `with "${first}" typed, before the press`, null);
+
+      const after = `after "${first}"`;
+      await press();
+      look(form, name, label, after, message);
+      footSays(form, after, "");
+      cursorOn(form, name, label, after);
+      const box = within(dialog()).getByLabelText(label);
+      const texts = describedBy(box);
+      expect
+        .soft(
+          texts,
+          `${form}: the ${name} box is described by "${texts.join('", "')}" ${after}, not by its message first and then its help text`,
+        )
+        .toEqual(help === undefined ? [message] : [message, help]);
+      expect
+        .soft(
+          box.closest(".ui-field")?.querySelector('[role="alert"]') ?? null,
+          `${form}: the message at the ${name} box is an alert too, so it is read twice, ${after}`,
+        )
+        .toBeNull();
+      expect
+        .soft(sent(api), `${form}: "${first}" in the ${name} box was sent`)
+        .toEqual([]);
+
+      type(label, second);
+      look(
+        form,
+        name,
+        label,
+        `after "${first}" was changed to "${second}"`,
+        message,
+      );
+      type(label, right);
+      look(
+        form,
+        name,
+        label,
+        `after it was changed to "${right}", without a press`,
+        null,
+      );
+      type(label, first);
+      look(
+        form,
+        name,
+        label,
+        `with "${first}" typed again, before a press`,
+        null,
+      );
+
+      // The next press sends the right value, and this server refuses it.
+      type(label, right);
+      await press();
+      await waitFor(() => {
+        expect(
+          sent(api),
+          `${form}: what was sent for "${right}" in the ${name} box`,
+        ).toEqual([value]);
+        expect(foot(), `${form}: the server's refusal at the foot`).toBe(
+          NOT_SAVED,
+        );
+      });
+
+      // A press refused for the box empties the foot, and typing does not bring the old message back.
+      const later = `after the server refused a save and then "${first}" was refused`;
+      type(label, first);
+      await press();
+      look(form, name, label, later, message);
+      footSays(form, later, "");
+      type(label, right);
+      const typed = `after the server refused a save, "${first}" was refused and "${right}" was typed`;
+      look(form, name, label, typed, null);
+      footSays(form, typed, "");
+      await press();
+      await waitFor(() => {
+        expect(
+          sent(api),
+          `${form}: what was sent for "${right}" in the ${name} box, the second time`,
+        ).toEqual([value, value]);
+        expect(foot(), `${form}: the server's second refusal at the foot`).toBe(
+          NOT_SAVED,
+        );
+      });
+    }
+
+    // Add product: both reorder boxes are marked in one press.
+    const LEVEL = "Reorder level";
+    const REORDER = "Reorder quantity";
+    const add = refusingApi();
+    await openAdd(add);
+    type(LEVEL, "1.5");
+    type(REORDER, "0");
+    await press();
+    const bothReorder = 'after "1.5" and "0" in one press';
+    look("Add product", LEVEL, LEVEL, bothReorder, WHOLE);
+    look("Add product", REORDER, REORDER, bothReorder, WHOLE);
+    footSays("Add product", bothReorder, "");
+    cursorOn("Add product", LEVEL, LEVEL, bothReorder);
+    type(LEVEL, "2");
+    const oneReorder = "after only the Reorder level was put right";
+    look("Add product", LEVEL, LEVEL, oneReorder, null);
+    look("Add product", REORDER, REORDER, oneReorder, WHOLE);
+    // A Service has no reorder boxes. Back on an Item the box is new, and only a press sets a mark.
+    type("Category", "SERVICES");
+    const asService = "after the category was changed to a Service";
+    look("Add product", "Cost of one", /^Cost of one/, asService, null);
+    type("Category", "FURNITURE");
+    const asItem = "after the category was changed to a Service and back";
+    look("Add product", REORDER, REORDER, asItem, null);
+    expect(added(add)).toEqual([]);
+
+    // Mark-up: every wrong percent is marked in one press, then the mark-up against its limits.
+    const markUp = refusingApi();
+    await openMarkUp(markUp);
+    const percents = (
+      moment: string,
+      expected: Record<"Mark-up" | "Minimum" | "Maximum", string | null>,
+    ) => {
+      for (const name of ["Mark-up", "Minimum", "Maximum"] as const)
+        look("Mark-up", name, `${name} (%)`, moment, expected[name]);
+    };
+    const NONE = { "Mark-up": null, Minimum: null, Maximum: null };
+    const OUTSIDE = { ...NONE, "Mark-up": RANGE };
+    for (const label of ["Mark-up (%)", "Minimum (%)", "Maximum (%)"])
+      type(label, "12,5");
+    await press();
+    const allThree = 'after "12,5" in all three in one press';
+    percents(allThree, {
+      "Mark-up": PERCENT,
+      Minimum: PERCENT,
+      Maximum: PERCENT,
+    });
+    cursorOn("Mark-up", "Mark-up", "Mark-up (%)", allThree);
+    type("Mark-up (%)", "10");
+    type("Minimum (%)", "15");
+    await press();
+    percents('after 10 with a minimum of 15 and a maximum of "12,5"', {
+      ...NONE,
+      Maximum: PERCENT,
+    });
+    type("Mark-up (%)", "30");
+    type("Maximum (%)", "25");
+    percents("with 30 over a maximum of 25, before the press", NONE);
+    await press();
+    const over = "after 30 with a maximum of 25";
+    percents(over, OUTSIDE);
+    footSays("Mark-up", over, "");
+    cursorOn("Mark-up", "Mark-up", "Mark-up (%)", over);
+    type("Maximum (%)", "28");
+    percents("after the maximum was changed from 25 to 28", OUTSIDE);
+    type("Maximum (%)", "12,5");
+    percents('after the maximum was changed to "12,5"', OUTSIDE);
+    type("Maximum (%)", "");
+    percents("after the maximum was emptied", NONE);
+    type("Maximum (%)", "25");
+    percents("with the maximum at 25 again, before a press", NONE);
+    await press();
+    type("Mark-up (%)", "12,5");
+    percents('after the mark-up was changed from 30 to "12,5"', {
+      ...NONE,
+      "Mark-up": PERCENT,
+    });
+    type("Mark-up (%)", "20");
+    percents("after the mark-up was changed to 20", NONE);
+    expect(markUps(markUp)).toEqual([]);
+
+    // New purchase: Qty and Cost of one are marked in one press, before the place is asked for.
+    const buy = refusingApi();
+    const atQty = (form: string, moment: string, message: string | null) => {
+      look(form, "Qty", /^Qty/, moment, message);
+    };
+    const atCost = (moment: string, message: string | null) => {
+      look("New purchase", "Cost of one", /^Cost of one/, moment, message);
+    };
+    await openStock(buy, "New purchase");
+    type(/^Product/, "p-fan");
+    type(/^Qty/, "1.5");
+    type(/^Cost of one/, "12,5");
+    await press();
+    const bothBuy = 'after "1.5" and "12,5" in one press with no place';
+    atQty("New purchase", bothBuy, QTY_WHOLE);
+    atCost(bothBuy, MONEY);
+    footSays("New purchase", bothBuy, "");
+    cursorOn("New purchase", "Qty", /^Qty/, bothBuy);
+    type(/^Qty/, "4");
+    atQty("New purchase", "after only the Qty was put right", null);
+    atCost("after only the Qty was put right", MONEY);
+    type(/^Cost of one/, "8");
+    await press();
+    const noPlace = "after a press with no place";
+    atQty("New purchase", noPlace, null);
+    atCost(noPlace, null);
+    footSays("New purchase", noPlace, "Choose a place.");
+    expect
+      .soft(
+        cursor(),
+        `New purchase: the cursor is on ${cursor()}, not on Save, ${noPlace}`,
+      )
+      .toBe('the button "Save"');
+    // Qty is judged by the unit of the chosen product.
+    type(/^Qty/, "1.5");
+    await press();
+    const pieces = 'after "1.5" pieces and an older message at the foot';
+    atQty("New purchase", pieces, QTY_WHOLE);
+    footSays("New purchase", pieces, "");
+    type(/^Product/, "p-cable");
+    atQty("New purchase", "after a product in metres was chosen", null);
+    type(/^Product/, "p-fan");
+    atQty(
+      "New purchase",
+      "after a product in pieces was chosen again, before a press",
+      null,
+    );
+    await press();
+    type(/^Product/, "");
+    atQty("New purchase", "after the product was set back to Choose", null);
+    await press();
+    const noProduct = "after a press with no product";
+    atQty("New purchase", noProduct, null);
+    footSays("New purchase", noProduct, "Choose a product.");
+    type(/^Product/, "p-fan");
+    type(/^Qty/, "0");
+    await press();
+    type(/^Product/, "p-cable");
+    atQty(
+      "New purchase",
+      'after "0" pieces, when a product in metres was chosen',
+      QTY_PART,
+    );
+    expect(moved(buy)).toEqual([]);
+
+    // Move stock: Qty against what the chosen place holds.
+    const move = refusingApi();
+    await openMove(move);
+    type(/^Qty/, "3");
+    await press();
+    atQty(
+      "Move stock",
+      "after 3 from a place with 2",
+      "There is only 2 at this place.",
+    );
+    type(/^From/, U101);
+    atQty(
+      "Move stock",
+      "after a place with 1 was chosen",
+      "There is only 1 at this place.",
+    );
+    type(/^From/, U102);
+    atQty("Move stock", "after a place with 4 was chosen", null);
+    type(/^From/, CABINET_1);
+    atQty(
+      "Move stock",
+      "after the place with 2 was chosen again, before a press",
+      null,
+    );
+    await press();
+    type(/^Product/, "p-cable");
+    atQty(
+      "Move stock",
+      "after another product was chosen, which empties From",
+      null,
+    );
+    type(/^Product/, "p-fan");
+    type(/^From/, CABINET_1);
+    type(/^Qty/, "1.5");
+    await press();
+    atQty("Move stock", 'after "1.5" pieces', QTY_WHOLE);
+    type(/^Qty/, "3");
+    atQty(
+      "Move stock",
+      'after "1.5" was changed to 3 from a place with 2',
+      "There is only 2 at this place.",
+    );
+    type(/^Qty/, "1");
+    atQty("Move stock", "after it was changed to 1", null);
+    expect(moved(move)).toEqual([]);
   });
 });
