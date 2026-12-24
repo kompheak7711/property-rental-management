@@ -143,7 +143,7 @@ Signers, Occupants and History together on one page; History shows the latest 5 
 
 | v81, 1280 | v81, 375 |
 |---|---|
-| Removed: the picture showed a payment QR code on a sample Invoice, and it is not confirmed whether the code is real (T75). | ![12-late-charge-button 375](screenshots/design-v81/12-late-charge-button-after-375.png) |
+| Removed (T75). | ![12-late-charge-button 375](screenshots/design-v81/12-late-charge-button-after-375.png) |
 
 ### Short stay early check-out
 
