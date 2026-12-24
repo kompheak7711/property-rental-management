@@ -8,6 +8,7 @@ database function decides the rest (a Manager approves up to the Expense limit, 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -511,3 +512,69 @@ def test_a_saved_expense_opens_no_second_connection(monkeypatch: pytest.MonkeyPa
         assert answer.status_code == 201, answer.text
         assert answer.json()["data"] == {"id": str(made), "waiting": True}
         assert database.opened == 1
+
+
+RATE_FAR = "The dollars are more than 5% away from the riel rate of 05/01/2027, 4,100 riel for $1"
+
+
+class RateFar(psycopg.errors.InvalidParameterValue):
+    """The database's refusal of a transfer far from the rate of its day (SQLSTATE 22023)."""
+
+    @property
+    def diag(self) -> Any:
+        return SimpleNamespace(message_primary=RATE_FAR, message_hint="TRANSFER_RATE_FAR")
+
+
+class RefusingTransfer(OneConnection):
+    """A database that refuses the transfer, and keeps the name of each function that was called."""
+
+    def __init__(self) -> None:
+        super().__init__(uuid4())
+        self.called: list[str] = []
+
+    def execute(self, query: str, parameters: object = None) -> OneConnection:
+        self.called += [
+            name
+            for name in ("gl_find_save_key", "gl_move_money", "gl_keep_save_key")
+            if f"app.{name}(" in query
+        ]
+        if "app.gl_move_money(" in query:
+            raise RateFar
+        return super().execute(query, parameters)
+
+
+def test_a_transfer_far_from_the_rate_keeps_its_own_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DL-411: a Fund transfer whose dollars are far from the riel rate of its day answers 422 with
+    a code of its own and the sentence of the database, and its key is not kept."""
+    property_id = uuid4()
+    transfer = {
+        "moved_on": "2027-01-05",
+        "from_code": "1011",
+        "to_code": "1020",
+        "amount_cents": 10_000,
+        "received_cents": 100_000,
+        "riel_amount_minor": 410_000,
+        "exchange_rate_record_id": str(uuid4()),
+    }
+    person = client_of(
+        PostgresLedgerMoneyFlow("postgresql://unused"), property_id, "ledger.money_move"
+    )
+    sent: tuple[tuple[dict[str, str], list[str]], ...] = (
+        ({}, ["gl_move_money"]),
+        ({"Idempotency-Key": str(uuid4())}, ["gl_find_save_key", "gl_move_money"]),
+    )
+    for key, called in sent:
+        database = RefusingTransfer()
+        with monkeypatch.context() as patch:
+            patch.setattr(psycopg, "connect", database.connect)
+            answer = person.post(
+                f"/api/v1/properties/{property_id}/ledger/money-moves",
+                json=transfer,
+                headers=HEADERS | key,
+            )
+        assert database.called == called
+        error = answer.json()["error"]
+        assert (answer.status_code, error["message"]) == (422, RATE_FAR)
+        assert error["code"] == "TRANSFER_RATE_FAR", (
+            f"a transfer far from the rate answers {error['code']}; expected TRANSFER_RATE_FAR"
+        )

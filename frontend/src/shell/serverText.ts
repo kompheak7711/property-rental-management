@@ -554,6 +554,8 @@ const KM: Readonly<Record<string, string>> = {
   SIGNING_UNIT_BOOKED:
     "ភ្ញៀវស្នាក់នៅខ្លី បានកក់បន្ទប់នេះ នៅថ្ងៃខ្លះនៃកិច្ចសន្យាជួល។ គ្មានអ្វីត្រូវបានរក្សាទុកទេ។ សូមប្តូរថ្ងៃចាប់ផ្តើម ដោយកែសេចក្តីព្រាង ទៅថ្ងៃចេញរបស់ភ្ញៀវ ឬក្រោយនោះ (មើល ការស្នាក់នៅខ្លី) ឬផ្លាស់ភ្ញៀវទៅបន្ទប់ផ្សេងជាមុនសិន (ការស្នាក់នៅខ្លី៖ ប្ដូរបន្ទប់) ឬលុបសេចក្តីព្រាងនេះ ហើយធ្វើកិច្ចសន្យាជួលលើបន្ទប់ផ្សេង។",
   STOCK_NOT_ENOUGH: "ស្តុកនៅកន្លែងនេះ មិនគ្រប់គ្រាន់ទេ។",
+  // DL-411: a Fund transfer whose dollars are far from the riel rate of its day.
+  TRANSFER_RATE_FAR: ENGLISH_ONLY,
   UNAUTHORIZED: "សូមចូលគណនីម្តងទៀត។",
   UNIT_PLACE_LIMIT: "បន្ទប់មួយ មានកន្លែងប្រភេទតែមួយ បានច្រើនបំផុត ៩។",
   UNIT_TYPE_NEEDS_CLEANING_RATE:
