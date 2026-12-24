@@ -346,7 +346,8 @@ export function PayDialog({
   );
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { busy, failure, run } = useHrBusy(language);
+  const [salaryWrong, setSalaryWrong] = useState(false);
+  const { busy, failure, setFailure, run } = useHrBusy(language);
   return (
     <Dialog
       busy={busy}
@@ -355,8 +356,11 @@ export function PayDialog({
       onSubmit={(event) => {
         event.preventDefault();
         const cents = centsOf(salary);
+        setSalaryWrong(cents === null);
         if (cents === null) {
-          setError(ht(language, "amount_bad"));
+          // The message is at the box (UX-46), so no older one stays at the foot.
+          setError(null);
+          setFailure(null);
           return;
         }
         if (from === "") {
@@ -396,10 +400,14 @@ export function PayDialog({
         method={method}
         prefix="hr-pd"
         salary={salary}
+        salaryError={salaryWrong ? ht(language, "amount_bad") : null}
         setAbaName={setAbaName}
         setAbaNumber={setAbaNumber}
         setMethod={setMethod}
-        setSalary={setSalary}
+        setSalary={(value) => {
+          setSalary(value);
+          if (centsOf(value) !== null) setSalaryWrong(false);
+        }}
       />
       <Field
         id="hr-pd-from"

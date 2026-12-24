@@ -63671,6 +63671,17 @@
       "notes": "Budget's wrong boxes are marked (task T32, UX-46): in the edit dialog of one account, a refused \"Use these amounts\" marks exactly the months whose amount is wrong with aria-invalid, each pointing to its red message, and the error summary \"Check these 2 boxes\" lists them; the other months are not marked. In the note dialog a send with no note marks the note box, pointing to its red message."
     },
     {
+      "test_id": "TEST-FE-2922",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BudgetPage.test.tsx",
+      "status": "implemented",
+      "notes": "Budget's \"Same amount every month\" box is checked before it is copied (task T67d, UX-46): \"Fill all months\" with an unclear or empty amount keeps the twelve months, marks the box with aria-invalid, pointing to its message, and puts the cursor on it; the mark goes as soon as the amount is right, without a press. A clear amount, 0 included, fills every month and takes the old marks of the months away. \"Use these amounts\" does not read this box and takes its mark away, so the error summary lists only the wrong months."
+    },
+    {
       "test_id": "TEST-FE-1209",
       "upstream_ids": [
         "DL-117",
@@ -82032,6 +82043,17 @@
       "test_path": "frontend/src/hr/HrPages.test.tsx",
       "status": "implemented",
       "notes": "Attendance and HR overview show one Absent today number, the server's own, whatever the browser's clock says; HR overview names those people."
+    },
+    {
+      "test_id": "TEST-FE-2920",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "The message about an amount in the HR forms is at its box (task T67d, UX-46): in Add employee, Change salary, New salary loan (Amount and Monthly installment) and Payroll's Add item an unclear amount is not sent, its box is marked with aria-invalid, pointing to its message, no such message is at the foot, and the cursor goes to the first wrong box. The mark goes as soon as the amount is right, without a press, and the next press sends the right cents. In Add employee the salary is marked in the same press as the other wrong boxes, has its line in the error summary, and may be empty. In New salary loan both amounts are marked in one press, and another repayment plan takes the mark of the monthly one away."
     },
     {
       "test_id": "TEST-FE-2621",

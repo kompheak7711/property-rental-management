@@ -234,10 +234,12 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2867 | `ledger/BudgetPage.test.tsx` | UX-45 |
 | TEST-FE-2879 | `ledger/BudgetPage.test.tsx` | UX-45 |
 | TEST-FE-2881 | `ledger/BudgetPage.test.tsx` | UX-46 |
+| TEST-FE-2922 | `ledger/BudgetPage.test.tsx` | UX-46 |
 | TEST-FE-2863 | `App.test.tsx` | UX-45 |
 | TEST-FE-2871 | `App.test.tsx` | UX-45 |
 | TEST-FE-2894 | `languageSwitch.test.tsx` | UX-57 |
 | TEST-FE-2806 | `hr/HrPages.test.tsx` | UX-04, UX-16, UX-17 |
+| TEST-FE-2920 | `hr/HrPages.test.tsx` | UX-46 |
 | TEST-FE-2771 | `payments/PaymentsList.test.tsx` | UX-02, UX-06, UX-12 |
 | TEST-FE-2772 | `invoices/InvoicesPage.test.tsx` | UX-01, UX-03, UX-06 |
 | TEST-FE-2773 | `ledger/SpendingPage.test.tsx` | UX-01, UX-07, UX-09, UX-10, UX-12 |
