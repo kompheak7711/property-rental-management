@@ -51,6 +51,7 @@ import { Icon } from "../shell/icons";
 import { openPageInAddress } from "../shell/useHashPage";
 import { Dialog } from "../shell/ui";
 import { serverWords } from "../shell/serverText";
+import { typedCentsAboveZero as centsOf } from "../shell/typedAmount";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
 import { type UtilityApi, utilityApi } from "../utilityClient";
@@ -106,15 +107,6 @@ export function oneYearEnd(start: string): string {
 function monthEnd(day: string): boolean {
   const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, date + 1)).getUTCDate() === 1;
-}
-
-/** "500.00" or "500" as cents; null when it is not a whole-cent amount above zero. */
-function centsOf(text: string): number | null {
-  const value = text.trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [dollars = "0", part = ""] = value.split(".");
-  const cents = Number(dollars) * 100 + Number(part.padEnd(2, "0"));
-  return cents > 0 ? cents : null;
 }
 
 // Units a walk-in Lease may use (DL-066); a Reserved Unit comes only with its Booking.

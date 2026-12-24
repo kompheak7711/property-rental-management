@@ -49,9 +49,37 @@ export function typedCents(
   return hundredthsOf(DOLLARS.exec(typed.trim())?.[1], mostDigits);
 }
 
+/** Typed dollars in cents, above 0 and with at most 7 digits before the cents; null otherwise. */
+export function typedCentsAboveZero(typed: string): number | null {
+  const cents = typedCents(typed, 7);
+  return cents === 0 ? null : cents;
+}
+
 /** A typed percent in basis points: 12.5, 12,50 and 12.5%; null when not clear. */
 export function typedBasisPoints(typed: string): number | null {
   return hundredthsOf(PERCENT.exec(typed.trim())?.[1], MOST_DIGITS);
+}
+
+// DL-412: a rate or a quantity may have three decimals, so 1.250 is 1.25 here. 1,250 could be
+// 1.25 or 1250 and is refused: a comma stands only before exactly two last digits.
+const DECIMAL = /^(\d+)(?:\.(\d+)|,(\d{2}))?$/;
+
+/**
+ * A typed rate or quantity above 0 as plain text with a dot, its decimals as typed: 12,50 is
+ * "12.50"; null when not clear or too long.
+ */
+export function typedDecimal(
+  typed: string,
+  mostDigits: number,
+  mostDecimals: number,
+): string | null {
+  const parts = DECIMAL.exec(typed.trim());
+  if (parts === null) return null;
+  const whole = parts[1] ?? "";
+  const decimals = parts[2] ?? parts[3] ?? "";
+  if (whole.length > mostDigits || decimals.length > mostDecimals) return null;
+  if (!/[1-9]/.test(whole + decimals)) return null;
+  return decimals === "" ? whole : `${whole}.${decimals}`;
 }
 
 /** A typed count or meter reading: 1250 and 1,250; null when not clear. */

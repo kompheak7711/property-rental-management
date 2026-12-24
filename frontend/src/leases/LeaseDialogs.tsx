@@ -25,6 +25,7 @@ import { dayText, todayInPhnomPenh, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import { serverWords } from "../shell/serverText";
+import { typedCentsAboveZero } from "../shell/typedAmount";
 import type { Language } from "../signInText";
 import type { UnitApi } from "../unitClient";
 import { lt, type LeaseTextKey } from "./text";
@@ -118,14 +119,8 @@ export interface DialogProps {
   onConflict: () => void;
 }
 
-/** "500.00" or "500" as cents; null when it is not a whole-cent amount above zero. */
-export function centsOf(text: string): number | null {
-  const value = text.trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [dollars = "0", part = ""] = value.split(".");
-  const cents = Number(dollars) * 100 + Number(part.padEnd(2, "0"));
-  return cents > 0 ? cents : null;
-}
+/** Typed dollars as cents; null when not clear or not above zero (DL-407). */
+export const centsOf = typedCentsAboveZero;
 
 /** A Lease ends on the last day of a calendar month (the server checks it too). */
 function monthEnd(day: string): boolean {

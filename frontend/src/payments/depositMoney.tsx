@@ -13,6 +13,7 @@ import {
   SettlementRequestError,
   SettlementUnavailableError,
 } from "../settlementClient";
+import { typedCentsAboveZero } from "../shell/typedAmount";
 import type { Language } from "../signInText";
 import { needsReference } from "./ReceivePayment";
 import type { PaymentMethodOption, PaymentsApi } from "./paymentsClient";
@@ -49,14 +50,8 @@ export function dmt(
   );
 }
 
-/** "500.00" or "500" as cents; null when it is not a whole-cent amount above zero. */
-export function centsOf(text: string): number | null {
-  const value = text.trim();
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(value)) return null;
-  const [dollars = "0", part = ""] = value.split(".");
-  const cents = Number(dollars) * 100 + Number(part.padEnd(2, "0"));
-  return cents > 0 ? cents : null;
-}
+/** Typed dollars as cents; null when not clear or not above zero (DL-407). */
+export const centsOf = typedCentsAboveZero;
 
 /** "unknown" when the answer was lost or cannot say whether the request was saved (no answer,
  * a timeout, too many requests, a server failure, or a saved answer that could not be read);

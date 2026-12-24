@@ -2,16 +2,28 @@
 // unclear form is refused (null). No number is read as larger than what was typed. TEST-FE-2899.
 import { describe, expect, it } from "vitest";
 
+import { centsFromText as cardCentsFromText } from "../aimanager/aiManagerClient";
 import { centsOf } from "../hr/common";
-import { basisPointsFromText, centsFromText } from "../products/productsClient";
+import { centsOf as invoiceCentsOf } from "../invoices/invoicesData";
+import { centsOf as leaseCentsOf } from "../leases/LeaseDialogs";
+import { centsOf as depositCentsOf } from "../payments/depositMoney";
+import {
+  basisPointsFromText,
+  centsFromText,
+  quantityFromText,
+} from "../products/productsClient";
 import {
   type RuleUnit,
   ruleValueFromText,
 } from "../settings/businessSettingsClient";
+import { centsOf as stayCentsOf } from "../shortstays/StaySteps";
 import { parseReading } from "../utilities/utilitiesData";
 
-/** What was typed, and what it is read as; null when it is refused. */
-type Forms = readonly (readonly [typed: string, expected: number | null])[];
+/** What was typed, and what it is read as (a quantity is text); null when it is refused. */
+type Forms = readonly (readonly [
+  typed: string,
+  expected: number | string | null,
+])[];
 
 /** Dollars, in cents. */
 const DOLLARS: Forms = [
@@ -33,6 +45,7 @@ const DOLLARS: Forms = [
   ["1250", 125_000],
   ["12.5", 1_250],
   [" 12.50 ", 1_250],
+  ["$12.50", 1_250],
   ["$1,250.00", 125_000],
   ["1,234,567.89", 123_456_789],
   // Refused today, and still refused.
@@ -89,6 +102,71 @@ const WHOLE: Forms = [
   ["1,234,567", 1_234_567],
 ];
 
+/** The mark-up of a Product, in basis points: a percent of at most 1000%. */
+const MARK_UP: Forms = [
+  ...PERCENT,
+  ["20%", 2_000],
+  ["20 %", 2_000],
+  ["0", 0],
+  ["1000", 100_000],
+  ["1000.01", null],
+  ["1000,01", null],
+  ["-5", null],
+  ["", null],
+];
+
+// A quantity comes back as text. The stock forms compare and send that text, not the typed one,
+// so it must never hold a comma.
+
+/** A quantity in pieces, sets or boxes: at most 9 digits. */
+const WHOLE_QUANTITY: Forms = [
+  ["1,250", "1250"],
+  ["48,000", "48000"],
+  ["123,456,789", "123456789"],
+  ["12.50", null],
+  ["12,50", null],
+  ["12,5", null],
+  ["1,250.50", null],
+  ["1.250", null],
+  ["1.250,50", null],
+  ["12 50", null],
+  ["1 250", null],
+  ["1,25,000", null],
+  ["1,234,567,890", null],
+  ["1234567890", null],
+  ["0", null],
+  ["-5", null],
+  ["", null],
+  // Good today, and still good.
+  ["2", "2"],
+  ["1250", "1250"],
+];
+
+/** A quantity in metres, kilograms, litres or hours: 1,250 could be 1.25 or 1250. */
+const PART_QUANTITY: Forms = [
+  ["12,50", "12.50"],
+  ["0,50", "0.50"],
+  ["12,5", null],
+  [",50", null],
+  ["1,250", null],
+  ["1,250.50", null],
+  ["1.250,50", null],
+  ["12 50", null],
+  ["1 250", null],
+  ["1.2345", null],
+  ["1234567890", null],
+  ["1234567890,50", null],
+  ["0", null],
+  ["0,00", null],
+  ["-5", null],
+  ["", null],
+  // Good today, and still good. A dot before three digits marks decimals here.
+  ["12.50", "12.50"],
+  ["1.250", "1.250"],
+  ["2.5", "2.5"],
+  ["1250", "1250"],
+];
+
 describe("Typed amounts", () => {
   it("TEST-FE-2899 a typed amount is never read as larger than what was typed: dollars, percent, counts and meter readings check how the number is written, and refuse an unclear form", () => {
     const rule =
@@ -97,7 +175,7 @@ describe("Typed amounts", () => {
         ruleValueFromText(unit, typed);
     const readers: readonly (readonly [
       call: (typed: string) => string,
-      read: (typed: string) => number | null,
+      read: (typed: string) => number | string | null,
       forms: Forms,
     ])[] = [
       [
@@ -137,16 +215,50 @@ describe("Typed amounts", () => {
         ],
       ],
       [(typed) => `parseReading("${typed}")`, parseReading, WHOLE],
-      // The mark-up of a Product. A comma in it is another task: it is refused, never too large.
+      // T67c: the boxes that refused every comma.
+      ...(
+        [
+          ["payments/depositMoney", depositCentsOf],
+          ["invoices/invoicesData", invoiceCentsOf],
+          ["leases/LeaseDialogs", leaseCentsOf],
+          ["shortstays/StaySteps", stayCentsOf],
+        ] as const
+      ).map(
+        ([place, read]) =>
+          [
+            (typed: string) => `centsOf("${typed}") of ${place}`,
+            read,
+            [...DOLLARS, ...SEVEN_DIGITS, ["0", null]],
+          ] as const,
+      ),
+      [
+        (typed) => `centsFromText("${typed}") of aimanager/aiManagerClient`,
+        cardCentsFromText,
+        [...DOLLARS, ...SEVEN_DIGITS, ["0", 0]],
+      ],
       [
         (typed) => `basisPointsFromText("${typed}")`,
         basisPointsFromText,
-        [
-          ["1%2", null],
-          ["20%", 2_000],
-          ["12.5", 1_250],
-        ],
+        MARK_UP,
       ],
+      ...(
+        [
+          ["PIECE", WHOLE_QUANTITY],
+          ["SET", WHOLE_QUANTITY],
+          ["BOX", WHOLE_QUANTITY],
+          ["METRE", PART_QUANTITY],
+          ["KILOGRAM", PART_QUANTITY],
+          ["LITRE", PART_QUANTITY],
+          ["HOUR", PART_QUANTITY],
+        ] as const
+      ).map(
+        ([unit, forms]) =>
+          [
+            (typed: string) => `quantityFromText("${typed}", "${unit}")`,
+            (typed: string) => quantityFromText(typed, unit),
+            forms,
+          ] as const,
+      ),
     ];
     for (const [call, read, forms] of readers) {
       for (const [typed, expected] of forms) {

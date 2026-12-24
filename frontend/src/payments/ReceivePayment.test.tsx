@@ -1011,11 +1011,11 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
   it("TEST-FE-2917 (UX-46) after a refused press, a field that is put right loses its red box, its message and its summary line without a new press, and a field that is still wrong keeps true words: dollars, riel, the time, What this money pays for, and an amount filled by a tick", async () => {
     // 1. Dollars.
     await openForm();
-    type("rp-amt", "35,00");
+    type("rp-amt", "35,0");
     await pressRefused();
-    expectMark('dollars "35,00" at the press', "amt", AMOUNT_WORDS);
+    expectMark('dollars "35,0" at the press', "amt", AMOUNT_WORDS);
     type("rp-amt", "12.345");
-    expectMark('dollars "35,00" then "12.345"', "amt", AMOUNT_WORDS);
+    expectMark('dollars "35,0" then "12.345"', "amt", AMOUNT_WORDS);
     type("rp-amt", "35.00");
     expectMark('dollars "12.345" then "35.00"', "amt", null);
     expectSummary('dollars "12.345" then "35.00"', 0);
@@ -1078,7 +1078,7 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
       const open = currency === "dollars" ? openForm : openRiel;
 
       await open();
-      type("rp-amt", currency === "dollars" ? "35,00" : "408,71");
+      type("rp-amt", currency === "dollars" ? "35,0" : "408,71");
       await pressRefused();
       fireEvent.click(tickBox(2));
       const wrong = `${currency}, a wrong amount then a tick that fills it`;
@@ -1105,7 +1105,7 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
 
     // 6. Two wrong fields: each line goes with its own field, and the count follows.
     await openForm();
-    type("rp-amt", "35,00");
+    type("rp-amt", "35,0");
     type("rp-ref", "");
     await pressRefused();
     expectSummary("amount and reference wrong at the press", 2);
@@ -1197,7 +1197,7 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
 
     // 5. Another currency empties the amount and the ticks.
     await openForm();
-    type("rp-amt", "35,00");
+    type("rp-amt", "35,0");
     await pressRefused();
     chooseRiel();
     expectMark("a wrong dollar amount then Riel", "amt", RIEL_WORDS);
@@ -1213,7 +1213,7 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
 
     // 6. A mark comes back only at the next press.
     await openForm();
-    type("rp-amt", "35,00");
+    type("rp-amt", "35,0");
     await pressRefused();
     type("rp-amt", "35.00");
     type("rp-amt", "35.");
@@ -1226,17 +1226,17 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
     type("rp-amt", "35.00");
     type("rp-ref", "");
     await pressRefused();
-    type("rp-amt", "35,00");
-    expectMark('dollars "35.00" at the press then "35,00"', "amt", null);
+    type("rp-amt", "35,0");
+    expectMark('dollars "35.00" at the press then "35,0"', "amt", null);
     expectMark(
-      'dollars "35.00" at the press then "35,00"',
+      'dollars "35.00" at the press then "35,0"',
       "ref",
       REFERENCE_WORDS,
     );
 
     // 8. The focus stays in the box being typed in, and the box is not drawn anew.
     await openForm();
-    type("rp-amt", "35,00");
+    type("rp-amt", "35,0");
     await pressRefused();
     const box = document.getElementById("rp-amt");
     box?.focus();
