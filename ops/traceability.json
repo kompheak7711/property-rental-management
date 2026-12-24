@@ -62178,6 +62178,17 @@
       "notes": "V1.1 part 5: Take out sends an item back to storage or records it as Broken or lost (Manager or Owner), always with a reason; a refusal stays in the form."
     },
     {
+      "test_id": "TEST-FE-2926",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/UnitInventory.test.tsx",
+      "status": "implemented",
+      "notes": "The message about a wrong box in Take out and New purchase of the Unit inventory is at its box (task T87, UX-46): a wrong Qty or Cost of one is not sent, its box is marked with aria-invalid, pointing to its message, the foot is empty, and the cursor goes to the first wrong box. Both are marked in one press. The mark goes as soon as the box is right, also when a chosen product fills in its last cost or has another unit. An older message of the server does not come back while typing. New product, a long form, lists both boxes in the error summary."
+    },
+    {
       "test_id": "test_migration_275_follows_the_products",
       "upstream_ids": [
         "DL-123",
@@ -83183,6 +83194,17 @@
       "test_path": "frontend/src/products/ProductsPage.test.tsx",
       "status": "implemented",
       "notes": "Adding a product with a name already used says so instead of try again."
+    },
+    {
+      "test_id": "TEST-FE-2924",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/ProductsPage.test.tsx",
+      "status": "implemented",
+      "notes": "The message about a wrong box in the Products and Stock dialogs is at its box (task T87, UX-46): in Add and Edit product, Mark-up, Cost of a Service, New purchase, Move stock and Adjust stock a wrong amount, percent, quantity or reorder number is not sent, its box is marked with aria-invalid, pointing to its message and then its help text, the foot is empty, and the cursor goes to the first wrong box. Every wrong box is marked in one press. The mark goes as soon as the box is right, also through another limit, place or product, and while it stays its message says what is wrong now. An older message of the server does not come back while typing."
     },
     {
       "test_id": "TEST-FE-2764",

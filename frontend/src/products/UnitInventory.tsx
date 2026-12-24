@@ -17,6 +17,7 @@ import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { serverWords } from "../shell/serverText";
+import { moneyFault, quantityFault, useBoxMarks } from "./boxMarks";
 import { productName } from "./ProductDialogs";
 import {
   type Catalogue,
@@ -32,7 +33,6 @@ import {
   ProductsError,
   type ProductsApi,
   quantityFromText,
-  WHOLE_UNITS,
 } from "./productsClient";
 import { placeLabel, placeName } from "./StockDialogs";
 import { type ProductsTextKey, pt, unitName } from "./text";
@@ -795,31 +795,21 @@ function TakeOutDialog({
   const [quantity, setQuantity] = useState("1");
   const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const name = product === null ? "" : productName(product, language);
   const there = product === null ? 0 : held(place, product.product_id);
+  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+    "to-qty":
+      product === null
+        ? null
+        : quantityFault(language, quantity, product.measure_unit, there),
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (product === null) return;
     const amount = quantityFromText(quantity, product.measure_unit);
-    if (amount === null) {
-      setError(
-        pt(
-          language,
-          "e_qty",
-          pt(
-            language,
-            WHOLE_UNITS.has(product.measure_unit)
-              ? "e_qty_whole"
-              : "e_qty_part",
-          ),
-        ),
-      );
-      return;
-    }
-    if (Number(amount) > there) {
-      setError(pt(language, "e_short", there));
+    if (amount === null || Number(amount) > there) {
+      refuse();
       return;
     }
     const target = storage.find((item) => keyOf(item) === to);
@@ -896,7 +886,7 @@ function TakeOutDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <input
-          id="to-qty"
+          {...box("to-qty")}
           inputMode="decimal"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
@@ -904,6 +894,7 @@ function TakeOutDialog({
           }}
           value={quantity}
         />
+        {message("to-qty")}
       </div>
       {way === "BACK" && (
         <div className="ui-field">
@@ -944,7 +935,7 @@ function TakeOutDialog({
           value={reason}
         />
       </div>
-      <Failure text={error ?? failure} />
+      <Failure text={foot} />
     </Dialog>
   );
 }
@@ -1000,10 +991,17 @@ function PurchaseDialog({
   const [supplier, setSupplier] = useState("");
   const [receipt, setReceipt] = useState("");
   const [putIn, setPutIn] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const product =
     products.find((item) => item.product_id === productId) ?? null;
+  const amount = quantityFromText(quantity, product?.measure_unit ?? "PIECE");
   const typedCost = centsFromText(cost);
+  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+    "np-qty":
+      amount !== null || (kind === "REORDER" && product === null)
+        ? null
+        : pt(language, "e_qty", pt(language, "e_qty_whole")),
+    "np-cost": moneyFault(language, typedCost),
+  });
   const step = catalogue.rules.price_round_up_usd_cents ?? 10;
   const categories = catalogue.categories.filter((item) =>
     UNIT_CATEGORIES.has(item.code),
@@ -1026,14 +1024,8 @@ function PurchaseDialog({
         return;
       }
     }
-    const unit = product?.measure_unit ?? "PIECE";
-    const amount = quantityFromText(quantity, unit);
-    if (amount === null) {
-      setError(pt(language, "e_qty", pt(language, "e_qty_whole")));
-      return;
-    }
-    if (typedCost === null || typedCost <= 0) {
-      fail("e_money");
+    if (amount === null || typedCost === null || typedCost <= 0) {
+      refuse();
       return;
     }
     const place = storage.find((item) => keyOf(item) === putIn);
@@ -1174,7 +1166,7 @@ function PurchaseDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <input
-          id="np-qty"
+          {...box("np-qty")}
           inputMode="numeric"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
@@ -1182,6 +1174,7 @@ function PurchaseDialog({
           }}
           value={quantity}
         />
+        {message("np-qty")}
       </div>
       <div className="ui-field">
         <label htmlFor="np-cost">
@@ -1189,7 +1182,7 @@ function PurchaseDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <input
-          id="np-cost"
+          {...box("np-cost")}
           inputMode="decimal"
           onChange={(event) => {
             setCost(event.currentTarget.value);
@@ -1198,6 +1191,7 @@ function PurchaseDialog({
           placeholder="0.00"
           value={cost}
         />
+        {message("np-cost")}
         {product !== null && typedCost !== null && typedCost > 0 && (
           <p className="help">
             {pt(
@@ -1263,7 +1257,7 @@ function PurchaseDialog({
           {pt(language, "np_put_in_h")}
         </p>
       </div>
-      <Failure text={error ?? failure} />
+      <Failure text={foot} />
     </Dialog>
   );
 }
