@@ -25,6 +25,7 @@ Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every scre
 | Use | Do not use | Note |
 |---|---|---|
 | Invoice, Receipt, Refund | bill (to a Customer) | Capital first letter. Prefixes never change. |
+| Quotation | Quote (to a Customer), Repair Quotation | The offer of products or services to a Customer (QT number). When the Customer signs, the Invoice is issued. A repair has no Quotation: it is a Problem report. Short stays say "quote" for a price sent to a guest. |
 | Notice, Notice number | Letter, Letter number | Day 20 and day 30 notices. |
 | Move-out | Move out (noun) | |
 | Security Deposit | deposit (alone, when unclear) | |
@@ -48,7 +49,8 @@ Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every scre
 | Approvals | Waiting for approval (page) | Page and menu name. |
 | Pending approval, Pending | Waiting, Waits for | |
 | Processed today | Decided today | |
-| Rejected | Refused | One word app-wide for a decision. |
+| Rejected | Refused | One word app-wide for a decision by the Owner, a Manager or other staff. The tenant's answer to a repair amount on a Problem report is "Rejected" too. |
+| Customer declined | Customer refused, Rejected | The Customer says no to a Quotation. It is the Customer's decision, not ours. |
 | Audit log | History (the page) | Record pages keep a "History" card and button. |
 | Housekeeping | Cleaning (team, tab) | The Unit status "Cleaning" stays. |
 | Unavailable | Not available | |

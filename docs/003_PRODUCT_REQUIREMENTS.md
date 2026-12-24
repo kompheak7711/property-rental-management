@@ -54,6 +54,8 @@ facts does not create a broader banking, bank-reconciliation, or accounting syst
 
 Amended by DL-115 (owner, 2026-10-29): V1.1 brings into scope new-customer requests (from the Telegram bot, the website form through Telegram, or typed by staff), Repair Requests with Repair Checks and Repair Quotations, the move-in Joint Inspection and the Unit Check, staff reports from Telegram, photos, Customer birthdays, the Unit care history, "Paid on time", Unit features and the Services Invoice kind. "Maintenance work-order management" above still excludes planned maintenance, supplier lists and repair-cost records; "inventory" means stock and procurement, not the Unit inventory. Not in V1.1: a CRM for current tenants, the General Ledger, an automatic birthday message, online hosting.
 
+Amended by DL-124 (owner, 2026-11-04): a reported problem, its check and its repair are one Problem report. There is no Repair Quotation.
+
 ## 3.3 Specification Boundary
 
 This document specifies externally observable business behavior. Database structures, API contracts, UI design, permission matrices, test implementation, security mechanisms, and deployment topology belong to later numbered specifications and shall conform without creating policy.
@@ -1609,6 +1611,8 @@ Amended by DL-070 (owner, 2026-10-15; the new standard Lease agreement): a serio
 Amended by DL-073 (owner, 2026-10-20): for a Rent nonpayment termination the day-20 Nonpayment Warning Notice (BR-LEASE-027) is letter 1, the day-30 default notice (BR-LEASE-028) is letter 2 and the termination notice (BR-LEASE-022) is letter 3; such a termination needs no other warning letters (the owner's explicit approval under this rule). Not built yet.
 
 Amended by DL-237 (owner, 2026-11-13; migration `20270726_413`): for unpaid Rent the letters are now three notices, on day 10, day 20 and day 25 of the billed month, then the termination letter on day 30 (BR-LEASE-026). The app records and sends the three notices by itself to a tenant with a Tenant-bot link, from 09:00 and only while the Rent is unpaid; for a tenant with no link it alerts staff, who give the paper letter and record it. A Manager or the Owner sends the termination letter from the Letters screen, which records the day-30 step and the termination notice with its end date. The termination letter waits for the three notices.
+
+Amended by DL-414 (owner, 2026-12-24): before a Lease is ended over an unpaid Damage Invoice, a notice is sent three times, the same as for unpaid monthly Rent (BR-LEASE-024). The app has no such notices yet, and their days are not decided (task T96).
 
 ### PR-LEASE-025 — Signed-Lease Termination Authority
 
@@ -5062,6 +5066,8 @@ amount with a mandatory reason and evidence reference (a note or document refere
 Each finding is billed at most once. The charge must match the finding's Customer,
 Lease and Unit. Inspection alone creates no charge; there is no standard damage fee and
 no automatic Pet Deposit forfeiture. Its Due Date follows BR-INV-018.
+
+Amended by DL-124 (owner, 2026-11-04): a Damage charge may also come from a Problem report whose amount the tenant agreed to, as BR-MOVEOUT-006 says. The right is then "Plan repairs". By DL-115 (C), kept by DL-414, a repair marked "Urgent: repair now" is a source too, without the tenant's agreement; the app does not do this yet (task T96).
 
 ### PR-MOVEOUT-007 — Normal Lease End
 
