@@ -84121,6 +84121,19 @@
       "notes": "Receive payment after a refused press (task T71, UX-46, UX-42): a mark also goes when Cash, another currency, the riel rate or the Method list puts its field right; only a press sets a mark; the focus stays in the box being typed in, and when the focused summary line goes it moves to the summary, or to the box put right when the whole summary goes."
     },
     {
+      "test_id": "TEST-FE-2923",
+      "upstream_ids": [
+        "DL-317",
+        "UI-012",
+        "UI-014",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment, a press while the riel rate or the list of what is owed is still loading, or could not be loaded (task T79, UX-45, UX-46): the amount or What this money pays for is marked and says so, a wrong riel amount comes first, the message follows the read and Retry and goes when the read answers, dollars need no rate, the line of the list leads to its group, and nothing is confirmed or sent without a new press."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"

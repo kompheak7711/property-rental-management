@@ -976,11 +976,13 @@ async function openRiel() {
   await rateShown();
 }
 
-/** A read that answers only when the test says so. */
+/** A read that answers, or fails, only when the test says so. */
 function lateRead<T>(value: T) {
   let resolve: (found: T) => void = () => undefined;
-  const promise = new Promise<T>((done) => {
+  let reject: (reason: Error) => void = () => undefined;
+  const promise = new Promise<T>((done, failed) => {
     resolve = done;
+    reject = failed;
   });
   return {
     read: () => promise,
@@ -988,6 +990,12 @@ function lateRead<T>(value: T) {
       await act(async () => {
         resolve(value);
         await promise;
+      });
+    },
+    fail: async () => {
+      await act(async () => {
+        reject(new Error("network"));
+        await promise.catch(() => undefined);
       });
     },
   };
@@ -1248,5 +1256,384 @@ describe("UX-46 Receive payment: a mark goes when its field is put right", () =>
         "Receive payment, typing the right amount in its box: expected the same box; found a new one",
       )
       .toBe(true);
+  });
+});
+
+const RATE_LOADING =
+  "The riel rate is still loading. Wait until it has loaded, then press Receive payment again.";
+const RATE_FAILED =
+  'The riel rate could not be loaded. Press Retry in "Exchange rate for riel", then press Receive payment again.';
+const LIST_LOADING =
+  "The list of what this Customer owes is still loading. Wait until it has loaded, then press Receive payment again.";
+const LIST_FAILED =
+  'The list of what this Customer owes could not be loaded. Press Retry in "What this money pays for", then press Receive payment again.';
+
+/** Lets the answers that are ready, and the focus after a press, reach the screen. */
+async function settle() {
+  await act(async () => {
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+  });
+}
+
+/** One press on Receive payment. It does not wait for a summary, which may not come. */
+async function pressOnce() {
+  fireEvent.click(screen.getByRole("button", { name: /Receive payment/ }));
+  await settle();
+}
+
+/** A new form with a Customer and a reference, that does not wait for the rate or the list. */
+async function openUnread(overrides: Partial<PaymentsApi>, customer = LIM) {
+  cleanup();
+  const payments = api(overrides);
+  show(payments);
+  type("rp-cust", customer);
+  await screen.findByRole("option", { name: "ABA PAY" });
+  await settle();
+  type("rp-ref", "100245789");
+  return payments;
+}
+
+function payForGroup(): HTMLElement {
+  const group = document.querySelector<HTMLElement>("fieldset.ui-payfor");
+  if (group === null) throw new Error("no What this money pays for group");
+  return group;
+}
+
+/** Presses Retry in one part of the form. */
+async function retryIn(part: HTMLElement) {
+  fireEvent.click(
+    within(part).getByRole("button", { name: pyt("en", "retry") }),
+  );
+  await settle();
+}
+
+/** The confirm step is open or not, and no payment was sent. */
+function expectConfirm(
+  where: string,
+  payments: ReturnType<typeof api>,
+  open: boolean,
+) {
+  const found = {
+    open: screen.queryByRole("dialog") !== null,
+    sent: vi.mocked(payments.receive).mock.calls.length,
+  };
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected the confirm step ${open ? "open" : "closed"} and 0 payments sent; found it ${found.open ? "open" : "closed"} and ${String(found.sent)} sent`,
+    )
+    .toEqual({ open, sent: 0 });
+}
+
+/** The focus is on the group "What this money pays for" itself, or anywhere in it. */
+function expectFocusOnList(where: string, itself: boolean) {
+  const group = payForGroup();
+  const active = document.activeElement;
+  const right = itself ? active === group : group.contains(active);
+  expect
+    .soft(
+      right,
+      `Receive payment, ${where}: expected the focus ${itself ? "on" : "in"} the group "What this money pays for"; found it on ${focusWords()}`,
+    )
+    .toBe(true);
+}
+
+describe("UX-45 Receive payment: a press while the riel rate or the list is not there", () => {
+  it("TEST-FE-2923 (UX-45, UX-46) a press while the riel rate or the list of what is owed is still loading, or could not be loaded, marks its field and says so, the message follows the read and goes when it answers, and nothing is confirmed or sent without a new press", async () => {
+    // 1. The rate is being read: right riel is not called wrong.
+    let rate = lateRead({ rate: 4_083 });
+    let payments = await openUnread({ khrRate: rate.read });
+    chooseRiel();
+    type("rp-amt", "40871");
+    await pressOnce();
+    let where = 'riel "40871" while the rate is read';
+    expectMark(where, "amt", RATE_LOADING);
+    expectSummary(where, 1);
+    expectFocus(where, "the summary");
+    expectConfirm(where, payments, false);
+    await rate.answer();
+    await settle();
+    where = 'riel "40871", the rate arrives';
+    expectMark(where, "amt", null);
+    expectSummary(where, 0);
+    expectConfirm(where, payments, false);
+    await pressOnce();
+    expectConfirm(`${where}, a new press`, payments, true);
+
+    // 2. Riel that is no exact dollar amount: that shows when the rate is there.
+    rate = lateRead({ rate: 4_083 });
+    payments = await openUnread({ khrRate: rate.read });
+    chooseRiel();
+    type("rp-amt", "40872");
+    await pressOnce();
+    expectMark('riel "40872" while the rate is read', "amt", RATE_LOADING);
+    await rate.answer();
+    await settle();
+    where = 'riel "40872", the rate arrives';
+    expectMark(where, "amt", NOT_EXACT_WORDS);
+    expectSummary(where, 1);
+    expectConfirm(where, payments, false);
+
+    // 3. A wrong or empty riel amount comes before the missing rate.
+    for (const typed of ["408,71", ""]) {
+      rate = lateRead({ rate: 4_083 });
+      await openUnread({ khrRate: rate.read });
+      chooseRiel();
+      type("rp-amt", typed);
+      await pressOnce();
+      expectMark(`riel "${typed}" while the rate is read`, "amt", RIEL_WORDS);
+      await rate.fail();
+      await settle();
+      expectMark(`riel "${typed}", the rate read fails`, "amt", RIEL_WORDS);
+      type("rp-amt", "40871");
+      expectMark(
+        `riel "${typed}" then "40871" after the rate read failed`,
+        "amt",
+        RATE_FAILED,
+      );
+    }
+
+    // 4. The rate read fails after the press; Retry reads it again.
+    rate = lateRead({ rate: 4_083 });
+    const second = lateRead({ rate: 4_083 });
+    payments = await openUnread({
+      khrRate: vi
+        .fn<PaymentsApi["khrRate"]>()
+        .mockImplementationOnce(rate.read)
+        .mockImplementation(second.read),
+    });
+    chooseRiel();
+    type("rp-amt", "40871");
+    await pressOnce();
+    await rate.fail();
+    await settle();
+    where = 'riel "40871", the rate read fails after the press';
+    expectMark(where, "amt", RATE_FAILED);
+    await pressOnce();
+    where = 'riel "40871", a press after the rate read failed';
+    expectMark(where, "amt", RATE_FAILED);
+    expectSummary(where, 1);
+    expectConfirm(where, payments, false);
+    await retryIn(rateCard());
+    expectMark('riel "40871", Retry of the rate', "amt", RATE_LOADING);
+    await second.answer();
+    await settle();
+    where = 'riel "40871", the rate arrives after Retry';
+    expectMark(where, "amt", null);
+    expectSummary(where, 0);
+    expectConfirm(where, payments, false);
+
+    // 5. Dollars need no rate. Another currency takes the words of the rate away.
+    rate = lateRead({ rate: 4_083 });
+    payments = await openUnread({ khrRate: rate.read });
+    type("rp-amt", "400.00");
+    await pressOnce();
+    expectConfirm("dollars while the rate is read", payments, true);
+
+    rate = lateRead({ rate: 4_083 });
+    payments = await openUnread({ khrRate: rate.read });
+    await rate.fail();
+    await settle();
+    type("rp-amt", "400.00");
+    await pressOnce();
+    expectConfirm("dollars after the rate read failed", payments, true);
+
+    rate = lateRead({ rate: 4_083 });
+    await openUnread({ khrRate: rate.read });
+    chooseRiel();
+    type("rp-amt", "40871");
+    await pressOnce();
+    fireEvent.click(screen.getByRole("button", { name: /US dollar/ }));
+    expectMark(
+      'riel "40871" while the rate is read, then US dollar',
+      "amt",
+      AMOUNT_WORDS,
+    );
+
+    // 6. The list is being read.
+    let list = lateRead(ITEMS);
+    payments = await openUnread({ payable: list.read });
+    type("rp-amt", "400.00");
+    await pressOnce();
+    where = "a press while the list is read";
+    expectMark(where, "payfor", LIST_LOADING);
+    expectSummary(where, 1);
+    expectFocus(where, "the summary");
+    expectConfirm(where, payments, false);
+    await list.answer();
+    await settle();
+    where = "the list arrives";
+    expectMark(where, "payfor", null);
+    expectSummary(where, 0);
+    expectConfirm(where, payments, false);
+    await pressOnce();
+    expectConfirm(`${where}, a new press`, payments, true);
+
+    // 7. The list read fails after the press; Retry reads it again.
+    list = lateRead(ITEMS);
+    let again = lateRead(ITEMS);
+    payments = await openUnread({
+      payable: vi
+        .fn<PaymentsApi["payable"]>()
+        .mockImplementationOnce(list.read)
+        .mockImplementation(again.read),
+    });
+    type("rp-amt", "400.00");
+    await pressOnce();
+    await list.fail();
+    await settle();
+    expectMark("the list read fails after the press", "payfor", LIST_FAILED);
+    await pressOnce();
+    where = "a press after the list read failed";
+    expectMark(where, "payfor", LIST_FAILED);
+    expectSummary(where, 1);
+    expectConfirm(where, payments, false);
+    await retryIn(payForGroup());
+    expectMark("Retry of the list", "payfor", LIST_LOADING);
+    await again.answer();
+    await settle();
+    where = "the list arrives after Retry";
+    expectMark(where, "payfor", null);
+    expectSummary(where, 0);
+    expectConfirm(where, payments, false);
+    await pressOnce();
+    expectConfirm(`${where}, a new press`, payments, true);
+
+    // 8. The other fields are checked at the same press, and only the list's mark goes.
+    list = lateRead(ITEMS);
+    payments = await openUnread({ payable: list.read });
+    type("rp-ref", "");
+    await pressOnce();
+    where = "no amount and no reference while the list is read";
+    expectMark(where, "amt", AMOUNT_WORDS);
+    expectMark(where, "ref", REFERENCE_WORDS);
+    expectMark(where, "payfor", LIST_LOADING);
+    expectSummary(where, 3);
+    await list.answer();
+    await settle();
+    where = "no amount and no reference, the list arrives";
+    expectMark(where, "amt", AMOUNT_WORDS);
+    expectMark(where, "ref", REFERENCE_WORDS);
+    expectMark(where, "payfor", null);
+    expectSummary(where, 2);
+    expectConfirm(where, payments, false);
+
+    // 9. Both are being read: each mark goes with its own read.
+    rate = lateRead({ rate: 4_083 });
+    list = lateRead(ITEMS);
+    payments = await openUnread({ khrRate: rate.read, payable: list.read });
+    chooseRiel();
+    type("rp-amt", "40871");
+    await pressOnce();
+    where = "riel while the rate and the list are read";
+    expectMark(where, "amt", RATE_LOADING);
+    expectMark(where, "payfor", LIST_LOADING);
+    expectSummary(where, 2);
+    await rate.answer();
+    await settle();
+    where = "riel, the rate arrives before the list";
+    expectMark(where, "amt", null);
+    expectMark(where, "payfor", LIST_LOADING);
+    expectSummary(where, 1);
+    expectConfirm(where, payments, false);
+
+    // 10. No Customer: no list is read, so the list is not marked. Another Customer clears the
+    // marks. Another currency does not: the list is still being read.
+    list = lateRead(ITEMS);
+    await openUnread({ payable: list.read }, "");
+    await pressOnce();
+    expectMark("no Customer chosen", "payfor", null);
+    type("rp-cust", LIM);
+    type("rp-amt", "400.00");
+    type("rp-ref", "100245789");
+    await pressOnce();
+    chooseRiel();
+    where = "a press while the list is read, then Riel";
+    expectMark(where, "payfor", LIST_LOADING);
+    expectMark(where, "amt", null);
+    type("rp-cust", "customer-dara");
+    where = "a press while the list is read, then another Customer";
+    expectMark(where, "payfor", null);
+    expectSummary(where, 0);
+
+    // 11. The list is read again with ticks set by hand, and they leave money: true words follow.
+    const form = (paymentsApi: PaymentsApi) => (
+      <ReceivePayment
+        api={paymentsApi}
+        data={DATA}
+        language="en"
+        onSaved={vi.fn()}
+        propertyId="property-1"
+      />
+    );
+    cleanup();
+    const view = render(form(api()));
+    await choose();
+    type("rp-ref", "100245789");
+    type("rp-amt", "400.00");
+    fireEvent.click(tickBox(2));
+    type("rp-amt", "400.00");
+    again = lateRead(ITEMS);
+    payments = api({ payable: again.read });
+    view.rerender(form(payments));
+    await settle();
+    await pressOnce();
+    expectMark(
+      "$11.70 left while the list is read again",
+      "payfor",
+      LIST_LOADING,
+    );
+    await again.answer();
+    await settle();
+    where = "$11.70 left, the list arrives again";
+    expectMark(where, "payfor", pyt("en", "pf_err_more", "$11.70"));
+    expectSummary(where, 1);
+    expectConfirm(where, payments, false);
+
+    // 12. The line of the list leads to its group, and the focus is not lost when the list
+    // arrives, also for a Customer who owes nothing.
+    for (const [customer, owed] of [
+      [LIM, ITEMS],
+      ["customer-dara", []],
+    ] as const) {
+      const who = owed.length === 0 ? "nothing owed" : "something owed";
+
+      list = lateRead<PayableItem[]>([...owed]);
+      await openUnread({ payable: list.read }, customer);
+      type("rp-amt", "400.00");
+      await pressOnce();
+      const line = summaryLine("payfor");
+      if (line !== undefined) fireEvent.click(line);
+      expectFocusOnList(`${who}, a press on the line of the list`, true);
+      await list.answer();
+      await settle();
+      expectFocusOnList(`${who}, the list arrives after that press`, false);
+
+      list = lateRead<PayableItem[]>([...owed]);
+      await openUnread({ payable: list.read }, customer);
+      type("rp-amt", "400.00");
+      await pressOnce();
+      summaryLine("payfor")?.focus();
+      await list.answer();
+      await settle();
+      expectFocusOnList(
+        `${who}, the list arrives with the focus on its line`,
+        false,
+      );
+      expectSummary(`${who}, the list arrives with the focus on its line`, 0);
+    }
+
+    // The line of a failed list leads to the group too.
+    list = lateRead(ITEMS);
+    await openUnread({ payable: list.read });
+    type("rp-amt", "400.00");
+    await list.fail();
+    await settle();
+    await pressOnce();
+    const failedLine = summaryLine("payfor");
+    if (failedLine !== undefined) fireEvent.click(failedLine);
+    expectFocusOnList("a press on the line of the failed list", true);
   });
 });
