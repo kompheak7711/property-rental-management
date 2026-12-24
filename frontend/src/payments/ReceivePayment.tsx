@@ -569,11 +569,18 @@ export function ReceivePayment({
       .catch(async (error: unknown) => {
         if (!(error instanceof InvoiceClientError) || error.outcomeUnknown) {
           // Once one press is known to be saved, no other one can be.
-          setUnsettled({
-            presses: withPress(earlier, { ...press, unclear: !savedBefore }),
-            saved: savedBefore,
+          const presses = withPress(earlier, {
+            ...press,
+            unclear: !savedBefore,
           });
-          if (!savedBefore) setOutcome("out_unknown");
+          setUnsettled({ presses, saved: savedBefore });
+          // "The payment" is clear for one set of values only. With more, the warning names each
+          // payment that may be saved.
+          if (
+            !savedBefore &&
+            presses.filter((entry) => entry.unclear).length === 1
+          )
+            setOutcome("out_unknown");
           return;
         }
         if (unsettled !== null) {
