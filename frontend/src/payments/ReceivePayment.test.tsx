@@ -2337,6 +2337,11 @@ const EARLIER_NOT_SAVED: NamingText = {
   start: "An earlier press was not saved: ",
   end: ". Only this payment is saved.",
 };
+/** In place of SAVED_EARLIER when no press with another amount or Customer was left unsaved. */
+const SAVED_SAME_MONEY =
+  "This payment was saved by an earlier press. What you changed after that press was not saved, for example the ticks, the note, the reference or the time. Do not record the same money again. If the saved payment is wrong, a Manager reverses it on its Receipt.";
+/** Both texts about an earlier press that was saved start with this. */
+const BY_EARLIER_PRESS = "This payment was saved by an earlier press.";
 const PAYMENT_NAME =
   /\$\d+\.\d\d from (?:Test Tenant|Second Tenant|Test Guest)/g;
 
@@ -2447,14 +2452,14 @@ function resultShown(presses: number): string {
   const others = notices.flatMap((words, index) =>
     /earlier press/i.test(words)
       ? [
-          `${words.startsWith(SAVED_EARLIER.start) ? (index < at ? "above it " : "below it ") : ""}"${words}"`,
+          `${words.startsWith(BY_EARLIER_PRESS) ? (index < at ? "above it " : "below it ") : ""}"${words}"`,
         ]
       : [],
   );
   return `${after} "${saved}" and ${others.join(" and ") || "no words about another press"}`;
 }
 
-/** `other`: the words about another press; words that name what was not saved stand above. */
+/** `other`: the words about another press; when an earlier press was saved, they stand above. */
 function expectResult(
   where: string,
   presses: number,
@@ -2464,7 +2469,7 @@ function expectResult(
   const words =
     other === null
       ? "no words about another press"
-      : `${other.startsWith(SAVED_EARLIER.start) ? "above it " : ""}"${other}"`;
+      : `${other.startsWith(BY_EARLIER_PRESS) ? "above it " : ""}"${other}"`;
   expectWords(
     where,
     `after 1 press(es) "${saved}" and ${words}`,
@@ -2519,17 +2524,26 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
     const anotherPayment = () => clickButton(pyt("en", "done_again"));
 
     // 1. The first payment is saved and its answer is lost. Whatever changes, it stays the one
-    // payment, and the result shows it and names what was not saved.
+    // payment, and the result shows it. It names what was not saved, but never the same money:
+    // the same amount from the same Customer is in the app already.
+    const FIRST_SAVED = "$400.00 from Test Tenant. Receipt RCP260101";
+    const NOTE = "For the oldest Invoice";
+    const changeNote = () => {
+      type("rp-note", NOTE);
+      return settle();
+    };
     const ways: readonly {
       way: string;
       unclear: InvoiceClientError;
-      notSaved: string;
+      /** $400.00 from Test Tenant when left out. */
+      first?: { enter: () => Promise<void>; saved: string };
+      other: string;
       change: () => Promise<void>;
     }[] = [
       {
         way: "a changed amount",
         unclear: NO_NETWORK,
-        notSaved: "$450.00 from Test Tenant",
+        other: naming(SAVED_EARLIER, "$450.00 from Test Tenant"),
         change: () => {
           type("rp-amt", "450.00");
           return settle();
@@ -2538,16 +2552,37 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
       {
         way: "a changed note",
         unclear: SERVER_DOWN,
-        notSaved: "$400.00 from Test Tenant",
+        other: SAVED_SAME_MONEY,
+        change: changeNote,
+      },
+      {
+        way: "changed ticks",
+        unclear: NO_NETWORK,
+        other: SAVED_SAME_MONEY,
         change: () => {
-          type("rp-note", "For the oldest Invoice");
+          // Without the late-payment charge the ticks are $353.00 and $47.00, so the amount that
+          // a tick by hand fills in is $400.00 again.
+          fireEvent.click(tickBox(1));
           return settle();
         },
       },
       {
+        way: "a changed note of a payment in riel",
+        unclear: NO_NETWORK,
+        first: {
+          enter: async () => {
+            chooseRiel();
+            await fill(TENANT, "1633200");
+          },
+          saved: "1,633,200 ៛ from Test Tenant. Receipt RCP260101",
+        },
+        other: SAVED_SAME_MONEY,
+        change: changeNote,
+      },
+      {
         way: "another Customer and back with another amount",
         unclear: NOT_READABLE,
-        notSaved: "$390.00 from Test Tenant",
+        other: naming(SAVED_EARLIER, "$390.00 from Test Tenant"),
         change: async () => {
           await fill(SECOND, "250.00");
           await fill(TENANT, "390.00");
@@ -2556,33 +2591,28 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
       {
         way: "Clear and the payment of the next Customer",
         unclear: NO_NETWORK,
-        notSaved: "$250.00 from Second Tenant",
+        other: naming(SAVED_EARLIER, "$250.00 from Second Tenant"),
         change: async () => {
           await clearForm();
           await fill(SECOND, "250.00");
         },
       },
     ];
-    const FIRST_SAVED = "$400.00 from Test Tenant. Receipt RCP260101";
     let server = paymentServer([]);
     let where = "";
     let presses = 0;
-    for (const { way, unclear, notSaved, change } of ways) {
+    for (const { way, unclear, first, other, change } of ways) {
       server = paymentServer(["answer lost"], unclear);
       await open(server);
-      await fill(TENANT, "400.00");
+      if (first === undefined) await fill(TENANT, "400.00");
+      else await first.enter();
       await press();
       await cancel();
       await change();
       presses = await pressOn();
       where = `no clear answer then ${way}`;
       expectPayments(where, server, 1, 1);
-      expectResult(
-        where,
-        presses,
-        FIRST_SAVED,
-        naming(SAVED_EARLIER, notSaved),
-      );
+      expectResult(where, presses, first?.saved ?? FIRST_SAVED, other);
     }
     // The money of the next Customer is entered again, as the result says: a payment of its own.
     await anotherPayment();
@@ -2828,6 +2858,18 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
         ),
       );
     }
+    // Only the note is changed: the saved payment is the same money, so no press is named.
+    server = paymentServer(["not arrived"]);
+    await open(server);
+    await fill(TENANT, "400.00");
+    await press();
+    await cancel();
+    await changeNote();
+    presses = await pressOn();
+    where =
+      "1 press(es) not saved and with no clear answer, then a changed note";
+    expectPayments(where, server, 1, 1);
+    expectResult(where, presses, FIRST_SAVED, null);
     // The first press reaches the server only after the changed payment is saved.
     server = paymentServer(["late"]);
     await open(server);
@@ -2908,6 +2950,46 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
         `${saved} from Test Tenant. Receipt RCP260101`,
         naming(SAVED_EARLIER, ...notSaved),
       );
+    }
+
+    // 9. One press that was not saved has the amount and the Customer of the saved payment, and
+    // another one has another amount: only the other one is named.
+    for (const { what, sends, entered, other } of [
+      {
+        what: "the first of three presses saved, then a changed note, then a changed amount",
+        sends: ["answer lost", "answer lost"],
+        entered: [
+          ["400.00", ""],
+          ["400.00", NOTE],
+          ["460.00", NOTE],
+        ],
+        other: naming(SAVED_EARLIER, "$460.00 from Test Tenant"),
+      },
+      {
+        what: "the last of three presses saved, after another note and another amount",
+        sends: ["not arrived", "not arrived"],
+        entered: [
+          ["400.00", ""],
+          ["450.00", ""],
+          ["400.00", NOTE],
+        ],
+        other: naming(EARLIER_NOT_SAVED, "$450.00 from Test Tenant"),
+      },
+    ] as const) {
+      server = paymentServer([...sends]);
+      await open(server);
+      await fill(TENANT, "");
+      for (const [index, [amount, note]] of entered.entries()) {
+        type("rp-amt", amount);
+        type("rp-note", note);
+        if (index === entered.length - 1) break;
+        await press();
+        await cancel();
+      }
+      presses = await pressOn();
+      where = `no clear answer, ${what}`;
+      expectPayments(where, server, 1, 1);
+      expectResult(where, presses, FIRST_SAVED, other);
     }
   });
 });
