@@ -123,8 +123,10 @@ export function PaymentsPage({
   }
 
   if (receiving && mayReceive) {
-    if (failed)
-      return (
+    // Only a page with no data is replaced by a failed read. The open form, or its "Payment
+    // recorded", stays and says that the read failed (UX-45).
+    if (data === null)
+      return failed ? (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{pyt(language, "failed")}</p>
@@ -132,9 +134,7 @@ export function PaymentsPage({
             {pyt(language, "retry")}
           </button>
         </div>
-      );
-    if (data === null)
-      return (
+      ) : (
         <p className="ui-muted" role="status">
           {pyt(language, "loading")}
         </p>
@@ -142,11 +142,13 @@ export function PaymentsPage({
     return (
       <ReceivePayment
         api={paymentsApi}
+        customersOld={failed}
         data={data}
         initialCustomer={payerIds(data).includes(customerId) ? customerId : ""}
         initialPick={chargeId}
         key={`${propertyId}:${customerId}:${chargeId}`}
         language={language}
+        onRetryCustomers={load}
         onSaved={load}
         payerCard={payerCard}
         propertyId={propertyId}

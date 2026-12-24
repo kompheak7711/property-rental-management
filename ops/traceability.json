@@ -84156,6 +84156,18 @@
       "notes": "Receive payment, a press while the riel rate or the list of what is owed is still loading, or could not be loaded (task T79, UX-45, UX-46): the amount or What this money pays for is marked and says so, a wrong riel amount comes first, the message follows the read and Retry and goes when the read answers, dollars need no rate, the line of the list leads to its group, and nothing is confirmed or sent without a new press."
     },
     {
+      "test_id": "TEST-FE-2925",
+      "upstream_ids": [
+        "DL-395",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment inside its real page, a read of the lists that fails (task T92, UX-45): with no data the page shows the failed notice with Retry; after a save Payment recorded stays with its receipt number, says that the payment is saved and not to record it again, and Retry only reads; the open form keeps what was typed and the key of its payment, also while the payment is sent and after no clear answer; a Customer that the new list no longer has stays in the open form and in the result."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"

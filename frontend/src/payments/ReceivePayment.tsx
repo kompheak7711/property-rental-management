@@ -145,6 +145,8 @@ export function ReceivePayment({
   initialPick = "",
   now: fixedNow,
   onSaved,
+  customersOld = false,
+  onRetryCustomers,
   payerCard,
 }: {
   language: Language;
@@ -158,6 +160,10 @@ export function ReceivePayment({
   now?: Date;
   /** The lists read again, so they show the new payment. */
   onSaved: () => void;
+  /** The last read of the lists failed, so `data` is from before it (UX-45). */
+  customersOld?: boolean;
+  /** Reads the lists again after a failed read. */
+  onRetryCustomers?: () => void;
   /** What the Customer card beside the form reads; left out, the card is not shown. */
   payerCard?: PayerCardReads;
 }) {
@@ -188,7 +194,10 @@ export function ReceivePayment({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
-  const [done, setDone] = useState<ReceiveResult | null>(null);
+  // `payer` is the Customer's name at the press: a later list may no longer have that Customer.
+  const [done, setDone] = useState<(ReceiveResult & { payer: string }) | null>(
+    null,
+  );
   const summary = useRef<HTMLDivElement>(null);
   const identity = useRef<{ sent: string; key: string } | null>(null);
   const reading = useRef(0);
@@ -202,17 +211,26 @@ export function ReceivePayment({
     language,
   );
 
-  const customers = payerIds(data)
-    .map((id) => ({
-      id,
-      name: data.names.get(id) ?? pyt(language, "unknown_customer"),
-      unit: data.customerUnits.get(id) ?? "",
-    }))
-    .sort(
-      (left, right) =>
-        left.unit.localeCompare(right.unit, undefined, { numeric: true }) ||
-        left.name.localeCompare(right.name),
-    );
+  const listed = payerIds(data).map((id) => ({
+    id,
+    name: data.names.get(id) ?? pyt(language, "unknown_customer"),
+    unit: data.customerUnits.get(id) ?? "",
+  }));
+  // The chosen Customer, as listed when chosen. A guest with no Lease leaves the list when a
+  // payment with no clear answer was saved; the form keeps the guest, so the same press sends the
+  // same payment with the same key (UX-45).
+  const [kept, setKept] = useState(() =>
+    listed.find((entry) => entry.id === initialCustomer),
+  );
+  const customers = (
+    kept === undefined || listed.some((entry) => entry.id === kept.id)
+      ? listed
+      : [...listed, kept]
+  ).sort(
+    (left, right) =>
+      left.unit.localeCompare(right.unit, undefined, { numeric: true }) ||
+      left.name.localeCompare(right.name),
+  );
   const chosen = customers.find((entry) => entry.id === customer);
   const method = Array.isArray(methods)
     ? methods.find((entry) => entry.id === methodId)
@@ -308,6 +326,7 @@ export function ReceivePayment({
   const chooseCustomer = (id: string) => {
     // Another Customer clears the amount, reference, note and ticks (owner, 13/10/2026).
     setCustomer(id);
+    setKept(customers.find((entry) => entry.id === id));
     setAmount("");
     setReference("");
     setNote("");
@@ -425,7 +444,7 @@ export function ReceivePayment({
     void api
       .receive(propertyId, body, key)
       .then((result) => {
-        setDone(result);
+        setDone({ ...result, payer: chosen?.name ?? "" });
         setConfirming(false);
         onSaved();
       })
@@ -476,6 +495,20 @@ export function ReceivePayment({
         : item.invoiceNumber
       : pyt(language, "pfl_d", item.invoiceNumber);
 
+  // The list of Customers could not be read again. Retry only reads; it sends nothing.
+  const oldCustomers = (key: "customers_old" | "done_customers_old") =>
+    customersOld && (
+      <div className="ui-notice warn" role="status">
+        <Icon name="alert" />
+        <p>{pyt(language, key)}</p>
+        {onRetryCustomers !== undefined && (
+          <button className="ui-btn" onClick={onRetryCustomers} type="button">
+            {pyt(language, "retry")}
+          </button>
+        )}
+      </div>
+    );
+
   if (done !== null) {
     const paid = done.allocations
       .map((entry) =>
@@ -500,14 +533,14 @@ export function ReceivePayment({
                     language,
                     done.credit > 0 ? "done_pay_credit_all" : "done_pay_kept",
                     received,
-                    chosen?.name ?? "",
+                    done.payer,
                     done.receiptNumber,
                   )
                 : pyt(
                     language,
                     "done_pay_paid",
                     received,
-                    chosen?.name ?? "",
+                    done.payer,
                     done.receiptNumber,
                     paid,
                   )}
@@ -525,6 +558,7 @@ export function ReceivePayment({
               <p>{pyt(language, "pf_left", money(done.left))}</p>
             </div>
           )}
+          {oldCustomers("done_customers_old")}
           <div className="ui-actions">
             <a
               className="ui-btn"
@@ -780,6 +814,7 @@ export function ReceivePayment({
         summary={pyt(language, "rp_intro")}
         title={pyt(language, "rp_title")}
       />
+      {oldCustomers("customers_old")}
       <FormLayout
         className="ui-pageform"
         label={pyt(language, "rp_title")}

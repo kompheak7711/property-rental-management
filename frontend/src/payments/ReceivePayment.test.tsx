@@ -9,8 +9,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { InvoiceClientError } from "../invoiceClient";
+import {
+  type InvoiceApi,
+  InvoiceClientError,
+  type InvoicePage,
+  type InvoiceResource,
+} from "../invoiceClient";
 import type { InvoicesData } from "../invoices/invoicesData";
+import type { LeaseResource } from "../leaseClient";
+import { openPageInAddress } from "../shell/useHashPage";
 import {
   type PayableItem,
   payProblem,
@@ -23,6 +30,7 @@ import type {
   ReceiveInput,
   ReceiveResult,
 } from "./paymentsClient";
+import { PaymentsPage } from "./PaymentsPage";
 import {
   ReceivePayment,
   centsForRiel,
@@ -1635,5 +1643,497 @@ describe("UX-45 Receive payment: a press while the riel rate or the list is not 
     const failedLine = summaryLine("payfor");
     if (failedLine !== undefined) fireEvent.click(failedLine);
     expectFocusOnList("a press on the line of the failed list", true);
+  });
+});
+
+const CUSTOMERS_OLD =
+  "The list of Customers could not be loaded again, so it may be old.";
+const SAVED_CUSTOMERS_OLD =
+  "This payment is saved. Do not record it again. The list of Customers could not be loaded again, so it may be old.";
+const RECORDED = '"Payment recorded" with RCP260045';
+const FIRST_READ_FAILED = `"${pyt("en", "failed")} ${pyt("en", "retry")}"`;
+
+/** A guest with no Lease: Receive payment lists the guest only while an Invoice is unpaid. */
+const GUEST = "customer-guest";
+const GUEST_ITEMS: PayableItem[] = [
+  {
+    kind: "INVOICE",
+    id: "inv-guest",
+    invoiceId: "inv-guest",
+    invoiceNumber: "INV260088",
+    category: "SHORT_STAY",
+    dueDate: "2026-11-05",
+    owed: 12_000,
+  },
+];
+const GUEST_RESULT: ReceiveResult = {
+  ...RESULT,
+  receivedMinor: 12_000,
+  usdCents: 12_000,
+  allocations: [
+    { kind: "INVOICE", invoiceNumber: "INV260088", amount: 12_000 },
+  ],
+};
+
+/** One read of the Invoice list, which is the read that can fail for the whole page. */
+function invoiceRead(guestOwes = true) {
+  return lateRead<InvoicePage>({
+    items: guestOwes
+      ? [
+          {
+            id: "inv-guest",
+            customer_id: GUEST,
+            lease_id: null,
+            status: "UNPAID",
+            outstanding_balance: { currency: "USD", minor_units: 12_000 },
+          } as InvoiceResource,
+        ]
+      : [],
+    next_cursor: null,
+    capabilities: [],
+  });
+}
+type InvoiceRead = ReturnType<typeof invoiceRead>;
+
+/**
+ * Receive payment inside its real page, which owns the read after a save. The Invoice list is read
+ * with `reads`, in this order. `again`: the first read answered on the Payments list, and Receive
+ * payment is opened later with that data, while the second read runs.
+ */
+async function openPage(
+  reads: InvoiceRead[],
+  overrides: Partial<PaymentsApi> = {},
+  again = false,
+) {
+  cleanup();
+  const payments = api({
+    payable: vi.fn((_property: string, customer: string) =>
+      Promise.resolve(customer === GUEST ? GUEST_ITEMS : ITEMS),
+    ),
+    ...overrides,
+  });
+  const list = vi.fn<InvoiceApi["list"]>(() =>
+    Promise.reject(new Error("a read that the test does not expect")),
+  );
+  for (const { read } of reads) list.mockImplementationOnce(read);
+  const invoiceApi = { list };
+  const leaseApi = {
+    list: () =>
+      Promise.resolve({
+        items: [
+          {
+            lease_id: "lease-lim",
+            unit_number: "U204",
+            primary_tenant_id: LIM,
+            primary_tenant_name: "Test Tenant",
+            status: "SIGNED",
+            start_date: "2026-03-01",
+          } as LeaseResource,
+        ],
+        next_cursor: null,
+        can_create: false,
+      }),
+  };
+  const customerApi = {
+    list: () =>
+      Promise.resolve({
+        items: [
+          [LIM, "Test Tenant"] as const,
+          [GUEST, "Test Guest"] as const,
+        ].map(([customer_id, legal_name]) => ({
+          customer_id,
+          legal_name,
+          active: true,
+          relationship_indicators: [],
+        })),
+        next_cursor: null,
+        can_manage: false,
+      }),
+  };
+  const page = (active: boolean) => (
+    <PaymentsPage
+      active={active}
+      capabilities={null}
+      customerApi={customerApi}
+      invoiceApi={invoiceApi}
+      language="en"
+      leaseApi={leaseApi}
+      paymentsApi={payments}
+      propertyId="property-1"
+    />
+  );
+  window.history.replaceState(
+    null,
+    "",
+    again ? "#/payments" : "#/payments/receive",
+  );
+  const view = render(page(true));
+  await settle();
+  if (again) {
+    await reads[0]?.answer();
+    await settle();
+    act(() => {
+      openPageInAddress("units", true);
+    });
+    view.rerender(page(false));
+    act(() => {
+      openPageInAddress("payments", true, "receive");
+    });
+    view.rerender(page(true));
+    await settle();
+  }
+  return { payments, list };
+}
+
+function formShown(): boolean {
+  return document.getElementById("rp-amt") !== null;
+}
+
+/** What the page shows: the saved result, the form, or else its words. */
+function shownWords(): string {
+  if (screen.queryByText(pyt("en", "done_pay_t")) !== null)
+    return `"Payment recorded" with ${/RCP\d+/.exec(document.body.textContent)?.[0] ?? "no receipt number"}`;
+  if (formShown()) return "the form";
+  return `"${[...document.querySelectorAll("p, button")]
+    .map((element) => element.textContent.trim())
+    .join(" ")}"`;
+}
+
+/** The notice that the list of Customers may be old, and if it has Retry. */
+function noticeWords(): string {
+  const notice = [...document.querySelectorAll(".ui-notice")].find((element) =>
+    element.textContent.includes(CUSTOMERS_OLD),
+  );
+  if (notice === undefined) return "no notice of an old list";
+  const retry = [...notice.querySelectorAll("button")].some(
+    (button) => button.textContent.trim() === pyt("en", "retry"),
+  );
+  return `the notice "${notice.querySelector("p")?.textContent.trim() ?? ""}" ${retry ? "with" : "without"} Retry`;
+}
+
+function expectPage(where: string, shows: string, notice: string | null) {
+  const wanted = `${shows} and ${notice === null ? "no notice of an old list" : `the notice "${notice}" with Retry`}`;
+  const found = `${shownWords()} and ${noticeWords()}`;
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected ${wanted}; found ${found}`,
+    )
+    .toBe(wanted);
+}
+
+/** What the form holds: the Customer as the list shows it, the amount and the reference. */
+function expectTyped(
+  where: string,
+  customer: string,
+  amount: string,
+  reference: string,
+) {
+  const value = (id: string) =>
+    (document.getElementById(id) as HTMLInputElement | null)?.value ??
+    "not there";
+  const chosen =
+    (document.getElementById("rp-cust") as HTMLSelectElement | null)
+      ?.selectedOptions[0]?.textContent ?? "not there";
+  const words = (who: string, money: string, text: string) =>
+    `Customer "${who}", amount "${money}", reference "${text}"`;
+  const wanted = words(customer, amount, reference);
+  const found = words(chosen, value("rp-amt"), value("rp-ref"));
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected ${wanted}; found ${found}`,
+    )
+    .toBe(wanted);
+}
+
+/** The payment was sent `times` times, each time with the same key and the same values. */
+function expectSent(
+  where: string,
+  payments: ReturnType<typeof api>,
+  times: number,
+) {
+  const calls = vi.mocked(payments.receive).mock.calls as unknown as (readonly [
+    string,
+    ReceiveInput,
+    string,
+  ])[];
+  const words = (sent: number, keys: number, values: number) =>
+    `sent ${String(sent)} time(s) with ${String(keys)} key(s) and ${String(values)} set(s) of values`;
+  const wanted = words(times, 1, 1);
+  const found = words(
+    calls.length,
+    new Set(calls.map(([, , key]) => key)).size,
+    new Set(calls.map(([, body]) => JSON.stringify(body))).size,
+  );
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected the payment ${wanted}; found it ${found}`,
+    )
+    .toBe(wanted);
+}
+
+function expectSavedFrom(where: string, words: string) {
+  const found =
+    document.querySelector(".ui-notice.ok")?.textContent.trim() ??
+    "no saved message";
+  expect
+    .soft(
+      found.startsWith(words),
+      `Receive payment, ${where}: expected the saved message to start with "${words}"; found "${found}"`,
+    )
+    .toBe(true);
+}
+
+/** Presses the first Retry of the page, when there is one. */
+async function pressRetry() {
+  const retry = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent.trim() === pyt("en", "retry"),
+  );
+  if (retry !== undefined) fireEvent.click(retry);
+  await settle();
+}
+
+/** Presses a button of the confirm step, when that step is open. */
+async function pressInConfirm(name: string) {
+  const dialog = screen.queryByRole("dialog");
+  const button =
+    dialog === null
+      ? undefined
+      : within(dialog).queryAllByRole("button", { name })[0];
+  if (button !== undefined) fireEvent.click(button);
+  await settle();
+}
+
+/** Types a payment in the open form. */
+async function typePayment(customer = LIM, amount = "400.00") {
+  type("rp-cust", customer);
+  await settle();
+  type("rp-amt", amount);
+  type("rp-ref", "100245789");
+}
+
+/** Presses Receive payment in the form and in the confirm step. No form: the checks say so. */
+async function sendPayment() {
+  if (!formShown()) return;
+  await pressOnce();
+  await pressInConfirm(pyt("en", "rp_submit"));
+}
+
+function expectReads(
+  where: string,
+  list: { mock: { calls: unknown[] } },
+  count: number,
+) {
+  const found = list.mock.calls.length;
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected ${String(count)} read(s) of the list; found ${String(found)}`,
+    )
+    .toBe(count);
+}
+
+describe("UX-45 Receive payment: a failed read never takes a saved payment or the open form away", () => {
+  it("TEST-FE-2925 (UX-45) Payment recorded with its receipt number stays when the read after the save fails, with a notice and Retry, the open form keeps what was typed and the key of its payment, and the name of the Customer stays when the new list no longer has that Customer", async () => {
+    const noAnswer = () =>
+      vi
+        .fn<PaymentsApi["receive"]>()
+        .mockRejectedValueOnce(new InvoiceClientError(null, "NETWORK", true));
+
+    // 1. The first read fails: there is no data, so only the failed notice with Retry shows.
+    let first = invoiceRead();
+    let second = invoiceRead();
+    let third = invoiceRead();
+    let fourth = invoiceRead();
+    const fifth = invoiceRead();
+    let { payments, list } = await openPage([
+      first,
+      second,
+      third,
+      fourth,
+      fifth,
+    ]);
+    expectPage("the first read runs", `"${pyt("en", "loading")}"`, null);
+    await first.fail();
+    await settle();
+    expectPage("the first read fails", FIRST_READ_FAILED, null);
+    await pressRetry();
+    await second.answer();
+    await settle();
+    expectPage("Retry of the first read answers", "the form", null);
+
+    // 2. The read after the save fails: the result stays, and says that the payment is saved.
+    await typePayment();
+    await sendPayment();
+    expectPage("the read after the save runs", RECORDED, null);
+    await third.fail();
+    await settle();
+    let where = "the read after the save fails";
+    expectPage(where, RECORDED, SAVED_CUSTOMERS_OLD);
+    expectSavedFrom(where, "$400.00 from Test Tenant. Receipt RCP260045");
+    expectSent(where, payments, 1);
+
+    // 3. Retry on the result reads only: it runs, fails again, runs and answers.
+    await pressRetry();
+    expectPage("Retry on the result runs", RECORDED, null);
+    await fourth.fail();
+    await settle();
+    expectPage("Retry on the result fails", RECORDED, SAVED_CUSTOMERS_OLD);
+    await pressRetry();
+    await fifth.answer();
+    await settle();
+    where = "Retry on the result answers";
+    expectPage(where, RECORDED, null);
+    expectReads(where, list, 5);
+    expectSent(where, payments, 1);
+
+    // 4. Receive another payment after the failed read: an empty form, with the list from before.
+    first = invoiceRead();
+    second = invoiceRead();
+    third = invoiceRead();
+    ({ payments, list } = await openPage([first, second, third]));
+    await first.answer();
+    await settle();
+    await typePayment();
+    await sendPayment();
+    await second.fail();
+    await settle();
+    const another = screen.queryByRole("button", {
+      name: pyt("en", "done_again"),
+    });
+    if (another !== null) fireEvent.click(another);
+    await settle();
+    where = "Receive another payment after the read failed";
+    expectPage(where, "the form", CUSTOMERS_OLD);
+    expectTyped(where, pyt("en", "f_choose"), "", "");
+    await pressRetry();
+    await third.answer();
+    await settle();
+    where = "Receive another payment, then Retry answers";
+    expectPage(where, "the form", null);
+    expectReads(where, list, 3);
+    expectSent(where, payments, 1);
+
+    // 5. Opened again with the data from before, and the new read fails while the person types.
+    first = invoiceRead();
+    second = invoiceRead();
+    third = invoiceRead();
+    ({ payments, list } = await openPage([first, second, third], {}, true));
+    expectPage("opened again, the new read runs", "the form", null);
+    await typePayment();
+    await second.fail();
+    await settle();
+    where = "opened again, the new read fails while typing";
+    expectPage(where, "the form", CUSTOMERS_OLD);
+    expectTyped(where, "Test Tenant · U204", "400.00", "100245789");
+    await pressRetry();
+    await third.answer();
+    await settle();
+    where = "opened again, Retry answers while typing";
+    expectPage(where, "the form", null);
+    expectTyped(where, "Test Tenant · U204", "400.00", "100245789");
+    expectReads(where, list, 3);
+
+    // 6. The same while the payment is being sent: its answer still shows.
+    first = invoiceRead();
+    second = invoiceRead();
+    third = invoiceRead();
+    const answer = lateRead(RESULT);
+    ({ payments, list } = await openPage(
+      [first, second, third],
+      { receive: vi.fn(answer.read) },
+      true,
+    ));
+    await typePayment();
+    await sendPayment();
+    await second.fail();
+    await settle();
+    expectPage(
+      "the read fails while the payment is sent",
+      "the form",
+      CUSTOMERS_OLD,
+    );
+    await answer.answer();
+    await settle();
+    where = "the payment is saved after the read failed";
+    expectPage(where, RECORDED, null);
+    await third.answer();
+    await settle();
+    expectPage(`${where}, the next read answers`, RECORDED, null);
+    expectSent(where, payments, 1);
+
+    // 7. No clear answer, then the read fails: the same press sends the same payment again.
+    first = invoiceRead();
+    second = invoiceRead();
+    third = invoiceRead();
+    ({ payments, list } = await openPage(
+      [first, second, third],
+      { receive: noAnswer().mockResolvedValue(RESULT) },
+      true,
+    ));
+    await typePayment();
+    await sendPayment();
+    await second.fail();
+    await settle();
+    where = "no clear answer, then the read fails";
+    expectPage(where, "the form", CUSTOMERS_OLD);
+    await pressInConfirm(pyt("en", "rp_submit"));
+    await third.answer();
+    await settle();
+    where = `${where}, the same press again`;
+    expectPage(where, RECORDED, null);
+    expectSent(where, payments, 2);
+
+    // 8. The guest paid everything, so the read after the save no longer lists the guest.
+    first = invoiceRead();
+    second = invoiceRead(false);
+    ({ payments, list } = await openPage([first, second], {
+      receive: vi.fn(() => Promise.resolve(GUEST_RESULT)),
+    }));
+    await first.answer();
+    await settle();
+    await typePayment(GUEST, "120.00");
+    await sendPayment();
+    await second.answer();
+    await settle();
+    where = "the read after the save no longer lists the Customer";
+    expectPage(where, RECORDED, null);
+    expectSavedFrom(where, "$120.00 from Test Guest. Receipt RCP260045");
+    expectSent(where, payments, 1);
+
+    // 9. No clear answer and Cancel, but the payment was saved: the new list no longer has the
+    // guest. The form keeps the guest, so the same press sends the same payment again.
+    for (const way of ["the running read answers", "Retry answers"] as const) {
+      first = invoiceRead();
+      second = invoiceRead(false);
+      third = invoiceRead(false);
+      // The read after the save: it still runs at the last checks.
+      fourth = invoiceRead(false);
+      ({ payments, list } = await openPage(
+        [first, second, third, fourth],
+        { receive: noAnswer().mockResolvedValue(GUEST_RESULT) },
+        true,
+      ));
+      await typePayment(GUEST, "120.00");
+      await sendPayment();
+      await pressInConfirm(pyt("en", "cancel"));
+      if (way === "Retry answers") {
+        await second.fail();
+        await settle();
+        await pressRetry();
+        await third.answer();
+      } else await second.answer();
+      await settle();
+      where = `no clear answer, Cancel, then ${way} without the Customer`;
+      expectPage(where, "the form", null);
+      expectTyped(where, "Test Guest", "120.00", "100245789");
+      await sendPayment();
+      where = `${where}, the same press again`;
+      expectPage(where, RECORDED, null);
+      expectSavedFrom(where, "$120.00 from Test Guest. Receipt RCP260045");
+      expectSent(where, payments, 2);
+    }
   });
 });
