@@ -84265,6 +84265,18 @@
       "notes": "Fund transfer, Cash count and the riel bank statement read whole riel (task T67b, UX-46): 41000, 41,000, 41.000 and 41 000 are 41,000 riel; 41,00, 12,5, 12.50 and 1,25,000 are never sent. Each wrong box, the rate and the dollar boxes too, is marked and points to its message at the box; in Fund transfer these messages go when the From or To account changes. With an empty, unclear or 0 rate Fund transfer says You receive — with the book value and no gain or loss (UX-50)."
     },
     {
+      "test_id": "TEST-FE-2921",
+      "upstream_ids": [
+        "DL-317",
+        "DL-397",
+        "DL-411"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/ledger/BankCashPage.test.tsx",
+      "status": "implemented",
+      "notes": "Fund transfer dated today with dollars more than 5%, and 1 cent, away from the riel at the app's rate (task T81, UX-46) is not sent: from riel the rate box is marked, from dollars the riel box, at each edge of the limit. The same accounts, riel and dollars pressed again are sent and the server decides; a changed value is checked again. For another day, or an app's rate outside 3,000 to 6,000, the server decides at once. After TRANSFER_RATE_FAR the same box is marked, the reason is at the foot, the button stays on, and a corrected press sends the same key, also after no clear answer. A mark goes at the next press or with another account."
+    },
+    {
       "test_id": "TEST-FE-2872",
       "upstream_ids": [
         "DL-395",
