@@ -393,9 +393,26 @@ describe("Unit page › Unit inventory (V1.1 part 5, DL-122)", () => {
     );
     pick(take, /^Put in/, W01_KEY);
     fireEvent.click(within(take).getByRole("button", { name: "Save" }));
-    expect(within(take).getByRole("alert").textContent).toContain(
-      "Enter the reason.",
+    const reason = within(take).getByLabelText(/^Reason/);
+    expect
+      .soft(
+        reason.getAttribute("aria-invalid"),
+        "Take out: the Reason box is not marked aria-invalid",
+      )
+      .toBe("true");
+    const told = document.getElementById(
+      reason.getAttribute("aria-describedby") ?? "",
     );
+    const said =
+      reason.closest(".ui-field")?.contains(told) === true
+        ? (told?.textContent ?? "")
+        : "";
+    expect
+      .soft(
+        said,
+        `Take out: the message that the Reason box points to in its own field is "${said}"`,
+      )
+      .toContain("Enter the reason.");
     fireEvent.change(within(take).getByLabelText(/^Reason/), {
       target: { value: "Tenant moved out" },
     });
@@ -796,7 +813,7 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
     );
     expect(moved(take)).toEqual([]);
 
-    // New purchase: both boxes are marked in one press, before the place is asked for.
+    // New purchase: both boxes are marked in one press that also has no place.
     const BUY = "New purchase";
     const buy = refusingApi();
     await openBuy(buy);
@@ -819,17 +836,13 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
     const noPlace = "after a press with no place";
     atQty(BUY, noPlace, null);
     atCost(BUY, noPlace, null);
-    footSays(BUY, noPlace, "Choose a place.");
-    expect
-      .soft(
-        cursor(),
-        `${BUY}: the cursor is on ${cursor()}, not on Save, ${noPlace}`,
-      )
-      .toBe('the button "Save"');
+    look(BUY, "Put in", /^Put in/, noPlace, "Choose a place.");
+    footSays(BUY, noPlace, "");
+    cursorOn(BUY, "Put in", /^Put in/, noPlace);
     // Qty is judged by the unit of the chosen product.
     type(/^Qty/, "1.5");
     await press();
-    const pieces = 'after "1.5" pieces and an older message at the foot';
+    const pieces = 'after "1.5" pieces, with the place still missing';
     atQty(BUY, pieces, QTY_WHOLE);
     footSays(BUY, pieces, "");
     type(/^Product/, "p-cable");
@@ -846,7 +859,8 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
     await press();
     const noProduct = "after a press with no product";
     atQty(BUY, noProduct, null);
-    footSays(BUY, noProduct, "Choose a product.");
+    look(BUY, "Product", /^Product/, noProduct, "Choose a product.");
+    footSays(BUY, noProduct, "");
     expect(moved(buy)).toEqual([]);
 
     // New product is a long form: the summary at its top has a line for each wrong box.
@@ -879,6 +893,426 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
       .toEqual([]);
     expect(moved(fresh)).toEqual([]);
     expect(fresh.addProduct).not.toHaveBeenCalled();
+  });
+
+  it("TEST-FE-2932 (UX-46) a missing name, product, place or reason in Take out and New purchase of the Unit inventory is marked at its own box with its message under it and the cursor on the first wrong box, in the same press as a wrong number, New product lists every wrong box in the summary at its top, and the switch between the two kinds takes all marks away", async () => {
+    const NAME = "Enter a name of 1 to 120 letters.";
+    const PRODUCT = "Choose a product.";
+    const PLACE = "Choose a place.";
+    const REASON = "Enter the reason.";
+    const ONLY_3 = "There is only 3 at this place.";
+    const PUT_IN_HELP =
+      "The item goes into a storage place first, then into a row of the Unit inventory.";
+    const TAKE = "Take out";
+    const REORDER = "New purchase, Reorder purchase";
+    const BOXES = {
+      "Name in English": /^Name in English/,
+      Product: /^Product/,
+      Qty: /^Qty/,
+      "Cost of one": /^Cost of one/,
+      "Put in": /^Put in/,
+      Reason: /^Reason/,
+    } as const;
+    type Box = keyof typeof BOXES;
+    interface Wrong {
+      value: string;
+      /** What is wrong, in words for a failure. */
+      words: string;
+      message: string;
+    }
+    interface RequiredBox {
+      form: string;
+      name: Box;
+      wrong: readonly [Wrong, ...Wrong[]];
+      /** The help text under the box, which stays described after the message. */
+      help?: string;
+      right: string;
+      /** What the server gets for the right value. */
+      value: unknown;
+      /** Opens the form with every box right. */
+      open: (api: ProductsApi) => Promise<void>;
+      /** The value of this box in every request that was sent. */
+      sent: (api: ProductsApi) => unknown[];
+    }
+    const moved = (api: ProductsApi) =>
+      vi.mocked(api.recordMovement).mock.calls.map(([, body]) => body);
+    const added = (api: ProductsApi) =>
+      vi.mocked(api.addProduct).mock.calls.map(([, body]) => body);
+
+    const placeBox = {
+      name: "Put in",
+      wrong: [{ value: "", words: "no place", message: PLACE }],
+      right: W01_KEY,
+      value: W01,
+      sent: (api: ProductsApi) => moved(api).map((body) => body.to),
+    } as const;
+    const boxes: readonly RequiredBox[] = [
+      { ...placeBox, form: TAKE, open: openTakeOut },
+      {
+        form: TAKE,
+        name: "Reason",
+        wrong: [
+          { value: "", words: "no reason", message: REASON },
+          { value: "   ", words: "a reason of only spaces", message: REASON },
+        ],
+        right: "Made-up reason",
+        value: "Made-up reason",
+        open: openTakeOut,
+        sent: (api) => moved(api).map((body) => body.reason),
+      },
+      {
+        form: REORDER,
+        name: "Product",
+        wrong: [{ value: "", words: "no product", message: PRODUCT }],
+        right: "p-fan",
+        value: "p-fan",
+        open: openReorder,
+        sent: (api) => moved(api).map((body) => body.product_id),
+      },
+      { ...placeBox, form: REORDER, help: PUT_IN_HELP, open: openReorder },
+      {
+        form: NEW_PRODUCT,
+        name: "Name in English",
+        wrong: [
+          { value: "", words: "no name", message: NAME },
+          {
+            value: "a".repeat(121),
+            words: "a name of 121 letters",
+            message: NAME,
+          },
+        ],
+        right: "Chair",
+        value: "Chair",
+        open: openNew,
+        sent: (api) => added(api).map((body) => body.name_en),
+      },
+      { ...placeBox, form: NEW_PRODUCT, help: PUT_IN_HELP, open: openNew },
+    ];
+
+    for (const one of boxes) {
+      const { form, name, wrong, help, right, value, open, sent } = one;
+      const label = BOXES[name];
+      const api = refusingApi();
+      await open(api);
+      for (const { value: typed, words, message } of wrong) {
+        type(label, typed);
+        look(form, name, label, `with ${words}, before the press`, null);
+        await press();
+        const after = `after a press with ${words}`;
+        look(form, name, label, after, message);
+        footSays(form, after, "");
+        cursorOn(form, name, label, after);
+        const box = within(dialog()).getByLabelText(label);
+        const texts = describedBy(box).map((element) => element.textContent);
+        expect
+          .soft(
+            texts,
+            `${form}: the ${name} box is described by "${texts.join('", "')}" ${after}, not by its message first and then its help text`,
+          )
+          .toEqual(help === undefined ? [message] : [message, help]);
+        expect
+          .soft(
+            box.closest(".ui-field")?.querySelector('[role="alert"]') ?? null,
+            `${form}: the message at the ${name} box is an alert too, so it is read twice, ${after}`,
+          )
+          .toBeNull();
+        expect
+          .soft(sent(api), `${form}: a form with ${words} was sent`)
+          .toEqual([]);
+        type(label, right);
+        look(
+          form,
+          name,
+          label,
+          `after ${words} was put right, without a press`,
+          null,
+        );
+      }
+
+      // The next press sends the right value, and this server refuses it.
+      const [first] = wrong;
+      type(label, first.value);
+      look(
+        form,
+        name,
+        label,
+        `with ${first.words} again, before a press`,
+        null,
+      );
+      type(label, right);
+      await press();
+      await waitFor(() => {
+        expect(sent(api), `${form}: what was sent for the ${name} box`).toEqual(
+          [value],
+        );
+        expect(foot(), `${form}: the server's refusal at the foot`).toBe(
+          NOT_SAVED,
+        );
+      });
+
+      // A press refused for the box empties the foot, and the old message does not come back.
+      type(label, first.value);
+      await press();
+      const later = `after the server refused a save and then a press with ${first.words}`;
+      look(form, name, label, later, first.message);
+      footSays(form, later, "");
+      type(label, right);
+      const fixed = `after the server refused a save and then ${first.words} was refused and put right`;
+      look(form, name, label, fixed, null);
+      footSays(form, fixed, "");
+    }
+
+    const marks = (
+      form: string,
+      moment: string,
+      expected: readonly (readonly [Box, string | null])[],
+    ) => {
+      for (const [name, message] of expected)
+        look(form, name, BOXES[name], moment, message);
+    };
+    /** What one refused press shows: the marks, the foot and the cursor on the first one. */
+    const refused = (
+      form: string,
+      moment: string,
+      first: Box,
+      expected: readonly (readonly [Box, string | null])[],
+      atFoot = "",
+    ) => {
+      marks(form, moment, expected);
+      footSays(form, moment, atFoot);
+      cursorOn(form, first, BOXES[first], moment);
+    };
+    const summarySays = (
+      form: string,
+      moment: string,
+      expected: readonly string[],
+    ) => {
+      const lines = Array.from(
+        dialog().querySelectorAll(".ui-errsum li"),
+        (item) => item.textContent,
+      );
+      expect
+        .soft(
+          lines,
+          `${form}: the summary at the top has the lines "${lines.join('", "')}" ${moment}`,
+        )
+        .toEqual(expected);
+    };
+    const choose = (kind: string | RegExp) => {
+      fireEvent.click(within(dialog()).getByLabelText(kind));
+    };
+
+    // Take out: every wrong box is marked in one press.
+    const take = refusingApi();
+    await openTakeOut(take);
+    type(BOXES.Qty, "5");
+    type(BOXES["Put in"], "");
+    type(BOXES.Reason, "");
+    await press();
+    refused(
+      TAKE,
+      "after a press with 5 from a place with 3, no place and no reason",
+      "Qty",
+      [
+        ["Qty", ONLY_3],
+        ["Put in", PLACE],
+        ["Reason", REASON],
+      ],
+    );
+    // Broken or lost has no Put in. Back again the box is new, and only a press sets a mark.
+    choose(/^Broken or lost/);
+    marks(TAKE, "after the switch to Broken or lost", [
+      ["Qty", ONLY_3],
+      ["Reason", REASON],
+    ]);
+    choose(/^Back to storage/);
+    marks(TAKE, "after the switch back to Back to storage", [
+      ["Qty", ONLY_3],
+      ["Put in", null],
+      ["Reason", REASON],
+    ]);
+    expect(moved(take)).toEqual([]);
+
+    // Reorder purchase: every wrong box is marked in one press, also Qty with no product.
+    const buy = refusingApi();
+    await openBuy(buy);
+    for (const typed of ["", "0", "abc"]) {
+      type(BOXES.Qty, typed);
+      await press();
+      refused(
+        REORDER,
+        `after a press with "${typed}" in Qty and nothing else filled in`,
+        "Product",
+        [
+          ["Product", PRODUCT],
+          ["Qty", QTY_WHOLE],
+          ["Cost of one", MONEY],
+          ["Put in", PLACE],
+        ],
+      );
+    }
+    // The product fills in its last cost.
+    type(BOXES.Product, "p-fan");
+    marks(REORDER, "after a product with a last cost was chosen", [
+      ["Product", null],
+      ["Qty", QTY_WHOLE],
+      ["Cost of one", null],
+      ["Put in", PLACE],
+    ]);
+    // "1.5" is right for some units, so it is judged only when the product is known.
+    type(BOXES.Product, "");
+    type(BOXES.Qty, "1.5");
+    await press();
+    refused(REORDER, 'after a press with "1.5" and no product', "Product", [
+      ["Product", PRODUCT],
+      ["Qty", null],
+    ]);
+    type(BOXES.Product, "p-fan");
+    marks(REORDER, 'after "1.5" and then a product in pieces, before a press', [
+      ["Product", null],
+      ["Qty", null],
+    ]);
+    await press();
+    refused(REORDER, 'after a press with "1.5" pieces and no place', "Qty", [
+      ["Product", null],
+      ["Qty", QTY_WHOLE],
+      ["Put in", PLACE],
+    ]);
+    expect(moved(buy)).toEqual([]);
+
+    // New product is a long form: its summary has a line for each wrong box.
+    const fresh = refusingApi();
+    await openBuy(fresh);
+    choose("New product");
+    await press();
+    const nothing = "after a press with no name, no cost and no place";
+    refused(NEW_PRODUCT, nothing, "Name in English", [
+      ["Name in English", NAME],
+      ["Qty", null],
+      ["Cost of one", MONEY],
+      ["Put in", PLACE],
+    ]);
+    summarySays(NEW_PRODUCT, nothing, [
+      `Name in English: ${NAME}`,
+      `Cost of one: ${MONEY}`,
+      `Put in: ${PLACE}`,
+    ]);
+    type(BOXES["Name in English"], "Chair");
+    type(BOXES["Cost of one"], "15");
+    type(BOXES["Put in"], W01_KEY);
+    await tick();
+    const allRight = "after every box was put right";
+    marks(NEW_PRODUCT, allRight, [
+      ["Name in English", null],
+      ["Cost of one", null],
+      ["Put in", null],
+    ]);
+    summarySays(NEW_PRODUCT, allRight, []);
+
+    // The switch between the two kinds takes all marks away, and the summary with them.
+    type(BOXES["Name in English"], "");
+    type(BOXES.Qty, "0");
+    type(BOXES["Cost of one"], "12,5");
+    type(BOXES["Put in"], "");
+    await press();
+    refused(
+      NEW_PRODUCT,
+      'after a press with "0", "12,5", no name and no place',
+      "Name in English",
+      [
+        ["Name in English", NAME],
+        ["Qty", QTY_WHOLE],
+        ["Cost of one", MONEY],
+        ["Put in", PLACE],
+      ],
+    );
+    choose("Reorder purchase");
+    await tick();
+    const toReorder = "after the switch from New product to Reorder purchase";
+    const noMarks = [
+      ["Qty", null],
+      ["Cost of one", null],
+      ["Put in", null],
+    ] as const;
+    marks(REORDER, toReorder, [["Product", null], ...noMarks]);
+    summarySays(REORDER, toReorder, []);
+    choose("New product");
+    type(BOXES["Name in English"], "Chair");
+    await press();
+    marks(NEW_PRODUCT, 'after a press with "0", "12,5" and no place', [
+      ["Name in English", null],
+      ["Qty", QTY_WHOLE],
+      ["Cost of one", MONEY],
+      ["Put in", PLACE],
+    ]);
+    choose("Reorder purchase");
+    await tick();
+    const again = `${toReorder} with a right name`;
+    marks(REORDER, again, [["Product", null], ...noMarks]);
+    summarySays(REORDER, again, []);
+    await press();
+    refused(REORDER, "after a press on the other kind", "Product", [
+      ["Product", PRODUCT],
+      ["Qty", QTY_WHOLE],
+      ["Cost of one", MONEY],
+      ["Put in", PLACE],
+    ]);
+    choose("New product");
+    marks(
+      NEW_PRODUCT,
+      "after the switch from Reorder purchase to New product",
+      [["Name in English", null], ...noMarks],
+    );
+    expect(moved(fresh)).toEqual([]);
+    expect(added(fresh)).toEqual([]);
+
+    // With no storage place there is no list to mark, so its message is at the foot.
+    const bare = refusingApi();
+    vi.mocked(bare.locations).mockImplementation(() => {
+      const all = locations([line(FAN, "3")]);
+      return Promise.resolve({
+        ...all,
+        places: all.places.filter((place) => place.for_rent),
+      });
+    });
+    await openBuy(bare);
+    choose("New product");
+    expect(within(dialog()).queryByLabelText(BOXES["Put in"])).toBeNull();
+    await press();
+    refused(
+      NEW_PRODUCT,
+      "after a press with no name and no cost when there is no storage place",
+      "Name in English",
+      [
+        ["Name in English", NAME],
+        ["Qty", null],
+        ["Cost of one", MONEY],
+      ],
+      PLACE,
+    );
+    type(BOXES["Name in English"], "Chair");
+    type(BOXES["Cost of one"], "15");
+    footSays(
+      NEW_PRODUCT,
+      "after the name and the cost were put right and there is still no storage place",
+      PLACE,
+    );
+    choose("Reorder purchase");
+    footSays(
+      REORDER,
+      "after the switch from New product when there is no storage place",
+      "",
+    );
+    await press();
+    refused(
+      REORDER,
+      "after a press with no product when there is no storage place",
+      "Product",
+      [["Product", PRODUCT]],
+      PLACE,
+    );
+    expect(moved(bare)).toEqual([]);
+    expect(added(bare)).toEqual([]);
   });
 });
 
