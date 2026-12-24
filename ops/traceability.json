@@ -62200,6 +62200,17 @@
       "notes": "New product in New purchase of the Unit inventory uses nothing of the product chosen before under Reorder purchase (task T93): its Qty is whole pieces, the last cost that the form filled in and the line about the price are gone, and the saved message names the new product. What the person typed stays in both directions, and back on Reorder purchase the product and its last cost are there again. Inside Reorder purchase, a product with no last cost does not keep the cost filled in for another product; a typed cost stays."
     },
     {
+      "test_id": "TEST-FE-2932",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/UnitInventory.test.tsx",
+      "status": "implemented",
+      "notes": "A missing name, product, place or reason in Take out and New purchase of the Unit inventory is marked at its own box (task T94, UX-46), in the same press as a wrong Qty or Cost of one: nothing is sent, the box points to its message and then its help text, the foot is empty, and the cursor goes to the first wrong box. The mark goes as soon as the box is right. New product, a long form, lists every wrong box in the error summary. The switch between Reorder purchase and New product takes all marks and the summary away. With no storage place there is no list to mark, so its message is at the foot."
+    },
+    {
       "test_id": "test_migration_275_follows_the_products",
       "upstream_ids": [
         "DL-123",
@@ -83216,6 +83227,17 @@
       "test_path": "frontend/src/products/ProductsPage.test.tsx",
       "status": "implemented",
       "notes": "The message about a wrong box in the Products and Stock dialogs is at its box (task T87, UX-46): in Add and Edit product, Mark-up, Cost of a Service, New purchase, Move stock and Adjust stock a wrong amount, percent, quantity or reorder number is not sent, its box is marked with aria-invalid, pointing to its message and then its help text, the foot is empty, and the cursor goes to the first wrong box. Every wrong box is marked in one press. The mark goes as soon as the box is right, also through another limit, place or product, and while it stays its message says what is wrong now. An older message of the server does not come back while typing."
+    },
+    {
+      "test_id": "TEST-FE-2930",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/products/ProductsPage.test.tsx",
+      "status": "implemented",
+      "notes": "A missing name, product, place or reason in Add and Edit product, New purchase, Move stock and Adjust stock is marked at its own box (task T94, UX-46), in the same press as a wrong number: nothing is sent, the box points to its message, the foot is empty, and the cursor goes to the first wrong box. The same place in From and To is marked at To. With no product chosen, Qty is marked only when it is wrong for every unit. The mark goes as soon as the box is right, and the switch of Adjust stock takes away only the marks of the boxes that go."
     },
     {
       "test_id": "TEST-FE-2764",

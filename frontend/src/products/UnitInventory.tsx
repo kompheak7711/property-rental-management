@@ -17,7 +17,7 @@ import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { serverWords } from "../shell/serverText";
-import { moneyFault, quantityFault, useBoxMarks } from "./boxMarks";
+import { moneyFault, nameFault, quantityFault, useBoxMarks } from "./boxMarks";
 import { productName } from "./ProductDialogs";
 import {
   type Catalogue,
@@ -35,7 +35,7 @@ import {
   quantityFromText,
 } from "./productsClient";
 import { placeLabel, placeName } from "./StockDialogs";
-import { type ProductsTextKey, pt, unitName } from "./text";
+import { pt, unitName } from "./text";
 
 /** Only these categories go into a Unit (round 18). */
 const UNIT_CATEGORIES: ReadonlySet<string> = new Set([
@@ -797,28 +797,23 @@ function TakeOutDialog({
   const [reason, setReason] = useState("");
   const name = product === null ? "" : productName(product, language);
   const there = product === null ? 0 : held(place, product.product_id);
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+  const target = storage.find((item) => keyOf(item) === to);
+  const { box, message, foot, wrong, refuse } = useBoxMarks(failure, {
     "to-qty":
       product === null
         ? null
         : quantityFault(language, quantity, product.measure_unit, there),
+    "to-to":
+      way === "BACK" && target === undefined ? pt(language, "e_place") : null,
+    "to-reason": reason.trim() === "" ? pt(language, "e_reason") : null,
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (product === null) return;
     const amount = quantityFromText(quantity, product.measure_unit);
-    if (amount === null || Number(amount) > there) {
+    if (wrong || amount === null) {
       refuse();
-      return;
-    }
-    const target = storage.find((item) => keyOf(item) === to);
-    if (way === "BACK" && target === undefined) {
-      setError(pt(language, "e_place"));
-      return;
-    }
-    if (reason.trim() === "") {
-      setError(pt(language, "e_reason"));
       return;
     }
     onSave(
@@ -865,7 +860,6 @@ function TakeOutDialog({
               name="to-way"
               onChange={() => {
                 setWay(choice);
-                setError(null);
               }}
               type="radio"
             />
@@ -890,7 +884,6 @@ function TakeOutDialog({
           inputMode="decimal"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
-            setError(null);
           }}
           value={quantity}
         />
@@ -903,10 +896,9 @@ function TakeOutDialog({
             <span className="req">{pt(language, "required")}</span>
           </label>
           <select
-            id="to-to"
+            {...box("to-to")}
             onChange={(event) => {
               setTo(event.currentTarget.value);
-              setError(null);
             }}
             value={to}
           >
@@ -917,6 +909,7 @@ function TakeOutDialog({
               </option>
             ))}
           </select>
+          {message("to-to")}
         </div>
       )}
       <div className="ui-field">
@@ -925,15 +918,15 @@ function TakeOutDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <textarea
-          id="to-reason"
+          {...box("to-reason")}
           maxLength={500}
           onChange={(event) => {
             setReason(event.currentTarget.value);
-            setError(null);
           }}
           rows={2}
           value={reason}
         />
+        {message("to-reason")}
       </div>
       <Failure text={foot} />
     </Dialog>
@@ -1002,44 +995,34 @@ function PurchaseDialog({
   const shownCost = kind === "REORDER" ? (filledCost ?? cost) : cost;
   const amount = quantityFromText(quantity, product?.measure_unit ?? "PIECE");
   const typedCost = centsFromText(shownCost);
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
+  const place = storage.find((item) => keyOf(item) === putIn);
+  const noPlace = pt(language, "e_place");
+  const unit = kind === "NEW" ? "PIECE" : (product?.measure_unit ?? null);
+  const { box, message, foot, wrong, refuse, clear } = useBoxMarks(failure, {
+    "np-product":
+      kind === "REORDER" && product === null ? pt(language, "e_product") : null,
+    "np-name": kind === "NEW" ? nameFault(language, nameEn) : null,
+    // The words are the same for every unit.
     "np-qty":
-      amount !== null || (kind === "REORDER" && product === null)
+      quantityFault(language, quantity, unit, null) === null
         ? null
         : pt(language, "e_qty", pt(language, "e_qty_whole")),
     "np-cost": moneyFault(language, typedCost),
+    // With no storage place there is no list to mark: the foot says it.
+    "np-put-in": storage.length > 0 && place === undefined ? noPlace : null,
   });
   const step = catalogue.rules.price_round_up_usd_cents ?? 10;
   const categories = catalogue.categories.filter((item) =>
     UNIT_CATEGORIES.has(item.code),
   );
 
-  function fail(key: ProductsTextKey) {
-    setError(pt(language, key));
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (kind === "REORDER" && product === null) {
-      fail("e_product");
+    if (wrong || amount === null || typedCost === null || place === undefined) {
+      refuse(storage.length === 0 ? noPlace : null);
       return;
     }
     const english = nameEn.trim();
-    if (kind === "NEW") {
-      if (english === "" || english.length > 120) {
-        fail("e_name");
-        return;
-      }
-    }
-    if (amount === null || typedCost === null || typedCost <= 0) {
-      refuse();
-      return;
-    }
-    const place = storage.find((item) => keyOf(item) === putIn);
-    if (place === undefined) {
-      fail("e_place");
-      return;
-    }
     onSave({
       product,
       nameEn: english,
@@ -1078,7 +1061,8 @@ function PurchaseDialog({
                 name="np-kind"
                 onChange={() => {
                   setKind(choice);
-                  setError(null);
+                  // The other kind has other boxes, so it starts with no marks.
+                  clear();
                 }}
                 type="radio"
               />
@@ -1094,7 +1078,7 @@ function PurchaseDialog({
             <span className="req">{pt(language, "required")}</span>
           </label>
           <select
-            id="np-product"
+            {...box("np-product")}
             onChange={(event) => {
               const chosen = products.find(
                 (item) => item.product_id === event.currentTarget.value,
@@ -1108,7 +1092,6 @@ function PurchaseDialog({
               } else {
                 setFilledCost(null);
               }
-              setError(null);
             }}
             value={productId}
           >
@@ -1119,6 +1102,7 @@ function PurchaseDialog({
               </option>
             ))}
           </select>
+          {message("np-product")}
         </div>
       ) : (
         <>
@@ -1128,15 +1112,15 @@ function PurchaseDialog({
               <span className="req">{pt(language, "required")}</span>
             </label>
             <input
+              {...box("np-name")}
               autoComplete="off"
-              id="np-name"
               maxLength={120}
               onChange={(event) => {
                 setNameEn(event.currentTarget.value);
-                setError(null);
               }}
               value={nameEn}
             />
+            {message("np-name")}
           </div>
           <div className="ui-field">
             <label htmlFor="np-name-kh">{pt(language, "pd_name_kh")}</label>
@@ -1181,7 +1165,6 @@ function PurchaseDialog({
           inputMode="numeric"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
-            setError(null);
           }}
           value={quantity}
         />
@@ -1198,7 +1181,6 @@ function PurchaseDialog({
           onChange={(event) => {
             setCost(event.currentTarget.value);
             setFilledCost(null);
-            setError(null);
           }}
           placeholder="0.00"
           value={shownCost}
@@ -1249,11 +1231,9 @@ function PurchaseDialog({
           <p className="help">{pt(language, "np_no_storage")}</p>
         ) : (
           <select
-            aria-describedby="np-put-in-h"
-            id="np-put-in"
+            {...box("np-put-in", "np-put-in-h")}
             onChange={(event) => {
               setPutIn(event.currentTarget.value);
-              setError(null);
             }}
             value={putIn}
           >
@@ -1265,6 +1245,7 @@ function PurchaseDialog({
             ))}
           </select>
         )}
+        {message("np-put-in")}
         <p className="help" id="np-put-in-h">
           {pt(language, "np_put_in_h")}
         </p>

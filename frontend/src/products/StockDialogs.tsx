@@ -2,12 +2,17 @@
 // Adjust stock (Manager or Owner) and Add place. The server checks the stock again and refuses a
 // movement that would take a place below 0.
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
-import { moneyFault, quantityFault, useBoxMarks } from "./boxMarks";
+import {
+  type BoxMark,
+  moneyFault,
+  quantityFault,
+  useBoxMarks,
+} from "./boxMarks";
 import {
   type Catalogue,
   centsFromText,
@@ -59,7 +64,8 @@ function held(place: Place, productId: string): string | null {
 }
 
 function PlaceSelect({
-  id,
+  box,
+  message,
   label,
   language,
   places,
@@ -67,7 +73,9 @@ function PlaceSelect({
   value,
   onChange,
 }: {
-  id: string;
+  box: BoxMark;
+  /** What is wrong, under a marked box. */
+  message: ReactNode;
   label: string;
   language: Language;
   places: Place[];
@@ -77,12 +85,12 @@ function PlaceSelect({
 }) {
   return (
     <div className="ui-field">
-      <label htmlFor={id}>
+      <label htmlFor={box.id}>
         {label}
         <span className="req">{pt(language, "required")}</span>
       </label>
       <select
-        id={id}
+        {...box}
         onChange={(event) => {
           onChange(event.currentTarget.value);
         }}
@@ -101,6 +109,7 @@ function PlaceSelect({
           );
         })}
       </select>
+      {message}
     </div>
   );
 }
@@ -158,39 +167,32 @@ export function MovementDialog({
   const there = source === null ? null : (held(source, productId) ?? "0");
   const costFault =
     mode === "PURCHASE" ? moneyFault(language, typedCost) : null;
-  const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
-    "md-qty":
-      product === null
-        ? null
-        : quantityFault(language, quantity, product.measure_unit, there),
+  const unit = product?.measure_unit ?? null;
+  const noPlace = pt(language, "e_place");
+  const samePlace =
+    source !== null && target !== null && keyOf(source) === keyOf(target);
+  const { box, message, foot, wrong, refuse } = useBoxMarks(failure, {
+    "md-product": product === null ? pt(language, "e_product") : null,
+    "md-qty": quantityFault(language, quantity, unit, there),
+    "md-from": takes && source === null ? noPlace : null,
+    "md-to":
+      puts && target === null
+        ? noPlace
+        : samePlace
+          ? pt(language, "e_same")
+          : null,
     "md-cost": costFault,
+    "md-reason":
+      mode === "ADJUST" && reason.trim() === ""
+        ? pt(language, "e_reason")
+        : null,
   });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (product === null) {
-      setError(pt(language, "e_product"));
-      return;
-    }
-    const amount = quantityFromText(quantity, product.measure_unit);
-    if (amount === null || costFault !== null) {
+    const amount = unit === null ? null : quantityFromText(quantity, unit);
+    if (wrong || product === null || amount === null) {
       refuse();
-      return;
-    }
-    if ((takes && source === null) || (puts && target === null)) {
-      setError(pt(language, "e_place"));
-      return;
-    }
-    if (source !== null && target !== null && keyOf(source) === keyOf(target)) {
-      setError(pt(language, "e_same"));
-      return;
-    }
-    if (there !== null && Number(amount) > Number(there)) {
-      refuse();
-      return;
-    }
-    if (mode === "ADJUST" && reason.trim() === "") {
-      setError(pt(language, "e_reason"));
       return;
     }
     const purchase = mode === "PURCHASE";
@@ -241,7 +243,6 @@ export function MovementDialog({
                   setProductId("");
                   setFrom("");
                   setTo("");
-                  setError(null);
                 }}
                 type="radio"
               />
@@ -256,11 +257,10 @@ export function MovementDialog({
           <span className="req">{pt(language, "required")}</span>
         </label>
         <select
-          id="md-product"
+          {...box("md-product")}
           onChange={(event) => {
             setProductId(event.currentTarget.value);
             setFrom("");
-            setError(null);
           }}
           value={productId}
         >
@@ -271,6 +271,7 @@ export function MovementDialog({
             </option>
           ))}
         </select>
+        {message("md-product")}
       </div>
       <div className="ui-field">
         <label htmlFor="md-qty">
@@ -283,7 +284,6 @@ export function MovementDialog({
           inputMode="decimal"
           onChange={(event) => {
             setQuantity(event.currentTarget.value);
-            setError(null);
           }}
           value={quantity}
         />
@@ -291,13 +291,11 @@ export function MovementDialog({
       </div>
       {takes && (
         <PlaceSelect
-          id="md-from"
+          box={box("md-from")}
           label={pt(language, mode === "TRANSFER" ? "md_from" : "md_take_from")}
           language={language}
-          onChange={(key) => {
-            setFrom(key);
-            setError(null);
-          }}
+          message={message("md-from")}
+          onChange={setFrom}
           places={sources}
           productId={productId}
           value={from}
@@ -305,13 +303,11 @@ export function MovementDialog({
       )}
       {puts && (
         <PlaceSelect
-          id="md-to"
+          box={box("md-to")}
           label={pt(language, mode === "TRANSFER" ? "md_to" : "md_put_in")}
           language={language}
-          onChange={(key) => {
-            setTo(key);
-            setError(null);
-          }}
+          message={message("md-to")}
+          onChange={setTo}
           places={locations.places}
           productId={productId}
           value={to}
@@ -339,7 +335,6 @@ export function MovementDialog({
               inputMode="decimal"
               onChange={(event) => {
                 setCost(event.currentTarget.value);
-                setError(null);
               }}
               placeholder={
                 product?.cost_usd_cents == null
@@ -398,15 +393,15 @@ export function MovementDialog({
             </span>
           </label>
           <textarea
-            id="md-reason"
+            {...box("md-reason")}
             maxLength={500}
             onChange={(event) => {
               setReason(event.currentTarget.value);
-              setError(null);
             }}
             rows={2}
             value={reason}
           />
+          {message("md-reason")}
         </div>
       )}
       {foot !== null && (
