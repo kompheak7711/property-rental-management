@@ -987,14 +987,21 @@ function PurchaseDialog({
   const [nameKh, setNameKh] = useState("");
   const [category, setCategory] = useState("FURNITURE");
   const [quantity, setQuantity] = useState("1");
+  // The cost the person typed, and apart from it the last cost of the chosen
+  // product, which the form fills in: null when there is none in the box.
   const [cost, setCost] = useState("");
+  const [filledCost, setFilledCost] = useState<string | null>(null);
   const [supplier, setSupplier] = useState("");
   const [receipt, setReceipt] = useState("");
   const [putIn, setPutIn] = useState("");
+  // A new product uses nothing of the product chosen under Reorder purchase.
   const product =
-    products.find((item) => item.product_id === productId) ?? null;
+    kind === "REORDER"
+      ? (products.find((item) => item.product_id === productId) ?? null)
+      : null;
+  const shownCost = kind === "REORDER" ? (filledCost ?? cost) : cost;
   const amount = quantityFromText(quantity, product?.measure_unit ?? "PIECE");
-  const typedCost = centsFromText(cost);
+  const typedCost = centsFromText(shownCost);
   const { box, message, foot, setError, refuse } = useBoxMarks(failure, {
     "np-qty":
       amount !== null || (kind === "REORDER" && product === null)
@@ -1034,7 +1041,7 @@ function PurchaseDialog({
       return;
     }
     onSave({
-      product: kind === "REORDER" ? product : null,
+      product,
       nameEn: english,
       nameKh: nameKh.trim() === "" ? null : nameKh.trim(),
       category,
@@ -1093,9 +1100,13 @@ function PurchaseDialog({
                 (item) => item.product_id === event.currentTarget.value,
               );
               setProductId(event.currentTarget.value);
-              // The last cost is filled in.
+              // The last cost is filled in, in place of a typed cost. With no
+              // last cost, a typed cost stays and a filled-in one goes.
               if (chosen?.cost_usd_cents != null) {
-                setCost((chosen.cost_usd_cents / 100).toFixed(2));
+                setFilledCost((chosen.cost_usd_cents / 100).toFixed(2));
+                setCost("");
+              } else {
+                setFilledCost(null);
               }
               setError(null);
             }}
@@ -1186,10 +1197,11 @@ function PurchaseDialog({
           inputMode="decimal"
           onChange={(event) => {
             setCost(event.currentTarget.value);
+            setFilledCost(null);
             setError(null);
           }}
           placeholder="0.00"
-          value={cost}
+          value={shownCost}
         />
         {message("np-cost")}
         {product !== null && typedCost !== null && typedCost > 0 && (
