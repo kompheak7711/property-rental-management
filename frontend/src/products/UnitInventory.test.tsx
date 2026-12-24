@@ -881,3 +881,268 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
     expect(fresh.addProduct).not.toHaveBeenCalled();
   });
 });
+
+describe("New purchase uses nothing of a product chosen before (T93)", () => {
+  const CABLE = product({
+    product_id: "p-cable",
+    sku: "P0005",
+    name_en: "Cable",
+    name_kh: null,
+    measure_unit: "METRE",
+    stock: "0",
+  });
+  /** A product that was never bought: it has no last cost. */
+  const SHELF = product({
+    product_id: "p-shelf",
+    sku: "P0006",
+    name_en: "Shelf",
+    name_kh: null,
+    category_code: "FURNITURE",
+    cost_usd_cents: null,
+    price_usd_cents: null,
+    real_mark_up_basis_points: null,
+    stock: "0",
+  });
+
+  const BOXES = {
+    Product: /^Product/,
+    "Name in English": /^Name in English/,
+    Qty: /^Qty/,
+    "Cost of one": /^Cost of one/,
+    Supplier: /^Supplier/,
+    "Receipt number": /^Receipt number/,
+    "Put in": /^Put in/,
+  } as const;
+  type Box = keyof typeof BOXES;
+
+  const dialog = () => screen.getByRole("dialog", { name: "New purchase" });
+
+  const boxOf = (box: Box) =>
+    within(dialog()).getByLabelText<HTMLInputElement | HTMLSelectElement>(
+      BOXES[box],
+    );
+
+  const type = (box: Box, value: string) => {
+    pick(dialog(), BOXES[box], value);
+  };
+
+  const choose = (kind: "New product" | "Reorder purchase") => {
+    fireEvent.click(within(dialog()).getByLabelText(kind));
+  };
+
+  const press = async () => {
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+    });
+  };
+
+  /** Opens New purchase again, from a new card. */
+  const openBuy = async (extra: Partial<ProductsApi> = {}) => {
+    cleanup();
+    const api = apiOf({
+      catalogue: vi.fn(() =>
+        Promise.resolve({
+          ...CATALOGUE,
+          products: [...CATALOGUE.products, CABLE, SHELF],
+        }),
+      ),
+      ...extra,
+    });
+    show(api, MANAGER);
+    const form = await openForm();
+    fireEvent.click(within(form).getByRole("button", { name: "New purchase" }));
+    await screen.findByRole("dialog", { name: "New purchase" });
+    return api;
+  };
+
+  /** The form stays open after a send, so that its boxes can be read. */
+  const refusing = (): Partial<ProductsApi> => ({
+    recordMovement: vi.fn(() =>
+      Promise.reject(new ProductsError(409, "Made-up refusal")),
+    ),
+  });
+
+  const sent = (api: ProductsApi) =>
+    vi.mocked(api.recordMovement).mock.calls.map(([, body]) => body);
+
+  const holds = (when: string, box: Box, value: string) => {
+    const found = boxOf(box).value;
+    expect
+      .soft(
+        found,
+        `${when}: the ${box} box shows "${found}" and should ${value === "" ? "be empty" : `show "${value}"`}`,
+      )
+      .toBe(value);
+  };
+
+  const marked = (when: string, box: Box) => {
+    expect
+      .soft(
+        boxOf(box).getAttribute("aria-invalid"),
+        `${when}: the ${box} box with "${boxOf(box).value}" is not marked`,
+      )
+      .toBe("true");
+  };
+
+  /** The line under Cost about the price of the chosen product; "" when there is none. */
+  const priceLine = () =>
+    within(dialog()).queryByText(/^The price is now/)?.textContent ?? "";
+
+  const noPriceLine = (when: string) => {
+    const line = priceLine();
+    expect
+      .soft(line, `${when}: the line under the Cost of one box says "${line}"`)
+      .toBe("");
+  };
+
+  it("TEST-FE-2928 New product in New purchase of the Unit inventory uses nothing of the product chosen before: its quantity is whole pieces, the old last cost and price line are gone and the saved message names the new product; what the person typed stays, and a product with no last cost does not keep the cost of another product", async () => {
+    const cases: readonly (() => Promise<void>)[] = [
+      // The unit: a new product is always counted in pieces.
+      async () => {
+        const when = "New product after a product in metres";
+        const api = await openBuy(refusing());
+        type("Product", "p-cable");
+        type("Qty", "1.5");
+        choose("New product");
+        type("Name in English", "Chair");
+        type("Cost of one", "15");
+        type("Put in", W01_KEY);
+        await press();
+        const pieces = sent(api).map((body) => body.quantity);
+        expect
+          .soft(
+            pieces,
+            `${when}: a purchase of "${pieces.join('", "')}" pieces was sent from the Qty box`,
+          )
+          .toEqual([]);
+        expect
+          .soft(
+            vi.mocked(api.addProduct).mock.calls.length,
+            `${when}: the new product was added with "1.5" in the Qty box`,
+          )
+          .toBe(0);
+        marked(when, "Qty");
+      },
+      // The cost that the form filled in, and the line about the price.
+      async () => {
+        const when = "New product after Fan, no cost typed";
+        const api = await openBuy(refusing());
+        type("Product", "p-fan");
+        choose("New product");
+        holds(when, "Cost of one", "");
+        noPriceLine(when);
+        type("Name in English", "Chair");
+        type("Put in", W01_KEY);
+        await press();
+        const costs = sent(api).map((body) => body.unit_cost_usd_cents);
+        expect
+          .soft(
+            costs,
+            `${when}: a cost of ${costs.join(", ")} cents was sent for the new product, and nobody typed it in the Cost of one box`,
+          )
+          .toEqual([]);
+      },
+      // The saved message, and what is sent.
+      async () => {
+        const when = "New product after Fan, with a typed cost";
+        const api = await openBuy();
+        type("Product", "p-fan");
+        choose("New product");
+        type("Name in English", "Chair");
+        type("Cost of one", "15");
+        type("Put in", W01_KEY);
+        noPriceLine(when);
+        await press();
+        const notice = await screen.findByText(/ bought\.$/);
+        const said = notice.textContent.trim();
+        expect
+          .soft(said, `${when}: the saved message is "${said}"`)
+          .toBe("Chair bought.");
+        expect
+          .soft(
+            sent(api).map((body) => [
+              body.product_id,
+              body.quantity,
+              body.unit_cost_usd_cents,
+            ]),
+            `${when}: the product, the quantity and the cost that were sent`,
+          )
+          .toEqual([["p-chair", "1", 1_500]]);
+      },
+      // What the person typed stays, in both directions.
+      async () => {
+        const typed = [
+          ["Qty", "3"],
+          ["Cost of one", "12.50"],
+          ["Supplier", "Made-up shop"],
+          ["Receipt number", "R-1"],
+          ["Put in", W01_KEY],
+        ] as const;
+        await openBuy();
+        type("Product", "p-fan");
+        for (const [box, value] of typed) type(box, value);
+        choose("New product");
+        for (const [box, value] of typed)
+          holds("New product after Fan, every box typed", box, value);
+        choose("Reorder purchase");
+        for (const [box, value] of typed)
+          holds("Back to Reorder purchase, every box typed", box, value);
+      },
+      // Back again: the product, its last cost and its unit are there.
+      async () => {
+        const when = "Back to Reorder purchase of a product in metres";
+        const api = await openBuy(refusing());
+        type("Product", "p-cable");
+        type("Qty", "1.5");
+        type("Put in", W01_KEY);
+        choose("New product");
+        choose("Reorder purchase");
+        holds(when, "Product", "p-cable");
+        holds(when, "Cost of one", "25.00");
+        expect
+          .soft(
+            priceLine(),
+            `${when}: the line about the price under the Cost of one box`,
+          )
+          .toContain("The price is now $30.00.");
+        await press();
+        expect
+          .soft(
+            sent(api).map((body) => [
+              body.product_id,
+              body.quantity,
+              body.unit_cost_usd_cents,
+            ]),
+            `${when}: the product, the quantity and the cost that were sent`,
+          )
+          .toEqual([["p-cable", "1.5", 2_500]]);
+      },
+      // Inside Reorder purchase: a product with no last cost.
+      async () => {
+        await openBuy();
+        type("Product", "p-fan");
+        type("Product", "p-shelf");
+        holds(
+          "Reorder purchase of Shelf (no last cost) after Fan",
+          "Cost of one",
+          "",
+        );
+      },
+      async () => {
+        await openBuy();
+        type("Product", "p-fan");
+        type("Cost of one", "12.50");
+        type("Product", "p-shelf");
+        holds(
+          "Reorder purchase of Shelf (no last cost) after Fan with a typed cost",
+          "Cost of one",
+          "12.50",
+        );
+      },
+    ];
+    for (const one of cases) await one();
+  });
+});
