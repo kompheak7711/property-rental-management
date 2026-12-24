@@ -2137,3 +2137,777 @@ describe("UX-45 Receive payment: a failed read never takes a saved payment or th
     }
   });
 });
+
+const TENANT = LIM;
+const SECOND = "customer-second";
+const PAYERS = new Map([
+  [TENANT, "Test Tenant"],
+  [SECOND, "Second Tenant"],
+  [GUEST, "Test Guest"],
+]);
+const TENANTS: InvoicesData = {
+  ...DATA,
+  names: new Map([
+    [TENANT, "Test Tenant"],
+    [SECOND, "Second Tenant"],
+  ]),
+  customerUnits: new Map([
+    [TENANT, "U204"],
+    [SECOND, "U101"],
+  ]),
+  customerLeases: new Map([
+    [TENANT, "lease-one"],
+    [SECOND, "lease-two"],
+  ]),
+};
+
+/** The ways in which no clear answer comes back. */
+const NO_NETWORK = new InvoiceClientError(null, "NETWORK", true);
+const SERVER_DOWN = new InvoiceClientError(503, "SERVICE_UNAVAILABLE", true);
+const NOT_READABLE = new InvoiceClientError(201, "INVALID_RESPONSE", true);
+
+/**
+ * What happens to one send. "not arrived": it never reaches the server. "answer lost": the server
+ * handles it, and its answer does not come back. "late": the same as "not arrived" for the person,
+ * but it reaches the server when the test calls `arrive`. An error: the server refuses it.
+ */
+type Send =
+  | "answer"
+  | "not arrived"
+  | "answer lost"
+  | "late"
+  | InvoiceClientError;
+
+/**
+ * A small server that saves as the real one does (`app.receive_payment`, migration 20270311_230):
+ * it looks for the key first. A stored key with the same values gives the first answer again, and
+ * with other values it is refused; neither saves. A key that is not stored is a normal payment,
+ * and a refused payment keeps no key. A new key is a new payment.
+ */
+function paymentServer(sends: Send[], unclear = NO_NETWORK) {
+  const owed = new Map<string, PayableItem[]>([
+    [TENANT, ITEMS],
+    [GUEST, GUEST_ITEMS],
+  ]);
+  const stored = new Map<string, { values: string; result: ReceiveResult }>();
+  const keys = new Set<string>();
+  const saved: string[] = [];
+  const late: (() => void)[] = [];
+
+  const save = (
+    input: ReceiveInput,
+    key: string,
+    refusal?: InvoiceClientError,
+  ): ReceiveResult => {
+    const values = JSON.stringify(input);
+    const first = stored.get(key);
+    if (first !== undefined) {
+      if (first.values !== values)
+        throw new InvoiceClientError(409, "IDEMPOTENCY_KEY_REUSED", false);
+      return first.result;
+    }
+    if (refusal !== undefined) throw refusal;
+
+    const payer = input.payer_customer_id;
+    const items = owed.get(payer) ?? [];
+    const cents =
+      input.usd_accounting_amount?.minor_units ?? input.amount.minor_units;
+    const pays = new Map(
+      input.pays.targets.map((target) => [
+        target.invoice_id ?? target.late_payment_charge_id ?? "",
+        target.amount_usd_cents,
+      ]),
+    );
+    const named = input.pays.mode === "NAMED";
+    // Oldest first: the ticks must be what the server itself would pay now.
+    let rest = cents;
+    const oldest = items.flatMap((item) => {
+      const amount = Math.min(rest, item.owed);
+      rest -= amount;
+      return amount > 0 ? [[item.id, amount]] : [];
+    });
+    const changed = named
+      ? [...pays].some(
+          ([id, amount]) =>
+            amount > (items.find((item) => item.id === id)?.owed ?? 0),
+        )
+      : JSON.stringify([...pays]) !== JSON.stringify(oldest);
+    if (changed)
+      throw new InvoiceClientError(409, "RECEIVE_PAYMENT_CHANGED", false);
+    const credit =
+      cents - [...pays.values()].reduce((total, amount) => total + amount, 0);
+    const still = items
+      .map((item) => ({ ...item, owed: item.owed - (pays.get(item.id) ?? 0) }))
+      .filter((item) => item.owed > 0);
+    if (named && credit > 0 && still.length > 0)
+      throw new InvoiceClientError(
+        409,
+        "RECEIVE_PAYMENT_LEFT_WHILE_OWING",
+        false,
+      );
+
+    const result: ReceiveResult = {
+      paymentId: `payment-${String(stored.size + 1)}`,
+      receiptNumber: `RCP${String(260_101 + stored.size)}`,
+      currency: input.amount.currency,
+      receivedMinor: input.amount.minor_units,
+      usdCents: cents,
+      allocations: items
+        .filter((item) => pays.has(item.id))
+        .map((item) => ({
+          kind: item.kind,
+          invoiceNumber: item.invoiceNumber,
+          amount: pays.get(item.id) ?? 0,
+        })),
+      left: 0,
+      credit,
+    };
+    stored.set(key, { values, result });
+    owed.set(payer, still);
+    saved.push(
+      `$${(cents / 100).toFixed(2)} from ${PAYERS.get(payer) ?? payer}, $${(credit / 100).toFixed(2)} of it as Credit`,
+    );
+    return result;
+  };
+
+  return {
+    saved,
+    keys,
+    payable: vi.fn<PaymentsApi["payable"]>((_property, customer) =>
+      Promise.resolve(owed.get(customer) ?? []),
+    ),
+    receive: vi.fn<PaymentsApi["receive"]>(
+      (_property, input, key) =>
+        new Promise((resolve) => {
+          keys.add(key);
+          const send = sends.shift() ?? "answer";
+          if (send === "not arrived") throw unclear;
+          if (send === "late" || send === "answer lost") {
+            const handle = () => {
+              try {
+                save(input, key);
+              } catch {
+                // Refused: nothing is saved, and nobody hears of it.
+              }
+            };
+            if (send === "late") late.push(handle);
+            else handle();
+            throw unclear;
+          }
+          if (send === "answer") {
+            resolve(save(input, key));
+            return;
+          }
+          // Only a 409 comes from the place that looks for the key; the others come before it.
+          if (send.status !== 409) throw send;
+          resolve(save(input, key, send));
+        }),
+    ),
+    /** The late sends reach the server now. */
+    arrive: () => {
+      for (const handle of late.splice(0)) handle();
+    },
+  };
+}
+type PaymentServer = ReturnType<typeof paymentServer>;
+
+const NO_ANSWER =
+  "No answer came back, so it is not known whether the payment was saved. Press Receive payment again: the same payment is saved only once.";
+const STILL_CHANGED =
+  "This Customer's Invoices changed meanwhile, so this press did not go through. Check the ticks, then press Receive payment again.";
+const STILL_REFUSED =
+  "This press did not go through. Check the values, then press Receive payment again.";
+const ANSWER_NOT_FETCHED =
+  "An earlier press was saved. What you entered after it was not. Press Receive payment again to see the saved payment, or look in Payments. Do not record it again.";
+
+/** A text that names payments, such as "$400.00 from Test Tenant", between two fixed parts. */
+interface NamingText {
+  start: string;
+  end: string;
+}
+const NOT_KNOWN: NamingText = {
+  start: "It is not known if a payment was saved: ",
+  end: ". Press Receive payment again to find out. Only one payment is saved, also if you change something first. Or look in Payments before you record it again.",
+};
+const SAVED_EARLIER: NamingText = {
+  start: "This payment was saved by an earlier press. Not saved: ",
+  end: ". If that is another payment, press Receive another payment and enter it. If the saved payment is wrong, a Manager reverses it on its Receipt.",
+};
+const EARLIER_NOT_SAVED: NamingText = {
+  start: "An earlier press was not saved: ",
+  end: ". Only this payment is saved.",
+};
+const PAYMENT_NAME =
+  /\$\d+\.\d\d from (?:Test Tenant|Second Tenant|Test Guest)/g;
+
+function naming({ start, end }: NamingText, ...payments: string[]): string {
+  return `${start}${[...payments].sort().join(", ")}${end}`;
+}
+
+/** The payments that a text names, in one fixed order: the order on the screen is not checked. */
+function inOrder(text: string): string {
+  return [NOT_KNOWN, SAVED_EARLIER, EARLIER_NOT_SAVED].reduce((found, part) => {
+    const from = found.indexOf(part.start);
+    const to = found.indexOf(part.end, from + part.start.length);
+    if (from < 0 || to < 0) return found;
+    const list = found.slice(from + part.start.length, to);
+    // Anything but names and what stands between them is left as it is, so the check shows it.
+    if (!/^(?:, and |, |; | and )*$/.test(list.replace(PAYMENT_NAME, "")))
+      return found;
+    return `${found.slice(0, from)}${naming(part, ...(list.match(PAYMENT_NAME) ?? []))}${found.slice(to + part.end.length)}`;
+  }, text);
+}
+
+function paragraphs(part: ParentNode, selector: string): string {
+  return inOrder(
+    [...part.querySelectorAll(selector)]
+      .map((element) => element.textContent.trim())
+      .join(" "),
+  );
+}
+
+/** The words of the notices in the confirm step when it is open, else on the page. */
+function noticesShown(): string {
+  const words = paragraphs(
+    screen.queryByRole("dialog") ?? document,
+    ".ui-notice p",
+  );
+  return words === "" ? "no notice" : words;
+}
+
+/** `more`: words that only the failure message shows. */
+function expectWords(where: string, wanted: string, found: string, more = "") {
+  expect
+    .soft(
+      found,
+      `Receive payment, ${where}: expected ${wanted}; found ${found}${more}`,
+    )
+    .toBe(wanted);
+}
+
+function expectNotices(where: string, wanted: string, inConfirm: boolean) {
+  const words = (open: boolean, notices: string) =>
+    `${open ? "in the confirm step" : "on the form"}: ${notices}`;
+  expectWords(
+    where,
+    words(inConfirm, wanted),
+    words(screen.queryByRole("dialog") !== null, noticesShown()),
+  );
+}
+
+/** While it is not known if a payment was saved, no word says that it was not. */
+function expectNeverNotSaved(where: string) {
+  const notices = noticesShown();
+  const wanted = "no words that the payment was not saved";
+  expectWords(
+    where,
+    wanted,
+    /not saved|nothing was saved/i.test(notices) ? notices : wanted,
+  );
+}
+
+/** Reload and closing the tab ask first, or not. */
+function expectReloadAsks(where: string, wanted: boolean) {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  const words = (asks: boolean) =>
+    asks ? "that reload asks first" : "that reload does not ask";
+  expectWords(where, words(wanted), words(event.defaultPrevented));
+}
+
+function expectPayments(
+  where: string,
+  server: PaymentServer,
+  payments: number,
+  keys: number,
+) {
+  const count = (many: number, word: string) =>
+    `${String(many)} ${word}${many === 1 ? "" : "s"}`;
+  const words = (saved: number, sent: number) =>
+    `${count(saved, "payment")} saved with ${count(sent, "key")}`;
+  expectWords(
+    where,
+    words(payments, keys),
+    words(server.saved.length, server.keys.size),
+    ` (${server.saved.join("; ")})`,
+  );
+}
+
+/** The saved payment that the page shows, and what it says about another press. */
+function resultShown(presses: number): string {
+  const after = `after ${String(presses)} press(es)`;
+  if (screen.queryByText(pyt("en", "done_pay_t")) === null)
+    return `${after} no result, but ${noticesShown()}`;
+  const notices = [...document.querySelectorAll(".ui-notice")].map((notice) =>
+    paragraphs(notice, "p"),
+  );
+  const at = notices.findIndex((words) => words.includes("Receipt RCP"));
+  const saved =
+    /^.*?Receipt RCP\d+/.exec(notices[at] ?? "")?.[0] ?? "no saved message";
+  const others = notices.flatMap((words, index) =>
+    /earlier press/i.test(words)
+      ? [
+          `${words.startsWith(SAVED_EARLIER.start) ? (index < at ? "above it " : "below it ") : ""}"${words}"`,
+        ]
+      : [],
+  );
+  return `${after} "${saved}" and ${others.join(" and ") || "no words about another press"}`;
+}
+
+/** `other`: the words about another press; words that name what was not saved stand above. */
+function expectResult(
+  where: string,
+  presses: number,
+  saved: string,
+  other: string | null,
+) {
+  const words =
+    other === null
+      ? "no words about another press"
+      : `${other.startsWith(SAVED_EARLIER.start) ? "above it " : ""}"${other}"`;
+  expectWords(
+    where,
+    `after 1 press(es) "${saved}" and ${words}`,
+    resultShown(presses),
+  );
+}
+
+describe("UX-45 Receive payment: after no clear answer, one payment is saved only once", () => {
+  it("TEST-FE-2927 (UX-45, DL-413) after no clear answer every later press keeps the key, so a changed value, Cancel, Clear, another Customer or a new list without the guest never saves the payment a second time, the warning stays until the answer is known, nothing says before that that it was not saved, and the result names what was not saved", async () => {
+    const WHEN = nowText(new Date(Date.now() - 3_600_000));
+    const cancel = () => pressInConfirm(pyt("en", "cancel"));
+
+    const open = async (server: PaymentServer) => {
+      cleanup();
+      render(
+        <ReceivePayment
+          api={api({ payable: server.payable, receive: server.receive })}
+          data={TENANTS}
+          language="en"
+          onSaved={vi.fn()}
+          propertyId="property-1"
+        />,
+      );
+      await settle();
+    };
+    /** The time is typed too, so that the same payment has the same values a minute later. */
+    const fill = async (customer: string, amount: string) => {
+      await typePayment(customer, amount);
+      type("rp-when", WHEN);
+    };
+    /** One press on Receive payment, through the confirm step when it is not open yet. */
+    const press = async () => {
+      if (screen.queryByRole("dialog") === null) await pressOnce();
+      await pressInConfirm(pyt("en", "rp_submit"));
+      await settle();
+    };
+    /** Presses until a payment shows as recorded, as the messages ask. Gives the presses. */
+    const pressOn = async () => {
+      let presses = 0;
+      while (formShown() && presses < 5) {
+        await press();
+        presses += 1;
+      }
+      return presses;
+    };
+    const clickButton = async (name: string) => {
+      const button = screen.queryByRole("button", { name });
+      if (button !== null) fireEvent.click(button);
+      await settle();
+    };
+    const clearForm = () => clickButton(pyt("en", "clear"));
+    const anotherPayment = () => clickButton(pyt("en", "done_again"));
+
+    // 1. The first payment is saved and its answer is lost. Whatever changes, it stays the one
+    // payment, and the result shows it and names what was not saved.
+    const ways: readonly {
+      way: string;
+      unclear: InvoiceClientError;
+      notSaved: string;
+      change: () => Promise<void>;
+    }[] = [
+      {
+        way: "a changed amount",
+        unclear: NO_NETWORK,
+        notSaved: "$450.00 from Test Tenant",
+        change: () => {
+          type("rp-amt", "450.00");
+          return settle();
+        },
+      },
+      {
+        way: "a changed note",
+        unclear: SERVER_DOWN,
+        notSaved: "$400.00 from Test Tenant",
+        change: () => {
+          type("rp-note", "For the oldest Invoice");
+          return settle();
+        },
+      },
+      {
+        way: "another Customer and back with another amount",
+        unclear: NOT_READABLE,
+        notSaved: "$390.00 from Test Tenant",
+        change: async () => {
+          await fill(SECOND, "250.00");
+          await fill(TENANT, "390.00");
+        },
+      },
+      {
+        way: "Clear and the payment of the next Customer",
+        unclear: NO_NETWORK,
+        notSaved: "$250.00 from Second Tenant",
+        change: async () => {
+          await clearForm();
+          await fill(SECOND, "250.00");
+        },
+      },
+    ];
+    const FIRST_SAVED = "$400.00 from Test Tenant. Receipt RCP260101";
+    let server = paymentServer([]);
+    let where = "";
+    let presses = 0;
+    for (const { way, unclear, notSaved, change } of ways) {
+      server = paymentServer(["answer lost"], unclear);
+      await open(server);
+      await fill(TENANT, "400.00");
+      await press();
+      await cancel();
+      await change();
+      presses = await pressOn();
+      where = `no clear answer then ${way}`;
+      expectPayments(where, server, 1, 1);
+      expectResult(
+        where,
+        presses,
+        FIRST_SAVED,
+        naming(SAVED_EARLIER, notSaved),
+      );
+    }
+    // The money of the next Customer is entered again, as the result says: a payment of its own.
+    await anotherPayment();
+    expectNotices(`${where}, Receive another payment`, "no notice", false);
+    await fill(SECOND, "250.00");
+    presses = await pressOn();
+    where = `${where}, entered again after the result`;
+    expectPayments(where, server, 2, 2);
+    expectResult(
+      where,
+      presses,
+      "$250.00 from Second Tenant. Receipt RCP260102",
+      null,
+    );
+
+    // 2 and 7. A press that is refused, or never sent. After no clear answer it never says that
+    // the payment was not saved. With only clear answers it says and sends what it did before.
+    const REFUSED =
+      "The payment was not saved. Check the values and try again.";
+    const left = (rest: string) =>
+      `${rest} is left and other Invoices are still unpaid. Tick another Invoice.`;
+    const tooMany =
+      "This Customer owes more than 100 items. Tick only what the Customer names.";
+    const refusals: readonly {
+      what: string;
+      error: InvoiceClientError;
+      /** After no clear answer, under the words that it is not known. */
+      later: (rest: string) => string;
+      /** With only clear answers. */
+      alone: (rest: string) => string;
+      closes?: boolean;
+      byHand?: boolean;
+    }[] = [
+      {
+        what: "a refusal: the Invoices changed",
+        error: new InvoiceClientError(409, "RECEIVE_PAYMENT_CHANGED", false),
+        later: () => STILL_CHANGED,
+        alone: () =>
+          "This Customer's Invoices changed meanwhile, so nothing was saved. The list now shows what is owed; check the ticks and press Receive payment again.",
+        closes: true,
+      },
+      {
+        what: "a refusal: money is left",
+        error: new InvoiceClientError(
+          409,
+          "RECEIVE_PAYMENT_LEFT_WHILE_OWING",
+          false,
+        ),
+        later: left,
+        alone: left,
+        // The server says this only for ticks set by hand.
+        byHand: true,
+      },
+      {
+        what: "a refusal: too many items",
+        error: new InvoiceClientError(409, "RECEIVE_PAYMENT_TOO_MANY", false),
+        later: () => tooMany,
+        alone: () => tooMany,
+      },
+      {
+        what: "a refusal: a conflict",
+        error: new InvoiceClientError(409, "CONFLICT", false),
+        later: () => STILL_REFUSED,
+        alone: () => REFUSED,
+      },
+      {
+        what: "a refusal: no right",
+        error: new InvoiceClientError(403, "FORBIDDEN", false),
+        later: () => STILL_REFUSED,
+        alone: () => REFUSED,
+      },
+      {
+        what: "a refusal: a wrong value",
+        error: new InvoiceClientError(422, "VALIDATION_ERROR", false),
+        later: () => STILL_REFUSED,
+        alone: () => REFUSED,
+      },
+      {
+        what: "a press that is never sent",
+        error: new InvoiceClientError(null, "WORKSPACE_INVALIDATED", false),
+        later: () => STILL_REFUSED,
+        alone: () => REFUSED,
+      },
+    ];
+    for (const { what, error, later, alone, closes, byHand } of refusals)
+      for (const changed of [false, true])
+        for (const unclearFirst of [true, false]) {
+          server = paymentServer(
+            unclearFirst ? ["not arrived", error] : [error],
+          );
+          await open(server);
+          await fill(TENANT, "500.00");
+          if (byHand === true) {
+            // Everything stays ticked, now by hand; a tick fills the amount, so it is typed again.
+            fireEvent.click(tickBox(2));
+            fireEvent.click(tickBox(2));
+            type("rp-amt", "500.00");
+          }
+          const change = async () => {
+            if (!changed) return;
+            await cancel();
+            type("rp-amt", "510.00");
+          };
+          await press();
+          if (unclearFirst) {
+            await change();
+            await press();
+            // $435.30 is owed.
+            const reason = later(changed ? "$74.70" : "$64.70");
+            where = `no clear answer, then ${changed ? "a changed amount" : "the same values"} and ${what}`;
+            expectNeverNotSaved(where);
+            expectNotices(
+              where,
+              `${naming(NOT_KNOWN, "$500.00 from Test Tenant")} ${reason}`,
+              closes !== true,
+            );
+          } else {
+            where = `only clear answers, ${what}`;
+            expectNotices(where, alone("$64.70"), closes !== true);
+            await change();
+          }
+          presses = await pressOn();
+          where = `${where}, then ${changed && !unclearFirst ? "a changed amount that is saved" : "a press that is saved"}`;
+          expectPayments(where, server, 1, changed && !unclearFirst ? 2 : 1);
+          expectResult(
+            where,
+            presses,
+            `${changed ? "$510.00" : "$500.00"} from Test Tenant. Receipt RCP260101`,
+            changed && unclearFirst
+              ? naming(EARLIER_NOT_SAVED, "$500.00 from Test Tenant")
+              : null,
+          );
+        }
+
+    // 3. The warning stays until the answer is known, and reload asks until then.
+    const warning = naming(NOT_KNOWN, "$400.00 from Test Tenant");
+    server = paymentServer(["not arrived"]);
+    await open(server);
+    await fill(TENANT, "400.00");
+    await press();
+    expectNotices("no clear answer", NO_ANSWER, true);
+    await cancel();
+    expectNotices("no clear answer then Cancel", warning, false);
+    expectReloadAsks("no clear answer then Cancel", true);
+    await pressOnce();
+    expectNotices("the confirm step opened again", warning, true);
+    await cancel();
+    type("rp-cust", SECOND);
+    await settle();
+    expectNotices("no clear answer then another Customer", warning, false);
+    expectReloadAsks("no clear answer then another Customer", true);
+    await clearForm();
+    expectNotices("no clear answer then Clear", warning, false);
+    expectReloadAsks("no clear answer then Clear", true);
+    await pressOnce();
+    expectNotices("a press on the empty form after Clear", warning, false);
+    await fill(TENANT, "400.00");
+    presses = await pressOn();
+    where = "no clear answer, Clear, then the same payment entered again";
+    expectPayments(where, server, 1, 1);
+    expectResult(where, presses, FIRST_SAVED, null);
+    expectReloadAsks(where, false);
+    await anotherPayment();
+    where = `${where}, then Receive another payment`;
+    expectNotices(where, "no notice", false);
+    expectReloadAsks(where, false);
+
+    // 4. The guest's payment is saved and its answer is lost, so the new list no longer has the
+    // guest. The money is not saved again as Credit, and the result still names the guest.
+    for (const [way, notSaved, change] of [
+      [
+        "a changed amount",
+        "$125.00 from Test Guest",
+        () => {
+          type("rp-amt", "125.00");
+          return settle();
+        },
+      ],
+      [
+        "Clear and the payment of another Customer",
+        "$400.00 from Test Tenant",
+        async () => {
+          await clearForm();
+          await fill(TENANT, "400.00");
+        },
+      ],
+    ] as const) {
+      server = paymentServer(["answer lost"]);
+      const first = invoiceRead();
+      const second = invoiceRead(false);
+      // The reads after a save: they still run at the last checks.
+      await openPage(
+        [first, second, invoiceRead(false), invoiceRead(false)],
+        { payable: server.payable, receive: server.receive },
+        true,
+      );
+      await fill(GUEST, "120.00");
+      await press();
+      await cancel();
+      await second.answer();
+      await settle();
+      where =
+        "the guest, no clear answer, Cancel, a new list without the guest";
+      expectNotices(where, naming(NOT_KNOWN, "$120.00 from Test Guest"), false);
+      await change();
+      presses = await pressOn();
+      where = `${where}, then ${way}`;
+      expectPayments(where, server, 1, 1);
+      expectResult(
+        where,
+        presses,
+        "$120.00 from Test Guest. Receipt RCP260101",
+        naming(SAVED_EARLIER, notSaved),
+      );
+    }
+
+    // 5. The earlier presses were not saved: the changed payment is, once, and they are named.
+    for (const amounts of [
+      ["400.00", "450.00"],
+      ["400.00", "450.00", "460.00"],
+    ]) {
+      const earlier = amounts.slice(0, -1);
+      const last = amounts.at(-1) ?? "";
+      server = paymentServer(earlier.map(() => "not arrived"));
+      await open(server);
+      await fill(TENANT, "");
+      for (const amount of earlier) {
+        type("rp-amt", amount);
+        await press();
+        await cancel();
+      }
+      type("rp-amt", last);
+      presses = await pressOn();
+      where = `${String(earlier.length)} press(es) not saved and with no clear answer, then a changed amount`;
+      expectPayments(where, server, 1, 1);
+      expectResult(
+        where,
+        presses,
+        `$${last} from Test Tenant. Receipt RCP260101`,
+        naming(
+          EARLIER_NOT_SAVED,
+          ...earlier.map((amount) => `$${amount} from Test Tenant`),
+        ),
+      );
+    }
+    // The first press reaches the server only after the changed payment is saved.
+    server = paymentServer(["late"]);
+    await open(server);
+    await fill(SECOND, "250.00");
+    await press();
+    await cancel();
+    type("rp-amt", "260.00");
+    await pressOn();
+    server.arrive();
+    expectPayments(
+      "no clear answer, a changed amount is saved, then the first press arrives late",
+      server,
+      1,
+      1,
+    );
+
+    // 6. The server says that an earlier press was saved, and the answer of that one is lost too.
+    server = paymentServer(["answer lost", "answer", "answer lost"]);
+    await open(server);
+    await fill(TENANT, "400.00");
+    await press();
+    await cancel();
+    type("rp-amt", "450.00");
+    await press();
+    where = "an earlier press was saved, and its answer cannot be fetched";
+    expectNotices(where, ANSWER_NOT_FETCHED, true);
+    presses = await pressOn();
+    where = `${where}, the next press`;
+    expectPayments(where, server, 1, 1);
+    expectResult(
+      where,
+      presses,
+      FIRST_SAVED,
+      naming(SAVED_EARLIER, "$450.00 from Test Tenant"),
+    );
+
+    // 8. Two presses with no clear answer, and one of them was saved: a third press with other
+    // values finds it, whichever it was, and the result names both of the others.
+    for (const [which, sends, saved, notSaved] of [
+      [
+        "second",
+        ["not arrived", "answer lost"],
+        "$450.00",
+        ["$400.00 from Test Tenant", "$460.00 from Test Tenant"],
+      ],
+      [
+        "first",
+        ["answer lost", "answer lost"],
+        "$400.00",
+        ["$450.00 from Test Tenant", "$460.00 from Test Tenant"],
+      ],
+    ] as const) {
+      server = paymentServer([...sends]);
+      await open(server);
+      await fill(TENANT, "400.00");
+      await press();
+      await cancel();
+      type("rp-amt", "450.00");
+      await press();
+      where = `two presses with no clear answer, the ${which} one saved`;
+      expectNeverNotSaved(where);
+      await cancel();
+      // How the warning names two payments is not fixed by the plan, so only its start is checked.
+      const kept = noticesShown();
+      const warned = `a warning that starts with "${NOT_KNOWN.start}"`;
+      expectWords(
+        `${where}, then Cancel`,
+        warned,
+        kept.startsWith(NOT_KNOWN.start) ? warned : kept,
+      );
+      type("rp-amt", "460.00");
+      presses = await pressOn();
+      where = `${where}, then a third press with other values`;
+      expectPayments(where, server, 1, 1);
+      expectResult(
+        where,
+        presses,
+        `${saved} from Test Tenant. Receipt RCP260101`,
+        naming(SAVED_EARLIER, ...notSaved),
+      );
+    }
+  });
+});
