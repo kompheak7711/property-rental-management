@@ -41,6 +41,11 @@ export interface BuildingChoice {
   buildingOfUnitNumber: (
     unitNumber: string | null | undefined,
   ) => Building | null;
+  /** How the Units were read. Until "read" the building of a Unit is not known, and showsUnit
+   * hides nothing. Always "read" with one building, where nothing is read. */
+  unitsRead: "loading" | "failed" | "read";
+  /** Reads the Units again, for Retry after a failed read. */
+  readAgain: () => void;
 }
 
 const ALL: BuildingChoice = {
@@ -50,6 +55,8 @@ const ALL: BuildingChoice = {
   showsUnit: () => true,
   buildingOfUnit: () => null,
   buildingOfUnitNumber: () => null,
+  unitsRead: "read",
+  readAgain: () => undefined,
 };
 
 const Context = createContext<BuildingChoice>(ALL);
@@ -100,26 +107,12 @@ export function BuildingChoiceProvider({
     string
   > | null>(null);
   const [chosenId, setChosenId] = useState<string | null>(readSaved);
+  const [unitsRead, setUnitsRead] =
+    useState<BuildingChoice["unitsRead"]>("loading");
   const sequence = useRef(0);
 
-  useEffect(() => {
-    if (propertyId === "") return;
-    const operation = ++sequence.current;
-    void (async () => {
-      let found: Building[];
-      try {
-        found = activeBuildings((await buildingApi.list(propertyId)).items);
-      } catch {
-        // Not readable (no right, or the server is away): every record shows.
-        found = [];
-      }
-      if (operation !== sequence.current) return;
-      setBuildings(found);
-      if (found.length < 2) {
-        setUnitBuilding(null);
-        setNumberBuilding(null);
-        return;
-      }
+  const readUnits = useCallback(
+    async (operation: number) => {
       try {
         const map = new Map<string, string>();
         const byNumber = new Map<string, string>();
@@ -142,15 +135,53 @@ export function BuildingChoiceProvider({
         if (operation === sequence.current) {
           setUnitBuilding(map);
           setNumberBuilding(byNumber);
+          setUnitsRead("read");
         }
       } catch {
         if (operation === sequence.current) {
           setUnitBuilding(null);
           setNumberBuilding(null);
+          setUnitsRead("failed");
         }
       }
+    },
+    [propertyId, unitApi],
+  );
+
+  // The Units of another Property say nothing about this one.
+  useEffect(() => {
+    setUnitsRead("loading");
+  }, [propertyId]);
+
+  useEffect(() => {
+    if (propertyId === "") return;
+    const operation = ++sequence.current;
+    // The Units read before stay in use while they are read again.
+    setUnitsRead((before) => (before === "read" ? "read" : "loading"));
+    void (async () => {
+      let found: Building[];
+      try {
+        found = activeBuildings((await buildingApi.list(propertyId)).items);
+      } catch {
+        // Not readable (no right, or the server is away): every record shows.
+        found = [];
+      }
+      if (operation !== sequence.current) return;
+      setBuildings(found);
+      if (found.length < 2) {
+        setUnitBuilding(null);
+        setNumberBuilding(null);
+        setUnitsRead("loading");
+        return;
+      }
+      await readUnits(operation);
     })();
-  }, [buildingApi, propertyId, refreshKey, unitApi]);
+  }, [buildingApi, propertyId, readUnits, refreshKey]);
+
+  const readAgain = useCallback(() => {
+    setUnitsRead("loading");
+    void readUnits(++sequence.current);
+  }, [readUnits]);
 
   const choose = useCallback((buildingId: string | null) => {
     setChosenId(buildingId);
@@ -186,8 +217,18 @@ export function BuildingChoiceProvider({
         const id = unitBuilding.get(unitId);
         return id === undefined || id === chosen.building_id;
       },
+      unitsRead,
+      readAgain,
     };
-  }, [buildings, chosenId, choose, numberBuilding, unitBuilding]);
+  }, [
+    buildings,
+    chosenId,
+    choose,
+    numberBuilding,
+    readAgain,
+    unitBuilding,
+    unitsRead,
+  ]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

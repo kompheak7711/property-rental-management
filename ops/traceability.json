@@ -84608,6 +84608,18 @@
       "notes": "UX-15 on an overdue Invoice: Adjust and Void, in the head and in the phone's More menu, are enabled with no Manager only for a user with invoices.adjust and invoices.void, and disabled with Manager only beside them, opening no dialog, for a user without."
     },
     {
+      "test_id": "TEST-FE-2945",
+      "upstream_ids": [
+        "DL-250",
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on Invoices with one building chosen (task T106): when the Lease list or the Units read fails, a notice with Retry stands in place of the cards, the totals and the list, and Retry brings the right total; a person who may not read Leases sees a notice without Retry; while the Units are read the page says Loading; a failed Customer list changes no total; All buildings shows every Invoice."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",

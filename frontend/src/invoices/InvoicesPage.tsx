@@ -10,6 +10,7 @@ import "../shell/screens.css";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { buildingName } from "../buildingClient";
 import type { CustomerApi } from "../customerClient";
 import type { CustomerLedgerApi } from "../customerLedgerClient";
 import type { PayerCardReads } from "../payments/PayerCard";
@@ -110,18 +111,24 @@ export function InvoicesPage({
       openPageInAddress("quotations", true, "new");
   }, [active, detail]);
   const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(false);
   const sequence = useRef(0);
 
   const load = useCallback(() => {
     if (propertyId === "") return;
     const operation = ++sequence.current;
     setFailed(false);
+    setReading(true);
     void loadInvoicesData({ invoiceApi, leaseApi, customerApi }, propertyId)
       .then((loaded) => {
-        if (operation === sequence.current) setData(loaded);
+        if (operation !== sequence.current) return;
+        setData(loaded);
+        setReading(false);
       })
       .catch(() => {
-        if (operation === sequence.current) setFailed(true);
+        if (operation !== sequence.current) return;
+        setFailed(true);
+        setReading(false);
       });
   }, [customerApi, invoiceApi, leaseApi, propertyId]);
 
@@ -165,24 +172,30 @@ export function InvoicesPage({
     );
   }
 
-  const failure = failed && (
+  const leasesRead = data?.leaseList === "read";
+  // Retry reads only what failed: the lists of this page, the Units of the building choice.
+  const retry = () => {
+    if (failed || !leasesRead) load();
+    if (choice.unitsRead === "failed") choice.readAgain();
+  };
+  const notice = (text: string, withRetry: boolean) => (
     <div className="ui-notice warn" role="status">
       <Icon name="alert" />
-      <p>{ivt(language, "failed")}</p>
-      <button className="ui-btn" onClick={load} type="button">
-        {ivt(language, "retry")}
-      </button>
+      <p>{text}</p>
+      {withRetry && (
+        <button className="ui-btn" onClick={retry} type="button">
+          {ivt(language, "retry")}
+        </button>
+      )}
     </div>
   );
-  if (data === null) {
-    return (
-      failure || (
-        <p className="ui-muted" role="status">
-          {ivt(language, "loading")}
-        </p>
-      )
-    );
-  }
+  const loading = (
+    <p className="ui-muted" role="status">
+      {ivt(language, "loading")}
+    </p>
+  );
+  const failure = failed && notice(ivt(language, "failed"), true);
+  if (data === null) return failure || loading;
   if (editId !== null && may("invoices.create")) {
     return (
       <CreateInvoice
@@ -194,6 +207,27 @@ export function InvoicesPage({
         onSaved={load}
         propertyId={propertyId}
       />
+    );
+  }
+  // T106 (UX-45): one building is chosen, and without the Leases and the Units the app does not
+  // know which Invoices are its own. A total of all buildings under its name would be untrue, so
+  // a notice stands in place of the cards, the totals and the list.
+  if (choice.chosen !== null && (!leasesRead || choice.unitsRead !== "read")) {
+    if (failure) return failure;
+    const noRight = !leasesRead && !may("leases.read");
+    if (choice.unitsRead === "loading" || (reading && !leasesRead && !noRight))
+      return loading;
+    return notice(
+      ivt(
+        language,
+        noRight
+          ? "building_no_right"
+          : leasesRead
+            ? "building_units_failed"
+            : "building_leases_failed",
+        buildingName(language, choice.chosen),
+      ),
+      !noRight,
     );
   }
   return (

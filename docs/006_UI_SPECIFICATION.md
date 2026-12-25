@@ -179,6 +179,8 @@ SQL, secrets, or unauthorized record existence.
 
 Built on Receive payment (task T100): the Invoice, Lease and Customer lists count as one read. When one fails, the page says so with Retry. When the lists were loaded before, the form or the result stays with them and says that the list of Customers may be old.
 
+Built on Invoices (task T106): with one building chosen, a failed read of the Leases or the Units shows a notice with Retry in place of the cards, the totals and the list. With All buildings the Invoices show as before.
+
 ## UI-015 — Conflict
 
 Concurrency or stale-version conflicts state that data changed, reload the current
@@ -192,6 +194,8 @@ restricted data. Authentication expiry directs the user through reauthentication
 without replaying a financial command blindly.
 
 Built on Receive payment (task T100): a person who may not read Leases or Customers still gets the form. It says which list the account cannot see and what is missing, with no Retry.
+
+Built on Invoices (task T106): with one building chosen, a person who may not read Leases sees a notice that says so, with no Retry, in place of the cards, the totals and the list. With All buildings the Invoices show.
 
 ## UI-017 — Success
 
