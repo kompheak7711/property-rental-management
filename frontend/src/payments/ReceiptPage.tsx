@@ -601,14 +601,15 @@ export function ReceiptPage({
     message.current?.focus({ preventScroll: true });
     load();
   };
-  /** Cancel after a press with no clear answer: the Receipt may be old, so it is read again. */
+  /** Cancel after a press with no clear answer: the Receipt may be old, so it is read again, and
+   * "Reprint recorded. Print the copy now." of an earlier reprint goes. */
   const closeUnclear = (step: "reversal" | "reprint") => {
+    setCopy(null);
     setUnread((current) => ({ ...current, unclear: step }));
     readAgain();
   };
 
-  // The step is saved, or may be, so a read that fails after it never takes the Receipt away
-  // (UI-017).
+  // The step is or may be saved, so a failed read never takes the Receipt away (UI-017).
   const stepSent = unread.reversal || unread.reprint || unread.unclear !== null;
   if (problem !== null && !stepSent)
     return (
@@ -648,6 +649,8 @@ export function ReceiptPage({
     missing !== "rc_names_failed" &&
     !unread.reversal &&
     unread.unclear === null;
+  const reading = unread.unclear !== null && missing !== "loading";
+  const area = problem !== null || reading ? "ui-stack" : "ui-live";
 
   return (
     <>
@@ -714,8 +717,8 @@ export function ReceiptPage({
           .join(" · ")}
         title={pyt(language, "rc_title", receipt.receiptNumber ?? "—")}
       />
-      {/* "ui-live" takes no room while empty. */}
-      <div className="ui-live" ref={message} tabIndex={-1}>
+      {/* "ui-live" takes no room while empty; with words in it, it would be a grey box. */}
+      <div className={area} ref={message} tabIndex={-1}>
         {problem !== null ? (
           <ReadNotice
             language={language}
@@ -731,8 +734,7 @@ export function ReceiptPage({
             }
           />
         ) : (
-          unread.unclear !== null &&
-          missing !== "loading" && (
+          reading && (
             <p className="ui-muted" role="status">
               {pyt(language, "loading")}
             </p>

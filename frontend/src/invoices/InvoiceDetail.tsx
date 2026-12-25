@@ -314,6 +314,7 @@ export function InvoiceDetail({
   const sequence = useRef(0);
   const [late, setLate] = useState<LateChargeCard | null>(null);
   const [lateFailed, setLateFailed] = useState(false);
+  const [lateWaiting, setLateWaiting] = useState(false);
   const lateSequence = useRef(0);
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
@@ -357,6 +358,9 @@ export function InvoiceDetail({
         // An old card is never shown beside the warning.
         setLate(null);
         setLateFailed(true);
+      })
+      .finally(() => {
+        if (operation === lateSequence.current) setLateWaiting(false);
       });
   }, [invoiceId, lateApi, propertyId]);
 
@@ -370,13 +374,14 @@ export function InvoiceDetail({
       message.current?.focus({ preventScroll: true });
   }, [invoice, notice]);
 
-  /** After a conflict or a saved late-payment change the old Invoice is no longer true, so it goes
-   * at once and shows again only when a read works (UX-45, UI-015). */
+  /** After a conflict or a saved late-payment change the old Invoice is no longer true, so it goes at
+   * once. The new one shows when it is read and the read of its charge ended (UX-45, UI-015). */
   const readAgain = (next: NonNullable<typeof notice>) => {
     setDialog(null);
     setNotice(next);
     setInvoice(null);
     setLate(null);
+    setLateWaiting(lateApi !== undefined);
     load();
     loadLate();
     onChanged();
@@ -388,7 +393,7 @@ export function InvoiceDetail({
   const back = <BackLink language={language} parent="invoices" />;
   const conflict = notice?.kind === "changed";
 
-  if (invoice === null) {
+  if (invoice === null || lateWaiting) {
     return (
       <>
         {back}
