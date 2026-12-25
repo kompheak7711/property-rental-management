@@ -317,7 +317,7 @@ export function InvoiceDetail({
     | { kind: "issued"; number: string; due: string }
     | { kind: "late"; number: string }
     | { kind: "changed" | "adjusted" | "voided" }
-    /** Adjust, Bill the missed amount or Void closed after a press with no clear answer. */
+    /** Issue, Adjust, Bill the missed amount or Void closed after a press with no clear answer. */
     | { kind: "unclear"; bill: boolean }
     | null
   >(null);
@@ -406,6 +406,23 @@ export function InvoiceDetail({
   const onConflict = () => {
     readAgain({ kind: "changed" });
   };
+  const readUnclear = () => {
+    readAgain({
+      kind: "unclear",
+      bill: dialog === "adjust" && kept?.kind === "bill",
+    });
+  };
+  /** How Issue, Adjust and Void close without a save. */
+  const closing = {
+    onChanged: (unclear: boolean) => {
+      if (unclear) readUnclear();
+      else onConflict();
+    },
+    onClose: (unclear: boolean) => {
+      if (unclear) readUnclear();
+      else setDialog(null);
+    },
+  };
 
   const back = <BackLink language={language} parent="invoices" />;
   const conflict = notice?.kind === "changed";
@@ -436,9 +453,14 @@ export function InvoiceDetail({
     );
   // While no window is open: one warning for each press that is not known (DL-419, DL-421).
   if (dialog === null) {
-    if ((notice?.kind === "unclear" && !notice.bill) || kept?.kind === "adjust")
+    // A void Invoice has no Adjust button, so there the sentence says where to look (DL-423).
+    const isVoid = invoice?.status === "VOID";
+    if (kept?.kind === "adjust")
+      warn("press_unknown", isVoid ? "press_void" : "press_check");
+    else if (notice?.kind === "unclear" && !notice.bill)
       warn("press_unknown", "press_check");
-    if (kept?.kind === "bill") warn("press_unknown", "press_bill");
+    if (kept?.kind === "bill")
+      warn("press_unknown", isVoid ? "bill_void" : "press_bill");
     // Without the charge there is no Adjust charge to press.
     if (keptLate !== null)
       warn("late_unknown", "press_late", ready && late !== null);
@@ -785,26 +807,28 @@ export function InvoiceDetail({
       )}
       {dialog === "issue" && (
         <IssueDialog
+          {...closing}
           api={api}
           invoice={invoice}
           language={language}
           name={name}
-          onChanged={onConflict}
-          onClose={() => {
-            setDialog(null);
-          }}
-          onSaved={(issued) => {
-            setDialog(null);
-            setInvoice(issued);
-            setNotice(
+          onSaved={(issued, unclear) => {
+            const done: typeof notice =
               issued.due_date === null
                 ? null
                 : {
                     kind: "issued",
                     number: issued.invoice_number,
                     due: issued.due_date,
-                  },
-            );
+                  };
+            // The answer the server kept for this key can be older than the Invoice is now.
+            if (unclear) {
+              readAgain(done);
+              return;
+            }
+            setDialog(null);
+            setInvoice(issued);
+            setNotice(done);
             onChanged();
           }}
           today={today}
@@ -858,23 +882,10 @@ export function InvoiceDetail({
       )}
       {(dialog === "adjust" || dialog === "void") &&
         (() => {
-          const readUnclear = () => {
-            readAgain({
-              kind: "unclear",
-              bill: dialog === "adjust" && kept?.kind === "bill",
-            });
-          };
           const props = {
+            ...closing,
             api,
             language,
-            onChanged: (unclear: boolean) => {
-              if (unclear) readUnclear();
-              else onConflict();
-            },
-            onClose: (unclear: boolean) => {
-              if (unclear) readUnclear();
-              else setDialog(null);
-            },
             onSaved: (saved: InvoiceResource, unclear: boolean) => {
               // The answer the server kept for this key can be older than the Invoice is now.
               if (dialog === "adjust" && unclear) {

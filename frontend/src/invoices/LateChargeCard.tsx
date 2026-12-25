@@ -264,16 +264,19 @@ export function ReduceDialog({
           />
           <span>
             {ivt(language, "lt_o_red")}
-            <small className="ui-sub2">
-              {paid > 0
-                ? ivt(
-                    language,
-                    "lt_o_red_s",
-                    usdFromCents(paid),
-                    usdFromCents(card.now),
-                  )
-                : ivt(language, "lt_o_red_s0", usdFromCents(card.now))}
-            </small>
+            {/* The hints are about the charge as it is now, not about a kept press (DL-423). */}
+            {!unclear && (
+              <small className="ui-sub2">
+                {paid > 0
+                  ? ivt(
+                      language,
+                      "lt_o_red_s",
+                      usdFromCents(paid),
+                      usdFromCents(card.now),
+                    )
+                  : ivt(language, "lt_o_red_s0", usdFromCents(card.now))}
+              </small>
+            )}
           </span>
         </label>
         <label className="ui-chk">
@@ -288,11 +291,13 @@ export function ReduceDialog({
           />
           <span>
             {ivt(language, "lt_o_waive")}
-            <small className="ui-sub2">
-              {mayWaive
-                ? ivt(language, "lt_o_waive_s")
-                : ivt(language, "lt_o_waive_no", usdFromCents(paid))}
-            </small>
+            {!unclear && (
+              <small className="ui-sub2">
+                {mayWaive
+                  ? ivt(language, "lt_o_waive_s")
+                  : ivt(language, "lt_o_waive_no", usdFromCents(paid))}
+              </small>
+            )}
           </span>
         </label>
         {problems.has("pick") && (
@@ -384,7 +389,7 @@ export function ReduceDialog({
           <Problem id="lt-what-err" text={ivt(language, "lt_e_detail")} />
         )}
       </div>
-      {newAmount !== null && (newAmount === 0 || amountOk) && (
+      {newAmount !== null && (newAmount === 0 ? mayWaive : amountOk) && (
         <p className="ui-small" role="status">
           {newAmount === 0
             ? ivt(language, "lt_prev_zero", invoiceNumber)

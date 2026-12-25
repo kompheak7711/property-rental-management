@@ -1008,6 +1008,11 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
       "This is the Invoice as it is now. Check it and its History before you try again.";
     const CHECK_BILL =
       "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.";
+    // On a void Invoice, which has no Adjust button (DL-423).
+    const VOID_ADJUST =
+      "This Invoice is void now, so it cannot be adjusted any more. Its History shows if the Adjustment was saved.";
+    const VOID_BILL =
+      "This Invoice is void now, so Adjust is not there. If the missed amount was billed, a new Draft is in the list of Invoices.";
     const LATE_UNKNOWN =
       "It is not known if the late-payment change was saved.";
     const PRESS_LATE =
@@ -1021,6 +1026,8 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
       PRESS_UNKNOWN,
       CHECK_IT,
       CHECK_BILL,
+      VOID_ADJUST,
+      VOID_BILL,
       LATE_UNKNOWN,
       PRESS_LATE,
     ];
@@ -1246,6 +1253,34 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
       ].join(", ");
     };
 
+    /** The hints beside Reduce and Waive in the window of the late-payment charge. */
+    const hintsNow = () => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const hints = [...dialog.querySelectorAll('input[type="radio"]')]
+        .map((radio) =>
+          (radio.closest("label")?.textContent ?? "")
+            .trim()
+            .replace(/^(Reduce|Waive)/, "")
+            .trim(),
+        )
+        .filter((hint) => hint !== "");
+      return hints.map((hint) => `"${hint}"`).join(" and ") || "none";
+    };
+    /** The hints of an open window, while nothing is paid on the charge. */
+    const hintsAt = (charge: string) =>
+      `"A smaller amount, more than $0.00 and less than ${charge}." and "The charge becomes $0.00. Nothing is owed."`;
+    /** The facts at the top of that window, and whether it says that nothing is owed after Waive. */
+    const factsNow = () => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const fact = (name: string) =>
+        [...dialog.querySelectorAll("dt")].find(
+          (entry) => entry.textContent.trim() === name,
+        )?.nextElementSibling?.textContent ?? "not there";
+      return `Charge now ${fact("Charge now")}, Paid ${fact("Paid")}, the line that nothing is owed ${dialog.textContent.includes("The charge on INV260006 becomes $0.00. Nothing is owed.") ? "there" : "not there"}`;
+    };
+
     /** The sentences of the page, from the top down, without those of an open window. Two warnings
      * may stand in either order; a message of this test names the late-payment one last. */
     const sentencesNow = () => {
@@ -1469,6 +1504,19 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
         chargeReads: (end: "work" | "fail") => {
           chargeFails = end === "fail";
         },
+        /** A payment of $10.00 on the late-payment charge comes in on the server. */
+        pay: () => {
+          cardNow = {
+            ...cardNow,
+            paid: 1_000,
+            stillOwed: cardNow.now - 1_000,
+            paidBy: CARD.paidBy,
+          };
+        },
+        /** Another person makes the Invoice Void on the server. */
+        makeVoid: () => {
+          record("void", ["the key of another person"]);
+        },
         /** The open reads end: they fail, they get this Invoice, or they get it as it is now. */
         settle: async (end?: InvoiceResource | Error) => {
           if (!(end instanceof Error)) held = false;
@@ -1507,7 +1555,7 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
     const namesOf = (presses: Answer[]) =>
       presses.map(({ how }) => how).join(" and then ");
 
-    it("TEST-FE-2969 (UX-42, UX-45, DL-397) Reduce and Waive on the late-payment charge: after a press with no clear answer a later refusal says that it is not known, never that it was not saved, and turns the button off; the values are locked, and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; the old Invoice goes at once and is read again, and the page says that it is not known if the change was saved; an answer at a first press says what it said", async () => {
+    it("TEST-FE-2969 (UX-42, UX-45, DL-397) Reduce and Waive on the late-payment charge: after a press with no clear answer a later refusal says that it is not known, never that it was not saved, and turns the button off; the values are locked, and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; while they are locked no hint shows beside Reduce and Waive; the old Invoice goes at once and is read again, and the page says that it is not known if the change was saved; an answer at a first press says what it said", async () => {
       for (const save of [REDUCE, WAIVE]) {
         const { before } = await openPage();
         const amount = save === WAIVE ? "$0.00" : "$12.50";
@@ -1603,6 +1651,12 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
             ),
             windowNow(save),
           );
+          if (presses.length === 2)
+            check(
+              `${save.name}, ${namesOf(presses)}, the hints`,
+              "none",
+              hintsNow(),
+            );
         }
         report(`${save.name}, no clear answer and what follows it`);
 
@@ -1616,11 +1670,13 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
           await press(save.opens);
           check(where, again, windowNow(save));
           check(`${where}, the fields`, typed, valuesNow());
+          check(`${where}, the hints`, "none", hintsNow());
         };
-        const opensEmpty = async (where: string) => {
+        const opensEmpty = async (where: string, charge: string) => {
           await press(save.opens);
           check(where, fresh, windowNow(save));
           check(`${where}, the fields`, 'nothing chosen, "", ""', valuesNow());
+          check(`${where}, the hints`, hintsAt(charge), hintsNow());
         };
         const cases: [
           presses: Answer[],
@@ -1703,7 +1759,10 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
           if (save === WAIVE) continue;
 
           // The first change is settled, so the next one is a new one.
-          await opensEmpty(`${where}, saved at last and opened once more`);
+          await opensEmpty(
+            `${where}, saved at last and opened once more`,
+            amount,
+          );
           await page.send(save, GOES_THROUGH, "5.00");
           check(
             `${where}, saved at last and opened once more, what was sent`,
@@ -1757,6 +1816,23 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
         await press("Retry");
         check(`${noCharge}, and then Retry works`, unclear, pageSays());
         await opensLocked(`${noCharge}, then Retry works, opened again`);
+
+        // Money came in on the charge meanwhile, so it cannot be waived any more.
+        const paying = `${save.name}, no answer, then $10.00 is paid on the charge and Cancel, opened again`;
+        const paid = await openPage();
+        await press(save.opens);
+        await paid.send(save, NO_ANSWER);
+        paid.pay();
+        await close("Cancel");
+        await opensLocked(paying);
+        check(
+          `${paying}, the facts`,
+          "Charge now $35.30, Paid $10.00, the line that nothing is owed not there",
+          factsNow(),
+        );
+        await paid.send(save, INVALID);
+        check(`${paying} and then a 422`, notKnown, windowNow(save));
+        check(`${paying}, what was sent`, SAME_REQUEST, paid.request(save, 1));
         report(`${save.name}, the page and the window after the press`);
 
         // Nothing is unknown: the page stays as it is, and the window opens empty.
@@ -1767,12 +1843,12 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
         await close("Cancel");
         check(plain, "1 read of the Invoice", same.reads());
         check(`${plain}, the page`, words(AS_IT_WAS, [], before), pageSays());
-        await opensEmpty(`${plain}, opened again`);
+        await opensEmpty(`${plain}, opened again`, "$35.30");
         report(`${save.name}, a refusal with nothing unknown before it`);
       }
     });
 
-    it("TEST-FE-2971 (UX-45, DL-397) while a press of Adjust, Bill the missed amount or the late-payment change is not known, the page says so whenever no window is open: after another window was opened and closed, after another change was saved or met a conflict, and while the Invoice is read again; two such presses have two warnings, and one that is settled leaves the other; the sentence in the window stays while the next press runs; Adjustment saved stays above the read after it, also when that read fails", async () => {
+    it("TEST-FE-2971 (UX-45, DL-397) while a press of Adjust, Bill the missed amount or the late-payment change is not known, the page says so whenever no window is open: after another window was opened and closed, after another change was saved or met a conflict, and while the Invoice is read again; two such presses have two warnings, and one that is settled leaves the other; on a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button; the sentence in the window stays while the next press runs; Adjustment saved stays above the read after it, also when that read fails", async () => {
       const LOWERED = "the Invoice with the charge at $12.50";
       const RAISED = "the adjusted Invoice with the charge at $35.30";
       /** One press with no clear answer, and Cancel. */
@@ -1843,19 +1919,52 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
             pageSays(),
           );
         }
-        // Bill the missed amount sends the person to Adjust, which a void Invoice does not have.
-        if (kept !== BILL) {
-          const voiding = await openPage();
-          await leave(voiding, kept);
-          await press(VOID.opens);
-          await voiding.send(VOID, GOES_THROUGH);
+        // A void Invoice has no Adjust button, so the warning there says where to look.
+        const second =
+          kept === ADJUST
+            ? VOID_ADJUST
+            : kept === BILL
+              ? VOID_BILL
+              : PRESS_LATE;
+        const onVoid = (says: string[]) =>
+          words("the void Invoice with the charge at $35.30", says, [
+            "Back",
+            "Print Invoice",
+            "Adjust charge",
+          ]);
+        const madeVoid = `${where}, then the Invoice is made Void`;
+        const voiding = await openPage();
+        await leave(voiding, kept);
+        await press(VOID.opens);
+        await voiding.send(VOID, GOES_THROUGH);
+        check(madeVoid, onVoid([VOIDED, warns, second]), pageSays());
+        // It stays until the page is left.
+        await press(REDUCE.opens);
+        await close("Cancel");
+        check(
+          `${madeVoid}, Adjust charge opened and closed`,
+          onVoid([warns, second]),
+          pageSays(),
+        );
+
+        // Another person made it Void, which the read after Cancel finds.
+        const foundVoid = `${where}, and the read after Cancel finds the Invoice void`;
+        const found = await openPage();
+        found.makeVoid();
+        found.hold();
+        await leave(found, kept);
+        check(
+          `${foundVoid}, the read runs`,
+          words("no Invoice", [warns, LOADING], ["Back"]),
+          pageSays(),
+        );
+        await found.settle();
+        check(foundVoid, onVoid([warns, second]), pageSays());
+        if (kept !== REDUCE) {
+          await leave(found, REDUCE);
           check(
-            `${where}, then the Invoice is made Void`,
-            words(
-              "the void Invoice with the charge at $35.30",
-              [VOIDED, ...kept.warning],
-              ["Back", "Print Invoice", "Adjust charge"],
-            ),
+            `${foundVoid}, then a late-payment change not known`,
+            onVoid([warns, second, ...REDUCE.warning]),
             pageSays(),
           );
         }

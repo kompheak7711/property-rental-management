@@ -3137,6 +3137,546 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
         }
       }
     });
+
+    describe("Issue does the same as Void (DL-423)", () => {
+      /** The Due Date chosen in the window; null leaves it to the Settings rule. */
+      type Due = string | null;
+      const RULE_DATE = "2026-11-01";
+      const OTHER_DATE = "2026-11-05";
+      const THIRD_DATE = "2026-11-12";
+      const NEXT_DAY = "2026-10-26";
+      const PASSED = "Choose a Due Date from today on.";
+      const DRAFT = "the Draft";
+      const ISSUED = "the issued Invoice";
+      const ISSUED_ADJUSTED = "the issued Invoice that another person adjusted";
+      const NO_OTHER_DATE = "no other Due Date";
+      const dayOf = (due: string) => due.split("-").reverse().join("/");
+      const issuedText = (due: Due) =>
+        `Issued as INV260004. Due on ${dayOf(due ?? RULE_DATE)}.`;
+
+      const issuedOne = (old: InvoiceResource, due: Due): InvoiceResource => ({
+        ...old,
+        status: "UNPAID",
+        version: old.version + 1,
+        invoice_date: TODAY,
+        due_date: due ?? RULE_DATE,
+        outstanding_balance: old.adjusted_total,
+        lines: old.lines.map((line) => ({
+          ...line,
+          outstanding_balance: line.adjusted_amount,
+        })),
+      });
+
+      /** The fields of the window, with the button of its calendar. */
+      const issueFields = (dialog: Element) => {
+        const controls = [
+          ...dialog.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+            "input, .ui-date-button",
+          ),
+        ];
+        const locked = controls.filter(
+          (control) =>
+            control.disabled ||
+            control.closest("fieldset[disabled]") !== null ||
+            (control instanceof HTMLInputElement &&
+              control.type !== "checkbox" &&
+              control.readOnly),
+        ).length;
+        return locked === 0
+          ? "open"
+          : locked === controls.length
+            ? "locked"
+            : "partly locked";
+      };
+      /** The open window: its message, its buttons, its fields and what is in them. */
+      const issueWindow = () => {
+        const dialog = screen.queryByRole("dialog");
+        if (dialog === null) return "no window";
+        const says = [...dialog.querySelectorAll('[role="alert"] p')]
+          .map((entry) => `"${entry.textContent.trim()}"`)
+          .join(" and ");
+        const [other, ...typed] =
+          dialog.querySelectorAll<HTMLInputElement>("input");
+        const values =
+          other?.checked === true
+            ? `another Due Date ${typed.map((field) => `"${field.value}"`).join(", ")}`
+            : NO_OTHER_DATE;
+        return `${says === "" ? "no message" : says}, ${["Issue Invoice", "Cancel"].map((name) => buttonNow(dialog, name)).join(", ")}, fields ${issueFields(dialog)}, ${values}`;
+      };
+      const issueWith = (
+        says: string | null,
+        issue: "on" | "off",
+        fields: "open" | "locked",
+        values: string,
+        cancel: "on" | "off" = "on",
+      ) =>
+        `${says === null ? "no message" : `"${says}"`}, Issue Invoice ${issue}, Cancel ${cancel}, fields ${fields}, ${values}`;
+
+      const issuePage = (due: Due) => {
+        const text = document.body.textContent;
+        const which =
+          document.getElementById("inv-status") === null
+            ? "no Invoice"
+            : document
+                  .querySelector("h1")
+                  ?.textContent.includes("INV260004") !== true
+              ? DRAFT
+              : text.includes(`Adjusted: ${LATER}`)
+                ? ISSUED_ADJUSTED
+                : ISSUED;
+        return words(
+          which,
+          [...ON_PAGE, issuedText(due)]
+            .filter((sentence) => text.includes(sentence))
+            .sort((left, right) => text.indexOf(left) - text.indexOf(right)),
+          buttons(),
+        );
+      };
+
+      /** The buttons of this Invoice once it is issued. */
+      const issuedButtons = async () => {
+        cleanup();
+        window.location.hash = "#/invoices/inv:inv-d1";
+        show({
+          invoices: invoiceApi(
+            invoices().map((item) =>
+              item.id === "inv-d1" ? issuedOne(item, null) : item,
+            ),
+          ),
+        });
+        await waitFor(() => {
+          if (!buttons().includes("Adjust")) throw new Error("No page");
+        });
+        await settled();
+        return buttons();
+      };
+
+      /**
+       * The page of a Draft, with a server that issues it once and then gives that first result
+       * again. Its reads can be held, and each press gets the answer of the test. `savedAtFirst`:
+       * a press that gets no answer is saved.
+       */
+      const openDraft = async (due: Due, savedAtFirst = false) => {
+        cleanup();
+        const list = invoices();
+        const draft = list.find((item) => item.id === "inv-d1");
+        if (draft === undefined) throw new Error("No Draft");
+        const api = invoiceApi(list);
+        let now = draft;
+        let result: InvoiceResource | null = null;
+        let held = false;
+        let reads = 0;
+        let waiting: {
+          resolve: (found: InvoiceResource) => void;
+          reject: (reason: Error) => void;
+        }[] = [];
+        let answer = SAVED;
+        api.get = vi.fn(() => {
+          reads += 1;
+          if (!held) return Promise.resolve(now);
+          return new Promise<InvoiceResource>((resolve, reject) => {
+            waiting.push({ resolve, reject });
+          });
+        });
+        const sent: Parameters<InvoiceApi["issue"]>[] = [];
+        api.issue = vi.fn(
+          async (...request: Parameters<InvoiceApi["issue"]>) => {
+            sent.push(request);
+            const saves =
+              answer === SAVED || (savedAtFirst && answer === NO_ANSWER);
+            if (saves && result === null) {
+              result = issuedOne(now, request[3]?.due_date ?? null);
+              now = result;
+            }
+            await answer.give();
+            return result ?? now;
+          },
+        );
+        // The same reads each time, so that a new day alone reads nothing again.
+        const reading = {
+          customerApi: customerApi(),
+          invoiceApi: api,
+          invoiceDocumentApi: documentApi(),
+          leaseApi: leaseApi(),
+        };
+        const pageOn = (today: string) => (
+          <InvoicesPage
+            active
+            capabilities={null}
+            language="en"
+            propertyId="property-1"
+            today={today}
+            {...reading}
+          />
+        );
+        window.location.hash = "#/invoices/inv:inv-d1";
+        const { rerender } = render(pageOn(TODAY));
+        await waitFor(() => {
+          if (!buttons().includes("Issue Invoice")) throw new Error("No page");
+        });
+        await settled();
+        return {
+          before: buttons(),
+          sent,
+          reads: () =>
+            `${String(reads)} read${reads === 1 ? "" : "s"} of the Invoice`,
+          reading: () => waiting.length > 0,
+          hold: () => {
+            held = true;
+          },
+          /** Another person changes the Invoice on the server. */
+          change: (next: (old: InvoiceResource) => InvoiceResource) => {
+            now = next(now);
+          },
+          /** Midnight passes while the page is open. */
+          nextDay: async () => {
+            rerender(pageOn(NEXT_DAY));
+            await settled();
+          },
+          /** The open reads end: they fail, they get this Invoice, or they get it as it is now. */
+          settle: async (end?: InvoiceResource | Error) => {
+            if (!(end instanceof Error)) held = false;
+            for (const one of waiting)
+              if (end instanceof Error) one.reject(end);
+              else one.resolve(end ?? now);
+            waiting = [];
+            await settled();
+          },
+          /** Presses Issue Invoice in the window; fields that are open are filled in first. */
+          press: async (next: Answer, chosen: Due = due) => {
+            answer = next;
+            const dialog = screen.queryByRole("dialog");
+            if (dialog === null) return;
+            if (issueFields(dialog) === "open") {
+              const other = within(dialog).getByRole("checkbox");
+              if ((other as HTMLInputElement).checked !== (chosen !== null))
+                fireEvent.click(other);
+              if (chosen !== null) {
+                type("Due Date", dayOf(chosen));
+                type("Why this date", REASON);
+              }
+            }
+            await press("Issue Invoice");
+          },
+          /** One press beside the first one. */
+          request: (index: number) => {
+            const first = sent[0];
+            const one = sent[index];
+            if (first === undefined || one === undefined) return "not sent";
+            const valuesOf = (request: typeof one) =>
+              JSON.stringify([request[0], request[3]]);
+            return `${one[2] === first[2] ? "the same key" : "another key"}, ${valuesOf(one) === valuesOf(first) ? "the same values" : "other values"}, version ${String(one[1])}`;
+          },
+        };
+      };
+      const SAME_REQUEST = "the same key, the same values, version 1";
+
+      it("TEST-FE-2973 (UX-42, UX-45, DL-397) Issue, with and without another Due Date: after a press with no clear answer a later refusal says that it is not known, never that it was not saved, and turns the button off; what was chosen is locked, and every press in that window sends the same key, values and version, also when the chosen date has passed meanwhile; Cancel, Escape or a conflict then takes the old Draft away and reads it again, and the page says that it is not known if the change was saved, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page, and the window opens empty with a new key; a save after no clear answer is read again; an answer at a first press says what it said", async () => {
+        const after = await issuedButtons();
+        const choices: [name: string, due: Due][] = [
+          ["Issue", null],
+          ["Issue with another Due Date", OTHER_DATE],
+        ];
+        for (const [name, due] of choices) {
+          const { before } = await openDraft(due);
+          const typed =
+            due === null
+              ? NO_OTHER_DATE
+              : `another Due Date "${dayOf(due)}", "${REASON}"`;
+          const fresh = issueWith(null, "on", "open", NO_OTHER_DATE);
+          const refused = issueWith(REFUSED, "on", "open", typed);
+          const again = issueWith(UNKNOWN, "on", "locked", typed);
+          const notKnown = issueWith(NOT_KNOWN, "off", "locked", typed);
+          const changed = words(DRAFT, [SHOWN_AGAIN], before);
+          const unclear = words(DRAFT, [PRESS_UNKNOWN, CHECK_IT], before);
+          const done = words(ISSUED, [issuedText(due)], after);
+
+          type Row = [presses: Answer[], wanted: string];
+          const nothingUnknown: Row[] = [
+            ...[...REFUSALS, NEVER_SENT].map(
+              (refusal): Row => [[refusal], refused],
+            ),
+            [[CONFLICT], changed],
+            [[STALE], changed],
+            [[INVALID, CONFLICT], changed],
+            [[SAVED], done],
+          ];
+          const oneUnclear: Row[] = [
+            [[NO_ANSWER], again],
+            [[NOT_READY], again],
+            [[UNREADABLE], again],
+            ...REFUSALS.map((refusal): Row => [[NO_ANSWER, refusal], notKnown]),
+            [[NOT_READY, NO_RIGHT], notKnown],
+            [[INVALID, NO_ANSWER, INVALID], notKnown],
+            [[NO_ANSWER, NOT_READY], again],
+            [[NO_ANSWER, NEVER_SENT], again],
+            [[NO_ANSWER, NEVER_SENT, NO_RIGHT], notKnown],
+            [[NO_ANSWER, CONFLICT], unclear],
+            [[NO_ANSWER, STALE], unclear],
+            [[NO_ANSWER, SAVED], done],
+          ];
+          const tryRows = async (rows: Row[]) => {
+            for (const [presses, wanted] of rows) {
+              const where = `${name}, ${namesOf(presses)}`;
+              const page = await openDraft(due);
+              await press("Issue Invoice");
+              for (const one of presses) await page.press(one);
+              const shown = issueWindow();
+              check(
+                where,
+                wanted,
+                shown === "no window" ? issuePage(due) : shown,
+              );
+              const requests = new Set(
+                page.sent.map((one) => JSON.stringify(one)),
+              );
+              check(
+                `${where}, what was sent`,
+                `${String(presses.length)} time(s), 1 different request(s)`,
+                `${String(page.sent.length)} time(s), ${String(requests.size)} different request(s)`,
+              );
+            }
+          };
+          await tryRows(nothingUnknown);
+
+          // Nothing is unknown: the page stays as it is, and the window opens empty.
+          const plain = `${name}, a 422, then Cancel`;
+          const same = await openDraft(due);
+          await press("Issue Invoice");
+          await same.press(INVALID);
+          await close("Cancel");
+          check(plain, "1 read of the Invoice", same.reads());
+          check(`${plain}, the page`, words(DRAFT, [], before), issuePage(due));
+          await press("Issue Invoice");
+          check(`${plain}, opened again`, fresh, issueWindow());
+          await same.press(SAVED);
+          check(
+            `${plain}, opened again, what was sent`,
+            "another key, the same values, version 1",
+            same.request(1),
+          );
+          check(`${plain}, opened again and saved`, done, issuePage(due));
+          check(
+            `${plain}, opened again and saved, the reads`,
+            "1 read of the Invoice",
+            same.reads(),
+          );
+          report(`${name}, an answer with nothing unknown before it`);
+
+          await tryRows(oneUnclear);
+          for (const presses of [[RUNNING], [NO_ANSWER, RUNNING]]) {
+            const page = await openDraft(due);
+            await press("Issue Invoice");
+            for (const one of presses) await page.press(one);
+            check(
+              `${name}, ${namesOf(presses)}`,
+              issueWith(
+                presses.length === 1 ? null : UNKNOWN,
+                "off",
+                "locked",
+                typed,
+                "off",
+              ),
+              issueWindow(),
+            );
+          }
+          // The first press was saved, so another date can not be saved any more.
+          const other = await openDraft(due, true);
+          await press("Issue Invoice");
+          await other.press(NO_ANSWER);
+          await other.press(SAVED, THIRD_DATE);
+          check(
+            `${name}, saved with no answer, then another date is tried in the same window, what was sent`,
+            SAME_REQUEST,
+            other.request(1),
+          );
+          report(`${name}, no clear answer and what follows it`);
+
+          const reading = words(
+            "no Invoice",
+            [PRESS_UNKNOWN, LOADING],
+            ["Back"],
+          );
+          const failed = words(
+            "no Invoice",
+            [PRESS_UNKNOWN, FAILED],
+            ["Back", "Retry"],
+          );
+          const cases: [
+            presses: Answer[],
+            how: "Cancel" | "Escape" | null,
+            server: "saved" | "not saved" | "changed by another person",
+          ][] = [
+            [[NO_ANSWER], "Cancel", "saved"],
+            [[NO_ANSWER], "Escape", "not saved"],
+            [[NO_ANSWER, NO_RIGHT], "Cancel", "not saved"],
+            // A conflict closes the window by itself.
+            [[NO_ANSWER, CONFLICT], null, "saved"],
+            [[NO_ANSWER, STALE], null, "changed by another person"],
+          ];
+          for (const [presses, how, server] of cases) {
+            const where = `${name}, ${namesOf(presses)}${how === null ? "" : `, then ${how}`} (${server})`;
+            const page = await openDraft(due, server === "saved");
+            const sees = (moment: string, wanted: string) => {
+              check(`${where}, ${moment}`, wanted, issuePage(due));
+              check(`${where}, ${moment}, the focus`, "kept", focusState());
+            };
+            await press("Issue Invoice");
+            page.hold();
+            if (server === "changed by another person")
+              page.change((old) => ({ ...old, version: 2 }));
+            for (const one of presses) await page.press(one);
+            if (how !== null) await close(how);
+            check(`${where}, the window`, "no window", issueWindow());
+            check(where, "2 reads of the Invoice", page.reads());
+            sees("the read runs", reading);
+            // With no read there is nothing to wait for; the checks above name that fault.
+            if (page.reading()) {
+              await page.settle(new Error("offline"));
+              sees("the read fails", failed);
+              await press("Retry");
+              sees("the read fails, and Retry runs", reading);
+              await page.settle(new Error("offline"));
+              sees("the read fails, and Retry fails too", failed);
+              await press("Retry");
+            }
+            await page.settle();
+            sees(
+              "the Invoice is read",
+              server === "saved"
+                ? words(ISSUED, [PRESS_UNKNOWN, CHECK_IT], after)
+                : unclear,
+            );
+            check(
+              `${where}, the times it was sent`,
+              String(presses.length),
+              String(page.sent.length),
+            );
+            // An issued Invoice has no Issue Invoice button.
+            if (server === "saved") continue;
+            await press("Issue Invoice");
+            check(`${where}, opened again`, fresh, issueWindow());
+            await page.press(SAVED);
+            check(
+              `${where}, opened again, what was sent`,
+              `another key, the same values, version ${server === "not saved" ? "1" : "2"}`,
+              page.request(presses.length),
+            );
+            check(`${where}, opened again and saved`, done, issuePage(due));
+          }
+
+          // The person may no longer see this Invoice.
+          const ends: [
+            string,
+            (old: InvoiceResource) => InvoiceResource | Error,
+          ][] = [
+            ["a 403", () => new InvoiceClientError(403, "FORBIDDEN", false)],
+            ["a 404", () => new InvoiceClientError(404, "NOT_FOUND", false)],
+            [
+              "an Invoice of another Property",
+              (old) => ({ ...old, property_id: "property-2" }),
+            ],
+          ];
+          for (const [what, end] of ends) {
+            const page = await openDraft(due);
+            await press("Issue Invoice");
+            await page.press(NO_ANSWER);
+            page.hold();
+            await close("Cancel");
+            const [draft] = invoices().filter((item) => item.id === "inv-d1");
+            if (draft === undefined) throw new Error("No Draft");
+            await page.settle(end(draft));
+            check(
+              `${name}, no answer, then Cancel, and the read gets ${what}`,
+              words("no Invoice", [PRESS_UNKNOWN, NOT_FOUND], ["Back"]),
+              issuePage(due),
+            );
+          }
+          report(`${name}, the page and the window after the press`);
+
+          // The first press was saved, and then another person adjusted the Invoice. The server
+          // gives the first result again, which is older than the Invoice is now.
+          const saved = `${name}, no answer and then saved`;
+          const page = await openDraft(due, true);
+          const sees = (moment: string, wanted: string) => {
+            check(`${saved}, ${moment}`, wanted, issuePage(due));
+            check(`${saved}, ${moment}, the focus`, "kept", focusState());
+          };
+          const savedReading = words(
+            "no Invoice",
+            [issuedText(due), LOADING],
+            ["Back"],
+          );
+          const savedFailed = words(
+            "no Invoice",
+            [issuedText(due), FAILED],
+            ["Back", "Retry"],
+          );
+          await press("Issue Invoice");
+          await page.press(NO_ANSWER);
+          page.change((old) => adjustedTo(old, 3, 1000, [LATER]));
+          page.hold();
+          await page.press(SAVED);
+          check(saved, "2 reads of the Invoice", page.reads());
+          sees("the read runs", savedReading);
+          if (page.reading()) {
+            await page.settle(new Error("offline"));
+            sees("the read fails", savedFailed);
+            await press("Retry");
+            sees("the read fails, and Retry runs", savedReading);
+          }
+          await page.settle();
+          sees(
+            "the Invoice is read",
+            words(ISSUED_ADJUSTED, [issuedText(due)], after),
+          );
+          report(`${name}, a save after no clear answer`);
+        }
+
+        // Midnight passes, so the chosen Due Date is not from today on any more.
+        const today = `another Due Date "${dayOf(TODAY)}", "${REASON}"`;
+        const refusedDate = () =>
+          document.body.textContent.includes(PASSED)
+            ? "the date refused"
+            : "the date not refused";
+        const first = "Issue due today, a 422, then the day changes";
+        const plain = await openDraft(TODAY);
+        await press("Issue Invoice");
+        await plain.press(INVALID);
+        await plain.nextDay();
+        await plain.press(SAVED);
+        check(
+          first,
+          "sent 1 time(s), the date refused",
+          `sent ${String(plain.sent.length)} time(s), ${refusedDate()}`,
+        );
+        report("A date that has passed, with nothing unknown before it");
+        for (const [next, wanted] of [
+          [NO_RIGHT, issueWith(NOT_KNOWN, "off", "locked", today)],
+          [NOT_READY, issueWith(UNKNOWN, "on", "locked", today)],
+          [SAVED, words(ISSUED, [issuedText(TODAY)], after)],
+        ] as const) {
+          const where = `Issue due today, no answer, then the day changes, and then ${next.how}`;
+          const page = await openDraft(TODAY);
+          await press("Issue Invoice");
+          await page.press(NO_ANSWER);
+          await page.nextDay();
+          await page.press(next);
+          const shown = issueWindow();
+          check(
+            where,
+            wanted,
+            shown === "no window" ? issuePage(TODAY) : shown,
+          );
+          check(
+            `${where}, what was sent`,
+            `${SAME_REQUEST}, the date not refused`,
+            `${page.request(1)}, ${refusedDate()}`,
+          );
+        }
+        report("A locked date that has passed");
+      });
+    });
   });
 });
 
