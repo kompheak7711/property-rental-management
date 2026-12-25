@@ -685,10 +685,23 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
     active_application_total: usd(10_700),
     outstanding_balance: usd(34_300),
   };
+  // The charge was lowered meanwhile. The card shows the new amount in the row of that change.
   const CHANGED_CARD: LateChargeCard = {
     ...CARD,
     now: 1_250,
     stillOwed: 250,
+    changes: [
+      {
+        kind: "REDUCTION",
+        previous: 3_530,
+        resulting: 1_250,
+        at: "2026-10-24T02:00:00Z",
+        by: "Test Manager",
+        reasonCode: "WRONG_INVOICE",
+        whatHappened: "Test reason",
+        reason: "Payment recorded on the wrong Invoice",
+      },
+    ],
   };
 
   const settled = () =>
