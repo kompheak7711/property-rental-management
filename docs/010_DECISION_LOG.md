@@ -5514,6 +5514,24 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-304, DL-317, UI-094.
 - **Decision date:** 2026-12-25.
 
+## DL-418 — A failed CI job reads "failure"; a small job after it stops the others
+
+- **Type:** `OWNER DECISION` (owner, task T104 part 2, 25/12/2026: "T104 part 2 go, 1 yes, 2 no, 3 yes."). CI, one test file and documents only: no app code, route, database, money rule or right of a person changes.
+- **Before.** Since V1-060 (owner, 25/10/2026) the failing job itself cancelled the run in its last step. It was still running then, so GitHub cancelled it too. Every job read "cancelled" and none read "failure".
+- **Rule.** A job of `.github/workflows/ci.yml` never cancels its own run. After it has ended with a failure, a small stop job names it in an error line and cancels the run. The aim of V1-060 stays: the other jobs stop soon after a failure.
+- **The six stop jobs** follow the backend quality job, the frontend job, the screen checks, Dependency security, the PostgreSQL main tests and the General Ledger tests.
+- **No stop job of their own.** "Find what changed" and the four backend test parts: the backend quality job fails directly after them and has one. "PostgreSQL migration gate": it only adds up the results of other jobs.
+- **Cost.** A good run shows six skipped lines and uses no runner for them. After a failure the others stop later than before, by the start of one small job, or of two when a backend test part or "Find what changed" failed.
+- **Rights.** `actions: write` was given to every job. Now only the stop jobs have it.
+- **Not changed.** The names, conditions and time limits of the other jobs. A job that passes its time limit gets no stop, as before.
+- **Not known.** Whether GitHub writes "failure" or "cancelled" at the head of the whole run. The failing job is red in both cases.
+- **After a stop** use "Re-run all jobs": the cancelled jobs have no result.
+- **Replaces.** The form of the stop in ops/V1_060_PLAN.md (25/10/2026, 17:30): "Each job ends with a step that runs only after a failure and cancels the run".
+- **Built.** `.github/workflows/ci.yml`.
+- **Tests.** New: `test_the_stop_check_names_each_wrong_stop` and `test_a_failed_ci_job_ends_before_the_run_is_stopped`. They read the file and do not run GitHub Actions.
+- **Links:** DL-071, DL-096, DL-268, DL-269, DL-402.
+- **Decision date:** 2026-12-25.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.
