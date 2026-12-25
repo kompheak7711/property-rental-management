@@ -82147,6 +82147,28 @@
       "notes": "In Add employee the mark, the message and the summary line of a box go as soon as the box is right, without a press, and the other boxes keep theirs (task T90, UX-46): fourteen boxes, Date of birth and Salary with them. A half typed value keeps the mark, a photo over 15 MB changes the message, and a box made wrong again gets no mark before a press. The mark of Probation ends goes when a new Start date makes it right, and stays while Start date is half typed."
     },
     {
+      "test_id": "TEST-FE-2942",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A missing reason and a date that is not a real day are marked at their own box and not sent (task T91, UX-46). Change salary: Reason empty or only spaces, From empty, half typed or not a real day, and both boxes in one press. Add employee: ID end date half typed or not a real day, with its line in the error summary; an empty one is right and is not sent. The cursor goes to the first wrong box and nothing is at the foot, also when the server refused an earlier press. A mark goes without a press once its box is right, only a press sets it again, and the corrected form is sent once."
+    },
+    {
+      "test_id": "TEST-FE-2944",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Add employee and Change salary refuse what the server refuses in the pay boxes, each at its own box (task T91, UX-46): a salary over $999,999.99, also one of eight digits, an empty ABA account name, and an ABA account number that is empty or is not 6 to 30 digits and spaces. What the server takes is sent: $999,999.99, a saved number with spaces, numbers of 6 and 30 characters, Cash with no account, and in Add employee an empty Salary with no account. The ABA marks go when Cash is chosen and do not come back before a press. Change salary marks all five wrong boxes in one press, and a message changes while its mark stays."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",

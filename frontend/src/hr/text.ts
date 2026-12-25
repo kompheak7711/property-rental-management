@@ -3,7 +3,7 @@
 // /mnt/project-files/v1-1/hris/hr-words-khmer-check-2026-11-03.xlsx. Khmer marked "new" is not
 // in that sheet and needs the native check, like every Khmer text before the app is used.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -49,6 +49,7 @@ const TEXT = {
     // new
     "វាយចំនួនដូចជា 120.00។",
   ],
+  amount_high: englishOnly("Enter an amount up to $999,999.99."),
   day_bad: [
     "Choose a date.",
     // new
@@ -205,6 +206,10 @@ const TEXT = {
     // new
     "លេខគណនី ABA",
   ],
+  e_aba_name_bad: englishOnly("Enter the ABA account name."),
+  e_aba_number_bad: englishOnly(
+    "Enter the ABA account number, 6 to 30 digits.",
+  ),
   e_id: ["ID number", "លេខអត្តសញ្ញាណប័ណ្ណ"],
   // V1.3 bug fix (owner 21/11/2026): the Employee ID has its own column on Staff lists.
   e_code: ["Employee ID", "លេខបុគ្គលិក"],

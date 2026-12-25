@@ -4531,4 +4531,429 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
     );
     expect(dates.addEmployee).not.toHaveBeenCalled();
   });
+
+  // T91: what the server refuses in Add employee and Change salary is stopped in the form.
+  const NO_DATE = "Choose a date.";
+  const NO_REASON = "Enter a reason.";
+  const TOO_HIGH = "Enter an amount up to $999,999.99.";
+  const NO_ABA_NAME = "Enter the ABA account name.";
+  const BAD_ABA_NUMBER = "Enter the ABA account number, 6 to 30 digits.";
+  const SAVED_NUMBER = "000 123 456";
+
+  interface PayForm {
+    form: string;
+    button: string;
+    /** A long form lists its wrong boxes at the top. */
+    summary: boolean;
+    /** The boxes to look at, in the form's order. */
+    boxes: readonly string[];
+    /** Opens the form with every box right and an ABA account. */
+    open: (api: HrApi) => Promise<void>;
+    /** Every request that was sent. */
+    sent: (api: HrApi) => Record<string, unknown>[];
+    /** The salary and the account in a request. */
+    pay: (body: Record<string, unknown>) => unknown;
+  }
+  const PAY_FORMS: { add: PayForm; change: PayForm } = {
+    add: {
+      form: "Add employee",
+      button: "Add employee",
+      summary: true,
+      boxes: [
+        "ID end date",
+        "Salary",
+        "ABA account name",
+        "ABA account number",
+      ],
+      open: async (api) => {
+        await openFilledEmployee(api);
+        type("Salary", "300.00");
+        type(/^Payment method/, "ABA");
+        type(/^ABA account name/, "SAMPLE NAME");
+        type(/^ABA account number/, SAVED_NUMBER);
+      },
+      sent: (api) =>
+        vi.mocked(api.addEmployee).mock.calls.map(([, body]) => body),
+      pay: (body) => body.pay,
+    },
+    // The person's salary and ABA account are saved already, the number with spaces.
+    change: {
+      form: "Change salary",
+      button: "Save",
+      summary: false,
+      boxes: [
+        "Salary",
+        "ABA account name",
+        "ABA account number",
+        "From",
+        "Reason",
+      ],
+      open: async (api) => {
+        window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
+        show(
+          <EmployeesPage
+            active
+            api={api}
+            capabilities={null}
+            language="en"
+            propertyId={PROPERTY}
+          />,
+        );
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Change salary" }),
+        );
+        type(/^Reason/, "Made-up reason");
+      },
+      sent: (api) =>
+        vi.mocked(api.employeeStep).mock.calls.map(([, , body]) => body),
+      pay: (body) => ({
+        monthly_salary_usd_cents: body.monthly_salary_usd_cents,
+        payment_method: body.payment_method,
+        aba_account_name: body.aba_account_name,
+        aba_account_number: body.aba_account_number,
+      }),
+    },
+  };
+
+  /** One box: a value that the server refuses, the message for it, and a value that is right. */
+  interface Refused {
+    name: string;
+    typed: string;
+    message: string;
+    right: string;
+  }
+
+  /** The server does not answer, so a form that was sent stays open for the check. */
+  const silentApi = () =>
+    fakeApi({
+      addEmployee: vi.fn(() => new Promise<EmployeeDetail>(() => undefined)),
+      employeeStep: vi.fn(() => new Promise<EmployeeDetail>(() => undefined)),
+    });
+
+  /** Sent, or on its way: the button is off while the form saves. */
+  const wasSent = (on: PayForm, api: HrApi) =>
+    on.sent(api).length > 0 ||
+    dialog().querySelector('button[type="submit"]:disabled') !== null;
+
+  /** These boxes are marked, each with its message, and no other box of the form is. */
+  const expectMarks = (
+    on: PayForm,
+    wrong: readonly Refused[],
+    moment: string,
+  ) => {
+    for (const name of on.boxes) {
+      const message = wrong.find((one) => one.name === name)?.message ?? null;
+      // With Cash the form has no ABA boxes.
+      if (
+        message === null &&
+        within(dialog()).queryByLabelText(new RegExp(`^${name}`)) === null
+      )
+        continue;
+      expectBox(on.form, name, message, moment, on.summary);
+    }
+  };
+
+  const expectEmptyFoot = (on: PayForm, moment: string) => {
+    const foot = [...dialog().querySelectorAll('.ui-error[role="alert"]')].map(
+      (one) => one.textContent,
+    );
+    expect
+      .soft(foot, `${on.form}: the foot says "${foot.join(" | ")}", ${moment}`)
+      .toEqual([]);
+  };
+
+  const give = (wrong: readonly Refused[], value: "typed" | "right") => {
+    for (const one of wrong) type(new RegExp(`^${one.name}`), one[value]);
+  };
+
+  /** A press with these wrong values, in the form's order: nothing is sent, and each box is
+   * marked. Put right, the marks go without a press, and the form is sent. Gives the request. */
+  const expectRefused = async (
+    on: PayForm,
+    wrong: readonly Refused[],
+  ): Promise<Record<string, unknown> | undefined> => {
+    const api = silentApi();
+    await on.open(api);
+    give(wrong, "typed");
+    await press(on.button);
+    const values = wrong
+      .map((one) => `"${one.typed}" in the ${one.name} box`)
+      .join(" and ");
+    const moment = `after a press with ${values}`;
+    const sent = wasSent(on, api);
+    expect.soft(sent, `${on.form}: ${values} was sent`).toBe(false);
+    expectMarks(on, wrong, moment);
+    expectEmptyFoot(on, moment);
+    // A form that was sent is busy: the rest cannot be measured.
+    if (sent) return undefined;
+    const first = wrong[0]?.name ?? "";
+    cursorOn(on.form, first, new RegExp(`^${first}`), moment);
+    give(wrong, "right");
+    await tick();
+    expectMarks(on, [], `${moment}, then put right without a press`);
+    give(wrong, "typed");
+    await tick();
+    expectMarks(on, [], `${moment}, put right and wrong again before a press`);
+    give(wrong, "right");
+    await press(on.button);
+    await waitFor(() => {
+      expect(
+        on.sent(api),
+        `${on.form}: the requests once ${values} was put right`,
+      ).toHaveLength(1);
+    });
+    return on.sent(api)[0];
+  };
+
+  it("TEST-FE-2942 (UX-46, T91) a missing reason and a date that is empty, half typed or not a real day are marked at their own box and not sent: Change salary, and the ID end date of Add employee", async () => {
+    const { add, change } = PAY_FORMS;
+    const reason = (typed: string): Refused => ({
+      name: "Reason",
+      typed,
+      message: NO_REASON,
+      right: "Made-up reason",
+    });
+    const from = (typed: string): Refused => ({
+      name: "From",
+      typed,
+      message: NO_DATE,
+      right: "10/11/2026",
+    });
+    for (const wrong of [
+      [reason("")],
+      [reason("   ")],
+      [from("")],
+      [from("31/02/2027")],
+      [from("15/0")],
+      [from(""), reason("")],
+    ]) {
+      const body = await expectRefused(change, wrong);
+      if (body !== undefined)
+        expect
+          .soft(
+            [body.effective_date, body.reason],
+            "Change salary: the date and the reason that were sent",
+          )
+          .toEqual([
+            wrong.some((one) => one.name === "From")
+              ? "2026-11-10"
+              : "2026-11-05",
+            "Made-up reason",
+          ]);
+    }
+
+    // The ID end date is optional: an empty one is right too, and is then not sent.
+    for (const [typed, right, day] of [
+      ["31/02/2027", "28/02/2027", "2027-02-28"],
+      ["15/0", "", undefined],
+    ] as const) {
+      const body = await expectRefused(add, [
+        { name: "ID end date", typed, message: NO_DATE, right },
+      ]);
+      if (body !== undefined)
+        expect
+          .soft(
+            body.id_expires_on,
+            `Add employee: the ID end date sent for "${right}"`,
+          )
+          .toBe(day);
+    }
+
+    // An older message of the server goes with the next press that the form refuses.
+    const REFUSED = "Made-up refusal of the server.";
+    const api = silentApi();
+    vi.mocked(api.employeeStep).mockRejectedValueOnce(
+      new HrError(422, REFUSED),
+    );
+    await change.open(api);
+    await press(change.button);
+    await within(dialog()).findByText(new RegExp(REFUSED));
+    type(/^Reason/, "");
+    await press(change.button);
+    const moment =
+      'after a press with "" in the Reason box, with an older message of the server';
+    expectMarks(change, [reason("")], moment);
+    expectEmptyFoot(change, moment);
+    expect(change.sent(api)).toHaveLength(1);
+  });
+
+  it("TEST-FE-2944 (UX-46, T91) Add employee and Change salary refuse a salary over $999,999.99 and an ABA name or number that the server refuses, each at its own box, and send what the server takes", async () => {
+    const { add, change } = PAY_FORMS;
+    const salary = (typed: string, message = TOO_HIGH): Refused => ({
+      name: "Salary",
+      typed,
+      message,
+      right: "285.50",
+    });
+    const abaName = (typed: string): Refused => ({
+      name: "ABA account name",
+      typed,
+      message: NO_ABA_NAME,
+      right: "MADE-UP NAME",
+    });
+    const abaNumber = (typed: string): Refused => ({
+      name: "ABA account number",
+      typed,
+      message: BAD_ABA_NUMBER,
+      right: "000 999 111",
+    });
+    const pay = (cents: number, name: string, number: string) => ({
+      monthly_salary_usd_cents: cents,
+      payment_method: "ABA",
+      aba_account_name: name,
+      aba_account_number: number,
+    });
+
+    for (const on of [add, change]) {
+      for (const wrong of [
+        [salary("1,000,000.00")],
+        // Eight digits: the amount is clear, only too high.
+        [salary("10000000")],
+        [abaName("")],
+        [abaNumber("")],
+        [abaNumber("12345")],
+        [abaNumber("ABC 123456")],
+        [abaNumber("1".repeat(31))],
+        [salary("1000000"), abaName("  "), abaNumber("000-123-456")],
+      ]) {
+        const body = await expectRefused(on, wrong);
+        const has = (name: string) => wrong.some((one) => one.name === name);
+        if (body !== undefined)
+          expect
+            .soft(on.pay(body), `${on.form}: the pay that was sent`)
+            .toEqual(
+              pay(
+                has("Salary") ? 28_550 : 30_000,
+                has("ABA account name") ? "MADE-UP NAME" : "SAMPLE NAME",
+                has("ABA account number") ? "000 999 111" : SAVED_NUMBER,
+              ),
+            );
+      }
+
+      // What the server takes is sent, with no mark.
+      const cash = (cents: number) => ({
+        monthly_salary_usd_cents: cents,
+        payment_method: "CASH_USD",
+      });
+      const taken: [words: string, fill: () => void, sent: unknown][] = [
+        [
+          `the ABA account number "${SAVED_NUMBER}", with spaces`,
+          () => undefined,
+          pay(30_000, "SAMPLE NAME", SAVED_NUMBER),
+        ],
+        // Digits and spaces count together, from 6 to 30.
+        ...["123456", "12 345", "1".repeat(30)].map(
+          (typed): [string, () => void, unknown] => [
+            `the ABA account number "${typed}"`,
+            () => {
+              type(/^ABA account number/, typed);
+            },
+            pay(30_000, "SAMPLE NAME", typed),
+          ],
+        ),
+        [
+          'the Salary "$999,999.99"',
+          () => {
+            type("Salary", "$999,999.99");
+          },
+          pay(99_999_999, "SAMPLE NAME", SAVED_NUMBER),
+        ],
+        [
+          "Cash and no ABA account",
+          () => {
+            type(/^ABA account name/, "");
+            type(/^ABA account number/, "");
+            type(/^Payment method/, "CASH_USD");
+          },
+          cash(30_000),
+        ],
+      ];
+      // An empty Salary is allowed in Add employee: no pay is sent, so no account is needed.
+      if (on === add)
+        taken.push([
+          "an empty Salary with ABA and no account",
+          () => {
+            type("Salary", "");
+            type(/^ABA account name/, "");
+            type(/^ABA account number/, "");
+          },
+          undefined,
+        ]);
+      for (const [words, fill, sent] of taken) {
+        const api = silentApi();
+        await on.open(api);
+        fill();
+        await press(on.button);
+        const moment = `after a press with ${words}`;
+        expectMarks(on, [], moment);
+        expectEmptyFoot(on, moment);
+        const went = wasSent(on, api);
+        expect.soft(went, `${on.form}: ${words} was not sent`).toBe(true);
+        if (!went) continue;
+        await waitFor(() => {
+          expect(on.sent(api), `${on.form}: the requests`).toHaveLength(1);
+        });
+        expect
+          .soft(
+            on.sent(api).map((body) => on.pay(body)),
+            `${on.form}: the pay sent for ${words}`,
+          )
+          .toEqual([sent]);
+      }
+
+      // The ABA marks go with the ABA boxes, and only a press sets them again.
+      const api = silentApi();
+      await on.open(api);
+      type(/^ABA account name/, "");
+      type(/^ABA account number/, "");
+      await press(on.button);
+      if (!wasSent(on, api)) {
+        type(/^Payment method/, "CASH_USD");
+        await tick();
+        type(/^Payment method/, "ABA");
+        await tick();
+        expectMarks(on, [], "after ABA was changed to Cash and back");
+        await press(on.button);
+        expectMarks(
+          on,
+          [abaName(""), abaNumber("")],
+          "after a press with ABA chosen again and no account",
+        );
+        if (on === add) {
+          type("Salary", "");
+          await tick();
+          expectMarks(on, [], "after Salary was emptied, without a press");
+        }
+      }
+    }
+
+    // Every wrong box of Change salary is marked in one press.
+    await expectRefused(change, [
+      salary("", MESSAGE),
+      abaName(""),
+      abaNumber(""),
+      { name: "From", typed: "", message: NO_DATE, right: "10/11/2026" },
+      {
+        name: "Reason",
+        typed: "",
+        message: NO_REASON,
+        right: "Made-up reason",
+      },
+    ]);
+
+    // While the mark stays, its message says what is wrong now.
+    const api = silentApi();
+    await change.open(api);
+    type("Salary", "1,000,000.00");
+    await press(change.button);
+    if (!wasSent(change, api)) {
+      type("Salary", "12,5");
+      await tick();
+      expectMarks(
+        change,
+        [salary("12,5", MESSAGE)],
+        'after "1,000,000.00" was refused and changed to "12,5"',
+      );
+    }
+  });
 });
