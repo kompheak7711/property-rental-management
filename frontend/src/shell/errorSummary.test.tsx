@@ -178,9 +178,17 @@ const LIVE_BOXES: readonly {
  * goes as soon as its box is right and comes back when it is wrong again (as New purchase does).
  * The box Guarantor can be taken off the page.
  */
-function LiveForm({ start }: { start: Record<string, string> }) {
+function LiveForm({
+  start,
+  whenLeft = false,
+}: {
+  start: Record<string, string>;
+  /** The marks change only when a box is left, as the mark of a date box does. */
+  whenLeft?: boolean;
+}) {
   useFocusAfterRefusedForm();
   const [values, setValues] = useState(start);
+  const [left, setLeft] = useState(start);
   const [pressed, setPressed] = useState(false);
   const [guarantor, setGuarantor] = useState(true);
   return (
@@ -189,13 +197,15 @@ function LiveForm({ start }: { start: Record<string, string> }) {
       <form
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
+          setLeft(values);
           setPressed(true);
         }}
       >
         {LIVE_BOXES.filter(({ id }) => guarantor || id !== "guarantor").map(
           ({ id, label, check }) => {
             const value = values[id] ?? "";
-            const message = pressed ? check(value) : null;
+            const checked = whenLeft ? (left[id] ?? "") : value;
+            const message = pressed ? check(checked) : null;
             return (
               <div className="ui-field" key={id}>
                 <label htmlFor={id}>{label}</label>
@@ -203,6 +213,9 @@ function LiveForm({ start }: { start: Record<string, string> }) {
                   aria-describedby={message === null ? undefined : `${id}-err`}
                   aria-invalid={message !== null}
                   id={id}
+                  onBlur={() => {
+                    if (whenLeft) setLeft(values);
+                  }}
                   onChange={(event) => {
                     const typed = event.target.value;
                     setValues((all) => ({ ...all, [id]: typed }));
@@ -549,5 +562,209 @@ describe("Error summary on long forms", () => {
       "after the last line went from under it with its box Guarantor",
       "the box Rent",
     );
+
+    // While a mouse button or a finger is down the summary waits: a line that comes or goes then
+    // moves the form under the pointer, and the click misses its button. jsdom has no layout, so
+    // this holds only when the summary changes, not that the click arrives.
+    const POINTER = { button: 0, isPrimary: true, pointerId: 1 };
+    type Way = "mouse" | "finger";
+    const REFUSED = [RENT, START, DEPOSIT];
+    const WITH_WATER = [RENT, WATER, START, DEPOSIT];
+
+    const seen = () => ({
+      heading: summary()?.querySelector(".ui-errsum-head")?.textContent ?? "",
+      lines: lineButtons().map((line) => line.textContent),
+    });
+    /** The summary is still as it was before the press. */
+    const unchanged = (moment: string, before: ReturnType<typeof seen>) => {
+      const now = seen();
+      const moved = [
+        ...now.lines
+          .filter((line) => !before.lines.includes(line))
+          .map((line) => `the line "${line}" came`),
+        ...before.lines
+          .filter((line) => !now.lines.includes(line))
+          .map((line) => `the line "${line}" went`),
+      ];
+      expect
+        .soft(
+          now,
+          `the summary changed ${moment}: ${moved.join(" and ")}, ${String(now.lines.length)} lines now, ${String(before.lines.length)} before the press`,
+        )
+        .toEqual(before);
+    };
+    /** What is done at once after an event, before any timer: a click follows its release so. */
+    const atOnce = async () => {
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    };
+    /** Gives the summary a short time (about 200 ms) to come to these lines. */
+    const until = async (expected: readonly string[]) => {
+      for (
+        let turn = 0;
+        turn < 20 && seen().lines.join("\n") !== expected.join("\n");
+        turn += 1
+      )
+        await act(async () => {
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, 10);
+          });
+        });
+    };
+    const cursorTo = (place: HTMLElement) => {
+      act(() => {
+        place.focus();
+      });
+    };
+    /** Types in a box and stays in it: its mark does not change yet. */
+    const typeAndStay = async (label: string, value: string) => {
+      cursorTo(screen.getByLabelText(label));
+      await change(label, value);
+    };
+    const mouseDown = (place: HTMLElement) => {
+      fireEvent.mouseDown(place, { button: 0 });
+      cursorTo(place);
+    };
+    /** Puts the button or the finger down on a place, and holds it. */
+    const down = async (place: HTMLElement, way: Way = "mouse") => {
+      fireEvent.pointerDown(place, {
+        ...POINTER,
+        pointerType: way === "mouse" ? "mouse" : "touch",
+      });
+      // The cursor moves with the mouse button, but for a finger only after its release.
+      if (way === "mouse") mouseDown(place);
+      await tick();
+    };
+    const release = (place: HTMLElement, way: Way = "mouse") => {
+      fireEvent.pointerUp(place, {
+        ...POINTER,
+        pointerType: way === "mouse" ? "mouse" : "touch",
+      });
+      if (way === "finger") mouseDown(place);
+      fireEvent.mouseUp(place, { button: 0 });
+    };
+    /** A whole press, during which the summary must not change. */
+    const wholePress = async (
+      place: HTMLElement,
+      what: string,
+      way: Way = "mouse",
+    ) => {
+      const before = seen();
+      await down(place, way);
+      unchanged(`between the press and the release (${way}, ${what})`, before);
+      release(place, way);
+      await atOnce();
+      unchanged(
+        `after the release and before its click (${way}, ${what})`,
+        before,
+      );
+      fireEvent.click(place);
+    };
+    const saveButton = () => screen.getByRole("button", { name: "Save" });
+    const note = () => screen.getByLabelText("Note 0");
+
+    const refused = async (
+      start: Record<string, string>,
+      expected: readonly string[],
+    ) => {
+      cleanup();
+      render(<LiveForm start={start} whenLeft />);
+      await wholePress(saveButton(), "the first press on Save");
+      await until(expected);
+      summaryHas("after the first press on Save, by pointer", expected);
+    };
+    const usual = { water: "5", guarantor: "Made-up name" };
+
+    for (const way of ["mouse", "finger"] as const) {
+      // A line that comes.
+      await refused(usual, REFUSED);
+      await typeAndStay("Water", "");
+      await wholePress(note(), "Water was left empty", way);
+      await until(WITH_WATER);
+      summaryHas(
+        `after the release and its click (${way}, Water was left empty)`,
+        WITH_WATER,
+      );
+
+      // A line that goes.
+      await typeAndStay("Rent", "300");
+      await wholePress(note(), "Rent was put right", way);
+      await until([WATER, START, DEPOSIT]);
+      summaryHas(
+        `after the release and its click (${way}, Rent was put right)`,
+        [WATER, START, DEPOSIT],
+      );
+
+      // The last line, and the summary with it.
+      await refused({ ...usual, start: "01/12/2026", deposit: "100" }, [RENT]);
+      await typeAndStay("Rent", "300");
+      await wholePress(note(), "the last wrong box was put right", way);
+      await until([]);
+      summaryHas(
+        `after the release and its click (${way}, the last wrong box was put right)`,
+        [],
+      );
+
+      // The press sends the form: the new summary shows, as after any press on Save.
+      await refused(usual, REFUSED);
+      await typeAndStay("Water", "");
+      await wholePress(saveButton(), "a press on Save, Water left empty", way);
+      await until(WITH_WATER);
+      summaryHas(`after a press on Save that waited (${way})`, WITH_WATER);
+    }
+
+    // The wait always ends. After it the summary follows the marks at once again.
+    const ENDS: readonly { how: string; end: () => Promise<void> | void }[] = [
+      {
+        how: "a cancelled press (pointercancel)",
+        end: () => {
+          fireEvent.pointerCancel(note(), POINTER);
+        },
+      },
+      {
+        how: "a release away from the place of the press, with no click",
+        end: () => {
+          fireEvent.pointerUp(document.body, POINTER);
+          fireEvent.mouseUp(document.body, { button: 0 });
+        },
+      },
+      {
+        how: "a key, when no release was seen",
+        end: () => {
+          fireEvent.keyDown(note(), { key: "Shift" });
+        },
+      },
+      {
+        how: "the next press, when no release was seen",
+        end: async () => {
+          const next = screen.getByLabelText("Note 1");
+          await down(next);
+          release(next);
+          fireEvent.click(next);
+        },
+      },
+      {
+        how: "a send of the form, when no release was seen",
+        end: () => {
+          save();
+        },
+      },
+    ];
+    for (const { how, end } of ENDS) {
+      await refused(usual, REFUSED);
+      await typeAndStay("Water", "");
+      const before = seen();
+      await down(note());
+      unchanged(`while the button was down, before ${how}`, before);
+      await end();
+      await until(WITH_WATER);
+      summaryHas(`after ${how}`, WITH_WATER);
+      if (how.startsWith("a send")) continue;
+      await typeAndStay("Water", "5");
+      cursorTo(note());
+      await tick();
+      summaryHas(`at once after a change with no button down, after ${how}`, [
+        ...REFUSED,
+      ]);
+    }
   });
 });
