@@ -3608,3 +3608,137 @@ describe("UX-45 Receive payment: a Lease or Customer list that is missing is nev
     );
   });
 });
+
+describe("UX-42 Receive payment: the message comes into view when the confirm step closes", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("TEST-FE-2935 (UX-42, UX-45) when the confirm step closes and the form has a message, after Cancel or Escape with a payment that may be saved or because the Invoices changed, the page and the focus go to that message; with no message the focus goes back to the button and the page does not move", async () => {
+    const INVOICES_CHANGED = new InvoiceClientError(
+      409,
+      "RECEIVE_PAYMENT_CHANGED",
+      false,
+    );
+    const REFUSED = new InvoiceClientError(409, "CONFLICT", false);
+    const warning = naming(NOT_KNOWN, "$400.00 from Test Tenant");
+    /** The words of the message that the form must show, and how the checks name it. */
+    let message = { words: "", name: "" };
+    // jsdom has no layout and no scrollIntoView: this one keeps where the page was moved to.
+    let moves: string[] = [];
+    const placeOf = (place: Element | null): string => {
+      if (place === null || place === document.body) return "nothing";
+      const notice = place.closest(".ui-notice");
+      if (
+        notice !== null &&
+        message.words !== "" &&
+        paragraphs(notice, "p") === message.words
+      )
+        return message.name;
+      const name = place.id === "" ? place.textContent.trim() : place.id;
+      return `the ${place.tagName.toLowerCase()} ${name}`;
+    };
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) {
+        moves.push(placeOf(this));
+      },
+    });
+
+    const expectPlace = (where: string) => {
+      const words = (moved: string | undefined, focus: string) =>
+        moved !== undefined && moved === focus
+          ? `the page and the focus at ${moved}`
+          : `the page ${moved === undefined ? "not moved" : `moved to ${moved}`} and the focus on ${focus}`;
+      expectWords(
+        where,
+        message.words === ""
+          ? words(undefined, "the button Receive payment")
+          : words(message.name, message.name),
+        words(moves.at(-1), placeOf(document.activeElement)),
+      );
+    };
+
+    /** A new form with a payment typed, and its confirm step opened with the button. */
+    const openStep = async (sends: Send[]) => {
+      cleanup();
+      message = { words: "", name: "" };
+      const server = paymentServer(sends);
+      render(
+        <ReceivePayment
+          api={api({ payable: server.payable, receive: server.receive })}
+          data={TENANTS}
+          language="en"
+          onSaved={vi.fn()}
+          propertyId="property-1"
+        />,
+      );
+      await settle();
+      await typePayment(TENANT, "400.00");
+      // A browser gives the focus to the button that is pressed; fireEvent does not.
+      screen.getByRole("button", { name: /Receive payment/ }).focus();
+      await pressOnce();
+      expect(screen.queryByRole("dialog"), "the confirm step").not.toBeNull();
+      moves = [];
+    };
+    const send = () => pressInConfirm(pyt("en", "rp_submit"));
+    const ways: readonly (readonly [string, () => Promise<void>])[] = [
+      ["Cancel", () => pressInConfirm(pyt("en", "cancel"))],
+      [
+        "Escape",
+        async () => {
+          fireEvent.keyDown(document, { key: "Escape" });
+          await settle();
+        },
+      ],
+    ];
+
+    for (const [way, leave] of ways) {
+      // 1. The payment may be saved: the warning stays on the form.
+      let where = `no clear answer then ${way}`;
+      await openStep(["not arrived"]);
+      await send();
+      message = { words: warning, name: "the warning" };
+      await leave();
+      expectNotices(where, warning, false);
+      expectPlace(where);
+
+      // 2. No message is left on the form.
+      where = `${way} with nothing sent`;
+      await openStep([]);
+      await leave();
+      expectNotices(where, "no notice", false);
+      expectPlace(where);
+
+      where = `a refusal then ${way}`;
+      await openStep([REFUSED]);
+      await send();
+      expectNotices(where, pyt("en", "out_refused"), true);
+      await leave();
+      expectNotices(where, "no notice", false);
+      expectPlace(where);
+    }
+
+    // 3. The Invoices changed: the step closes by itself.
+    let where = "the Invoices changed";
+    await openStep([INVOICES_CHANGED]);
+    message = {
+      words: pyt("en", "out_changed"),
+      name: "the message that the Invoices changed",
+    };
+    await send();
+    expectNotices(where, message.words, false);
+    expectPlace(where);
+
+    where = "no clear answer, then the Invoices changed";
+    await openStep(["not arrived", INVOICES_CHANGED]);
+    await send();
+    message = {
+      words: `${warning} ${STILL_CHANGED}`,
+      name: "the warning and the message that the Invoices changed",
+    };
+    await send();
+    expectNotices(where, message.words, false);
+    expectPlace(where);
+  });
+});

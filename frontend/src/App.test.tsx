@@ -44,8 +44,18 @@ import {
   CustomerDetail,
   CustomerRequestError,
 } from "./customerClient";
+import {
+  invoiceApi as invoiceClient,
+  InvoiceClientError,
+} from "./invoiceClient";
+import { leaseApi as leaseClient, type LeaseResource } from "./leaseClient";
 import type { BudgetApi, BudgetSheet } from "./ledger/budgetClient";
 import { LedgerError } from "./ledger/ledgerClient";
+import type {
+  PaymentsApi,
+  ReceiveInput,
+  ReceiveResult,
+} from "./payments/paymentsClient";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -1299,6 +1309,447 @@ describe("local sign-in", () => {
         await tab.wantAmount(back, "$300.00");
       }
       tab.report(`A send that ends with no clear answer ${ends}`);
+    }
+  });
+
+  it("TEST-FE-2937 (UX-45, DL-413) Sign out asks first while a payment may be saved, and a no or a failed sign-out keeps the form, its warning and its key", async () => {
+    // The words of the approved plan (T103), character for character.
+    const MAY_BE_SAVED =
+      "Sign out now? It is not known if a payment was saved: $400.00 from Test Tenant. If you sign out, this warning is gone. Look in Payments before you record it again.";
+    const EARLIER_SAVED =
+      "Sign out now? An earlier press was saved. What you entered after it was not. If you sign out, this warning is gone. Look in Payments before you record it again.";
+    const BUDGET_NOT_SENT =
+      "Sign out now? The budget amounts you typed are not sent yet. If you sign out, they are lost.";
+    /** How each warning on the form starts. */
+    const NOT_KNOWN =
+      "It is not known if a payment was saved: $400.00 from Test Tenant.";
+    const SAVED_BEFORE = "An earlier press was saved.";
+
+    const TENANT = "customer-one";
+    const REFUSED = new InvoiceClientError(409, "CONFLICT", false);
+    const beforeTheEnd = () => new Date("2026-08-22T10:10:00Z").getTime();
+    const afterTheEnd = () => new Date("2026-08-23T10:00:01Z").getTime();
+    const confirm = vi.spyOn(window, "confirm");
+    const settle = () =>
+      act(async () => {
+        await new Promise((done) => {
+          setTimeout(done, 0);
+        });
+      });
+    const count = (many: number, word: string) =>
+      `${String(many)} ${word}${many === 1 ? "" : "s"}`;
+    /** Soft, so that one run names every wrong case. */
+    const want = (where: string, wanted: string, found: string) => {
+      expect
+        .soft(found, `${where}: expected ${wanted}; found ${found}`)
+        .toBe(wanted);
+    };
+
+    /**
+     * The app in a new tab, signed in, with Receive payment open and $400.00 typed. `sends`: what
+     * becomes of each send. "lost": the server handles it, and its answer does not come back. The
+     * server saves a new key once, gives the first answer again for the same values, and refuses
+     * other values with a stored key.
+     */
+    const openForm = async ({
+      sends = [],
+      budget = false,
+      logout = () => Promise.resolve(),
+    }: {
+      sends?: ("answer" | "lost" | InvoiceClientError)[];
+      /** $300.00 is typed on Budget first, and is not sent. */
+      budget?: boolean;
+      logout?: () => Promise<void>;
+    } = {}) => {
+      cleanup();
+      confirm.mockReset();
+      confirm.mockReturnValue(false);
+
+      const keys = new Set<string>();
+      const stored = new Map<
+        string,
+        { values: string; result: ReceiveResult }
+      >();
+      const save = (input: ReceiveInput, key: string): ReceiveResult => {
+        const values = JSON.stringify(input);
+        const first = stored.get(key);
+        if (first !== undefined) {
+          if (first.values !== values)
+            throw new InvoiceClientError(409, "IDEMPOTENCY_KEY_REUSED", false);
+          return first.result;
+        }
+        const cents = input.amount.minor_units;
+        const result: ReceiveResult = {
+          paymentId: `payment-${String(stored.size + 1)}`,
+          receiptNumber: `RCP${String(260_101 + stored.size)}`,
+          currency: "USD",
+          receivedMinor: cents,
+          usdCents: cents,
+          allocations: [
+            { kind: "INVOICE", invoiceNumber: "INV260006", amount: cents },
+          ],
+          left: 0,
+          credit: 0,
+        };
+        stored.set(key, { values, result });
+        return result;
+      };
+      const notUsed = () => Promise.reject(new Error("not used"));
+      const paymentsApi: PaymentsApi = {
+        payable: () =>
+          Promise.resolve([
+            {
+              kind: "INVOICE",
+              id: "inv-one",
+              invoiceId: "inv-one",
+              invoiceNumber: "INV260006",
+              category: "RENT",
+              dueDate: "2026-08-05",
+              owed: 50_000,
+            },
+          ]),
+        methods: () =>
+          Promise.resolve([
+            { id: "method-cash", code: "CASH", displayName: "Cash" },
+          ]),
+        khrRate: () => Promise.resolve({ rate: 4_000 }),
+        receive: (_property, input, key) =>
+          new Promise((resolve) => {
+            keys.add(key);
+            const send = sends.shift() ?? "answer";
+            if (send === "answer") {
+              resolve(save(input, key));
+              return;
+            }
+            if (send !== "lost") throw send;
+            try {
+              save(input, key);
+            } catch {
+              // Refused: nothing is saved, and nobody hears of it.
+            }
+            throw new InvoiceClientError(null, "NETWORK", true);
+          }),
+        confirm: notUsed,
+        summary: notUsed,
+        receipt: notUsed,
+        reprint: notUsed,
+        lateCharge: notUsed,
+        reduceLateCharge: notUsed,
+      };
+
+      const sheet: BudgetSheet = {
+        today: "2026-08-22",
+        years: [{ fiscal_year: 2027, status: "OPEN" }],
+        year: 2027,
+        accounts: [
+          {
+            code: "6050",
+            name_en: "Repairs and maintenance",
+            name_km: null,
+            account_type: "EXPENSE",
+          },
+        ],
+        budgets: [],
+        earlier_lines: [],
+      };
+      const budgetApi: BudgetApi = {
+        read: () => Promise.resolve(sheet),
+        send: () => Promise.resolve(),
+        decide: () => Promise.resolve(),
+      };
+      const authentication = mockAuthenticationApi({
+        // The server is asked when the time is over, and says that the session ended.
+        inspectSession: () => Promise.reject(new AuthenticationError()),
+        logout: vi.fn(logout),
+      });
+      const accessApi = {
+        read: () =>
+          Promise.resolve({
+            actor_id: session.actor_id,
+            capabilities: [
+              "payments.read",
+              "payments.record",
+              "payments.allocate",
+              "invoices.read",
+              "leases.read",
+              "customers.read",
+              "ledger.read",
+              "ledger.budgets.prepare",
+            ].map((capability) => ({
+              capability,
+              property_ids: ["property-1"],
+            })),
+          }),
+      };
+      const invoiceApi = {
+        ...invoiceClient,
+        list: () =>
+          Promise.resolve({ items: [], next_cursor: null, capabilities: [] }),
+      };
+      const leaseApi = {
+        ...leaseClient,
+        list: () =>
+          Promise.resolve({
+            items: [
+              {
+                lease_id: "lease-one",
+                unit_number: "U204",
+                primary_tenant_id: TENANT,
+                primary_tenant_name: "Test Tenant",
+                status: "SIGNED",
+                start_date: "2026-03-01",
+              } as LeaseResource,
+            ],
+            next_cursor: null,
+            can_create: false,
+          }),
+      };
+      const customerApi = customerApiDouble();
+      const at = (now: () => number) => (
+        <App
+          accessApi={accessApi}
+          api={authentication}
+          budgetApi={budgetApi}
+          buildId="test-build"
+          customerApi={customerApi}
+          environment="development"
+          invoiceApi={invoiceApi}
+          leaseApi={leaseApi}
+          now={now}
+          paymentsApi={paymentsApi}
+        />
+      );
+      openPage(budget ? "budget" : "payments/receive");
+      const { rerender } = render(at(beforeTheEnd));
+      fireEvent.change(screen.getByLabelText("Username"), {
+        target: { value: "manager" },
+      });
+      fireEvent.change(screen.getByLabelText("Password"), {
+        target: { value: "password" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      if (budget) {
+        fireEvent.click(await screen.findByRole("button", { name: /^6050 ·/ }));
+        const dialog = screen.getByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("December"), {
+          target: { value: "300" },
+        });
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Use these amounts" }),
+        );
+        openPage("payments/receive");
+      }
+
+      const field = (id: string) =>
+        document.getElementById(id) as HTMLInputElement | null;
+      const type = (id: string, value: string) => {
+        const box = field(id);
+        if (box === null) throw new Error(`no field ${id}`);
+        fireEvent.change(box, { target: { value } });
+      };
+      await waitFor(() => {
+        expect(field("rp-method")?.value).toBe("method-cash");
+      });
+      type("rp-cust", TENANT);
+      await settle();
+      type("rp-amt", "400.00");
+
+      const inStep = async (name: string) => {
+        fireEvent.click(
+          within(screen.getByRole("dialog")).getByRole("button", { name }),
+        );
+        await settle();
+      };
+      /** One press on Receive payment, in the form and in the confirm step. */
+      const press = async () => {
+        const button = field("rp-amt")
+          ?.closest("form")
+          ?.querySelector<HTMLElement>('button[type="submit"]');
+        if (button === null || button === undefined)
+          throw new Error("no Receive payment button");
+        fireEvent.click(button);
+        await settle();
+        await inStep("Receive payment");
+      };
+      /** The form with its amount and its warning, or what shows in its place. */
+      const shows = (): string => {
+        const amount = field("rp-amt");
+        if (amount !== null && amount.closest("[hidden]") === null) {
+          const words = [...document.querySelectorAll(".ui-notice.warn")]
+            .map((notice) => notice.textContent)
+            .join(" ");
+          const warning = [NOT_KNOWN, SAVED_BEFORE].find((start) =>
+            words.includes(start),
+          );
+          return `the form with ${amount.value} and ${warning === undefined ? "no warning" : `the warning "${warning}"`}`;
+        }
+        const signedOut =
+          screen.queryByRole("button", { name: "Sign out" }) === null;
+        return `the form gone (${signedOut ? "signed out" : `at ${window.location.hash}`})`;
+      };
+      return {
+        authentication,
+        type,
+        press,
+        cancel: () => inStep("Cancel"),
+        shows,
+        signOut: async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+          await settle();
+        },
+        /** The time is over: the app asks the server, and the signed-out screen shows. */
+        endSignIn: async () => {
+          rerender(at(afterTheEnd));
+          expect(
+            await screen.findByRole("heading", { name: "You were signed out" }),
+          ).toBeInTheDocument();
+        },
+        questions: () => confirm.mock.calls.map(([question]) => question),
+        /** How many questions came, and what shows then; the words of a question that came. */
+        wantQuestion: (where: string, question: string, wanted: string) => {
+          const asked = confirm.mock.calls.map(([words]) => words);
+          want(
+            where,
+            `1 question and ${wanted}`,
+            `${count(asked.length, "question")} and ${shows()}`,
+          );
+          if (asked.length > 0)
+            want(`${where}, the words`, question, asked.join(" / "));
+        },
+        /** The key is kept: the next press saves nothing more and shows the one payment. */
+        wantOnePayment: async (where: string) => {
+          const words = (payments: number, sent: number, recorded: boolean) =>
+            `${count(payments, "payment")} saved with ${count(sent, "key")} and ${recorded ? '"Payment recorded" with RCP260101' : "no result"}`;
+          const wanted = words(1, 1, true);
+          if (field("rp-amt") === null) {
+            want(`${where}, the next press`, wanted, "no form to press on");
+            return;
+          }
+          await press();
+          want(
+            `${where}, the next press`,
+            wanted,
+            words(
+              stored.size,
+              keys.size,
+              screen.queryByText("Payment recorded") !== null &&
+                document.body.textContent.includes("RCP260101"),
+            ),
+          );
+        },
+      };
+    };
+    const FORM = `the form with 400.00 and the warning "${NOT_KNOWN}"`;
+
+    // 1. A payment that may be saved, and Cancel.
+    let where = "Sign out while a payment may be saved, then Cancel";
+    let tab = await openForm({ sends: ["lost"] });
+    await tab.press();
+    await tab.cancel();
+    want("No clear answer, then Cancel in the confirm step", FORM, tab.shows());
+    await tab.signOut();
+    tab.wantQuestion(where, MAY_BE_SAVED, FORM);
+    await tab.wantOnePayment(where);
+
+    // 2. The server said that an earlier press was saved, and its answer was lost again.
+    where = "Sign out after an earlier press was saved, then Cancel";
+    const FORM_SAVED = `the form with 450.00 and the warning "${SAVED_BEFORE}"`;
+    tab = await openForm({ sends: ["lost", "answer", "lost"] });
+    await tab.press();
+    await tab.cancel();
+    tab.type("rp-amt", "450.00");
+    await tab.press();
+    await tab.cancel();
+    want("An earlier press was saved, then Cancel", FORM_SAVED, tab.shows());
+    await tab.signOut();
+    tab.wantQuestion(where, EARLIER_SAVED, FORM_SAVED);
+    await tab.wantOnePayment(where);
+
+    // 3. Budget has amounts that are not sent too. Whichever question gets the no, the person stays
+    // on the form: another page would close it, and its key would be gone.
+    for (const [no, yes] of [
+      ["every question", []],
+      ["the question about Budget", [MAY_BE_SAVED]],
+      ["the question about the payment", [BUDGET_NOT_SENT]],
+    ] as const) {
+      where = `Sign out while Budget amounts are not sent and a payment may be saved, no to ${no}`;
+      tab = await openForm({ sends: ["lost"], budget: true });
+      await tab.press();
+      await tab.cancel();
+      confirm.mockImplementation((question) =>
+        yes.some((words) => words === question),
+      );
+      await tab.signOut();
+      want(where, FORM, tab.shows());
+      await tab.wantOnePayment(where);
+    }
+
+    // 4. OK signs out, and nothing asks after it.
+    where = "Sign out while a payment may be saved, then OK";
+    tab = await openForm({ sends: ["lost"] });
+    await tab.press();
+    await tab.cancel();
+    confirm.mockReturnValue(true);
+    await tab.signOut();
+    tab.wantQuestion(where, MAY_BE_SAVED, "the form gone (signed out)");
+    expect(tab.authentication.logout).toHaveBeenCalledOnce();
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    want(
+      `${where}, a reload after it`,
+      "no question",
+      reload.defaultPrevented ? "a question" : "no question",
+    );
+
+    // 5. OK, but the server does not confirm the sign-out: the person stays signed in.
+    where = "Sign out while a payment may be saved, OK, not confirmed";
+    tab = await openForm({
+      sends: ["lost"],
+      logout: () => Promise.reject(new Error("offline")),
+    });
+    await tab.press();
+    await tab.cancel();
+    confirm.mockReturnValue(true);
+    await tab.signOut();
+    expect(
+      await screen.findByText(/Sign out did not reach the office computer/),
+    ).toBeInTheDocument();
+    tab.wantQuestion(where, MAY_BE_SAVED, FORM);
+    await tab.wantOnePayment(where);
+
+    // 6. The sign-in ends by itself: nothing asks and nothing holds the person.
+    tab = await openForm({ sends: ["lost"] });
+    await tab.press();
+    await tab.cancel();
+    await tab.endSignIn();
+    want(
+      "The sign-in ends while a payment may be saved",
+      "0 questions",
+      count(tab.questions().length, "question"),
+    );
+
+    // 7. No payment may be saved: Sign out does not ask.
+    for (const [what, sends, before] of [
+      ["an amount is only typed", [], () => Promise.resolve()],
+      [
+        "the only press was refused",
+        [REFUSED],
+        async () => {
+          await tab.press();
+          await tab.cancel();
+        },
+      ],
+      ["the payment is saved", ["answer"], () => tab.press()],
+    ] as const) {
+      tab = await openForm({ sends: [...sends] });
+      await before();
+      await tab.signOut();
+      want(
+        `Sign out when ${what}`,
+        "0 questions and the form gone (signed out)",
+        `${count(tab.questions().length, "question")} and ${tab.shows()}`,
+      );
+      expect(tab.authentication.logout).toHaveBeenCalledOnce();
     }
   });
 

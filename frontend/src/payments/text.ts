@@ -282,6 +282,13 @@ const TEXT = {
   out_still_refused: englishOnly(
     "This press did not go through. Check the values, then press Receive payment again.",
   ),
+  // Sign out asks this first: a payment may be saved, or the server said that one is.
+  so_not_known: englishOnly(
+    "Sign out now? It is not known if a payment was saved: {0}. If you sign out, this warning is gone. Look in Payments before you record it again.",
+  ),
+  so_saved: englishOnly(
+    "Sign out now? An earlier press was saved. What you entered after it was not. If you sign out, this warning is gone. Look in Payments before you record it again.",
+  ),
   // How these texts name a press: "$400.00 from <Customer>", and more than one with "and".
   out_press: englishOnly("{0} from {1}"),
   out_press_and: englishOnly("{0} and {1}"),
