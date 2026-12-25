@@ -3,7 +3,7 @@
 
 import { type FormEvent, useState } from "react";
 
-import { DateInput } from "../shell/DateInput";
+import { DateInput, isDay } from "../shell/DateInput";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import { centsOf, Failure, Field, useHrBusy } from "./common";
@@ -60,6 +60,9 @@ type AddBox =
   | ContactBox
   | ContractBox;
 
+/** The message of each box that is wrong. */
+type Marks = Partial<Record<AddBox, HrTextKey>>;
+
 export function AddEmployeeDialog({
   language,
   propertyId,
@@ -104,8 +107,41 @@ export function AddEmployeeDialog({
   const [error, setError] = useState<string | null>(null);
   // HR design fix 4 (DL-359, the owner's rule DL-317): each empty or wrong box is marked red
   // with its own message; the shared error summary (ErrorSummaries) lists them at the top.
-  const [wrong, setWrong] = useState<Partial<Record<AddBox, HrTextKey>>>({});
-  const { busy, failure, run } = useHrBusy(language);
+  const [marks, setMarks] = useState<Marks>({});
+  const { busy, failure, setFailure, run } = useHrBusy(language);
+  // An empty salary is allowed: it can be set later.
+  const withPay = choices.can_change_salaries && salary.trim() !== "";
+  const cents = centsOf(salary);
+  /** Every box that is wrong now. `shown` holds the marks on the screen, for two dates that
+   * cannot be compared while one of them is half typed. */
+  const problems = (shown?: Marks): Marks => {
+    const found: Marks = {
+      ...contactProblems(contact),
+      ...contractProblems(contract, start, shown),
+    };
+    if (nameEn.trim() === "") found.en = "ae_miss_name_en";
+    if (nameKm.trim() === "") found.km = "ae_miss_name_km";
+    if (sex === "") found.sex = "ae_miss_sex";
+    if (!isDay(start)) found.start = "ae_miss_start";
+    if (idNumber.trim() === "") found.idn = "ae_miss_id_number";
+    if (!isDay(birth)) found.dob = "ae_miss_birth";
+    if (birthPlace.trim() === "") found.pob = "ae_miss_birth_place";
+    if (address.trim() === "") found.addr = "ae_miss_address";
+    if (photo === null) found.photo = "ae_miss_photo";
+    else if (photo.size > ID_PHOTO_MAX_BYTES) found.photo = "e_id_photo_big";
+    else if (!ID_PHOTO_TYPES.includes(photo.type))
+      found.photo = "e_id_photo_note";
+    if (withPay && cents === null) found.sal = "amount_bad";
+    return found;
+  };
+  // UX-46: only a press sets a mark. It goes as soon as its box is right, without a new press,
+  // and while it stays its message says what is wrong now.
+  const now = problems(marks);
+  const wrong: Marks = {};
+  for (const box of Object.keys(marks) as AddBox[])
+    if (now[box] !== undefined) wrong[box] = now[box];
+  if ((Object.keys(marks) as AddBox[]).some((box) => wrong[box] !== marks[box]))
+    setMarks(wrong);
   const boxError = (box: AddBox) => {
     const key = wrong[box];
     return key === undefined ? null : ht(language, key);
@@ -117,27 +153,10 @@ export function AddEmployeeDialog({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    const found: Partial<Record<AddBox, HrTextKey>> = {
-      ...contactProblems(contact),
-      ...contractProblems(contract, start),
-    };
-    if (nameEn.trim() === "") found.en = "ae_miss_name_en";
-    if (nameKm.trim() === "") found.km = "ae_miss_name_km";
-    if (sex === "") found.sex = "ae_miss_sex";
-    if (start === "") found.start = "ae_miss_start";
-    if (idNumber.trim() === "") found.idn = "ae_miss_id_number";
-    if (birth === "") found.dob = "ae_miss_birth";
-    if (birthPlace.trim() === "") found.pob = "ae_miss_birth_place";
-    if (address.trim() === "") found.addr = "ae_miss_address";
-    if (photo === null) found.photo = "ae_miss_photo";
-    else if (photo.size > ID_PHOTO_MAX_BYTES) found.photo = "e_id_photo_big";
-    else if (!ID_PHOTO_TYPES.includes(photo.type))
-      found.photo = "e_id_photo_note";
-    // An empty salary is allowed: it can be set later.
-    const withPay = choices.can_change_salaries && salary.trim() !== "";
-    const cents = centsOf(salary);
-    if (withPay && cents === null) found.sal = "amount_bad";
-    setWrong(found);
+    // A press the form refuses leaves no older message of the server at the foot.
+    setFailure(null);
+    const found = problems();
+    setMarks(found);
     if (job === "") {
       setError(ht(language, "e_no_jobs"));
       return;
@@ -475,12 +494,7 @@ export function AddEmployeeDialog({
             setAbaName={setAbaName}
             setAbaNumber={setAbaNumber}
             setMethod={setMethod}
-            setSalary={(value) => {
-              setSalary(value);
-              // The mark goes as soon as the salary is right, without a new press (UX-46).
-              if (value.trim() === "" || centsOf(value) !== null)
-                setWrong((all) => ({ ...all, sal: undefined }));
-            }}
+            setSalary={setSalary}
           />
         </>
       ) : (

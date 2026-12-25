@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 
-import { DateInput } from "../shell/DateInput";
+import { DateInput, isDay } from "../shell/DateInput";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
@@ -714,7 +714,7 @@ export function ContractDialog({
         event.preventDefault();
         const found: Partial<Record<ContractBox | "cts", HrTextKey>> =
           contractProblems(contract, start);
-        if (start === "") found.cts = "ae_miss_start";
+        if (!isDay(start)) found.cts = "ae_miss_start";
         setWrong(found);
         if (Object.keys(found).length > 0) return;
         run(

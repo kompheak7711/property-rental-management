@@ -82102,6 +82102,39 @@
       "notes": "The message about an amount in the HR forms is at its box (task T67d, UX-46): in Add employee, Change salary, New salary loan (Amount and Monthly installment) and Payroll's Add item an unclear amount is not sent, its box is marked with aria-invalid, pointing to its message, no such message is at the foot, and the cursor goes to the first wrong box. The mark goes as soon as the amount is right, without a press, and the next press sends the right cents. In Add employee the salary is marked in the same press as the other wrong boxes, has its line in the error summary, and may be empty. In New salary loan both amounts are marked in one press, and another repayment plan takes the mark of the monthly one away."
     },
     {
+      "test_id": "TEST-FE-2936",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "A date that is not a real day is marked at its own box and not sent (task T90, UX-46). Add employee with a Start date that is not a real day, half typed or empty, and a probation date: the press marks Start date and the empty name together, each with its line in the error summary, Probation ends gets no untrue mark, and the form is sent once the date is right. Date of birth, Contract end date and Probation ends are each marked when they are the only wrong box. Add contract on the employee page refuses the same start dates and marks Contract start date."
+    },
+    {
+      "test_id": "TEST-FE-2938",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "After the server refused a save, a press that the form refuses takes the server's older message away from the foot (task T90, UX-46): Add employee, Change salary, New salary loan and Payroll's Add item. The refused press is not sent, and the form is sent again once the amount is right. In Add employee the message with \"Hire again?\" goes too, and a tick box that is ticked stays ticked and is sent."
+    },
+    {
+      "test_id": "TEST-FE-2940",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "In Add employee the mark, the message and the summary line of a box go as soon as the box is right, without a press, and the other boxes keep theirs (task T90, UX-46): fourteen boxes, Date of birth and Salary with them. A half typed value keeps the mark, a photo over 15 MB changes the message, and a box made wrong again gets no mark before a press. The mark of Probation ends goes when a new Start date makes it right, and stays while Start date is half typed."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
