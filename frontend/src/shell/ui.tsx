@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -159,7 +160,9 @@ export function Dialog({
   };
   const close = useRef(guarded(onEscape ?? onClose));
   const working = useRef(busy);
-  useEffect(() => {
+  // In the same step as the draw, so that Escape or Back never meets the values of the draw before
+  // (T88). `useEffect` can run a moment after the page shows the change.
+  useLayoutEffect(() => {
     close.current = guarded(onEscape ?? onClose);
     working.current = busy;
   });
