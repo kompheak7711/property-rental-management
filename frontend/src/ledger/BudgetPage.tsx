@@ -295,8 +295,9 @@ export function BudgetPage({
   }, [api, propertyId, year]);
   const answer = useRead<SheetOf>(active && propertyId !== "", read);
   // A send can end after the Property or the year was changed: the page then reads what it shows.
+  // A layout effect, so that the one below that reads again always has the newest `reload`.
   const reload = useRef(answer.reload);
-  useEffect(() => {
+  useLayoutEffect(() => {
     reload.current = answer.reload;
   }, [answer.reload]);
   const readNow = answer.data;
@@ -307,10 +308,11 @@ export function BudgetPage({
     setNotKnown((last) => stillNotKnown(last, readNow));
   }, [readNow, setNotKnown, setTyped]);
   // T51: after a send with no clear answer, a send refused as a conflict, and Cancel of Send back
-  // after no clear answer, the page reads itself again. It runs after the layout effect above, so
-  // the read knows the send it can settle. The sheet and the typed amounts stay while it reads.
+  // after no clear answer, the page reads itself again, in the same step as the screen changes
+  // (T104). Layout effects run in the order they are written, so this one runs after those above,
+  // and the read knows the send it can settle. The sheet and the typed amounts stay while it reads.
   const [readAgain, setReadAgain] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (readAgain > 0) reload.current();
   }, [readAgain]);
   const [sending, setSending] = useState<Sending | null>(null);

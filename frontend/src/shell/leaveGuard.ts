@@ -5,7 +5,7 @@
 // same question before the address moves (DL-413). Any other page opened from code (a link the
 // app follows itself) is not asked about, nor is the address the money window opened at.
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import type { Language } from "../signInText";
 
@@ -67,13 +67,15 @@ export function confirmLeave(): boolean {
 /** While `active` (a page holds typed values that are not sent): reload and closing the tab get the
  * browser's own question, and Sign out asks `question`. Another page of the app does not ask: every
  * page stays mounted, so nothing is lost there. `onlyHere`: the values are gone when another page
- * opens (the open form of Receive payment), so after a no to Sign out no other page may open. */
+ * opens (the open form of Receive payment), so after a no to Sign out no other page may open. The
+ * questions change in the same step as the screen, so a page that says "sent" no longer asks
+ * (T104). */
 export function useNotSentGuard(
   active: boolean,
   question: string,
   onlyHere = false,
 ): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
     const id = Symbol("not sent");
     notSent.set(id, { question, onlyHere });
