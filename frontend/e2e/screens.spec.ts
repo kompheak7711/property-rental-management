@@ -30,6 +30,8 @@
 // A new expense request saved on a phone opens its own page (check 17, UX-45), and one Back does
 // not bring the form back; check 17b shows that a lost page is caught.
 // A form that opens from another form on a phone stays open (check 23), and one Back closes it.
+// When the confirm step of Receive payment closes after no clear answer, the warning on the form is
+// in view (check 24, UX-42, UX-45).
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
@@ -1958,6 +1960,115 @@ test("phone form to form, Termination notice, en at 390×844", async ({
     `${what}: the address changed when Back closed the Terminate form`,
   ).toBe(lease.hash);
 });
+
+// 24. The warning of Receive payment is in view when the confirm step closes (T103, UX-42, UX-45).
+//     The recorded Customer pays $100.00, the answer is lost (503), and the person presses Cancel.
+//     The warning that a payment may be saved is at the top of the form, and the button that was
+//     pressed is at its end. On a phone the step is also one step of the browser history, and the
+//     page may move when that step goes. Once the page is still, the whole warning is inside the
+//     window and under the top bar, and nothing covers it; 1 px is allowed.
+for (const [width, height] of [
+  [390, 844],
+  [1440, 900],
+] as const) {
+  const title = `warning in view, Receive payment, en at ${String(width)}×${String(height)}`;
+  test(title, async ({ page }) => {
+    const screen = SCREENS.find((item) => item.name === "receive-payment");
+    if (screen === undefined) throw new Error("no screen receive-payment");
+    await page.setViewportSize({ width, height });
+    // The app sends no save without a sign-in token; this one is made up.
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "cookie", {
+        configurable: true,
+        get: () => "__Host-prm_csrf=made-up-token",
+      });
+    });
+    await open(page, screen, { "chetana.language": "en" });
+    let sent = 0;
+    await page.route(
+      (url) => url.pathname.endsWith("/payments/receive"),
+      async (route) => {
+        sent += 1;
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: "{}",
+        });
+      },
+    );
+    const form = page.locator("form").filter({ has: page.locator("#rp-amt") });
+    // The first tick box: the list of what the Customer owes is there.
+    await expect(form.locator("#rp-pf-first")).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(600);
+
+    await form.locator("#rp-amt").fill("100.00");
+    const button = form.getByRole("button", { name: "Receive payment" });
+    await button.evaluate((el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    if (width === 390)
+      expect(
+        await form.evaluate((el) => el.getBoundingClientRect().top),
+        `${title}: the check proves nothing here: the top of the form is in view before the press`,
+      ).toBeLessThan(0);
+    await button.click();
+    const step = page.getByRole("dialog", { name: "Receive this payment?" });
+    await expect(step).toBeVisible();
+    await step.getByRole("button", { name: "Receive payment" }).click();
+    await expect(
+      step.getByRole("alert"),
+      `${title}: the confirm step does not say that the result is not known`,
+    ).toContainText("it is not known whether the payment was saved");
+    expect(sent, `${title}: the payment was not sent once`).toBe(1);
+    await step.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(step).toHaveCount(0);
+
+    const warning = page.locator(".ui-notice:visible").filter({
+      hasText: "It is not known if a payment was saved: $100.00 from",
+    });
+    await expect(
+      warning,
+      `${title}: the form does not show the warning after Cancel`,
+    ).toHaveCount(1);
+    // On a phone the closed step takes its history step away a moment later.
+    await page.waitForTimeout(600);
+    await page.screenshot({
+      path: join(
+        SHOTS,
+        `warning-in-view-${String(width)}x${String(height)}.png`,
+      ),
+    });
+    const problems = await warning.evaluate((el) => {
+      const px = (value: number) => String(Math.round(value));
+      const rect = el.getBoundingClientRect();
+      const top =
+        document.querySelector(".shell-topbar")?.getBoundingClientRect()
+          .bottom ?? 0;
+      const found: string[] = [];
+      if (rect.top < top - 1)
+        found.push(
+          `the warning starts ${px(top - rect.top)} px over the bottom edge of the top bar`,
+        );
+      if (rect.bottom > window.innerHeight + 1)
+        found.push(
+          `the warning ends ${px(rect.bottom - window.innerHeight)} px under the bottom edge of the window`,
+        );
+      if (found.length > 0) return found;
+      const x = (rect.left + rect.right) / 2;
+      const covered = [
+        rect.top + 4,
+        (rect.top + rect.bottom) / 2,
+        rect.bottom - 4,
+      ].some((y) => !el.contains(document.elementFromPoint(x, y)));
+      return covered ? ["something covers the warning"] : [];
+    });
+    expect(
+      problems,
+      `${title}: after Cancel the warning is not in view: ${problems.join("; ")}`,
+    ).toEqual([]);
+  });
+}
 
 // 18. The column headings of a table that scrolls (T29, UX-47). The table fit (src/shell/tableFit.ts)
 //     picks one table of a page: it scrolls in its own box, or the page scrolls and the headings
