@@ -11,9 +11,11 @@ import {
   centsOf,
   Failure,
   Field,
+  type Marks,
   nameOf,
   ReasonField,
   useHrBusy,
+  useMarks,
 } from "./common";
 import {
   type Body,
@@ -45,7 +47,9 @@ import {
   contractProblems,
   ContractFields,
   JobFields,
+  type PayBox,
   PayFields,
+  payProblems,
   jobBody,
   contractBody,
 } from "./employeeFields";
@@ -345,9 +349,13 @@ export function PayDialog({
     today < person.hired_on ? person.hired_on : today,
   );
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [salaryWrong, setSalaryWrong] = useState(false);
   const { busy, failure, setFailure, run } = useHrBusy(language);
+  const problems = (): Marks<PayBox | "from" | "why"> => ({
+    ...payProblems(salary, method, abaName, abaNumber),
+    ...(isDay(from) ? {} : { from: "day_bad" }),
+    ...(reason.trim() === "" ? { why: "say_why" } : {}),
+  });
+  const { wrong, press, boxError } = useMarks(language, problems);
   return (
     <Dialog
       busy={busy}
@@ -355,28 +363,14 @@ export function PayDialog({
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
-        const cents = centsOf(salary);
-        setSalaryWrong(cents === null);
-        if (cents === null) {
-          // The message is at the box (UX-46), so no older one stays at the foot.
-          setError(null);
-          setFailure(null);
-          return;
-        }
-        if (from === "") {
-          setError(ht(language, "day_bad"));
-          return;
-        }
-        if (reason.trim() === "") {
-          setError(ht(language, "say_why"));
-          return;
-        }
-        setError(null);
+        // Each message is at its box (UX-46), so no older one of the server stays at the foot.
+        setFailure(null);
+        if (!press()) return;
         run(
           () =>
             onSave({
               step: "PAY",
-              monthly_salary_usd_cents: cents,
+              monthly_salary_usd_cents: centsOf(salary),
               payment_method: method,
               ...(method === "ABA"
                 ? {
@@ -400,34 +394,35 @@ export function PayDialog({
         method={method}
         prefix="hr-pd"
         salary={salary}
-        salaryError={salaryWrong ? ht(language, "amount_bad") : null}
         setAbaName={setAbaName}
         setAbaNumber={setAbaNumber}
         setMethod={setMethod}
-        setSalary={(value) => {
-          setSalary(value);
-          if (centsOf(value) !== null) setSalaryWrong(false);
-        }}
+        setSalary={setSalary}
+        wrong={wrong}
       />
       <Field
+        error={boxError("from")}
         id="hr-pd-from"
         label={ht(language, "e_from")}
         note={ht(language, "required")}
       >
         <DateInput
+          describedBy={wrong.from === undefined ? undefined : "hr-pd-from-e"}
           id="hr-pd-from"
+          invalid={wrong.from !== undefined}
           language={language}
           onChange={setFrom}
           value={from}
         />
       </Field>
       <ReasonField
+        error={boxError("why")}
         id="hr-pd-why"
         language={language}
         onChange={setReason}
         value={reason}
       />
-      <Failure text={error ?? failure} />
+      <Failure text={failure} />
     </Dialog>
   );
 }

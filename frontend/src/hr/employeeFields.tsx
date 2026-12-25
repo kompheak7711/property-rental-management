@@ -8,8 +8,10 @@ import { dayText } from "../shell/format";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
+  amountProblem,
   Failure,
   Field,
+  type Marks,
   nameOf,
   ReasonField,
   shiftText,
@@ -577,12 +579,34 @@ export function JobFields({
   );
 }
 
+export type PayBox = "sal" | "abn" | "abc";
+
+/** The server's rule for an ABA account number: digits and spaces, 6 to 30 together
+ * (app.hr_add_pay_terms in 20270430_300_hr_employees.py). */
+const ABA_NUMBER = /^[0-9 ]{6,30}$/;
+
+/** The pay rules the server checks too. Only ABA needs an account. */
+export function payProblems(
+  salary: string,
+  method: PayMethod,
+  abaName: string,
+  abaNumber: string,
+): Marks<PayBox> {
+  const found: Marks<PayBox> = {};
+  const amount = amountProblem(salary);
+  if (amount !== null) found.sal = amount;
+  if (method !== "ABA") return found;
+  if (abaName.trim() === "") found.abn = "e_aba_name_bad";
+  if (!ABA_NUMBER.test(abaNumber.trim())) found.abc = "e_aba_number_bad";
+  return found;
+}
+
 export function PayFields({
   language,
   prefix,
   salary,
   setSalary,
-  salaryError,
+  wrong,
   method,
   setMethod,
   abaName,
@@ -594,8 +618,8 @@ export function PayFields({
   prefix: string;
   salary: string;
   setSalary: (value: string) => void;
-  /** The message under the Salary box, which is then marked wrong (UX-46). */
-  salaryError: string | null;
+  /** The boxes that are marked wrong, each with its message (UX-46). */
+  wrong: Marks<PayBox>;
   method: PayMethod;
   setMethod: (value: PayMethod) => void;
   abaName: string;
@@ -603,22 +627,25 @@ export function PayFields({
   abaNumber: string;
   setAbaNumber: (value: string) => void;
 }) {
+  const error = (box: PayBox) => {
+    const key = wrong[box];
+    return key === undefined ? null : ht(language, key);
+  };
+  const marked = (box: PayBox) =>
+    wrong[box] === undefined
+      ? {}
+      : { "aria-invalid": true, "aria-describedby": `${prefix}-${box}-e` };
   return (
     <>
       <Field
-        error={salaryError}
+        error={error("sal")}
         id={`${prefix}-sal`}
         label={ht(language, "e_salary")}
       >
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
-            {...(salaryError === null
-              ? {}
-              : {
-                  "aria-invalid": true,
-                  "aria-describedby": `${prefix}-sal-e`,
-                })}
+            {...marked("sal")}
             autoComplete="off"
             id={`${prefix}-sal`}
             inputMode="decimal"
@@ -647,11 +674,13 @@ export function PayFields({
       {method === "ABA" && (
         <>
           <Field
+            error={error("abn")}
             id={`${prefix}-abn`}
             label={ht(language, "e_aba_name")}
             note={ht(language, "required")}
           >
             <input
+              {...marked("abn")}
               id={`${prefix}-abn`}
               maxLength={120}
               onChange={(event) => {
@@ -661,11 +690,13 @@ export function PayFields({
             />
           </Field>
           <Field
+            error={error("abc")}
             id={`${prefix}-abc`}
             label={ht(language, "e_aba_number")}
             note={ht(language, "required")}
           >
             <input
+              {...marked("abc")}
               id={`${prefix}-abc`}
               inputMode="numeric"
               maxLength={60}

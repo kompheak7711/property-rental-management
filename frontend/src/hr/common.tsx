@@ -12,7 +12,7 @@ import type { Language } from "../signInText";
 import { serverWords } from "../shell/serverText";
 import { typedCents } from "../shell/typedAmount";
 import { HrError, type Named, type ShiftCode } from "./hrClient";
-import { codeText, ht } from "./text";
+import { codeText, ht, type HrTextKey } from "./text";
 
 export function money(cents: number | null | undefined): string {
   return cents === null || cents === undefined ? "" : usdFromCents(cents);
@@ -84,6 +84,53 @@ export function useHrBusy(language: Language): {
     );
   };
   return { busy, failure, setFailure, run };
+}
+
+/** The message of each box that is wrong. */
+export type Marks<Box extends string> = Partial<Record<Box, HrTextKey>>;
+
+/**
+ * The red marks of a form (UX-46). Only a press sets a mark. It goes as soon as its box is right,
+ * without a new press, and while it stays its message says what is wrong now.
+ * `problems` gives every box that is wrong now; `shown` holds the marks on the screen, for two
+ * dates that cannot be compared while one of them is half typed.
+ */
+export function useMarks<Box extends string>(
+  language: Language,
+  problems: (shown?: Marks<Box>) => Marks<Box>,
+): {
+  wrong: Marks<Box>;
+  /** Marks every wrong box; true when no box is wrong. */
+  press: () => boolean;
+  boxError: (box: Box) => string | null;
+  /** The mark of an input, which points to the message of its `Field`. */
+  marked: (
+    box: Box,
+    id: string,
+  ) => { "aria-invalid"?: true; "aria-describedby"?: string };
+} {
+  const [marks, setMarks] = useState<Marks<Box>>({});
+  const now = problems(marks);
+  const boxes = Object.keys(marks) as Box[];
+  const wrong: Marks<Box> = {};
+  for (const box of boxes) if (now[box] !== undefined) wrong[box] = now[box];
+  if (boxes.some((box) => wrong[box] !== marks[box])) setMarks(wrong);
+  return {
+    wrong,
+    press: () => {
+      const found = problems();
+      setMarks(found);
+      return Object.keys(found).length === 0;
+    },
+    boxError: (box) => {
+      const key = wrong[box];
+      return key === undefined ? null : ht(language, key);
+    },
+    marked: (box, id) =>
+      wrong[box] === undefined
+        ? {}
+        : { "aria-invalid": true, "aria-describedby": `${id}-e` },
+  };
 }
 
 export function Waiting({
@@ -186,6 +233,7 @@ export function ReasonField({
   onChange,
   optional = false,
   label,
+  error = null,
 }: {
   id: string;
   language: Language;
@@ -193,6 +241,8 @@ export function ReasonField({
   onChange: (value: string) => void;
   optional?: boolean;
   label?: string;
+  /** The message under the box, which is then marked wrong (UX-46). */
+  error?: string | null;
 }) {
   return (
     <div className="ui-field">
@@ -203,6 +253,9 @@ export function ReasonField({
         </span>
       </label>
       <textarea
+        {...(error === null
+          ? {}
+          : { "aria-invalid": true, "aria-describedby": `${id}-e` })}
         id={id}
         maxLength={500}
         onChange={(event) => {
@@ -212,6 +265,11 @@ export function ReasonField({
         rows={2}
         value={value}
       />
+      {error !== null && (
+        <p className="ui-error" id={`${id}-e`}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -221,6 +279,17 @@ export function ReasonField({
 export function centsOf(typed: string): number | null {
   const cents = typedCents(typed, 7);
   return cents !== null && cents > 0 ? cents : null;
+}
+
+/** The most the server takes, $999,999.99: app.hr_cents in 20270430_300_hr_employees.py. */
+const MOST_CENTS = 99_999_999;
+
+/** What is wrong with a typed amount: too high, or not a clear amount above 0; else null. */
+export function amountProblem(
+  typed: string,
+): "amount_high" | "amount_bad" | null {
+  if ((typedCents(typed) ?? 0) > MOST_CENTS) return "amount_high";
+  return centsOf(typed) === null ? "amount_bad" : null;
 }
 
 /** A typed time "7:05" or "07:05" as "07:05"; null when it is not a time. */
