@@ -541,7 +541,9 @@ export function JointInspectionForm({
                   });
                 })}
                 {draft &&
-                  button("wait_save", () => {
+                  button("wait_save", (listed) => {
+                    // Such a text was not shown beside the value saved now: this press sends nothing.
+                    if (line.current.steps.length > listed) return;
                     put({ stop: null });
                     void sendAll();
                   })}
