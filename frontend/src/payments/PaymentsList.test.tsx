@@ -2227,5 +2227,42 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       }
       report(`${step.name}, the page after the window closes`);
     }
+
+    // One reprint is saved. The next one gets no clear answer, so the page no longer says that the
+    // reprint is recorded and that the copy can be printed now.
+    const reprint = STEPS[0];
+    const RECORDED = "Reprint recorded. Print the copy now.";
+    const recordedNow = () =>
+      `${document.body.textContent.includes(RECORDED) ? "with" : "without"} "${RECORDED}"`;
+    const after =
+      "Reprint, one saved, then a second one with no answer, then Cancel";
+    const page = await openPage(reprint);
+    await pressButton(reprint.name);
+    page.hold();
+    await page.press(SAVED);
+    await page.settle(reprintedView);
+    check("Reprint, one saved and read", `with "${RECORDED}"`, recordedNow());
+    await pressButton(reprint.name);
+    await page.press(NO_ANSWER);
+    page.hold();
+    await close("Cancel");
+    const seesOld = (moment: string, says: string) => {
+      check(
+        `${after}, ${moment}`,
+        pageWith(reprintedView, says, buttons("off", "off")),
+        pageNow(),
+      );
+      check(
+        `${after}, ${moment}, the old message`,
+        `without "${RECORDED}"`,
+        recordedNow(),
+      );
+    };
+    seesOld("the read runs", '"Loading…"');
+    await page.settle("fail");
+    seesOld("the read fails", `"${reprint.notRead}" Retry on`);
+    await pressButton("Retry");
+    seesOld("the read fails, and Retry runs", '"Loading…"');
+    report("Reprint, a second one after a saved one");
   });
 });

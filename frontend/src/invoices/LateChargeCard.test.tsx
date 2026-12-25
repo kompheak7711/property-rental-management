@@ -893,5 +893,104 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
         )
         .toBe(1);
     }
+
+    // The Invoice is read again before its late-payment charge is. Until that second read ends the
+    // page says that it loads, and shows no overdue line that names no charge.
+    const OVERDUE_ONLY =
+      "This Invoice is overdue. It became overdue on 06/10/2026, the day after its Due Date.";
+    const CHARGE_FAILED = "The late-payment charge could not be loaded.";
+    const chargeWords = (loading: boolean, overdueOnly: boolean) =>
+      `${loading ? "a" : "no"} loading word, and ${overdueOnly ? `the line "${OVERDUE_ONLY}"` : "no overdue line that names no charge"}`;
+    for (const { how, answer, shown } of cases)
+      for (const end of ["works", "fails"] as const) {
+        cleanup();
+        let held = false;
+        const waiting: {
+          resolve: (found: LateChargeCard) => void;
+          reject: (reason: Error) => void;
+        }[] = [];
+        const late = lateApi();
+        late.lateCharge.mockImplementation(() =>
+          held
+            ? new Promise<LateChargeCard>((resolve, reject) => {
+                waiting.push({ resolve, reject });
+              })
+            : Promise.resolve(CARD),
+        );
+        late.reduceLateCharge.mockImplementation(answer);
+        render(
+          <InvoiceDetail
+            api={{
+              ...invoiceApi(),
+              get: () => Promise.resolve(held ? CHANGED : INVOICE),
+            }}
+            capabilities={null}
+            data={DATA}
+            invoiceDocumentApi={{
+              page: () => Promise.resolve("<p>The page</p>"),
+              pdfUrl: () => "/test.pdf",
+            }}
+            invoiceId="inv-6"
+            language="en"
+            lateApi={late}
+            onChanged={() => undefined}
+            propertyId="property-1"
+            today="2026-10-25"
+          />,
+        );
+        await screen.findByRole("region", { name: "Late-payment charge" });
+        await settled();
+        const before = buttons();
+        await press("Adjust charge");
+        const dialog = within(screen.getByRole("dialog"));
+        fireEvent.click(dialog.getByLabelText(/^Reduce/));
+        fireEvent.change(dialog.getByLabelText("Reduced amount"), {
+          target: { value: "12.50" },
+        });
+        fireEvent.change(dialog.getByLabelText(/^Reason/), {
+          target: { value: "WRONG_INVOICE" },
+        });
+        fireEvent.change(dialog.getByLabelText(/^What happened/), {
+          target: { value: "Test reason" },
+        });
+        held = true;
+        await press("Save change");
+        const text = document.body.textContent;
+        const found = chargeWords(
+          text.includes("Loading"),
+          text.includes(OVERDUE_ONLY),
+        );
+        const wanted = chargeWords(true, false);
+        const where = `Late-payment change ${how}, the Invoice is read and the read of its charge`;
+        expect
+          .soft(found, `${where} runs: expected ${wanted}; found ${found}`)
+          .toBe(wanted);
+
+        for (const one of waiting)
+          if (end === "works") one.resolve(CHANGED_CARD);
+          else one.reject(new Error("offline"));
+        await settled();
+        // With no card there is no Adjust charge; the notice in its place has Retry.
+        const wantedPage = words(
+          "the new Invoice",
+          shown,
+          end === "works"
+            ? before
+            : before.map((name) => (name === "Adjust charge" ? "Retry" : name)),
+        );
+        expect
+          .soft(
+            pageNow(),
+            `${where} ${end}: expected ${wantedPage}; found ${pageNow()}`,
+          )
+          .toBe(wantedPage);
+        const about = end === "works" ? "$12.50" : CHARGE_FAILED;
+        expect
+          .soft(
+            document.body.textContent.includes(about),
+            `${where} ${end}: the page must show "${about}"`,
+          )
+          .toBe(true);
+      }
   });
 });
