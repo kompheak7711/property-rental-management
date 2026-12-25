@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 
-import { DateInput } from "../shell/DateInput";
+import { DateInput, isDay } from "../shell/DateInput";
 import { dayText } from "../shell/format";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -355,31 +355,38 @@ export interface ContractDraft {
 
 export const NO_CONTRACT: ContractDraft = { type: "", end: "", probation: "" };
 
-/** The contract rules the server checks too: FDC ends after its start; probation within 3 months. */
+/**
+ * The contract rules the server checks too: FDC ends after its start; probation within 3 months.
+ * Only real days are compared. While the other date is not a real day (half typed), a mark in
+ * `shown` that came from comparing the two stays; without `shown` the box is not marked for it.
+ */
 export function contractProblems(
-  contract: ContractDraft,
+  { type, end, probation }: ContractDraft,
   start: string,
+  shown: Partial<Record<ContractBox, HrTextKey>> = {},
 ): Partial<Record<ContractBox, HrTextKey>> {
   const found: Partial<Record<ContractBox, HrTextKey>> = {};
-  if (contract.type === "") found.ct = "ae_miss_contract";
-  if (contract.type === "FDC") {
-    if (contract.end === "") found.cte = "ae_miss_contract_end";
-    else if (start !== "" && contract.end <= start)
+  if (type === "") found.ct = "ae_miss_contract";
+  if (type === "FDC") {
+    if (!isDay(end)) found.cte = "ae_miss_contract_end";
+    else if (
+      isDay(start) ? end <= start : shown.cte === "ae_contract_end_after"
+    )
       found.cte = "ae_contract_end_after";
   }
-  if (contract.probation !== "" && start !== "") {
-    if (
-      contract.probation <= start ||
-      contract.probation > monthsAfter(start, 3)
-    )
-      found.prob = "ae_probation_bad";
-    else if (
-      contract.type === "FDC" &&
-      contract.end !== "" &&
-      contract.probation > contract.end
-    )
-      found.prob = "ae_probation_after_end";
-  }
+  if (probation === "") return found;
+  if (!isDay(probation)) found.prob = "day_bad";
+  else if (
+    isDay(start)
+      ? probation <= start || probation > monthsAfter(start, 3)
+      : shown.prob === "ae_probation_bad"
+  )
+    found.prob = "ae_probation_bad";
+  else if (
+    type === "FDC" &&
+    (isDay(end) ? probation > end : shown.prob === "ae_probation_after_end")
+  )
+    found.prob = "ae_probation_after_end";
   return found;
 }
 
