@@ -219,38 +219,78 @@ const DRAFT: JointInspection = {
   move_out_inspection_id: null,
 };
 
-/** What the server has after it saved `changes`. A change clears both signatures. */
+const NOT_SIGNED: JointInspection["signatures"] = { tenant: null, staff: null };
+
+/** What the server has after it saved `changes` (`app.joint_inspection_save`). A line that is Good
+ * or not marked has no ticks, and a line without "Tenant caused" has no "Caused by a pet". When
+ * something is different, or keys were sent, the version goes up by 1 and both signatures go. */
 function savedWith(
   now: JointInspection,
   changes: JointChanges,
 ): JointInspection {
+  const lines = now.lines.map((entry): JointLine => {
+    const change = changes.lines?.find(
+      ({ line_id }) => line_id === entry.line_id,
+    );
+    if (change === undefined) return entry;
+    const next = { ...entry, ...change };
+    const tenant =
+      next.tenant_caused && next.result !== null && next.result !== "GOOD";
+    return {
+      ...next,
+      note: next.note === "" ? null : next.note,
+      tenant_caused: tenant,
+      pet_caused: tenant && next.pet_caused,
+    };
+  });
+  if (
+    changes.keys === undefined &&
+    changes.meters === undefined &&
+    JSON.stringify(lines) === JSON.stringify(now.lines)
+  )
+    return now;
   return {
     ...now,
     version: now.version + 1,
-    lines: now.lines.map((entry) => ({
-      ...entry,
-      ...changes.lines?.find(({ line_id }) => line_id === entry.line_id),
-    })),
+    lines,
     keys: { ...now.keys, ...changes.keys },
-    signatures: { tenant: null, staff: null },
+    signatures: NOT_SIGNED,
   };
 }
 
-/** Opens the form on `start`. A save or a photo waits until `answer` or `refuse`. */
+/** What the server has after it took a photo of this line or took a photo off. Both clear the
+ * signatures, and neither changes the version nor looks at it (`app.joint_inspection_add_file`,
+ * `app.joint_inspection_remove_file`). */
+function withPhotos(
+  now: JointInspection,
+  photosOf: (line: JointLine) => JointLine["photos"],
+): JointInspection {
+  return {
+    ...now,
+    lines: now.lines.map((entry) => ({ ...entry, photos: photosOf(entry) })),
+    signatures: NOT_SIGNED,
+  };
+}
+
+/** Opens the form on `start`. A save or any other step waits until `answer`, `refuse` or
+ * `loseAnswer`. */
 function openForm(start: JointInspection) {
   let now = start;
   const saves: JointChanges[] = [];
   /** The version each save was sent at. */
   const versions: number[] = [];
-  let photos = 0;
+  /** Every other step that was sent: the role of a file, "removal" or "Finish". */
+  const others: string[] = [];
   interface Waiting<T> {
     resolve: (value: T) => void;
     reject: (error: Error) => void;
   }
-  const steps: (Waiting<JointInspection> & { changes: JointChanges })[] = [];
-  const step = (changes: JointChanges) =>
+  type Apply = (inspection: JointInspection) => JointInspection;
+  const steps: (Waiting<JointInspection> & { apply: Apply })[] = [];
+  /** `apply`: what the server has after this step. */
+  const step = (apply: Apply) =>
     new Promise<JointInspection>((resolve, reject) => {
-      steps.push({ changes, resolve, reject });
+      steps.push({ apply, resolve, reject });
     });
   let reads: Waiting<JointInspection>[] | null = null;
   const notUsed = () => Promise.reject(new Error("not used in this test"));
@@ -268,16 +308,44 @@ function openForm(start: JointInspection) {
     save: (_property, seen, changes) => {
       saves.push(changes);
       versions.push(seen.version);
-      return step(changes);
+      return step((had) => savedWith(had, changes));
     },
-    addFile: () => {
-      photos += 1;
-      return step({});
+    // No test answers a signature: it is only refused, or gets no clear answer.
+    addFile: (_property, _seen, role, _file, lineId) => {
+      others.push(role);
+      const added = {
+        file_id: `new-${String(others.length)}`,
+        media_type: "image/jpeg",
+      };
+      return step((had) =>
+        withPhotos(had, ({ line_id, photos }) =>
+          line_id === lineId ? [...photos, added] : photos,
+        ),
+      );
     },
-    removeFile: notUsed,
+    removeFile: async (_property, fileId) => {
+      others.push("removal");
+      await step((had) =>
+        withPhotos(had, ({ photos }) =>
+          photos.filter(({ file_id }) => file_id !== fileId),
+        ),
+      );
+    },
     fileUrl: (_property, fileId) => `/files/${fileId}`,
     pdfUrl: () => "",
-    finish: notUsed,
+    finish: async () => {
+      others.push("Finish");
+      const inspection = await step((had) => ({
+        ...had,
+        status: "DONE",
+        version: had.version + 1,
+      }));
+      const { inspection_number } = inspection;
+      return {
+        inspection,
+        finished: { inspection_number, reports: [], damage_findings: 0 },
+      };
+    },
   };
   render(
     <JointInspectionForm
@@ -294,8 +362,15 @@ function openForm(start: JointInspection) {
     answer: (saved?: JointInspection) => {
       const oldest = steps.shift();
       if (oldest === undefined) return;
-      now = saved ?? savedWith(now, oldest.changes);
+      now = saved ?? oldest.apply(now);
       oldest.resolve(now);
+    },
+    /** The oldest step that waits is saved, but its answer does not come. */
+    loseAnswer: () => {
+      const oldest = steps.shift();
+      if (oldest === undefined) return;
+      now = oldest.apply(now);
+      oldest.reject(new JointError());
     },
     /** The oldest step that waits is not saved, or gets no clear answer. */
     refuse: (error: JointError) => {
@@ -316,7 +391,9 @@ function openForm(start: JointInspection) {
         if (how === "work") resolve(now);
         else reject(new JointError());
     },
-    photosSent: () => photos,
+    photosSent: () => others.filter((what) => what === "PHOTO").length,
+    /** Every step that is not a save, in the order it was sent. */
+    othersSent: () => others.join(", "),
     /** Every save of lines that was sent, in order, each with the version it was sent at. */
     sent: () =>
       saves
@@ -334,6 +411,24 @@ function openForm(start: JointInspection) {
 function typeAndLeave(box: HTMLElement, value: string) {
   fireEvent.change(box, { target: { value } });
   fireEvent.blur(box);
+}
+
+/** Chooses a picture in the box of "Add photo". */
+function choosePhoto(box: HTMLElement) {
+  fireEvent.change(box, {
+    target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+  });
+}
+
+/** A press on `button` straight from `box`, in the order of a browser: the box is left after the
+ * press starts and before the click. */
+function pressFrom(box: HTMLElement, button: HTMLElement) {
+  fireEvent.pointerDown(button);
+  fireEvent.mouseDown(button);
+  fireEvent.blur(box);
+  fireEvent.pointerUp(button);
+  fireEvent.mouseUp(button);
+  fireEvent.click(button);
 }
 
 function item(name: string, extra: Partial<JointLine> = {}): JointLine {
@@ -357,6 +452,55 @@ const ROOMS: JointInspection = {
   ],
 };
 
+/** The same rooms at move-out. All was Good at move-in, and the Bed has both ticks. */
+const MOVE_OUT: JointInspection = {
+  ...ROOMS,
+  kind: "MOVE_OUT",
+  move_in_id: "ji-0",
+  move_in_number: "JI000000",
+  lines: ROOMS.lines.map((entry): JointLine => {
+    const bed = entry.line_id === "Bed";
+    return {
+      ...entry,
+      move_in_result: "GOOD",
+      note: bed ? "Leg loose" : null,
+      tenant_caused: bed,
+      pet_caused: bed,
+    };
+  }),
+};
+
+const SIGNED: JointInspection["signatures"] = {
+  tenant: { file_id: "f-1", signed_at: "2026-11-16T03:10:00Z" },
+  staff: {
+    file_id: "f-2",
+    signed_at: "2026-11-16T03:12:00Z",
+    name: "Staff One",
+  },
+};
+
+/** Ready to sign. The Bed is Broken and has a Note and one photo. */
+const READY: JointInspection = {
+  ...DRAFT,
+  lines: [
+    item("Lamp", { result: "GOOD" }),
+    item("Bed", {
+      ordinal: 2,
+      result: "BROKEN",
+      note: "Leg loose",
+      photos: [{ file_id: "f-9", media_type: "image/jpeg" }],
+    }),
+  ],
+  meters: [],
+  keys: {
+    door_keys: 1,
+    key_cards: 1,
+    mailbox_keys: 1,
+    other_keys: 0,
+    other_keys_note: null,
+  },
+};
+
 type Control = HTMLElement | null | undefined;
 
 /** The line with this name on the page, with its buttons and boxes. */
@@ -367,6 +511,18 @@ function rowOf(name: string) {
 const markOf = (name: string, result: string): Control =>
   rowOf(name)?.queryByRole("button", { name: result });
 const noteOf = (name: string): Control => rowOf(name)?.queryByLabelText("Note");
+const photoBoxOf = (name: string): Control =>
+  rowOf(name)?.queryByLabelText("Add photo");
+const TICKS = ["Tenant caused", "Caused by a pet"] as const;
+const tickOf = (name: string, tick: (typeof TICKS)[number]): Control =>
+  rowOf(name)?.queryByLabelText(tick);
+/** Both ticks of a line, as the form shows them. */
+const ticksOf = (name: string): string =>
+  TICKS.map((tick) => {
+    const box = tickOf(name, tick);
+    if (!(box instanceof HTMLInputElement)) return `${tick} not there`;
+    return `${tick} ${box.checked ? "on" : "off"}`;
+  }).join(", ");
 const pageButton = (name: string): Control =>
   screen.queryByRole("button", { name });
 /** A button of the row of steps or of rooms. */
@@ -746,10 +902,71 @@ describe("On a slow device (T104)", () => {
       cleanup();
     }
 
+    // A photo between two changes, and nobody else changes anything: the line does not stop.
+    moment = "a photo between two changes, nobody else's change";
+    form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+    const photoBox = photoBoxOf("The room itself");
+    if (report.isOn(moment, "the button Add photo", photoBox))
+      choosePhoto(photoBox);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    for (let saved = 0; saved < 3; saved += 1) {
+      form.answer();
+      await settle();
+    }
+    report.equal(
+      moment,
+      "sent",
+      form.sent(),
+      "version 1: Bed note Leg loose; version 2: Lamp result GOOD",
+    );
+    report.equal(moment, "other steps sent", form.othersSent(), "PHOTO");
+    report.saysNot(moment, "Someone changed this inspection meanwhile.");
+    report.asks(moment, false);
+    cleanup();
+
+    // The server takes both ticks off at Good, and "Caused by a pet" with "Tenant caused". The
+    // form shows the same while the changes wait.
+    for (const way of ["Good and then Broken", "Tenant caused off"]) {
+      moment = `a line with both ticks, ${way} while a note is saved`;
+      form = openForm(MOVE_OUT);
+      await screen.findByRole("group", { name: "Lamp" });
+      report.type(moment, "Note", noteOf("The room itself"), "Window latch");
+      await settle();
+      if (way === "Tenant caused off")
+        report.press(moment, "Tenant caused", tickOf("Bed", "Tenant caused"));
+      else {
+        report.press(moment, "Good of Bed", markOf("Bed", "Good"));
+        report.press(moment, "Broken of Bed", markOf("Bed", "Broken"));
+      }
+      await settle();
+      report.equal(
+        moment,
+        "the form shows",
+        ticksOf("Bed"),
+        "Tenant caused off, Caused by a pet not there",
+      );
+      moment = `${moment}, then Tenant caused pressed`;
+      report.press(moment, "Tenant caused", tickOf("Bed", "Tenant caused"));
+      await settle();
+      const ticks = "Tenant caused on, Caused by a pet off";
+      report.equal(moment, "the form shows", ticksOf("Bed"), ticks);
+      for (let saved = 0; saved < 4; saved += 1) {
+        form.answer();
+        await settle();
+      }
+      moment = `${moment}, and all is saved`;
+      report.equal(moment, "the form shows", ticksOf("Bed"), ticks);
+      report.asks(moment, false);
+      cleanup();
+    }
+
     expect(report.problems.join("\n")).toBe("");
   });
 
-  it("TEST-FE-2968 (UX-45, DL-243, T123) Joint Inspection: after a save that does not go through, nothing more is sent by itself, the changes stay and are listed, the page says what is known, and signing waits for them", async () => {
+  it("TEST-FE-2968 (UX-45, DL-243, T123) Joint Inspection: after a save that does not go through, or somebody else's change, nothing more is sent by itself, the changes stay and are listed, the page says what is known, and signing waits for them", async () => {
     await effectsAreLate();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const report = collect();
@@ -1040,6 +1257,267 @@ describe("On a slow device (T104)", () => {
       }
       cleanup();
     }
+
+    // Somebody else changes a box while a step is on its way, and a change for the same box waits
+    // behind it. The server takes a photo or a removal at any version, and reads the inspection
+    // again after a save, so each of these answers can bring the other person's value.
+    const theirNote = (lines: readonly JointLine[]) =>
+      lines.map((entry) =>
+        entry.line_id === "Bed" ? { ...entry, note: "their text" } : entry,
+      );
+    const withPhoto = withPhotos(ROOMS, ({ line_id }) =>
+      line_id === "Room" ? [{ file_id: "f-9", media_type: "image/jpeg" }] : [],
+    );
+    for (const [onItsWay, other, way] of [
+      ["a photo", "PHOTO", SAVE],
+      ["a photo", "PHOTO", LEAVE_OUT],
+      ["a photo removal", "removal", SAVE],
+      ["another note", "", SAVE],
+    ] as const) {
+      const isNote = other === "";
+      const during = `somebody else's change while ${onItsWay} is on its way`;
+      moment = `${during} (before "${way}")`;
+      form = await open(withPhoto);
+      if (other === "PHOTO") {
+        const box = photoBoxOf("The room itself");
+        if (report.isOn(moment, "the button Add photo", box)) choosePhoto(box);
+      } else if (isNote)
+        report.type(
+          moment,
+          "Note",
+          noteOf("The room itself"),
+          "Window latch broken",
+        );
+      else {
+        report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+        report.press(moment, "Remove", pageButton("Remove"));
+      }
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      await settle();
+      const sentBefore = form.sent();
+      const own = isNote ? savedWith(withPhoto, form.saves[0] ?? {}) : null;
+      if (own === null) {
+        form.changeElsewhere({ lines: theirNote(withPhoto.lines) });
+        form.answer();
+      } else
+        form.answer({
+          ...own,
+          version: own.version + 1,
+          lines: theirNote(own.lines),
+        });
+      await settle();
+      report.equal(moment, "sent", form.sent(), sentBefore);
+      report.says(moment, CHANGED);
+      report.says(moment, LIST);
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        "Bedroom · Bed, Note: Leg loose (saved now: their text)",
+      );
+      report.saysNot(moment, "The room itself, A photo");
+      report.holds(moment, noteOf("Bed"), "Leg loose");
+      report.asks(moment, true);
+      const wasSent = form.sent();
+      moment = `${during}, after "${way}"`;
+      if (report.press(moment, way, pageButton(way))) {
+        await settle();
+        form.answer();
+        await settle();
+        const mine = `version ${isNote ? "3" : "2"}: Bed note Leg loose`;
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          way === SAVE
+            ? [wasSent, mine].filter((words) => words !== "").join("; ")
+            : wasSent,
+        );
+        report.saysNot(moment, LIST);
+        report.holds(
+          moment,
+          noteOf("Bed"),
+          way === SAVE ? "Leg loose" : "their text",
+        );
+        report.asks(moment, false);
+      }
+      report.equal(moment, "other steps sent", form.othersSent(), other);
+      cleanup();
+    }
+
+    // The mark was saved, only its answer was lost. Sent again it changes nothing, so the version
+    // stays, and that is nobody else's change: the note after it is sent too.
+    moment = `a mark that was saved without an answer, after "${SAVE}"`;
+    form = await open(ROOMS);
+    await twoChanges(moment);
+    form.loseAnswer();
+    await settle();
+    report.says(moment, NOT_KNOWN);
+    if (report.press(moment, SAVE, pageButton(SAVE))) {
+      for (let saved = 0; saved < 2; saved += 1) {
+        await settle();
+        form.answer();
+      }
+      await settle();
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 2: Bed note Leg loose",
+      );
+      report.saysNot(moment, LIST);
+      report.saysNot(moment, CHANGED);
+      report.asks(moment, false);
+    }
+    cleanup();
+
+    // A signature, a removal and Finish are sent once, whatever the person does with the list.
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    for (const step of ["TENANT_SIGNATURE", "removal", "Finish"])
+      for (const status of [null, 503]) {
+        moment = `${step} with ${status === null ? "no answer" : "a 503"}`;
+        form = await open(
+          step === "Finish" ? { ...READY, signatures: SIGNED } : READY,
+        );
+        if (step === "removal") {
+          report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+          report.press(moment, "Remove", pageButton("Remove"));
+        } else {
+          report.press(moment, "Sign", buttonIn("Steps", /Sign$/));
+          if (step === "Finish")
+            report.press(moment, "Finish", pageButton("Finish"));
+          else {
+            const pad = screen.getByRole("img", { name: "Tenant signs here" });
+            fireEvent.pointerDown(pad);
+            fireEvent.pointerUp(pad);
+            report.press(
+              moment,
+              "Save signature",
+              pageButton("Save signature"),
+            );
+          }
+          report.press(moment, "Rooms and items", buttonIn("Steps", /Rooms/));
+        }
+        await settle();
+        report.equal(moment, "other steps sent", form.othersSent(), step);
+        report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+        await settle();
+        form.refuse(new JointError(status));
+        await settle();
+        report.says(moment, NOT_KNOWN);
+        report.saysNot(moment, NOT_SAVED);
+        report.equal(
+          moment,
+          "other steps sent, with none by itself,",
+          form.othersSent(),
+          step,
+        );
+        report.equal(moment, "sent by itself after it", form.sent(), "");
+        report.equal(
+          moment,
+          "the list of changes that wait has",
+          listed().join(" | "),
+          "Bedroom · Lamp: Broken (saved now: Good)",
+        );
+        moment = `${moment}, after "${SAVE}"`;
+        if (report.press(moment, SAVE, pageButton(SAVE))) {
+          await settle();
+          form.answer();
+          await settle();
+          report.equal(
+            moment,
+            "sent",
+            form.sent(),
+            "version 1: Lamp result BROKEN",
+          );
+          report.equal(moment, "other steps sent", form.othersSent(), step);
+          report.saysNot(moment, LIST);
+        }
+        cleanup();
+      }
+
+    // Somebody else finished the inspection while two changes wait: they cannot be saved any more.
+    moment = "finished by somebody else while changes wait";
+    form = await open(READY);
+    report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg broken");
+    await settle();
+    form.changeElsewhere({
+      status: "DONE",
+      signatures: SIGNED,
+      done_at: "2026-11-16T03:15:00Z",
+      done_by: "Staff One",
+    });
+    form.refuse(
+      new JointError(
+        409,
+        "This Joint Inspection is finished and cannot change",
+      ),
+    );
+    await settle();
+    const FINISHED =
+      "This inspection is finished. These changes were not saved:";
+    report.says(moment, FINISHED);
+    report.saysNot(moment, LIST);
+    report.equal(
+      moment,
+      "the list of changes that were not saved has",
+      listed().join(" | "),
+      "Bedroom · Lamp: Broken (saved now: Good) | Bedroom · Bed, Note: Leg broken (saved now: Leg loose)",
+    );
+    if (pageButton(SAVE))
+      report.say(moment, `the button ${SAVE} is on the page, want it gone`);
+    if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
+      await settle();
+      moment = `${moment}, after "${LEAVE_OUT}"`;
+      report.saysNot(moment, FINISHED);
+      report.equal(moment, "the list has", listed().join(" | "), "");
+      report.asks(moment, false);
+    }
+    report.equal(moment, "sent", form.sent(), "version 1: Lamp result BROKEN");
+    cleanup();
+
+    // The box is left by the press itself, so its text joins the list only then. The person has not
+    // seen it there, and the same press does not throw it away.
+    moment = `text just typed, "${LEAVE_OUT}" pressed from its box`;
+    form = await open(ROOMS);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    form.changeElsewhere({});
+    form.refuse(new JointError(412));
+    await settle();
+    report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "stay");
+    const typedIn = noteOf("Bed");
+    const leaveOut = pageButton(LEAVE_OUT);
+    if (typedIn && report.isOn(moment, `the button ${LEAVE_OUT}`, leaveOut)) {
+      pressFrom(typedIn, leaveOut);
+      await settle();
+      report.equal(
+        moment,
+        "the list of changes that wait has my text =",
+        String(
+          listed().includes("Bedroom · Bed, Note: my text (saved now: —)"),
+        ),
+        "true",
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.asks(moment, true);
+      // Now it is in the list. This press comes from the keyboard: a click and nothing before it.
+      moment = `${moment}, then pressed again`;
+      if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
+        await settle();
+        report.equal(moment, "the list has", listed().join(" | "), "");
+        report.holds(moment, noteOf("Bed"), "");
+        report.asks(moment, false);
+      }
+    }
+    report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+    cleanup();
 
     expect(report.problems.join("\n")).toBe("");
   });
