@@ -44,7 +44,7 @@ import {
 import { Progress } from "./Progress";
 import { SignaturePad } from "./SignaturePad";
 import { dayText, jt } from "./text";
-import { withChanges } from "./waitingChanges";
+import { raisedBy, withChanges } from "./waitingChanges";
 
 const READING = /^[0-9]{1,13}(\.[0-9]{1,6})?$/;
 const KEY_NAMES = [
@@ -252,6 +252,8 @@ export function JointInspectionForm({
   // The same as `waiting`, for a step that is on its way when the next one is pressed.
   const line = useRef(NOTHING_WAITS);
   const sending = useRef(false);
+  // How many changes the list showed when a press on one of its buttons began.
+  const seen = useRef<number | null>(null);
   // `onlyHere`: the changes are gone when another page opens, so a no to Sign out stays here.
   useNotSentGuard(waiting.steps.length > 0, jt(language, "sign_out_q"), true);
 
@@ -319,6 +321,15 @@ export function JointInspectionForm({
           setNotice(jt(language, "sign_cleared"));
         show(saved);
         takeOut();
+        // The answer is a new read. A version higher than this step makes it brings somebody
+        // else's change: what waits is not sent over it, as after a 412. A finished inspection
+        // refuses the next step itself.
+        if (
+          line.current.steps.length > 0 &&
+          saved.status === "DRAFT" &&
+          saved.version > now.version + raisedBy(now, first.changes)
+        )
+          put({ stop: { why: jt(language, "e_stale"), read: "read_works" } });
       } catch (caught) {
         const { status, detail } =
           caught instanceof JointError ? caught : new JointError();
@@ -439,11 +450,17 @@ export function JointInspectionForm({
   const draft = inspection.status === "DRAFT";
   const button = (
     name: "retry" | "wait_leave_out" | "wait_save",
-    press: () => void,
+    press: (listed: number) => void,
   ) => (
     <button
       className={name === "wait_save" ? "ui-btn primary" : "ui-btn"}
-      onClick={press}
+      onClick={() => {
+        press(seen.current ?? steps.length);
+        seen.current = null;
+      }}
+      onMouseDown={() => {
+        seen.current = steps.length;
+      }}
       type="button"
     >
       {jt(language, name)}
@@ -514,8 +531,14 @@ export function JointInspectionForm({
             )}
             {stop.read === "read_works" && steps.length > 0 && (
               <div className="ui-actions">
-                {button("wait_leave_out", () => {
-                  put(NOTHING_WAITS);
+                {button("wait_leave_out", (listed) => {
+                  // The text of a box that this press left joined the list after it began: it stays.
+                  const rest = line.current.steps.slice(listed);
+                  put({
+                    ...NOTHING_WAITS,
+                    steps: rest,
+                    stop: rest.length > 0 ? stop : null,
+                  });
                 })}
                 {draft &&
                   button("wait_save", () => {

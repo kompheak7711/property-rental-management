@@ -20,7 +20,15 @@ export function withChanges(
           (one) => one.line_id === line.line_id,
         );
         const next = { ...line, ...change };
-        return { ...next, note: filled(next.note) };
+        // As the server does: Good takes both ticks off, and no "Tenant caused" means no pet.
+        const tenant =
+          next.tenant_caused && next.result !== null && next.result !== "GOOD";
+        return {
+          ...next,
+          note: filled(next.note),
+          tenant_caused: tenant,
+          pet_caused: tenant && next.pet_caused,
+        };
       }),
       keys: { ...keys, other_keys_note: filled(keys.other_keys_note) },
       meters: now.meters.map((meter) => ({
@@ -31,4 +39,19 @@ export function withChanges(
       })),
     };
   }, inspection);
+}
+
+/** The lines and the readings, to compare. The server writes 1200 as "1200.000000". */
+const values = ({ lines, meters }: JointInspection) =>
+  JSON.stringify([
+    lines,
+    meters.map(({ reading }) => (reading === null ? null : Number(reading))),
+  ]);
+
+/** By how much the server raises the version for these changes: 1 when a value is new, and always
+ * for keys. A photo, a signature and a removal have no changes and do not raise it. */
+export function raisedBy(now: JointInspection, changes?: JointChanges): 0 | 1 {
+  if (changes === undefined) return 0;
+  const isNew = values(withChanges(now, [{ changes }])) !== values(now);
+  return isNew || changes.keys !== undefined ? 1 : 0;
 }
