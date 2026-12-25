@@ -16,12 +16,14 @@
 //   among its buttons and boxes.
 // - A form that shows its own summary (a red notice with a list, as Receive payment and Create
 //   Invoice do) keeps it and gets no second one.
-// - It is made at each Save, not while typing, and goes away when a Save finds no wrong box or
-//   no box is marked wrong any more. The cursor still goes to the first wrong box, so the
-//   summary is not read aloud as well; it is the first thing in the form.
+// - It comes only at a Save. From then on it follows the marks (DL-416): a line comes, changes and
+//   goes with the mark and the message of its box, without a new Save, and with no box marked
+//   wrong the summary goes away. The cursor still goes to the first wrong box, so the summary is
+//   not read aloud as well; it is the first thing in the form. Only a cursor on a line that goes
+//   is moved: to the summary, or with the last line to its box.
 
 import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import type { Language } from "../signInText";
 
@@ -163,7 +165,22 @@ function messageOf(box: HTMLElement): string {
     .join(" ");
 }
 
+const keys = new WeakMap<HTMLElement, string>();
+let keysMade = 0;
+
+/** One key for a box as long as it is on the page, so its line stays the same button. */
+function keyOf(box: HTMLElement): string {
+  let key = keys.get(box);
+  if (key === undefined) {
+    keysMade += 1;
+    key = String(keysMade);
+    keys.set(box, key);
+  }
+  return key;
+}
+
 export interface SummaryLine {
+  key: string;
   box: HTMLElement;
   label: string;
   message: string;
@@ -174,6 +191,7 @@ export function wrongBoxes(form: HTMLFormElement): SummaryLine[] {
   return Array.from(form.querySelectorAll<HTMLElement>(WRONG))
     .filter((box) => shown(box, form))
     .map((box) => ({
+      key: keyOf(box),
       box,
       label: labelOf(box, form),
       message: messageOf(box),
@@ -197,6 +215,31 @@ function goTo(box: HTMLElement) {
     target.scrollIntoView({ block: "center" });
 }
 
+function sameLines(a: SummaryLine[], b: SummaryLine[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((line, index) => {
+      const other = b[index];
+      return (
+        line.key === other?.key &&
+        line.label === other.label &&
+        line.message === other.message
+      );
+    })
+  );
+}
+
+/** Moves the cursor to this box, or to the form's first field if the box is gone. */
+function goToBoxOrFirst(form: HTMLFormElement, box: HTMLElement | undefined) {
+  const usable = (one: HTMLElement) =>
+    form.contains(one) && shown(one, form) && !one.matches(":disabled");
+  const next =
+    box !== undefined && usable(box)
+      ? box
+      : Array.from(form.querySelectorAll<HTMLElement>(FIELDS)).find(usable);
+  if (next !== undefined) goTo(next);
+}
+
 function Summary({
   language,
   lines,
@@ -215,16 +258,18 @@ function Summary({
       aria-labelledby={headingId}
       className="ui-notice err ui-errsum"
       role="group"
+      tabIndex={-1}
     >
       <div>
         <p className="ui-errsum-head" id={headingId}>
           {heading}
         </p>
         <ul>
-          {lines.map((line, index) => (
-            <li key={index}>
+          {lines.map((line) => (
+            <li key={line.key}>
               <button
                 className="ui-errsum-line"
+                data-box={line.key}
                 onClick={() => {
                   goTo(line.box);
                 }}
@@ -255,11 +300,43 @@ export function ErrorSummaries({ language }: { language: Language }) {
     const places = new WeakMap<HTMLFormElement, HTMLElement>();
     let made = 0;
     const watchers = new Map<HTMLFormElement, MutationObserver>();
+    const entries = new Map<HTMLFormElement, Shown>();
     function drop(form: HTMLFormElement) {
       watchers.get(form)?.disconnect();
       watchers.delete(form);
+      entries.delete(form);
       places.get(form)?.remove();
       setSummaries((all) => all.filter((entry) => entry.form !== form));
+    }
+    /** After a change in the form: the summary shows the boxes that are marked now. */
+    function follow(form: HTMLFormElement) {
+      const entry = entries.get(form);
+      if (entry === undefined) return;
+      const lines = wrongBoxes(form);
+      if (sameLines(entry.lines, lines)) return;
+      // A cursor in the summary is not lost with its line (UX-42); any other cursor stays.
+      const { place } = entry;
+      const active = document.activeElement;
+      const inside = place.contains(active);
+      if (lines.length === 0) {
+        const key = active?.getAttribute("data-box");
+        const last =
+          entry.lines.find((line) => line.key === key) ?? entry.lines[0];
+        drop(form);
+        if (inside) goToBoxOrFirst(form, last?.box);
+        return;
+      }
+      // The same id: the summary on the page changes and is not built again. Drawn at once, so
+      // that a cursor that moves to the summary finds its new number.
+      const next = { ...entry, lines };
+      entries.set(form, next);
+      flushSync(() => {
+        setSummaries((all) =>
+          all.map((other) => (other.form === form ? next : other)),
+        );
+      });
+      if (inside && !place.contains(document.activeElement))
+        place.querySelector<HTMLElement>(".ui-errsum")?.focus();
     }
     function show(form: HTMLFormElement) {
       for (const other of Array.from(watchers.keys()))
@@ -278,13 +355,14 @@ export function ErrorSummaries({ language }: { language: Language }) {
       // At the top of the form, before its first part (across all its columns: screens.css).
       if (form.firstChild !== place) form.insertBefore(place, form.firstChild);
       if (!watchers.has(form)) {
-        // Gone when no box is marked wrong any more (the form was cleared or put right).
+        // Marks, messages (a message can change while its mark stays) and boxes on the page.
         const watcher = new MutationObserver(() => {
-          if (form.querySelector(WRONG) === null) drop(form);
+          follow(form);
         });
         watcher.observe(form, {
-          attributeFilter: ["aria-invalid"],
+          attributeFilter: ["aria-invalid", "aria-describedby", "hidden"],
           attributes: true,
+          characterData: true,
           childList: true,
           subtree: true,
         });
@@ -292,6 +370,7 @@ export function ErrorSummaries({ language }: { language: Language }) {
       }
       made += 1;
       const entry = { id: made, form, place, lines };
+      entries.set(form, entry);
       setSummaries((all) => [
         ...all.filter((other) => other.form !== form),
         entry,

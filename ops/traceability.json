@@ -81133,6 +81133,19 @@
       "notes": "U8: a refused long form (more than 8 fields, a group of option buttons counting as one, or 2 or more section headings) shows an error summary at its top: \"Check these N boxes\", one line per wrong box in the form's order with its label (without Required) and its red message; a line moves the cursor to its box; the cursor still goes to the first wrong box; the summary is made again at each Save and goes away when nothing is wrong; a short form and a form with its own summary get none; the summary spans all columns; Khmer words."
     },
     {
+      "test_id": "TEST-FE-2934",
+      "upstream_ids": [
+        "DL-317",
+        "DL-416",
+        "UI-007",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/errorSummary.test.tsx",
+      "status": "implemented",
+      "notes": "The error summary of a long form follows the marks without a new press (task T89, UX-42, UX-46): the line of a box goes with its mark and the number goes down; a changed message changes the line; a box marked later gets a line at its place in the form's order; a box taken off the page takes its line with it; of two boxes with one message only the right line goes; the last line takes the summary away, and it comes back only at a press. The cursor stays in the box that is typed in; from a line that goes it moves to the summary, or with the last line to its box, else to the first field. Nothing is read aloud by itself."
+    },
+    {
       "test_id": "TEST-FE-2600",
       "upstream_ids": [
         "DL-340",
