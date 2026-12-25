@@ -398,6 +398,13 @@ const TEXT = {
   press_bill: englishOnly(
     "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.",
   ),
+  // The same for the late-payment change (DL-421).
+  late_unknown: englishOnly(
+    "It is not known if the late-payment change was saved.",
+  ),
+  press_late: englishOnly(
+    "To be sure, press Adjust charge and then Save change: it is saved only once.",
+  ),
   act_issue: ["Issue Invoice", "ចេញវិក្កយបត្រ"],
   // new
   iss_t: ["Issue this Invoice?", "ចេញវិក្កយបត្រនេះ?"],

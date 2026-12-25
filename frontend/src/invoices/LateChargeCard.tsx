@@ -3,9 +3,8 @@
 // the first day after the Due Date (DL-076); a Manager or the Owner only lowers it after a staff
 // mistake, with one of three fixed reasons and what happened. The amount only goes down.
 
-import { type FormEvent, Fragment, useRef, useState } from "react";
+import { type FormEvent, Fragment, useState } from "react";
 
-import { InvoiceClientError } from "../invoiceClient";
 import type {
   LateChargeCard as Card,
   PaymentsApi,
@@ -17,8 +16,9 @@ import { WithNote } from "../shell/layouts";
 import { hashForPage } from "../shell/navigation";
 import { Chip, Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
+import { useKeys, useSend } from "./ChangeDialogs";
 import { centsOf } from "./invoicesData";
-import { ivt, type InvoicesTextKey } from "./text";
+import { ivt } from "./text";
 
 const REASONS: readonly ReductionReason[] = [
   "WRONG_INVOICE",
@@ -123,12 +123,26 @@ function Problem({ id, text }: { id: string; text: string }) {
   );
 }
 
-function ReduceDialog({
+type ReduceApi = Pick<PaymentsApi, "reduceLateCharge">;
+
+/** A late-payment change with no clear answer. The page keeps it, also after Cancel, so every later
+ * press sends the same key and values until one is saved (DL-421). */
+export interface KeptLatePress {
+  choice: "reduce" | "waive";
+  amount: string;
+  reason: ReductionReason;
+  what: string;
+  request: (api: ReduceApi) => Promise<void>;
+}
+
+export function ReduceDialog({
   language,
   card,
   invoiceNumber,
   who,
   api,
+  kept,
+  onKept,
   onClose,
   onSaved,
   onChanged,
@@ -138,23 +152,26 @@ function ReduceDialog({
   invoiceNumber: string;
   /** The Customer and Unit, for the facts at the top. */
   who: string;
-  api: Pick<PaymentsApi, "reduceLateCharge">;
-  onClose: () => void;
+  api: ReduceApi;
+  kept: KeptLatePress | null;
+  onKept: (press: KeptLatePress | null) => void;
+  /** `unclear`: an earlier press had no clear answer, so the change may be saved. */
+  onClose: (unclear: boolean) => void;
   onSaved: () => void;
   /** The charge changed meanwhile; the page reads it again. */
-  onChanged: () => void;
+  onChanged: (unclear: boolean) => void;
 }) {
-  const [choice, setChoice] = useState<"reduce" | "waive" | null>(null);
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState<ReductionReason | "">("");
-  const [what, setWhat] = useState("");
+  const [choice, setChoice] = useState(kept?.choice ?? null);
+  const [amount, setAmount] = useState(kept?.amount ?? "");
+  const [reason, setReason] = useState<ReductionReason | "">(
+    kept?.reason ?? "",
+  );
+  const [what, setWhat] = useState(kept?.what ?? "");
   const [problems, setProblems] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<InvoicesTextKey | null>(null);
-  const keys = useRef(new Map<string, string>());
-  // After a press with no answer the change may be saved, so the form is locked and the next
-  // press sends the same key (one change).
-  const locked = busy || outcome === "unknown";
+  const keyFor = useKeys();
+  const unclear = kept !== null;
+  const { busy, outcome, send } = useSend(unclear);
+  const locked = busy || unclear;
   const paid = card.paid;
   const mayWaive = paid === 0;
   const typed = centsOf(amount);
@@ -162,50 +179,62 @@ function ReduceDialog({
   const amountOk =
     typed !== null && typed < card.now && typed >= Math.max(paid, 1);
 
+  const press = (sent: KeptLatePress) => {
+    send(() => sent.request(api), {
+      onSaved: () => {
+        onKept(null);
+        onSaved();
+      },
+      onUnclear: () => {
+        onKept(sent);
+      },
+      // The server also answers 409 to a deadlock, so a conflict does not settle the press.
+      onChanged: () => {
+        onChanged(unclear);
+      },
+    });
+  };
+
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
+    // Sent with no check of the amount: the charge is already at it when the press was saved.
+    if (kept !== null) {
+      press(kept);
+      return;
+    }
     const found = new Set<string>();
     if (choice === null || (choice === "waive" && !mayWaive)) found.add("pick");
     if (choice === "reduce" && !amountOk) found.add("amt");
     if (reason === "") found.add("reason");
     if (what.trim() === "") found.add("what");
     setProblems(found);
-    if (found.size > 0 || newAmount === null || reason === "") return;
-    const sent = JSON.stringify([newAmount, reason, what.trim()]);
-    const key = keys.current.get(sent) ?? crypto.randomUUID();
-    keys.current.set(sent, key);
-    setBusy(true);
-    // "No answer" stays until a definite answer, so the form stays locked.
-    setOutcome((current) => (current === "unknown" ? current : null));
+    if (found.size > 0 || choice === null || newAmount === null) return;
     // Only a charge made before L1 (DL-233) is lowered here.
-    if (card.chargeId === null) return;
-    void api
-      .reduceLateCharge(card.chargeId, newAmount, reason, what.trim(), key)
-      .then(onSaved)
-      .catch((error: unknown) => {
-        if (!(error instanceof InvoiceClientError) || error.outcomeUnknown) {
-          setOutcome("unknown");
-          return;
-        }
-        if (error.status === 409 || error.status === 412) {
-          onChanged();
-          return;
-        }
-        setOutcome("refused");
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    const chargeId = card.chargeId;
+    if (reason === "" || chargeId === null) return;
+    const text = what.trim();
+    const key = keyFor(JSON.stringify([newAmount, reason, text]));
+    press({
+      choice,
+      amount,
+      reason,
+      what,
+      request: (to) =>
+        to.reduceLateCharge(chargeId, newAmount, reason, text, key),
+    });
   };
 
   return (
     <Dialog
       busy={busy}
       closeLabel={ivt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(unclear);
+      }}
       onSubmit={save}
       submitLabel={ivt(language, "lt_save")}
+      submitOff={outcome === "not_known"}
       title={ivt(language, "lt_fix_t", invoiceNumber)}
     >
       <dl className="ui-kv">
@@ -383,24 +412,20 @@ export function LateChargeSection({
   language,
   card,
   invoiceNumber,
-  who,
   mayReceive,
   mayFix,
-  api,
-  onSaved,
-  onChanged,
+  kept,
+  onFix,
 }: {
   language: Language;
   card: Card;
   invoiceNumber: string;
-  who: string;
   mayReceive: boolean;
   mayFix: boolean;
-  api: Pick<PaymentsApi, "reduceLateCharge">;
-  onSaved: () => void;
-  onChanged: () => void;
+  /** A press is not known yet. */
+  kept: boolean;
+  onFix: () => void;
 }) {
-  const [fixing, setFixing] = useState(false);
   const state = lateState(card);
   const tone =
     state === "lt_PAID"
@@ -515,15 +540,15 @@ export function LateChargeSection({
         )}
         {/* UI standard UX-15 (DL-392; owner 14/12/2026): a user without the right sees a plain
             disabled button with "Manager only" beside it; a user with the right sees no note.
-            A charge that is a Late-payment Invoice is changed on that Invoice: no button here. */}
-        {card.chargeId !== null && card.now > card.paid && !byDeposit && (
+            A charge that is a Late-payment Invoice is changed on that Invoice: no button here.
+            A kept press can be settled only here, so the button then stays (DL-421). */}
+        {(kept ||
+          (card.chargeId !== null && card.now > card.paid && !byDeposit)) && (
           <WithNote locked={!mayFix} note={ivt(language, "mgr_badge")}>
             <button
               className="ui-btn"
               disabled={!mayFix}
-              onClick={() => {
-                setFixing(true);
-              }}
+              onClick={onFix}
               type="button"
             >
               {ivt(language, "lt_fix")}
@@ -533,26 +558,6 @@ export function LateChargeSection({
       </div>
       {byDeposit && card.now > card.paid && (
         <p className="ui-small ui-muted">{ivt(language, "lt_dep_note")}</p>
-      )}
-      {fixing && (
-        <ReduceDialog
-          api={api}
-          card={card}
-          invoiceNumber={invoiceNumber}
-          language={language}
-          onChanged={() => {
-            setFixing(false);
-            onChanged();
-          }}
-          onClose={() => {
-            setFixing(false);
-          }}
-          onSaved={() => {
-            setFixing(false);
-            onSaved();
-          }}
-          who={who}
-        />
       )}
     </section>
   );

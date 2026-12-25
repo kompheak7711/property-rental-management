@@ -84840,6 +84840,32 @@
       "notes": "UX-45 on the page of one Invoice after a late-payment change (task T113): after a conflict, and after a change that is saved, the old Invoice goes at once and is read again; when that read fails the page says so with Retry, and the saved message stays above it. The focus stays on the page and nothing is sent again."
     },
     {
+      "test_id": "TEST-FE-2969",
+      "upstream_ids": [
+        "DL-397",
+        "DL-421",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Reduce and Waive after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; the values are locked and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; the old Invoice goes and is read again, and the page says that it is not known. An answer at a first press says what it said."
+    },
+    {
+      "test_id": "TEST-FE-2971",
+      "upstream_ids": [
+        "DL-397",
+        "DL-421",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the page of one Invoice while a press of Adjust, Bill the missed amount or the late-payment change is not known (task T113): the page says so whenever no window is open, also after another window or another change; two such presses have two warnings. In Adjust, Bill the missed amount and Void the sentence stays while the next press runs. Adjustment saved stays above the read after it, also when that read fails."
+    },
+    {
       "test_id": "TEST-FE-2788",
       "upstream_ids": [
         "DL-277",

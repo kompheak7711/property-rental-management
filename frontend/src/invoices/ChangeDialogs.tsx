@@ -21,7 +21,7 @@ import { ivt, type InvoicesTextKey } from "./text";
 type Outcome = InvoicesTextKey | null;
 
 /** One key per distinct request, kept while the dialog is open. */
-function useKeys() {
+export function useKeys() {
   const keys = useRef(new Map<string, string>());
   return (sent: string) => {
     const key = keys.current.get(sent) ?? crypto.randomUUID();
@@ -35,20 +35,21 @@ function useKeys() {
  * earlier press of this change had no clear answer. A refusal then proves nothing about that
  * press, and a press that is never sent changes nothing (DL-397).
  */
-function useSend(unclear: boolean) {
+export function useSend(unclear: boolean) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(unclear ? "unknown" : null);
-  const send = (
-    request: () => Promise<InvoiceResource>,
+  const send = <Saved,>(
+    request: () => Promise<Saved>,
     ends: {
-      onSaved: (saved: InvoiceResource) => void;
+      onSaved: (saved: Saved) => void;
       onUnclear: () => void;
       onChanged: (status: number) => void;
       onLinePaid?: () => void;
     },
   ) => {
     setBusy(true);
-    setOutcome(null);
+    // "We could not tell" stays while the next press runs, until its answer comes.
+    setOutcome((current) => (current === "unknown" ? current : null));
     void request()
       .then(ends.onSaved)
       .catch((error: unknown) => {
@@ -61,6 +62,7 @@ function useSend(unclear: boolean) {
           error.code === "INVOICE_LINE_FULLY_PAID" &&
           ends.onLinePaid !== undefined
         ) {
+          setOutcome(null);
           ends.onLinePaid();
         } else if (error.status === 409 || error.status === 412) {
           ends.onChanged(error.status);
