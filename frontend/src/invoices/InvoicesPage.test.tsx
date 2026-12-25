@@ -2371,6 +2371,773 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
     await page.settle({ ...page.changed, property_id: "property-2" });
     page.sees("and the Invoice is now in another Property", missing);
   });
+
+  describe("Adjust, Bill the missed amount and Void after no clear answer", () => {
+    // In the open window.
+    const UNKNOWN =
+      "We could not tell if this was saved. Press the button again: it is saved only once.";
+    const REFUSED =
+      "This was not saved. The app did not accept it. Check what you entered, or ask the Owner if you may do this.";
+    const PAID_IN_FULL =
+      "This line is paid in full, so it cannot be raised. Bill the missed amount on a new Invoice. The new Invoice keeps the type of this Invoice.";
+    const NOT_KNOWN =
+      "It is not known if your change was saved. Press Cancel and check the Invoice before you try again.";
+    // On the page.
+    const PRESS_UNKNOWN = "It is not known if your change was saved.";
+    const CHECK_IT =
+      "This is the Invoice as it is now. Check it and its History before you try again.";
+    const CHECK_BILL =
+      "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.";
+    const LOADING = "Loading the Invoice…";
+    const FAILED =
+      "The Invoices could not be loaded. Check the connection and try again.";
+    const ADJUSTED = "Adjustment saved.";
+    const VOIDED = "The Invoice is void.";
+    const ON_PAGE = [
+      ...SENTENCES,
+      UNKNOWN,
+      REFUSED,
+      PRESS_UNKNOWN,
+      CHECK_IT,
+      CHECK_BILL,
+      ADJUSTED,
+      VOIDED,
+    ];
+
+    /** What one press gets, and its words in a message of this test. */
+    interface Answer {
+      how: string;
+      give: () => Promise<void>;
+    }
+    const error = (
+      how: string,
+      status: number | null,
+      code: string,
+      unclear = false,
+    ): Answer => ({
+      how,
+      give: () => Promise.reject(new InvoiceClientError(status, code, unclear)),
+    });
+    const NO_ANSWER = error("no answer", null, "NETWORK", true);
+    const NOT_READY = error("a 503", 503, "REQUEST_FAILED", true);
+    const UNREADABLE = error(
+      "an answer that cannot be read",
+      200,
+      "INVALID_RESPONSE",
+      true,
+    );
+    const NEVER_SENT = error(
+      "a press that is never sent",
+      null,
+      "CSRF_UNAVAILABLE",
+    );
+    const NO_RIGHT = error("a 403", 403, "FORBIDDEN");
+    const INVALID = error("a 422", 422, "VALIDATION_ERROR");
+    const REFUSALS = [
+      error("a 401", 401, "UNAUTHENTICATED"),
+      NO_RIGHT,
+      error("a 404", 404, "NOT_FOUND"),
+      INVALID,
+    ];
+    const CONFLICT = error("a 409", 409, "CONFLICT");
+    const STALE = error("a 412", 412, "PRECONDITION_FAILED");
+    const LINE_PAID = error(
+      "a 409 that the line is paid in full",
+      409,
+      "INVOICE_LINE_FULLY_PAID",
+    );
+    const RUNNING: Answer = {
+      how: "a press that still runs",
+      give: () => new Promise<void>(() => undefined),
+    };
+    const SAVED: Answer = { how: "saved", give: () => Promise.resolve() };
+
+    const REASON = "Test reason";
+    const LATER = "Later reason";
+    const AS_IT_WAS = "the Invoice as it was";
+    const OWN = "the adjusted Invoice";
+    const OTHER = "the Invoice that another person adjusted";
+    const BOTH = "the Invoice with this Adjustment and a later one";
+    const VOID = "the void Invoice";
+    const NEW_DRAFT = "the new Draft";
+    const VOID_BUTTONS = ["Back", "Print Invoice"];
+
+    /** The Invoice after one Adjustment for each reason. */
+    const adjustedTo = (
+      old: InvoiceResource,
+      version: number,
+      amount: number,
+      reasons: string[],
+    ): InvoiceResource => ({
+      ...old,
+      version,
+      adjusted_total: usd(amount),
+      outstanding_balance: usd(amount),
+      lines: old.lines.map((line) => ({
+        ...line,
+        adjusted_amount: usd(amount),
+        outstanding_balance: usd(amount),
+      })),
+      adjustments: reasons.map((reason) => ({
+        reason,
+        occurred_at: "2026-10-25T03:00:00Z",
+      })),
+    });
+    const ownAdjustment = (old: InvoiceResource) =>
+      adjustedTo(old, 2, 46250, [REASON]);
+    const voidedOne = (old: InvoiceResource): InvoiceResource => ({
+      ...old,
+      status: "VOID",
+      version: 2,
+      outstanding_balance: usd(0),
+      void_event: { reason: REASON, occurred_at: "2026-10-25T03:00:00Z" },
+    });
+    const newDraft = (): InvoiceResource => ({
+      ...invoice("inv-m1", "INV260006", {
+        customer: "cust-sok",
+        lease: "lease-101",
+        category: "MISCELLANEOUS_CHARGES",
+        status: "DRAFT",
+        due: null,
+        total: 1250,
+      }),
+      invoice_type: "UTILITIES",
+      missed_on: {
+        invoice_id: "inv-u1",
+        invoice_number: "INV260003",
+        line_id: "inv-u1-line",
+      },
+    });
+
+    interface Save {
+      name: string;
+      opens: "Adjust" | "Void";
+      invoiceId: string;
+      command: "adjust" | "createWithItems" | "void";
+      send: string;
+      /** The buttons of the window, beside Cancel. */
+      buttons: string[];
+      /** Those buttons: in a window just opened, after an answer that settles nothing new, after
+       * no clear answer, and after a refusal that follows one. */
+      fresh: string;
+      open: string;
+      again: string;
+      notKnown: string;
+      /** What is typed, and what the window says the line goes to. */
+      typed: string;
+      empty: string;
+      checkIt: string;
+      /** The server's answer to a save, and the Invoice after it. */
+      answer: (old: InvoiceResource) => InvoiceResource;
+      after: (old: InvoiceResource) => InvoiceResource;
+      /** The Invoice as the server has it when the first press was saved after all. */
+      latest: (old: InvoiceResource) => InvoiceResource;
+      latestIs: string;
+    }
+    const ADJUST_BUTTONS = ["Save Adjustment", "Bill the missed amount"];
+    const SAVES: Save[] = [
+      {
+        name: "Adjust",
+        opens: "Adjust",
+        invoiceId: "inv-r1",
+        command: "adjust",
+        send: "Save Adjustment",
+        buttons: ADJUST_BUTTONS,
+        fresh: "Save Adjustment on, Bill the missed amount not there",
+        open: "Save Adjustment on, Bill the missed amount not there",
+        again: "Save Adjustment on, Bill the missed amount not there",
+        notKnown: "Save Adjustment off, Bill the missed amount not there",
+        typed: `Raise the amount, "12.50", "${REASON}", "Test message", Rent, October goes from $450.00 to $462.50.`,
+        empty: 'nothing chosen, "", "", ""',
+        checkIt: CHECK_IT,
+        answer: ownAdjustment,
+        after: ownAdjustment,
+        latest: (old) => adjustedTo(old, 3, 41250, [REASON, LATER]),
+        latestIs: BOTH,
+      },
+      {
+        name: "Bill the missed amount",
+        opens: "Adjust",
+        invoiceId: "inv-u1",
+        command: "createWithItems",
+        send: "Bill the missed amount",
+        buttons: ADJUST_BUTTONS,
+        fresh: "Save Adjustment on, Bill the missed amount not there",
+        open: "Save Adjustment on, Bill the missed amount on",
+        again: "Save Adjustment off, Bill the missed amount on",
+        notKnown: "Save Adjustment off, Bill the missed amount off",
+        typed: `Raise the amount, "12.50", "${REASON}", "Test message", Electricity goes from $30.00 to $42.50.`,
+        empty: 'nothing chosen, "", "", ""',
+        checkIt: CHECK_BILL,
+        answer: newDraft,
+        // The new Draft is an Invoice of its own; this one stays as it is.
+        after: (old) => old,
+        latest: (old) => old,
+        latestIs: AS_IT_WAS,
+      },
+      {
+        name: "Void",
+        opens: "Void",
+        invoiceId: "inv-r1",
+        command: "void",
+        send: "Void Invoice",
+        buttons: ["Void Invoice"],
+        fresh: "Void Invoice on",
+        open: "Void Invoice on",
+        again: "Void Invoice on",
+        notKnown: "Void Invoice off",
+        typed: `"${REASON}"`,
+        empty: '""',
+        checkIt: CHECK_IT,
+        answer: voidedOne,
+        after: voidedOne,
+        latest: voidedOne,
+        latestIs: VOID,
+      },
+    ];
+
+    const buttonNow = (dialog: Element, name: string) => {
+      const found = [...dialog.querySelectorAll("button")].find(
+        (entry) => entry.textContent.trim() === name,
+      );
+      return `${name} ${found === undefined ? "not there" : found.disabled ? "off" : "on"}`;
+    };
+    const fieldsNow = (dialog: Element) => {
+      const fields = [
+        ...dialog.querySelectorAll<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >("input, select, textarea"),
+      ];
+      const locked = fields.filter(
+        (field) =>
+          field.disabled ||
+          field.closest("fieldset[disabled]") !== null ||
+          (!(field instanceof HTMLSelectElement) &&
+            field.type !== "radio" &&
+            field.readOnly),
+      ).length;
+      if (fields.length === 0) return "not there";
+      return locked === 0
+        ? "open"
+        : locked === fields.length
+          ? "locked"
+          : "partly locked";
+    };
+
+    /** The open window: its message, its buttons and its fields. */
+    const windowNow = (save: Save) => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const says = [...dialog.querySelectorAll('[role="alert"] p')]
+        .map((entry) => `"${entry.textContent.trim()}"`)
+        .join(" and ");
+      return `${says === "" ? "no message" : says}, ${[...save.buttons, "Cancel"].map((name) => buttonNow(dialog, name)).join(", ")}, fields ${fieldsNow(dialog)}`;
+    };
+    const windowWith = (
+      says: string | null,
+      shown: string,
+      fields: "open" | "locked",
+    ) =>
+      `${says === null ? "no message" : `"${says}"`}, ${shown}, Cancel on, fields ${fields}`;
+
+    /** What the window has in its fields, and its line about the amounts. */
+    const valuesNow = () => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const radios = [
+        ...dialog.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+      ];
+      const chosen = radios.find((radio) => radio.checked)?.closest("label");
+      const live = dialog.querySelector(".ui-live")?.textContent.trim();
+      return [
+        ...(radios.length === 0
+          ? []
+          : [chosen?.textContent.trim() ?? "nothing chosen"]),
+        ...[
+          ...dialog.querySelectorAll<HTMLInputElement>(
+            'input:not([type="radio"])',
+          ),
+        ].map((field) => `"${field.value}"`),
+        ...(live === undefined ? [] : [live]),
+      ].join(", ");
+    };
+
+    const whichInvoice = () => {
+      if (window.location.hash === "#/invoices/inv%3Ainv-m1") return NEW_DRAFT;
+      const text = document.body.textContent;
+      if (text.includes(`Voided: ${REASON}`)) return VOID;
+      const own = text.includes(`Adjusted: ${REASON}`);
+      const later = text.includes(`Adjusted: ${LATER}`);
+      if (own) return later ? BOTH : OWN;
+      if (later) return OTHER;
+      return /INV26\d{4}/.test(text) ? AS_IT_WAS : "no Invoice";
+    };
+    /** The page: which Invoice, its sentences from top to bottom, and its buttons. */
+    const pageSays = () => {
+      const which = whichInvoice();
+      if (which === NEW_DRAFT) return which;
+      const text = document.body.textContent;
+      return words(
+        which,
+        ON_PAGE.filter((sentence) => text.includes(sentence)).sort(
+          (left, right) => text.indexOf(left) - text.indexOf(right),
+        ),
+        buttons(),
+      );
+    };
+    /** The page after a save that went through. */
+    const donePage = (save: Save, which: string, before: string[]) =>
+      save.command === "adjust"
+        ? words(which, [ADJUSTED], before)
+        : save.command === "void"
+          ? words(VOID, [VOIDED], VOID_BUTTONS)
+          : NEW_DRAFT;
+
+    const close = async (how: "Cancel" | "Escape") => {
+      if (how === "Cancel") {
+        await press("Cancel");
+        return;
+      }
+      fireEvent.keyDown(document, { key: "Escape" });
+      await settled();
+    };
+
+    /**
+     * What is wrong, one line for each fault; `report` makes one failure of them, with the first
+     * six faults and the start of each long sentence.
+     */
+    let faults: string[] = [];
+    beforeEach(() => {
+      faults = [];
+    });
+    const check = (where: string, wanted: string, found: string) => {
+      if (found === wanted) return;
+      let fault = `${where}: expected ${wanted}; found ${found}`;
+      for (const sentence of [...ON_PAGE, NOT_KNOWN, PAID_IN_FULL])
+        if (sentence.length > 60)
+          fault = fault
+            .split(`"${sentence}"`)
+            .join(`"${sentence.slice(0, 55)}…"`);
+      faults.push(fault);
+    };
+    const report = (part: string) => {
+      const listed = faults.slice(0, 6).join("\n");
+      const more =
+        faults.length > 6 ? `\nand ${String(faults.length - 6)} more` : "";
+      expect
+        .soft(faults.length, `${part}, the faults:\n${listed}${more}\n`)
+        .toBe(0);
+      faults = [];
+    };
+
+    /**
+     * The page of one Invoice. Its reads can be held, and each press gets the answer of the test.
+     * `savedAtFirst`: the server saved the first press, also when its answer got lost.
+     */
+    const openInvoice = async (save: Save, savedAtFirst = false) => {
+      cleanup();
+      const list = invoices();
+      const old = list.find((item) => item.id === save.invoiceId);
+      if (old === undefined) throw new Error("No Invoice");
+      const api = invoiceApi(list);
+      let now = old;
+      let recorded = savedAtFirst;
+      let held = false;
+      let reads = 0;
+      let waiting: {
+        resolve: (found: InvoiceResource) => void;
+        reject: (reason: Error) => void;
+      }[] = [];
+      let answer = SAVED;
+      api.get = vi.fn((id: string) => {
+        if (id !== old.id) return Promise.resolve(newDraft());
+        reads += 1;
+        if (!held) return Promise.resolve(now);
+        return new Promise<InvoiceResource>((resolve, reject) => {
+          waiting.push({ resolve, reject });
+        });
+      });
+      // Bill the missed amount shows after a raise that is refused on a fully paid line.
+      api.adjust = vi.fn(() =>
+        Promise.reject(
+          new InvoiceClientError(409, "INVOICE_LINE_FULLY_PAID", false),
+        ),
+      );
+      const sent: unknown[][] = [];
+      api[save.command] = vi.fn(async (...request: unknown[]) => {
+        sent.push(request);
+        await answer.give();
+        return save.answer(old);
+      });
+      window.location.hash = `#/invoices/inv:${save.invoiceId}`;
+      show({ invoices: api });
+      await waitFor(() => {
+        if (!buttons().includes(save.opens)) throw new Error("No page");
+      });
+      await settled();
+      return {
+        old,
+        before: buttons(),
+        sent,
+        reads: () => `${String(reads)} read${reads === 1 ? "" : "s"}`,
+        reading: () => waiting.length > 0,
+        hold: () => {
+          held = true;
+        },
+        /** The open reads and each later read get this Invoice; or the open reads fail. */
+        settle: async (end: InvoiceResource | Error) => {
+          if (!(end instanceof Error)) {
+            now = end;
+            held = false;
+          }
+          for (const one of waiting)
+            if (end instanceof Error) one.reject(end);
+            else one.resolve(end);
+          waiting = [];
+          await settled();
+        },
+        /** Presses the button in the window; fields that are open are filled in first. */
+        press: async (next: Answer) => {
+          answer = next;
+          if (next === SAVED && !recorded) {
+            recorded = true;
+            now = save.after(old);
+          }
+          const dialog = screen.queryByRole("dialog");
+          if (dialog === null) return;
+          if (fieldsNow(dialog) === "open") {
+            if (save.opens === "Adjust") {
+              fireEvent.click(
+                within(dialog).getByLabelText("Raise the amount"),
+              );
+              type("Amount", "12.50");
+              type("What approves it", "Test message");
+            }
+            type("Reason", REASON);
+          }
+          if (buttonNow(dialog, save.send) === `${save.send} not there`)
+            await press("Save Adjustment");
+          await press(save.send);
+        },
+        /** One press beside the first one. */
+        request: (index: number) => {
+          const first = sent[0];
+          const one = sent[index];
+          if (first === undefined || one === undefined) return "not sent";
+          const same = (left: unknown, right: unknown) =>
+            JSON.stringify(left) === JSON.stringify(right);
+          return `${same(one.at(-1), first.at(-1)) ? "the same key" : "another key"}, ${same(one.slice(0, 2), first.slice(0, 2)) ? "the same values" : "other values"}, ${save.command === "createWithItems" ? "no version" : `version ${String(one[2])}`}`;
+        },
+      };
+    };
+    const namesOf = (presses: Answer[]) =>
+      presses.map(({ how }) => how).join(" and then ");
+
+    it("TEST-FE-2965 (UX-45, DL-397) Adjust, Bill the missed amount and Void: after a press with no clear answer a later refusal says that it is not known, never that it was not saved, and turns the button off; no answer again, or a press that is never sent, keeps the button on; what was typed is locked, and every press sends the same key, values and version; a conflict after it says on the page that it is not known; an answer at a first press says what it said", async () => {
+      for (const save of SAVES) {
+        const { before } = await openInvoice(save);
+        const refused = windowWith(REFUSED, save.open, "open");
+        const again = windowWith(UNKNOWN, save.again, "locked");
+        const notKnown = windowWith(NOT_KNOWN, save.notKnown, "locked");
+        const changed = words(AS_IT_WAS, [SHOWN_AGAIN], before);
+        const unclear = words(AS_IT_WAS, [PRESS_UNKNOWN, save.checkIt], before);
+        const done = donePage(save, OWN, before);
+        type Row = [presses: Answer[], wanted: string];
+        const nothingUnknown: Row[] = [
+          ...[...REFUSALS, NEVER_SENT].map((refusal): [Answer[], string] => [
+            [refusal],
+            refused,
+          ]),
+          [[CONFLICT], changed],
+          [[STALE], changed],
+          [[INVALID, CONFLICT], changed],
+          [[SAVED], done],
+        ];
+        const oneUnclear: Row[] = [
+          [[NO_ANSWER], again],
+          [[NOT_READY], again],
+          [[UNREADABLE], again],
+          ...REFUSALS.map((refusal): [Answer[], string] => [
+            [NO_ANSWER, refusal],
+            notKnown,
+          ]),
+          [[NOT_READY, NO_RIGHT], notKnown],
+          [[INVALID, NO_ANSWER, INVALID], notKnown],
+          [[NO_ANSWER, NOT_READY], again],
+          [[NO_ANSWER, NEVER_SENT], again],
+          [[NO_ANSWER, NEVER_SENT, NO_RIGHT], notKnown],
+          [[NO_ANSWER, CONFLICT], unclear],
+          [[NO_ANSWER, STALE], unclear],
+          [[NO_ANSWER, SAVED], done],
+        ];
+        if (save.command === "adjust") {
+          // The key is looked up first, so this answer says that the first press was not saved.
+          const paid = windowWith(
+            PAID_IN_FULL,
+            "Save Adjustment on, Bill the missed amount on",
+            "open",
+          );
+          nothingUnknown.push([[LINE_PAID], paid]);
+          oneUnclear.push([[NO_ANSWER, LINE_PAID], paid]);
+        }
+        for (const [presses, wanted] of [...nothingUnknown, ...oneUnclear]) {
+          if (presses === oneUnclear[0]?.[0])
+            report(`${save.name}, an answer with nothing unknown before it`);
+          const where = `${save.name}, ${namesOf(presses)}`;
+          const page = await openInvoice(save);
+          await press(save.opens);
+          for (const one of presses) await page.press(one);
+          const shown = windowNow(save);
+          check(where, wanted, shown === "no window" ? pageSays() : shown);
+          const requests = new Set(page.sent.map((one) => JSON.stringify(one)));
+          check(
+            `${where}, what was sent`,
+            `${String(presses.length)} time(s), 1 different request(s)`,
+            `${String(page.sent.length)} time(s), ${String(requests.size)} different request(s)`,
+          );
+        }
+
+        for (const presses of [[RUNNING], [NO_ANSWER, RUNNING]]) {
+          const page = await openInvoice(save);
+          await press(save.opens);
+          for (const one of presses) await page.press(one);
+          const dialog = screen.queryByRole("dialog");
+          check(
+            `${save.name}, ${namesOf(presses)}`,
+            `${save.send} off, Cancel off, fields locked`,
+            dialog === null
+              ? "no window"
+              : `${buttonNow(dialog, save.send)}, ${buttonNow(dialog, "Cancel")}, fields ${fieldsNow(dialog)}`,
+          );
+        }
+        report(`${save.name}, no clear answer and what follows it`);
+      }
+    });
+
+    it("TEST-FE-2967 (UX-42, UX-45, DL-397) Adjust, Bill the missed amount and Void: Cancel, Escape or a conflict after no clear answer takes the old Invoice away and reads it again; the page says that it is not known if the change was saved, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page; Adjust and Bill the missed amount open again with the same values, locked, and the same key and version until a press is settled, and Void opens empty; after a refusal with nothing unknown before it nothing is read", async () => {
+      const reading = words("no Invoice", [PRESS_UNKNOWN, LOADING], ["Back"]);
+      const failed = words(
+        "no Invoice",
+        [PRESS_UNKNOWN, FAILED],
+        ["Back", "Retry"],
+      );
+      const missing = words("no Invoice", [PRESS_UNKNOWN, NOT_FOUND], ["Back"]);
+
+      for (const save of SAVES) {
+        const fresh = windowWith(null, save.fresh, "open");
+        const again = windowWith(UNKNOWN, save.again, "locked");
+        const notKnown = windowWith(NOT_KNOWN, save.notKnown, "locked");
+        const version =
+          save.command === "createWithItems" ? "no version" : "version 1";
+        const sameRequest = `the same key, the same values, ${version}`;
+        // The charge id of a missed amount is new with each new key.
+        const newRequest = `another key, ${save.command === "createWithItems" ? "other" : "the same"} values, ${version}`;
+        const opensEmpty = async (where: string) => {
+          await press(save.opens);
+          check(where, fresh, windowNow(save));
+          check(`${where}, the fields`, save.empty, valuesNow());
+        };
+        const opensLocked = async (where: string) => {
+          await press(save.opens);
+          check(where, again, windowNow(save));
+          check(`${where}, the fields`, save.typed, valuesNow());
+        };
+
+        const cases: [
+          presses: Answer[],
+          how: "Cancel" | "Escape" | null,
+          savedAtFirst: boolean,
+        ][] = [
+          [[NO_ANSWER], "Cancel", true],
+          [[NO_ANSWER], "Escape", false],
+          [[NO_ANSWER, NO_RIGHT], "Cancel", false],
+          // A 409 closes the window by itself.
+          [[NO_ANSWER, CONFLICT], null, false],
+        ];
+        for (const [presses, how, savedAtFirst] of cases) {
+          const where = `${save.name}, ${namesOf(presses)}${how === null ? "" : `, then ${how}`}`;
+          const page = await openInvoice(save, savedAtFirst);
+          const sees = (moment: string, wanted: string) => {
+            check(`${where}, ${moment}`, wanted, pageSays());
+            check(`${where}, ${moment}, the focus`, "kept", focusState());
+          };
+          await press(save.opens);
+          page.hold();
+          for (const one of presses) await page.press(one);
+          if (how !== null) await close(how);
+          check(`${where}, the window`, "no window", windowNow(save));
+          check(
+            where,
+            "2 reads of the Invoice",
+            `${page.reads()} of the Invoice`,
+          );
+          sees("the read runs", reading);
+          // With no read there is nothing to wait for; the checks above name that fault.
+          if (page.reading()) {
+            await page.settle(new Error("offline"));
+            sees("the read fails", failed);
+            await press("Retry");
+            sees("the read fails, and Retry runs", reading);
+            await page.settle(new Error("offline"));
+            sees("the read fails, and Retry fails too", failed);
+            await press("Retry");
+          }
+          const view = savedAtFirst ? save.latest(page.old) : page.old;
+          const viewIs = savedAtFirst ? save.latestIs : AS_IT_WAS;
+          const read = words(
+            viewIs,
+            [PRESS_UNKNOWN, save.checkIt],
+            viewIs === VOID ? VOID_BUTTONS : page.before,
+          );
+          await page.settle(view);
+          sees("the Invoice is read", read);
+          check(
+            `${where}, the times it was sent`,
+            String(presses.length),
+            String(page.sent.length),
+          );
+
+          if (save.command === "void") {
+            // A void Invoice has no Void button.
+            if (savedAtFirst) continue;
+            await opensEmpty(`${where}, opened again`);
+            await page.press(SAVED);
+            check(
+              `${where}, opened again, what was sent`,
+              newRequest,
+              page.request(presses.length),
+            );
+            check(
+              `${where}, opened again and saved`,
+              donePage(save, OWN, page.before),
+              pageSays(),
+            );
+            continue;
+          }
+
+          // The window opens again: a refusal, Cancel, and then a press that goes through.
+          await opensLocked(`${where}, opened again`);
+          await page.press(NO_RIGHT);
+          check(
+            `${where}, opened again and then a 403`,
+            notKnown,
+            windowNow(save),
+          );
+          check(
+            `${where}, opened again, what was sent`,
+            sameRequest,
+            page.request(presses.length),
+          );
+          await close("Cancel");
+          sees("opened again, a 403 and Cancel", read);
+          await opensLocked(`${where}, opened a third time`);
+          await page.press(SAVED);
+          check(
+            `${where}, opened a third time, what was sent`,
+            sameRequest,
+            page.request(presses.length + 1),
+          );
+          // The server's kept answer can be old; the page shows the Invoice as it is now.
+          check(
+            `${where}, saved at last`,
+            donePage(save, savedAtFirst ? BOTH : OWN, page.before),
+            pageSays(),
+          );
+          if (save.command === "createWithItems") continue;
+
+          // The first Adjustment is settled, so the next one is a new one.
+          await opensEmpty(`${where}, saved at last and opened once more`);
+          await page.press(SAVED);
+          check(
+            `${where}, saved at last and opened once more, what was sent`,
+            `another key, the same values, version ${savedAtFirst ? "3" : "2"}`,
+            page.request(presses.length + 2),
+          );
+        }
+
+        // The person may no longer see this Invoice.
+        const ends: [
+          string,
+          (old: InvoiceResource) => InvoiceResource | Error,
+        ][] = [
+          ["a 403", () => new InvoiceClientError(403, "FORBIDDEN", false)],
+          ["a 404", () => new InvoiceClientError(404, "NOT_FOUND", false)],
+          [
+            "an Invoice of another Property",
+            (old) => ({ ...old, property_id: "property-2" }),
+          ],
+        ];
+        for (const [what, end] of ends) {
+          const page = await openInvoice(save);
+          await press(save.opens);
+          await page.press(NO_ANSWER);
+          page.hold();
+          await close("Cancel");
+          await page.settle(end(page.old));
+          check(
+            `${save.name}, no answer, then Cancel, and the read gets ${what}`,
+            missing,
+            pageSays(),
+          );
+        }
+
+        report(`${save.name}, the page and the window after the press`);
+
+        // Nothing is unknown: the page stays as it is, and the window opens empty.
+        const plain = `${save.name}, a 422, then Cancel`;
+        const page = await openInvoice(save);
+        await press(save.opens);
+        await page.press(INVALID);
+        await close("Cancel");
+        check(plain, "1 read of the Invoice", `${page.reads()} of the Invoice`);
+        check(
+          `${plain}, the page`,
+          words(AS_IT_WAS, [], page.before),
+          pageSays(),
+        );
+        await opensEmpty(`${plain}, opened again`);
+        await page.press(SAVED);
+        check(
+          `${plain}, opened again, what was sent`,
+          newRequest,
+          page.request(1),
+        );
+        report(`${save.name}, a refusal with nothing unknown before it`);
+
+        if (save.command === "adjust") {
+          // These two answers say that the first press was not saved, so its key is not kept.
+          const stale = await openInvoice(save);
+          await press(save.opens);
+          await stale.press(NO_ANSWER);
+          await stale.settle(adjustedTo(stale.old, 2, 40000, [LATER]));
+          await stale.press(STALE);
+          check(
+            "Adjust, no answer and then a 412",
+            words(OTHER, [PRESS_UNKNOWN, CHECK_IT], stale.before),
+            pageSays(),
+          );
+          await opensEmpty("Adjust, no answer and then a 412, opened again");
+          await stale.press(SAVED);
+          check(
+            "Adjust, no answer and then a 412, opened again, what was sent",
+            "another key, the same values, version 2",
+            stale.request(2),
+          );
+
+          const where = `Adjust, ${namesOf([NO_ANSWER, LINE_PAID])}, then Cancel, opened again`;
+          const paid = await openInvoice(save);
+          await press(save.opens);
+          await paid.press(NO_ANSWER);
+          await paid.press(LINE_PAID);
+          await close("Cancel");
+          await opensEmpty(where);
+          await paid.press(SAVED);
+          check(`${where}, what was sent`, newRequest, paid.request(2));
+          report("Adjust, the answers that settle the first press");
+        }
+      }
+    });
+  });
 });
 
 describe("One page header (UI standard, DL-388)", () => {
