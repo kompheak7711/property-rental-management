@@ -1519,6 +1519,80 @@ describe("On a slow device (T104)", () => {
     report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
     cleanup();
 
+    // The same with "Save these changes", and somebody else's text is in that box. The person has
+    // not seen the two side by side yet, so the press from the box sends nothing. A press sends the
+    // whole list when its text was already there, by mouse and by keyboard.
+    const pressByMouse = (at: string, box: Control): boolean => {
+      const button = pageButton(SAVE);
+      if (!box) report.say(at, "the box to press from is not on the page");
+      else if (report.isOn(at, `the button ${SAVE}`, button)) {
+        pressFrom(box, button);
+        return true;
+      }
+      return false;
+    };
+    const bothListed =
+      "Bedroom · Lamp: Good (saved now: —) | Bedroom · Bed, Note: my text (saved now: their text)";
+    for (const how of ["from its box", "by mouse later", "by keyboard later"]) {
+      moment = `text typed over their text, "${SAVE}" pressed ${how}`;
+      form = await open(ROOMS);
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.changeElsewhere({ lines: theirNote(ROOMS.lines) });
+      form.refuse(new JointError(412));
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "stay");
+      if (how === "from its box") {
+        pressByMouse(moment, noteOf("Bed"));
+        await settle();
+        // Nothing is on its way, so these answers do nothing. If the press did send, they let the
+        // next change go too, and the message shows what was written over.
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+      } else {
+        const left = noteOf("Bed");
+        if (left) fireEvent.blur(left);
+        await settle();
+      }
+      report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+      report.says(moment, LIST);
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        bothListed,
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.isOn(moment, `the button ${SAVE}`, pageButton(SAVE));
+      report.isOn(moment, `the button ${LEAVE_OUT}`, pageButton(LEAVE_OUT));
+      report.asks(moment, true);
+      moment = `${moment}, all in the list and pressed`;
+      // The mouse leaves a box with no new text. The keyboard gives a click and nothing before it.
+      const pressed =
+        how === "by keyboard later"
+          ? report.press(moment, SAVE, pageButton(SAVE))
+          : pressByMouse(moment, noteOf("The room itself"));
+      if (pressed) {
+        await settle();
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 3: Bed note my text",
+        );
+        report.saysNot(moment, LIST);
+        report.holds(moment, noteOf("Bed"), "my text");
+        report.asks(moment, false);
+      }
+      cleanup();
+    }
+
     expect(report.problems.join("\n")).toBe("");
   });
 });
