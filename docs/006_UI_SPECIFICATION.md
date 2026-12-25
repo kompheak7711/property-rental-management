@@ -177,6 +177,8 @@ Errors display a safe summary, correlation identifier, retry option for retryabl
 reads, and field-level details for validation. They never expose stack traces,
 SQL, secrets, or unauthorized record existence.
 
+Built on Receive payment (task T100): the Invoice, Lease and Customer lists count as one read. When one fails, the page says so with Retry. When the lists were loaded before, the form or the result stays with them and says that the list of Customers may be old.
+
 ## UI-015 — Conflict
 
 Concurrency or stale-version conflicts state that data changed, reload the current
@@ -188,6 +190,8 @@ fresh decision. The UI must not overwrite automatically.
 Forbidden views/actions explain insufficient permission without revealing
 restricted data. Authentication expiry directs the user through reauthentication
 without replaying a financial command blindly.
+
+Built on Receive payment (task T100): a person who may not read Leases or Customers still gets the form. It says which list the account cannot see and what is missing, with no Retry.
 
 ## UI-017 — Success
 

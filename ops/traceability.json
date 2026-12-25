@@ -84225,6 +84225,18 @@
       "notes": "Receive payment after a press with no clear answer (task T95, UX-45): every later press keeps the key, so a changed value, Cancel, Clear, another Customer or a new list without the guest saves one payment in all; the warning stays, and reload asks, until the answer is known; no message says before that that the payment was not saved; when an earlier press was the saved one, its payment is shown, and the result names what was not saved, but never the same amount from the same Customer; a press with a clear answer says and sends what it did before."
     },
     {
+      "test_id": "TEST-FE-2933",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment inside its real page, a Lease or Customer list that is missing (task T100, UX-45): a list that fails counts as a failed read, with Retry, at the first load and when the page opens from the Payments list, so no Customer is missing or without a name; a saved payment, and the open form with what was typed, its names and its key, stay as they were with the notice that the list may be old; a person without the right to Leases or Customers gets the form with a notice that names the list, without Retry and without asking for it, also when the rights arrive after the first read failed; the Receipt does not say that the names could not be loaded when only the Lease list failed."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"

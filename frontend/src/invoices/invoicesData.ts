@@ -1,6 +1,8 @@
 // V1-058 R5: what the Invoices screens read and how they count an Invoice. Invoices name only
 // the Customer id and the Lease id, so the Customer names and the Units come from the Customer
-// and Lease lists; a person who may not read those still sees the Invoices, without names.
+// and Lease lists; a person who may not read those still sees the Invoices, without names. There
+// the names are a help. On Receive payment they are more: the Lease list decides who can be chosen,
+// so the data says how each of the two lists was read.
 
 import type { CustomerApi } from "../customerClient";
 import type {
@@ -12,6 +14,9 @@ import type {
 import type { LeaseApi, LeaseResource } from "../leaseClient";
 import { typedCentsAboveZero } from "../shell/typedAmount";
 import { invoiceTypeOf } from "./text";
+
+/** "no_right": the person may not read the list, so it was not asked for. */
+export type ListRead = "read" | "failed" | "no_right";
 
 export interface InvoicesData {
   invoices: InvoiceResource[];
@@ -29,6 +34,10 @@ export interface InvoicesData {
   customerLeases: ReadonlyMap<string, string>;
   /** The Leases that were read, for a page that shows a Lease's status beside a Customer. */
   leases?: readonly LeaseResource[];
+  /** How the Lease list was read; without it, or the Customer list, names and Units are missing. */
+  leaseList?: ListRead;
+  /** How the Customer list was read. */
+  customerList?: ListRead;
   /** What the person may do with Invoices, from the server. */
   capabilities: readonly string[];
 }
@@ -51,6 +60,19 @@ async function allPages<T>(
   throw new Error("Too many pages");
 }
 
+/** Every page of a list and how it was read; no items when it failed or was not asked for. */
+async function listOrState<T>(
+  may: boolean,
+  load: (cursor?: string) => Promise<{ items: T[]; next: string | null }>,
+): Promise<{ items: T[]; state: ListRead }> {
+  if (!may) return { items: [], state: "no_right" };
+  try {
+    return { items: await allPages(load), state: "read" };
+  } catch {
+    return { items: [], state: "failed" };
+  }
+}
+
 export async function loadInvoicesData(
   apis: {
     invoiceApi: Pick<InvoiceApi, "list">;
@@ -58,9 +80,14 @@ export async function loadInvoicesData(
     customerApi: Pick<CustomerApi, "list">;
   },
   propertyId: string,
+  /** A list the person may not read is not asked for; that is not a failed read. */
+  may: { leases: boolean; customers: boolean } = {
+    leases: true,
+    customers: true,
+  },
 ): Promise<InvoicesData> {
   let capabilities: string[] = [];
-  const [invoices, leases, customers] = await Promise.all([
+  const [invoices, leaseRead, customerRead] = await Promise.all([
     allPages(async (cursor) => {
       const page = await apis.invoiceApi.list(
         propertyId,
@@ -69,22 +96,25 @@ export async function loadInvoicesData(
       capabilities = page.capabilities;
       return { items: page.items, next: page.next_cursor };
     }),
-    // Names are a help, not the record: a refused or failed list leaves them out.
-    allPages(async (cursor) => {
+    // For the Invoices the names are a help, not the record: a failed list leaves them out, and
+    // the data says that it failed.
+    listOrState(may.leases, async (cursor) => {
       const page = await apis.leaseApi.list(
         propertyId,
         cursor === undefined ? {} : { cursor },
       );
       return { items: page.items, next: page.next_cursor };
-    }).catch((): LeaseResource[] => []),
-    allPages(async (cursor) => {
+    }),
+    listOrState(may.customers, async (cursor) => {
       const page = await apis.customerApi.list(
         propertyId,
         cursor === undefined ? {} : { cursor },
       );
       return { items: page.items, next: page.next_cursor };
-    }).catch(() => []),
+    }),
   ]);
+  const leases = leaseRead.items;
+  const customers = customerRead.items;
   const names = new Map<string, string>();
   const phones = new Map<string, string>();
   for (const customer of customers) {
@@ -120,8 +150,15 @@ export async function loadInvoicesData(
     customerUnits,
     customerLeases,
     leases,
+    leaseList: leaseRead.state,
+    customerList: customerRead.state,
     capabilities,
   };
+}
+
+/** The Lease or the Customer list failed, so Customers or names are missing in this data. */
+export function listFailed(data: InvoicesData): boolean {
+  return data.leaseList === "failed" || data.customerList === "failed";
 }
 
 /**
