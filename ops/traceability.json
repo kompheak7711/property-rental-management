@@ -84063,6 +84063,17 @@
       "notes": "The Reverse payment dialog of a Receipt has a red button (task PF1, UX-10, UX-11): Cancel, then the red Reverse payment rightmost, with no filled button."
     },
     {
+      "test_id": "TEST-FE-2951",
+      "upstream_ids": [
+        "UI-017",
+        "UI-106"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt after a saved step (task T106): after a reversal the page shows Reversed at once and does not print until the new read answers; when that read fails the Receipt stays, with a notice and Retry that say not to reverse it again. After a reprint the Receipt stays too, says that the reprint is recorded and that the newest one is not in the list yet, and Reprint is off. A first read that fails still shows the notice alone."
+    },
+    {
       "test_id": "TEST-FE-2779",
       "upstream_ids": [
         "DL-390"
@@ -84347,6 +84358,29 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "Receive payment inside its real page, \"Back to ...\" at the top (task T105, UX-45): while an amount is typed or a payment may be saved it asks one question, when the page was opened directly, by a link or by the app, and again after the person chose to stay. To stay keeps the form, its warning, the address, the name on the link and the key, so the next press saves one payment; to leave opens the page that the link names. With nothing typed or a payment recorded nothing asks."
+    },
+    {
+      "test_id": "TEST-FE-2947",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016",
+        "UI-106"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt inside its real page (task T106), for a tenant and a guest: while the Customer's name could not be loaded it does not print, and a notice with Retry says so; when only the Unit could not be loaded, or the person may not read Customers or Leases, it prints and a notice says what is missing. While a missing name or Unit is read the page says Loading and does not print. After a payment, a new read of complete lists changes nothing."
+    },
+    {
+      "test_id": "TEST-FE-2949",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 for a person who may record payments but not read Invoices (task T106): Receive payment shows the form with the Customers who have a Lease and a notice without Retry, or only a notice when nobody can be listed, also when the rights arrive late. The Invoice list is not asked for, the same payment is sent as with the right, and the Receipt prints with Invoice numbers that are no links. A failed Invoice list still says that it could not be loaded."
     },
     {
       "test_id": "TEST-FE-2784",

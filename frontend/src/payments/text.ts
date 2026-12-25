@@ -246,6 +246,13 @@ const TEXT = {
   no_right_both: englishOnly(
     "Your account cannot see Leases or Customers, so only Customers with an unpaid Invoice are listed, without their names.",
   ),
+  no_right_invoices: englishOnly(
+    "Your account cannot see Invoices, so only Customers with a Lease are listed. For another Customer, ask the Owner for the right to see Invoices.",
+  ),
+  // In place of the form: nobody could be chosen.
+  no_right_nobody: englishOnly(
+    "Your account cannot see Invoices or Leases, so no Customer can be listed here. Ask the Owner for the right to see one of them.",
+  ),
   // new
   done_again: ["Receive another payment", "ទទួលការបង់ប្រាក់មួយទៀត"],
   // new
@@ -519,6 +526,27 @@ const TEXT = {
     "The Customer names could not be loaded, so the Receipt cannot print yet.",
     "មិនអាចអានឈ្មោះអតិថិជនបានទេ ដូច្នេះមិនទាន់អាចបោះពុម្ពបង្កាន់ដៃបាន។",
   ],
+  // What is missing on a Receipt that can print (UI-014, UI-016).
+  rc_unit_failed: englishOnly(
+    "The app could not check if this Customer has a Unit, so no Unit is on the Receipt. Press Retry before you print.",
+  ),
+  rc_no_customers: englishOnly(
+    "Your account cannot see Customers, so the Receipt has no Customer name. You can still print it.",
+  ),
+  rc_no_leases: englishOnly(
+    "Your account cannot see Leases. If this Customer has a Unit, it is not on the Receipt. You can still print it.",
+  ),
+  rc_no_both: englishOnly(
+    "Your account cannot see Leases or Customers, so the Receipt has no Customer name and no Unit. You can still print it.",
+  ),
+  // The read after a reversal or a reprint (UI-017).
+  rv_not_read: englishOnly(
+    "This payment is reversed. Do not reverse it again. The Receipt could not be loaded again, so it cannot print yet.",
+  ),
+  rp_not_read: englishOnly(
+    "The reprint is recorded. Do not record it again. The Receipt could not be loaded again, so this page may be old.",
+  ),
+  rp_newest: englishOnly("The newest reprint is not in this list yet."),
   // new
   rp_failed: [
     "The reprint was not recorded. Try again.",

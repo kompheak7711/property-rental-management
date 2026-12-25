@@ -23,7 +23,7 @@ import {
 } from "react";
 
 import { InvoiceClientError } from "../invoiceClient";
-import type { InvoicesData } from "../invoices/invoicesData";
+import { type InvoicesData, listFailed } from "../invoices/invoicesData";
 import { SheetFrame } from "../shell/SheetFrame";
 import { BackLink } from "../shell/backNav";
 import {
@@ -41,7 +41,7 @@ import { PayerCard, type PayerCardReads } from "./PayerCard";
 import type { PaymentsApi, ReceiptView } from "./paymentsClient";
 import { PaymentChip } from "./PaymentsList";
 import { ReceiptDocument } from "./ReceiptDocument";
-import { pyt } from "./text";
+import { pyt, type PaymentsTextKey } from "./text";
 
 /** Prints only the Receipt sheet (shell/paperSheet.css) on A5 paper, then the page is as before.
  * The A5 page size is added only while printing, because the sheet prints out of the page flow
@@ -405,6 +405,76 @@ function ReverseDialog({
   );
 }
 
+/** A read that failed; Retry only reads again. */
+function ReadNotice({
+  language,
+  text,
+  onRetry,
+}: {
+  language: Language;
+  text: PaymentsTextKey;
+  onRetry?: () => void;
+}) {
+  return (
+    <div className="ui-notice warn" role="status">
+      <Icon name="alert" />
+      <p>{pyt(language, text)}</p>
+      {onRetry !== undefined && (
+        <button className="ui-btn" onClick={onRetry} type="button">
+          {pyt(language, "retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the page says when the name or the Unit is not there; null when it says nothing (UX-45,
+ * UI-014, UI-016). Only "loading" and "rc_names_failed" stop the print. A new read of lists that
+ * were all read before changes nothing while it runs: a guest has no Unit.
+ */
+function missingWords(
+  data: InvoicesData | null,
+  name: string | null,
+  unit: string,
+  failed: boolean,
+  reading: boolean,
+):
+  | "loading"
+  | "rc_names_failed"
+  | "rc_unit_failed"
+  | "rc_no_customers"
+  | "rc_no_leases"
+  | "rc_no_both"
+  | null {
+  if (name !== null && unit !== "") return null;
+  const noLeases = data?.leaseList === "no_right";
+  const noCustomers = data?.customerList === "no_right";
+  // The name is in both lists, the Unit only in the Lease list.
+  const readMayBringIt = name === null ? !(noLeases && noCustomers) : !noLeases;
+  if (readMayBringIt) {
+    if (failed) return name === null ? "rc_names_failed" : "rc_unit_failed";
+    if (
+      data === null ||
+      listFailed(data) ||
+      (reading && name === null && !noCustomers)
+    )
+      return "loading";
+  }
+  if (name === null && noCustomers)
+    return noLeases ? "rc_no_both" : "rc_no_customers";
+  return noLeases ? "rc_no_leases" : null;
+}
+
+/** A saved step that the Receipt on the page is older than. */
+interface Unread {
+  reversal: boolean;
+  reprint: boolean;
+  /** A read after the step failed; it stays true while Retry runs. */
+  failed: boolean;
+}
+const ALL_READ: Unread = { reversal: false, reprint: false, failed: false };
+
 export function ReceiptPage({
   language,
   propertyId,
@@ -412,7 +482,9 @@ export function ReceiptPage({
   api,
   data,
   namesFailed,
+  namesReading = false,
   onRetryNames,
+  mayInvoices = true,
   mayReprint,
   mayReverse = false,
   payerCard,
@@ -422,9 +494,13 @@ export function ReceiptPage({
   paymentId: string;
   api: Pick<PaymentsApi, "receipt" | "reprint" | "reversePayment">;
   data: InvoicesData | null;
-  /** The Customer names could not be read; the Receipt does not print without them. */
+  /** The last read of the lists failed; `data` may be from before it. */
   namesFailed: boolean;
+  /** The lists are being read now. */
+  namesReading?: boolean;
   onRetryNames: () => void;
+  /** Without the right to Invoices an Invoice number is plain text, not a link. */
+  mayInvoices?: boolean;
   mayReprint: boolean;
   /** A Manager or the Owner: the rights to reverse a payment, its Allocations and its Credit. */
   mayReverse?: boolean;
@@ -437,6 +513,7 @@ export function ReceiptPage({
   const [reprinting, setReprinting] = useState(false);
   const [reversing, setReversing] = useState(false);
   const [reversed, setReversed] = useState(false);
+  const [unread, setUnread] = useState(ALL_READ);
   // Each reprint is a new object, so a second reprint on the same day prints too.
   const [copy, setCopy] = useState<{ day: string } | null>(null);
   const sequence = useRef(0);
@@ -447,10 +524,13 @@ export function ReceiptPage({
     api
       .receipt(propertyId, paymentId)
       .then((loaded) => {
-        if (operation === sequence.current) setReceipt(loaded);
+        if (operation !== sequence.current) return;
+        setReceipt(loaded);
+        setUnread(ALL_READ);
       })
       .catch((error: unknown) => {
         if (operation !== sequence.current) return;
+        setUnread((current) => ({ ...current, failed: true }));
         // A Payment id that is not one (422) is missing too; trying again never helps.
         setProblem(
           error instanceof InvoiceClientError &&
@@ -472,21 +552,17 @@ export function ReceiptPage({
   // "Receipt" alone, while the number is not read yet or cannot be.
   const plainTitle = pyt(language, "rc_title", "").trim();
 
-  if (problem !== null)
+  // The step is saved, so a read that fails after it never takes the Receipt away (UI-017).
+  const stepSaved = unread.reversal || unread.reprint;
+  if (problem !== null && !stepSaved)
     return (
       <>
         <PageHeader back={back} title={plainTitle} />
-        <div className="ui-notice warn" role="status">
-          <Icon name="alert" />
-          <p>
-            {pyt(language, problem === "missing" ? "rc_missing" : "failed")}
-          </p>
-          {problem === "failed" && (
-            <button className="ui-btn" onClick={load} type="button">
-              {pyt(language, "retry")}
-            </button>
-          )}
-        </div>
+        <ReadNotice
+          language={language}
+          onRetry={problem === "failed" ? load : undefined}
+          text={problem === "missing" ? "rc_missing" : "failed"}
+        />
       </>
     );
   if (receipt === null)
@@ -509,7 +585,10 @@ export function ReceiptPage({
     (lastReprint === undefined
       ? null
       : momentText(lastReprint.at).slice(0, 10));
-  const ready = data !== null;
+  const missing = missingWords(data, name, unit, namesFailed, namesReading);
+  // After a reversal the paper waits for the server's own reversed Receipt.
+  const ready =
+    missing !== "loading" && missing !== "rc_names_failed" && !unread.reversal;
 
   return (
     <>
@@ -535,7 +614,9 @@ export function ReceiptPage({
             {mayReprint && receipt.receiptId !== null && (
               <button
                 className="ui-btn"
-                disabled={!ready}
+                // Off while the page cannot show the reprint just recorded, so it is not
+                // recorded twice.
+                disabled={!ready || unread.failed}
                 onClick={() => {
                   setReprinting(true);
                 }}
@@ -573,14 +654,26 @@ export function ReceiptPage({
           .join(" · ")}
         title={pyt(language, "rc_title", receipt.receiptNumber ?? "—")}
       />
-      {namesFailed && (
-        <div className="ui-notice warn" role="status">
-          <Icon name="alert" />
-          <p>{pyt(language, "rc_names_failed")}</p>
-          <button className="ui-btn" onClick={onRetryNames} type="button">
-            {pyt(language, "retry")}
-          </button>
-        </div>
+      {problem !== null && (
+        <ReadNotice
+          language={language}
+          onRetry={load}
+          text={unread.reversal ? "rv_not_read" : "rp_not_read"}
+        />
+      )}
+      {missing === "loading" ? (
+        <p className="ui-muted" role="status">
+          {pyt(language, "loading")}
+        </p>
+      ) : missing === "rc_names_failed" || missing === "rc_unit_failed" ? (
+        <ReadNotice language={language} onRetry={onRetryNames} text={missing} />
+      ) : (
+        missing !== null && (
+          <div className="ui-notice" role="note">
+            <Icon name="info" />
+            <p>{pyt(language, missing)}</p>
+          </div>
+        )
       )}
       {receipt.status === "REVERSED" && (
         <div className="ui-notice warn" role="status">
@@ -624,7 +717,9 @@ export function ReceiptPage({
                 <ul className="ui-apps">
                   {receipt.lines.map((line, index) => {
                     const invoiceLink =
-                      line.invoiceId === null ? null : (
+                      line.invoiceId === null ? null : !mayInvoices ? (
+                        <span className="ui-num">{line.invoiceNumber}</span>
+                      ) : (
                         <a
                           className="ui-num"
                           href={hashForPage(
@@ -697,11 +792,15 @@ export function ReceiptPage({
             )}
             <section aria-labelledby="h-rr" className="ui-card">
               <h2 id="h-rr">{pyt(language, "rc_reprints")}</h2>
-              {receipt.reprints.length === 0 ? (
+              {(unread.reprint || receipt.reprints.length === 0) && (
                 <p className="ui-muted ui-tight">
-                  {pyt(language, "rc_noreprints")}
+                  {pyt(
+                    language,
+                    unread.reprint ? "rp_newest" : "rc_noreprints",
+                  )}
                 </p>
-              ) : (
+              )}
+              {receipt.reprints.length > 0 && (
                 <ul className="ui-apps">
                   {receipt.reprints.map((reprint, index) => (
                     <li key={index}>
@@ -735,6 +834,7 @@ export function ReceiptPage({
           }}
           onSaved={() => {
             setReprinting(false);
+            setUnread((current) => ({ ...current, reprint: true }));
             load();
             setCopy({ day: momentText(new Date().toISOString()).slice(0, 10) });
           }}
@@ -751,6 +851,17 @@ export function ReceiptPage({
           onSaved={() => {
             setReversing(false);
             setReversed(true);
+            // The server reverses everything or nothing, and a reversed payment has no lines.
+            setReceipt(
+              (current) =>
+                current && {
+                  ...current,
+                  status: "REVERSED",
+                  left: 0,
+                  lines: [],
+                },
+            );
+            setUnread((current) => ({ ...current, reversal: true }));
             load();
           }}
           receipt={receipt}

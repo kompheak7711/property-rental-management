@@ -34,6 +34,8 @@ export interface InvoicesData {
   customerLeases: ReadonlyMap<string, string>;
   /** The Leases that were read, for a page that shows a Lease's status beside a Customer. */
   leases?: readonly LeaseResource[];
+  /** "no_right": `invoices` is empty because the person may not read them, not because none is. */
+  invoiceList?: Exclude<ListRead, "failed">;
   /** How the Lease list was read; without it, or the Customer list, names and Units are missing. */
   leaseList?: ListRead;
   /** How the Customer list was read. */
@@ -81,21 +83,25 @@ export async function loadInvoicesData(
   },
   propertyId: string,
   /** A list the person may not read is not asked for; that is not a failed read. */
-  may: { leases: boolean; customers: boolean } = {
+  may: { invoices: boolean; leases: boolean; customers: boolean } = {
+    invoices: true,
     leases: true,
     customers: true,
   },
 ): Promise<InvoicesData> {
   let capabilities: string[] = [];
   const [invoices, leaseRead, customerRead] = await Promise.all([
-    allPages(async (cursor) => {
-      const page = await apis.invoiceApi.list(
-        propertyId,
-        cursor === undefined ? {} : { cursor },
-      );
-      capabilities = page.capabilities;
-      return { items: page.items, next: page.next_cursor };
-    }),
+    // A failed Invoice list fails the whole read.
+    may.invoices
+      ? allPages(async (cursor) => {
+          const page = await apis.invoiceApi.list(
+            propertyId,
+            cursor === undefined ? {} : { cursor },
+          );
+          capabilities = page.capabilities;
+          return { items: page.items, next: page.next_cursor };
+        })
+      : [],
     // For the Invoices the names are a help, not the record: a failed list leaves them out, and
     // the data says that it failed.
     listOrState(may.leases, async (cursor) => {
@@ -150,6 +156,7 @@ export async function loadInvoicesData(
     customerUnits,
     customerLeases,
     leases,
+    invoiceList: may.invoices ? "read" : "no_right",
     leaseList: leaseRead.state,
     customerList: customerRead.state,
     capabilities,

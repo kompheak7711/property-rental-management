@@ -711,19 +711,25 @@ export function ReceivePayment({
     );
 
   // A list the person may not read: who is missing here, or has no name. Retry would not help.
+  const noInvoices = data.invoiceList === "no_right";
   const noLeases = data.leaseList === "no_right";
   const noCustomers = data.customerList === "no_right";
-  const notSeen = (noLeases || noCustomers) && (
+  const notSeen = (noInvoices || noLeases || noCustomers) && (
     <div className="ui-notice" role="note">
       <Icon name="info" />
       <p>
         {pyt(
           language,
-          noLeases && noCustomers
-            ? "no_right_both"
-            : noLeases
-              ? "no_right_leases"
-              : "no_right_customers",
+          // Without Invoices only the tenants are listed, and a Lease has the name of its tenant.
+          noInvoices
+            ? noLeases
+              ? "no_right_nobody"
+              : "no_right_invoices"
+            : noLeases && noCustomers
+              ? "no_right_both"
+              : noLeases
+                ? "no_right_leases"
+                : "no_right_customers",
         )}
       </p>
     </div>
@@ -823,6 +829,23 @@ export function ReceivePayment({
       </>
     );
   }
+
+  const head = (
+    <PageHeader
+      back={<BackLink language={language} parent="payments" />}
+      summary={pyt(language, "rp_intro")}
+      title={pyt(language, "rp_title")}
+    />
+  );
+  // Nobody can be chosen, so a form could never be sent (UI-016). A form with a chosen Customer or
+  // with a payment that may be saved stays.
+  if (noInvoices && noLeases && customers.length === 0 && unsettled === null)
+    return (
+      <>
+        {head}
+        {notSeen}
+      </>
+    );
 
   // What the last press did. While an earlier press may be saved, that comes first, on the form
   // and in the confirm step (UX-45, DL-413).
@@ -1077,11 +1100,7 @@ export function ReceivePayment({
 
   return (
     <>
-      <PageHeader
-        back={<BackLink language={language} parent="payments" />}
-        summary={pyt(language, "rp_intro")}
-        title={pyt(language, "rp_title")}
-      />
+      {head}
       {oldCustomers("customers_old")}
       {notSeen}
       <FormLayout
