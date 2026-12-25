@@ -82169,6 +82169,28 @@
       "notes": "Add employee and Change salary refuse what the server refuses in the pay boxes, each at its own box (task T91, UX-46): a salary over $999,999.99, also one of eight digits, an empty ABA account name, and an ABA account number that is empty or is not 6 to 30 digits and spaces. What the server takes is sent: $999,999.99, a saved number with spaces, numbers of 6 and 30 characters, Cash with no account, and in Add employee an empty Salary with no account. The ABA marks go when Cash is chosen and do not come back before a press. Change salary marks all five wrong boxes in one press, and a message changes while its mark stays."
     },
     {
+      "test_id": "TEST-FE-2946",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "New salary loan refuses what the server refuses, each at its own box (task T91, UX-46): Reason empty or only spaces, From empty, half typed, not a real day or later than today, an Amount over the limit (rounded down) or, with no salary known, over $999,999.99, and a Monthly installment over the loan. All wrong boxes are marked in one press, nothing is at the foot, also when the server refused an earlier press, and the corrected form is sent once. What the server takes is sent: exactly the limit, $999,999.99 with no salary known, and an installment equal to the loan. The installment mark stays while the loan amount is not clear and goes when a higher loan makes it right. \"Over the limit\" is said once. Today is the later of the server's day and the day in Phnom Penh by the device's clock, in the check and in the calendar."
+    },
+    {
+      "test_id": "TEST-FE-2948",
+      "upstream_ids": [
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Payroll's Add item, Pay out loan and Mark paid refuse what the server refuses, each at its own box (task T91, UX-46). Add item: Reason empty or only spaces, and an Amount over $999,999.99, also one of eight digits; $999,999.99 is sent. Pay out loan and Mark paid: Paid on empty, half typed, not a real day or later than today, and in Pay out loan before the loan date; today is sent, and in Pay out loan the loan date too. Nothing is at the foot, also when the server refused an earlier press, a mark goes without a press once its box is right, and the corrected form is sent once. Today is the later of the server's day and the day in Phnom Penh by the device's clock, in the check and in the calendar."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",
