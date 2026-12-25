@@ -398,6 +398,13 @@ const TEXT = {
   press_bill: englishOnly(
     "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.",
   ),
+  // The same on a void Invoice, which has no Adjust button (DL-423).
+  press_void: englishOnly(
+    "This Invoice is void now, so it cannot be adjusted any more. Its History shows if the Adjustment was saved.",
+  ),
+  bill_void: englishOnly(
+    "This Invoice is void now, so Adjust is not there. If the missed amount was billed, a new Draft is in the list of Invoices.",
+  ),
   // The same for the late-payment change (DL-421).
   late_unknown: englishOnly(
     "It is not known if the late-payment change was saved.",

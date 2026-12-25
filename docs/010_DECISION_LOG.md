@@ -5545,6 +5545,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-395, DL-397, DL-417, DL-419; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-26.
 
+## DL-423 — Issue after no clear answer, and a press that is not known on a void Invoice
+
+- **Type:** `OWNER DECISION` (owner, task T113 part 4, 26/12/2026: "yes", given in advance, in answer to the line "Tonight: go for T113 part 4 and T118 plans when pm agrees, all recommended"). No route, database, money rule or right changes.
+- **Before.** In Issue a refusal after a press with no clear answer said "This was not saved", and Cancel only closed the window. On a void Invoice the page told the person to press Adjust, a button that is not there. In the late-payment window with locked values the hints could speak against those values.
+- **Issue** follows DL-397: locked values and one key while the window is open. Locked values are sent without the check of the Due Date on the screen, because the day can change meanwhile.
+- **After Cancel, and after a conflict,** the old Invoice goes, it is read again, and the page says that it is not known if the change was saved. Issue keeps nothing, as Void (DL-419): the server issues a Draft only once.
+- **A void Invoice.** The sentence about a kept press of Adjust or Bill the missed amount says where to look and names no button. It stays until the page is left. The server adjusts no void Invoice and bills no missed amount from one, so nothing can be saved later.
+- **The late-payment window.** While its values are locked, the hints under Reduce and Waive do not show.
+- **Not built by this entry.** Delete Draft (the next part of task T113).
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2973. Changed: TEST-FE-2969, TEST-FE-2971.
+- **Khmer:** no new text (DL-406).
+- **Links:** DL-395, DL-397, DL-419, DL-421; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-26.
+
 ## DL-416 — The error summary of a long form follows the marks of its boxes
 
 - **Type:** `OWNER DECISION` (owner, task T89, 25/12/2026: "T89 go, 1 yes, 2 yes, 3 A but keep DL-416 and put it before DL-414, 4 yes"). No route, database or right changes.

@@ -84817,6 +84817,19 @@
       "notes": "UX-42 and UX-45 on the page of one Invoice after Cancel, Escape or a conflict that follows no clear answer in Adjust, Bill the missed amount and Void (task T113): the old Invoice goes and is read again; the page says that it is not known if the change was saved, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page. Adjust and Bill the missed amount open again with the same values, key and version until a press is settled; Void opens empty."
     },
     {
+      "test_id": "TEST-FE-2973",
+      "upstream_ids": [
+        "DL-397",
+        "DL-423",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Issue, with and without another Due Date, after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; what was chosen is locked and every press in that window sends the same key, values and version, also when the chosen date has passed; Cancel, Escape or a conflict takes the old Draft away and reads it again, and the page says that it is not known, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page and the window opens empty. A save after no clear answer is read again. An answer at a first press says what it said."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",
@@ -84844,26 +84857,28 @@
       "upstream_ids": [
         "DL-397",
         "DL-421",
+        "DL-423",
         "UI-015",
         "UI-017"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 in Reduce and Waive after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; the values are locked and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; the old Invoice goes and is read again, and the page says that it is not known. An answer at a first press says what it said."
+      "notes": "UX-42 and UX-45 in Reduce and Waive after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; the values are locked and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; the old Invoice goes and is read again, and the page says that it is not known. An answer at a first press says what it said. While the values are locked, no hint shows under Reduce and Waive."
     },
     {
       "test_id": "TEST-FE-2971",
       "upstream_ids": [
         "DL-397",
         "DL-421",
+        "DL-423",
         "UI-015",
         "UI-017"
       ],
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 on the page of one Invoice while a press of Adjust, Bill the missed amount or the late-payment change is not known (task T113): the page says so whenever no window is open, also after another window or another change; two such presses have two warnings. In Adjust, Bill the missed amount and Void the sentence stays while the next press runs. Adjustment saved stays above the read after it, also when that read fails."
+      "notes": "UX-45 on the page of one Invoice while a press of Adjust, Bill the missed amount or the late-payment change is not known (task T113): the page says so whenever no window is open, also after another window or another change; two such presses have two warnings. In Adjust, Bill the missed amount and Void the sentence stays while the next press runs. Adjustment saved stays above the read after it, also when that read fails. On a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button."
     },
     {
       "test_id": "TEST-FE-2788",
