@@ -30,34 +30,43 @@ function useKeys() {
   };
 }
 
-/** Sends a change and sorts the ending: saved, changed meanwhile, unknown, refused. */
-function useSend(
-  onSaved: (saved: InvoiceResource) => void,
-  onChanged: () => void,
-) {
+/**
+ * Sends a change and sorts the ending: saved, changed meanwhile, unknown, refused. `unclear`: an
+ * earlier press of this change had no clear answer. A refusal then proves nothing about that
+ * press, and a press that is never sent changes nothing (DL-397).
+ */
+function useSend(unclear: boolean) {
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const send = (request: () => Promise<InvoiceResource>) => {
+  const [outcome, setOutcome] = useState<Outcome>(unclear ? "unknown" : null);
+  const send = (
+    request: () => Promise<InvoiceResource>,
+    ends: {
+      onSaved: (saved: InvoiceResource) => void;
+      onUnclear: () => void;
+      onChanged: (status: number) => void;
+      onLinePaid?: () => void;
+    },
+  ) => {
     setBusy(true);
     setOutcome(null);
     void request()
-      .then(onSaved)
+      .then(ends.onSaved)
       .catch((error: unknown) => {
         if (!(error instanceof InvoiceClientError) || error.outcomeUnknown) {
+          ends.onUnclear();
           setOutcome("unknown");
-          return;
+        } else if (unclear && error.status === null) {
+          setOutcome("unknown");
+        } else if (
+          error.code === "INVOICE_LINE_FULLY_PAID" &&
+          ends.onLinePaid !== undefined
+        ) {
+          ends.onLinePaid();
+        } else if (error.status === 409 || error.status === 412) {
+          ends.onChanged(error.status);
+        } else {
+          setOutcome(unclear ? "not_known" : "refused");
         }
-        if (error.status === 409 || error.status === 412) {
-          if (error.code === "INVOICE_LINE_FULLY_PAID") {
-            setOutcome("adj_err_paid");
-            return;
-          }
-          onChanged();
-          return;
-        }
-        setOutcome(
-          error.code === "INVOICE_LINE_FULLY_PAID" ? "adj_err_paid" : "refused",
-        );
       })
       .finally(() => {
         setBusy(false);
@@ -75,13 +84,31 @@ function Problem({ id, text }: { id: string; text: string }) {
   );
 }
 
+/** `unclear`: an earlier press had no clear answer, so the change may be saved. */
 interface Props {
   language: Language;
   invoice: InvoiceResource;
-  onClose: () => void;
-  onSaved: (saved: InvoiceResource) => void;
+  onClose: (unclear: boolean) => void;
+  onSaved: (saved: InvoiceResource, unclear: boolean) => void;
   /** The Invoice changed meanwhile; the page reads it again. */
-  onChanged: () => void;
+  onChanged: (unclear: boolean) => void;
+}
+
+type AdjustApi = Pick<InvoiceApi, "adjust" | "createWithItems">;
+type Direction = "CREDIT" | "DEBIT";
+
+/** A press of Adjust or Bill the missed amount with no clear answer. The page keeps it, also after
+ * Cancel, so every later press sends the same key, values and version (DL-419). */
+export interface KeptPress {
+  kind: "adjust" | "bill";
+  /** The Invoice as it was then. */
+  invoice: InvoiceResource;
+  lineId: string;
+  direction: Direction | null;
+  amount: string;
+  reason: string;
+  source: string;
+  request: (api: AdjustApi) => Promise<InvoiceResource>;
 }
 
 export function AdjustDialog({
@@ -90,33 +117,41 @@ export function AdjustDialog({
   invoice,
   propertyId,
   canBill,
+  kept,
+  onKept,
   onClose,
   onSaved,
   onChanged,
   onBilled,
 }: Props & {
-  api: Pick<InvoiceApi, "adjust" | "createWithItems">;
+  api: AdjustApi;
   propertyId: string;
   /** May this person make an Invoice (invoices.create)? */
   canBill: boolean;
+  /** While there is one, `invoice` is the Invoice of that press. */
+  kept: KeptPress | null;
+  onKept: (press: KeptPress | null) => void;
   /** D3 (DL-232): the missed amount was billed on this new Draft Invoice. */
   onBilled: (draft: InvoiceResource) => void;
 }) {
   const lines = [...invoice.lines].sort(
     (left, right) => left.sequence - right.sequence,
   );
-  const [lineId, setLineId] = useState(lines[0]?.id ?? "");
+  const [lineId, setLineId] = useState(kept?.lineId ?? lines[0]?.id ?? "");
   // L1 (DL-233): a Late-payment Invoice only goes down (BR-LATE-001).
   const onlyLower = invoice.invoice_type === "LATE_PAYMENT";
-  const [direction, setDirection] = useState<"CREDIT" | "DEBIT" | null>(
-    onlyLower ? "CREDIT" : null,
+  const [direction, setDirection] = useState<Direction | null>(
+    kept?.direction ?? (onlyLower ? "CREDIT" : null),
   );
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [source, setSource] = useState("");
+  const [amount, setAmount] = useState(kept?.amount ?? "");
+  const [reason, setReason] = useState(kept?.reason ?? "");
+  const [source, setSource] = useState(kept?.source ?? "");
   const [problems, setProblems] = useState<Set<string>>(new Set());
+  // The server said that the line is paid in full, so the missed amount can be billed.
+  const [linePaid, setLinePaid] = useState(kept?.kind === "bill");
   const keyFor = useKeys();
-  const { busy, outcome, send } = useSend(onSaved, onChanged);
+  const unclear = kept !== null;
+  const { busy, outcome, send } = useSend(unclear);
   const line = lines.find((entry) => entry.id === lineId);
   const now = line === undefined ? 0 : cents(line.adjusted_amount);
   const typed = centsOf(amount);
@@ -127,9 +162,41 @@ export function AdjustDialog({
         ? now - typed
         : now + typed;
 
+  const press = (sent: KeptPress) => {
+    const bill = sent.kind === "bill";
+    if (!bill) setLinePaid(false);
+    send(() => sent.request(api), {
+      onSaved: (saved) => {
+        onKept(null);
+        if (bill) onBilled(saved);
+        else onSaved(saved, unclear);
+      },
+      onUnclear: () => {
+        onKept(sent);
+      },
+      // The server looks the key of an Adjustment up before the version and before the paid line,
+      // so these two answers say that no earlier press was saved. A 409 does not say it.
+      onChanged: (status) => {
+        if (!bill && status === 412) onKept(null);
+        onChanged(unclear);
+      },
+      onLinePaid: bill
+        ? undefined
+        : () => {
+            onKept(null);
+            setLinePaid(true);
+          },
+    });
+  };
+  const typedNow = { invoice, lineId, direction, amount, reason, source };
+
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || line === undefined) return;
+    if (kept !== null) {
+      if (kept.kind === "adjust") press(kept);
+      return;
+    }
     const found = new Set<string>();
     if (direction === null) found.add("dir");
     // A line cannot go below $0.00; the server also checks what is already paid.
@@ -147,18 +214,21 @@ export function AdjustDialog({
       reason: reason.trim(),
     };
     const key = keyFor(JSON.stringify(input));
-    send(() => api.adjust(invoice.id, input, invoice.version, key));
+    press({
+      ...typedNow,
+      kind: "adjust",
+      request: (to) => to.adjust(invoice.id, input, invoice.version, key),
+    });
   };
 
   // D3 (DL-232): a fully paid line cannot be raised. The missed amount goes on a new Invoice
   // for the same Customer and Lease. It names this line, so it keeps the type of this Invoice.
-  const {
-    busy: billing,
-    outcome: billOutcome,
-    send: sendBill,
-  } = useSend(onBilled, onChanged);
   const billMissed = () => {
-    if (busy || billing || line === undefined || typed === null) return;
+    if (busy || line === undefined || typed === null) return;
+    if (kept !== null) {
+      press(kept);
+      return;
+    }
     const sent = JSON.stringify([line.id, typed, reason.trim(), source.trim()]);
     const input = {
       customer_id: invoice.customer_id,
@@ -181,17 +251,25 @@ export function AdjustDialog({
       missed_on_invoice_line_id: line.id,
     };
     const key = keyFor(`bill:${sent}`);
-    sendBill(() => api.createWithItems(propertyId, input, key));
+    press({
+      ...typedNow,
+      kind: "bill",
+      request: (to) => to.createWithItems(propertyId, input, key),
+    });
   };
-  const shown = billOutcome ?? outcome;
+  const shown = outcome ?? (linePaid ? "adj_err_paid" : null);
 
   return (
     <Dialog
-      busy={busy || billing}
+      busy={busy}
       closeLabel={ivt(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(unclear);
+      }}
       onSubmit={save}
       submitLabel={ivt(language, "adj_save")}
+      // After an unclear Bill only that button may send, or the money could count twice.
+      submitOff={outcome === "not_known" || kept?.kind === "bill"}
       title={ivt(language, "adj_t", invoice.invoice_number)}
     >
       <p className="ui-muted">{ivt(language, "adj_note")}</p>
@@ -199,6 +277,7 @@ export function AdjustDialog({
         <div className="ui-field">
           <label htmlFor="adj-line">{ivt(language, "adj_line")}</label>
           <select
+            disabled={busy || unclear}
             id="adj-line"
             onChange={(event) => {
               setLineId(event.currentTarget.value);
@@ -230,6 +309,7 @@ export function AdjustDialog({
             <label className="ui-chk" key={value}>
               <input
                 checked={direction === value}
+                disabled={busy || unclear}
                 name="adj-dir"
                 onChange={() => {
                   setDirection(value);
@@ -251,11 +331,14 @@ export function AdjustDialog({
             aria-describedby={problems.has("amt") ? "adj-amt-err" : undefined}
             aria-invalid={problems.has("amt")}
             autoComplete="off"
+            disabled={unclear}
             id="adj-amt"
             inputMode="decimal"
             onChange={(event) => {
               setAmount(event.currentTarget.value);
             }}
+            // Locked while a press runs too; read-only keeps the focus.
+            readOnly={busy}
             value={amount}
           />
         </div>
@@ -289,11 +372,13 @@ export function AdjustDialog({
           }
           aria-invalid={problems.has("reason")}
           autoComplete="off"
+          disabled={unclear}
           id="adj-reason"
           maxLength={500}
           onChange={(event) => {
             setReason(event.currentTarget.value);
           }}
+          readOnly={busy}
           value={reason}
         />
         {problems.has("reason") && (
@@ -306,11 +391,13 @@ export function AdjustDialog({
           aria-describedby={problems.has("src") ? "adj-src-err" : undefined}
           aria-invalid={problems.has("src")}
           autoComplete="off"
+          disabled={unclear}
           id="adj-src"
           maxLength={500}
           onChange={(event) => {
             setSource(event.currentTarget.value);
           }}
+          readOnly={busy}
           value={source}
         />
         {problems.has("src") && (
@@ -321,15 +408,15 @@ export function AdjustDialog({
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />
           <p>{ivt(language, shown)}</p>
-          {outcome === "adj_err_paid" &&
-            canBill &&
+          {linePaid &&
+            (unclear || canBill) &&
             direction === "DEBIT" &&
             typed !== null &&
             reason.trim() !== "" &&
             source.trim() !== "" && (
               <button
                 className="ui-btn"
-                disabled={billing}
+                disabled={busy || outcome === "not_known"}
                 onClick={billMissed}
                 type="button"
               >
@@ -353,7 +440,9 @@ export function VoidDialog({
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const keyFor = useKeys();
-  const { busy, outcome, send } = useSend(onSaved, onChanged);
+  // Not kept after Cancel: the server makes an Invoice Void only once (DL-419).
+  const [unclear, setUnclear] = useState(false);
+  const { busy, outcome, send } = useSend(unclear);
   // Money already paid toward it must be moved or returned first (its own workflow).
   const paid = cents(invoice.active_application_total) > 0;
 
@@ -364,16 +453,29 @@ export function VoidDialog({
     setMissing(text === "");
     if (text === "") return;
     const key = keyFor(text);
-    send(() => api.void(invoice.id, text, invoice.version, key));
+    send(() => api.void(invoice.id, text, invoice.version, key), {
+      onSaved: (saved) => {
+        onSaved(saved, unclear);
+      },
+      onUnclear: () => {
+        setUnclear(true);
+      },
+      onChanged: () => {
+        onChanged(unclear);
+      },
+    });
   };
 
   return (
     <Dialog
       busy={busy}
       closeLabel={ivt(language, paid ? "close" : "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(unclear);
+      }}
       onSubmit={paid ? undefined : save}
       submitLabel={ivt(language, "void_save")}
+      submitOff={outcome === "not_known"}
       title={ivt(language, "void_t", invoice.invoice_number)}
     >
       {paid ? (
@@ -396,11 +498,13 @@ export function VoidDialog({
               aria-describedby={missing ? "void-reason-err" : undefined}
               aria-invalid={missing}
               autoComplete="off"
+              disabled={unclear}
               id="void-reason"
               maxLength={500}
               onChange={(event) => {
                 setReason(event.currentTarget.value);
               }}
+              readOnly={busy}
               value={reason}
             />
             {missing && (

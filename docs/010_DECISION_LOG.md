@@ -5513,6 +5513,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-395, DL-397, DL-413; UI-017, UX-45.
 - **Decision date:** 2026-12-25.
 
+## DL-419 — Adjust and Bill the missed amount keep one key after no clear answer, also after Cancel
+
+- **Type:** `OWNER DECISION` (owner, task T113 part 2, 25/12/2026: "yes", in answer to the line "T113 part 2 go, all recommended. The next part directly after it"). No route, database, money rule or right changes.
+- **Before.** A refusal after a press with no clear answer said "This was not saved". Cancel took the warning and the key away, and a new press could record a second Adjustment or a second Draft.
+- **Rule.** Adjust, Bill the missed amount and Void follow DL-397. Adjust and Bill the missed amount also follow DL-417: the page keeps what was sent, its key and its version after Cancel, and the dialog opens again with them, locked.
+- **Until when.** Until a press succeeds, or the server answers that the Invoice has another version (412) or that the line is paid in full. The server looks the key up before both, so for the same person the first press was not saved. A 409 keeps the press.
+- **Void** keeps nothing after Cancel: the server makes an Invoice Void only once.
+- **After Cancel, and after a conflict.** The old Invoice goes, it is read again, and the page says that it is not known if the change was saved.
+- **Cost.** Another Adjustment can be typed only after the first is settled, or after the page is left and opened again.
+- **Still open.** A reload or leaving the page loses the key. Another person who signs in, in another tab of the same browser, has another key.
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2965, TEST-FE-2967.
+- **Khmer:** no new text (DL-406).
+- **Links:** DL-395, DL-397, DL-417; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-25.
+
 ## DL-416 — The error summary of a long form follows the marks of its boxes
 
 - **Type:** `OWNER DECISION` (owner, task T89, 25/12/2026: "T89 go, 1 yes, 2 yes, 3 A but keep DL-416 and put it before DL-414, 4 yes"). No route, database or right changes.
