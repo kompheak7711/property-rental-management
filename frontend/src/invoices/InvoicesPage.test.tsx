@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Building } from "../buildingClient";
 import type { CustomerApi, CustomerDetail } from "../customerClient";
 import type { CustomerLedgerApi, LedgerReply } from "../customerLedgerClient";
 import {
@@ -18,6 +19,11 @@ import {
   type InvoiceStatus,
 } from "../invoiceClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
+import {
+  BuildingChoiceProvider,
+  BuildingSwitch,
+} from "../shell/buildingChoice";
+import type { UnitApi } from "../unitClient";
 import { editableItems } from "./CreateInvoice";
 import type { InvoiceDocumentApi } from "./invoiceDocumentClient";
 import { InvoicesPage } from "./InvoicesPage";
@@ -1846,6 +1852,267 @@ describe("Invoices page (V1-058 R5)", () => {
       await screen.findByRole("heading", { name: "INV260003" }),
     ).toBeTruthy();
     expect(screen.queryByText(/Late-payment charge of Invoice/)).toBeNull();
+  });
+});
+
+describe("One building chosen in the side menu (DL-250)", () => {
+  const LOADING = "Loading the Invoices…";
+  const ONE = "building-1";
+  const TWO = "building-2";
+
+  const building = (id: string, name: string, order: number): Building => ({
+    building_id: id,
+    property_id: "property-1",
+    name_en: name,
+    name_km: null,
+    address_text: null,
+    description: null,
+    takes_short_stays: false,
+    sort_order: order,
+    removed: false,
+    unit_count: 1,
+    version: 1,
+  });
+
+  const LEASES = {
+    items: [
+      {
+        ...lease("lease-101", "U101", "cust-sok", "Sok Dara"),
+        unit_id: "unit-101",
+      },
+      {
+        ...lease("lease-201", "U201", "cust-chan", "Chan Vanna"),
+        unit_id: "unit-201",
+      },
+    ],
+    next_cursor: null,
+  };
+  const UNITS = {
+    items: [
+      { unit_id: "unit-101", unit_number: "U101", building_id: ONE },
+      { unit_id: "unit-201", unit_number: "U201", building_id: TWO },
+    ],
+    next_cursor: null,
+  };
+
+  /** A read that answers or fails when the test says so. */
+  const later = () => {
+    let answer: (value: unknown) => void = () => undefined;
+    let fail: (reason: Error) => void = () => undefined;
+    const promise = new Promise<unknown>((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+    return { promise, answer, fail };
+  };
+
+  /** What the page shows, in one line: a total, the Invoices, the notices and Retry. */
+  const page = (): string => {
+    if (screen.queryByText(LOADING) !== null) return LOADING;
+    const card = screen.queryByRole("button", {
+      name: /^Total Invoice amount: /,
+    });
+    const total =
+      card?.getAttribute("aria-label") ??
+      (document.body.textContent.includes("$")
+        ? "An amount with no card."
+        : "No total.");
+    const numbers = screen
+      .queryAllByRole("link", { name: /^(INV\d+|Draft)$/ })
+      .map((link) => link.textContent);
+    const notices = [...document.querySelectorAll(".ui-notice p")].map(
+      (notice) => notice.textContent,
+    );
+    return [
+      total,
+      `Invoices: ${numbers.join(", ") || "none"}.`,
+      `Notice: ${notices.join(" ") || "none."}`,
+      screen.queryByRole("button", { name: "Retry" }) === null
+        ? "No Retry."
+        : "Retry.",
+    ].join(" ");
+  };
+
+  const EVERY =
+    "Total Invoice amount: $955.00. Invoices: Draft, INV260003, INV260002, INV260006, INV260005, INV260001. Notice: none. No Retry.";
+  // The guest's INV260006 has no Lease and no Unit, so it shows under every building (DL-250).
+  const ONLY_TWO =
+    "Total Invoice amount: $475.00. Invoices: INV260002, INV260006, INV260005. Notice: none. No Retry.";
+  const instead = (sentence: string, retry: boolean) =>
+    `No total. Invoices: none. Notice: ${sentence} ${retry ? "Retry." : "No Retry."}`;
+  const NO_LEASES = instead(
+    "The Leases could not be loaded, so the app does not know which Invoices belong to Building Two. Press Retry, or choose All buildings in the menu.",
+    true,
+  );
+  const NO_UNITS = instead(
+    "The Units could not be loaded, so the app does not know which Invoices belong to Building Two. Press Retry, or choose All buildings in the menu.",
+    true,
+  );
+  const NO_RIGHT = instead(
+    "Your account cannot see Leases, so the app does not know which Invoices belong to Building Two. Choose All buildings in the menu to see the Invoices.",
+    false,
+  );
+
+  /** Waits for what the page must show; when it does not come, the test goes on and says so. */
+  const sees = async (where: string, expected: string) => {
+    await waitFor(
+      () => {
+        if (page() !== expected) throw new Error("not yet");
+      },
+      { timeout: 5_000 },
+    ).catch(() => undefined);
+    const found = page();
+    expect
+      .soft(
+        found,
+        `Invoices, ${where}: expected "${expected}"; found "${found}"`,
+      )
+      .toBe(expected);
+  };
+
+  const choose = (buildingId: string) => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Building" }), {
+      target: { value: buildingId },
+    });
+  };
+
+  /** Presses Retry; false, and a failed check, when the page has none. */
+  const pressRetry = (where: string): boolean => {
+    const retry = screen.queryByRole("button", { name: "Retry" });
+    expect
+      .soft(retry, `Invoices, ${where}: there is no Retry to press`)
+      .not.toBeNull();
+    if (retry === null) return false;
+    fireEvent.click(retry);
+    return true;
+  };
+
+  /** Opens the page with All buildings, where every Invoice shows, then chooses Building Two. */
+  const openTwo = async (
+    where: string,
+    reads: {
+      leases?: LeaseApi["list"];
+      customers?: CustomerApi["list"];
+      units?: UnitApi["list"];
+      capabilities?: ReadonlySet<string>;
+    } = {},
+  ) => {
+    const guest = invoice("inv-g1", "INV260006", {
+      customer: "cust-guest",
+      lease: null,
+      total: 2500,
+    });
+    render(
+      <BuildingChoiceProvider
+        buildingApi={{
+          list: vi.fn().mockResolvedValue({
+            items: [
+              building(ONE, "Building One", 0),
+              building(TWO, "Building Two", 1),
+            ],
+            can_manage: false,
+          }),
+        }}
+        propertyId="property-1"
+        refreshKey="invoices"
+        unitApi={{ list: reads.units ?? vi.fn().mockResolvedValue(UNITS) }}
+      >
+        <BuildingSwitch language="en" />
+        <InvoicesPage
+          active
+          capabilities={reads.capabilities ?? null}
+          customerApi={
+            reads.customers ? { list: reads.customers } : customerApi()
+          }
+          invoiceApi={invoiceApi([...invoices(), guest])}
+          language="en"
+          leaseApi={{ list: reads.leases ?? vi.fn().mockResolvedValue(LEASES) }}
+          propertyId="property-1"
+          today={TODAY}
+        />
+      </BuildingChoiceProvider>,
+    );
+    await screen.findByRole("combobox", { name: "Building" });
+    choose("");
+    await sees(`All buildings, ${where}`, EVERY);
+    choose(TWO);
+  };
+
+  /** The device keeps the choice, so each part ends with All buildings. */
+  const close = async (where: string) => {
+    choose("");
+    await sees(`All buildings again, ${where}`, EVERY);
+    cleanup();
+  };
+
+  it("TEST-FE-2945 (UX-45, DL-250) with one building chosen, Invoices shows a total and a list only when the app knows which Invoices belong to that building: a Lease or Units read that fails shows a notice with Retry, a person who may not read Leases sees a notice without Retry, and All buildings still shows every Invoice", async () => {
+    const refused = () => vi.fn().mockRejectedValue(new Error("offline"));
+
+    let where = "every list answers";
+    await openTwo(where);
+    await sees(`Building Two chosen, ${where}`, ONLY_TWO);
+    await close(where);
+
+    where = "the Lease list fails";
+    const secondLeases = later();
+    await openTwo(where, {
+      leases: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockReturnValueOnce(secondLeases.promise)
+        .mockResolvedValue(LEASES),
+    });
+    await sees(`Building Two chosen, ${where}`, NO_LEASES);
+    choose("");
+    await sees(`All buildings chosen, ${where}`, EVERY);
+    choose(TWO);
+    if (pressRetry(`Building Two chosen, ${where}`)) {
+      await sees("Building Two chosen, Retry reads the Leases", LOADING);
+      secondLeases.fail(new Error("offline"));
+      await sees("Building Two chosen, the Leases fail again", NO_LEASES);
+      if (pressRetry("Building Two chosen, the Leases fail again"))
+        await sees("Building Two chosen, Retry read the Leases", ONLY_TWO);
+    }
+    await close(where);
+
+    where = "the Lease list and the Customer list fail";
+    await openTwo(where, { leases: refused(), customers: refused() });
+    await sees(`Building Two chosen, ${where}`, NO_LEASES);
+    await close(where);
+
+    where = "the person may not read Leases";
+    await openTwo(where, {
+      leases: refused(),
+      capabilities: new Set(["invoices.read", "customers.read", "units.read"]),
+    });
+    await sees(`Building Two chosen, ${where}`, NO_RIGHT);
+    await close(where);
+
+    where = "the Units are not read yet";
+    const firstUnits = later();
+    const secondUnits = later();
+    await openTwo(where, {
+      units: vi
+        .fn()
+        .mockReturnValueOnce(firstUnits.promise)
+        .mockReturnValueOnce(secondUnits.promise)
+        .mockResolvedValue(UNITS),
+    });
+    await sees(`Building Two chosen, ${where}`, LOADING);
+    where = "the Units read fails";
+    firstUnits.fail(new Error("offline"));
+    await sees(`Building Two chosen, ${where}`, NO_UNITS);
+    if (pressRetry(`Building Two chosen, ${where}`)) {
+      await sees("Building Two chosen, Retry reads the Units", LOADING);
+      secondUnits.answer(UNITS);
+      await sees("Building Two chosen, Retry read the Units", ONLY_TWO);
+    }
+    await close(where);
+
+    where = "only the Customer list fails";
+    await openTwo(where, { customers: refused() });
+    await sees(`Building Two chosen, ${where}`, ONLY_TWO);
+    await close(where);
   });
 });
 
