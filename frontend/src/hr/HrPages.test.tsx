@@ -3994,4 +3994,541 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
     );
     expect(loan.addLoan).not.toHaveBeenCalled();
   });
+
+  /** Add employee with every box right; Salary is empty, which is allowed. */
+  const openFilledEmployee = async (api: HrApi) => {
+    await openAddEmployee(api);
+    type(/^Name in English/, "Keo Sophea");
+    type(/^Name in Khmer/, "កែវ សុភា");
+    fillId(dialog());
+  };
+
+  /** A box by its label, or a group of option buttons by its legend. */
+  const boxOf = (name: string): HTMLElement => {
+    if (name !== "Sex" && name !== "Contract type")
+      return within(dialog()).getByLabelText(new RegExp(`^${name}`));
+    const group = within(dialog())
+      .getByText(name, { selector: "legend" })
+      .closest("fieldset");
+    if (group === null) throw new Error(`${name} is a group with a legend`);
+    return group;
+  };
+
+  const summaryLines = () =>
+    [...dialog().querySelectorAll(".ui-errsum-line")].map(
+      (line) => line.textContent,
+    );
+
+  /** One box is marked with this message at the box and one line in the summary at the top, or
+   * (null) has no mark, no message and no line. A short form has no summary. */
+  const expectBox = (
+    form: string,
+    name: string,
+    message: string | null,
+    moment: string,
+    summary = true,
+  ) => {
+    const box = boxOf(name);
+    const found: string[] = [];
+    const marked = box.getAttribute("aria-invalid") === "true";
+    if (marked !== (message !== null))
+      found.push(`the ${name} box is ${marked ? "" : "not "}marked`);
+    const said = (box.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .map((id) => document.getElementById(id))
+      .filter((one) => one?.classList.contains("ui-error") === true)
+      .map((one) => one?.textContent)
+      .join(" ");
+    if (said !== (message ?? ""))
+      found.push(`the message at the ${name} box is "${said}"`);
+    const lines = summaryLines().filter(
+      (line) => line === name || line.startsWith(`${name}: `),
+    );
+    const right = message === null ? "" : `${name}: ${message}`;
+    if (summary && lines.join(" | ") !== right)
+      found.push(
+        `the summary line of the ${name} box is "${lines.join(" | ")}"`,
+      );
+    expect.soft(found, `${form}: ${found.join(", ")}, ${moment}`).toEqual([]);
+  };
+
+  it("TEST-FE-2936 (UX-46, T90) a date that is not a real day is marked at its own box together with the other wrong boxes, and is not sent: Add employee and Add contract", async () => {
+    // An error in the form's own check comes to the window; the failure then names it.
+    const stops: string[] = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      stops.push(String(event.error));
+    };
+    window.addEventListener("error", onError);
+    onTestFinished(() => {
+      window.removeEventListener("error", onError);
+    });
+    const stopped = () =>
+      stops.length === 0
+        ? ""
+        : `; the check stopped with "${stops.join(", ")}"`;
+    /** Sent, or on its way: the button is off while the form saves. */
+    const sending = (calls: number) =>
+      calls > 0 ||
+      dialog().querySelector('button[type="submit"]:disabled') !== null;
+
+    const starts = [
+      { typed: "15/13/2026", left: false },
+      // The date box marks itself when the cursor leaves it; the form still checks every box.
+      { typed: "15/13/2026", left: true },
+      { typed: "15/0", left: false },
+      { typed: "29/02/2027", left: false },
+      { typed: "", left: false },
+    ];
+    for (const { typed, left } of starts) {
+      const api = fakeApi();
+      await openFilledEmployee(api);
+      type(/^Name in English/, "");
+      type(/^Probation ends/, "10/03/2027");
+      type(/^Start date/, typed);
+      if (left) fireEvent.blur(boxOf("Start date"));
+      stops.length = 0;
+      await press("Add employee");
+      const moment = `after "${typed}" as Start date${left ? " (the cursor left the box)" : ""} with a probation date${stopped()}`;
+      expectBox("Add employee", "Start date", "Choose the start date.", moment);
+      expectBox(
+        "Add employee",
+        "Name in English",
+        "Enter the name in English.",
+        moment,
+      );
+      expectBox("Add employee", "Probation ends", null, moment);
+      expect
+        .soft(
+          sending(vi.mocked(api.addEmployee).mock.calls.length),
+          `Add employee: "${typed}" in the Start date box was sent`,
+        )
+        .toBe(false);
+      // Put right, the same form is sent.
+      type(/^Name in English/, "Keo Sophea");
+      type(/^Start date/, "10/01/2027");
+      await press("Add employee");
+      await waitFor(() => {
+        expect(
+          vi
+            .mocked(api.addEmployee)
+            .mock.calls.map(([, body]) => body.start_date),
+          `Add employee: the start date sent after "${typed}" was put right`,
+        ).toEqual(["2027-01-10"]);
+      });
+    }
+
+    // One date of Add employee is not a real day, and every other box is right.
+    const days = [
+      ["Start date", "15/13/2026", "Choose the start date."],
+      ["Date of birth", "31/02/1995", "Choose the date of birth."],
+      ["Contract end date", "31/02/2027", "Choose the contract end date."],
+      ["Probation ends", "31/02/2027", "Choose a date."],
+    ] as const;
+    for (const [name, typed, message] of days) {
+      // The server does not answer, so a form that was sent stays open for the check.
+      const api = fakeApi({
+        addEmployee: vi.fn(() => new Promise<EmployeeDetail>(() => undefined)),
+      });
+      await openFilledEmployee(api);
+      if (name === "Contract end date")
+        fireEvent.click(
+          within(dialog()).getByLabelText("Fixed end date (FDC)"),
+        );
+      type(new RegExp(`^${name}`), typed);
+      stops.length = 0;
+      await press("Add employee");
+      const moment = `after "${typed}" in it, the only wrong box${stopped()}`;
+      expectBox("Add employee", name, message, moment);
+      if (name !== "Start date")
+        expectBox(
+          "Add employee",
+          "Start date",
+          null,
+          `after "${typed}" in the ${name} box${stopped()}`,
+        );
+      expect
+        .soft(
+          sending(vi.mocked(api.addEmployee).mock.calls.length),
+          `Add employee: "${typed}" in the ${name} box was sent`,
+        )
+        .toBe(false);
+    }
+
+    // Add contract on the employee page uses the same check.
+    for (const typed of ["15/13/2026", "15/0", "29/02/2027", ""]) {
+      const api = fakeApi();
+      window.history.replaceState(null, "", "#/employees/emp-1");
+      show(
+        <EmployeesPage
+          active
+          api={api}
+          capabilities={null}
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Add contract" }),
+      );
+      type(/^Probation ends/, "10/03/2027");
+      type(/^Contract start date/, typed);
+      stops.length = 0;
+      await press("Add contract");
+      const moment = `after "${typed}" as Contract start date with a probation date${stopped()}`;
+      for (const [name, message] of [
+        ["Contract start date", "Choose the start date."],
+        ["Contract type", "Choose the contract type."],
+        ["Probation ends", null],
+      ] as const)
+        expectBox("Add contract", name, message, moment, false);
+      expect
+        .soft(
+          sending(vi.mocked(api.employeeStep).mock.calls.length),
+          `Add contract: "${typed}" in the Contract start date box was sent`,
+        )
+        .toBe(false);
+      fireEvent.click(within(dialog()).getByLabelText("No end date (UDC)"));
+      type(/^Contract start date/, "10/01/2027");
+      await press("Add contract");
+      await waitFor(() => {
+        expect(
+          vi
+            .mocked(api.employeeStep)
+            .mock.calls.map(([, , body]) => body.effective_date),
+          `Add contract: the start date sent after "${typed}" was put right`,
+        ).toEqual(["2027-01-10"]);
+      });
+    }
+  });
+
+  it("TEST-FE-2938 (UX-46, T90) a press that the form refuses takes the server's older message away from the foot: Add employee, Change salary, New salary loan and Add item", async () => {
+    const REFUSED = "Made-up refusal of the server.";
+    const atFoot = (words: string) =>
+      within(dialog())
+        .queryAllByRole("alert")
+        .map((one) => one.textContent)
+        .filter((text) => text.includes(words));
+    const gone = (form: string, words: string, press: string) => {
+      const old = atFoot(words);
+      expect
+        .soft(
+          old,
+          `${form}: the old server message "${old.join(" | ")}" is still at the foot after a press that the form refused for ${press}`,
+        )
+        .toEqual([]);
+    };
+    const forms = [
+      {
+        form: "Add employee",
+        name: "Salary",
+        label: "Salary",
+        button: "Add employee",
+        open: openFilledEmployee,
+        refuse: (api: HrApi, error: HrError) => {
+          vi.mocked(api.addEmployee).mockRejectedValueOnce(error);
+        },
+        sent: (api: HrApi) => vi.mocked(api.addEmployee).mock.calls.length,
+      },
+      {
+        form: "Change salary",
+        name: "Salary",
+        label: "Salary",
+        button: "Save",
+        open: async (api: HrApi) => {
+          window.history.replaceState(null, "", "#/employees/emp-1?tab=job");
+          show(
+            <EmployeesPage
+              active
+              api={api}
+              capabilities={null}
+              language="en"
+              propertyId={PROPERTY}
+            />,
+          );
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Change salary" }),
+          );
+          type(/^Reason/, "Made-up reason");
+        },
+        refuse: (api: HrApi, error: HrError) => {
+          vi.mocked(api.employeeStep).mockRejectedValueOnce(error);
+        },
+        sent: (api: HrApi) => vi.mocked(api.employeeStep).mock.calls.length,
+      },
+      {
+        form: "New salary loan",
+        name: "Amount",
+        label: /^Amount/,
+        button: "Send for approval",
+        open: openNewLoan,
+        refuse: (api: HrApi, error: HrError) => {
+          vi.mocked(api.addLoan).mockRejectedValueOnce(error);
+        },
+        sent: (api: HrApi) => vi.mocked(api.addLoan).mock.calls.length,
+      },
+      {
+        form: "Payroll, Add item",
+        name: "Amount",
+        label: /^Amount/,
+        button: "Add item",
+        open: async (api: HrApi) => {
+          window.history.replaceState(null, "", "#/payroll/run-1");
+          show(
+            <PayrollPage
+              active
+              api={api}
+              language="en"
+              propertyId={PROPERTY}
+            />,
+          );
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Add item" }),
+          );
+          type(/^Reason/, "Made-up reason");
+        },
+        refuse: (api: HrApi, error: HrError) => {
+          vi.mocked(api.payrollStep).mockRejectedValueOnce(error);
+        },
+        sent: (api: HrApi) => vi.mocked(api.payrollStep).mock.calls.length,
+      },
+    ];
+    for (const { form, name, label, button, open, refuse, sent } of forms) {
+      const api = fakeApi();
+      refuse(api, new HrError(422, REFUSED));
+      await open(api);
+      type(label, "120");
+      await press(button);
+      await waitFor(() => {
+        expect(atFoot(REFUSED), `${form}: the server's message`).toHaveLength(
+          1,
+        );
+      });
+      type(label, "12,5");
+      await press(button);
+      const wrong = `"12,5" in the ${name} box`;
+      look(form, name, label, `after ${wrong}, with an older message`, true);
+      gone(form, REFUSED, wrong);
+      expect.soft(sent(api), `${form}: ${wrong} was sent`).toBe(1);
+      type(label, "120");
+      await press(button);
+      await waitFor(() => {
+        expect(sent(api), `${form}: sent again once put right`).toBe(2);
+      });
+    }
+
+    // "Hire again?" goes too, and a tick box that is ticked stays ticked.
+    const HIRE = "Hire again?";
+    const api = fakeApi();
+    vi.mocked(api.addEmployee).mockRejectedValueOnce(
+      new HrError(422, `This ID number belonged to a made-up leaver. ${HIRE}`),
+    );
+    await openFilledEmployee(api);
+    await press("Add employee");
+    fireEvent.click(await within(dialog()).findByLabelText(/^Rehire/));
+    type(/^Name in English/, "");
+    await press("Add employee");
+    gone("Add employee", HIRE, "an empty Name in English box");
+    expect
+      .soft(
+        within(dialog()).queryByRole("checkbox", {
+          name: /^Rehire/,
+          checked: true,
+        }),
+        "Add employee: the ticked Rehire box is not there and ticked after a press that the form refused",
+      )
+      .not.toBeNull();
+    type(/^Name in English/, "Keo Sophea");
+    await press("Add employee");
+    await waitFor(() => {
+      expect(
+        vi
+          .mocked(api.addEmployee)
+          .mock.calls.map(([, body]) => body.hire_again),
+        "Add employee: hire_again in the two requests",
+      ).toEqual([undefined, true]);
+    });
+  });
+
+  it("TEST-FE-2940 (UX-46, T90) in Add employee the mark, the message and the summary line of a box go as soon as the box is right, without a press, and only a press sets a mark", async () => {
+    const FORM = "Add employee";
+    const PHOTO = /^Photo of the ID card/;
+    const choose = (name: string, bytes?: number) => {
+      const file = new File(["sample ID"], name, { type: "image/jpeg" });
+      if (bytes !== undefined)
+        Object.defineProperty(file, "size", { value: bytes });
+      fireEvent.change(within(dialog()).getByLabelText(PHOTO), {
+        target: { files: [file] },
+      });
+    };
+    const pick = (label: string) => {
+      fireEvent.click(within(dialog()).getByLabelText(label));
+    };
+    interface Step {
+      name: string;
+      message: string;
+      /** A value that is still wrong: in words, how to give it, and the message then. */
+      still?: { words: string; give: () => void; message: string };
+      right: () => void;
+    }
+    const text = (
+      name: string,
+      message: string,
+      right: string,
+      half?: string,
+    ): Step => {
+      const label = new RegExp(`^${name}`);
+      return {
+        name,
+        message,
+        ...(half === undefined
+          ? {}
+          : {
+              still: {
+                words: `"${half}"`,
+                give: () => {
+                  type(label, half);
+                },
+                message,
+              },
+            }),
+        right: () => {
+          type(label, right);
+        },
+      };
+    };
+    const steps: Step[] = [
+      text("Name in English", "Enter the name in English.", "Keo Sophea", "  "),
+      text("Name in Khmer", "Enter the name in Khmer.", "កែវ សុភា"),
+      {
+        name: "Sex",
+        message: "Choose male or female.",
+        right: () => {
+          pick("Female");
+        },
+      },
+      text("Date of birth", "Choose the date of birth.", "14/04/1995", "14/0"),
+      text("Place of birth", "Enter the place of birth.", "Kandal"),
+      text(
+        "ID card or passport number",
+        "Enter the ID card or passport number.",
+        "010101010",
+      ),
+      {
+        name: "Photo of the ID card or passport",
+        message: "Add a photo of the ID card or passport.",
+        still: {
+          words: "a file over 15 MB",
+          give: () => {
+            choose("big.jpg", 15 * 1024 * 1024 + 1);
+          },
+          message: "The file is larger than 15 MB. Choose a smaller file.",
+        },
+        right: () => {
+          choose("id.jpg");
+        },
+      },
+      text("Home address", "Enter the home address.", "Sample street"),
+      text(
+        "Emergency contact name",
+        "Enter the emergency contact name.",
+        "Chan Sokha",
+      ),
+      text("Relation", "Choose how they are related.", "MOTHER"),
+      text(
+        "Emergency contact phone",
+        "Enter the emergency contact phone, 6 to 30 letters.",
+        "012888214",
+        "01288",
+      ),
+      text("Start date", "Choose the start date.", "05/11/2026", "05/1"),
+      {
+        name: "Contract type",
+        message: "Choose the contract type.",
+        right: () => {
+          pick("No end date (UDC)");
+        },
+      },
+      text("Salary", MESSAGE, "285.50"),
+    ];
+
+    const api = fakeApi();
+    await openAddEmployee(api);
+    type(/^Start date/, "");
+    type("Salary", "12,5");
+    await press(FORM);
+    for (const { name, message } of steps)
+      expectBox(FORM, name, message, "after a press with every box wrong");
+
+    for (const [at, { name, message, still, right }] of steps.entries()) {
+      if (still !== undefined) {
+        still.give();
+        await tick();
+        expectBox(
+          FORM,
+          name,
+          still.message,
+          `with ${still.words} in it after the press, where it was "${message}"`,
+        );
+      }
+      right();
+      await tick();
+      expectBox(FORM, name, null, "after it was put right, without a press");
+      const lines = summaryLines();
+      const lost = steps
+        .slice(at + 1)
+        .map((other) => `${other.name}: ${other.message}`)
+        .filter((line) => !lines.includes(line));
+      expect
+        .soft(
+          lost,
+          `${FORM}: the summary lost "${lost.join(" | ")}" when only the ${name} box was put right`,
+        )
+        .toEqual([]);
+    }
+
+    // Wrong again: only a press sets a mark.
+    type(/^Name in English/, "");
+    await tick();
+    expectBox(
+      FORM,
+      "Name in English",
+      null,
+      "after it was put right and emptied again, before a press",
+    );
+    expect(api.addEmployee).not.toHaveBeenCalled();
+    type(/^Name in English/, "Keo Sophea");
+    await press(FORM);
+    await waitFor(() => {
+      expect(api.addEmployee).toHaveBeenCalledTimes(1);
+    });
+
+    // Probation is judged against Start date: its mark goes when Start date makes it right, and
+    // stays while Start date is half typed.
+    const BAD = "Probation ends within 3 months of the start.";
+    const dates = fakeApi();
+    await openFilledEmployee(dates);
+    type(/^Probation ends/, "01/03/2027");
+    await press(FORM);
+    expectBox(
+      FORM,
+      "Probation ends",
+      BAD,
+      "more than 3 months after the start",
+    );
+    type(/^Start date/, "10/1");
+    await tick();
+    const half = 'with "10/1" typed as Start date, without a press';
+    expectBox(FORM, "Probation ends", BAD, half);
+    expectBox(FORM, "Start date", null, half);
+    type(/^Start date/, "10/12/2026");
+    await tick();
+    expectBox(
+      FORM,
+      "Probation ends",
+      null,
+      "after a new Start date made it right, without a press",
+    );
+    expect(dates.addEmployee).not.toHaveBeenCalled();
+  });
 });
