@@ -28,6 +28,8 @@ import { JointInspectionForm } from "../joint/JointInspectionForm";
 import type { BudgetApi, BudgetSheet } from "../ledger/budgetClient";
 import { BudgetPage } from "../ledger/BudgetPage";
 import { confirmNotSent } from "./leaveGuard";
+import { PHONE } from "./screenWidths";
+import { Dialog } from "./ui";
 
 const BUSY_MS = 5;
 
@@ -715,6 +717,81 @@ function collect() {
     },
   };
 }
+
+const NOT_KNOWN_YET = "It is not known if this was saved.";
+
+/** A form dialog in small. Its save gets no clear answer, and from then on closing it must read the
+ * page again. With `check` the save shows as running only when that is done, not in the press. */
+function SaveDialog({
+  ownEscape,
+  check,
+  answer,
+  onClosed,
+}: {
+  ownEscape: boolean;
+  check: Promise<void> | null;
+  answer: Promise<void>;
+  onClosed: (rule: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [notKnown, setNotKnown] = useState(false);
+  const then = notKnown ? "read the page again" : "read nothing";
+  const send = () => {
+    setBusy(true);
+    void answer.then(() => {
+      setBusy(false);
+      setNotKnown(true);
+    });
+  };
+  return (
+    <Dialog
+      busy={busy}
+      closeLabel="Cancel"
+      onClose={() => {
+        onClosed(`the rule of Cancel, ${then}`);
+      }}
+      onEscape={
+        ownEscape
+          ? () => {
+              onClosed(`the rule of Escape, ${then}`);
+            }
+          : undefined
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (check === null) send();
+        else void check.then(send);
+      }}
+      submitLabel="Save"
+      title="Edit name"
+    >
+      {busy && <p>Saving…</p>}
+      {notKnown && <p role="alert">{NOT_KNOWN_YET}</p>}
+      <label>
+        Name
+        <input />
+      </label>
+    </Dialog>
+  );
+}
+
+/** The dialog's own step is the current one of the browser history. */
+const onDialogStep = () =>
+  JSON.stringify(window.history.state).includes("v81Drawer");
+
+const CLOSE_KEYS = {
+  Escape: () => {
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+  },
+  // A real Back of the test browser comes later, when the late work of React is done. So the page
+  // is told at once that the browser is on the step before.
+  "the phone's Back": () => {
+    window.history.replaceState({ step: "before the dialog" }, "");
+    fireEvent.popState(window);
+  },
+};
 
 describe("On a slow device (T104)", () => {
   it("TEST-FE-2960 (UX-45, T104) Budget: at the moment the page says that the budget is sent, a reload no longer asks", async () => {
@@ -1925,5 +2002,83 @@ describe("On a slow device (T104)", () => {
     }
 
     expect(report.problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-2972 (UX-42, UX-45, T88) a form dialog: at the moment the answer to a save shows, Escape and the phone's Back close it once, by its newest close rule; from the moment a save shows as running they do not close it", async () => {
+    await effectsAreLate();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === PHONE,
+    }));
+    const problems: string[] = [];
+
+    for (const [name, ownEscape] of [
+      ["A form dialog", false],
+      ["A form dialog with its own Escape rule", true],
+    ] as const)
+      for (const [key, press] of Object.entries(CLOSE_KEYS))
+        for (const start of ["in the press", "after a wait"] as const) {
+          let endCheck: () => void = () => undefined;
+          let giveAnswer: () => void = () => undefined;
+          const check = new Promise<void>((resolve) => {
+            endCheck = resolve;
+          });
+          const answer = new Promise<void>((resolve) => {
+            giveAnswer = resolve;
+          });
+          const closed: string[] = [];
+          render(
+            <SaveDialog
+              answer={answer}
+              check={start === "in the press" ? null : check}
+              onClosed={(rule) => {
+                closed.push(rule);
+              }}
+              ownEscape={ownEscape}
+            />,
+          );
+          expect(
+            onDialogStep(),
+            `${name}: no history step on a phone, so Back measures nothing`,
+          ).toBe(true);
+
+          /** One press. `want` is the rule that closes the dialog, or null when it stays open. */
+          const pressAt = (moment: string, want: string | null) => {
+            closed.length = 0;
+            press();
+            const where = `${name}, ${key} ${moment}`;
+            const times = want === null ? 0 : 1;
+            if (closed.length !== times)
+              problems.push(
+                `${where}: closed ${String(closed.length)} times, want ${String(times)}`,
+              );
+            else if (want !== null && closed[0] !== want)
+              problems.push(
+                `${where}: closed by "${String(closed[0])}", want "${want}"`,
+              );
+          };
+
+          fireEvent.click(screen.getByRole("button", { name: "Save" }));
+          if (start === "in the press") {
+            pressAt("while the save runs", null);
+            giveAnswer();
+            await screen.findByText(NOT_KNOWN_YET);
+            pressAt(
+              "at the moment the answer shows",
+              `the rule of ${ownEscape ? "Escape" : "Cancel"}, read the page again`,
+            );
+          } else {
+            endCheck();
+            await screen.findByText("Saving…");
+            pressAt("at the moment the save shows as running", null);
+          }
+
+          // The dialog takes its history step away a little later. The next one opens after that.
+          cleanup();
+          await waitFor(() => {
+            expect(onDialogStep()).toBe(false);
+          });
+        }
+
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 });
