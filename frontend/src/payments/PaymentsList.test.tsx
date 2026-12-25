@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -1421,5 +1422,306 @@ describe("UX-10, UX-11 Receipt: the Reverse payment dialog undoes a record", () 
         `Reverse payment dialog: no filled button expected; found ${String(filled)}`,
       )
       .toBe(0);
+  });
+});
+
+/** One read of the Receipt, which answers or fails only when the test says so. */
+function lateReceipt(view: ReceiptView) {
+  let resolve: (found: ReceiptView) => void = () => undefined;
+  let reject: (reason: Error) => void = () => undefined;
+  const promise = new Promise<ReceiptView>((done, failed) => {
+    resolve = done;
+    reject = failed;
+  });
+  const finish = (end: () => void) =>
+    act(async () => {
+      end();
+      await promise.catch(() => undefined);
+    });
+  return {
+    read: () => promise,
+    answer: () =>
+      finish(() => {
+        resolve(view);
+      }),
+    fail: () =>
+      finish(() => {
+        reject(new Error("offline"));
+      }),
+  };
+}
+
+/** Presses the first button with these words, inside the open dialog when there is one. */
+async function pressButton(name: string) {
+  const place = screen.queryByRole("dialog") ?? document;
+  const button = [...place.querySelectorAll("button")].find(
+    (entry) => entry.textContent.trim() === name,
+  );
+  await act(async () => {
+    if (button !== undefined) fireEvent.click(button);
+    await new Promise((done) => {
+      setTimeout(done, 0);
+    });
+  });
+}
+
+describe("UX-45 the Receipt stays when the read after a reprint or a reversal fails", () => {
+  it("TEST-FE-2951 (UX-45) after a reversal the Receipt shows Reversed at once, does not print until the new read answers, and stays when that read fails, with a notice and Retry that say not to reverse it again; after a reprint the Receipt stays too, says that the reprint is recorded and that the newest one is not in the list yet, and Reprint is off", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const REVERSED_NOT_READ =
+      "This payment is reversed. Do not reverse it again. The Receipt could not be loaded again, so it cannot print yet.";
+    const REPRINT_NOT_READ =
+      "The reprint is recorded. Do not record it again. The Receipt could not be loaded again, so this page may be old.";
+    const NEWEST_NOT_LISTED = "The newest reprint is not in this list yet.";
+    const FAILED =
+      "This could not be loaded. Check the connection and try again.";
+
+    const button = (name: string) => {
+      const found = [...document.querySelectorAll("button")].find(
+        (entry) => entry.textContent.trim() === name,
+      );
+      return `${name} ${found === undefined ? "not there" : found.disabled ? "off" : "on"}`;
+    };
+    /** The notice about the failed read, and if it has Retry. */
+    const readNotice = () => {
+      const notice = [...document.querySelectorAll(".ui-notice")].find(
+        (entry) => entry.textContent.includes("could not be loaded"),
+      );
+      if (notice === undefined) return "no notice of a failed read";
+      const retry = [...notice.querySelectorAll("button")].some(
+        (entry) => entry.textContent.trim() === "Retry",
+      );
+      return `the notice "${notice.querySelector("p")?.textContent.trim() ?? ""}" ${retry ? "with" : "without"} Retry`;
+    };
+    const noticeWith = (text: string | null) =>
+      text === null
+        ? "no notice of a failed read"
+        : `the notice "${text}" with Retry`;
+    const cardText = (headingId: string) =>
+      document.getElementById(headingId)?.closest("section")?.textContent ?? "";
+
+    const expectPage = (where: string, wanted: string, found: string) => {
+      const page =
+        document.querySelector("article.doc") === null
+          ? `no Receipt, only ${readNotice()}`
+          : found;
+      expect
+        .soft(page, `${where}: expected ${wanted}; found ${page}`)
+        .toBe(wanted);
+    };
+    const open = async (
+      reads: readonly ReturnType<typeof lateReceipt>[],
+      view: ReceiptView = RECEIPT,
+    ) => {
+      cleanup();
+      print.mockClear();
+      const paymentsApi = {
+        ...receiptApi(view),
+        reversePayment: vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(() =>
+          Promise.resolve(),
+        ),
+      };
+      paymentsApi.receipt
+        .mockReset()
+        .mockImplementation(() =>
+          Promise.reject(new Error("a read that the test does not expect")),
+        )
+        .mockResolvedValueOnce(view);
+      for (const { read } of reads)
+        paymentsApi.receipt.mockImplementationOnce(read);
+      render(
+        <ReceiptPage
+          api={paymentsApi}
+          data={DATA}
+          language="en"
+          mayReprint
+          mayReverse
+          namesFailed={false}
+          onRetryNames={() => undefined}
+          paymentId="p-1"
+          propertyId="property-1"
+        />,
+      );
+      await screen.findByRole("heading", { name: "Receipt RCP260045" });
+      return paymentsApi;
+    };
+    /** Opens the window of this step, chooses a reason and presses its button. */
+    const confirm = async (name: string, reason: string) => {
+      await pressButton(name);
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+        target: { value: reason },
+      });
+      await pressButton(name);
+    };
+
+    // 1. A reversal. The amounts that the money paid go at once, on the paper and in the card.
+    const reversedWords = (status: string, prints: string, notice: string) =>
+      `the Receipt "${status}", 0 line(s) of what it paid, Print Receipt ${prints}, Reprint ${prints}, Reverse payment not there and ${notice}`;
+    const reversedNow = () => {
+      const head = document.querySelector("header.ui-pagehead")?.textContent;
+      const stamp = document.querySelector("article.doc .stamp") !== null;
+      const status = `${head?.includes("Reversed") === true ? "Reversed" : "not Reversed"}, ${stamp ? "with" : "without"} the stamp`;
+      const lines =
+        document.querySelectorAll("article.doc tbody tr").length +
+        (document
+          .getElementById("h-mt")
+          ?.closest("section")
+          ?.querySelectorAll(".ui-apps > li").length ?? 0) +
+        (cardText("h-mt").includes("Left over") ? 1 : 0);
+      return `the Receipt "${status}", ${String(lines)} line(s) of what it paid, ${button("Print Receipt")}, ${button("Reprint")}, ${button("Reverse payment")} and ${readNotice()}`;
+    };
+    const STAMPED = "Reversed, with the stamp";
+    const reversedView: ReceiptView = {
+      ...RECEIPT,
+      status: "REVERSED",
+      left: 0,
+      lines: [],
+    };
+    const expectReversed = (
+      where: string,
+      prints: "on" | "off",
+      notice: string | null,
+    ) => {
+      expectPage(
+        where,
+        reversedWords(STAMPED, prints, noticeWith(notice)),
+        reversedNow(),
+      );
+    };
+
+    let second = lateReceipt(reversedView);
+    let third = lateReceipt(reversedView);
+    let fourth = lateReceipt(reversedView);
+    let paymentsApi = await open([second, third, fourth]);
+    await confirm("Reverse payment", "rv_wrong_amount");
+    expect(paymentsApi.reversePayment).toHaveBeenCalledTimes(1);
+    expectReversed("after a reversal, the second read runs", "off", null);
+    await second.fail();
+    let where = "after a reversal, the second read fails";
+    expectReversed(where, "off", REVERSED_NOT_READ);
+    await pressButton("Retry");
+    expectReversed(`${where}, Retry runs`, "off", null);
+    await third.fail();
+    expectReversed(`${where}, Retry fails too`, "off", REVERSED_NOT_READ);
+    await pressButton("Retry");
+    await fourth.answer();
+    expectReversed(`${where}, then Retry answers`, "on", null);
+    expect(paymentsApi.reversePayment).toHaveBeenCalledTimes(1);
+
+    // The second read answers at once.
+    second = lateReceipt(reversedView);
+    await open([second]);
+    await confirm("Reverse payment", "rv_wrong_amount");
+    await second.answer();
+    expectReversed("after a reversal, the second read answers", "on", null);
+
+    // 2. A reprint, the first one of this Receipt and a later one.
+    const earlier = {
+      at: "2026-10-20T03:00:00+00:00",
+      by: "Test Staff",
+      reason: "Customer asked for another copy",
+    };
+    const newest = {
+      at: "2026-10-26T03:00:00+00:00",
+      by: "Test Staff",
+      reason: "Customer lost the Receipt",
+    };
+    for (const before of [[], [earlier]]) {
+      const view = {
+        ...RECEIPT,
+        reprints: before,
+        reprintCount: before.length,
+      };
+      const after = {
+        ...RECEIPT,
+        reprints: [...before, newest],
+        reprintCount: before.length + 1,
+      };
+      const reprintWords = (
+        listed: number,
+        newestMissing: boolean,
+        reprint: string,
+        notice: string,
+      ) =>
+        `the Receipt marked REPRINT and printed 1 time(s), ${String(listed)} reprint(s) in the list, ${newestMissing ? "with" : "without"} the words that the newest one is not in it, without "Not reprinted.", Print Receipt on, Reprint ${reprint} and ${notice}`;
+      const expectReprint = (
+        at: string,
+        listed: number,
+        newestMissing: boolean,
+        /** null: not checked, while the second read runs. */
+        reprint: "on" | "off" | null,
+        notice: string | null,
+      ) => {
+        const list = cardText("h-rr");
+        const marked =
+          document.querySelector("article.doc .reprint") === null
+            ? "not marked"
+            : "marked";
+        const reprintNow =
+          reprint === null ? "Reprint not checked" : button("Reprint");
+        expectPage(
+          at,
+          reprintWords(
+            listed,
+            newestMissing,
+            reprint ?? "not checked",
+            noticeWith(notice),
+          ),
+          `the Receipt ${marked} REPRINT and printed ${String(print.mock.calls.length)} time(s), ${String(list.split("by Test Staff:").length - 1)} reprint(s) in the list, ${list.includes(NEWEST_NOT_LISTED) ? "with" : "without"} the words that the newest one is not in it, ${list.includes("Not reprinted.") ? "with" : "without"} "Not reprinted.", ${button("Print Receipt")}, ${reprintNow} and ${readNotice()}`,
+        );
+      };
+      const which =
+        before.length === 0 ? "the first reprint" : "a second reprint";
+      second = lateReceipt(after);
+      third = lateReceipt(after);
+      fourth = lateReceipt(after);
+      paymentsApi = await open([second, third, fourth], view);
+      await confirm("Reprint", "reason_lost");
+      expect(paymentsApi.reprint).toHaveBeenCalledTimes(1);
+      expectReprint(
+        `after ${which}, the second read runs`,
+        before.length,
+        true,
+        null,
+        null,
+      );
+      await second.fail();
+      where = `after ${which}, the second read fails`;
+      expectReprint(where, before.length, true, "off", REPRINT_NOT_READ);
+      await pressButton("Retry");
+      expectReprint(`${where}, Retry runs`, before.length, true, null, null);
+      await third.fail();
+      expectReprint(
+        `${where}, Retry fails too`,
+        before.length,
+        true,
+        "off",
+        REPRINT_NOT_READ,
+      );
+      await pressButton("Retry");
+      await fourth.answer();
+      expectReprint(
+        `${where}, then Retry answers`,
+        before.length + 1,
+        false,
+        "on",
+        null,
+      );
+      expect(paymentsApi.reprint).toHaveBeenCalledTimes(1);
+    }
+
+    // 3. A first read that fails has no Receipt to keep: the page says so, with Retry.
+    cleanup();
+    showReceipt({
+      receipt: vi.fn(() => Promise.reject(new Error("offline"))),
+      reprint: vi.fn(),
+    });
+    await screen.findByText(FAILED);
+    expectPage(
+      "the first read fails",
+      `no Receipt, only ${noticeWith(FAILED)}`,
+      "a Receipt",
+    );
   });
 });
