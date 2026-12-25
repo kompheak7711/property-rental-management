@@ -84271,6 +84271,26 @@
       "notes": "Both gate jobs of ci.yml run unless the run is cancelled, and the shell text of their gate step fails when the job Find what changed did not succeed, also with the value false. The check does not run GitHub Actions."
     },
     {
+      "test_id": "test_the_stop_check_names_each_wrong_stop",
+      "upstream_ids": [
+        "DL-418"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_stop_after_failure.py",
+      "status": "implemented",
+      "notes": "Made-up workflows: the check names a job that stops its own run, a job without a stop job, a stop job with another condition, without the name of the failed job or without the stop, and the right to cancel a run anywhere but in a stop job. It gives no message for a right workflow."
+    },
+    {
+      "test_id": "test_a_failed_ci_job_ends_before_the_run_is_stopped",
+      "upstream_ids": [
+        "DL-418"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_stop_after_failure.py",
+      "status": "implemented",
+      "notes": "In ci.yml no job cancels its own run. Every job has a stop job that waits for it, names it in an error line and then cancels the run, or stands in a short list with the reason. The check reads the workflow file only; it does not run GitHub Actions."
+    },
+    {
       "test_id": "TEST-FE-2791",
       "upstream_ids": [
         "DL-388",

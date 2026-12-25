@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  # Lets a failed job cancel the rest of its run (below).
-  actions: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -106,13 +104,6 @@ jobs:
           echo "$(wc -l < "$RUNNER_TEMP/part.txt") test files in part $PART"
           uv run --extra dev pytest $(cat "$RUNNER_TEMP/part.txt")
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
-
   backend:
     name: Backend quality, tests, build, and traceability
     needs: [changes, backend-tests]
@@ -198,12 +189,30 @@ jobs:
         if: needs.changes.outputs.full == 'true'
         run: make backend-build backend-import-check
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
+  # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
+  # DL-418: a job that stops its own run reads "cancelled", so a small job after it does this.
+  # The failed job has ended by then and reads "failure". A good run skips the six stop jobs.
+  # Only they may cancel a run (actions: write).
+  stop-after-backend:
+    name: Stop after a failed "Backend quality, tests, build, and traceability"
+    needs: backend
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.backend.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: Backend quality, tests, build, and traceability. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
 
   frontend:
     name: Frontend quality, tests, and build
@@ -246,12 +255,26 @@ jobs:
       - name: Run Telegram relay tests
         run: make relay-test
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
+  stop-after-frontend:
+    name: Stop after a failed "Frontend quality, tests, and build"
+    needs: frontend
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.frontend.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: Frontend quality, tests, and build. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
 
   screens:
     # UI v81 (owner 08/11/2026): every screen in frontend/e2e/screens.ts at five sizes, with
@@ -289,11 +312,26 @@ jobs:
           CI: "true"
         run: make frontend-screens
 
-      - name: Stop the other jobs after a failure
-        if: failure()
+  stop-after-screens:
+    name: Stop after a failed "Screen checks at five sizes"
+    needs: screens
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.screens.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: Screen checks at five sizes. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
 
   dependency-security:
     name: Dependency security
@@ -351,12 +389,26 @@ jobs:
       - name: Audit locked frontend dependencies
         run: make frontend-audit
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
+  stop-after-dependency-security:
+    name: Stop after a failed "Dependency security"
+    needs: dependency-security
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.dependency-security.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: Dependency security. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
 
   # DL-269: the main PostgreSQL list runs as 3 contiguous chunks at the same time, each on its
   # own new database (scripts/database-test-chunk.py, balanced by ops/database-test-times.json).
@@ -398,12 +450,26 @@ jobs:
           DATABASE_TEST_CHUNK: ${{ matrix.chunk }}/3
         run: make database-test
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
+  stop-after-postgresql-chunks:
+    name: Stop after a failed "PostgreSQL main tests"
+    needs: postgresql-chunks
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.postgresql-chunks.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: a chunk of PostgreSQL main tests. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
 
   postgresql-migrations:
     name: PostgreSQL migration gate
@@ -467,9 +533,23 @@ jobs:
           DATABASE_TEST_PART: ledger
         run: make database-test
 
-      # V1-060 (owner 2026-10-25): when one job fails, stop the run's other jobs to save minutes.
-      - name: Stop the other jobs after a failure
-        if: failure()
+  stop-after-postgresql-ledger:
+    name: Stop after a failed "PostgreSQL General Ledger tests"
+    needs: postgresql-ledger
+    # failure() is also true when an earlier job failed; "not skipped" means this job really ran.
+    if: ${{ failure() && needs.postgresql-ledger.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Name the failed job
+        run: |
+          echo "::error::Failed: PostgreSQL General Ledger tests. The other jobs of this run are being stopped."
+
+      - name: Stop the other jobs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}"
+        run: |
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" ||
+            echo "::warning::The other jobs could not be stopped, or were already stopping."
