@@ -5578,6 +5578,23 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-071, DL-096, DL-268, DL-269, DL-402.
 - **Decision date:** 2026-12-25.
 
+## DL-420 — Joint Inspection form: a change that is not saved stays on the form, and nobody signs while one waits
+
+- **Type:** `OWNER DECISION` (owner, task T123, 25/12/2026: "yes" to the line "T123 part 1 go, 1 to 5 yes, 6 yes with reload and Sign out in part 1. Save signature and Finish stay off while changes wait. Up to 450 lines"). No route, database, right or saved value changes.
+- **Before.** Every box and button went off while a save ran, so a press or a text could be lost with no message. After another person's change a typed text could be replaced.
+- **Rule.** Boxes, marks, ticks and Add photo stay on while a save runs. A change shows at once and is sent in its turn, each at the version the one before left. "Saving…" shows until the last one is saved. Good takes both ticks off at once, as the server does.
+- **A tap.** Also on a tablet where a tap leaves the cursor in the box, a tap elsewhere in the form (not in the menu or the top bar of the app) takes it out when the finger is up, before the button works: one tap keeps the text and does what the button says. Two buttons need a second tap after a new text: "Save these changes" (see below), and Remove in the question of a photo, which is off until the text is saved.
+- **After a save that does not go through.** Nothing more is sent by itself. The form is read again. The changes that wait are listed, each beside the value saved now, and the person presses "Save these changes" or "Do not save these changes". Another person's change that comes with the answer of a step (a save, a photo, a removal) stops the changes that wait behind it in the same way; a text still being typed does not wait yet (see "Known limit of part 1"). A change made while the list shows joins it. A text that joins it only by the press on one of the two buttons stays in it: "Do not save these changes" leaves out only the others, and "Save these changes" sends nothing until it is pressed again. When the inspection is finished by then, the list has no "Save these changes".
+- **Known limit of part 1.** A person still types in a box while a photo, a photo removal or another save is on its way and nothing else waits, and somebody else's change of the same box comes with its answer (or with the read after a photo or a removal that is not sent again): when the box is left, the typed text is saved over theirs with no question. The first point of part 2 of T123 repairs it.
+- **A value the server does not take (413, 415, 422).** Only this change is taken out, and the page names it with the reason. The others are sent.
+- **No clear answer.** The page says it is not known if this was saved. A photo, a signature, a removal or Finish that was sent is never sent again by the app.
+- **Signing.** Save signature, Finish and Remove photo are off while any change waits, also after a save that stopped. The small x on a photo stays on: it only opens the question. The page to sign shows only what is saved.
+- **Leaving.** Reload and Sign out ask first while a change waits.
+- **Not built by this entry (part 2 of T123).** "Back to …" does not ask yet. A removed photo with a failed read after it still says "not known". The list does not say it when Good takes off a tick that somebody else set on that line, or when a new meter photo takes the place of one that somebody else just added. The line of UX-45 is not changed yet.
+- **Tests.** New: TEST-FE-2966 and TEST-FE-2968. Changed: TEST-FE-2964. **Khmer:** no new text (DL-406).
+- **Links:** DL-243, DL-340, DL-395, DL-406; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-25.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

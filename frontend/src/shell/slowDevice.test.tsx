@@ -14,17 +14,20 @@ import {
   within,
 } from "@testing-library/react";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  JointApi,
-  JointChanges,
-  JointInspection,
-  JointLine,
+import {
+  type JointApi,
+  type JointChanges,
+  JointError,
+  type JointInspection,
+  type JointLine,
 } from "../joint/jointClient";
 import { JointInspectionForm } from "../joint/JointInspectionForm";
 import type { BudgetApi, BudgetSheet } from "../ledger/budgetClient";
 import { BudgetPage } from "../ledger/BudgetPage";
+import { confirmNotSent } from "./leaveGuard";
 
 const BUSY_MS = 5;
 
@@ -46,6 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   cleanup();
 });
 
@@ -216,26 +220,139 @@ const DRAFT: JointInspection = {
   move_out_inspection_id: null,
 };
 
-/** Opens the form on `start`. A save waits until `answer` gives what the server then has. */
+const NOT_SIGNED: JointInspection["signatures"] = { tenant: null, staff: null };
+
+/** What the server has after it saved `changes` (`app.joint_inspection_save`). A line that is Good
+ * or not marked has no ticks, and a line without "Tenant caused" has no "Caused by a pet". When
+ * something is different, or keys were sent, the version goes up by 1 and both signatures go. */
+function savedWith(
+  now: JointInspection,
+  changes: JointChanges,
+): JointInspection {
+  const lines = now.lines.map((entry): JointLine => {
+    const change = changes.lines?.find(
+      ({ line_id }) => line_id === entry.line_id,
+    );
+    if (change === undefined) return entry;
+    const next = { ...entry, ...change };
+    const tenant =
+      next.tenant_caused && next.result !== null && next.result !== "GOOD";
+    return {
+      ...next,
+      note: next.note === "" ? null : next.note,
+      tenant_caused: tenant,
+      pet_caused: tenant && next.pet_caused,
+    };
+  });
+  if (
+    changes.keys === undefined &&
+    changes.meters === undefined &&
+    JSON.stringify(lines) === JSON.stringify(now.lines)
+  )
+    return now;
+  return {
+    ...now,
+    version: now.version + 1,
+    lines,
+    keys: { ...now.keys, ...changes.keys },
+    meters: now.meters.map((meter) => ({
+      ...meter,
+      ...changes.meters?.find(
+        ({ utility_type }) => utility_type === meter.utility_type,
+      ),
+    })),
+    signatures: NOT_SIGNED,
+  };
+}
+
+/** What the server has after it took a photo of this line or took a photo off. Both clear the
+ * signatures, and neither changes the version nor looks at it (`app.joint_inspection_add_file`,
+ * `app.joint_inspection_remove_file`). */
+function withPhotos(
+  now: JointInspection,
+  photosOf: (line: JointLine) => JointLine["photos"],
+): JointInspection {
+  return {
+    ...now,
+    lines: now.lines.map((entry) => ({ ...entry, photos: photosOf(entry) })),
+    signatures: NOT_SIGNED,
+  };
+}
+
+/** Opens the form on `start`. A save or any other step waits until `answer`, `refuse` or
+ * `loseAnswer`. */
 function openForm(start: JointInspection) {
+  let now = start;
   const saves: JointChanges[] = [];
-  let answer: (saved: JointInspection) => void = () => undefined;
+  /** The version each save was sent at. */
+  const versions: number[] = [];
+  /** Every other step that was sent: the role of a file, "removal" or "Finish". */
+  const others: string[] = [];
+  interface Waiting<T> {
+    resolve: (value: T) => void;
+    reject: (error: Error) => void;
+  }
+  type Apply = (inspection: JointInspection) => JointInspection;
+  const steps: (Waiting<JointInspection> & { apply: Apply })[] = [];
+  /** `apply`: what the server has after this step. */
+  const step = (apply: Apply) =>
+    new Promise<JointInspection>((resolve, reject) => {
+      steps.push({ apply, resolve, reject });
+    });
+  let reads: Waiting<JointInspection>[] | null = null;
   const notUsed = () => Promise.reject(new Error("not used in this test"));
   const api: JointApi = {
     list: notUsed,
-    get: () => Promise.resolve(start),
-    start: notUsed,
-    save: (_property, _seen, changes) => {
-      saves.push(changes);
-      return new Promise((resolve) => {
-        answer = resolve;
-      });
+    get: () => {
+      const held = reads;
+      return held === null
+        ? Promise.resolve(now)
+        : new Promise((resolve, reject) => {
+            held.push({ resolve, reject });
+          });
     },
-    addFile: notUsed,
-    removeFile: notUsed,
-    fileUrl: () => "",
+    start: notUsed,
+    save: (_property, seen, changes) => {
+      saves.push(changes);
+      versions.push(seen.version);
+      return step((had) => savedWith(had, changes));
+    },
+    // No test answers a signature: it is only refused, or gets no clear answer.
+    addFile: (_property, _seen, role, _file, lineId) => {
+      others.push(role);
+      const added = {
+        file_id: `new-${String(others.length)}`,
+        media_type: "image/jpeg",
+      };
+      return step((had) =>
+        withPhotos(had, ({ line_id, photos }) =>
+          line_id === lineId ? [...photos, added] : photos,
+        ),
+      );
+    },
+    removeFile: async (_property, fileId) => {
+      others.push("removal");
+      await step((had) =>
+        withPhotos(had, ({ photos }) =>
+          photos.filter(({ file_id }) => file_id !== fileId),
+        ),
+      );
+    },
+    fileUrl: (_property, fileId) => `/files/${fileId}`,
     pdfUrl: () => "",
-    finish: notUsed,
+    finish: async () => {
+      others.push("Finish");
+      const inspection = await step((had) => ({
+        ...had,
+        status: "DONE",
+        version: had.version + 1,
+      }));
+      const { inspection_number } = inspection;
+      return {
+        inspection,
+        finished: { inspection_number, reports: [], damage_findings: 0 },
+      };
+    },
   };
   render(
     <JointInspectionForm
@@ -248,9 +365,58 @@ function openForm(start: JointInspection) {
   );
   return {
     saves,
-    answer: (saved: JointInspection) => {
-      answer(saved);
+    /** The oldest step that waits is saved. The server then has `saved`. */
+    answer: (saved?: JointInspection) => {
+      const oldest = steps.shift();
+      if (oldest === undefined) return;
+      now = saved ?? oldest.apply(now);
+      oldest.resolve(now);
     },
+    /** The oldest step that waits is saved, but its answer does not come. */
+    loseAnswer: () => {
+      const oldest = steps.shift();
+      if (oldest === undefined) return;
+      now = oldest.apply(now);
+      oldest.reject(new JointError());
+    },
+    /** The oldest step that waits is not saved, or gets no clear answer. */
+    refuse: (error: JointError) => {
+      steps.shift()?.reject(error);
+    },
+    /** Someone else changes the inspection on another device. */
+    changeElsewhere: (change: Partial<JointInspection>) => {
+      now = { ...now, ...change, version: now.version + 1 };
+    },
+    /** From now on a read waits, until `endReads`. */
+    holdReads: () => {
+      reads = [];
+    },
+    endReads: (how: "work" | "fail") => {
+      const held = reads ?? [];
+      reads = null;
+      for (const { resolve, reject } of held)
+        if (how === "work") resolve(now);
+        else reject(new JointError());
+    },
+    photosSent: () => others.filter((what) => what === "PHOTO").length,
+    /** Every step that is not a save, in the order it was sent. */
+    othersSent: () => others.join(", "),
+    /** Every save that was sent, in order, each with the version it was sent at. */
+    sent: () =>
+      saves
+        .map(({ lines = [], keys, meters = [] }, index) => {
+          const words = (name: string, change: object) =>
+            [name, ...Object.entries(change).flat().map(String)].join(" ");
+          const parts = [
+            ...lines.map(({ line_id, ...change }) => words(line_id, change)),
+            ...(keys === undefined ? [] : [words("keys", keys)]),
+            ...meters.map(({ utility_type, ...change }) =>
+              words(utility_type, change),
+            ),
+          ];
+          return `version ${String(versions[index])}: ${parts.join(", ")}`;
+        })
+        .join("; "),
   };
 }
 
@@ -258,6 +424,296 @@ function openForm(start: JointInspection) {
 function typeAndLeave(box: HTMLElement, value: string) {
   fireEvent.change(box, { target: { value } });
   fireEvent.blur(box);
+}
+
+/** Chooses a picture in the box of "Add photo". */
+function choosePhoto(box: HTMLElement) {
+  fireEvent.change(box, {
+    target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+  });
+}
+
+/** A press on `button` straight from `box`, in the order of a browser: the box is left after the
+ * press starts and before the click. */
+function pressFrom(box: HTMLElement, button: HTMLElement) {
+  fireEvent.pointerDown(button);
+  fireEvent.mouseDown(button);
+  fireEvent.blur(box);
+  fireEvent.pointerUp(button);
+  fireEvent.mouseUp(button);
+  fireEvent.click(button);
+}
+
+/** A click by a person. After each listener the browser lets waiting work run, so React draws what
+ * its first listener changed before its next one runs. A click from a script does not do that, so it
+ * is done here, on the control itself: between the two listeners of React. */
+function clickByHand(control: HTMLElement) {
+  const draw = () => {
+    flushSync(() => undefined);
+  };
+  control.addEventListener("click", draw, { capture: true });
+  fireEvent.click(control);
+  control.removeEventListener("click", draw, { capture: true });
+}
+
+function item(name: string, extra: Partial<JointLine> = {}): JointLine {
+  return line({
+    line_id: name,
+    line_kind: "ITEM",
+    item_name: name,
+    ...extra,
+  });
+}
+
+/** Two rooms. The room itself and the Bed are Broken and have no Note yet. */
+const ROOMS: JointInspection = {
+  ...DRAFT,
+  lines: [
+    line({ line_id: "Room", result: "BROKEN" }),
+    item("Lamp", { ordinal: 2 }),
+    item("Bed", { ordinal: 3, result: "BROKEN" }),
+    item("Chair", { ordinal: 4 }),
+    item("Sink", { ordinal: 5, group_en: "Kitchen" }),
+  ],
+};
+
+/** The same rooms at move-out. All was Good at move-in, and the Bed has both ticks. */
+const MOVE_OUT: JointInspection = {
+  ...ROOMS,
+  kind: "MOVE_OUT",
+  move_in_id: "ji-0",
+  move_in_number: "JI000000",
+  lines: ROOMS.lines.map((entry): JointLine => {
+    const bed = entry.line_id === "Bed";
+    return {
+      ...entry,
+      move_in_result: "GOOD",
+      note: bed ? "Leg loose" : null,
+      tenant_caused: bed,
+      pet_caused: bed,
+    };
+  }),
+};
+
+const SIGNED: JointInspection["signatures"] = {
+  tenant: { file_id: "f-1", signed_at: "2026-11-16T03:10:00Z" },
+  staff: {
+    file_id: "f-2",
+    signed_at: "2026-11-16T03:12:00Z",
+    name: "Staff One",
+  },
+};
+
+/** Ready to sign. The Bed is Broken and has a Note and one photo. */
+const READY: JointInspection = {
+  ...DRAFT,
+  lines: [
+    item("Lamp", { result: "GOOD" }),
+    item("Bed", {
+      ordinal: 2,
+      result: "BROKEN",
+      note: "Leg loose",
+      photos: [{ file_id: "f-9", media_type: "image/jpeg" }],
+    }),
+  ],
+  meters: [],
+  keys: {
+    door_keys: 1,
+    key_cards: 1,
+    mailbox_keys: 1,
+    other_keys: 0,
+    other_keys_note: null,
+  },
+};
+
+type Control = HTMLElement | null | undefined;
+
+/** The line with this name on the page, with its buttons and boxes. */
+function rowOf(name: string) {
+  const row = screen.queryByRole("group", { name })?.closest("li");
+  return row ? within(row) : null;
+}
+const markOf = (name: string, result: string): Control =>
+  rowOf(name)?.queryByRole("button", { name: result });
+const noteOf = (name: string): Control => rowOf(name)?.queryByLabelText("Note");
+const photoBoxOf = (name: string): Control =>
+  rowOf(name)?.queryByLabelText("Add photo");
+const TICKS = ["Tenant caused", "Caused by a pet"] as const;
+const tickOf = (name: string, tick: (typeof TICKS)[number]): Control =>
+  rowOf(name)?.queryByLabelText(tick);
+/** Both ticks of a line, as the form shows them. */
+const ticksOf = (name: string): string =>
+  TICKS.map((tick) => {
+    const box = tickOf(name, tick);
+    if (!(box instanceof HTMLInputElement)) return `${tick} not there`;
+    return `${tick} ${box.checked ? "on" : "off"}`;
+  }).join(", ");
+const pageButton = (name: string): Control =>
+  screen.queryByRole("button", { name });
+/** A button of the row of steps or of rooms. */
+function buttonIn(row: "Steps" | "Rooms", name: RegExp): Control {
+  const nav = screen.queryByRole("navigation", { name: row });
+  return nav && within(nav).queryByRole("button", { name });
+}
+
+const plain = (element: Element) =>
+  element.textContent.replace(/\s+/g, " ").trim();
+const pageSays = (words: string) => plain(document.body).includes(words);
+/** The lines of the list of changes that wait on the form. */
+const listed = () =>
+  screen
+    .queryAllByRole("listitem")
+    .map(plain)
+    .filter((words) => words.includes("(saved now:"));
+
+const SIGN_OUT_QUESTION =
+  "Sign out now? Changes on this Joint Inspection are not saved yet and will be lost.";
+
+/** The questions Sign out asks now, word for word. */
+function signOutAsks(): string[] {
+  const ask = vi.fn<(question?: string) => boolean>(() => true);
+  vi.stubGlobal("confirm", ask);
+  confirmNotSent();
+  return ask.mock.calls.map(([question]) => String(question));
+}
+
+/** Collects what is wrong, so that one wrong part does not hide the next one. A control that is off
+ * or not there is a lost press or lost text, as in a real browser: it is reported, not used. */
+function collect() {
+  const problems: string[] = [];
+  const say = (moment: string, words: string) => {
+    problems.push(`Joint Inspection, ${moment}: ${words}`);
+  };
+  const isOn = (
+    moment: string,
+    what: string,
+    control: Control,
+  ): control is HTMLElement => {
+    if (!control) say(moment, `${what} is not on the page`);
+    else if (control.matches(':disabled, [aria-disabled="true"], [readonly]'))
+      say(moment, `${what} is off, want on`);
+    else return true;
+    return false;
+  };
+  const equal = (moment: string, what: string, found: string, want: string) => {
+    if (found !== want) say(moment, `${what} "${found}", want "${want}"`);
+  };
+  return {
+    problems,
+    say,
+    isOn,
+    equal,
+    isOff: (moment: string, what: string, control: Control) => {
+      if (!control) say(moment, `${what} is not on the page`);
+      else if (!control.matches(":disabled"))
+        say(moment, `${what} is on, want off`);
+    },
+    press: (moment: string, what: string, control: Control): boolean => {
+      if (!isOn(moment, `the button ${what}`, control)) return false;
+      fireEvent.click(control);
+      return true;
+    },
+    /** One press by a person, while the cursor may be in a box.
+     *
+     * "tap": a finger on a tablet that leaves the cursor in the box. All events of a tap come, in
+     * the order of a browser, and none of them takes the cursor out: when the box is left, the form
+     * did it. "mouse" and "keyboard" (the Tab key, then Enter) move the cursor to the control before
+     * the click, so the box is left first. */
+    pressBy: (
+      how: "tap" | "mouse" | "keyboard",
+      moment: string,
+      what: string,
+      control: Control,
+    ): boolean => {
+      if (!isOn(moment, what, control)) return false;
+      const box = document.activeElement;
+      const moveCursor = () => {
+        act(() => {
+          control.focus();
+        });
+      };
+      if (how === "tap") {
+        fireEvent.pointerDown(control);
+        fireEvent.touchStart(control);
+        // The keyboard of the tablet closes when a box is left. The page can then move under the
+        // finger, and the press is lost.
+        if (document.activeElement !== box)
+          say(moment, "the box is left when the finger lands, want later");
+        fireEvent.pointerUp(control);
+        fireEvent.touchEnd(control);
+        fireEvent.mouseDown(control);
+        fireEvent.mouseUp(control);
+      } else if (how === "mouse") {
+        fireEvent.pointerDown(control);
+        fireEvent.mouseDown(control);
+        moveCursor();
+        fireEvent.pointerUp(control);
+        fireEvent.mouseUp(control);
+      } else moveCursor();
+      clickByHand(control);
+      if (
+        how === "keyboard" &&
+        control.isConnected &&
+        document.activeElement !== control
+      )
+        say(moment, `the cursor is not on ${what} any more after the press`);
+      return true;
+    },
+    /** Types and leaves the box. "stay": only the text changes. "cursor": the cursor is in the box,
+     * and stays there. */
+    type: (
+      moment: string,
+      what: string,
+      box: Control,
+      value: string,
+      stay?: "stay" | "cursor",
+    ) => {
+      if (!isOn(moment, `the box ${what}`, box)) return;
+      if (stay === undefined) {
+        typeAndLeave(box, value);
+        return;
+      }
+      if (stay === "cursor") {
+        act(() => {
+          box.focus();
+        });
+        if (document.activeElement !== box)
+          say(moment, "the cursor is not in the box: this measures nothing");
+      }
+      fireEvent.change(box, { target: { value } });
+    },
+    holds: (moment: string, box: Control, want: string) => {
+      if (box instanceof HTMLInputElement)
+        equal(moment, "the box holds", box.value, want);
+      else say(moment, `the box is not on the page, want "${want}" in it`);
+    },
+    says: (moment: string, words: string) => {
+      if (!pageSays(words)) say(moment, `the page does not say "${words}"`);
+    },
+    saysNot: (moment: string, words: string) => {
+      if (pageSays(words)) say(moment, `the page says "${words}"`);
+    },
+    /** Reload and Sign out ask while a change is not saved, and only then. */
+    asks: (moment: string, want: boolean) => {
+      equal(moment, "reload asks =", String(reloadAsks()), String(want));
+      equal(
+        moment,
+        "Sign out asks",
+        signOutAsks().join(" + "),
+        want ? SIGN_OUT_QUESTION : "",
+      );
+    },
+    /** Goes on at the moment "Saving…" is gone. */
+    savingEnds: async (moment: string) => {
+      try {
+        await waitFor(() => {
+          expect(screen.queryByText("Saving…")).toBeNull();
+        });
+      } catch {
+        say(moment, 'the page still says "Saving…"');
+      }
+    },
+  };
 }
 
 describe("On a slow device (T104)", () => {
@@ -296,7 +752,7 @@ describe("On a slow device (T104)", () => {
     ).toBe(1);
   });
 
-  it("TEST-FE-2964 (DL-243, DL-340, T104) Joint Inspection: what a person types or presses at once, when a box or a room shows or is on again, stays and is saved", async () => {
+  it("TEST-FE-2964 (DL-243, DL-340, T104, T123) Joint Inspection: what a person types or presses at once, when a box or a room shows or a save has ended, stays and is saved, and a box stays on while its value is saved", async () => {
     await effectsAreLate();
     const problems: string[] = [];
     type Found = string | number | null | undefined;
@@ -345,7 +801,8 @@ describe("On a slow device (T104)", () => {
       );
     cleanup();
 
-    // A box is off while its first value is saved. The second value is typed as soon as it is on.
+    // A box stays on while its first value is saved (T123). The second value is typed as soon as
+    // "Saving…" is gone.
     const boxes: readonly {
       name: string;
       label: string | RegExp;
@@ -389,13 +846,15 @@ describe("On a slow device (T104)", () => {
       );
       const box = screen.getByLabelText(label);
       typeAndLeave(box, first);
-      await waitFor(() => {
-        expect(box).toBeDisabled();
-      });
+      await screen.findByText("Saving…");
+      if (box.matches(":disabled"))
+        problems.push(
+          `Joint Inspection, while the first value of ${name} is saved: the box is off, want on`,
+        );
       check(`${name}, first value`, of(saves[0]), first);
       answer({ ...DRAFT, ...saved, version: 2 });
       await waitFor(() => {
-        expect(box).toBeEnabled();
+        expect(screen.queryByText("Saving…")).toBeNull();
       });
       typeAndLeave(box, second);
       await settle();
@@ -404,5 +863,1067 @@ describe("On a slow device (T104)", () => {
     }
 
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+
+  it("TEST-FE-2966 (UX-45, DL-243, T123) Joint Inspection: while a change is being saved, what a person presses, types or opens next is kept, shows at once and is sent in its turn", async () => {
+    await effectsAreLate();
+    const report = collect();
+
+    // One note is being saved, and the person goes on.
+    let moment = "while a note is saved";
+    let form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.asks("before any change", false);
+    report.type(moment, "Note", noteOf("The room itself"), "Window latch");
+    await settle();
+    if (report.press(moment, "Good of Lamp", markOf("Lamp", "Good")))
+      report.equal(
+        moment,
+        "the button Good of Lamp, pressed, shows as pressed =",
+        String(markOf("Lamp", "Good")?.getAttribute("aria-pressed")),
+        "true",
+      );
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+    report.type(
+      moment,
+      "Note, used again,",
+      noteOf("The room itself"),
+      "Window latch broken",
+    );
+    report.press(moment, "Broken of Chair", markOf("Chair", "Broken"));
+    report.press(
+      moment,
+      "Good of Chair, after Broken,",
+      markOf("Chair", "Good"),
+    );
+    report.press(moment, "Kitchen", buttonIn("Rooms", /^Kitchen/));
+    report.press(
+      moment,
+      "Good of Sink in the next room",
+      markOf("Sink", "Good"),
+    );
+    await settle();
+    report.equal(
+      moment,
+      "sent before the first answer:",
+      form.sent(),
+      "version 1: Room note Window latch",
+    );
+    report.says(moment, "Saving…");
+    report.asks(moment, true);
+    for (let saved = 0; saved < 6; saved += 1) {
+      form.answer();
+      await settle();
+    }
+    form.answer();
+    moment = "at the moment all is saved";
+    await report.savingEnds(moment);
+    report.asks(moment, false);
+    report.equal(
+      moment,
+      "sent",
+      form.sent(),
+      [
+        "version 1: Room note Window latch",
+        "version 2: Lamp result GOOD",
+        "version 3: Bed note Leg loose",
+        "version 4: Room note Window latch broken",
+        "version 5: Chair result BROKEN",
+        "version 6: Chair result GOOD",
+        "version 7: Sink result GOOD",
+      ].join("; "),
+    );
+    cleanup();
+
+    // Text that is still being typed when the answer comes.
+    moment = "text typed before the answer came";
+    form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.type(moment, "Note", noteOf("The room itself"), "Window latch");
+    await settle();
+    report.type(
+      moment,
+      "Note, used again,",
+      noteOf("The room itself"),
+      "Window latch broken",
+      "stay",
+    );
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose", "stay");
+    form.answer();
+    await settle();
+    report.holds(moment, noteOf("The room itself"), "Window latch broken");
+    report.holds(moment, noteOf("Bed"), "Leg loose");
+    for (const box of [noteOf("The room itself"), noteOf("Bed")])
+      if (box) fireEvent.blur(box);
+    await settle();
+    form.answer();
+    await settle();
+    report.equal(
+      moment,
+      "sent",
+      form.sent(),
+      "version 1: Room note Window latch; version 2: Room note Window latch broken; version 3: Bed note Leg loose",
+    );
+    cleanup();
+
+    // The next room is opened while the note is being saved, and the save does not go through.
+    for (const [how, error] of [
+      ["refused", new JointError(412)],
+      ["with no clear answer", new JointError(503)],
+    ] as const) {
+      moment = `note ${how} after the next room was opened`;
+      form = openForm(ROOMS);
+      await screen.findByRole("group", { name: "Lamp" });
+      report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      report.press(moment, "Kitchen", buttonIn("Rooms", /^Kitchen/));
+      await settle();
+      form.refuse(error);
+      await settle();
+      report.press(moment, "Bedroom", buttonIn("Rooms", /^Bedroom/));
+      report.holds(moment, noteOf("Bed"), "Leg loose");
+      cleanup();
+    }
+
+    // A photo between two changes, and nobody else changes anything: the line does not stop.
+    moment = "a photo between two changes, nobody else's change";
+    form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+    const photoBox = photoBoxOf("The room itself");
+    if (report.isOn(moment, "the button Add photo", photoBox))
+      choosePhoto(photoBox);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    for (let saved = 0; saved < 3; saved += 1) {
+      form.answer();
+      await settle();
+    }
+    report.equal(
+      moment,
+      "sent",
+      form.sent(),
+      "version 1: Bed note Leg loose; version 2: Lamp result GOOD",
+    );
+    report.equal(moment, "other steps sent", form.othersSent(), "PHOTO");
+    report.saysNot(moment, "Someone changed this inspection meanwhile.");
+    report.asks(moment, false);
+    cleanup();
+
+    // The server takes both ticks off at Good, and "Caused by a pet" with "Tenant caused". The
+    // form shows the same while the changes wait.
+    for (const way of ["Good and then Broken", "Tenant caused off"]) {
+      moment = `a line with both ticks, ${way} while a note is saved`;
+      form = openForm(MOVE_OUT);
+      await screen.findByRole("group", { name: "Lamp" });
+      report.type(moment, "Note", noteOf("The room itself"), "Window latch");
+      await settle();
+      if (way === "Tenant caused off")
+        report.press(moment, "Tenant caused", tickOf("Bed", "Tenant caused"));
+      else {
+        report.press(moment, "Good of Bed", markOf("Bed", "Good"));
+        report.press(moment, "Broken of Bed", markOf("Bed", "Broken"));
+      }
+      await settle();
+      report.equal(
+        moment,
+        "the form shows",
+        ticksOf("Bed"),
+        "Tenant caused off, Caused by a pet not there",
+      );
+      moment = `${moment}, then Tenant caused pressed`;
+      report.press(moment, "Tenant caused", tickOf("Bed", "Tenant caused"));
+      await settle();
+      const ticks = "Tenant caused on, Caused by a pet off";
+      report.equal(moment, "the form shows", ticksOf("Bed"), ticks);
+      for (let saved = 0; saved < 4; saved += 1) {
+        form.answer();
+        await settle();
+      }
+      moment = `${moment}, and all is saved`;
+      report.equal(moment, "the form shows", ticksOf("Bed"), ticks);
+      report.asks(moment, false);
+      cleanup();
+    }
+
+    // One press straight from a box with new text: the text is kept, and the control does what it
+    // says. On some tablets a tap leaves the cursor in the box, so the box is not left before.
+    const isNow = (row: "Steps" | "Rooms", name: RegExp) => () =>
+      buttonIn(row, name)?.hasAttribute("aria-current") === true;
+    const isPressed = (name: string, result: string) => () =>
+      markOf(name, result)?.getAttribute("aria-pressed") === "true";
+    const noteOfBed = {
+      start: ROOMS,
+      box: "Note of Bed",
+      find: () => noteOf("Bed"),
+      value: "Leg loose",
+      sent: "version 1: Bed note Leg loose",
+      back: () => [
+        buttonIn("Rooms", /^Kitchen/),
+        buttonIn("Rooms", /^Bedroom/),
+      ],
+    };
+    const noteOfRoom = {
+      ...noteOfBed,
+      start: MOVE_OUT,
+      box: "Note of The room itself",
+      find: () => noteOf("The room itself"),
+      value: "Window latch",
+    };
+    const KEYS = /Keys and meters$/;
+    const presses: readonly {
+      start: JointInspection;
+      /** The box is in step 2. */
+      inKeys?: true;
+      box: string;
+      find: () => Control;
+      value: string;
+      to: string;
+      control: () => Control;
+      /** The control did what it says. */
+      did: () => boolean;
+      sent: string;
+      /** The way back to the box: what is pressed, one after the other. The box is found anew. */
+      back: () => Control[];
+    }[] = [
+      {
+        ...noteOfBed,
+        to: "the room Kitchen",
+        control: () => buttonIn("Rooms", /^Kitchen/),
+        did: isNow("Rooms", /^Kitchen/),
+        back: () => [buttonIn("Rooms", /^Bedroom/)],
+      },
+      {
+        ...noteOfBed,
+        to: "the button of the next room at the bottom",
+        control: () => pageButton("Kitchen"),
+        did: isNow("Rooms", /^Kitchen/),
+        back: () => [pageButton("Bedroom")],
+      },
+      {
+        ...noteOfBed,
+        to: "step 2",
+        control: () => buttonIn("Steps", KEYS),
+        did: isNow("Steps", KEYS),
+        back: () => [buttonIn("Steps", /Rooms/)],
+      },
+      {
+        ...noteOfBed,
+        start: {
+          ...ROOMS,
+          lines: ROOMS.lines.filter(({ group_en }) => group_en === "Bedroom"),
+        },
+        to: "Next: Keys and meters",
+        control: () => pageButton("Next: Keys and meters"),
+        did: isNow("Steps", KEYS),
+        back: () => [pageButton("Back")],
+      },
+      {
+        ...noteOfBed,
+        to: "Good of Lamp",
+        control: () => markOf("Lamp", "Good"),
+        did: isPressed("Lamp", "Good"),
+        sent: `${noteOfBed.sent}; version 2: Lamp result GOOD`,
+      },
+      {
+        ...noteOfBed,
+        to: "Good of Bed",
+        control: () => markOf("Bed", "Good"),
+        did: isPressed("Bed", "Good"),
+        sent: `${noteOfBed.sent}; version 2: Bed result GOOD`,
+        back: () => [markOf("Bed", "Broken")],
+      },
+      {
+        ...noteOfRoom,
+        to: "Tenant caused of the same line, off before",
+        control: () => tickOf("The room itself", "Tenant caused"),
+        did: () =>
+          ticksOf("The room itself") ===
+          "Tenant caused on, Caused by a pet off",
+        sent: "version 1: Room note Window latch; version 2: Room tenant_caused true",
+      },
+      {
+        ...noteOfRoom,
+        to: "Caused by a pet of Bed, on before",
+        control: () => tickOf("Bed", "Caused by a pet"),
+        did: () => ticksOf("Bed") === "Tenant caused on, Caused by a pet off",
+        sent: "version 1: Room note Window latch; version 2: Bed pet_caused false",
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "Door keys",
+        find: () => screen.queryByLabelText("Door keys"),
+        value: "2",
+        to: "Next: Sign",
+        control: () => pageButton("Next: Sign"),
+        did: isNow("Steps", /Sign$/),
+        sent: "version 1: keys door_keys 2",
+        back: () => [pageButton("Back")],
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "Meter reading",
+        find: () => screen.queryByLabelText(/^Meter reading/),
+        value: "1250.5",
+        to: "step 1",
+        control: () => buttonIn("Steps", /Rooms/),
+        did: isNow("Steps", /Rooms/),
+        sent: "version 1: ELECTRICITY reading 1250.5",
+        back: () => [buttonIn("Steps", KEYS)],
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "What other keys",
+        find: () => screen.queryByLabelText("What other keys"),
+        value: "Bicycle shed",
+        to: "Back",
+        control: () => pageButton("Back"),
+        did: isNow("Steps", /Rooms/),
+        sent: "version 1: keys other_keys_note Bicycle shed",
+        back: () => [buttonIn("Steps", KEYS)],
+      },
+    ];
+    for (const how of ["tap", "mouse", "keyboard"] as const)
+      for (const one of presses) {
+        moment = `${one.box} typed, then one ${how === "tap" ? "tap" : `press by ${how}`} on ${one.to}`;
+        form = openForm(one.start);
+        await screen.findByRole("group", { name: "Lamp" });
+        if (one.inKeys) report.press(moment, "step 2", buttonIn("Steps", KEYS));
+        report.type(moment, one.box, one.find(), one.value, "cursor");
+        report.pressBy(how, moment, one.to, one.control());
+        await settle();
+        report.equal(
+          moment,
+          `${one.to} did what it says =`,
+          String(one.did()),
+          "true",
+        );
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(moment, "sent", form.sent(), one.sent);
+        moment = `${moment}, and back at the box`;
+        // The next button is on the page only after the press before it.
+        for (let turn = 0; turn < one.back().length; turn += 1)
+          report.press(moment, `number ${String(turn + 1)}`, one.back()[turn]);
+        await settle();
+        report.holds(moment, one.find(), one.value);
+        cleanup();
+      }
+
+    // A tap inside the box that has the cursor is part of the typing.
+    moment = "a tap inside the box with the cursor";
+    form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg", "cursor");
+    report.pressBy("tap", moment, "the box Note of Bed", noteOf("Bed"));
+    await settle();
+    report.equal(moment, "sent", form.sent(), "");
+    report.equal(
+      moment,
+      "the cursor is still in the box =",
+      String(document.activeElement === noteOf("Bed")),
+      "true",
+    );
+    report.holds(moment, noteOf("Bed"), "Leg");
+    moment = `${moment}, more typed, and the box is left`;
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose", "cursor");
+    act(() => {
+      noteOf("Bed")?.blur();
+    });
+    await settle();
+    report.equal(moment, "sent", form.sent(), "version 1: Bed note Leg loose");
+    cleanup();
+
+    expect(report.problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-2968 (UX-45, DL-243, T123) Joint Inspection: after a save that does not go through, or somebody else's change, nothing more is sent by itself, the changes stay and are listed, the page says what is known, and signing waits for them", async () => {
+    await effectsAreLate();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const report = collect();
+    const SAVE = "Save these changes";
+    const LEAVE_OUT = "Do not save these changes";
+    const LIST = "These changes wait on this form:";
+    const CHANGED = "Someone changed this inspection meanwhile.";
+    const READING = "It is being read again.";
+    const READ = "It was read again.";
+    const NOT_READ = "It could not be read again.";
+    const NOT_KNOWN =
+      "The app did not get a clear answer, so it is not known if this was saved in the inspection.";
+    const NOT_SAVED = "This was not saved";
+    const BED = "Bedroom · Bed, Note: Leg loose (saved now: —)";
+    const lampListed = () =>
+      listed().some((words) =>
+        /^Bedroom · Lamp\b.*Good.*\(saved now: .*\)$/.test(words),
+      );
+    const open = async (start: JointInspection) => {
+      const form = openForm(start);
+      await screen.findByRole("group", { name: "Lamp" });
+      return form;
+    };
+    /** Good of Lamp, and with no wait a Note of Bed: two changes, one after the other. */
+    const twoChanges = async (moment: string) => {
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      await settle();
+    };
+
+    // The read after the refusal still runs, and brings another text for a box that is typed in.
+    let moment = "changed by someone else";
+    let form = await open(ROOMS);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    form.changeElsewhere({
+      lines: ROOMS.lines.map((entry) =>
+        entry.line_id === "Room" ? { ...entry, note: "their text" } : entry,
+      ),
+    });
+    form.holdReads();
+    form.refuse(new JointError(412));
+    await settle();
+    report.says(moment, CHANGED);
+    report.says(moment, READING);
+    if (pageSays("It was read again"))
+      report.say(
+        moment,
+        'the page says "It was read again" while the read still runs',
+      );
+    moment = "text typed during the read";
+    report.type(moment, "Note", noteOf("The room itself"), "my text", "stay");
+    form.endReads("work");
+    await settle();
+    report.holds(moment, noteOf("The room itself"), "my text");
+    report.says(moment, READ);
+    report.saysNot(moment, READING);
+    const typed = noteOf("The room itself");
+    if (typed) fireEvent.blur(typed);
+    await settle();
+    report.equal(
+      moment,
+      "the list of changes that wait has my text =",
+      String(
+        listed().includes(
+          "Bedroom · The room itself, Note: my text (saved now: their text)",
+        ),
+      ),
+      "true",
+    );
+    report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+    cleanup();
+
+    // The read after the refusal fails, and "Try again" works.
+    moment = "changed by someone else, and the read fails";
+    form = await open(ROOMS);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    form.changeElsewhere({});
+    form.holdReads();
+    form.refuse(new JointError(412));
+    await settle();
+    form.endReads("fail");
+    await settle();
+    report.says(moment, NOT_READ);
+    report.saysNot(moment, READ);
+    report.saysNot(moment, READING);
+    report.equal(
+      moment,
+      "Good of Lamp shows as pressed =",
+      String(markOf("Lamp", "Good")?.getAttribute("aria-pressed")),
+      "true",
+    );
+    if (report.press(moment, "Try again", pageButton("Try again"))) {
+      await settle();
+      report.says(`${moment}, after Try again`, READ);
+      report.saysNot(`${moment}, after Try again`, NOT_READ);
+    }
+    cleanup();
+
+    // Two changes wait. Both ways out of the list. The list itself is measured the first time.
+    for (const way of [SAVE, LEAVE_OUT]) {
+      moment = `two changes, the first refused (before "${way}")`;
+      form = await open(ROOMS);
+      await twoChanges(moment);
+      form.changeElsewhere({});
+      form.refuse(new JointError(412));
+      await settle();
+      if (way === SAVE) {
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          "version 1: Lamp result GOOD",
+        );
+        report.says(moment, LIST);
+        report.equal(
+          moment,
+          "the list has Good of Lamp, then the Note of Bed =",
+          String(lampListed() && listed().length === 2 && listed()[1] === BED),
+          "true",
+        );
+        report.isOn(moment, `the button ${SAVE}`, pageButton(SAVE));
+        report.isOn(moment, `the button ${LEAVE_OUT}`, pageButton(LEAVE_OUT));
+        report.holds(moment, noteOf("Bed"), "Leg loose");
+        report.asks(moment, true);
+      }
+      // A press while the list shows joins it, and is not sent by itself.
+      report.press(moment, "Good of Chair", markOf("Chair", "Good"));
+      await settle();
+      report.equal(
+        moment,
+        "lines in the list after one more press =",
+        String(listed().length),
+        "3",
+      );
+      const sentBefore = form.saves.length;
+      moment = `after "${way}"`;
+      if (!report.press(moment, way, pageButton(way))) {
+        cleanup();
+        continue;
+      }
+      await settle();
+      if (way === SAVE) {
+        for (let saved = 0; saved < 3; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 3: Bed note Leg loose; version 4: Chair result GOOD",
+        );
+      } else
+        report.equal(
+          moment,
+          "saves sent =",
+          String(form.saves.length - sentBefore),
+          "0",
+        );
+      const kept = way === SAVE;
+      report.saysNot(moment, LIST);
+      report.equal(
+        moment,
+        "Good of Lamp shows as pressed =",
+        String(markOf("Lamp", "Good")?.getAttribute("aria-pressed")),
+        String(kept),
+      );
+      report.holds(moment, noteOf("Bed"), kept ? "Leg loose" : "");
+      report.asks(moment, false);
+      cleanup();
+    }
+
+    // No answer at all, and an answer that does not say if it was saved.
+    for (const status of [null, 503]) {
+      moment = `a mark with ${status === null ? "no answer" : "a 503"}`;
+      form = await open(ROOMS);
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.refuse(new JointError(status));
+      await settle();
+      report.says(moment, NOT_KNOWN);
+      report.saysNot(moment, NOT_SAVED);
+      report.says(moment, READ);
+      report.equal(
+        moment,
+        "the list has Good of Lamp =",
+        String(lampListed()),
+        "true",
+      );
+      cleanup();
+    }
+
+    // A photo that may be saved is not sent a second time. The note after it waits for a press.
+    moment = "a photo with no clear answer";
+    form = await open(ROOMS);
+    const photo = rowOf("The room itself")?.queryByLabelText("Add photo");
+    if (report.isOn(moment, "the button Add photo", photo))
+      fireEvent.change(photo, {
+        target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+      });
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+    await settle();
+    form.refuse(new JointError(503));
+    await settle();
+    report.says(moment, NOT_KNOWN);
+    report.saysNot(moment, NOT_SAVED);
+    report.equal(moment, "sent by itself after it", form.sent(), "");
+    if (report.press(moment, SAVE, pageButton(SAVE))) {
+      await settle();
+      report.equal(
+        moment,
+        `sent after "${SAVE}"`,
+        form.sent(),
+        "version 1: Bed note Leg loose",
+      );
+    }
+    report.equal(
+      moment,
+      "times the photo was sent =",
+      String(form.photosSent()),
+      "1",
+    );
+    cleanup();
+
+    // The server refuses the second of three changes because its value does not fit.
+    moment = "the second of three changes does not fit";
+    form = await open(ROOMS);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+    report.press(moment, "Good of Chair", markOf("Chair", "Good"));
+    await settle();
+    form.answer();
+    await settle();
+    form.refuse(new JointError(422, "The reason of the server."));
+    await settle();
+    form.answer();
+    await settle();
+    report.says(moment, "Not saved: Bedroom · Bed, Note: Leg loose.");
+    report.says(moment, "The reason of the server.");
+    report.saysNot(moment, LIST);
+    report.equal(
+      moment,
+      "sent",
+      form.sent(),
+      "version 1: Lamp result GOOD; version 2: Bed note Leg loose; version 2: Chair result GOOD",
+    );
+    cleanup();
+
+    // Save signature and Finish are off while any change waits, not only while a save runs.
+    const signed = { file_id: "f-1", signed_at: "2026-11-16T03:10:00Z" };
+    for (const [button, signatures] of [
+      ["Save signature", { tenant: null, staff: null }],
+      ["Finish", { tenant: signed, staff: { ...signed, name: "Staff One" } }],
+    ] as const) {
+      const what = `the button ${button}`;
+      form = await open({
+        ...DRAFT,
+        lines: [item("Lamp", { result: "GOOD" })],
+        meters: [],
+        keys: {
+          door_keys: 1,
+          key_cards: 1,
+          mailbox_keys: 1,
+          other_keys: 0,
+          other_keys_note: null,
+        },
+        signatures,
+      });
+      moment = "ready to sign, nothing waits";
+      report.press(moment, "Sign", buttonIn("Steps", /Sign$/));
+      report.isOn(moment, what, pageButton(button));
+      report.press(moment, "Rooms and items", buttonIn("Steps", /Rooms/));
+      moment = "ready to sign, a mark is being saved";
+      report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+      report.press(moment, "Sign", buttonIn("Steps", /Sign$/));
+      await settle();
+      report.isOff(moment, what, pageButton(button));
+      form.refuse(new JointError(503));
+      await settle();
+      moment = "ready to sign, a mark still waits after its save stopped";
+      report.isOff(moment, what, pageButton(button));
+      moment = "ready to sign, the mark is left out";
+      if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
+        await settle();
+        report.isOn(moment, what, pageButton(button));
+      }
+      cleanup();
+    }
+
+    // Somebody else changes a box while a step is on its way, and a change for the same box waits
+    // behind it. The server takes a photo or a removal at any version, and reads the inspection
+    // again after a save, so each of these answers can bring the other person's value.
+    const theirNote = (lines: readonly JointLine[]) =>
+      lines.map((entry) =>
+        entry.line_id === "Bed" ? { ...entry, note: "their text" } : entry,
+      );
+    const withPhoto = withPhotos(ROOMS, ({ line_id }) =>
+      line_id === "Room" ? [{ file_id: "f-9", media_type: "image/jpeg" }] : [],
+    );
+    for (const [onItsWay, other, way] of [
+      ["a photo", "PHOTO", SAVE],
+      ["a photo", "PHOTO", LEAVE_OUT],
+      ["a photo removal", "removal", SAVE],
+      ["another note", "", SAVE],
+    ] as const) {
+      const isNote = other === "";
+      const during = `somebody else's change while ${onItsWay} is on its way`;
+      moment = `${during} (before "${way}")`;
+      form = await open(withPhoto);
+      if (other === "PHOTO") {
+        const box = photoBoxOf("The room itself");
+        if (report.isOn(moment, "the button Add photo", box)) choosePhoto(box);
+      } else if (isNote)
+        report.type(
+          moment,
+          "Note",
+          noteOf("The room itself"),
+          "Window latch broken",
+        );
+      else {
+        report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+        report.press(moment, "Remove", pageButton("Remove"));
+      }
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      await settle();
+      const sentBefore = form.sent();
+      const own = isNote ? savedWith(withPhoto, form.saves[0] ?? {}) : null;
+      if (own === null) {
+        form.changeElsewhere({ lines: theirNote(withPhoto.lines) });
+        form.answer();
+      } else
+        form.answer({
+          ...own,
+          version: own.version + 1,
+          lines: theirNote(own.lines),
+        });
+      await settle();
+      report.equal(moment, "sent", form.sent(), sentBefore);
+      report.says(moment, CHANGED);
+      report.says(moment, LIST);
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        "Bedroom · Bed, Note: Leg loose (saved now: their text)",
+      );
+      report.saysNot(moment, "The room itself, A photo");
+      report.holds(moment, noteOf("Bed"), "Leg loose");
+      report.asks(moment, true);
+      const wasSent = form.sent();
+      moment = `${during}, after "${way}"`;
+      if (report.press(moment, way, pageButton(way))) {
+        await settle();
+        form.answer();
+        await settle();
+        const mine = `version ${isNote ? "3" : "2"}: Bed note Leg loose`;
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          way === SAVE
+            ? [wasSent, mine].filter((words) => words !== "").join("; ")
+            : wasSent,
+        );
+        report.saysNot(moment, LIST);
+        report.holds(
+          moment,
+          noteOf("Bed"),
+          way === SAVE ? "Leg loose" : "their text",
+        );
+        report.asks(moment, false);
+      }
+      report.equal(moment, "other steps sent", form.othersSent(), other);
+      cleanup();
+    }
+
+    // The mark was saved, only its answer was lost. Sent again it changes nothing, so the version
+    // stays, and that is nobody else's change: the note after it is sent too.
+    moment = `a mark that was saved without an answer, after "${SAVE}"`;
+    form = await open(ROOMS);
+    await twoChanges(moment);
+    form.loseAnswer();
+    await settle();
+    report.says(moment, NOT_KNOWN);
+    if (report.press(moment, SAVE, pageButton(SAVE))) {
+      for (let saved = 0; saved < 2; saved += 1) {
+        await settle();
+        form.answer();
+      }
+      await settle();
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 2: Bed note Leg loose",
+      );
+      report.saysNot(moment, LIST);
+      report.saysNot(moment, CHANGED);
+      report.asks(moment, false);
+    }
+    cleanup();
+
+    // A signature, a removal and Finish are sent once, whatever the person does with the list.
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    for (const step of ["TENANT_SIGNATURE", "removal", "Finish"])
+      for (const status of [null, 503]) {
+        moment = `${step} with ${status === null ? "no answer" : "a 503"}`;
+        form = await open(
+          step === "Finish" ? { ...READY, signatures: SIGNED } : READY,
+        );
+        if (step === "removal") {
+          report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+          report.press(moment, "Remove", pageButton("Remove"));
+        } else {
+          report.press(moment, "Sign", buttonIn("Steps", /Sign$/));
+          if (step === "Finish")
+            report.press(moment, "Finish", pageButton("Finish"));
+          else {
+            const pad = screen.getByRole("img", { name: "Tenant signs here" });
+            fireEvent.pointerDown(pad);
+            fireEvent.pointerUp(pad);
+            report.press(
+              moment,
+              "Save signature",
+              pageButton("Save signature"),
+            );
+          }
+          report.press(moment, "Rooms and items", buttonIn("Steps", /Rooms/));
+        }
+        await settle();
+        report.equal(moment, "other steps sent", form.othersSent(), step);
+        report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+        await settle();
+        form.refuse(new JointError(status));
+        await settle();
+        report.says(moment, NOT_KNOWN);
+        report.saysNot(moment, NOT_SAVED);
+        report.equal(
+          moment,
+          "other steps sent, with none by itself,",
+          form.othersSent(),
+          step,
+        );
+        report.equal(moment, "sent by itself after it", form.sent(), "");
+        report.equal(
+          moment,
+          "the list of changes that wait has",
+          listed().join(" | "),
+          "Bedroom · Lamp: Broken (saved now: Good)",
+        );
+        moment = `${moment}, after "${SAVE}"`;
+        if (report.press(moment, SAVE, pageButton(SAVE))) {
+          await settle();
+          form.answer();
+          await settle();
+          report.equal(
+            moment,
+            "sent",
+            form.sent(),
+            "version 1: Lamp result BROKEN",
+          );
+          report.equal(moment, "other steps sent", form.othersSent(), step);
+          report.saysNot(moment, LIST);
+        }
+        cleanup();
+      }
+
+    // Somebody else finished the inspection while two changes wait: they cannot be saved any more.
+    moment = "finished by somebody else while changes wait";
+    form = await open(READY);
+    report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg broken");
+    await settle();
+    form.changeElsewhere({
+      status: "DONE",
+      signatures: SIGNED,
+      done_at: "2026-11-16T03:15:00Z",
+      done_by: "Staff One",
+    });
+    form.refuse(
+      new JointError(
+        409,
+        "This Joint Inspection is finished and cannot change",
+      ),
+    );
+    await settle();
+    const FINISHED =
+      "This inspection is finished. These changes were not saved:";
+    report.says(moment, FINISHED);
+    report.saysNot(moment, LIST);
+    report.equal(
+      moment,
+      "the list of changes that were not saved has",
+      listed().join(" | "),
+      "Bedroom · Lamp: Broken (saved now: Good) | Bedroom · Bed, Note: Leg broken (saved now: Leg loose)",
+    );
+    if (pageButton(SAVE))
+      report.say(moment, `the button ${SAVE} is on the page, want it gone`);
+    if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
+      await settle();
+      moment = `${moment}, after "${LEAVE_OUT}"`;
+      report.saysNot(moment, FINISHED);
+      report.equal(moment, "the list has", listed().join(" | "), "");
+      report.asks(moment, false);
+    }
+    report.equal(moment, "sent", form.sent(), "version 1: Lamp result BROKEN");
+    cleanup();
+
+    // The box is left by the press itself, so its text joins the list only then. The person has not
+    // seen it there, and the same press does not throw it away.
+    moment = `text just typed, "${LEAVE_OUT}" pressed from its box`;
+    form = await open(ROOMS);
+    report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+    await settle();
+    form.changeElsewhere({});
+    form.refuse(new JointError(412));
+    await settle();
+    report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "stay");
+    const typedIn = noteOf("Bed");
+    const leaveOut = pageButton(LEAVE_OUT);
+    if (typedIn && report.isOn(moment, `the button ${LEAVE_OUT}`, leaveOut)) {
+      pressFrom(typedIn, leaveOut);
+      await settle();
+      report.equal(
+        moment,
+        "the list of changes that wait has my text =",
+        String(
+          listed().includes("Bedroom · Bed, Note: my text (saved now: —)"),
+        ),
+        "true",
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.asks(moment, true);
+      // Now it is in the list. This press comes from the keyboard: a click and nothing before it.
+      moment = `${moment}, then pressed again`;
+      if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
+        await settle();
+        report.equal(moment, "the list has", listed().join(" | "), "");
+        report.holds(moment, noteOf("Bed"), "");
+        report.asks(moment, false);
+      }
+    }
+    report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+    cleanup();
+
+    // The same with "Save these changes", and somebody else's text is in that box. The person has
+    // not seen the two side by side yet, so the press from the box sends nothing. A press sends the
+    // whole list when its text was already there, by mouse and by keyboard.
+    const pressByMouse = (at: string, box: Control): boolean => {
+      const button = pageButton(SAVE);
+      if (!box) report.say(at, "the box to press from is not on the page");
+      else if (report.isOn(at, `the button ${SAVE}`, button)) {
+        pressFrom(box, button);
+        return true;
+      }
+      return false;
+    };
+    const bothListed =
+      "Bedroom · Lamp: Good (saved now: —) | Bedroom · Bed, Note: my text (saved now: their text)";
+    for (const how of ["from its box", "by mouse later", "by keyboard later"]) {
+      moment = `text typed over their text, "${SAVE}" pressed ${how}`;
+      form = await open(ROOMS);
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.changeElsewhere({ lines: theirNote(ROOMS.lines) });
+      form.refuse(new JointError(412));
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "stay");
+      if (how === "from its box") {
+        pressByMouse(moment, noteOf("Bed"));
+        await settle();
+        // Nothing is on its way, so these answers do nothing. If the press did send, they let the
+        // next change go too, and the message shows what was written over.
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+      } else {
+        const left = noteOf("Bed");
+        if (left) fireEvent.blur(left);
+        await settle();
+      }
+      report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+      report.says(moment, LIST);
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        bothListed,
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.isOn(moment, `the button ${SAVE}`, pageButton(SAVE));
+      report.isOn(moment, `the button ${LEAVE_OUT}`, pageButton(LEAVE_OUT));
+      report.asks(moment, true);
+      moment = `${moment}, all in the list and pressed`;
+      // The mouse leaves a box with no new text. The keyboard gives a click and nothing before it.
+      const pressed =
+        how === "by keyboard later"
+          ? report.press(moment, SAVE, pageButton(SAVE))
+          : pressByMouse(moment, noteOf("The room itself"));
+      if (pressed) {
+        await settle();
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 3: Bed note my text",
+        );
+        report.saysNot(moment, LIST);
+        report.holds(moment, noteOf("Bed"), "my text");
+        report.asks(moment, false);
+      }
+      cleanup();
+    }
+
+    // The same with a tap that leaves the cursor in the box. The first tap brings the text into the
+    // list and never sends or drops it: "Save these changes" then sends nothing, and "Do not save
+    // these changes" leaves out only the others. The second tap does it for the whole list.
+    for (const way of [SAVE, LEAVE_OUT]) {
+      moment = `text typed over their text, one tap on "${way}" from its box`;
+      form = await open(ROOMS);
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.changeElsewhere({ lines: theirNote(ROOMS.lines) });
+      form.refuse(new JointError(412));
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "cursor");
+      report.pressBy("tap", moment, `the button ${way}`, pageButton(way));
+      await settle();
+      // Nothing is on its way, so these answers do nothing (as above).
+      for (let saved = 0; saved < 2; saved += 1) {
+        form.answer();
+        await settle();
+      }
+      report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        way === SAVE
+          ? bothListed
+          : "Bedroom · Bed, Note: my text (saved now: their text)",
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.asks(moment, true);
+      moment = `${moment}, then a second tap`;
+      if (report.pressBy("tap", moment, `the button ${way}`, pageButton(way))) {
+        await settle();
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          way === SAVE
+            ? "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 3: Bed note my text"
+            : "version 1: Lamp result GOOD",
+        );
+        report.saysNot(moment, LIST);
+        report.holds(
+          moment,
+          noteOf("Bed"),
+          way === SAVE ? "my text" : "their text",
+        );
+        report.asks(moment, false);
+      }
+      cleanup();
+    }
+
+    expect(report.problems.join("\n")).toBe("");
   });
 });
