@@ -648,6 +648,25 @@ export function ReceivePayment({
       </div>
     );
 
+  // A list the person may not read: who is missing here, or has no name. Retry would not help.
+  const noLeases = data.leaseList === "no_right";
+  const noCustomers = data.customerList === "no_right";
+  const notSeen = (noLeases || noCustomers) && (
+    <div className="ui-notice" role="note">
+      <Icon name="info" />
+      <p>
+        {pyt(
+          language,
+          noLeases && noCustomers
+            ? "no_right_both"
+            : noLeases
+              ? "no_right_leases"
+              : "no_right_customers",
+        )}
+      </p>
+    </div>
+  );
+
   if (done !== null) {
     const paid = done.allocations
       .map((entry) =>
@@ -1004,6 +1023,7 @@ export function ReceivePayment({
         title={pyt(language, "rp_title")}
       />
       {oldCustomers("customers_old")}
+      {notSeen}
       <FormLayout
         className="ui-pageform"
         label={pyt(language, "rp_title")}

@@ -236,6 +236,16 @@ const TEXT = {
   customers_old: englishOnly(
     "The list of Customers could not be loaded again, so it may be old.",
   ),
+  // The person has no right to a list that names the Customers (UI-016).
+  no_right_leases: englishOnly(
+    "Your account cannot see Leases, so only Customers with an unpaid Invoice are listed.",
+  ),
+  no_right_customers: englishOnly(
+    'Your account cannot see Customers, so a Customer without a Lease is listed only as "Customer".',
+  ),
+  no_right_both: englishOnly(
+    "Your account cannot see Leases or Customers, so only Customers with an unpaid Invoice are listed, without their names.",
+  ),
   // new
   done_again: ["Receive another payment", "ទទួលការបង់ប្រាក់មួយទៀត"],
   // new

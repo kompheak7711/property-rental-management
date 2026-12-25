@@ -12,6 +12,7 @@ import type { CustomerLedgerApi } from "../customerLedgerClient";
 import type { InvoiceApi } from "../invoiceClient";
 import {
   type InvoicesData,
+  listFailed,
   loadInvoicesData,
   payerIds,
 } from "../invoices/invoicesData";
@@ -73,6 +74,9 @@ export function PaymentsPage({
   const mayList = may("payments.read");
   const mayCustomers = may("customers.read");
   const mayInvoices = may("invoices.read");
+  // What the server asks for the two lists that name the Customers.
+  const mayLeaseList = may("leases.read");
+  const mayCustomerList = mayCustomers || may("customers.manage");
   const payerCard = useMemo<PayerCardReads | undefined>(() => {
     const get = customerApi.get;
     if (get === undefined) return undefined;
@@ -86,21 +90,40 @@ export function PaymentsPage({
     };
   }, [actorId, customerApi, ledgerApi, mayCustomers, mayInvoices, reports]);
   const [data, setData] = useState<InvoicesData | null>(null);
-  const [failed, setFailed] = useState(false);
+  // What the last read could not load: "all", or only the Lease or the Customer list ("names").
+  const [failed, setFailed] = useState<"all" | "names" | null>(null);
   const sequence = useRef(0);
 
+  // The app knows the rights a moment after the sign-in. When a list turns out to be one the
+  // person may not read, `load` changes, so the page reads again by itself.
   const load = useCallback(() => {
     if (propertyId === "") return;
     const operation = ++sequence.current;
-    setFailed(false);
-    void loadInvoicesData({ invoiceApi, leaseApi, customerApi }, propertyId)
+    setFailed(null);
+    void loadInvoicesData({ invoiceApi, leaseApi, customerApi }, propertyId, {
+      leases: mayLeaseList,
+      customers: mayCustomerList,
+    })
       .then((loaded) => {
-        if (operation === sequence.current) setData(loaded);
+        if (operation !== sequence.current) return;
+        const short = listFailed(loaded);
+        // Data without a list never takes the place of data that has them all.
+        setData((current) =>
+          short && current !== null && !listFailed(current) ? current : loaded,
+        );
+        if (short) setFailed("names");
       })
       .catch(() => {
-        if (operation === sequence.current) setFailed(true);
+        if (operation === sequence.current) setFailed("all");
       });
-  }, [customerApi, invoiceApi, leaseApi, propertyId]);
+  }, [
+    customerApi,
+    invoiceApi,
+    leaseApi,
+    mayCustomerList,
+    mayLeaseList,
+    propertyId,
+  ]);
 
   // Another Property never shows the Customers of the one before.
   useEffect(() => {
@@ -124,9 +147,10 @@ export function PaymentsPage({
 
   if (receiving && mayReceive) {
     // Only a page with no data is replaced by a failed read. The open form, or its "Payment
-    // recorded", stays and says that the read failed (UX-45).
-    if (data === null)
-      return failed ? (
+    // recorded", stays and says that the read failed (UX-45). Without the Lease or the Customer
+    // list, Customers would be missing or have no name, so that counts as no data here.
+    if (data === null || listFailed(data))
+      return failed !== null ? (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{pyt(language, "failed")}</p>
@@ -142,7 +166,7 @@ export function PaymentsPage({
     return (
       <ReceivePayment
         api={paymentsApi}
-        customersOld={failed}
+        customersOld={failed !== null}
         data={data}
         initialCustomer={payerIds(data).includes(customerId) ? customerId : ""}
         initialPick={chargeId}
@@ -169,7 +193,7 @@ export function PaymentsPage({
           may("payments.allocations.reverse") &&
           may("credits.reverse")
         }
-        namesFailed={failed}
+        namesFailed={failed === "all"}
         onRetryNames={load}
         payerCard={payerCard}
         paymentId={receiptOf}
