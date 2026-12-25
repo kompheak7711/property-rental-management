@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { customerApi as customerClient } from "../customerClient";
 import {
   type InvoiceApi,
   InvoiceClientError,
@@ -16,7 +17,8 @@ import {
   type InvoiceResource,
 } from "../invoiceClient";
 import type { InvoicesData } from "../invoices/invoicesData";
-import type { LeaseResource } from "../leaseClient";
+import { leaseApi as leaseClient, type LeaseResource } from "../leaseClient";
+import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import {
   type PayableItem,
@@ -3094,5 +3096,515 @@ describe("UX-45 Receive payment: after no clear answer, one payment is saved onl
       expectPayments(where, server, 1, 1);
       expectResult(where, presses, FIRST_SAVED, null);
     }
+  });
+});
+
+type ListName = "Lease" | "Customer";
+
+/** A made-up Customer: a tenant has a signed Lease with a Unit, a guest has none. */
+interface Person {
+  id: string;
+  name: string;
+  unit?: string;
+  owes: boolean;
+}
+
+/** What the person who is signed in may do, apart from the two lists. */
+const RECEIVE_RIGHTS = [
+  "payments.read",
+  "payments.record",
+  "payments.allocate",
+  "receipts.read",
+  "invoices.read",
+];
+const ALL_RIGHTS = [...RECEIVE_RIGHTS, "leases.read", "customers.read"];
+
+/**
+ * The server of the three lists. The Lease and the Customer list go through the real clients. As
+ * in the real server, a person without `leases.read` gets 404 for the Lease list (lease_api.py),
+ * and a person with neither `customers.read` nor `customers.manage` gets 403 for the Customer
+ * list (customer_api.py). A list that is `down` answers 500.
+ */
+function listServer(rights: readonly string[] = ALL_RIGHTS) {
+  const people: Person[] = [
+    { id: TENANT, name: "Test Tenant", unit: "U204", owes: true },
+    { id: SECOND, name: "Second Tenant", unit: "U101", owes: false },
+    { id: GUEST, name: "Test Guest", owes: true },
+  ];
+  const down = new Set<ListName>();
+  const asked: Record<ListName, number> = { Lease: 0, Customer: 0 };
+  let gate: Promise<void> = Promise.resolve();
+  let openGate: () => void = () => undefined;
+
+  const leases = () =>
+    people.flatMap(({ id, name, unit }) =>
+      unit === undefined
+        ? []
+        : [
+            {
+              lease_id: `lease-${id}`,
+              unit_id: `unit-${unit}`,
+              unit_number: unit,
+              primary_tenant_id: id,
+              primary_tenant_name: name,
+              status: "SIGNED",
+              start_date: "2026-03-01",
+            },
+          ],
+    );
+  const customers = () =>
+    people.map(({ id, name }) => ({
+      customer_id: id,
+      legal_name: name,
+      phone_number: null,
+      active: true,
+      relationship_indicators: [],
+    }));
+  const statusOf = (name: ListName) => {
+    if (name === "Lease" && !rights.includes("leases.read")) return 404;
+    if (
+      name === "Customer" &&
+      !rights.includes("customers.read") &&
+      !rights.includes("customers.manage")
+    )
+      return 403;
+    return down.has(name) ? 500 : 200;
+  };
+
+  return {
+    rights,
+    people,
+    down,
+    asked,
+    fetch: async (path: string) => {
+      const name = /\/(leases|customers)$/.exec(path)?.[1];
+      if (name === undefined) throw new Error(`no answer for ${path}`);
+      const list = name === "leases" ? "Lease" : "Customer";
+      asked[list] += 1;
+      await gate;
+      const status = statusOf(list);
+      const body =
+        status === 200
+          ? {
+              data: list === "Lease" ? leases() : customers(),
+              page: { next_cursor: null, limit: 50 },
+              meta: { can_create: false, can_manage: false },
+            }
+          : { error: { message: "refused" } };
+      return {
+        ok: status === 200,
+        status,
+        headers: new Headers(),
+        json: () => Promise.resolve(body),
+      };
+    },
+    invoiceApi: {
+      list: () =>
+        Promise.resolve<InvoicePage>({
+          items: people
+            .filter(({ owes }) => owes)
+            .map(
+              ({ id }) =>
+                ({
+                  id: `inv-${id}`,
+                  customer_id: id,
+                  lease_id: null,
+                  status: "UNPAID",
+                  outstanding_balance: { currency: "USD", minor_units: 12_000 },
+                }) as InvoiceResource,
+            ),
+          next_cursor: null,
+          capabilities: [],
+        }),
+    },
+    /** The next reads of the Lease and the Customer list wait for `release`. */
+    hold: () => {
+      gate = new Promise((done) => {
+        openGate = done;
+      });
+    },
+    release: async () => {
+      openGate();
+      await settle();
+    },
+  };
+}
+type ListServer = ReturnType<typeof listServer>;
+
+// One object each, as in the app: a new one would make the page read again.
+const LEASE_LISTS = { list: leaseClient.list };
+const CUSTOMER_LISTS = { list: customerClient.list };
+
+/**
+ * The real page with these lists. `opened`: the address it opens with. `known`: the app has read
+ * the rights of the person already; else they are null until `rightsArrive`, as in App.tsx.
+ */
+async function openWithLists(
+  lists: ListServer,
+  opened: string,
+  {
+    known = false,
+    payments = api(),
+  }: { known?: boolean; payments?: ReturnType<typeof api> } = {},
+) {
+  cleanup();
+  vi.stubGlobal("fetch", lists.fetch);
+  const rights = new Set(lists.rights);
+  let capabilities = known ? rights : null;
+  const page = (active: boolean) => (
+    <PaymentsPage
+      active={active}
+      capabilities={capabilities}
+      customerApi={CUSTOMER_LISTS}
+      invoiceApi={lists.invoiceApi}
+      language="en"
+      leaseApi={LEASE_LISTS}
+      paymentsApi={payments}
+      propertyId="property-1"
+    />
+  );
+  window.history.replaceState(null, "", opened);
+  const view = render(page(true));
+  await settle();
+  return {
+    rightsArrive: async () => {
+      capabilities = rights;
+      view.rerender(page(true));
+      await settle();
+    },
+    /** Another page, then Receive payment: it opens with the data from before and reads again. */
+    openAgain: async () => {
+      act(() => {
+        openPageInAddress("units", true);
+      });
+      view.rerender(page(false));
+      act(() => {
+        openPageInAddress("payments", true, "receive");
+      });
+      view.rerender(page(true));
+      await settle();
+    },
+  };
+}
+
+const PAYMENTS_LIST = hashForPage("payments");
+const RECEIVE = hashForPage("payments", "receive");
+const EVERYBODY = ["Test Guest", "Second Tenant · U101", "Test Tenant · U204"];
+const FAILED_NOTICE = "the failed notice with Retry";
+const NO_NOTICE = "no notice";
+
+function noticeOf(text: string, retry: boolean): string {
+  return `the notice "${text}" ${retry ? "with" : "without"} Retry`;
+}
+const FORM_OLD = noticeOf(CUSTOMERS_OLD, true);
+const SAVED_OLD = noticeOf(SAVED_CUSTOMERS_OLD, true);
+
+/** Every notice of the page in its order, but not the green ones. */
+function noticesOnPage(): string {
+  const found = [...document.querySelectorAll(".ui-notice:not(.ok)")].map(
+    (notice) =>
+      noticeOf(
+        paragraphs(notice, "p"),
+        [...notice.querySelectorAll("button")].some(
+          (button) => button.textContent.trim() === pyt("en", "retry"),
+        ),
+      ),
+  );
+  return found.length === 0 ? NO_NOTICE : found.join(", then ");
+}
+
+function formWith(listed: readonly string[], notices: string): string {
+  return `the form with ${String(listed.length)} Customer(s) (${listed.join(", ")}) and ${notices}`;
+}
+
+/** The failed notice, or the form with who can be chosen, or the result, with the notices. */
+function pageNow(): string {
+  const shown = shownWords();
+  if (shown === FIRST_READ_FAILED) return FAILED_NOTICE;
+  if (!formShown()) return `${shown} and ${noticesOnPage()}`;
+  const listed = [...document.querySelectorAll("#rp-cust option")]
+    .slice(1)
+    .map((option) => option.textContent.trim());
+  return formWith(listed, noticesOnPage());
+}
+
+function expectNow(where: string, wanted: string) {
+  expectWords(where, wanted, pageNow());
+}
+
+function expectAsked(
+  where: string,
+  lists: ListServer,
+  wanted: Record<ListName, number>,
+) {
+  const words = ({ Lease, Customer }: Record<ListName, number>) =>
+    `the Lease list asked for ${String(Lease)} time(s) and the Customer list ${String(Customer)} time(s)`;
+  expectWords(where, words(wanted), words(lists.asked));
+}
+
+describe("UX-45 Receive payment: a Lease or Customer list that is missing is never silent", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("TEST-FE-2933 (UX-45) a Lease or Customer list that fails counts as a failed read, with Retry, so no Customer is missing or without a name and a saved payment or the open form stays as it was, and a person without the right to a list gets the form with a notice that names the list, without Retry", async () => {
+    const fails: readonly { what: string; names: readonly ListName[] }[] = [
+      { what: "the Lease list fails", names: ["Lease"] },
+      { what: "the Customer list fails", names: ["Customer"] },
+      {
+        what: "the Lease list and the Customer list fail",
+        names: ["Lease", "Customer"],
+      },
+    ];
+    const setDown = (lists: ListServer, names: readonly ListName[]) => {
+      lists.down.clear();
+      for (const name of names) lists.down.add(name);
+    };
+    let where = "";
+
+    for (const { what, names } of fails) {
+      // 1. The first load. The Customer of the address owes nothing, so only the Lease list has
+      // that Customer.
+      let lists = listServer();
+      setDown(lists, names);
+      await openWithLists(lists, hashForPage("payments", `receive:${SECOND}`));
+      where = `the first load, ${what}`;
+      expectNow(where, FAILED_NOTICE);
+      await pressRetry();
+      expectNow(`${where}, Retry fails too`, FAILED_NOTICE);
+      setDown(lists, []);
+      await pressRetry();
+      where = `${where}, then Retry answers`;
+      expectNow(where, formWith(EVERYBODY, NO_NOTICE));
+      expectTyped(where, "Second Tenant · U101", "", "");
+
+      // 2. The read after a save.
+      lists = listServer();
+      let server = paymentServer([]);
+      await openWithLists(lists, RECEIVE, {
+        payments: api({ payable: server.payable, receive: server.receive }),
+      });
+      expectNow("every list answers", formWith(EVERYBODY, NO_NOTICE));
+      await typePayment(TENANT, "400.00");
+      setDown(lists, names);
+      await sendPayment();
+      where = `the read after a save, ${what}`;
+      expectNow(where, `"Payment recorded" with RCP260101 and ${SAVED_OLD}`);
+      expectSavedFrom(where, "$400.00 from Test Tenant. Receipt RCP260101");
+      expectPayments(where, server, 1, 1);
+      const another = screen.queryByRole("button", {
+        name: pyt("en", "done_again"),
+      });
+      if (another !== null) fireEvent.click(another);
+      await settle();
+      where = `${where}, then Receive another payment`;
+      expectNow(where, formWith(EVERYBODY, FORM_OLD));
+      expectTyped(where, pyt("en", "f_choose"), "", "");
+
+      // 3. The lists are read again while the person types.
+      lists = listServer();
+      server = paymentServer([]);
+      const page = await openWithLists(lists, PAYMENTS_LIST, {
+        payments: api({ payable: server.payable, receive: server.receive }),
+      });
+      lists.hold();
+      await page.openAgain();
+      await typePayment(TENANT, "400.00");
+      setDown(lists, names);
+      await lists.release();
+      where = `read again while typing, ${what}`;
+      const expectForm = (listed: readonly string[], notices: string) => {
+        expectNow(where, formWith(listed, notices));
+        expectTyped(where, "Test Tenant · U204", "400.00", "100245789");
+      };
+      expectForm(EVERYBODY, FORM_OLD);
+
+      // 4. Retry fails again, then it answers with a new tenant.
+      await pressRetry();
+      where = `${where}, Retry fails too`;
+      expectForm(EVERYBODY, FORM_OLD);
+      lists.people.push({
+        id: "customer-new",
+        name: "New Tenant",
+        unit: "U305",
+        owes: false,
+      });
+      setDown(lists, []);
+      await pressRetry();
+      where = `${where}, then Retry answers`;
+      expectForm([...EVERYBODY, "New Tenant · U305"], NO_NOTICE);
+      expectPayments(where, server, 0, 0);
+
+      // 5. The Payments list had the failed read. Receive payment opens from it without a new one.
+      lists = listServer();
+      setDown(lists, names);
+      await openWithLists(lists, PAYMENTS_LIST);
+      act(() => {
+        openPageInAddress("payments", false, "receive");
+      });
+      await settle();
+      where = `opened from the Payments list, ${what}`;
+      expectNow(where, FAILED_NOTICE);
+      setDown(lists, []);
+      await pressRetry();
+      expectNow(`${where}, then Retry answers`, formWith(EVERYBODY, NO_NOTICE));
+    }
+
+    // 6. No clear answer and Cancel, then both lists fail: the warning, the form and the result
+    // keep the name, and the same press sends the same payment with the same key.
+    let lists = listServer();
+    const server = paymentServer(["answer lost"]);
+    const page = await openWithLists(lists, PAYMENTS_LIST, {
+      payments: api({ payable: server.payable, receive: server.receive }),
+    });
+    lists.hold();
+    await page.openAgain();
+    await typePayment(TENANT, "400.00");
+    await sendPayment();
+    await pressInConfirm(pyt("en", "cancel"));
+    setDown(lists, ["Lease", "Customer"]);
+    await lists.release();
+    where = "no clear answer, Cancel, then both lists fail";
+    const warning = noticeOf(
+      naming(NOT_KNOWN, "$400.00 from Test Tenant"),
+      false,
+    );
+    expectNow(where, formWith(EVERYBODY, `${FORM_OLD}, then ${warning}`));
+    expectTyped(where, "Test Tenant · U204", "400.00", "100245789");
+    await sendPayment();
+    where = `${where}, the same press again`;
+    expectNow(where, `"Payment recorded" with RCP260101 and ${SAVED_OLD}`);
+    expectSavedFrom(where, "$400.00 from Test Tenant. Receipt RCP260101");
+    expectPayments(where, server, 1, 1);
+
+    // 7. A list that the person may not read is not a failed read: the form opens and says which
+    // list the account cannot see, and Retry would never help.
+    const noRight: readonly {
+      what: string;
+      rights: readonly string[];
+      listed: readonly string[];
+      notice: string;
+      asked: Record<ListName, number>;
+    }[] = [
+      {
+        what: "no right to Leases",
+        rights: [...RECEIVE_RIGHTS, "customers.read"],
+        listed: ["Test Guest", "Test Tenant"],
+        notice:
+          "Your account cannot see Leases, so only Customers with an unpaid Invoice are listed.",
+        asked: { Lease: 0, Customer: 1 },
+      },
+      {
+        what: "no right to Customers",
+        rights: [...RECEIVE_RIGHTS, "leases.read"],
+        listed: ["Customer", "Second Tenant · U101", "Test Tenant · U204"],
+        notice:
+          'Your account cannot see Customers, so a Customer without a Lease is listed only as "Customer".',
+        asked: { Lease: 1, Customer: 0 },
+      },
+      {
+        what: "no right to Leases or Customers",
+        rights: RECEIVE_RIGHTS,
+        listed: ["Customer", "Customer"],
+        notice:
+          "Your account cannot see Leases or Customers, so only Customers with an unpaid Invoice are listed, without their names.",
+        asked: { Lease: 0, Customer: 0 },
+      },
+    ];
+    for (const { what, rights, listed, notice, asked } of noRight) {
+      const form = formWith(listed, noticeOf(notice, false));
+      lists = listServer(rights);
+      const payments = paymentServer([]);
+      await openWithLists(lists, RECEIVE, {
+        known: true,
+        payments: api({ payable: payments.payable, receive: payments.receive }),
+      });
+      expectNow(what, form);
+      expectAsked(what, lists, asked);
+      // The notice is about who can be chosen, so the result does not have it.
+      await typePayment(GUEST, "120.00");
+      await sendPayment();
+      where = `${what}, a payment is saved`;
+      expectNow(where, `"Payment recorded" with RCP260101 and ${NO_NOTICE}`);
+      expectPayments(where, payments, 1, 1);
+
+      // The app does not know the rights yet, so the page asks for the list and is refused. When
+      // the rights arrive, the page reads again by itself, without a press on Retry.
+      lists = listServer(rights);
+      const late = await openWithLists(lists, RECEIVE);
+      where = `${what}, the rights are not known yet`;
+      expectNow(where, FAILED_NOTICE);
+      expectAsked(where, lists, { Lease: 1, Customer: 1 });
+      await late.rightsArrive();
+      where = `${what}, the rights arrive after the first read failed`;
+      expectNow(where, form);
+      expectAsked(where, lists, {
+        Lease: 1 + asked.Lease,
+        Customer: 1 + asked.Customer,
+      });
+    }
+
+    // The right to manage Customers is enough to read them.
+    lists = listServer([...RECEIVE_RIGHTS, "leases.read", "customers.manage"]);
+    await openWithLists(lists, RECEIVE, { known: true });
+    where = "the right to manage Customers, not to read them";
+    expectNow(where, formWith(EVERYBODY, NO_NOTICE));
+    expectAsked(where, lists, { Lease: 1, Customer: 1 });
+
+    // One list may not be read and the other one fails: the notice with Retry comes first.
+    lists = listServer([...RECEIVE_RIGHTS, "customers.read"]);
+    const both = await openWithLists(lists, PAYMENTS_LIST, { known: true });
+    setDown(lists, ["Customer"]);
+    await both.openAgain();
+    expectNow(
+      "no right to Leases, read again, the Customer list fails",
+      formWith(
+        ["Test Guest", "Test Tenant"],
+        `${FORM_OLD}, then ${noticeOf(noRight[0]?.notice ?? "", false)}`,
+      ),
+    );
+
+    // 8. The Receipt has the name from the Customer list, so a failed Lease list is not a failed
+    // read of the names there.
+    lists = listServer();
+    setDown(lists, ["Lease"]);
+    await openWithLists(lists, hashForPage("payments", "receipt:payment-1"), {
+      payments: api({
+        receipt: vi.fn(() =>
+          Promise.resolve({
+            paymentId: "payment-1",
+            receiptId: "receipt-1",
+            receiptNumber: "RCP260045",
+            status: "RECEIVED" as const,
+            customerId: TENANT,
+            receivedAt: "2026-11-05T10:24:00+07:00",
+            currency: "USD" as const,
+            receivedMinor: 40_000,
+            usdCents: 40_000,
+            rate: null,
+            methodName: "Cash",
+            methodCode: "CASH",
+            reference: null,
+            payerNote: null,
+            receivedBy: null,
+            left: 0,
+            lines: [],
+            reprints: [],
+            reprintCount: 0,
+          }),
+        ),
+      }),
+    });
+    const receiptOf = (name: boolean, notice: boolean) =>
+      `the Receipt ${name ? "with" : "without"} the name of the Customer and ${notice ? "the" : "no"} notice that the names could not be loaded`;
+    const receiptWords = document.body.textContent;
+    expectWords(
+      "the Receipt, the Lease list fails",
+      receiptOf(true, false),
+      receiptOf(
+        receiptWords.includes("Test Tenant"),
+        receiptWords.includes(pyt("en", "rc_names_failed")),
+      ),
+    );
   });
 });
