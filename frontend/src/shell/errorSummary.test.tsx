@@ -4,6 +4,7 @@
 // box, as before.
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -139,6 +140,105 @@ const save = () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 };
 
+const anAmount = (value: string) => (value === "" ? "Enter an amount" : null);
+
+/** The boxes of LiveForm that have a check, in the form's order. */
+const LIVE_BOXES: readonly {
+  id: string;
+  label: string;
+  /** The red message for this value; null when the box is right. */
+  check: (value: string) => string | null;
+}[] = [
+  {
+    id: "rent",
+    label: "Rent",
+    check: (value) => (value === "" ? "Enter the rent" : null),
+  },
+  { id: "water", label: "Water", check: anAmount },
+  {
+    id: "start",
+    label: "Start date",
+    check: (value) =>
+      value === ""
+        ? "Enter the start date"
+        : /^\d{2}\/\d{2}\/\d{4}$/.test(value)
+          ? null
+          : "Enter the start date as dd/mm/yyyy",
+  },
+  { id: "deposit", label: "Deposit", check: anAmount },
+  {
+    id: "guarantor",
+    label: "Guarantor",
+    check: (value) => (value === "" ? "Enter a name" : null),
+  },
+];
+
+/**
+ * A long form that marks its boxes from the first press on, and then after every change: a mark
+ * goes as soon as its box is right and comes back when it is wrong again (as New purchase does).
+ * The box Guarantor can be taken off the page.
+ */
+function LiveForm({ start }: { start: Record<string, string> }) {
+  useFocusAfterRefusedForm();
+  const [values, setValues] = useState(start);
+  const [pressed, setPressed] = useState(false);
+  const [guarantor, setGuarantor] = useState(true);
+  return (
+    <>
+      <ErrorSummaries language="en" />
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          setPressed(true);
+        }}
+      >
+        {LIVE_BOXES.filter(({ id }) => guarantor || id !== "guarantor").map(
+          ({ id, label, check }) => {
+            const value = values[id] ?? "";
+            const message = pressed ? check(value) : null;
+            return (
+              <div className="ui-field" key={id}>
+                <label htmlFor={id}>{label}</label>
+                <input
+                  aria-describedby={message === null ? undefined : `${id}-err`}
+                  aria-invalid={message !== null}
+                  id={id}
+                  onChange={(event) => {
+                    const typed = event.target.value;
+                    setValues((all) => ({ ...all, [id]: typed }));
+                  }}
+                  value={value}
+                />
+                {message !== null && (
+                  <p className="ui-error" id={`${id}-err`}>
+                    {message}
+                  </p>
+                )}
+              </div>
+            );
+          },
+        )}
+        {Array.from({ length: 6 }, (_, index) => (
+          <Box
+            id={`x${String(index)}`}
+            key={index}
+            label={`Note ${String(index)}`}
+          />
+        ))}
+        <button
+          onClick={() => {
+            setGuarantor(false);
+          }}
+          type="button"
+        >
+          Remove guarantor
+        </button>
+        <button type="submit">Save</button>
+      </form>
+    </>
+  );
+}
+
 describe("Error summary on long forms", () => {
   it("TEST-FE-2569 a refused long form shows an error summary at its top whose lines move the cursor to each wrong box; a short form has none", async () => {
     // 2 boxes + 6 notes + 1 group of option buttons = 9 fields: long. The hidden box and the
@@ -237,6 +337,217 @@ describe("Error summary on long forms", () => {
     });
     expect(within(khmer).getAllByRole("button")[0]?.textContent).toBe(
       "Rent៖ Enter the rent",
+    );
+  });
+
+  it("TEST-FE-2934 (UX-42, UX-46) the error summary of a long form follows the marks: a line goes with its mark without a new press", async () => {
+    const RENT = "Rent: Enter the rent";
+    const WATER = "Water: Enter an amount";
+    const START = "Start date: Enter the start date";
+    const START_FORM = "Start date: Enter the start date as dd/mm/yyyy";
+    const DEPOSIT = "Deposit: Enter an amount";
+    const GUARANTOR = "Guarantor: Enter a name";
+    const LIVE = '[aria-live], [role="alert"], [role="status"]';
+
+    const tick = () =>
+      act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+    const press = async () => {
+      save();
+      await tick();
+    };
+    /** Changes a box and leaves the cursor where it is. */
+    const change = async (label: string, value: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      await tick();
+    };
+    /** Changes a box as a person does: the cursor is in it. */
+    const type = async (label: string, value: string) => {
+      screen.getByLabelText(label).focus();
+      await change(label, value);
+    };
+    const removeGuarantor = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove guarantor" }));
+      await tick();
+    };
+
+    const summary = () => screen.queryByRole("group", { name: /^Check/ });
+    const lineButtons = () =>
+      Array.from(summary()?.querySelectorAll("button") ?? []);
+
+    /** The summary has just these lines, in this order, with their number in its heading. */
+    const summaryHas = (moment: string, expected: readonly string[]) => {
+      const lines = lineButtons().map((line) => line.textContent);
+      const heading =
+        summary()?.querySelector(".ui-errsum-head")?.textContent ?? "";
+      const wrong = [
+        ...lines
+          .filter((line) => !expected.includes(line))
+          .map((line) => `still has the line "${line}"`),
+        ...expected
+          .filter((line) => !lines.includes(line))
+          .map((line) => `has no line "${line}"`),
+      ];
+      const found =
+        wrong.length > 0
+          ? wrong.join(" and ")
+          : `has the lines "${lines.join('", "')}"`;
+      expect
+        .soft(
+          { heading, lines },
+          `the summary ${found} ${moment}: ${String(lines.length)} lines under "${heading}", ${String(expected.length)} expected`,
+        )
+        .toEqual({
+          heading:
+            expected.length === 0
+              ? ""
+              : expected.length === 1
+                ? "Check this box"
+                : `Check these ${String(expected.length)} boxes`,
+          lines: expected,
+        });
+    };
+
+    /** Where the cursor is, in words. */
+    const cursor = () => {
+      const at = document.activeElement;
+      if (at === null || at === document.body) return "nothing";
+      if (at === summary()) return "the summary";
+      if (at instanceof HTMLButtonElement)
+        return `the line "${at.textContent}"`;
+      return at instanceof HTMLInputElement
+        ? `the box ${at.labels?.[0]?.textContent ?? at.id}`
+        : at.tagName;
+    };
+    const cursorOn = (moment: string, expected: string) => {
+      const at = cursor();
+      expect
+        .soft(at, `the cursor is on ${at}, not on ${expected}, ${moment}`)
+        .toBe(expected);
+    };
+    /** Puts the cursor on a line of the summary, or says that the line is not there. */
+    const toLine = (moment: string, text: string) => {
+      const line = lineButtons().find((one) => one.textContent === text);
+      expect
+        .soft(
+          line !== undefined,
+          `the summary has no line "${text}" to put the cursor on ${moment}`,
+        )
+        .toBe(true);
+      line?.focus();
+      return line;
+    };
+    /** A screen reader is told nothing by itself when a line comes or goes. */
+    const quiet = (moment: string) => {
+      const box = summary();
+      expect
+        .soft(
+          box !== null &&
+            (box.closest(LIVE) !== null || box.querySelector(LIVE) !== null),
+          `the summary is read aloud by itself (aria-live, alert or status) ${moment}`,
+        )
+        .toBe(false);
+    };
+
+    render(<LiveForm start={{ water: "5", guarantor: "Made-up name" }} />);
+    await press();
+    summaryHas("after the first press", [RENT, START, DEPOSIT]);
+    quiet("after the first press");
+
+    // A line goes with its mark, and the number goes down.
+    await type("Rent", "300");
+    summaryHas("after Rent was put right", [START, DEPOSIT]);
+    cursorOn("while Rent is typed", "the box Rent");
+    quiet("after Rent was put right");
+
+    // The box is still wrong for another reason: its line says the new message.
+    await type("Start date", "1 December");
+    summaryHas('after "1 December" was typed in Start date', [
+      START_FORM,
+      DEPOSIT,
+    ]);
+    cursorOn("while Start date is typed", "the box Start date");
+
+    // A box that is marked after the press gets its line, at its place in the form's order.
+    await type("Water", "");
+    summaryHas("after Water was emptied", [WATER, START_FORM, DEPOSIT]);
+    cursorOn("while Water is emptied", "the box Water");
+    quiet("after Water was emptied");
+    await type("Guarantor", "");
+    summaryHas("after Guarantor was emptied", [
+      WATER,
+      START_FORM,
+      DEPOSIT,
+      GUARANTOR,
+    ]);
+
+    // A box that is taken off the page takes its line with it.
+    await removeGuarantor();
+    summaryHas("after the box Guarantor was taken off the page", [
+      WATER,
+      START_FORM,
+      DEPOSIT,
+    ]);
+
+    // Water and Deposit have one message: only the line of Water goes, and the line that stays
+    // leads to Deposit.
+    await type("Water", "6");
+    summaryHas("after Water was put right", [START_FORM, DEPOSIT]);
+    const deposit = toLine("after Water was put right", DEPOSIT);
+    if (deposit !== undefined) fireEvent.click(deposit);
+    cursorOn(`after a press on the line "${DEPOSIT}"`, "the box Deposit");
+
+    await type("Deposit", "100");
+    summaryHas("after Deposit was put right", [START_FORM]);
+
+    // The last line takes the summary away.
+    await type("Start date", "01/12/2026");
+    summaryHas("after every box was put right", []);
+    cursorOn("after every box was put right", "the box Start date");
+    expect(document.querySelector(".ui-errsum-place")).toBeNull();
+
+    // A summary that is gone comes back only at a press.
+    await type("Rent", "");
+    summaryHas("after Rent was emptied, before a press", []);
+    await press();
+    summaryHas("after a press with Rent empty", [RENT]);
+    cleanup();
+
+    // The cursor is on a line, and a box changes without it. A line that stays keeps the cursor.
+    render(<LiveForm start={{ water: "5", guarantor: "Made-up name" }} />);
+    await press();
+    toLine("after the first press", DEPOSIT);
+    await change("Rent", "300");
+    cursorOn("after the line of Rent went", `the line "${DEPOSIT}"`);
+    // Its own line goes and another stays: the cursor goes to the summary.
+    await change("Deposit", "100");
+    cursorOn("after the line of Deposit went from under it", "the summary");
+    // The last line goes: the cursor goes to the box of that line.
+    toLine("after Deposit was put right", START);
+    await change("Start date", "01/12/2026");
+    cursorOn(
+      "after the last line, of Start date, went from under it",
+      "the box Start date",
+    );
+    cleanup();
+
+    // The last line goes with its box: the cursor goes to the first field of the form.
+    render(
+      <LiveForm
+        start={{ rent: "300", water: "5", start: "01/12/2026", deposit: "100" }}
+      />,
+    );
+    await press();
+    summaryHas("after a press with only Guarantor empty", [GUARANTOR]);
+    toLine("after a press with only Guarantor empty", GUARANTOR);
+    await removeGuarantor();
+    summaryHas("after the only wrong box was taken off the page", []);
+    cursorOn(
+      "after the last line went from under it with its box Guarantor",
+      "the box Rent",
     );
   });
 });
