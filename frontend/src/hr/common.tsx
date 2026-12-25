@@ -6,7 +6,8 @@ import "./hr.css";
 
 import { type ReactNode, useId, useState } from "react";
 
-import { usdFromCents } from "../shell/format";
+import { isDay } from "../shell/DateInput";
+import { todayInPhnomPenh, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
 import type { Language } from "../signInText";
 import { serverWords } from "../shell/serverText";
@@ -290,6 +291,22 @@ export function amountProblem(
 ): "amount_high" | "amount_bad" | null {
   if ((typedCents(typed) ?? 0) > MOST_CENTS) return "amount_high";
   return centsOf(typed) === null ? "amount_bad" : null;
+}
+
+/** The latest day a form takes: the server's day when the page was read, or today in Phnom Penh by
+ * the device's clock when that is later, so a page left open past midnight takes the new day. */
+export function latestDay(today: string): string {
+  const now = todayInPhnomPenh();
+  return now > today ? now : today;
+}
+
+/** What is wrong with a day that cannot be later than today: not a real day, or too late. */
+export function dayProblem(
+  day: string,
+  today: string,
+): "day_bad" | "day_late" | null {
+  if (!isDay(day)) return "day_bad";
+  return day > latestDay(today) ? "day_late" : null;
 }
 
 /** A typed time "7:05" or "07:05" as "07:05"; null when it is not a time. */

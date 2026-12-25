@@ -243,6 +243,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2920 | `hr/HrPages.test.tsx` | UX-46 |
 | TEST-FE-2936, 2938, 2940 | `hr/HrPages.test.tsx` | UX-46 |
 | TEST-FE-2942, 2944 | `hr/HrPages.test.tsx` | UX-46 |
+| TEST-FE-2946, 2948 | `hr/HrPages.test.tsx` | UX-46 |
 | TEST-FE-2924 | `products/ProductsPage.test.tsx` | UX-46 |
 | TEST-FE-2930 | `products/ProductsPage.test.tsx` | UX-46 |
 | TEST-FE-2926 | `products/UnitInventory.test.tsx` | UX-46 |

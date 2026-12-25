@@ -4003,10 +4003,14 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
     fillId(dialog());
   };
 
+  /** The label of a box. One repayment plan starts with the name of the Monthly installment box. */
+  const labelOf = (name: string) =>
+    name === "Monthly installment" ? MONTHLY_BOX : new RegExp(`^${name}`);
+
   /** A box by its label, or a group of option buttons by its legend. */
   const boxOf = (name: string): HTMLElement => {
     if (name !== "Sex" && name !== "Contract type")
-      return within(dialog()).getByLabelText(new RegExp(`^${name}`));
+      return within(dialog()).getByLabelText(labelOf(name));
     const group = within(dialog())
       .getByText(name, { selector: "legend" })
       .closest("fieldset");
@@ -4540,17 +4544,22 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
   const BAD_ABA_NUMBER = "Enter the ABA account number, 6 to 30 digits.";
   const SAVED_NUMBER = "000 123 456";
 
-  interface PayForm {
+  interface MarkedForm {
     form: string;
     button: string;
     /** A long form lists its wrong boxes at the top. */
     summary: boolean;
     /** The boxes to look at, in the form's order. */
     boxes: readonly string[];
-    /** Opens the form with every box right and an ABA account. */
+    /** What the server has for this form, when it is not the sample data. */
+    data?: () => Partial<HrApi>;
+    /** Opens the form with every box right. */
     open: (api: HrApi) => Promise<void>;
     /** Every request that was sent. */
     sent: (api: HrApi) => Record<string, unknown>[];
+  }
+  /** `open` also gives an ABA account. */
+  interface PayForm extends MarkedForm {
     /** The salary and the account in a request. */
     pay: (body: Record<string, unknown>) => unknown;
   }
@@ -4624,36 +4633,41 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
   }
 
   /** The server does not answer, so a form that was sent stays open for the check. */
-  const silentApi = () =>
+  const silentApi = (data: Partial<HrApi> = {}) =>
     fakeApi({
       addEmployee: vi.fn(() => new Promise<EmployeeDetail>(() => undefined)),
       employeeStep: vi.fn(() => new Promise<EmployeeDetail>(() => undefined)),
+      addLoan: vi.fn(() => new Promise<void>(() => undefined)),
+      payOutLoan: vi.fn(() => new Promise<void>(() => undefined)),
+      payrollStep: vi.fn(() => new Promise<PayrollDetail>(() => undefined)),
+      paySalary: vi.fn(() => new Promise<void>(() => undefined)),
+      ...data,
     });
 
   /** Sent, or on its way: the button is off while the form saves. */
-  const wasSent = (on: PayForm, api: HrApi) =>
+  const wasSent = (on: MarkedForm, api: HrApi) =>
     on.sent(api).length > 0 ||
     dialog().querySelector('button[type="submit"]:disabled') !== null;
 
   /** These boxes are marked, each with its message, and no other box of the form is. */
   const expectMarks = (
-    on: PayForm,
+    on: MarkedForm,
     wrong: readonly Refused[],
     moment: string,
   ) => {
     for (const name of on.boxes) {
       const message = wrong.find((one) => one.name === name)?.message ?? null;
-      // With Cash the form has no ABA boxes.
+      // With Cash the form has no ABA boxes, and a loan paid back at once has no installment.
       if (
         message === null &&
-        within(dialog()).queryByLabelText(new RegExp(`^${name}`)) === null
+        within(dialog()).queryByLabelText(labelOf(name)) === null
       )
         continue;
       expectBox(on.form, name, message, moment, on.summary);
     }
   };
 
-  const expectEmptyFoot = (on: PayForm, moment: string) => {
+  const expectEmptyFoot = (on: MarkedForm, moment: string) => {
     const foot = [...dialog().querySelectorAll('.ui-error[role="alert"]')].map(
       (one) => one.textContent,
     );
@@ -4663,22 +4677,25 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
   };
 
   const give = (wrong: readonly Refused[], value: "typed" | "right") => {
-    for (const one of wrong) type(new RegExp(`^${one.name}`), one[value]);
+    for (const one of wrong) type(labelOf(one.name), one[value]);
   };
 
   /** A press with these wrong values, in the form's order: nothing is sent, and each box is
-   * marked. Put right, the marks go without a press, and the form is sent. Gives the request. */
+   * marked. Put right, the marks go without a press, and the form is sent. Gives the request.
+   * `when` is added to the words of a failure. */
   const expectRefused = async (
-    on: PayForm,
+    on: MarkedForm,
     wrong: readonly Refused[],
+    when = "",
   ): Promise<Record<string, unknown> | undefined> => {
-    const api = silentApi();
+    const api = silentApi(on.data?.());
     await on.open(api);
     give(wrong, "typed");
     await press(on.button);
-    const values = wrong
-      .map((one) => `"${one.typed}" in the ${one.name} box`)
-      .join(" and ");
+    const values =
+      wrong
+        .map((one) => `"${one.typed}" in the ${one.name} box`)
+        .join(" and ") + when;
     const moment = `after a press with ${values}`;
     const sent = wasSent(on, api);
     expect.soft(sent, `${on.form}: ${values} was sent`).toBe(false);
@@ -4687,7 +4704,7 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
     // A form that was sent is busy: the rest cannot be measured.
     if (sent) return undefined;
     const first = wrong[0]?.name ?? "";
-    cursorOn(on.form, first, new RegExp(`^${first}`), moment);
+    cursorOn(on.form, first, labelOf(first), moment);
     give(wrong, "right");
     await tick();
     expectMarks(on, [], `${moment}, then put right without a press`);
@@ -4954,6 +4971,586 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
         [salary("12,5", MESSAGE)],
         'after "1,000,000.00" was refused and changed to "12,5"',
       );
+    }
+  });
+
+  // T91 part 2: New salary loan, Payroll's Add item, and "Paid on" in Pay out loan and Mark paid.
+  const LATE_DATE = "Choose today or an earlier date.";
+  const BEFORE_LOAN = "Choose the loan date or a later date.";
+  const OVER_LOAN =
+    "The monthly installment cannot be more than the loan amount.";
+  const OVER_LIMIT = "Over the limit $150.00";
+  const SERVER_SAID = "Made-up refusal of the server.";
+
+  interface StepForm extends MarkedForm {
+    /** The server refuses the first request. */
+    refuse: (api: HrApi, error: HrError) => void;
+  }
+
+  /** The device's own clock, as a day and a time in Phnom Penh. The pages were read on
+   * 05/11/2026. */
+  const deviceClock = (moment: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${moment}:00+07:00`));
+  };
+  const ON_THE_DAY = "2026-11-05T10:00";
+
+  const wrongReason = (typed: string): Refused => ({
+    name: "Reason",
+    typed,
+    message: NO_REASON,
+    right: "Made-up reason",
+  });
+  const wrongDay = (name: string, typed: string, message: string): Refused => ({
+    name,
+    typed,
+    message,
+    // The day of the sample loan, so that day itself is right in Pay out loan.
+    right: "04/11/2026",
+  });
+  /** What each date box refuses: empty, half typed, not a real day, and later than today. */
+  const wrongDays = (name: string): Refused[] => [
+    wrongDay(name, "", NO_DATE),
+    wrongDay(name, "05/1", NO_DATE),
+    wrongDay(name, "31/02/2026", NO_DATE),
+    wrongDay(name, "06/11/2026", LATE_DATE),
+  ];
+
+  /** A form with these values is sent, with no mark and nothing at the foot. */
+  const expectTaken = async (
+    on: MarkedForm,
+    words: string,
+    fill: () => void,
+    sent: Record<string, unknown>,
+  ) => {
+    const api = silentApi(on.data?.());
+    await on.open(api);
+    fill();
+    await press(on.button);
+    const moment = `after a press with ${words}`;
+    expectMarks(on, [], moment);
+    expectEmptyFoot(on, moment);
+    const went = wasSent(on, api);
+    expect.soft(went, `${on.form}: ${words} was not sent`).toBe(true);
+    if (!went) return;
+    await waitFor(() => {
+      expect(on.sent(api), `${on.form}: the requests`).toHaveLength(1);
+    });
+    expect
+      .soft(on.sent(api)[0], `${on.form}: the request sent for ${words}`)
+      .toMatchObject(sent);
+  };
+
+  /** An older message of the server goes with the next press that the form refuses. */
+  const expectOldMessageGone = async (on: StepForm, wrong: Refused) => {
+    const api = silentApi(on.data?.());
+    on.refuse(api, new HrError(422, SERVER_SAID));
+    await on.open(api);
+    await press(on.button);
+    await within(dialog()).findByText(new RegExp(SERVER_SAID));
+    give([wrong], "typed");
+    await press(on.button);
+    const value = `"${wrong.typed}" in the ${wrong.name} box, with an older message of the server`;
+    expect.soft(on.sent(api).length, `${on.form}: ${value}, was sent`).toBe(1);
+    expectMarks(on, [wrong], `after a press with ${value}`);
+    expectEmptyFoot(on, `after a press with ${value}`);
+  };
+
+  /** The latest day of a date box is the server's day when the page was read, or the device's day
+   * in Phnom Penh when that is later. The calendar offers the same days as the check takes. */
+  const expectLatestDay = async (
+    on: MarkedForm,
+    name: string,
+    key: "requested_on" | "paid_on",
+  ) => {
+    const iso = (day: string) => day.split("/").reverse().join("-");
+    for (const [clock, today, tomorrow] of [
+      // After midnight, on a page that was left open.
+      ["2026-11-06T00:10", "06/11/2026", "07/11/2026"],
+      // The device's clock is a day behind.
+      ["2026-11-04T10:00", "05/11/2026", "06/11/2026"],
+    ] as const) {
+      deviceClock(clock);
+      const when = ` (page read on 2026-11-05, device's clock at ${clock})`;
+      const api = silentApi(on.data?.());
+      await on.open(api);
+      fireEvent.click(
+        within(dialog()).getByRole("button", { name: "Calendar" }),
+      );
+      const inCalendar = (day: string) =>
+        within(dialog()).getByRole<HTMLButtonElement>("button", { name: day });
+      const closed = inCalendar(today).disabled;
+      expect
+        .soft(
+          closed,
+          `${on.form}: the calendar of the ${name} box does not let a person choose ${today}${when}`,
+        )
+        .toBe(false);
+      expect
+        .soft(
+          inCalendar(tomorrow).disabled,
+          `${on.form}: the calendar of the ${name} box lets a person choose ${tomorrow}${when}`,
+        )
+        .toBe(true);
+      if (closed) type(labelOf(name), today);
+      else fireEvent.click(inCalendar(today));
+      await press(on.button);
+      expectMarks(on, [], `after a press with ${today}${when}`);
+      const went = wasSent(on, api);
+      expect
+        .soft(
+          went,
+          `${on.form}: ${today} in the ${name} box was not sent${when}`,
+        )
+        .toBe(true);
+      if (went) {
+        await waitFor(() => {
+          expect(on.sent(api), `${on.form}: the requests`).toHaveLength(1);
+        });
+        expect
+          .soft(
+            on.sent(api)[0]?.[key],
+            `${on.form}: the day sent for ${today} in the ${name} box${when}`,
+          )
+          .toBe(iso(today));
+      }
+
+      const body = await expectRefused(
+        on,
+        [{ ...wrongDay(name, tomorrow, LATE_DATE), right: today }],
+        when,
+      );
+      if (body !== undefined)
+        expect
+          .soft(body[key], `${on.form}: the day sent once put right${when}`)
+          .toBe(iso(today));
+    }
+    deviceClock(ON_THE_DAY);
+  };
+
+  /** New salary loan of $120.00 for a person with this salary; `monthly` pays back $60.00 each
+   * month. Half of the salary is the limit: $150.00 for $300.00. */
+  const loanForm = (
+    monthly: boolean,
+    salary: number | null = 30_000,
+  ): StepForm => ({
+    form: "New salary loan",
+    button: "Send for approval",
+    summary: false,
+    boxes: ["Amount", "Monthly installment", "From", "Reason"],
+    data: () => ({
+      employees: vi.fn(() =>
+        Promise.resolve([
+          {
+            ...DARA,
+            pay:
+              salary === null
+                ? null
+                : {
+                    effective_date: "2026-08-22",
+                    monthly_salary_usd_cents: salary,
+                    payment_method: "CASH_USD" as const,
+                    aba_account_name: null,
+                    aba_account_number: null,
+                  },
+          },
+        ]),
+      ),
+    }),
+    open: async (api) => {
+      await openNewLoan(api);
+      type(/^Amount/, "120");
+      if (!monthly) return;
+      fireEvent.click(within(dialog()).getByLabelText(MONTHLY_PLAN));
+      type(MONTHLY_BOX, "60");
+    },
+    sent: (api) => vi.mocked(api.addLoan).mock.calls.map(([, body]) => body),
+    refuse: (api, error) => {
+      vi.mocked(api.addLoan).mockRejectedValueOnce(error);
+    },
+  });
+
+  it("TEST-FE-2946 (UX-46, T91) New salary loan marks at its own box, and does not send, a missing reason, a date that is not a real day or is later than today, a loan over the limit and a monthly installment over the loan", async () => {
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    deviceClock(ON_THE_DAY);
+    const amount = (
+      typed: string,
+      message: string,
+      right = "120",
+    ): Refused => ({
+      name: "Amount",
+      typed,
+      message,
+      right,
+    });
+    const each = (typed: string, message: string, right = "60"): Refused => ({
+      name: "Monthly installment",
+      typed,
+      message,
+      right,
+    });
+    const plain = loanForm(false);
+    const monthly = loanForm(true);
+    // Half of $333.33 is $166.665: the server rounds the limit down.
+    const odd = loanForm(false, 33_333);
+    const noSalary = loanForm(false, null);
+
+    // The form, its wrong boxes, and what is sent once they are put right.
+    const refused: [StepForm, Refused[], Record<string, unknown>][] = [
+      [plain, [wrongReason("")], {}],
+      [plain, [wrongReason("   ")], {}],
+      ...wrongDays("From").map(
+        (day): [StepForm, Refused[], Record<string, unknown>] => [
+          plain,
+          [day],
+          { requested_on: "2026-11-04" },
+        ],
+      ),
+      [
+        plain,
+        [amount("150.01", OVER_LIMIT, "150")],
+        { amount_usd_cents: 15_000 },
+      ],
+      [plain, [amount("1,000,000.00", OVER_LIMIT)], {}],
+      // Eight digits: the amount is clear, only too high.
+      [plain, [amount("10000000", OVER_LIMIT)], {}],
+      [
+        odd,
+        [amount("166.67", "Over the limit $166.66", "166.66")],
+        { amount_usd_cents: 16_666 },
+      ],
+      [
+        noSalary,
+        [amount("1,000,000.00", TOO_HIGH, "999,999.99")],
+        { amount_usd_cents: 99_999_999 },
+      ],
+      [noSalary, [amount("10000000", TOO_HIGH)], {}],
+      [
+        monthly,
+        [each("120.01", OVER_LOAN, "120")],
+        { monthly_repayment_usd_cents: 12_000 },
+      ],
+      [
+        monthly,
+        [each("1,000,000.00", OVER_LOAN)],
+        { monthly_repayment_usd_cents: 6_000 },
+      ],
+      [
+        monthly,
+        [each("10000000", OVER_LOAN)],
+        { monthly_repayment_usd_cents: 6_000 },
+      ],
+      // The loan is not clear, so the installment is compared with the highest amount only.
+      [
+        monthly,
+        [amount("12,5", MESSAGE), each("1,000,000.00", TOO_HIGH)],
+        { monthly_repayment_usd_cents: 6_000 },
+      ],
+      // Every wrong box is marked in one press.
+      [
+        monthly,
+        [
+          amount("200", OVER_LIMIT),
+          each("200.01", OVER_LOAN),
+          wrongDay("From", "06/11/2026", LATE_DATE),
+          wrongReason("   "),
+        ],
+        {
+          monthly_repayment_usd_cents: 6_000,
+          requested_on: "2026-11-04",
+        },
+      ],
+      [
+        monthly,
+        [
+          amount("", MESSAGE),
+          each("", MESSAGE),
+          wrongDay("From", "", NO_DATE),
+          wrongReason(""),
+        ],
+        {
+          monthly_repayment_usd_cents: 6_000,
+          requested_on: "2026-11-04",
+        },
+      ],
+    ];
+    const usual = {
+      amount_usd_cents: 12_000,
+      requested_on: "2026-11-05",
+      reason: "Made-up reason",
+    };
+    for (const [on, wrong, sent] of refused) {
+      const body = await expectRefused(on, wrong);
+      if (body !== undefined)
+        expect
+          .soft(body, `${on.form}: the loan that was sent once put right`)
+          .toMatchObject({ ...usual, ...sent });
+    }
+
+    // What the server takes is sent, with no mark.
+    for (const [on, words, fill, sent] of [
+      [
+        plain,
+        'the Amount "150", exactly the limit',
+        () => {
+          type(/^Amount/, "150");
+        },
+        { ...usual, amount_usd_cents: 15_000 },
+      ],
+      [
+        odd,
+        'the Amount "166.66", exactly the limit',
+        () => {
+          type(/^Amount/, "166.66");
+        },
+        { ...usual, amount_usd_cents: 16_666 },
+      ],
+      [
+        noSalary,
+        'the Amount "999,999.99" and no salary known',
+        () => {
+          type(/^Amount/, "999,999.99");
+        },
+        { ...usual, amount_usd_cents: 99_999_999 },
+      ],
+      [
+        monthly,
+        'the Monthly installment "120", the whole loan',
+        () => {
+          type(MONTHLY_BOX, "120");
+        },
+        { ...usual, monthly_repayment_usd_cents: 12_000 },
+      ],
+      [
+        monthly,
+        "an installment over the loan, typed before the other plan was chosen",
+        () => {
+          type(MONTHLY_BOX, "500");
+          fireEvent.click(
+            within(dialog()).getByLabelText("In full from the next salary"),
+          );
+        },
+        { ...usual, repayment_plan: "NEXT_SALARY" },
+      ],
+    ] as const)
+      await expectTaken(on, words, fill, sent);
+
+    await expectLatestDay(plain, "From", "requested_on");
+
+    // The installment is judged against the loan: its mark stays while the loan is not clear, and
+    // goes when a higher loan makes it right.
+    const api = silentApi(monthly.data?.());
+    await monthly.open(api);
+    type(MONTHLY_BOX, "130");
+    await press(monthly.button);
+    if (!wasSent(monthly, api)) {
+      type(/^Amount/, "12,5");
+      await tick();
+      expectMarks(
+        monthly,
+        [each("130", OVER_LOAN)],
+        'after "130" was refused for a loan of "120" and the loan was changed to "12,5"',
+      );
+      type(/^Amount/, "130");
+      await tick();
+      expectMarks(
+        monthly,
+        [],
+        "after a higher loan made the installment right",
+      );
+      await press(monthly.button);
+      await waitFor(() => {
+        expect(
+          monthly.sent(api),
+          "New salary loan: the loan sent with an installment of the same amount",
+        ).toMatchObject([
+          { amount_usd_cents: 13_000, monthly_repayment_usd_cents: 13_000 },
+        ]);
+      });
+    }
+
+    // The limit is said once: while the amount is typed, and then at the box.
+    const limit = silentApi(plain.data?.());
+    await plain.open(limit);
+    type(/^Amount/, "200");
+    const said = (moment: string) => {
+      const times = within(dialog()).queryAllByText(OVER_LIMIT).length;
+      expect
+        .soft(
+          times,
+          `New salary loan: "${OVER_LIMIT}" is there ${String(times)} times, ${moment}`,
+        )
+        .toBe(1);
+    };
+    said('with "200" typed, before the press');
+    await press(plain.button);
+    said('after a press with "200" in the Amount box');
+
+    for (const [on, wrong] of [
+      [plain, wrongReason("")],
+      [plain, wrongDay("From", "", NO_DATE)],
+      [plain, amount("200", OVER_LIMIT)],
+      [monthly, each("120.01", OVER_LOAN)],
+    ] as const)
+      await expectOldMessageGone(on, wrong);
+  });
+
+  it("TEST-FE-2948 (UX-46, T91) Payroll's Add item marks at its own box a missing reason and an amount over $999,999.99, and Pay out loan and Mark paid mark a Paid on that is not a real day, is later than today or is before the loan, and none of them is sent", async () => {
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    deviceClock(ON_THE_DAY);
+    const openPayroll = async (api: HrApi, name: string) => {
+      window.history.replaceState(null, "", "#/payroll/run-1");
+      show(
+        <PayrollPage active api={api} language="en" propertyId={PROPERTY} />,
+      );
+      const button = await screen.findByRole("button", { name });
+      // The list of the payrolls says which day it is.
+      await tick();
+      fireEvent.click(button);
+    };
+    const addItem: StepForm = {
+      form: "Payroll, Add item",
+      button: "Add item",
+      summary: false,
+      boxes: ["Amount", "Reason"],
+      open: async (api) => {
+        await openPayroll(api, "Add item");
+        type(/^Amount/, "20");
+        type(/^Reason/, "Made-up reason");
+      },
+      sent: (api) =>
+        vi.mocked(api.payrollStep).mock.calls.map(([, , body]) => body),
+      refuse: (api, error) => {
+        vi.mocked(api.payrollStep).mockRejectedValueOnce(error);
+      },
+    };
+    const payOut: StepForm = {
+      form: "Pay out loan",
+      button: "Pay out",
+      summary: false,
+      boxes: ["Paid on"],
+      data: () => ({
+        loans: vi.fn(() =>
+          Promise.resolve({
+            ...LOANS,
+            loans: LOANS.loans.map((loan) => ({
+              ...loan,
+              state: "APPROVED" as const,
+            })),
+          }),
+        ),
+      }),
+      open: async (api) => {
+        window.history.replaceState(null, "", "#/loans");
+        show(
+          <LoansPage active api={api} language="en" propertyId={PROPERTY} />,
+        );
+        fireEvent.click(await screen.findByRole("button", { name: "Pay out" }));
+      },
+      sent: (api) =>
+        vi
+          .mocked(api.payOutLoan)
+          .mock.calls.map(([, , day]) => ({ paid_on: day })),
+      refuse: (api, error) => {
+        vi.mocked(api.payOutLoan).mockRejectedValueOnce(error);
+      },
+    };
+    const markPaid: StepForm = {
+      form: "Payroll, Mark paid",
+      button: "Mark paid",
+      summary: false,
+      boxes: ["Paid on"],
+      data: () => ({
+        payrolls: vi.fn(() =>
+          Promise.resolve({ ...PAYROLLS, today: "2026-11-05" }),
+        ),
+        payroll: vi.fn(() =>
+          Promise.resolve({
+            ...RUN,
+            state: "APPROVED" as const,
+            people: RUN.people.map((person) => ({
+              ...person,
+              payslip: {
+                payslip_id: "slip-1",
+                entry_id: "je-1",
+                earnings_usd_cents: 30_000,
+                deductions_usd_cents: 968,
+                net_pay_usd_cents: 29_032,
+                payment: null,
+              },
+            })),
+          }),
+        ),
+      }),
+      open: (api) => openPayroll(api, "Mark paid"),
+      sent: (api) =>
+        vi.mocked(api.paySalary).mock.calls.map(([, , body]) => body),
+      refuse: (api, error) => {
+        vi.mocked(api.paySalary).mockRejectedValueOnce(error);
+      },
+    };
+
+    const amount = (typed: string, message: string, right = "20"): Refused => ({
+      name: "Amount",
+      typed,
+      message,
+      right,
+    });
+    for (const [wrong, cents] of [
+      [[wrongReason("")], 2_000],
+      [[wrongReason("   ")], 2_000],
+      [[amount("1,000,000.00", TOO_HIGH, "999,999.99")], 99_999_999],
+      // Eight digits: the amount is clear, only too high.
+      [[amount("10000000", TOO_HIGH)], 2_000],
+      // Every wrong box is marked in one press.
+      [[amount("1,000,000.00", TOO_HIGH), wrongReason("")], 2_000],
+      [[amount("", MESSAGE), wrongReason("")], 2_000],
+    ] as const) {
+      const body = await expectRefused(addItem, wrong);
+      if (body !== undefined)
+        expect
+          .soft(
+            body,
+            "Payroll, Add item: the line that was sent once put right",
+          )
+          .toMatchObject({
+            step: "ADD_LINE",
+            amount_usd_cents: cents,
+            reason: "Made-up reason",
+          });
+    }
+    await expectTaken(
+      addItem,
+      'the Amount "$999,999.99"',
+      () => {
+        type(/^Amount/, "$999,999.99");
+      },
+      { amount_usd_cents: 99_999_999, reason: "Made-up reason" },
+    );
+    await expectOldMessageGone(addItem, wrongReason(""));
+    await expectOldMessageGone(addItem, amount("1,000,000.00", TOO_HIGH));
+
+    for (const on of [payOut, markPaid]) {
+      const wrong = wrongDays("Paid on");
+      // A loan is not paid out before the day it was asked for, 04/11/2026.
+      if (on === payOut)
+        wrong.push(wrongDay("Paid on", "03/11/2026", BEFORE_LOAN));
+      for (const day of wrong) {
+        const body = await expectRefused(on, [day]);
+        if (body !== undefined)
+          expect
+            .soft(body.paid_on, `${on.form}: the day that was sent`)
+            .toBe("2026-11-04");
+      }
+      await expectTaken(on, "today in the Paid on box", () => undefined, {
+        paid_on: "2026-11-05",
+      });
+      await expectLatestDay(on, "Paid on", "paid_on");
+      await expectOldMessageGone(on, wrongDay("Paid on", "", NO_DATE));
     }
   });
 });

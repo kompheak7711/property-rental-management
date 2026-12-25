@@ -14,10 +14,14 @@ import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import { Chip, Dialog, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
+  amountProblem,
   centsOf,
+  dayProblem,
   Done,
   Failure,
   Field,
+  latestDay,
+  type Marks,
   money,
   nameOf,
   NoProperty,
@@ -25,6 +29,7 @@ import {
   RuleLine,
   useCardLabels,
   useHrBusy,
+  useMarks,
   Waiting,
 } from "./common";
 import { ReasonDialog } from "./EmployeesPage";
@@ -1026,29 +1031,25 @@ function AddLineDialog({
   const [component, setComponent] = useState<(typeof ADDABLE)[number]>("BONUS");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [amountWrong, setAmountWrong] = useState(false);
   const { busy, failure, setFailure, run: go } = useHrBusy(language);
+  const problems = (): Marks<"amount" | "why"> => {
+    const wrongAmount = amountProblem(amount);
+    return {
+      ...(wrongAmount === null ? {} : { amount: wrongAmount }),
+      ...(reason.trim() === "" ? { why: "say_why" } : {}),
+    };
+  };
+  const { press, boxError, marked } = useMarks(language, problems);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const cents = centsOf(amount);
-    setAmountWrong(cents === null);
-    if (cents === null) {
-      // The message is at the box (UX-46), so no older one stays at the foot.
-      setError(null);
-      setFailure(null);
-      return;
-    }
-    if (reason.trim() === "") {
-      setError(ht(language, "say_why"));
-      return;
-    }
-    setError(null);
+    // Each message is at its box (UX-46), so no older one of the server stays at the foot.
+    setFailure(null);
+    if (!press()) return;
     const body: Body = {
       step: "ADD_LINE",
       employee_id: employee,
       component,
-      amount_usd_cents: cents,
+      amount_usd_cents: centsOf(amount),
       reason: reason.trim(),
     };
     go(
@@ -1098,7 +1099,7 @@ function AddLineDialog({
         </select>
       </Field>
       <Field
-        error={amountWrong ? ht(language, "amount_bad") : null}
+        error={boxError("amount")}
         id="hr-pl-amt"
         label={ht(language, "p_amount")}
         note={ht(language, "required")}
@@ -1106,26 +1107,25 @@ function AddLineDialog({
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
-            aria-describedby={amountWrong ? "hr-pl-amt-e" : undefined}
-            aria-invalid={amountWrong}
+            {...marked("amount", "hr-pl-amt")}
             autoComplete="off"
             id="hr-pl-amt"
             inputMode="decimal"
             onChange={(event) => {
               setAmount(event.target.value);
-              if (centsOf(event.target.value) !== null) setAmountWrong(false);
             }}
             value={amount}
           />
         </div>
       </Field>
       <ReasonField
+        error={boxError("why")}
         id="hr-pl-why"
         language={language}
         onChange={setReason}
         value={reason}
       />
-      <Failure text={error ?? failure} />
+      <Failure text={failure} />
     </Dialog>
   );
 }
@@ -1210,7 +1210,12 @@ function MarkPaidDialog({
     person.payment_method === "ABA" ? "ABA_JOINT" : "CASH_USD",
   );
   const [reference, setReference] = useState("");
-  const { busy, failure, run } = useHrBusy(language);
+  const { busy, failure, setFailure, run } = useHrBusy(language);
+  const problems = (): Marks<"day"> => {
+    const wrongDay = dayProblem(day, today);
+    return wrongDay === null ? {} : { day: wrongDay };
+  };
+  const { wrong, press, boxError } = useMarks(language, problems);
   const slip = person.payslip;
   return (
     <Dialog
@@ -1220,6 +1225,8 @@ function MarkPaidDialog({
       onSubmit={(event) => {
         event.preventDefault();
         if (slip === null) return;
+        setFailure(null);
+        if (!press()) return;
         const body: Body = { paid_on: day, method };
         if (reference.trim() !== "") body.bank_reference = reference.trim();
         run(
@@ -1243,14 +1250,17 @@ function MarkPaidDialog({
         )}
       </p>
       <Field
+        error={boxError("day")}
         id="hr-mp-day"
         label={ht(language, "l_paid_on")}
         note={ht(language, "required")}
       >
         <DateInput
+          describedBy={wrong.day === undefined ? undefined : "hr-mp-day-e"}
           id="hr-mp-day"
+          invalid={wrong.day !== undefined}
           language={language}
-          max={today}
+          max={latestDay(today)}
           onChange={setDay}
           value={day}
         />

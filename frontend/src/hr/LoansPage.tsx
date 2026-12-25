@@ -10,14 +10,19 @@ import { useRead } from "../ledger/LedgerPage";
 import { DateInput } from "../shell/DateInput";
 import { dayText, momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { typedCents } from "../shell/typedAmount";
 import { Chip, Dialog, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
+  amountProblem,
   centsOf,
+  dayProblem,
   Done,
   Failure,
   Field,
   Initials,
+  latestDay,
+  type Marks,
   money,
   nameOf,
   NoProperty,
@@ -25,6 +30,7 @@ import {
   RuleLine,
   useCardLabels,
   useHrBusy,
+  useMarks,
   Waiting,
 } from "./common";
 import { ReasonDialog } from "./EmployeesPage";
@@ -37,7 +43,7 @@ import {
   type LoanList,
   type LoanState,
 } from "./hrClient";
-import { codeText, ht } from "./text";
+import { codeText, ht, type HrTextKey } from "./text";
 import { PageHeader } from "../shell/layouts";
 
 export interface LoansPageProps {
@@ -334,6 +340,20 @@ export function LoansPage({
   );
 }
 
+/** What is wrong with the monthly installment. While the loan amount is not clear the two cannot
+ * be compared, so a mark that is shown for it stays. */
+function eachProblem(
+  each: string,
+  loan: string,
+  shown: HrTextKey | undefined,
+): HrTextKey | null {
+  const whole = typedCents(loan) ?? 0;
+  if (whole > 0 && (typedCents(each) ?? 0) > whole) return "l_each_over";
+  const problem = amountProblem(each);
+  if (problem !== null) return problem;
+  return whole === 0 && shown === "l_each_over" ? shown : null;
+}
+
 function NewLoanDialog({
   language,
   propertyId,
@@ -361,44 +381,45 @@ function NewLoanDialog({
   const [telegram, setTelegram] = useState(false);
   const [asked, setAsked] = useState(data.today);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [amountWrong, setAmountWrong] = useState(false);
-  const [monthlyWrong, setMonthlyWrong] = useState(false);
   const { busy, failure, setFailure, run } = useHrBusy(language);
   const person = people.find((one) => one.employee_id === employee) ?? null;
   const salary = person?.pay?.monthly_salary_usd_cents ?? null;
   const limit =
     salary === null ? null : Math.floor((salary * data.loan_pct) / 10000);
-  const cents = centsOf(amount);
+  const byMonth = plan === "MONTHLY_AMOUNT";
+  const amountNow =
+    limit !== null && (typedCents(amount) ?? 0) > limit
+      ? "l_over"
+      : amountProblem(amount);
+  const problems = (
+    shown: Marks<"amount" | "each" | "day" | "why"> = {},
+  ): Marks<"amount" | "each" | "day" | "why"> => {
+    const each = byMonth ? eachProblem(monthly, amount, shown.each) : null;
+    const day = dayProblem(asked, data.today);
+    return {
+      ...(amountNow === null ? {} : { amount: amountNow }),
+      ...(each === null ? {} : { each }),
+      ...(day === null ? {} : { day }),
+      ...(reason.trim() === "" ? { why: "say_why" } : {}),
+    };
+  };
+  const { wrong, press, boxError, marked } = useMarks(language, problems);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (person === null) return;
-    // Both amounts are checked in one press, each marked at its own box (UX-46).
-    const byMonth = plan === "MONTHLY_AMOUNT";
-    const each = byMonth ? centsOf(monthly) : null;
-    const eachWrong = byMonth && each === null;
-    setAmountWrong(cents === null);
-    setMonthlyWrong(eachWrong);
-    if (cents === null || eachWrong) {
-      setError(null);
-      setFailure(null);
-      return;
-    }
-    if (reason.trim() === "") {
-      setError(ht(language, "say_why"));
-      return;
-    }
+    // Each message is at its box (UX-46), so no older one of the server stays at the foot.
+    setFailure(null);
+    if (!press()) return;
     const body: Body = {
       employee_id: person.employee_id,
-      amount_usd_cents: cents,
+      amount_usd_cents: centsOf(amount),
       payout_method: method,
       repayment_plan: plan,
       request_channel: telegram ? "TELEGRAM" : "APP",
       requested_on: asked,
       reason: reason.trim(),
     };
-    if (byMonth) body.monthly_repayment_usd_cents = each;
-    setError(null);
+    if (byMonth) body.monthly_repayment_usd_cents = centsOf(monthly);
     run(
       () => api.addLoan(propertyId, body),
       () => {
@@ -431,7 +452,11 @@ function NewLoanDialog({
         </select>
       </Field>
       <Field
-        error={amountWrong ? ht(language, "amount_bad") : null}
+        error={
+          wrong.amount === "l_over" && limit !== null
+            ? ht(language, "l_over", money(limit))
+            : boxError("amount")
+        }
         id="hr-nl-amt"
         label={ht(language, "l_amount")}
         note={ht(language, "required")}
@@ -444,28 +469,30 @@ function NewLoanDialog({
         <div className="ui-money">
           <span aria-hidden="true">$</span>
           <input
-            aria-describedby={amountWrong ? "hr-nl-amt-e" : undefined}
-            aria-invalid={amountWrong}
+            {...marked("amount", "hr-nl-amt")}
             autoComplete="off"
             id="hr-nl-amt"
             inputMode="decimal"
             onChange={(event) => {
               setAmount(event.target.value);
-              if (centsOf(event.target.value) !== null) setAmountWrong(false);
             }}
             value={amount}
           />
         </div>
       </Field>
-      {cents !== null && limit !== null && (
+      {limit !== null && amountNow === null && (
         <p>
-          {cents <= limit ? (
-            <Chip tone="ok">{ht(language, "l_within", money(limit))}</Chip>
-          ) : (
-            <Chip tone="err">{ht(language, "l_over", money(limit))}</Chip>
-          )}
+          <Chip tone="ok">{ht(language, "l_within", money(limit))}</Chip>
         </p>
       )}
+      {/* Once the box is marked, its own message says this. */}
+      {limit !== null &&
+        amountNow === "l_over" &&
+        wrong.amount === undefined && (
+          <p>
+            <Chip tone="err">{ht(language, "l_over", money(limit))}</Chip>
+          </p>
+        )}
       <Field id="hr-nl-met" label={ht(language, "l_payout_method")}>
         <select
           id="hr-nl-met"
@@ -491,7 +518,6 @@ function NewLoanDialog({
                 name="hr-nl-plan"
                 onChange={() => {
                   setPlan(code);
-                  setMonthlyWrong(false);
                 }}
                 type="radio"
               />
@@ -502,7 +528,7 @@ function NewLoanDialog({
       </fieldset>
       {plan === "MONTHLY_AMOUNT" && (
         <Field
-          error={monthlyWrong ? ht(language, "amount_bad") : null}
+          error={boxError("each")}
           id="hr-nl-each"
           label={ht(language, "l_monthly_amount")}
           note={ht(language, "required")}
@@ -510,15 +536,12 @@ function NewLoanDialog({
           <div className="ui-money">
             <span aria-hidden="true">$</span>
             <input
-              aria-describedby={monthlyWrong ? "hr-nl-each-e" : undefined}
-              aria-invalid={monthlyWrong}
+              {...marked("each", "hr-nl-each")}
               autoComplete="off"
               id="hr-nl-each"
               inputMode="decimal"
               onChange={(event) => {
                 setMonthly(event.target.value);
-                if (centsOf(event.target.value) !== null)
-                  setMonthlyWrong(false);
               }}
               value={monthly}
             />
@@ -535,22 +558,30 @@ function NewLoanDialog({
         />
         {ht(language, "l_telegram")}
       </label>
-      <Field id="hr-nl-day" label={ht(language, "e_from")}>
+      <Field
+        error={boxError("day")}
+        id="hr-nl-day"
+        label={ht(language, "e_from")}
+        note={ht(language, "required")}
+      >
         <DateInput
+          describedBy={wrong.day === undefined ? undefined : "hr-nl-day-e"}
           id="hr-nl-day"
+          invalid={wrong.day !== undefined}
           language={language}
-          max={data.today}
+          max={latestDay(data.today)}
           onChange={setAsked}
           value={asked}
         />
       </Field>
       <ReasonField
+        error={boxError("why")}
         id="hr-nl-why"
         language={language}
         onChange={setReason}
         value={reason}
       />
-      <Failure text={error ?? failure} />
+      <Failure text={failure} />
     </Dialog>
   );
 }
@@ -632,7 +663,14 @@ function PayOutDialog({
   onClose: () => void;
 }) {
   const [day, setDay] = useState(today);
-  const { busy, failure, run } = useHrBusy(language);
+  const { busy, failure, setFailure, run } = useHrBusy(language);
+  const problems = (): Marks<"day"> => {
+    const wrongDay =
+      dayProblem(day, today) ??
+      (day < loan.requested_on ? "l_day_early" : null);
+    return wrongDay === null ? {} : { day: wrongDay };
+  };
+  const { wrong, press, boxError } = useMarks(language, problems);
   return (
     <Dialog
       busy={busy}
@@ -640,6 +678,8 @@ function PayOutDialog({
       onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault();
+        setFailure(null);
+        if (!press()) return;
         run(
           () => api.payOutLoan(propertyId, loan.loan_id, day),
           () => {
@@ -660,14 +700,17 @@ function PayOutDialog({
         {codeText(language, "pm_", loan.payout_method)}
       </p>
       <Field
+        error={boxError("day")}
         id="hr-lp-day"
         label={ht(language, "l_paid_on")}
         note={ht(language, "required")}
       >
         <DateInput
+          describedBy={wrong.day === undefined ? undefined : "hr-lp-day-e"}
           id="hr-lp-day"
+          invalid={wrong.day !== undefined}
           language={language}
-          max={today}
+          max={latestDay(today)}
           onChange={setDay}
           value={day}
         />

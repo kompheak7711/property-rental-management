@@ -55,6 +55,7 @@ const TEXT = {
     // new
     "សូមជ្រើសថ្ងៃ។",
   ],
+  day_late: englishOnly("Choose today or an earlier date."),
   time_bad: ["Enter a time, for example 07:05.", "វាយម៉ោងដូចជា 07:05។"],
   nothing: ["None.", "គ្មាន។"],
   by: ["By {0}, {1}", "ដោយ {0} {1}"],
@@ -897,6 +898,9 @@ const TEXT = {
   l_telegram: ["Requested via Telegram", "ស្នើក្នុង Telegram"],
   l_within: ["Within limit {0}", "ក្នុងកម្រិត {0}"],
   l_over: ["Over the limit {0}", "លើសកម្រិត {0}"],
+  l_each_over: englishOnly(
+    "The monthly installment cannot be more than the loan amount.",
+  ),
   l_send: ["Send for approval", "ផ្ញើទៅម្ចាស់"],
   l_sent: ["Loan {0} sent to the Owner.", "ប្រាក់កម្ចី {0} បានផ្ញើទៅម្ចាស់។"],
   l_sent_for: [
@@ -927,6 +931,7 @@ const TEXT = {
     // new
     "បើកនៅ",
   ],
+  l_day_early: englishOnly("Choose the loan date or a later date."),
   l_payout_method: [
     "Paid from",
     // new
