@@ -993,4 +993,1034 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
           .toBe(true);
       }
   });
+
+  describe("A press with no clear answer, and the warning on the page (DL-421)", () => {
+    // In the open window.
+    const UNKNOWN =
+      "We could not tell if this was saved. Press the button again: it is saved only once.";
+    const REFUSED =
+      "This was not saved. The app did not accept it. Check what you entered, or ask the Owner if you may do this.";
+    const NOT_KNOWN =
+      "It is not known if your change was saved. Press Cancel and check the Invoice before you try again.";
+    // On the page.
+    const PRESS_UNKNOWN = "It is not known if your change was saved.";
+    const CHECK_IT =
+      "This is the Invoice as it is now. Check it and its History before you try again.";
+    const CHECK_BILL =
+      "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.";
+    const LATE_UNKNOWN =
+      "It is not known if the late-payment change was saved.";
+    const PRESS_LATE =
+      "To be sure, press Adjust charge and then Save change: it is saved only once.";
+    const NOT_FOUND = "This Invoice was not found, or you may not see it.";
+    const CHARGE_FAILED = "The late-payment charge could not be loaded.";
+    const ADJUSTED = "Adjustment saved.";
+    const VOIDED = "The Invoice is void.";
+    /** The warnings, in the order that a message of this test names them. */
+    const WARNINGS = [
+      PRESS_UNKNOWN,
+      CHECK_IT,
+      CHECK_BILL,
+      LATE_UNKNOWN,
+      PRESS_LATE,
+    ];
+    const ON_PAGE = [
+      ...SENTENCES,
+      ...WARNINGS,
+      NOT_FOUND,
+      CHARGE_FAILED,
+      ADJUSTED,
+      VOIDED,
+    ];
+
+    /** What one press gets, and its words in a message of this test. */
+    interface Answer {
+      how: string;
+      give: () => Promise<void>;
+    }
+    const error = (
+      how: string,
+      status: number | null,
+      code: string,
+      unclear = false,
+    ): Answer => ({
+      how,
+      give: () => Promise.reject(new InvoiceClientError(status, code, unclear)),
+    });
+    const NO_ANSWER = error("no answer", null, "NETWORK", true);
+    const NOT_READY = error("a 503", 503, "REQUEST_FAILED", true);
+    const NEVER_SENT = error(
+      "a press that is never sent",
+      null,
+      "CSRF_UNAVAILABLE",
+    );
+    const NO_RIGHT = error("a 403", 403, "FORBIDDEN");
+    const INVALID = error("a 422", 422, "VALIDATION_ERROR");
+    const REFUSALS = [
+      NO_RIGHT,
+      error("a 401", 401, "UNAUTHENTICATED"),
+      error("a 404", 404, "NOT_FOUND"),
+      INVALID,
+    ];
+    const CONFLICT = error("a 409", 409, "CONFLICT");
+    const STALE = error("a 412", 412, "PRECONDITION_FAILED");
+    const RUNNING: Answer = {
+      how: "a press that still runs",
+      give: () => new Promise<void>(() => undefined),
+    };
+    const GOES_THROUGH: Answer = {
+      how: "saved",
+      give: () => Promise.resolve(),
+    };
+
+    const REASON = "Test reason";
+    // Nothing is paid, so the charge can be waived and the Invoice can be made Void.
+    const UNPAID: InvoiceResource = {
+      ...INVOICE,
+      status: "UNPAID",
+      active_application_total: usd(0),
+      outstanding_balance: usd(45_000),
+      lines: INVOICE.lines.map((line) => ({
+        ...line,
+        outstanding_balance: usd(45_000),
+      })),
+    };
+    const UNPAID_CARD: LateChargeCard = {
+      ...CARD,
+      stillOwed: 3_530,
+      paid: 0,
+      paidBy: [],
+    };
+    const AS_IT_WAS = "the Invoice with the charge at $35.30";
+
+    interface Save {
+      name: string;
+      command: "late" | "adjust" | "bill" | "void";
+      /** The button on the page that opens the window. */
+      opens: "Adjust charge" | "Adjust" | "Void";
+      /** The button in the window that sends, and all its buttons beside Cancel. */
+      send: string;
+      buttons: string[];
+      /** Those buttons after no clear answer, and while a second press runs. */
+      again: string;
+      running: string;
+      fill: (dialog: HTMLElement, amount: string) => void;
+      /** The two sentences on the page after no clear answer. */
+      warning: [string, string];
+    }
+    const put = (
+      dialog: HTMLElement,
+      label: string | RegExp,
+      value: string,
+    ) => {
+      fireEvent.change(within(dialog).getByLabelText(label), {
+        target: { value },
+      });
+    };
+    const choose = (dialog: HTMLElement, label: string | RegExp) => {
+      fireEvent.click(
+        within(dialog).getByLabelText(label, {
+          selector: 'input[type="radio"]',
+        }),
+      );
+    };
+    const lateSave = (name: "Reduce" | "Waive"): Save => ({
+      name,
+      command: "late",
+      opens: "Adjust charge",
+      send: "Save change",
+      buttons: ["Save change"],
+      again: "Save change on",
+      running: "Save change off",
+      fill: (dialog, amount) => {
+        choose(dialog, name === "Reduce" ? /^Reduce/ : /^Waive/);
+        if (name === "Reduce") put(dialog, "Reduced amount", amount);
+        put(dialog, /^Reason/, "WRONG_INVOICE");
+        put(dialog, /^What happened/, REASON);
+      },
+      warning: [LATE_UNKNOWN, PRESS_LATE],
+    });
+    const REDUCE = lateSave("Reduce");
+    const WAIVE = lateSave("Waive");
+    const ADJUST: Save = {
+      name: "Adjust",
+      command: "adjust",
+      opens: "Adjust",
+      send: "Save Adjustment",
+      buttons: ["Save Adjustment"],
+      again: "Save Adjustment on",
+      running: "Save Adjustment off",
+      fill: (dialog, amount) => {
+        choose(dialog, "Raise the amount");
+        put(dialog, "Amount", amount);
+        put(dialog, "Reason", REASON);
+        put(dialog, "What approves it", "Test message");
+      },
+      warning: [PRESS_UNKNOWN, CHECK_IT],
+    };
+    const BILL: Save = {
+      ...ADJUST,
+      name: "Bill the missed amount",
+      command: "bill",
+      send: "Bill the missed amount",
+      buttons: ["Save Adjustment", "Bill the missed amount"],
+      again: "Save Adjustment off, Bill the missed amount on",
+      running: "Save Adjustment off, Bill the missed amount off",
+      warning: [PRESS_UNKNOWN, CHECK_BILL],
+    };
+    const VOID: Save = {
+      name: "Void",
+      command: "void",
+      opens: "Void",
+      send: "Void Invoice",
+      buttons: ["Void Invoice"],
+      again: "Void Invoice on",
+      running: "Void Invoice off",
+      fill: (dialog) => {
+        put(dialog, "Reason", REASON);
+      },
+      warning: [PRESS_UNKNOWN, CHECK_IT],
+    };
+
+    const buttonNow = (dialog: Element, name: string) => {
+      const found = [...dialog.querySelectorAll("button")].find(
+        (entry) => entry.textContent.trim() === name,
+      );
+      return `${name} ${found === undefined ? "not there" : found.disabled ? "off" : "on"}`;
+    };
+    const fieldsNow = (dialog: Element) => {
+      const fields = [
+        ...dialog.querySelectorAll<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >("input, select, textarea"),
+      ];
+      const locked = fields.filter(
+        (field) =>
+          field.disabled ||
+          field.closest("fieldset[disabled]") !== null ||
+          (!(field instanceof HTMLSelectElement) &&
+            field.type !== "radio" &&
+            field.readOnly),
+      ).length;
+      return locked === 0
+        ? "open"
+        : locked === fields.length
+          ? "locked"
+          : "partly locked";
+    };
+    /** The open window: its message, its buttons and its fields. */
+    const windowNow = (save: Save) => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const says = [...dialog.querySelectorAll('[role="alert"] p')]
+        .map((entry) => `"${entry.textContent.trim()}"`)
+        .join(" and ");
+      return `${says === "" ? "no message" : says}, ${[...save.buttons, "Cancel"].map((name) => buttonNow(dialog, name)).join(", ")}, fields ${fieldsNow(dialog)}`;
+    };
+    const windowWith = (
+      says: string | null,
+      shown: string,
+      fields: "open" | "locked",
+      cancel: "on" | "off" = "on",
+    ) =>
+      `${says === null ? "no message" : `"${says}"`}, ${shown}, Cancel ${cancel}, fields ${fields}`;
+
+    /** What the window of the late-payment charge has in its fields. */
+    const valuesNow = () => {
+      const dialog = screen.queryByRole("dialog");
+      if (dialog === null) return "no window";
+      const chosen = dialog
+        .querySelector('input[type="radio"]:checked')
+        ?.closest("label")?.textContent;
+      return [
+        chosen === undefined
+          ? "nothing chosen"
+          : chosen.trim().startsWith("Reduce")
+            ? "Reduce"
+            : "Waive",
+        ...[
+          ...dialog.querySelectorAll<
+            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+          >('input:not([type="radio"]), select, textarea'),
+        ].map((field) => `"${field.value}"`),
+      ].join(", ");
+    };
+
+    /** The sentences of the page, from the top down, without those of an open window. Two warnings
+     * may stand in either order; a message of this test names the late-payment one last. */
+    const sentencesNow = () => {
+      const page = document.createElement("div");
+      page.innerHTML = document.body.innerHTML;
+      page.querySelector('[role="dialog"]')?.remove();
+      const text = page.textContent;
+      const found: { at: number; sentence: string }[] = [];
+      for (const sentence of ON_PAGE)
+        for (
+          let at = text.indexOf(sentence);
+          at !== -1;
+          at = text.indexOf(sentence, at + 1)
+        )
+          found.push({ at, sentence });
+      const says = found
+        .sort((left, right) => left.at - right.at)
+        .map(({ sentence }) => sentence);
+      if (!says.includes(PRESS_UNKNOWN) || !says.includes(LATE_UNKNOWN))
+        return says;
+      const both = WARNINGS.flatMap((one) =>
+        says.filter((sentence) => sentence === one),
+      );
+      return says.map((sentence) =>
+        WARNINGS.includes(sentence) ? (both.shift() ?? sentence) : sentence,
+      );
+    };
+    const whichInvoice = () => {
+      if (document.getElementById("inv-status") === null) return "no Invoice";
+      const text = document.body.textContent;
+      const owed = document
+        .getElementById("inv-late")
+        ?.closest("section")
+        ?.querySelector("dd.tot")?.textContent;
+      return `${
+        text.includes(`Voided: ${REASON}`)
+          ? "the void Invoice"
+          : text.includes(`Adjusted: ${REASON}`)
+            ? "the adjusted Invoice"
+            : "the Invoice"
+      } with ${owed === undefined ? "no charge" : `the charge at ${owed}`}`;
+    };
+    const pageSays = () => words(whichInvoice(), sentencesNow(), buttons());
+
+    const close = async (how: "Cancel" | "Escape") => {
+      if (how === "Cancel") {
+        await press("Cancel");
+        return;
+      }
+      fireEvent.keyDown(document, { key: "Escape" });
+      await settled();
+    };
+
+    /**
+     * What is wrong, one line for each fault; `report` makes one failure of them, with the first
+     * six faults and the start of each long sentence.
+     */
+    let faults: string[] = [];
+    beforeEach(() => {
+      faults = [];
+    });
+    const check = (where: string, wanted: string, found: string) => {
+      if (found === wanted) return;
+      let fault = `${where}: expected ${wanted}; found ${found}`;
+      for (const sentence of [...ON_PAGE, UNKNOWN, REFUSED, NOT_KNOWN])
+        if (sentence.length > 60)
+          fault = fault
+            .split(`"${sentence}"`)
+            .join(`"${sentence.slice(0, 55)}…"`);
+      faults.push(fault);
+    };
+    const report = (part: string) => {
+      const listed = faults.slice(0, 6).join("\n");
+      const more =
+        faults.length > 6 ? `\nand ${String(faults.length - 6)} more` : "";
+      expect
+        .soft(faults.length, `${part}, the faults:\n${listed}${more}\n`)
+        .toBe(0);
+      faults = [];
+    };
+
+    /**
+     * The page of one Invoice, with a server that saves each key once. Its reads can be held, and
+     * each press gets the answer of the test. `savedAtFirst`: a press that gets no answer is saved.
+     */
+    const openPage = async (savedAtFirst = false) => {
+      cleanup();
+      let invoiceNow = UNPAID;
+      let cardNow = UNPAID_CARD;
+      let chargeFails = false;
+      let held = false;
+      let reads = 0;
+      let waiting: {
+        resolve: (found: InvoiceResource) => void;
+        reject: (reason: Error) => void;
+      }[] = [];
+      let answer = GOES_THROUGH;
+      let linePaid = false;
+      const recorded = new Set<unknown>();
+      const sent: { command: Save["command"]; request: unknown[] }[] = [];
+
+      const record = (command: Save["command"], request: unknown[]) => {
+        const key = request.at(-1);
+        if (recorded.has(key)) return;
+        recorded.add(key);
+        if (command === "late") {
+          const amount = Number(request[1]);
+          cardNow = {
+            ...cardNow,
+            now: amount,
+            stillOwed: amount,
+            changes: [
+              ...cardNow.changes,
+              {
+                kind: "REDUCTION",
+                previous: cardNow.now,
+                resulting: amount,
+                at: "2026-10-24T02:00:00Z",
+                by: "Test Manager",
+                reasonCode: "WRONG_INVOICE",
+                whatHappened: REASON,
+                reason: "Payment recorded on the wrong Invoice",
+              },
+            ],
+          };
+        } else if (command === "adjust") {
+          invoiceNow = {
+            ...invoiceNow,
+            version: invoiceNow.version + 1,
+            adjusted_total: usd(46_250),
+            outstanding_balance: usd(46_250),
+            lines: invoiceNow.lines.map((line) => ({
+              ...line,
+              adjusted_amount: usd(46_250),
+              outstanding_balance: usd(46_250),
+            })),
+            adjustments: [
+              { reason: REASON, occurred_at: "2026-10-25T03:00:00Z" },
+            ],
+          };
+        } else if (command === "void") {
+          invoiceNow = {
+            ...invoiceNow,
+            status: "VOID",
+            version: invoiceNow.version + 1,
+            outstanding_balance: usd(0),
+            void_event: { reason: REASON, occurred_at: "2026-10-25T03:00:00Z" },
+          };
+        }
+      };
+      const receive = async (command: Save["command"], request: unknown[]) => {
+        sent.push({ command, request });
+        if (answer === GOES_THROUGH || (savedAtFirst && answer === NO_ANSWER))
+          record(command, request);
+        await answer.give();
+      };
+      const change =
+        (command: Save["command"]) =>
+        async (...request: unknown[]) => {
+          await receive(command, request);
+          return invoiceNow;
+        };
+
+      render(
+        <InvoiceDetail
+          api={{
+            ...invoiceApi(),
+            get: () => {
+              reads += 1;
+              return held
+                ? new Promise<InvoiceResource>((resolve, reject) => {
+                    waiting.push({ resolve, reject });
+                  })
+                : Promise.resolve(invoiceNow);
+            },
+            // Bill the missed amount shows after a raise that is refused on a fully paid line.
+            adjust: (...request) =>
+              linePaid
+                ? Promise.reject(
+                    new InvoiceClientError(
+                      409,
+                      "INVOICE_LINE_FULLY_PAID",
+                      false,
+                    ),
+                  )
+                : change("adjust")(...request),
+            createWithItems: change("bill"),
+            void: change("void"),
+          }}
+          capabilities={null}
+          data={DATA}
+          invoiceDocumentApi={{
+            page: () => Promise.resolve("<p>The page</p>"),
+            pdfUrl: () => "/test.pdf",
+          }}
+          invoiceId="inv-6"
+          language="en"
+          lateApi={{
+            lateCharge: () =>
+              chargeFails
+                ? Promise.reject(new Error("offline"))
+                : Promise.resolve(cardNow),
+            reduceLateCharge: (...request) => receive("late", request),
+          }}
+          onChanged={() => undefined}
+          propertyId="property-1"
+          today="2026-10-25"
+        />,
+      );
+      await screen.findByRole("region", { name: "Late-payment charge" });
+      await settled();
+      return {
+        before: buttons(),
+        sent,
+        reads: () =>
+          `${String(reads)} read${reads === 1 ? "" : "s"} of the Invoice`,
+        reading: () => waiting.length > 0,
+        hold: () => {
+          held = true;
+        },
+        chargeReads: (end: "work" | "fail") => {
+          chargeFails = end === "fail";
+        },
+        /** The open reads end: they fail, they get this Invoice, or they get it as it is now. */
+        settle: async (end?: InvoiceResource | Error) => {
+          if (!(end instanceof Error)) held = false;
+          for (const one of waiting)
+            if (end instanceof Error) one.reject(end);
+            else one.resolve(end ?? invoiceNow);
+          waiting = [];
+          await settled();
+        },
+        /** Presses the button in the window; fields that are open are filled in first. */
+        send: async (save: Save, next: Answer, amount = "12.50") => {
+          answer = next;
+          linePaid = save.command === "bill";
+          const dialog = screen.queryByRole("dialog");
+          if (dialog === null) return;
+          if (fieldsNow(dialog) === "open") save.fill(dialog, amount);
+          if (buttonNow(dialog, save.send) === `${save.send} not there`)
+            await press("Save Adjustment");
+          await press(save.send);
+        },
+        /** One press of a save beside the first press of it. */
+        request: (save: Save, index: number) => {
+          const all = sent.filter(({ command }) => command === save.command);
+          const first = all[0]?.request;
+          const one = all[index]?.request;
+          if (first === undefined || one === undefined) return "not sent";
+          return `${one.at(-1) === first.at(-1) ? "the same key" : "another key"}, ${JSON.stringify(one.slice(0, -1)) === JSON.stringify(first.slice(0, -1)) ? "the same values" : "other values"}`;
+        },
+        /** The late-payment changes that the server saved, and the charge after them. */
+        saved: () =>
+          `${String(cardNow.changes.length)} saved change(s), the charge at $${(cardNow.now / 100).toFixed(2)}`,
+      };
+    };
+    type Page = Awaited<ReturnType<typeof openPage>>;
+    const SAME_REQUEST = "the same key, the same values";
+    const namesOf = (presses: Answer[]) =>
+      presses.map(({ how }) => how).join(" and then ");
+
+    it("TEST-FE-2969 (UX-42, UX-45, DL-397) Reduce and Waive on the late-payment charge: after a press with no clear answer a later refusal says that it is not known, never that it was not saved, and turns the button off; the values are locked, and every later press sends them with the same key, also after Cancel, Escape or a conflict, and also when the charge is already at that amount; the old Invoice goes at once and is read again, and the page says that it is not known if the change was saved; an answer at a first press says what it said", async () => {
+      for (const save of [REDUCE, WAIVE]) {
+        const { before } = await openPage();
+        const amount = save === WAIVE ? "$0.00" : "$12.50";
+        const lowered = `the Invoice with the charge at ${amount}`;
+        // Nothing is left to lower after Waive, so with nothing unknown there is no Adjust charge.
+        const after =
+          save === WAIVE
+            ? before.filter((name) => name !== "Adjust charge")
+            : before;
+        const fresh = windowWith(null, "Save change on", "open");
+        const refused = windowWith(REFUSED, "Save change on", "open");
+        const again = windowWith(UNKNOWN, save.again, "locked");
+        const notKnown = windowWith(NOT_KNOWN, "Save change off", "locked");
+        const typed =
+          save === WAIVE
+            ? `Waive, "WRONG_INVOICE", "${REASON}"`
+            : `Reduce, "12.50", "WRONG_INVOICE", "${REASON}"`;
+
+        const changed = words(AS_IT_WAS, [SHOWN_AGAIN], before);
+        const unclear = words(AS_IT_WAS, save.warning, before);
+        const done = words(lowered, [SAVED], after);
+        type Row = [presses: Answer[], wanted: string];
+        const nothingUnknown: Row[] = [
+          ...[...REFUSALS, NEVER_SENT].map(
+            (refusal): Row => [[refusal], refused],
+          ),
+          [[CONFLICT], changed],
+          [[STALE], changed],
+          [[INVALID, CONFLICT], changed],
+          [[GOES_THROUGH], done],
+        ];
+        const oneUnclear: Row[] = [
+          ...REFUSALS.map((refusal): Row => [[NO_ANSWER, refusal], notKnown]),
+          [[NO_ANSWER], again],
+          [[NOT_READY], again],
+          [[NOT_READY, NO_RIGHT], notKnown],
+          [[INVALID, NO_ANSWER, INVALID], notKnown],
+          [[NO_ANSWER, NOT_READY], again],
+          [[NO_ANSWER, NEVER_SENT], again],
+          [[NO_ANSWER, NEVER_SENT, NO_RIGHT], notKnown],
+          [[NO_ANSWER, CONFLICT], unclear],
+          [[NO_ANSWER, STALE], unclear],
+          [[NO_ANSWER, GOES_THROUGH], done],
+        ];
+        const tryRows = async (rows: Row[]) => {
+          for (const [presses, wanted] of rows) {
+            const where = `${save.name}, ${namesOf(presses)}`;
+            const page = await openPage();
+            await press(save.opens);
+            for (const one of presses) await page.send(save, one);
+            const shown = windowNow(save);
+            check(where, wanted, shown === "no window" ? pageSays() : shown);
+            const requests = new Set(
+              page.sent.map((one) => JSON.stringify(one)),
+            );
+            check(
+              `${where}, what was sent`,
+              `${String(presses.length)} time(s), 1 different request(s)`,
+              `${String(page.sent.length)} time(s), ${String(requests.size)} different request(s)`,
+            );
+          }
+        };
+        await tryRows(nothingUnknown);
+        report(`${save.name}, an answer with nothing unknown before it`);
+
+        if (save === REDUCE) {
+          // The first press was saved. A lower amount would be a second change of the charge.
+          const page = await openPage(true);
+          await press(save.opens);
+          await page.send(save, NO_ANSWER);
+          await page.send(save, NO_RIGHT);
+          await page.send(save, GOES_THROUGH, "5.00");
+          check(
+            "Reduce to $12.50, saved with no answer, then a 403, then $5.00 is tried in the same window",
+            "1 saved change(s), the charge at $12.50",
+            page.saved(),
+          );
+          report("Reduce, a second change of the charge");
+        }
+
+        await tryRows(oneUnclear);
+        for (const presses of [[RUNNING], [NO_ANSWER, RUNNING]]) {
+          const page = await openPage();
+          await press(save.opens);
+          for (const one of presses) await page.send(save, one);
+          check(
+            `${save.name}, ${namesOf(presses)}`,
+            windowWith(
+              presses.length === 1 ? null : UNKNOWN,
+              save.running,
+              "locked",
+              "off",
+            ),
+            windowNow(save),
+          );
+        }
+        report(`${save.name}, no clear answer and what follows it`);
+
+        const reading = words("no Invoice", [LATE_UNKNOWN, LOADING], ["Back"]);
+        const failed = words(
+          "no Invoice",
+          [LATE_UNKNOWN, FAILED],
+          ["Back", "Retry"],
+        );
+        const opensLocked = async (where: string) => {
+          await press(save.opens);
+          check(where, again, windowNow(save));
+          check(`${where}, the fields`, typed, valuesNow());
+        };
+        const opensEmpty = async (where: string) => {
+          await press(save.opens);
+          check(where, fresh, windowNow(save));
+          check(`${where}, the fields`, 'nothing chosen, "", ""', valuesNow());
+        };
+        const cases: [
+          presses: Answer[],
+          how: "Cancel" | "Escape" | null,
+          savedAtFirst: boolean,
+        ][] = [
+          // The charge that is read again is already at the amount of the kept press.
+          [[NO_ANSWER], "Cancel", true],
+          [[NO_ANSWER], "Escape", false],
+          [[NO_ANSWER, NO_RIGHT], "Cancel", false],
+          // A 409 closes the window by itself. It does not settle the first press.
+          [[NO_ANSWER, CONFLICT], null, true],
+          [[NO_ANSWER, CONFLICT], null, false],
+        ];
+        for (const [presses, how, savedAtFirst] of cases) {
+          const where = `${save.name}, ${savedAtFirst ? "saved with " : ""}${namesOf(presses)}${how === null ? "" : `, then ${how}`}`;
+          const page = await openPage(savedAtFirst);
+          const sees = (moment: string, wanted: string) => {
+            check(`${where}, ${moment}`, wanted, pageSays());
+            check(`${where}, ${moment}, the focus`, "kept", focusState());
+          };
+          await press(save.opens);
+          page.hold();
+          for (const one of presses) await page.send(save, one);
+          if (how !== null) await close(how);
+          check(`${where}, the window`, "no window", windowNow(save));
+          check(where, "2 reads of the Invoice", page.reads());
+          sees("the read runs", reading);
+          // With no read there is nothing to wait for; the checks above name that fault.
+          if (page.reading()) {
+            await page.settle(new Error("offline"));
+            sees("the read fails", failed);
+            await press("Retry");
+            sees("the read fails, and Retry runs", reading);
+            await page.settle(new Error("offline"));
+            sees("the read fails, and Retry fails too", failed);
+            await press("Retry");
+          }
+          await page.settle();
+          const read = words(
+            savedAtFirst ? lowered : AS_IT_WAS,
+            save.warning,
+            before,
+          );
+          sees("the Invoice is read", read);
+          check(
+            `${where}, the times it was sent`,
+            String(presses.length),
+            String(page.sent.length),
+          );
+
+          // The window opens again: a refusal, Cancel, and then a press that goes through.
+          await opensLocked(`${where}, opened again`);
+          await page.send(save, NO_RIGHT);
+          check(
+            `${where}, opened again and then a 403`,
+            notKnown,
+            windowNow(save),
+          );
+          check(
+            `${where}, opened again, what was sent`,
+            SAME_REQUEST,
+            page.request(save, presses.length),
+          );
+          await close("Cancel");
+          sees("opened again, a 403 and Cancel", read);
+          await opensLocked(`${where}, opened a third time`);
+          await page.send(save, GOES_THROUGH);
+          check(
+            `${where}, opened a third time, what was sent`,
+            SAME_REQUEST,
+            page.request(save, presses.length + 1),
+          );
+          check(`${where}, saved at last`, done, pageSays());
+          check(
+            `${where}, saved at last, on the server`,
+            `1 saved change(s), the charge at ${amount}`,
+            page.saved(),
+          );
+          if (save === WAIVE) continue;
+
+          // The first change is settled, so the next one is a new one.
+          await opensEmpty(`${where}, saved at last and opened once more`);
+          await page.send(save, GOES_THROUGH, "5.00");
+          check(
+            `${where}, saved at last and opened once more, what was sent`,
+            "another key, other values",
+            page.request(save, presses.length + 2),
+          );
+          check(
+            `${where}, saved at last and opened once more, on the server`,
+            "2 saved change(s), the charge at $5.00",
+            page.saved(),
+          );
+        }
+
+        // The person may no longer see this Invoice.
+        const ends: [string, InvoiceResource | Error][] = [
+          ["a 403", new InvoiceClientError(403, "FORBIDDEN", false)],
+          ["a 404", new InvoiceClientError(404, "NOT_FOUND", false)],
+          [
+            "an Invoice of another Property",
+            { ...UNPAID, property_id: "property-2" },
+          ],
+        ];
+        for (const [what, end] of ends) {
+          const page = await openPage();
+          await press(save.opens);
+          await page.send(save, NO_ANSWER);
+          page.hold();
+          await close("Cancel");
+          await page.settle(end);
+          check(
+            `${save.name}, no answer, then Cancel, and the read gets ${what}`,
+            words("no Invoice", [LATE_UNKNOWN, NOT_FOUND], ["Back"]),
+            pageSays(),
+          );
+        }
+
+        // The Invoice is read, and only the read of its charge fails.
+        const noCharge = `${save.name}, no answer, then Cancel, and only the read of the charge fails`;
+        const page = await openPage();
+        await press(save.opens);
+        await page.send(save, NO_ANSWER);
+        page.chargeReads("fail");
+        await close("Cancel");
+        const says = sentencesNow();
+        check(
+          noCharge,
+          "the Invoice with no charge, the warning there, the notice about the charge there, Retry there",
+          `${whichInvoice()}, the warning ${says.includes(LATE_UNKNOWN) ? "there" : "not there"}, the notice about the charge ${says.includes(CHARGE_FAILED) ? "there" : "not there"}, ${buttonNow(document.body, "Retry").replace(" on", " there")}`,
+        );
+        page.chargeReads("work");
+        await press("Retry");
+        check(`${noCharge}, and then Retry works`, unclear, pageSays());
+        await opensLocked(`${noCharge}, then Retry works, opened again`);
+        report(`${save.name}, the page and the window after the press`);
+
+        // Nothing is unknown: the page stays as it is, and the window opens empty.
+        const plain = `${save.name}, a 422, then Cancel`;
+        const same = await openPage();
+        await press(save.opens);
+        await same.send(save, INVALID);
+        await close("Cancel");
+        check(plain, "1 read of the Invoice", same.reads());
+        check(`${plain}, the page`, words(AS_IT_WAS, [], before), pageSays());
+        await opensEmpty(`${plain}, opened again`);
+        report(`${save.name}, a refusal with nothing unknown before it`);
+      }
+    });
+
+    it("TEST-FE-2971 (UX-45, DL-397) while a press of Adjust, Bill the missed amount or the late-payment change is not known, the page says so whenever no window is open: after another window was opened and closed, after another change was saved or met a conflict, and while the Invoice is read again; two such presses have two warnings, and one that is settled leaves the other; the sentence in the window stays while the next press runs; Adjustment saved stays above the read after it, also when that read fails", async () => {
+      const LOWERED = "the Invoice with the charge at $12.50";
+      const RAISED = "the adjusted Invoice with the charge at $35.30";
+      /** One press with no clear answer, and Cancel. */
+      const leave = async (page: Page, save: Save) => {
+        await press(save.opens);
+        await page.send(save, NO_ANSWER);
+        await close("Cancel");
+      };
+
+      for (const kept of [ADJUST, BILL, REDUCE]) {
+        const [warns] = kept.warning;
+        const where = `${kept.name} not known`;
+        // Issue and Delete Draft are only on a Draft, which has none of these three changes.
+        for (const other of [VOID, ADJUST, REDUCE])
+          for (const how of ["Cancel", "Escape"] as const) {
+            const page = await openPage();
+            await leave(page, kept);
+            const wanted = words(AS_IT_WAS, kept.warning, page.before);
+            if (other === VOID && how === "Cancel")
+              check(where, wanted, pageSays());
+            await press(other.opens);
+            const behind = sentencesNow().map((sentence) => `"${sentence}"`);
+            if (how === "Cancel")
+              check(
+                `${where}, ${other.opens} opened`,
+                "a window, and behind it no sentence",
+                `${screen.queryByRole("dialog") === null ? "no window" : "a window"}, and behind it ${behind.join(" and ") || "no sentence"}`,
+              );
+            await close(how);
+            const closed = `${where}, ${other.opens} opened and closed${how === "Escape" ? " with Escape" : ""}`;
+            check(closed, wanted, pageSays());
+            check(`${closed}, the focus`, "kept", focusState());
+          }
+        report(`${where}, another window opened and closed`);
+
+        // Another change is saved.
+        const page = await openPage();
+        await leave(page, kept);
+        if (kept === REDUCE) {
+          await press(ADJUST.opens);
+          await page.send(ADJUST, GOES_THROUGH);
+          check(
+            `${where}, then an Adjustment is saved`,
+            words(RAISED, [ADJUSTED, ...kept.warning], page.before),
+            pageSays(),
+          );
+        } else {
+          const saved = `${where}, then a late-payment change is saved`;
+          await press(REDUCE.opens);
+          page.hold();
+          await page.send(REDUCE, GOES_THROUGH);
+          check(
+            `${saved}, the read runs`,
+            words("no Invoice", [SAVED, warns, LOADING], ["Back"]),
+            pageSays(),
+          );
+          await page.settle(new Error("offline"));
+          check(
+            `${saved}, the read fails`,
+            words("no Invoice", [SAVED, warns, FAILED], ["Back", "Retry"]),
+            pageSays(),
+          );
+          await press("Retry");
+          await page.settle();
+          check(
+            `${saved}, the Invoice is read`,
+            words(LOWERED, [SAVED, ...kept.warning], page.before),
+            pageSays(),
+          );
+        }
+        // Bill the missed amount sends the person to Adjust, which a void Invoice does not have.
+        if (kept !== BILL) {
+          const voiding = await openPage();
+          await leave(voiding, kept);
+          await press(VOID.opens);
+          await voiding.send(VOID, GOES_THROUGH);
+          check(
+            `${where}, then the Invoice is made Void`,
+            words(
+              "the void Invoice with the charge at $35.30",
+              [VOIDED, ...kept.warning],
+              ["Back", "Print Invoice", "Adjust charge"],
+            ),
+            pageSays(),
+          );
+        }
+
+        // Another change meets a conflict.
+        const conflict = `${where}, then Void meets a 412`;
+        const stale = await openPage();
+        await leave(stale, kept);
+        await press(VOID.opens);
+        stale.hold();
+        await stale.send(VOID, STALE);
+        check(
+          `${conflict}, the read runs`,
+          "the warning there",
+          `the warning ${sentencesNow().includes(warns) ? "there" : "not there"}`,
+        );
+        await stale.settle();
+        check(
+          `${conflict}, the Invoice is read`,
+          words(AS_IT_WAS, [SHOWN_AGAIN, ...kept.warning], stale.before),
+          pageSays(),
+        );
+        report(`${where}, and then another change`);
+      }
+
+      // Two presses that are not known: each has its own warning and its own key.
+      for (const first of [ADJUST, BILL]) {
+        const where = `${first.name} and a late-payment change not known`;
+        const page = await openPage();
+        await leave(page, first);
+        page.hold();
+        await leave(page, REDUCE);
+        check(
+          `${where}, the read runs`,
+          words(
+            "no Invoice",
+            [first.warning[0], LATE_UNKNOWN, LOADING],
+            ["Back"],
+          ),
+          pageSays(),
+        );
+        await page.settle();
+        check(
+          where,
+          words(AS_IT_WAS, [...first.warning, ...REDUCE.warning], page.before),
+          pageSays(),
+        );
+        await press(REDUCE.opens);
+        check(
+          `${where}, Adjust charge opened`,
+          windowWith(UNKNOWN, REDUCE.again, "locked"),
+          windowNow(REDUCE),
+        );
+        await page.send(REDUCE, GOES_THROUGH);
+        check(
+          `${where}, the late-payment change pressed again`,
+          SAME_REQUEST,
+          page.request(REDUCE, 1),
+        );
+        check(
+          `${where}, the late-payment change settled`,
+          words(LOWERED, [SAVED, ...first.warning], page.before),
+          pageSays(),
+        );
+        await press(first.opens);
+        check(
+          `${where}, the late-payment change settled, Adjust opened`,
+          windowWith(UNKNOWN, first.again, "locked"),
+          windowNow(first),
+        );
+        await page.send(first, NO_RIGHT);
+        check(
+          `${where}, the late-payment change settled, ${first.name} pressed again`,
+          SAME_REQUEST,
+          page.request(first, 1),
+        );
+      }
+
+      const both = "Adjust and a late-payment change not known";
+      const page = await openPage();
+      await leave(page, ADJUST);
+      await leave(page, REDUCE);
+      await press(ADJUST.opens);
+      await page.send(ADJUST, GOES_THROUGH);
+      check(
+        `${both}, the Adjustment settled`,
+        words(RAISED, [ADJUSTED, ...REDUCE.warning], page.before),
+        pageSays(),
+      );
+      await press(REDUCE.opens);
+      await page.send(REDUCE, GOES_THROUGH);
+      check(
+        `${both}, both settled`,
+        words(
+          "the adjusted Invoice with the charge at $12.50",
+          [SAVED],
+          page.before,
+        ),
+        pageSays(),
+      );
+      await press(VOID.opens);
+      await close("Cancel");
+      check(
+        `${both}, both settled, Void opened and closed`,
+        "no warning",
+        sentencesNow()
+          .filter((sentence) => WARNINGS.includes(sentence))
+          .join(" ") || "no warning",
+      );
+
+      // Void keeps no press: its warning goes when another window opens, and the other one stays.
+      const voided = "A late-payment change and Void not known";
+      const two = await openPage();
+      await leave(two, REDUCE);
+      await leave(two, VOID);
+      check(
+        voided,
+        words(AS_IT_WAS, [...VOID.warning, ...REDUCE.warning], two.before),
+        pageSays(),
+      );
+      await press(ADJUST.opens);
+      await close("Cancel");
+      check(
+        `${voided}, Adjust opened and closed`,
+        words(AS_IT_WAS, REDUCE.warning, two.before),
+        pageSays(),
+      );
+      report("Two presses that are not known");
+
+      for (const save of [ADJUST, BILL, VOID]) {
+        const running = await openPage();
+        await press(save.opens);
+        await running.send(save, NO_ANSWER);
+        await running.send(save, RUNNING);
+        check(
+          `${save.name}, no answer and then a press that still runs`,
+          windowWith(UNKNOWN, save.running, "locked", "off"),
+          windowNow(save),
+        );
+      }
+      report("The sentence in the window while the next press runs");
+
+      const adjusting = await openPage();
+      await press(ADJUST.opens);
+      await adjusting.send(ADJUST, NO_ANSWER);
+      adjusting.hold();
+      await adjusting.send(ADJUST, GOES_THROUGH);
+      const saved = "Adjust, no answer and then saved";
+      const savedReading = words("no Invoice", [ADJUSTED, LOADING], ["Back"]);
+      check(`${saved}, the read runs`, savedReading, pageSays());
+      await adjusting.settle(new Error("offline"));
+      check(
+        `${saved}, the read fails`,
+        words("no Invoice", [ADJUSTED, FAILED], ["Back", "Retry"]),
+        pageSays(),
+      );
+      await press("Retry");
+      check(`${saved}, Retry runs`, savedReading, pageSays());
+      await adjusting.settle();
+      check(
+        `${saved}, the Invoice is read`,
+        words(RAISED, [ADJUSTED], adjusting.before),
+        pageSays(),
+      );
+      report("Adjustment saved, and the read after it");
+    });
+  });
 });
