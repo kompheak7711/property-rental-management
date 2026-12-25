@@ -29,6 +29,7 @@ import {
 } from "./payFor";
 import type {
   PaymentsApi,
+  ReceiptView,
   ReceiveInput,
   ReceiveResult,
 } from "./paymentsClient";
@@ -4022,5 +4023,576 @@ describe("UX-45 Receive payment: Back to ... at the top asks before it leaves", 
       });
       expectLeft(`${where}, "Back"`, 0, PAYMENTS_LIST);
     }
+  });
+});
+
+/** Everything that shows a button on the Receipt, apart from the rights to the three lists. */
+const RECEIPT_RIGHTS = [
+  "receipts.reprint",
+  "payments.reverse",
+  "payments.allocations.reverse",
+  "credits.reverse",
+];
+
+/**
+ * The three lists of the page. As `listServer`, and here the Invoice list can fail or wait too, and
+ * it is refused without `invoices.read`.
+ */
+function threeLists(rights: readonly string[] = ALL_RIGHTS) {
+  const lists = listServer([...rights, ...RECEIPT_RIGHTS]);
+  const invoices = { asked: 0, down: false };
+  let gate: Promise<void> = Promise.resolve();
+  let openGate: () => void = () => undefined;
+  return {
+    ...lists,
+    invoices,
+    invoiceApi: {
+      list: () => {
+        invoices.asked += 1;
+        return gate.then(() => {
+          if (!rights.includes("invoices.read"))
+            throw new InvoiceClientError(403, "FORBIDDEN", false);
+          if (invoices.down)
+            throw new InvoiceClientError(500, "SERVER_ERROR", false);
+          return lists.invoiceApi.list();
+        });
+      },
+    },
+    /** From now on only these lists fail. */
+    fail: (...names: readonly (ListName | "Invoice")[]) => {
+      lists.down.clear();
+      invoices.down = names.includes("Invoice");
+      for (const name of names) if (name !== "Invoice") lists.down.add(name);
+    },
+    hold: () => {
+      lists.hold();
+      gate = new Promise((done) => {
+        openGate = done;
+      });
+    },
+    release: async () => {
+      openGate();
+      await lists.release();
+    },
+  };
+}
+
+/** A made-up Receipt of this Customer: an Invoice and its late-payment charge. */
+function receiptFor(customerId: string): ReceiptView {
+  const line = {
+    invoiceId: "inv-old",
+    invoiceNumber: "INV260006",
+    dueDate: "2026-10-05",
+    depositType: null,
+  };
+  return {
+    paymentId: "payment-1",
+    receiptId: "receipt-1",
+    receiptNumber: "RCP260101",
+    status: "RECEIVED",
+    customerId,
+    receivedAt: "2026-11-05T10:24:00+07:00",
+    currency: "USD",
+    receivedMinor: 38_830,
+    usdCents: 38_830,
+    rate: null,
+    methodName: "Cash",
+    methodCode: "CASH",
+    reference: null,
+    payerNote: null,
+    receivedBy: null,
+    left: 0,
+    lines: [
+      { ...line, kind: "INVOICE", category: "RENT", amount: 35_300 },
+      { ...line, kind: "LATE_PAYMENT_CHARGE", category: null, amount: 3_530 },
+    ],
+    reprints: [],
+    reprintCount: 0,
+  };
+}
+
+/** What the Receipt page of this Customer reads and sends. */
+function receiptCalls(customerId: string) {
+  return {
+    receipt: vi.fn(() => Promise.resolve(receiptFor(customerId))),
+    reversePayment: vi.fn(() => Promise.resolve()),
+  };
+}
+
+const RECEIPT_PAGE = hashForPage("payments", "receipt:payment-1");
+const LOADING_NOTICE = `"${pyt("en", "loading")}"`;
+const NAME_FAILED = noticeOf(
+  "The Customer names could not be loaded, so the Receipt cannot print yet.",
+  true,
+);
+const UNIT_FAILED = noticeOf(
+  "The app could not check if this Customer has a Unit, so no Unit is on the Receipt. Press Retry before you print.",
+  true,
+);
+const NAME_NOT_SEEN = noticeOf(
+  "Your account cannot see Customers, so the Receipt has no Customer name. You can still print it.",
+  false,
+);
+const UNIT_NOT_SEEN = noticeOf(
+  "Your account cannot see Leases. If this Customer has a Unit, it is not on the Receipt. You can still print it.",
+  false,
+);
+const NAME_AND_UNIT_NOT_SEEN = noticeOf(
+  "Your account cannot see Leases or Customers, so the Receipt has no Customer name and no Unit. You can still print it.",
+  false,
+);
+
+/** `name` and `unit`: what stands on the paper; null when it is not there. */
+function receiptWords(
+  print: "on" | "off",
+  name: string | null,
+  unit: string | null,
+  notices: string,
+): string {
+  return `Print ${print}, Reprint ${print}, Reverse payment on, ${name === null ? '"—"' : `"${name}"`} and ${unit === null ? "no Unit" : `"${unit}"`} on the paper, and ${notices}`;
+}
+
+/** The Receipt as it is on the page now. The lasting note "One Receipt per payment" is left out. */
+function receiptNow(): string {
+  const payer = document.querySelector("article.doc .parties .v");
+  if (payer === null) return `no Receipt, only ${shownWords()}`;
+  const name = [...payer.childNodes]
+    .filter((node) => node.nodeType === Node.TEXT_NODE)
+    .map((node) => node.textContent ?? "")
+    .join("")
+    .trim();
+  const unit = payer.querySelector("small")?.textContent.trim();
+  const button = (label: string) => {
+    const found = [...document.querySelectorAll("button")].find(
+      (entry) => entry.textContent.trim() === label,
+    );
+    return `${label.replace(" Receipt", "")} ${found === undefined ? "not there" : found.disabled ? "off" : "on"}`;
+  };
+  const loading = [...document.querySelectorAll('[role="status"]')].some(
+    (element) => element.textContent.trim() === pyt("en", "loading"),
+  );
+  const notices = [...document.querySelectorAll(".ui-notice:not(.ok)")]
+    .filter(
+      (notice) =>
+        ![pyt("en", "rc_one"), pyt("en", "loading")].includes(
+          paragraphs(notice, "p"),
+        ),
+    )
+    .map((notice) =>
+      noticeOf(
+        paragraphs(notice, "p"),
+        [...notice.querySelectorAll("button")].some(
+          (entry) => entry.textContent.trim() === pyt("en", "retry"),
+        ),
+      ),
+    );
+  const all = [...(loading ? [LOADING_NOTICE] : []), ...notices];
+  const buttons = (["rc_print", "rc_reprint", "rc_reverse"] as const).map(
+    (key) => button(pyt("en", key)),
+  );
+  return `${buttons.join(", ")}, "${name}" and ${unit === undefined ? "no Unit" : `"${unit}"`} on the paper, and ${all.length === 0 ? NO_NOTICE : all.join(", then ")}`;
+}
+
+function expectReceipt(where: string, wanted: string) {
+  expectWords(where, wanted, receiptNow());
+}
+
+/** Presses View Receipt on the result, when it is there. */
+async function viewReceipt() {
+  const link = screen.queryByRole("link", { name: pyt("en", "view_receipt") });
+  if (link !== null) fireEvent.click(link);
+  await moved();
+  await settle();
+}
+
+describe("UX-45 the Receipt: a name or a Unit that is missing is never silent", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("TEST-FE-2947 (UX-45) the Receipt does not print while the Customer's name could not be loaded, and a notice with Retry says so; when only the Unit could not be loaded, or the person may not read Customers or Leases, it prints and a notice says what is missing; while a missing name or Unit is being read it says Loading and does not print, and a new read of complete lists changes nothing", async () => {
+    const payers = [
+      {
+        key: "tenant",
+        id: TENANT,
+        name: "Test Tenant",
+        unit: "Unit U204",
+        amount: "400.00",
+      },
+      {
+        key: "guest",
+        id: GUEST,
+        name: "Test Guest",
+        unit: null,
+        amount: "120.00",
+      },
+    ] as const;
+    const NO_NAME = receiptWords("off", null, null, NAME_FAILED);
+
+    for (const { key, id, name, unit, amount } of payers) {
+      const complete = receiptWords("on", name, unit, NO_NOTICE);
+      const noUnit = receiptWords("on", name, null, UNIT_FAILED);
+      const open = (lists: ReturnType<typeof threeLists>) =>
+        openWithLists(lists, RECEIPT_PAGE, {
+          known: true,
+          payments: api(receiptCalls(id)),
+        });
+      const who = `the Receipt of ${name}`;
+
+      // 1. The lists are read for the first time.
+      let lists = threeLists();
+      lists.hold();
+      await open(lists);
+      let where = `${who}, the lists are being read`;
+      expectReceipt(where, receiptWords("off", null, null, LOADING_NOTICE));
+      await lists.release();
+      expectReceipt(`${who}, every list answers`, complete);
+
+      // 2. The first read fails, Retry fails too, then Retry answers.
+      const fails: readonly {
+        what: string;
+        names: readonly (ListName | "Invoice")[];
+        tenant: string;
+        guest: string;
+        /** The Customer list, or for a tenant the Lease list, gives the name. */
+        named: boolean;
+      }[] = [
+        {
+          what: "the Lease list fails",
+          names: ["Lease"],
+          tenant: noUnit,
+          guest: noUnit,
+          named: true,
+        },
+        {
+          what: "the Customer list fails",
+          names: ["Customer"],
+          // The Lease has the name of its tenant.
+          tenant: complete,
+          guest: NO_NAME,
+          named: false,
+        },
+        {
+          what: "the Lease list and the Customer list fail",
+          names: ["Lease", "Customer"],
+          tenant: NO_NAME,
+          guest: NO_NAME,
+          named: false,
+        },
+        {
+          what: "the Invoice list fails",
+          names: ["Invoice"],
+          tenant: NO_NAME,
+          guest: NO_NAME,
+          named: false,
+        },
+      ];
+      for (const { what, names, named, ...shown } of fails) {
+        const wanted = shown[key];
+        lists = threeLists();
+        lists.fail(...names);
+        await open(lists);
+        where = `${who}, ${what}`;
+        expectReceipt(where, wanted);
+        if (wanted !== complete) {
+          lists.hold();
+          await pressRetry();
+          expectReceipt(
+            `${where}, Retry runs`,
+            receiptWords("off", named ? name : null, null, LOADING_NOTICE),
+          );
+          await lists.release();
+          expectReceipt(`${where}, Retry fails too`, wanted);
+          lists.fail();
+          await pressRetry();
+          expectReceipt(`${where}, then Retry answers`, complete);
+        }
+
+        // 3. View Receipt after a payment. The form had every list, so the name is there, and a new
+        // read of complete lists shows no "Loading…" and keeps Print on, also for a guest, who has
+        // no Unit.
+        lists = threeLists();
+        const server = paymentServer([]);
+        await openWithLists(lists, RECEIVE, {
+          known: true,
+          payments: api({
+            payable: server.payable,
+            receive: server.receive,
+            ...receiptCalls(id),
+          }),
+        });
+        await typePayment(id, amount);
+        lists.hold();
+        await sendPayment();
+        await viewReceipt();
+        where = `${who}, View Receipt after the payment`;
+        expectReceipt(`${where} while the lists are read again`, complete);
+        lists.fail(...names);
+        await lists.release();
+        where = `${where}, then ${what}`;
+        const old = unit === null ? noUnit : complete;
+        expectReceipt(where, old);
+        expectPayments(where, server, 1, 1);
+        if (old !== complete) {
+          lists.hold();
+          await pressRetry();
+          expectReceipt(`${where}, Retry runs`, complete);
+          await lists.release();
+          expectReceipt(`${where}, Retry fails too`, old);
+          lists.fail();
+          await pressRetry();
+          expectReceipt(`${where}, then Retry answers`, complete);
+        }
+      }
+
+      // 4. A list that the person may not read is not asked for, and Retry would never help.
+      const noRight: readonly {
+        what: string;
+        rights: readonly string[];
+        asked: Record<ListName, number>;
+        tenant: string;
+        guest: string;
+        /** The other list, which can fail while this one may not be read. */
+        other?: ListName;
+      }[] = [
+        {
+          what: "no right to Customers",
+          rights: [...RECEIVE_RIGHTS, "leases.read"],
+          asked: { Lease: 1, Customer: 0 },
+          tenant: complete,
+          guest: receiptWords("on", null, null, NAME_NOT_SEEN),
+          other: "Lease",
+        },
+        {
+          what: "no right to Leases",
+          rights: [...RECEIVE_RIGHTS, "customers.read"],
+          asked: { Lease: 0, Customer: 1 },
+          tenant: receiptWords("on", name, null, UNIT_NOT_SEEN),
+          guest: receiptWords("on", name, null, UNIT_NOT_SEEN),
+          other: "Customer",
+        },
+        {
+          what: "no right to Leases or Customers",
+          rights: RECEIVE_RIGHTS,
+          asked: { Lease: 0, Customer: 0 },
+          tenant: receiptWords("on", null, null, NAME_AND_UNIT_NOT_SEEN),
+          guest: receiptWords("on", null, null, NAME_AND_UNIT_NOT_SEEN),
+        },
+      ];
+      for (const { what, rights, asked, other, ...shown } of noRight) {
+        const wanted = shown[key];
+        lists = threeLists(rights);
+        await open(lists);
+        where = `${who}, ${what}`;
+        expectReceipt(where, wanted);
+        expectAsked(where, lists, asked);
+        if (other === undefined) continue;
+        // Retry may bring the name, so the failed read comes first.
+        lists = threeLists(rights);
+        lists.fail(other);
+        await open(lists);
+        where = `${where}, and the ${other} list fails`;
+        expectReceipt(where, NO_NAME);
+        lists.fail();
+        await pressRetry();
+        expectReceipt(`${where}, then Retry answers`, wanted);
+      }
+    }
+  });
+});
+
+/** The Invoice numbers under "Paid for" on the Receipt page, and how many of them are links. */
+function invoiceNumbersNow(): string {
+  const card = document.getElementById("h-mt")?.closest("section");
+  const numbers = card?.textContent.match(/INV260006/g)?.length ?? 0;
+  const links = card?.querySelectorAll("a").length ?? 0;
+  return `${String(numbers)} Invoice number(s) under Paid for, ${String(links)} of them a link`;
+}
+
+describe("UX-45 Receive payment and the Receipt: a person who may not read Invoices", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("TEST-FE-2949 (UX-45) a person who may record payments but not read Invoices gets the form with the Customers who have a Lease and a notice without Retry, only the notice when nobody can be listed, sends the same payment as a person with the right, and prints the Receipt, where an Invoice number is no link; a failed Invoice list still says that it could not be loaded", async () => {
+    const RECEIVE_ONLY = RECEIVE_RIGHTS.filter(
+      (right) => right !== "invoices.read",
+    );
+    const TENANTS_ONLY = formWith(
+      ["Second Tenant · U101", "Test Tenant · U204"],
+      noticeOf(
+        "Your account cannot see Invoices, so only Customers with a Lease are listed. For another Customer, ask the Owner for the right to see Invoices.",
+        false,
+      ),
+    );
+    const NOBODY = `no form and ${noticeOf(
+      "Your account cannot see Invoices or Leases, so no Customer can be listed here. Ask the Owner for the right to see one of them.",
+      false,
+    )}`;
+    const COMPLETE = receiptWords("on", "Test Tenant", "Unit U204", NO_NOTICE);
+    const NO_LINKS = "2 Invoice number(s) under Paid for, 0 of them a link";
+
+    /** Receive payment as it is now. Without the form the title and the Back link do not count. */
+    const receiveNow = () =>
+      formShown() ||
+      shownWords() === FIRST_READ_FAILED ||
+      screen.queryByText(pyt("en", "done_pay_t")) !== null
+        ? pageNow()
+        : `no form and ${noticesOnPage()}`;
+    const expectReceive = (where: string, wanted: string) => {
+      expectWords(where, wanted, receiveNow());
+    };
+    const expectInvoicesAsked = (
+      where: string,
+      lists: ReturnType<typeof threeLists>,
+      times: number,
+    ) => {
+      const words = (count: number) =>
+        `the Invoice list asked for ${String(count)} time(s)`;
+      expectWords(where, words(times), words(lists.invoices.asked));
+    };
+    const receiptPayments = () => api(receiptCalls(TENANT));
+
+    // 1. Who is listed, and the Receipt, also when the rights arrive after the first read.
+    for (const { what, rights, receive, receipt } of [
+      {
+        what: "no right to Invoices",
+        rights: ["leases.read", "customers.read"],
+        receive: TENANTS_ONLY,
+        receipt: COMPLETE,
+      },
+      {
+        // The Lease has the name of its tenant.
+        what: "no right to Invoices or Customers",
+        rights: ["leases.read"],
+        receive: TENANTS_ONLY,
+        receipt: COMPLETE,
+      },
+      {
+        what: "no right to Invoices or Leases",
+        rights: ["customers.read"],
+        receive: NOBODY,
+        receipt: receiptWords("on", "Test Tenant", null, UNIT_NOT_SEEN),
+      },
+      {
+        what: "no right to Invoices, Leases or Customers",
+        rights: [],
+        receive: NOBODY,
+        receipt: receiptWords("on", null, null, NAME_AND_UNIT_NOT_SEEN),
+      },
+    ]) {
+      const all = [...RECEIVE_ONLY, ...rights];
+      let lists = threeLists(all);
+      await openWithLists(lists, RECEIVE, { known: true });
+      expectReceive(what, receive);
+      expectInvoicesAsked(what, lists, 0);
+
+      lists = threeLists(all);
+      let late = await openWithLists(lists, RECEIVE);
+      let where = `${what}, the rights are not known yet`;
+      expectReceive(where, FAILED_NOTICE);
+      await late.rightsArrive();
+      where = `${what}, the rights arrive after the first read failed`;
+      expectReceive(where, receive);
+      expectInvoicesAsked(where, lists, 1);
+
+      lists = threeLists(all);
+      await openWithLists(lists, RECEIPT_PAGE, {
+        known: true,
+        payments: receiptPayments(),
+      });
+      where = `the Receipt, ${what}`;
+      expectReceipt(where, receipt);
+      expectWords(where, NO_LINKS, invoiceNumbersNow());
+      expectInvoicesAsked(where, lists, 0);
+
+      lists = threeLists(all);
+      late = await openWithLists(lists, RECEIPT_PAGE, {
+        payments: receiptPayments(),
+      });
+      await late.rightsArrive();
+      where = `${where}, the rights arrive after the first read failed`;
+      expectReceipt(where, receipt);
+      expectWords(where, NO_LINKS, invoiceNumbersNow());
+      expectInvoicesAsked(where, lists, 1);
+    }
+
+    // 2. A payment, with the ticks of the app and with ticks by hand: the same is sent with and
+    // without the right, and its Receipt prints.
+    const WHEN = nowText(new Date(Date.now() - 3_600_000));
+    const pay = async (rights: readonly string[], byHand: boolean) => {
+      const server = paymentServer([]);
+      await openWithLists(threeLists(rights), RECEIVE, {
+        known: true,
+        payments: api({
+          payable: server.payable,
+          receive: server.receive,
+          ...receiptCalls(TENANT),
+        }),
+      });
+      if (!formShown()) return "nothing, because there is no form";
+      await typePayment(TENANT, "400.00");
+      type("rp-when", WHEN);
+      // Without the newest Invoice the ticks are $388.30, and the app fills that amount in.
+      if (byHand) fireEvent.click(tickBox(2));
+      await sendPayment();
+      return JSON.stringify(
+        server.receive.mock.calls.map(([, input]) => input),
+      );
+    };
+    for (const byHand of [false, true]) {
+      const wanted = await pay(ALL_RIGHTS, byHand);
+      // The start of the case, not the fault: without it nothing would be compared.
+      expect(wanted).toContain(byHand ? '"NAMED"' : '"OLDEST_FIRST"');
+      const found = await pay(
+        [...RECEIVE_ONLY, "leases.read", "customers.read"],
+        byHand,
+      );
+      let where = `no right to Invoices, a payment with ${byHand ? "ticks by hand" : "the ticks of the app"}`;
+      expectWords(where, `sent ${wanted}`, `sent ${found}`);
+      expectReceive(
+        where,
+        `"Payment recorded" with RCP260101 and ${NO_NOTICE}`,
+      );
+      await viewReceipt();
+      where = `${where}, then View Receipt`;
+      expectReceipt(where, COMPLETE);
+      expectWords(where, NO_LINKS, invoiceNumbersNow());
+    }
+
+    // 3. A failed read is still a failed read, with Retry.
+    let lists = threeLists([...RECEIVE_ONLY, "leases.read", "customers.read"]);
+    lists.fail("Lease");
+    await openWithLists(lists, RECEIVE, { known: true });
+    let where = "no right to Invoices, the Lease list fails";
+    expectReceive(where, FAILED_NOTICE);
+    lists.fail();
+    await pressRetry();
+    expectReceive(`${where}, then Retry answers`, TENANTS_ONLY);
+
+    lists = threeLists();
+    lists.fail("Invoice");
+    await openWithLists(lists, RECEIVE, { known: true });
+    where = "the right to Invoices, the Invoice list fails";
+    expectReceive(where, FAILED_NOTICE);
+    lists.fail();
+    await pressRetry();
+    expectReceive(
+      `${where}, then Retry answers`,
+      formWith(EVERYBODY, NO_NOTICE),
+    );
+
+    // 4. With the right, an Invoice number on the Receipt is a link.
+    await openWithLists(threeLists(), RECEIPT_PAGE, {
+      known: true,
+      payments: receiptPayments(),
+    });
+    where = "the Receipt, the right to Invoices";
+    expectReceipt(where, COMPLETE);
+    expectWords(
+      where,
+      "2 Invoice number(s) under Paid for, 2 of them a link",
+      invoiceNumbersNow(),
+    );
   });
 });

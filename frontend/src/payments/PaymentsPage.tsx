@@ -90,8 +90,8 @@ export function PaymentsPage({
     };
   }, [actorId, customerApi, ledgerApi, mayCustomers, mayInvoices, reports]);
   const [data, setData] = useState<InvoicesData | null>(null);
-  // What the last read could not load: "all", or only the Lease or the Customer list ("names").
-  const [failed, setFailed] = useState<"all" | "names" | null>(null);
+  // The last read of the lists; one list that could not be loaded makes it "failed".
+  const [read, setRead] = useState<"running" | "failed" | "done">("running");
   const sequence = useRef(0);
 
   // The app knows the rights a moment after the sign-in. When a list turns out to be one the
@@ -99,8 +99,9 @@ export function PaymentsPage({
   const load = useCallback(() => {
     if (propertyId === "") return;
     const operation = ++sequence.current;
-    setFailed(null);
+    setRead("running");
     void loadInvoicesData({ invoiceApi, leaseApi, customerApi }, propertyId, {
+      invoices: mayInvoices,
       leases: mayLeaseList,
       customers: mayCustomerList,
     })
@@ -111,16 +112,17 @@ export function PaymentsPage({
         setData((current) =>
           short && current !== null && !listFailed(current) ? current : loaded,
         );
-        if (short) setFailed("names");
+        setRead(short ? "failed" : "done");
       })
       .catch(() => {
-        if (operation === sequence.current) setFailed("all");
+        if (operation === sequence.current) setRead("failed");
       });
   }, [
     customerApi,
     invoiceApi,
     leaseApi,
     mayCustomerList,
+    mayInvoices,
     mayLeaseList,
     propertyId,
   ]);
@@ -150,7 +152,7 @@ export function PaymentsPage({
     // recorded", stays and says that the read failed (UX-45). Without the Lease or the Customer
     // list, Customers would be missing or have no name, so that counts as no data here.
     if (data === null || listFailed(data))
-      return failed !== null ? (
+      return read === "failed" ? (
         <div className="ui-notice warn" role="status">
           <Icon name="alert" />
           <p>{pyt(language, "failed")}</p>
@@ -166,7 +168,7 @@ export function PaymentsPage({
     return (
       <ReceivePayment
         api={paymentsApi}
-        customersOld={failed !== null}
+        customersOld={read === "failed"}
         data={data}
         initialCustomer={payerIds(data).includes(customerId) ? customerId : ""}
         initialPick={chargeId}
@@ -187,13 +189,15 @@ export function PaymentsPage({
         data={data}
         key={`${propertyId}:${receiptOf}`}
         language={language}
+        mayInvoices={mayInvoices}
         mayReprint={may("receipts.reprint")}
         mayReverse={
           may("payments.reverse") &&
           may("payments.allocations.reverse") &&
           may("credits.reverse")
         }
-        namesFailed={failed === "all"}
+        namesFailed={read === "failed"}
+        namesReading={read === "running"}
         onRetryNames={load}
         payerCard={payerCard}
         paymentId={receiptOf}
