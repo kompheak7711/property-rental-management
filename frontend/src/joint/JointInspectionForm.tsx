@@ -254,6 +254,8 @@ export function JointInspectionForm({
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
+  // The box that had the cursor when a press outside it began.
+  const toLeave = useRef<HTMLInputElement | null>(null);
   // `onlyHere`: the changes are gone when another page opens, so a no to Sign out stays here.
   useNotSentGuard(waiting.steps.length > 0, jt(language, "sign_out_q"), true);
 
@@ -684,7 +686,26 @@ export function JointInspectionForm({
     );
 
   return (
-    <div className="ji-form">
+    // On some tablets a tap leaves the cursor in the box, and its text would be lost. So the box is
+    // left here, after the finger is up and before the click: earlier the page could move under the
+    // finger, and at the click itself a tick is lost. A scroll sends neither of these two events.
+    <div
+      className="ji-form"
+      onMouseDown={({ target }) => {
+        const box = document.activeElement;
+        toLeave.current =
+          box instanceof HTMLInputElement &&
+          ![box, ...(box.labels ?? [])].some((own) =>
+            own.contains(target as Node),
+          )
+            ? box
+            : null;
+      }}
+      onMouseUp={() => {
+        toLeave.current?.blur();
+        toLeave.current = null;
+      }}
+    >
       {head}
       {inspection.replaces !== null && (
         <p className="ui-small ui-muted">
@@ -816,7 +837,7 @@ function Photos({
   busy: boolean;
   max: number;
   onAdd?: (file: File) => void;
-  /** Null: the button shows, but is off while a change waits. */
+  /** Null: a change waits. The question still opens, but its Remove is off. */
   onRemove?: ((fileId: string) => void) | null;
   label: string;
   /** How each picture is named for a screen reader. */
@@ -843,7 +864,7 @@ function Photos({
             <button
               aria-label={`${jt(language, "photo_remove")} ${String(index + 1)}`}
               className="ji-photo-x"
-              disabled={busy || onRemove === null}
+              disabled={busy}
               onClick={() => {
                 setAsking(photo.file_id);
               }}
