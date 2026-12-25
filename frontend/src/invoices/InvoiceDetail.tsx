@@ -22,7 +22,12 @@ import { RowMenu } from "../shell/ui";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress } from "../shell/useHashPage";
 import type { Language } from "../signInText";
-import { AdjustDialog, DeleteDraftDialog, VoidDialog } from "./ChangeDialogs";
+import {
+  AdjustDialog,
+  DeleteDraftDialog,
+  type KeptPress,
+  VoidDialog,
+} from "./ChangeDialogs";
 import { editableItems } from "./CreateInvoice";
 import { SheetFrame } from "../shell/SheetFrame";
 import {
@@ -307,8 +312,12 @@ export function InvoiceDetail({
     | { kind: "issued"; number: string; due: string }
     | { kind: "late"; number: string }
     | { kind: "changed" | "adjusted" | "voided" }
+    /** Adjust, Bill the missed amount or Void closed after a press with no clear answer. */
+    | { kind: "unclear"; bill: boolean }
     | null
   >(null);
+  // DL-419: Adjust opens again with this press until it is known if it was saved.
+  const [kept, setKept] = useState<KeptPress | null>(null);
   // The message area stays on the page while the Invoice is read again, and keeps the focus (UX-42).
   const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -374,8 +383,9 @@ export function InvoiceDetail({
       message.current?.focus({ preventScroll: true });
   }, [invoice, notice]);
 
-  /** After a conflict or a saved late-payment change the old Invoice is no longer true, so it goes at
-   * once. The new one shows when it is read and the read of its charge ended (UX-45, UI-015). */
+  /** After a conflict, a saved late-payment change or a press with no clear answer the old Invoice may
+   * no longer be true, so it goes at once. The new one shows when it is read and the read of its
+   * charge ended (UX-45, UI-015). */
   const readAgain = (next: NonNullable<typeof notice>) => {
     setDialog(null);
     setNotice(next);
@@ -392,16 +402,27 @@ export function InvoiceDetail({
 
   const back = <BackLink language={language} parent="invoices" />;
   const conflict = notice?.kind === "changed";
+  const notKnown = notice?.kind === "unclear";
 
   if (invoice === null || lateWaiting) {
     return (
       <>
         {back}
         <div className="ui-stack" key="message" ref={message} tabIndex={-1}>
-          {notice?.kind === "late" && (
+          {(notice?.kind === "late" || notice?.kind === "adjusted") && (
             <div className="ui-notice ok" role="status">
               <Icon name="check" />
-              <p>{ivt(language, "lt_saved", notice.number)}</p>
+              <p>
+                {notice.kind === "late"
+                  ? ivt(language, "lt_saved", notice.number)
+                  : ivt(language, "adj_done")}
+              </p>
+            </div>
+          )}
+          {notKnown && (
+            <div className="ui-notice warn" role="status">
+              <Icon name="alert" />
+              <p>{ivt(language, "press_unknown")}</p>
             </div>
           )}
           {problem === null ? (
@@ -728,29 +749,29 @@ export function InvoiceDetail({
       />
       {notice !== null && (
         <div
-          className={
-            notice.kind === "changed" ? "ui-notice warn" : "ui-notice ok"
-          }
+          className={conflict || notKnown ? "ui-notice warn" : "ui-notice ok"}
           key="message"
           ref={message}
           role="status"
           tabIndex={-1}
         >
-          <Icon name={notice.kind === "changed" ? "alert" : "check"} />
+          <Icon name={conflict || notKnown ? "alert" : "check"} />
           <p>
             {notice.kind === "issued"
               ? ivt(language, "iss_done", notice.number, dayText(notice.due))
-              : ivt(
-                  language,
-                  notice.kind === "adjusted"
-                    ? "adj_done"
-                    : notice.kind === "late"
-                      ? "lt_saved"
-                      : notice.kind === "voided"
-                        ? "void_done"
-                        : "changed",
-                  invoice.invoice_number,
-                )}
+              : notice.kind === "unclear"
+                ? `${ivt(language, "press_unknown")} ${ivt(language, notice.bill ? "press_bill" : "press_check")}`
+                : ivt(
+                    language,
+                    notice.kind === "adjusted"
+                      ? "adj_done"
+                      : notice.kind === "late"
+                        ? "lt_saved"
+                        : notice.kind === "voided"
+                          ? "void_done"
+                          : "changed",
+                    invoice.invoice_number,
+                  )}
           </p>
         </div>
       )}
@@ -806,15 +827,29 @@ export function InvoiceDetail({
       )}
       {(dialog === "adjust" || dialog === "void") &&
         (() => {
+          const readUnclear = () => {
+            readAgain({
+              kind: "unclear",
+              bill: dialog === "adjust" && kept?.kind === "bill",
+            });
+          };
           const props = {
             api,
-            invoice,
             language,
-            onChanged: onConflict,
-            onClose: () => {
-              setDialog(null);
+            onChanged: (unclear: boolean) => {
+              if (unclear) readUnclear();
+              else onConflict();
             },
-            onSaved: (saved: InvoiceResource) => {
+            onClose: (unclear: boolean) => {
+              if (unclear) readUnclear();
+              else setDialog(null);
+            },
+            onSaved: (saved: InvoiceResource, unclear: boolean) => {
+              // The answer the server kept for this key can be older than the Invoice is now.
+              if (dialog === "adjust" && unclear) {
+                readAgain({ kind: "adjusted" });
+                return;
+              }
               setDialog(null);
               setInvoice(saved);
               setNotice({ kind: dialog === "adjust" ? "adjusted" : "voided" });
@@ -825,6 +860,10 @@ export function InvoiceDetail({
             <AdjustDialog
               {...props}
               canBill={may("invoices.create")}
+              // The server finds the key only with the version that was sent.
+              invoice={kept?.invoice ?? invoice}
+              kept={kept}
+              onKept={setKept}
               onBilled={(draft) => {
                 // D3 (DL-232): open the new Draft, so it can be checked and issued.
                 setDialog(null);
@@ -834,7 +873,7 @@ export function InvoiceDetail({
               propertyId={propertyId}
             />
           ) : (
-            <VoidDialog {...props} />
+            <VoidDialog {...props} invoice={invoice} />
           );
         })()}
       {state === "overdue" && invoice.due_date !== null && (

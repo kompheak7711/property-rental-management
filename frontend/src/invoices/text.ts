@@ -387,6 +387,17 @@ const TEXT = {
   changed_failed: englishOnly(
     "This Invoice changed meanwhile, and it could not be loaded again. Check the connection and press Retry.",
   ),
+  // After a press with no clear answer (DL-419): a later refusal, and the page after Cancel.
+  not_known: englishOnly(
+    "It is not known if your change was saved. Press Cancel and check the Invoice before you try again.",
+  ),
+  press_unknown: englishOnly("It is not known if your change was saved."),
+  press_check: englishOnly(
+    "This is the Invoice as it is now. Check it and its History before you try again.",
+  ),
+  press_bill: englishOnly(
+    "If it was saved, a new Draft is in the list of Invoices. To be sure, press Adjust and then Bill the missed amount: it is saved only once.",
+  ),
   act_issue: ["Issue Invoice", "ចេញវិក្កយបត្រ"],
   // new
   iss_t: ["Issue this Invoice?", "ចេញវិក្កយបត្រនេះ?"],

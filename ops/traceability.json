@@ -84791,6 +84791,32 @@
       "notes": "UX-45 on the page of one Invoice after a conflict in Issue, Void, Adjust and Delete Draft (task T113): the old Invoice goes at once and the page says that it is read again; when that read fails a notice with Retry says so; the new Invoice shows under the sentence that it is shown again only when a read works; an Invoice that is not found says that. The focus stays on the page and nothing is sent again."
     },
     {
+      "test_id": "TEST-FE-2965",
+      "upstream_ids": [
+        "DL-397",
+        "DL-419",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 in Adjust, Bill the missed amount and Void after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; no answer again, or a press that is never sent, keeps the button on; what was typed is locked and every press sends the same key, values and version; a conflict says on the page that it is not known. An answer at a first press says what it said."
+    },
+    {
+      "test_id": "TEST-FE-2967",
+      "upstream_ids": [
+        "DL-397",
+        "DL-419",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the page of one Invoice after Cancel, Escape or a conflict that follows no clear answer in Adjust, Bill the missed amount and Void (task T113): the old Invoice goes and is read again; the page says that it is not known if the change was saved, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page. Adjust and Bill the missed amount open again with the same values, key and version until a press is settled; Void opens empty."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",
