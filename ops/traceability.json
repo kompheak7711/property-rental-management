@@ -82191,6 +82191,33 @@
       "notes": "Payroll's Add item, Pay out loan and Mark paid refuse what the server refuses, each at its own box (task T91, UX-46). Add item: Reason empty or only spaces, and an Amount over $999,999.99, also one of eight digits; $999,999.99 is sent. Pay out loan and Mark paid: Paid on empty, half typed, not a real day or later than today, and in Pay out loan before the loan date; today is sent, and in Pay out loan the loan date too. Nothing is at the foot, also when the server refused an earlier press, a mark goes without a press once its box is right, and the corrected form is sent once. Today is the later of the server's day and the day in Phnom Penh by the device's clock, in the check and in the calendar."
     },
     {
+      "test_id": "TEST-FE-2950",
+      "upstream_ids": [
+        "DL-202",
+        "DL-317",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Payroll's Add item on a correction payroll, a new one with no people and one with a line already (task T107, UX-46): the Name list offers everyone who worked in the salary month, by Employee ID, also a person who left on its first day or started on its last day, and not one who left the day before or starts the day after. Nobody is chosen at the start. A press with nobody chosen sends nothing and marks the Name box, alone and together with an empty Amount and Reason; the mark goes once a person is chosen. Each person who is chosen is sent as one line. \"Create correction payroll\" is on an approved regular payroll and not on an approved correction payroll."
+    },
+    {
+      "test_id": "TEST-FE-2952",
+      "upstream_ids": [
+        "DL-317",
+        "UI-012",
+        "UI-013",
+        "UI-014",
+        "UI-016",
+        "UI-094"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/hr/HrPages.test.tsx",
+      "status": "implemented",
+      "notes": "Payroll's Add item while the list of employees is loading, could not be loaded (503 or no answer), is not allowed (403), is empty or is there (task T107, UX-45, UX-46): the Name field says so before a press, and a press with nobody chosen sends nothing, marks the Name box with the message once and leaves the foot empty. The mark follows the read without a press, and \"Try again\", which is there only after a failed read, reads the list again. A regular payroll offers a person who was missing in it too, keeps its first person chosen, and still sends for that person while the list is loading, after it failed and without the right to see employees."
+    },
+    {
       "test_id": "TEST-FE-2621",
       "upstream_ids": [
         "DL-345",

@@ -24,6 +24,7 @@ import {
   type Marks,
   money,
   nameOf,
+  nextMonth,
   NoProperty,
   ReasonField,
   RuleLine,
@@ -35,8 +36,10 @@ import {
 import { ReasonDialog } from "./EmployeesPage";
 import {
   type Body,
+  type Employee,
   type HrApi,
   hrApi as defaultHrApi,
+  HrError,
   type PayrollDetail,
   type PayrollList,
   type PayrollPerson,
@@ -630,18 +633,21 @@ function RunView({
                 </button>
               </>
             )}
-            {run.state === "APPROVED" && canPrepare && (
-              <button
-                className="ui-btn"
-                onClick={() => {
-                  setDone(null);
-                  setOpened("correction");
-                }}
-                type="button"
-              >
-                {ht(language, "p_make_correction")}
-              </button>
-            )}
+            {/* The server makes a correction only of a regular payroll. */}
+            {run.state === "APPROVED" &&
+              run.run_kind === "REGULAR" &&
+              canPrepare && (
+                <button
+                  className="ui-btn"
+                  onClick={() => {
+                    setDone(null);
+                    setOpened("correction");
+                  }}
+                  type="button"
+                >
+                  {ht(language, "p_make_correction")}
+                </button>
+              )}
           </>
         }
         back={back}
@@ -1012,6 +1018,20 @@ function RunView({
   );
 }
 
+/** Who worked in this salary month, by Employee ID: the people the server takes a line for. */
+function workedIn(month: string, staff: readonly Employee[]): Employee[] {
+  const after = nextMonth(month);
+  return staff
+    .filter(
+      (person) =>
+        person.hired_on < after &&
+        (person.left_on === null || person.left_on >= month),
+    )
+    .sort((a, b) =>
+      a.employee_code.localeCompare(b.employee_code, "en", { numeric: true }),
+    );
+}
+
 function AddLineDialog({
   language,
   propertyId,
@@ -1027,19 +1047,57 @@ function AddLineDialog({
   onSaved: (text: string) => void;
   onClose: () => void;
 }) {
-  const [employee, setEmployee] = useState(run.people[0]?.employee_id ?? "");
+  // In a correction nobody is chosen at the start, so no money goes to a person by accident.
+  const [employee, setEmployee] = useState(
+    run.run_kind === "CORRECTION" ? "" : (run.people[0]?.employee_id ?? ""),
+  );
   const [component, setComponent] = useState<(typeof ADDABLE)[number]>("BONUS");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const { busy, failure, setFailure, run: go } = useHrBusy(language);
-  const problems = (): Marks<"amount" | "why"> => {
+  const read = useCallback(
+    () =>
+      api.employees(propertyId).catch((error: unknown) => {
+        if (error instanceof HrError && error.status === 403)
+          return "NO_RIGHT" as const;
+        throw error;
+      }),
+    [api, propertyId],
+  );
+  const staff = useRead<Employee[] | "NO_RIGHT">(true, read);
+  // Until the list is there, the people of this payroll can be chosen.
+  const offered: readonly (Employee | PayrollPerson)[] =
+    staff.data === null || staff.data === "NO_RIGHT"
+      ? run.people
+      : workedIn(run.salary_month, staff.data);
+  // Only a person the box shows is sent.
+  const chosen = offered.some((person) => person.employee_id === employee)
+    ? employee
+    : "";
+  const listProblem = staff.failed
+    ? "p_who_failed"
+    : staff.data === null
+      ? "p_who_loading"
+      : staff.data === "NO_RIGHT"
+        ? "p_who_right"
+        : offered.length === 0
+          ? "p_who_nobody"
+          : null;
+  const problems = (): Marks<"who" | "amount" | "why"> => {
     const wrongAmount = amountProblem(amount);
     return {
+      ...(chosen === "" ? { who: listProblem ?? "p_who" } : {}),
       ...(wrongAmount === null ? {} : { amount: wrongAmount }),
       ...(reason.trim() === "" ? { why: "say_why" } : {}),
     };
   };
-  const { press, boxError, marked } = useMarks(language, problems);
+  const { wrong, press, boxError, marked } = useMarks(language, problems);
+  // These two stand under the box before a press; after one, the mark says the same.
+  const help =
+    wrong.who === undefined &&
+    (listProblem === "p_who_right" || listProblem === "p_who_nobody")
+      ? ht(language, listProblem)
+      : undefined;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // Each message is at its box (UX-46), so no older one of the server stays at the foot.
@@ -1047,7 +1105,7 @@ function AddLineDialog({
     if (!press()) return;
     const body: Body = {
       step: "ADD_LINE",
-      employee_id: employee,
+      employee_id: chosen,
       component,
       amount_usd_cents: centsOf(amount),
       reason: reason.trim(),
@@ -1068,20 +1126,38 @@ function AddLineDialog({
       submitLabel={ht(language, "p_add_line")}
       title={ht(language, "p_add_line")}
     >
-      <Field id="hr-pl-emp" label={ht(language, "e_name")}>
+      <Field
+        error={boxError("who")}
+        help={help}
+        id="hr-pl-emp"
+        label={ht(language, "e_name")}
+        note={ht(language, "required")}
+      >
         <select
+          {...(help === undefined ? {} : { "aria-describedby": "hr-pl-emp-h" })}
+          {...marked("who", "hr-pl-emp")}
           id="hr-pl-emp"
           onChange={(event) => {
             setEmployee(event.target.value);
           }}
-          value={employee}
+          value={chosen}
         >
-          {run.people.map((person) => (
+          {(chosen === "" || run.run_kind === "CORRECTION") && (
+            <option value="">{ht(language, "e_choose")}</option>
+          )}
+          {offered.map((person) => (
             <option key={person.employee_id} value={person.employee_id}>
               {nameOf(language, person)} · {person.employee_code}
             </option>
           ))}
         </select>
+        {staff.data === null && (
+          <Waiting
+            failed={staff.failed}
+            language={language}
+            onRetry={staff.reload}
+          />
+        )}
       </Field>
       <Field id="hr-pl-kind" label={ht(language, "p_component")}>
         <select
