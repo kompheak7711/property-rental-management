@@ -7,7 +7,7 @@ import type {
   InvoiceTypeCode,
   ShortStayInvoiceKind,
 } from "../invoiceClient";
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -19,6 +19,16 @@ const TEXT = {
     "មិនអាចអានវិក្កយបត្របានទេឥឡូវនេះ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
   ],
   retry: ["Retry", "ព្យាយាមម្តងទៀត"],
+  // new (T106): one building is chosen ({0}) and its Invoices are not known.
+  building_leases_failed: englishOnly(
+    "The Leases could not be loaded, so the app does not know which Invoices belong to {0}. Press Retry, or choose All buildings in the menu.",
+  ),
+  building_units_failed: englishOnly(
+    "The Units could not be loaded, so the app does not know which Invoices belong to {0}. Press Retry, or choose All buildings in the menu.",
+  ),
+  building_no_right: englishOnly(
+    "Your account cannot see Leases, so the app does not know which Invoices belong to {0}. Choose All buildings in the menu to see the Invoices.",
+  ),
   act_receive: ["Receive payment", "ទទួលការបង់ប្រាក់"],
   // new
   no_property: [
