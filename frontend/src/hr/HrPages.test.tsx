@@ -5553,4 +5553,464 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
       await expectOldMessageGone(on, wrongDay("Paid on", "", NO_DATE));
     }
   });
+
+  // T107: whom Payroll's Add item offers. A new correction payroll starts with no people.
+  const CHOOSE_ONE = "Choose the employee.";
+  const LIST_LOADING =
+    "The list of employees is still loading. Wait until it has loaded, then press Add item again.";
+  const LIST_FAILED =
+    "The list of employees could not be loaded. Press Try again, then press Add item again.";
+  const LIST_NO_RIGHT =
+    'Only employees who are already in this payroll can be chosen here. To choose another one you need the right "See employees".';
+  const LIST_NOBODY =
+    "Nobody worked in this month, so there is nobody to choose.";
+
+  const worker = (
+    number: number,
+    name: string,
+    hired: string,
+    left: string | null = null,
+  ): Employee => ({
+    ...DARA,
+    employee_id: `emp-${String(number)}`,
+    employee_code: `E-00${String(number)}`,
+    name_en: name,
+    name_km: "",
+    hired_on: hired,
+    left_on: left,
+    state: left === null ? "ACTIVE" : "LEFT",
+    telegram: [],
+  });
+  // The sample payrolls are for October 2026. The server takes a line for these four.
+  const ONE = worker(1, "Chan Dara", "2026-08-22");
+  const TWO = worker(2, "Sok Vanna", "2026-08-22");
+  const LEFT_FIRST_DAY = worker(3, "Lim Sreypov", "2026-08-22", "2026-10-01");
+  const CAME_LAST_DAY = worker(4, "Keo Sophea", "2026-10-31");
+  const WORKED = [ONE, TWO, LEFT_FIRST_DAY, CAME_LAST_DAY];
+  // It refuses these two: gone the day before the month, and here from the day after it.
+  const LEFT_BEFORE = worker(5, "Heng Rithy", "2026-08-22", "2026-09-30");
+  const COMES_AFTER = worker(6, "Nget Bopha", "2026-11-01");
+  // Not in the order of the Employee ID.
+  const STAFF = [
+    COMES_AFTER,
+    CAME_LAST_DAY,
+    TWO,
+    LEFT_BEFORE,
+    LEFT_FIRST_DAY,
+    ONE,
+  ];
+
+  /** A payroll in which only these people have a line. */
+  const payrollOf = (
+    kind: PayrollDetail["run_kind"],
+    who: readonly Employee[],
+  ): PayrollDetail => ({
+    ...RUN,
+    ...(kind === "CORRECTION"
+      ? {
+          run_id: "run-2",
+          run_number: "PAY260002",
+          run_kind: kind,
+          corrects_run_id: "run-1",
+        }
+      : {}),
+    people: who.flatMap((person) =>
+      RUN.people.map((line) => ({
+        ...line,
+        employee_id: person.employee_id,
+        employee_code: person.employee_code,
+        name_en: person.name_en,
+        name_km: person.name_km,
+      })),
+    ),
+  });
+
+  /** Add item on this payroll. `open` fills the Amount and the Reason, not the Name. */
+  const addItemOn = (
+    words: string,
+    run: PayrollDetail,
+    employees: () => Promise<Employee[]>,
+  ): MarkedForm => ({
+    form: `Payroll, Add item on ${words}`,
+    button: "Add item",
+    summary: false,
+    boxes: ["Name", "Amount", "Reason"],
+    data: () => ({
+      payroll: vi.fn(() => Promise.resolve(run)),
+      employees: vi.fn(employees),
+    }),
+    open: async (api) => {
+      window.history.replaceState(null, "", `#/payroll/${run.run_id}`);
+      show(
+        <PayrollPage active api={api} language="en" propertyId={PROPERTY} />,
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Add item" }));
+      await tick();
+      type(/^Amount/, "20");
+      type(/^Reason/, "Made-up reason");
+    },
+    sent: (api) =>
+      vi.mocked(api.payrollStep).mock.calls.map(([, , body]) => body),
+  });
+  const nobody = (message: string): Refused => ({
+    name: "Name",
+    typed: "",
+    message,
+    right: TWO.employee_id,
+  });
+
+  const nameList = () =>
+    within(dialog()).getByLabelText<HTMLSelectElement>(labelOf("Name"));
+  const isOffered = (person: Employee) =>
+    [...nameList().options].some((one) => one.value === person.employee_id);
+
+  /** The people in the Name list, without its empty choice. */
+  const expectOffered = (
+    on: MarkedForm,
+    who: readonly Employee[],
+    moment: string,
+  ) => {
+    const found = [...nameList().options]
+      .filter((one) => one.value !== "")
+      .map((one) => one.textContent);
+    const right = who.map((one) => `${one.name_en} · ${one.employee_code}`);
+    expect
+      .soft(
+        found,
+        `${on.form}: the Name list offers [${found.join(", ")}], not [${right.join(", ")}], ${moment}`,
+      )
+      .toEqual(right);
+  };
+  const expectChosen = (
+    on: MarkedForm,
+    person: Employee | null,
+    moment: string,
+  ) => {
+    const found = nameList().value;
+    const right = person?.employee_id ?? "";
+    expect
+      .soft(
+        found,
+        `${on.form}: "${found}" is chosen in the Name box, not "${right}", ${moment}`,
+      )
+      .toBe(right);
+  };
+
+  it("TEST-FE-2950 (UX-46, T107) Payroll's Add item on a correction payroll offers everyone who worked in that month, chooses nobody at the start, marks an empty Name box and sends the line of the person chosen; an approved correction payroll has no button for another correction", async () => {
+    for (const [words, who] of [
+      ["a new correction payroll", []],
+      ["a correction payroll with a line for E-001", [ONE]],
+    ] as const) {
+      const run = payrollOf("CORRECTION", who);
+      const on = addItemOn(words, run, () => Promise.resolve(STAFF));
+      const start = "when the form opens";
+      const first = silentApi(on.data?.());
+      await on.open(first);
+      expectOffered(on, WORKED, start);
+      expectChosen(on, null, start);
+      expectMarks(on, [], start);
+
+      // Nobody chosen: alone, and together with the other wrong boxes.
+      for (const wrong of [
+        [nobody(CHOOSE_ONE)],
+        [
+          nobody(CHOOSE_ONE),
+          { name: "Amount", typed: "", message: MESSAGE, right: "20" },
+          wrongReason(""),
+        ],
+      ]) {
+        const body = await expectRefused(on, wrong);
+        if (body !== undefined)
+          expect
+            .soft(body, `${on.form}: the line that was sent once put right`)
+            .toEqual({
+              step: "ADD_LINE",
+              employee_id: TWO.employee_id,
+              component: "BONUS",
+              amount_usd_cents: 2_000,
+              reason: "Made-up reason",
+            });
+      }
+
+      for (const person of WORKED) {
+        const api = silentApi(on.data?.());
+        await on.open(api);
+        // A person who is not in the list is named above.
+        if (!isOffered(person)) continue;
+        type(labelOf("Name"), person.employee_id);
+        await press(on.button);
+        const moment = `after a press with ${person.employee_code} chosen`;
+        expectMarks(on, [], moment);
+        expectEmptyFoot(on, moment);
+        expect
+          .soft(
+            vi.mocked(api.payrollStep).mock.calls,
+            `${on.form}: the requests ${moment}`,
+          )
+          .toEqual([
+            [
+              PROPERTY,
+              run.run_id,
+              {
+                step: "ADD_LINE",
+                employee_id: person.employee_id,
+                component: "BONUS",
+                amount_usd_cents: 2_000,
+                reason: "Made-up reason",
+              },
+            ],
+          ]);
+      }
+    }
+
+    // The server makes a correction only of a regular payroll.
+    const CORRECT = "Create correction payroll";
+    for (const [kind, words, right] of [
+      ["REGULAR", "an approved regular payroll", 1],
+      ["CORRECTION", "an approved correction payroll", 0],
+    ] as const) {
+      const run = { ...payrollOf(kind, [ONE]), state: "APPROVED" as const };
+      window.history.replaceState(null, "", `#/payroll/${run.run_id}`);
+      show(
+        <PayrollPage
+          active
+          api={fakeApi({ payroll: vi.fn(() => Promise.resolve(run)) })}
+          language="en"
+          propertyId={PROPERTY}
+        />,
+      );
+      await screen.findByRole("heading", {
+        level: 1,
+        name: new RegExp(run.run_number),
+      });
+      // The list of the payrolls says what the person may do.
+      await tick();
+      const found = screen.queryAllByRole("button", { name: CORRECT }).length;
+      expect
+        .soft(
+          found,
+          `Payroll, ${words}: the button "${CORRECT}" is there ${String(found)} times, not ${String(right)}`,
+        )
+        .toBe(right);
+    }
+  });
+
+  it("TEST-FE-2952 (UX-45, UX-46, T107) Payroll's Add item says at the Name box that the list of employees is loading, could not be loaded, is not allowed or is empty, and sends nothing with nobody chosen; a regular payroll offers a missing person too and still sends for its first person", async () => {
+    const noAnswer = () => new Promise<Employee[]>(() => undefined);
+    const refused = (status: number | null) => () =>
+      Promise.reject<Employee[]>(new HrError(status));
+    const COULD_NOT = "This could not be loaded.";
+    const RETRY = "Try again";
+
+    /** How many times the open form says this. */
+    const times = (words: string) =>
+      dialog().textContent.split(words).length - 1;
+    const expectSaid = (on: MarkedForm, words: string, moment: string) => {
+      expect
+        .soft(
+          times(words) > 0,
+          `${on.form}: "${words}" is not there, ${moment}`,
+        )
+        .toBe(true);
+    };
+    const expectRetry = (on: MarkedForm, right: boolean, moment: string) => {
+      const found =
+        within(dialog()).queryByRole("button", { name: RETRY }) !== null;
+      expect
+        .soft(
+          found,
+          `${on.form}: the button "${RETRY}" is ${found ? "" : "not "}there, ${moment}`,
+        )
+        .toBe(right);
+    };
+
+    interface ListState {
+      moment: string;
+      employees: () => Promise<Employee[]>;
+      /** What the form says before a press, and at the Name box after one with nobody chosen. */
+      before: string;
+      message: string;
+      retry: boolean;
+      offered: readonly Employee[];
+    }
+    const loading: ListState = {
+      moment: "while the list of employees is being read",
+      employees: noAnswer,
+      before: "Loading…",
+      message: LIST_LOADING,
+      retry: false,
+      offered: [],
+    };
+    const failed: ListState = {
+      moment: "after the server failed to give the list of employees (503)",
+      employees: refused(503),
+      before: COULD_NOT,
+      message: LIST_FAILED,
+      retry: true,
+      offered: [],
+    };
+    const noRight: ListState = {
+      moment: "without the right to see employees (403)",
+      employees: refused(403),
+      before: LIST_NO_RIGHT,
+      message: LIST_NO_RIGHT,
+      retry: false,
+      offered: [],
+    };
+    const correction = payrollOf("CORRECTION", []);
+    for (const state of [
+      loading,
+      failed,
+      {
+        ...failed,
+        moment: "after the list of employees got no answer",
+        employees: refused(null),
+      },
+      noRight,
+      {
+        moment: "when nobody worked in that month",
+        employees: () => Promise.resolve([COMES_AFTER, LEFT_BEFORE]),
+        before: LIST_NOBODY,
+        message: LIST_NOBODY,
+        retry: false,
+        offered: [],
+      },
+      {
+        moment: "when the list of employees is there",
+        employees: () => Promise.resolve(STAFF),
+        before: "Choose…",
+        message: CHOOSE_ONE,
+        retry: false,
+        offered: WORKED,
+      },
+    ]) {
+      const on = addItemOn(
+        "a new correction payroll",
+        correction,
+        state.employees,
+      );
+      const api = silentApi(on.data?.());
+      await on.open(api);
+      const before = `${state.moment}, before a press`;
+      expectSaid(on, state.before, before);
+      expectRetry(on, state.retry, before);
+      expectOffered(on, state.offered, before);
+      expectChosen(on, null, before);
+      expectMarks(on, [], before);
+
+      await press(on.button);
+      const after = `${state.moment}, after a press with nobody chosen`;
+      const sent = wasSent(on, api);
+      expect
+        .soft(sent, `${on.form}: a line for nobody was sent ${state.moment}`)
+        .toBe(false);
+      expectMarks(on, [nobody(state.message)], after);
+      expectEmptyFoot(on, after);
+      expectRetry(on, state.retry, after);
+      const said = times(state.message);
+      expect
+        .soft(
+          said,
+          `${on.form}: "${state.message}" is there ${String(said)} times, not once, ${after}`,
+        )
+        .toBe(1);
+      if (!sent) cursorOn(on.form, "Name", labelOf("Name"), after);
+    }
+
+    // The mark follows the read, without a new press, and Try again reads the list again.
+    const reads: {
+      give: (people: Employee[]) => void;
+      fail: (error: HrError) => void;
+    }[] = [];
+    const later = addItemOn(
+      "a new correction payroll",
+      correction,
+      () =>
+        new Promise<Employee[]>((give, fail) => {
+          reads.push({ give, fail });
+        }),
+    );
+    const api = silentApi(later.data?.());
+    await later.open(api);
+    await press(later.button);
+    // A form that was sent is busy: the rest cannot be measured. The loop above names that.
+    if (!wasSent(later, api)) {
+      expectMarks(later, [nobody(LIST_LOADING)], "while the first read runs");
+      expect(reads, `${later.form}: the reads of the employees`).toHaveLength(
+        1,
+      );
+      reads[0]?.fail(new HrError(503));
+      await tick();
+      expectMarks(later, [nobody(LIST_FAILED)], "after the first read failed");
+      fireEvent.click(within(dialog()).getByRole("button", { name: RETRY }));
+      await tick();
+      expect(
+        reads,
+        `${later.form}: the reads of the employees after "${RETRY}"`,
+      ).toHaveLength(2);
+      const again = `after "${RETRY}", while the second read runs`;
+      expectMarks(later, [nobody(LIST_LOADING)], again);
+      expectRetry(later, false, again);
+      reads[1]?.give(STAFF);
+      await tick();
+      const there = "after the second read gave the list";
+      expectOffered(later, WORKED, there);
+      expectChosen(later, null, there);
+      expectMarks(later, [nobody(CHOOSE_ONE)], there);
+      type(labelOf("Name"), ONE.employee_id);
+      await tick();
+      expectMarks(later, [], "after a person was chosen, without a press");
+      expect(later.sent(api)).toEqual([]);
+      await press(later.button);
+      expect(
+        later.sent(api).map((body) => body.employee_id),
+        `${later.form}: the people in the requests after the second read`,
+      ).toEqual([ONE.employee_id]);
+    }
+
+    // A regular payroll in which E-001 is missing: its first person, E-002, stays chosen.
+    const regular = payrollOf("REGULAR", [TWO]);
+    for (const { moment, employees, before, retry, offered } of [
+      { ...loading, offered: [TWO] },
+      { ...failed, offered: [TWO] },
+      { ...noRight, offered: [TWO] },
+      {
+        moment: "when the list of employees is there",
+        employees: () => Promise.resolve(STAFF),
+        before: null,
+        retry: false,
+        offered: WORKED,
+      },
+    ]) {
+      const on = addItemOn(
+        "a regular payroll with a line for E-002 only",
+        regular,
+        employees,
+      );
+      const first = silentApi(on.data?.());
+      await on.open(first);
+      if (before !== null) expectSaid(on, before, moment);
+      expectRetry(on, retry, moment);
+      expectOffered(on, offered, moment);
+      expectChosen(on, TWO, moment);
+      for (const person of [TWO, ONE]) {
+        const next = silentApi(on.data?.());
+        await on.open(next);
+        // A person who is not in the list is named above.
+        if (!isOffered(person)) continue;
+        // The first person is chosen already.
+        if (person !== TWO) type(labelOf("Name"), person.employee_id);
+        await press(on.button);
+        const after = `${moment}, after a press with ${person.employee_code} chosen`;
+        expectMarks(on, [], after);
+        expectEmptyFoot(on, after);
+        expect
+          .soft(
+            on.sent(next).map((body) => body.employee_id),
+            `${on.form}: the people in the requests ${after}`,
+          )
+          .toEqual([person.employee_id]);
+      }
+    }
+  });
 });
