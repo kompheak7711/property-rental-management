@@ -66,9 +66,9 @@ function useInvoicePage(
   const [page, setPage] = useState<InvoicePageView>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setPage({ kind: "loading" });
     if (version === null) return undefined;
     let current = true;
-    setPage({ kind: "loading" });
     api.page(invoiceId).then(
       (html) => {
         if (current) setPage({ kind: "ready", html });
@@ -305,9 +305,12 @@ export function InvoiceDetail({
   >(null);
   const [notice, setNotice] = useState<
     | { kind: "issued"; number: string; due: string }
-    | { kind: "changed" | "adjusted" | "voided" | "late" }
+    | { kind: "late"; number: string }
+    | { kind: "changed" | "adjusted" | "voided" }
     | null
   >(null);
+  // The message area stays on the page while the Invoice is read again, and keeps the focus (UX-42).
+  const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
   const [late, setLate] = useState<LateChargeCard | null>(null);
   const [lateFailed, setLateFailed] = useState(false);
@@ -361,29 +364,73 @@ export function InvoiceDetail({
     loadLate();
   }, [loadLate]);
 
+  // Runs after a dialog that closed has let go of the focus.
+  useEffect(() => {
+    if (invoice === null && notice !== null)
+      message.current?.focus({ preventScroll: true });
+  }, [invoice, notice]);
+
+  /** After a conflict or a saved late-payment change the old Invoice is no longer true, so it goes
+   * at once and shows again only when a read works (UX-45, UI-015). */
+  const readAgain = (next: NonNullable<typeof notice>) => {
+    setDialog(null);
+    setNotice(next);
+    setInvoice(null);
+    setLate(null);
+    load();
+    loadLate();
+    onChanged();
+  };
+  const onConflict = () => {
+    readAgain({ kind: "changed" });
+  };
+
   const back = <BackLink language={language} parent="invoices" />;
+  const conflict = notice?.kind === "changed";
 
   if (invoice === null) {
     return (
       <>
         {back}
-        {problem === null ? (
-          <p className="ui-muted" role="status">
-            {ivt(language, "loading_one")}
-          </p>
-        ) : (
-          <div className="ui-notice warn" role="status">
-            <Icon name="alert" />
-            <p>
-              {ivt(language, problem === "missing" ? "not_found" : "failed")}
+        <div className="ui-stack" key="message" ref={message} tabIndex={-1}>
+          {notice?.kind === "late" && (
+            <div className="ui-notice ok" role="status">
+              <Icon name="check" />
+              <p>{ivt(language, "lt_saved", notice.number)}</p>
+            </div>
+          )}
+          {problem === null ? (
+            <p className="ui-muted" role="status">
+              {ivt(language, conflict ? "changed_loading" : "loading_one")}
             </p>
-            {problem === "failed" && (
-              <button className="ui-btn" onClick={load} type="button">
-                {ivt(language, "retry")}
-              </button>
-            )}
-          </div>
-        )}
+          ) : (
+            <div className="ui-notice warn" role="status">
+              <Icon name="alert" />
+              <p>
+                {ivt(
+                  language,
+                  problem === "missing"
+                    ? "not_found"
+                    : conflict
+                      ? "changed_failed"
+                      : "failed",
+                )}
+              </p>
+              {problem === "failed" && (
+                <button
+                  className="ui-btn"
+                  onClick={() => {
+                    message.current?.focus({ preventScroll: true });
+                    load();
+                  }}
+                  type="button"
+                >
+                  {ivt(language, "retry")}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </>
     );
   }
@@ -679,7 +726,10 @@ export function InvoiceDetail({
           className={
             notice.kind === "changed" ? "ui-notice warn" : "ui-notice ok"
           }
+          key="message"
+          ref={message}
           role="status"
+          tabIndex={-1}
         >
           <Icon name={notice.kind === "changed" ? "alert" : "check"} />
           <p>
@@ -705,12 +755,7 @@ export function InvoiceDetail({
           invoice={invoice}
           language={language}
           name={name}
-          onChanged={() => {
-            setDialog(null);
-            setNotice({ kind: "changed" });
-            load();
-            onChanged();
-          }}
+          onChanged={onConflict}
           onClose={() => {
             setDialog(null);
           }}
@@ -736,12 +781,7 @@ export function InvoiceDetail({
           api={api}
           invoice={invoice}
           language={language}
-          onChanged={() => {
-            setDialog(null);
-            setNotice({ kind: "changed" });
-            load();
-            onChanged();
-          }}
+          onChanged={onConflict}
           onClose={() => {
             setDialog(null);
           }}
@@ -765,12 +805,7 @@ export function InvoiceDetail({
             api,
             invoice,
             language,
-            onChanged: () => {
-              setDialog(null);
-              setNotice({ kind: "changed" });
-              load();
-              onChanged();
-            },
+            onChanged: onConflict,
             onClose: () => {
               setDialog(null);
             },
@@ -873,16 +908,9 @@ export function InvoiceDetail({
                 language={language}
                 mayFix={may("late_payment.charge_correction")}
                 mayReceive={may("payments.record")}
-                onChanged={() => {
-                  setNotice({ kind: "changed" });
-                  load();
-                  loadLate();
-                }}
+                onChanged={onConflict}
                 onSaved={() => {
-                  setNotice({ kind: "late" });
-                  load();
-                  loadLate();
-                  onChanged();
+                  readAgain({ kind: "late", number: invoice.invoice_number });
                 }}
                 who={[name ?? ivt(language, "unknown_customer"), unit]
                   .filter(Boolean)

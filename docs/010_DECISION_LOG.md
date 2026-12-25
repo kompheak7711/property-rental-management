@@ -5499,6 +5499,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-406, DL-407, DL-409.
 - **Decision date:** 2026-12-24.
 
+## DL-417 — Reprint and Reverse payment keep one key after no clear answer, also after Cancel
+
+- **Type:** `OWNER DECISION` (owner, task T113, 25/12/2026: "Your recommended.", in answer to the line "T113 go, all recommended. Part 2 directly after part 1. RNR-07 into T118"). No route, database, money rule or right changes.
+- **Before.** A refusal after a press with no clear answer said "not recorded" or "not reversed". Cancel took the warning and the key away, and a new press could record a second reprint.
+- **Rule.** As DL-397, with one difference: the page keeps the reason and the key after Cancel. The dialog opens again with both, the reason locked, until a press succeeds.
+- **After Cancel.** The Receipt is read again. Reverse payment, Reprint and Print Receipt are off until a read works.
+- **Cost.** A reprint for another reason can be recorded only after the first one is settled.
+- **Still open.** A reload or leaving the page loses the key. The server refuses a second reversal, but not a second reprint.
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2957, TEST-FE-2959.
+- **Khmer:** no new text (DL-406).
+- **Links:** DL-395, DL-397, DL-413; UI-017, UX-45.
+- **Decision date:** 2026-12-25.
+
 ## DL-416 — The error summary of a long form follows the marks of its boxes
 
 - **Type:** `OWNER DECISION` (owner, task T89, 25/12/2026: "T89 go, 1 yes, 2 yes, 3 A but keep DL-416 and put it before DL-414, 4 yes"). No route, database or right changes.

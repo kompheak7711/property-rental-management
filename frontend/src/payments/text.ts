@@ -547,6 +547,20 @@ const TEXT = {
     "The reprint is recorded. Do not record it again. The Receipt could not be loaded again, so this page may be old.",
   ),
   rp_newest: englishOnly("The newest reprint is not in this list yet."),
+  // After a press with no clear answer (DL-417): a later refusal, and a read that fails after
+  // Cancel.
+  rp_not_known: englishOnly(
+    "It is not known if the reprint was recorded. Press Cancel and check the list of reprints before you try again.",
+  ),
+  rv_not_known: englishOnly(
+    "It is not known if this payment was reversed. Press Cancel and check the Receipt before you try again.",
+  ),
+  rp_unclear_failed: englishOnly(
+    "It is not known if the reprint was recorded, and the Receipt could not be loaded again. This page may be old. Press Retry.",
+  ),
+  rv_unclear_failed: englishOnly(
+    "It is not known if this payment was reversed, and the Receipt could not be loaded again. This page may be old. Press Retry.",
+  ),
   // new
   rp_failed: [
     "The reprint was not recorded. Try again.",
