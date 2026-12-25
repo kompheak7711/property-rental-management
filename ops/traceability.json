@@ -77639,6 +77639,18 @@
       "notes": "The sign-in ends (30 minutes, 24 hours) while Budget has amounts (UX-45): the signed-out screen says in English and Khmer that they are still in this tab, a reload asks, and the same person finds them again. A send with no clear answer before, during or after that stays not known (DL-395). A failed try of another person deletes nothing; a sign-in of another person or Sign out deletes them."
     },
     {
+      "test_id": "TEST-FE-2937",
+      "upstream_ids": [
+        "DL-413",
+        "UI-017",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/App.test.tsx",
+      "status": "implemented",
+      "notes": "Sign out while a payment of Receive payment may be saved (task T103, UX-45): it asks once and names the payment, or says that an earlier press was saved. A no, also to the question about Budget, keeps the form, its warning and its key, and so does a sign-out that the server does not confirm; the next press then saves one payment in all. OK signs out and nothing asks after it. When the sign-in ends by itself, when an amount is only typed and when every press had a clear answer, nothing asks."
+    },
+    {
       "test_id": "TEST-FE-2894",
       "upstream_ids": [
         "UI-009",
@@ -84235,6 +84247,18 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "Receive payment inside its real page, a Lease or Customer list that is missing (task T100, UX-45): a list that fails counts as a failed read, with Retry, at the first load and when the page opens from the Payments list, so no Customer is missing or without a name; a saved payment, and the open form with what was typed, its names and its key, stay as they were with the notice that the list may be old; a person without the right to Leases or Customers gets the form with a notice that names the list, without Retry and without asking for it, also when the rights arrive after the first read failed; the Receipt does not say that the names could not be loaded when only the Lease list failed."
+    },
+    {
+      "test_id": "TEST-FE-2935",
+      "upstream_ids": [
+        "DL-413",
+        "UI-007",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment, the confirm step closes (task T103, UX-42, UX-45): with a message on the form, after Cancel or Escape with a payment that may be saved or because the Invoices changed, the page and the focus go to that message. With no message the focus goes back to the button and the page does not move. That a person sees the message is measured by screen check 24."
     },
     {
       "test_id": "TEST-FE-2784",

@@ -17,8 +17,9 @@ const TEXT = {
 
 const open = new Map<symbol, { message: string; hash: string }>();
 
-/** T30: the sign-out question of each page that holds typed values which are not sent yet. */
-const notSent = new Map<symbol, string>();
+/** T30: the sign-out question of each page that holds typed values which are not sent yet, or a
+ * payment that may be saved (DL-413). */
+const notSent = new Map<symbol, { question: string; onlyHere: boolean }>();
 
 function latest(): { message: string; hash: string } | undefined {
   return [...open.values()].at(-1);
@@ -58,19 +59,31 @@ export function useLeaveGuard(active: boolean, language: Language): void {
 
 /** While `active` (a page holds typed values that are not sent): reload and closing the tab get the
  * browser's own question, and Sign out asks `question`. Another page of the app does not ask: every
- * page stays mounted, so nothing is lost there. */
-export function useNotSentGuard(active: boolean, question: string): void {
+ * page stays mounted, so nothing is lost there. `onlyHere`: the values are gone when another page
+ * opens (the open form of Receive payment), so after a no to Sign out no other page may open. */
+export function useNotSentGuard(
+  active: boolean,
+  question: string,
+  onlyHere = false,
+): void {
   useEffect(() => {
     if (!active) return;
     const id = Symbol("not sent");
-    notSent.set(id, question);
+    notSent.set(id, { question, onlyHere });
     return () => {
       notSent.delete(id);
     };
-  }, [active, question]);
+  }, [active, question, onlyHere]);
 }
 
 /** Asks before Sign out while typed values are not sent. False: the person stays. */
 export function confirmNotSent(): boolean {
-  return [...notSent.values()].every((question) => window.confirm(question));
+  return [...notSent.values()].every(({ question }) =>
+    window.confirm(question),
+  );
+}
+
+/** The open page holds values that are gone when another page opens. */
+export function mustStayOnPage(): boolean {
+  return [...notSent.values()].some(({ onlyHere }) => onlyHere);
 }

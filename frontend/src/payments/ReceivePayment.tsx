@@ -34,7 +34,9 @@ import {
 } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { useLeaveGuard } from "../shell/leaveGuard";
+import { goToPlace } from "../shell/focusRefused";
+import { useLeaveGuard, useNotSentGuard } from "../shell/leaveGuard";
+import { PHONE } from "../shell/screenWidths";
 import { typedRiel as wholeRiel } from "../shell/typedAmount";
 import { Dialog } from "../shell/ui";
 import type { Language } from "../signInText";
@@ -284,6 +286,40 @@ export function ReceivePayment({
     language,
   );
 
+  // The message of the last press is above the fields, and the button that was pressed is under
+  // them. So when the confirm step closes with a message on the form, the page and the focus go to
+  // it (UX-42). This runs after the step has given the focus back to the button.
+  const message = useRef<HTMLDivElement>(null);
+  const stepWasOpen = useRef(false);
+  useEffect(() => {
+    const closed = stepWasOpen.current && !confirming;
+    stepWasOpen.current = confirming;
+    const place = message.current;
+    if (!closed || place === null) return;
+    goToPlace(place);
+    if (
+      typeof window.matchMedia !== "function" ||
+      !window.matchMedia(PHONE).matches
+    )
+      return;
+    // On a phone the closed step now goes one step back in the browser history, and the browser may
+    // then put the page back where it was. So two frames after that step the page goes to the
+    // message once more, unless the person has moved on.
+    let frame = 0;
+    const again = () => {
+      frame = window.requestAnimationFrame(() => {
+        frame = window.requestAnimationFrame(() => {
+          if (document.activeElement === place) goToPlace(place);
+        });
+      });
+    };
+    window.addEventListener("popstate", again, { once: true });
+    return () => {
+      window.removeEventListener("popstate", again);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [confirming]);
+
   const listed = payerIds(data).map((id) => ({
     id,
     name: data.names.get(id) ?? pyt(language, "unknown_customer"),
@@ -503,6 +539,32 @@ export function ReceivePayment({
       pays: paysOf(plan),
     };
   };
+
+  // Sign out closes the form, and its warning and its key are gone. So it asks first while a press
+  // is being sent or may be saved, and names each payment that may be saved (DL-413).
+  const beingSent = busy ? input() : null;
+  const unclear = (unsettled?.presses ?? []).filter((press) => press.unclear);
+  useNotSentGuard(
+    done === null && (busy || unsettled !== null),
+    unsettled?.saved === true
+      ? pyt(language, "so_saved")
+      : pyt(
+          language,
+          "so_not_known",
+          pressNames(
+            language,
+            beingSent === null
+              ? unclear
+              : withPress(unclear, {
+                  sent: JSON.stringify(beingSent),
+                  body: beingSent,
+                  payer: chosen?.name ?? "",
+                  unclear: true,
+                }),
+          ),
+        ),
+    true,
+  );
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -769,14 +831,7 @@ export function ReceivePayment({
     words.push(
       unsettled.saved
         ? pyt(language, "out_reused")
-        : pyt(
-            language,
-            "out_not_known",
-            pressNames(
-              language,
-              unsettled.presses.filter((press) => press.unclear),
-            ),
-          ),
+        : pyt(language, "out_not_known", pressNames(language, unclear)),
     );
   if (outcome !== null)
     words.push(
@@ -785,7 +840,12 @@ export function ReceivePayment({
         : pyt(language, outcome),
     );
   const pressNotice = words.length > 0 && (
-    <div className="ui-notice warn" role="alert">
+    <div
+      className="ui-notice warn"
+      ref={message}
+      role="alert"
+      tabIndex={confirming ? undefined : -1}
+    >
       <Icon name="alert" />
       <div>
         {words.map((text) => (

@@ -162,7 +162,11 @@ import { AppShell } from "./shell/AppShell";
 import { act } from "./account/text";
 import { ErrorSummaries } from "./shell/errorSummary";
 import { useFocusAfterRefusedForm } from "./shell/focusRefused";
-import { confirmNotSent, useNotSentGuard } from "./shell/leaveGuard";
+import {
+  confirmNotSent,
+  mustStayOnPage,
+  useNotSentGuard,
+} from "./shell/leaveGuard";
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
@@ -771,6 +775,12 @@ export function App({
     setSession(await client.reauthenticate(request));
   }
 
+  /** After a no to Sign out: the page that holds the values opens. While a payment may be saved the
+   * person stays on its form, because another page would close it and lose its key (DL-413). */
+  function showKeptValues(page: PageId) {
+    if (!mustStayOnPage()) openPageInAddress(page);
+  }
+
   function handleLogout() {
     if (
       (customerDraftsDirty ||
@@ -787,7 +797,7 @@ export function App({
         "Sign out was cancelled; unsaved Customer values were preserved.",
       );
       // V1-058 R1: show the page that holds the unsaved form.
-      openPageInAddress("customers");
+      showKeptValues("customers");
       return;
     }
     if (
@@ -798,7 +808,7 @@ export function App({
         "Sign out was cancelled; unsaved financial values were preserved.",
       );
       // V1-058 R1: show the page that holds the unsaved form.
-      openPageInAddress("payments");
+      showKeptValues("payments");
       return;
     }
     if (
@@ -811,12 +821,12 @@ export function App({
         "Sign out was cancelled; unsaved Lease enforcement values were preserved.",
       );
       // V1-058 R1: show the page that holds the unsaved form.
-      openPageInAddress("letters");
+      showKeptValues("letters");
       return;
     }
     if (!confirmNotSent()) {
-      // T30: Budget is the one page that holds amounts not sent yet.
-      openPageInAddress("budget");
+      // T30: Budget is the one other page that asks here: it holds amounts not sent yet.
+      showKeptValues("budget");
       return;
     }
     setEnforcementDraftsDirty(false);
