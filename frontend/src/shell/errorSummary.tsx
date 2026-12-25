@@ -21,6 +21,8 @@
 //   wrong the summary goes away. The cursor still goes to the first wrong box, so the summary is
 //   not read aloud as well; it is the first thing in the form. Only a cursor on a line that goes
 //   is moved: to the summary, or with the last line to its box.
+// - While a mouse button or a finger is down it waits, and changes after the click: a line that
+//   comes or goes moves the form, and the click would miss its button.
 
 import { useEffect, useId, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -35,6 +37,9 @@ const TEXT = {
 
 /** A form with more fields than this is long. */
 export const LONG_FORM_FIELDS = 8;
+
+/** How long after a release its click may still come (ms). For a finger it is not at once. */
+const CLICK_WITHIN = 150;
 
 const FIELDS =
   'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea';
@@ -301,6 +306,9 @@ export function ErrorSummaries({ language }: { language: Language }) {
     let made = 0;
     const watchers = new Map<HTMLFormElement, MutationObserver>();
     const entries = new Map<HTMLFormElement, Shown>();
+    /** A mouse button or a finger is down, or its click may still come. */
+    let waiting = false;
+    let ending: ReturnType<typeof setTimeout> | undefined;
     function drop(form: HTMLFormElement) {
       watchers.get(form)?.disconnect();
       watchers.delete(form);
@@ -310,6 +318,7 @@ export function ErrorSummaries({ language }: { language: Language }) {
     }
     /** After a change in the form: the summary shows the boxes that are marked now. */
     function follow(form: HTMLFormElement) {
+      if (waiting) return;
       const entry = entries.get(form);
       if (entry === undefined) return;
       const lines = wrongBoxes(form);
@@ -376,20 +385,69 @@ export function ErrorSummaries({ language }: { language: Language }) {
         entry,
       ]);
     }
+    function followAll() {
+      for (const form of Array.from(entries.keys())) follow(form);
+    }
+    function stopWaiting() {
+      clearTimeout(ending);
+      ending = undefined;
+      waiting = false;
+    }
+    function endWait(after: number) {
+      if (!waiting) return;
+      clearTimeout(ending);
+      ending = setTimeout(() => {
+        stopWaiting();
+        followAll();
+      }, after);
+    }
+    // Also the next press when no release was seen: the wait then ends after that press.
+    function onDown() {
+      clearTimeout(ending);
+      ending = undefined;
+      waiting = true;
+    }
+    // The click follows the release; a release away from the place of the press has none.
+    function onRelease() {
+      endWait(CLICK_WITHIN);
+    }
+    // The click, a cancelled press (a scroll, a drag), or a key when no release was seen.
+    function onEnd() {
+      endWait(0);
+    }
+    // The pointer moves with no button down: its release was not seen (a menu can take it).
+    function onMove(event: PointerEvent) {
+      if (event.buttons === 0 && ending === undefined) endWait(0);
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     function onSubmit(event: SubmitEvent) {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
+      stopWaiting();
       // After the form's own handler has run and its wrong boxes are drawn, as focusRefused.
       clearTimeout(timer);
       timer = setTimeout(() => {
         show(form);
+        followAll();
       }, 0);
     }
     document.addEventListener("submit", onSubmit, true);
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointermove", onMove, true);
+    document.addEventListener("pointerup", onRelease, true);
+    document.addEventListener("pointercancel", onEnd, true);
+    document.addEventListener("click", onEnd, true);
+    document.addEventListener("keydown", onEnd, true);
     return () => {
       clearTimeout(timer);
+      clearTimeout(ending);
       document.removeEventListener("submit", onSubmit, true);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointermove", onMove, true);
+      document.removeEventListener("pointerup", onRelease, true);
+      document.removeEventListener("pointercancel", onEnd, true);
+      document.removeEventListener("click", onEnd, true);
+      document.removeEventListener("keydown", onEnd, true);
       for (const watcher of watchers.values()) watcher.disconnect();
     };
   }, []);
