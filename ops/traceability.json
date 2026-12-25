@@ -84529,7 +84529,30 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shell/slowDevice.test.tsx",
       "status": "implemented",
-      "notes": "Joint Inspection on a slow device (task T104): a note typed at once when its box first shows is saved, a room pressed at once stays the room on the screen, and in Door keys, Meter reading and What other keys a second value typed as soon as the box is on again after the first save is saved. The test first checks that the slow mode makes effects late."
+      "notes": "Joint Inspection on a slow device (tasks T104 and T123): a note typed at once when its box first shows is saved, a room pressed at once stays the room on the screen, and Door keys, Meter reading and What other keys stay on while their first value is saved, and a second value typed as soon as Saving is gone is saved. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-2966",
+      "upstream_ids": [
+        "UI-015",
+        "DL-420"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection while a change is being saved (task T123, UX-45): what a person presses, types or opens next is kept, shows at once and is sent in order, each at the version the one before left. Text still being typed stays when the answer comes. A note whose save does not go through is in its box when the person goes back to the room. Reload and Sign out ask until all is saved."
+    },
+    {
+      "test_id": "TEST-FE-2968",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-420"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection after a save that does not go through (task T123, UX-45): nothing more is sent by itself, the changes stay and are listed with the value saved now, and both buttons of the list work. The page says if the form is being read again, was read or could not be read, and that it is not known if a change with no clear answer was saved. A photo that may be saved is sent once. A value the server refuses is taken out and named, and the others are sent. Save signature and Finish are off while a change waits."
     },
     {
       "test_id": "TEST-FE-2785",

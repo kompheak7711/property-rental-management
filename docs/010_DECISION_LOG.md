@@ -5532,6 +5532,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-071, DL-096, DL-268, DL-269, DL-402.
 - **Decision date:** 2026-12-25.
 
+## DL-420 — Joint Inspection form: a change that is not saved stays on the form, and nobody signs while one waits
+
+- **Type:** `OWNER DECISION` (owner, task T123, 25/12/2026: "yes" to the line "T123 part 1 go, 1 to 5 yes, 6 yes with reload and Sign out in part 1. Save signature and Finish stay off while changes wait. Up to 450 lines"). No route, database, right or saved value changes.
+- **Before.** Every box and button went off while a save ran, so a press or a text could be lost with no message. After another person's change a typed text could be replaced.
+- **Rule.** Boxes, marks, ticks and Add photo stay on while a save runs. A change shows at once and is sent in its turn, each at the version the one before left. "Saving…" shows until the last one is saved.
+- **After a save that does not go through.** Nothing more is sent by itself. The form is read again. The changes that wait are listed, each beside the value saved now, and the person presses "Save these changes" or "Do not save these changes". A change made while the list shows joins it. When the inspection is finished by then, the list has no "Save these changes".
+- **A value the server does not take (413, 415, 422).** Only this change is taken out, and the page names it with the reason. The others are sent.
+- **No clear answer.** The page says it is not known if this was saved. A photo, a signature, a removal or Finish that was sent is never sent again by the app.
+- **Signing.** Save signature, Finish and Remove photo are off while any change waits, also after a save that stopped. The page to sign shows only what is saved.
+- **Leaving.** Reload and Sign out ask first while a change waits.
+- **Not built by this entry (part 2 of T123).** "Back to …" does not ask yet. A removed photo with a failed read after it still says "not known". The line of UX-45 is not changed yet.
+- **Tests.** New: TEST-FE-2966 and TEST-FE-2968. Changed: TEST-FE-2964. **Khmer:** no new text (DL-406).
+- **Links:** DL-243, DL-340, DL-395, DL-406; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-25.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

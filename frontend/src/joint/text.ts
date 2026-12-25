@@ -1,6 +1,6 @@
 // DL-243: the words of the Joint Inspection. Khmer is new and needs the native check.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 
 const TEXT = {
   ji: ["Joint Inspection", "ការត្រួតពិនិត្យរួម"],
@@ -187,9 +187,30 @@ const TEXT = {
   ],
   // Errors
   e_stale: [
-    "Someone changed this inspection meanwhile. It was read again.",
-    "មានគេកែប្រែការត្រួតពិនិត្យនេះក្នុងពេលនោះ។ វាត្រូវបានអានម្តងទៀត។",
+    "Someone changed this inspection meanwhile.",
+    "មានគេកែប្រែការត្រួតពិនិត្យនេះក្នុងពេលនោះ។",
   ],
+  // T123 (DL-420): after a save that does not go through.
+  e_not_known: englishOnly(
+    "The app did not get a clear answer, so it is not known if this was saved in the inspection.",
+  ),
+  read_runs: englishOnly("It is being read again."),
+  read_works: ["It was read again.", "វាត្រូវបានអានម្តងទៀត។"],
+  read_failed: englishOnly("It could not be read again."),
+  wait_list: englishOnly("These changes wait on this form:"),
+  wait_finished: englishOnly(
+    "This inspection is finished. These changes were not saved:",
+  ),
+  wait_one: englishOnly("{0} (saved now: {1})"),
+  wait_photo: englishOnly("A photo"),
+  wait_save: englishOnly("Save these changes"),
+  wait_leave_out: englishOnly("Do not save these changes"),
+  not_saved_one: englishOnly("Not saved: {0}."),
+  sign_out_q: englishOnly(
+    "Sign out now? Changes on this Joint Inspection are not saved yet and will be lost.",
+  ),
+  yes: englishOnly("Yes"),
+  no: englishOnly("No"),
   e_forbidden: [
     "Your role cannot do this.",
     "តួនាទីរបស់អ្នកមិនអាចធ្វើការនេះបានទេ។",
@@ -321,7 +342,8 @@ export function jt(
 ): string {
   let words: string = TEXT[key][language === "en" ? 0 : 1];
   values.forEach((value, index) => {
-    words = words.replace(`{${String(index)}}`, String(value));
+    // A function, so that a "$" in a text a person typed is shown as typed.
+    words = words.replace(`{${String(index)}}`, () => String(value));
   });
   return words;
 }
