@@ -1018,6 +1018,20 @@ const TEXT = {
   p_lines: ["Earnings and deductions", "ប្រាក់បន្ថែម និងប្រាក់កាត់"],
   p_loan: ["Loan repayment", "ការសងប្រាក់កម្ចី"],
   p_add_line: ["Add item", "បន្ថែមបន្ទាត់"],
+  // Add item: what the Name box says while nobody is chosen.
+  p_who: englishOnly("Choose the employee."),
+  p_who_loading: englishOnly(
+    "The list of employees is still loading. Wait until it has loaded, then press Add item again.",
+  ),
+  p_who_failed: englishOnly(
+    "The list of employees could not be loaded. Press Try again, then press Add item again.",
+  ),
+  p_who_right: englishOnly(
+    'Only employees who are already in this payroll can be chosen here. To choose another one you need the right "See employees".',
+  ),
+  p_who_nobody: englishOnly(
+    "Nobody worked in this month, so there is nobody to choose.",
+  ),
   p_line_added: ["Line added.", "បានបន្ថែមបន្ទាត់។"],
   p_line_removed: [
     "Line removed.",
