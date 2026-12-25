@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -2113,6 +2114,262 @@ describe("One building chosen in the side menu (DL-250)", () => {
     await openTwo(where, { customers: refused() });
     await sees(`Building Two chosen, ${where}`, ONLY_TWO);
     await close(where);
+  });
+});
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+describe("The page of one Invoice after a conflict (UX-45)", () => {
+  beforeEach(() => {
+    document.addEventListener("click", focusPressed, true);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+  });
+
+  const LOADING_AGAIN =
+    "This Invoice changed meanwhile. Loading it as it is now…";
+  const NOT_LOADED =
+    "This Invoice changed meanwhile, and it could not be loaded again. Check the connection and press Retry.";
+  const SHOWN_AGAIN =
+    "This Invoice changed meanwhile. It is shown again as it is now; check it and try again.";
+  const NOT_FOUND = "This Invoice was not found, or you may not see it.";
+  const SENTENCES = [
+    LOADING_AGAIN,
+    NOT_LOADED,
+    SHOWN_AGAIN,
+    NOT_FOUND,
+    "Loading the Invoice…",
+    "The Invoices could not be loaded. Check the connection and try again.",
+  ];
+
+  const settled = () =>
+    act(async () => {
+      await new Promise((done) => {
+        setTimeout(done, 0);
+      });
+    });
+
+  /** Presses the first button with these words, inside the open dialog when there is one. */
+  const press = async (name: string) => {
+    const place = screen.queryByRole("dialog") ?? document;
+    const button = [...place.querySelectorAll("button")].find(
+      (entry) => entry.textContent.trim() === name,
+    );
+    if (button !== undefined) fireEvent.click(button);
+    await settled();
+  };
+
+  const type = (label: string, value: string) => {
+    fireEvent.change(within(screen.getByRole("dialog")).getByLabelText(label), {
+      target: { value },
+    });
+  };
+
+  /** Each button on the page; the Back link names the page that the person came from. */
+  const buttons = (): string[] =>
+    [...document.querySelectorAll("button")].map((button) => {
+      const name = button.textContent.trim();
+      return `${name.startsWith("Back to") ? "Back" : name}${button.disabled ? " (off)" : ""}`;
+    });
+
+  const words = (which: string, says: string[], shown: string[]) =>
+    `${which}, ${says.length === 0 ? "no sentence about it" : says.map((one) => `"${one}"`).join(" and ")}, buttons: ${shown.join(", ") || "none"}`;
+
+  /** What the page shows. The old and the new Invoice have different amounts. */
+  const pageNow = (oldAmount: string, newAmount: string) => {
+    const text = document.body.textContent;
+    return words(
+      text.includes(oldAmount)
+        ? "the old Invoice"
+        : text.includes(newAmount)
+          ? "the new Invoice"
+          : "no Invoice",
+      SENTENCES.filter((sentence) => text.includes(sentence)),
+      buttons(),
+    );
+  };
+
+  /** "kept", or "lost": nothing has the focus, or a button that is off, which a browser drops. */
+  const focusState = () => {
+    const place = document.activeElement;
+    if (place === null || place === document.body) return "lost";
+    return place instanceof HTMLButtonElement && place.disabled
+      ? "lost"
+      : "kept";
+  };
+
+  const DIALOGS: {
+    name: string;
+    invoiceId: string;
+    command: "issue" | "void" | "adjust" | "deleteDraft";
+    send: string;
+    fill: () => void;
+  }[] = [
+    {
+      name: "Issue Invoice",
+      invoiceId: "inv-d1",
+      command: "issue",
+      send: "Issue Invoice",
+      fill: () => undefined,
+    },
+    {
+      name: "Void",
+      invoiceId: "inv-r1",
+      command: "void",
+      send: "Void Invoice",
+      fill: () => {
+        type("Reason", "Test reason");
+      },
+    },
+    {
+      name: "Adjust",
+      invoiceId: "inv-r1",
+      command: "adjust",
+      send: "Save Adjustment",
+      fill: () => {
+        fireEvent.click(screen.getByLabelText("Lower the amount"));
+        type("Amount", "50");
+        type("Reason", "Test reason");
+        type("What approves it", "Test message");
+      },
+    },
+    {
+      name: "Delete Draft",
+      invoiceId: "inv-d1",
+      command: "deleteDraft",
+      send: "Delete Draft",
+      fill: () => undefined,
+    },
+  ];
+
+  it("TEST-FE-2953 (UX-42, UX-45) Issue, Void, Adjust and Delete Draft: after a conflict the old Invoice goes at once and the page says that it is read again; when that read fails a notice with Retry says so; the Invoice shows again, under the sentence that says so, only when a read works; an Invoice that is not found says that; the focus stays on the page and nothing is sent again", async () => {
+    const openAfterConflict = async (dialog: (typeof DIALOGS)[number]) => {
+      cleanup();
+      const list = invoices();
+      const old = list.find((item) => item.id === dialog.invoiceId);
+      if (old === undefined) throw new Error("No Invoice");
+      const now = Number(old.original_total.minor_units) + 200;
+      const changed: InvoiceResource = {
+        ...old,
+        version: 2,
+        original_total: usd(now),
+        adjusted_total: usd(now),
+        outstanding_balance: usd(old.status === "DRAFT" ? 0 : now),
+      };
+      const api = invoiceApi(list);
+      const send = vi.fn(() =>
+        Promise.reject(
+          new InvoiceClientError(412, "PRECONDITION_FAILED", false),
+        ),
+      );
+      api[dialog.command] = send;
+      let held = false;
+      let reads = 0;
+      let waiting: {
+        resolve: (found: InvoiceResource) => void;
+        reject: (reason: Error) => void;
+      }[] = [];
+      api.get = vi.fn(() => {
+        reads += 1;
+        if (!held) return Promise.resolve(old);
+        return new Promise<InvoiceResource>((resolve, reject) => {
+          waiting.push({ resolve, reject });
+        });
+      });
+      window.location.hash = `#/invoices/inv:${dialog.invoiceId}`;
+      show({ invoices: api });
+      await screen.findByRole("button", { name: dialog.name });
+      await settled();
+      const before = buttons();
+      const readsBefore = reads;
+      held = true;
+      await press(dialog.name);
+      dialog.fill();
+      await press(dialog.send);
+
+      const amounts = {
+        old: `$${String(Number(old.original_total.minor_units) / 100)}.00`,
+        new: `$${String(now / 100)}.00`,
+      };
+      return {
+        before,
+        changed,
+        reads: () => reads - readsBefore,
+        sent: () => send.mock.calls.length,
+        reading: () => waiting.length > 0,
+        settle: async (end: InvoiceResource | Error) => {
+          for (const one of waiting)
+            if (end instanceof Error) one.reject(end);
+            else one.resolve(end);
+          waiting = [];
+          await settled();
+        },
+        sees: (moment: string, wanted: string) => {
+          const where = `${dialog.name}, then a 412, ${moment}`;
+          const found = pageNow(amounts.old, amounts.new);
+          expect
+            .soft(found, `${where}: expected ${wanted}; found ${found}`)
+            .toBe(wanted);
+          expect
+            .soft(focusState(), `${where}: the focus must stay on the page`)
+            .toBe("kept");
+        },
+      };
+    };
+
+    const reading = words("no Invoice", [LOADING_AGAIN], ["Back"]);
+    const failed = words("no Invoice", [NOT_LOADED], ["Back", "Retry"]);
+    for (const dialog of DIALOGS) {
+      const page = await openAfterConflict(dialog);
+      expect
+        .soft(
+          page.reads(),
+          `${dialog.name}, then a 412: the Invoice must be read once more`,
+        )
+        .toBe(1);
+      page.sees("the new read runs", reading);
+      await page.settle(new Error("offline"));
+      page.sees("and the new read fails", failed);
+      await press("Retry");
+      // Without Retry there is no read to wait for; the check above names that fault.
+      if (page.reading()) {
+        page.sees("the new read fails, and Retry runs", reading);
+        await page.settle(new Error("offline"));
+        page.sees("the new read fails, and Retry fails too", failed);
+        await press("Retry");
+        await page.settle(page.changed);
+        page.sees(
+          "the new read fails, and then Retry works",
+          words("the new Invoice", [SHOWN_AGAIN], page.before),
+        );
+      }
+      expect.soft(page.sent(), `${dialog.name}: the times it was sent`).toBe(1);
+
+      const good = await openAfterConflict(dialog);
+      await good.settle(good.changed);
+      good.sees(
+        "and the new read works",
+        words("the new Invoice", [SHOWN_AGAIN], good.before),
+      );
+    }
+
+    // The conflict can also mean that the person no longer sees this Invoice.
+    const missing = words("no Invoice", [NOT_FOUND], ["Back"]);
+    const voiding = DIALOGS.find((dialog) => dialog.name === "Void");
+    if (voiding === undefined) throw new Error("No Void");
+    for (const status of [403, 404]) {
+      const page = await openAfterConflict(voiding);
+      await page.settle(new InvoiceClientError(status, "NOT_FOUND", false));
+      page.sees(`and the new read gets a ${String(status)}`, missing);
+    }
+    const page = await openAfterConflict(voiding);
+    await page.settle({ ...page.changed, property_id: "property-2" });
+    page.sees("and the Invoice is now in another Property", missing);
   });
 });
 

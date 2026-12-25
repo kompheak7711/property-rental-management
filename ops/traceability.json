@@ -84101,6 +84101,30 @@
       "notes": "UX-45 on the Receipt after a saved step (task T106): after a reversal the page shows Reversed at once and does not print until the new read answers; when that read fails the Receipt stays, with a notice and Retry that say not to reverse it again. After a reprint the Receipt stays too, says that the reprint is recorded and that the newest one is not in the list yet, and Reprint is off. A first read that fails still shows the notice alone."
     },
     {
+      "test_id": "TEST-FE-2957",
+      "upstream_ids": [
+        "DL-397",
+        "DL-417",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 in Reprint and Reverse payment (task T113): after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on. The reason stays locked and every press sends the same key and reason. A refusal at a first press says what it said before."
+    },
+    {
+      "test_id": "TEST-FE-2959",
+      "upstream_ids": [
+        "DL-397",
+        "DL-417",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt after Cancel or Escape in Reprint and Reverse payment with no clear answer (task T113): the Receipt is read again and stays, with its three buttons off until a read works; a read that fails says so with Retry; the focus stays on the page. The dialog opens again with the same reason, locked, and the same key until a press succeeds. After a plain refusal nothing is read and the dialog opens empty."
+    },
+    {
       "test_id": "TEST-FE-2779",
       "upstream_ids": [
         "DL-390"
@@ -84756,6 +84780,17 @@
       "notes": "UX-45 on Invoices with one building chosen (task T106): when the Lease list or the Units read fails, a notice with Retry stands in place of the cards, the totals and the list, and Retry brings the right total; a person who may not read Leases sees a notice without Retry; while the Units are read the page says Loading; a failed Customer list changes no total; All buildings shows every Invoice."
     },
     {
+      "test_id": "TEST-FE-2953",
+      "upstream_ids": [
+        "UI-014",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the page of one Invoice after a conflict in Issue, Void, Adjust and Delete Draft (task T113): the old Invoice goes at once and the page says that it is read again; when that read fails a notice with Retry says so; the new Invoice shows under the sentence that it is shown again only when a read works; an Invoice that is not found says that. The focus stays on the page and nothing is sent again."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",
@@ -84766,6 +84801,17 @@
       "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
       "status": "implemented",
       "notes": "UX-15 on the Late-payment card: Adjust charge is enabled with no Manager only for a user with late_payment.charge_correction, a plain disabled button with Manager only beside it for a user without, and a charge that is a Late-payment Invoice shows no Manager only."
+    },
+    {
+      "test_id": "TEST-FE-2955",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the page of one Invoice after a late-payment change (task T113): after a conflict, and after a change that is saved, the old Invoice goes at once and is read again; when that read fails the page says so with Retry, and the saved message stays above it. The focus stays on the page and nothing is sent again."
     },
     {
       "test_id": "TEST-FE-2788",

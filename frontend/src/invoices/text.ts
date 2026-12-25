@@ -380,6 +380,13 @@ const TEXT = {
     "This Invoice changed meanwhile. It is shown again as it is now; check it and try again.",
     "វិក្កយបត្រនេះបានផ្លាស់ប្តូរក្នុងពេលនេះ។ វាបង្ហាញម្តងទៀតតាមស្ថានភាពឥឡូវ សូមពិនិត្យ ហើយព្យាយាមម្តងទៀត។",
   ],
+  // T113: the read after a conflict runs, or failed; the old Invoice is not shown.
+  changed_loading: englishOnly(
+    "This Invoice changed meanwhile. Loading it as it is now…",
+  ),
+  changed_failed: englishOnly(
+    "This Invoice changed meanwhile, and it could not be loaded again. Check the connection and press Retry.",
+  ),
   act_issue: ["Issue Invoice", "ចេញវិក្កយបត្រ"],
   // new
   iss_t: ["Issue this Invoice?", "ចេញវិក្កយបត្រនេះ?"],

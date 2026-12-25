@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -6,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   InvoiceClientError,
@@ -641,5 +642,355 @@ describe("V1-058 R5d late-payment card", () => {
     expect(
       within(waived).queryByRole("button", { name: /Adjust charge/ }),
     ).toBeNull();
+  });
+});
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+describe("The page of one Invoice after a late-payment change (UX-45)", () => {
+  beforeEach(() => {
+    document.addEventListener("click", focusPressed, true);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+  });
+
+  const LOADING_AGAIN =
+    "This Invoice changed meanwhile. Loading it as it is now…";
+  const NOT_LOADED =
+    "This Invoice changed meanwhile, and it could not be loaded again. Check the connection and press Retry.";
+  const SHOWN_AGAIN =
+    "This Invoice changed meanwhile. It is shown again as it is now; check it and try again.";
+  const SAVED = "Late-payment charge changed for INV260006.";
+  const LOADING = "Loading the Invoice…";
+  const FAILED =
+    "The Invoices could not be loaded. Check the connection and try again.";
+  const SENTENCES = [
+    LOADING_AGAIN,
+    NOT_LOADED,
+    SHOWN_AGAIN,
+    SAVED,
+    LOADING,
+    FAILED,
+  ];
+
+  // Another payment came in meanwhile: $97.00 received before, $107.00 now.
+  const CHANGED: InvoiceResource = {
+    ...INVOICE,
+    version: 2,
+    active_application_total: usd(10_700),
+    outstanding_balance: usd(34_300),
+  };
+  // The charge was lowered meanwhile. The card shows the new amount in the row of that change.
+  const CHANGED_CARD: LateChargeCard = {
+    ...CARD,
+    now: 1_250,
+    stillOwed: 250,
+    changes: [
+      {
+        kind: "REDUCTION",
+        previous: 3_530,
+        resulting: 1_250,
+        at: "2026-10-24T02:00:00Z",
+        by: "Test Manager",
+        reasonCode: "WRONG_INVOICE",
+        whatHappened: "Test reason",
+        reason: "Payment recorded on the wrong Invoice",
+      },
+    ],
+  };
+
+  const settled = () =>
+    act(async () => {
+      await new Promise((done) => {
+        setTimeout(done, 0);
+      });
+    });
+
+  /** Presses the first button with these words, inside the open dialog when there is one. */
+  const press = async (name: string) => {
+    const place = screen.queryByRole("dialog") ?? document;
+    const button = [...place.querySelectorAll("button")].find(
+      (entry) => entry.textContent.trim() === name,
+    );
+    if (button !== undefined) fireEvent.click(button);
+    await settled();
+  };
+
+  /** Each button on the page; the Back link names the page that the person came from. */
+  const buttons = (): string[] =>
+    [...document.querySelectorAll("button")].map((button) => {
+      const name = button.textContent.trim();
+      return `${name.startsWith("Back to") ? "Back" : name}${button.disabled ? " (off)" : ""}`;
+    });
+
+  const words = (which: string, says: string[], shown: string[]) =>
+    `${which}, ${says.length === 0 ? "no sentence about it" : says.map((one) => `"${one}"`).join(" and ")}, buttons: ${shown.join(", ") || "none"}`;
+
+  /** What the page shows, with its sentences from the top down. */
+  const pageNow = () => {
+    const text = document.body.textContent;
+    return words(
+      text.includes("$97.00 (")
+        ? "the old Invoice"
+        : text.includes("$107.00 (")
+          ? "the new Invoice"
+          : "no Invoice",
+      SENTENCES.filter((sentence) => text.includes(sentence)).sort(
+        (left, right) => text.indexOf(left) - text.indexOf(right),
+      ),
+      buttons(),
+    );
+  };
+
+  /** "kept", or "lost": nothing has the focus, or a button that is off, which a browser drops. */
+  const focusState = () => {
+    const place = document.activeElement;
+    if (place === null || place === document.body) return "lost";
+    return place instanceof HTMLButtonElement && place.disabled
+      ? "lost"
+      : "kept";
+  };
+
+  it("TEST-FE-2955 (UX-42, UX-45) a late-payment change: after a conflict, and after a change that is saved, the old Invoice goes at once and is read again; when that read fails the page says so with Retry, the saved message stays above it, and nothing is sent again", async () => {
+    const refused = (status: number, code: string) => () =>
+      Promise.reject(new InvoiceClientError(status, code, false));
+    const cases: {
+      how: string;
+      answer: () => Promise<void>;
+      reading: string[];
+      failed: string[];
+      shown: string[];
+    }[] = [
+      {
+        how: "refused with a 409",
+        answer: refused(409, "CONFLICT"),
+        reading: [LOADING_AGAIN],
+        failed: [NOT_LOADED],
+        shown: [SHOWN_AGAIN],
+      },
+      {
+        how: "refused with a 412",
+        answer: refused(412, "PRECONDITION_FAILED"),
+        reading: [LOADING_AGAIN],
+        failed: [NOT_LOADED],
+        shown: [SHOWN_AGAIN],
+      },
+      {
+        how: "saved",
+        answer: () => Promise.resolve(),
+        reading: [SAVED, LOADING],
+        failed: [SAVED, FAILED],
+        shown: [SAVED],
+      },
+    ];
+    for (const { how, answer, reading, failed, shown } of cases) {
+      cleanup();
+      let held = false;
+      let waiting: {
+        resolve: (found: InvoiceResource) => void;
+        reject: (reason: Error) => void;
+      }[] = [];
+      const settle = async (end: InvoiceResource | Error) => {
+        for (const one of waiting)
+          if (end instanceof Error) one.reject(end);
+          else one.resolve(end);
+        waiting = [];
+        await settled();
+      };
+      const late = lateApi();
+      late.lateCharge.mockImplementation(() =>
+        Promise.resolve(held ? CHANGED_CARD : CARD),
+      );
+      late.reduceLateCharge.mockImplementation(answer);
+      render(
+        <InvoiceDetail
+          api={{
+            ...invoiceApi(),
+            get: () =>
+              held
+                ? new Promise<InvoiceResource>((resolve, reject) => {
+                    waiting.push({ resolve, reject });
+                  })
+                : Promise.resolve(INVOICE),
+          }}
+          capabilities={null}
+          data={DATA}
+          invoiceDocumentApi={{
+            page: () => Promise.resolve("<p>The page</p>"),
+            pdfUrl: () => "/test.pdf",
+          }}
+          invoiceId="inv-6"
+          language="en"
+          lateApi={late}
+          onChanged={() => undefined}
+          propertyId="property-1"
+          today="2026-10-25"
+        />,
+      );
+      await screen.findByRole("region", { name: "Late-payment charge" });
+      await settled();
+      const before = buttons();
+      const sees = (moment: string, wanted: string) => {
+        const where = `Late-payment change ${how}, ${moment}`;
+        const found = pageNow();
+        expect
+          .soft(found, `${where}: expected ${wanted}; found ${found}`)
+          .toBe(wanted);
+        expect
+          .soft(focusState(), `${where}: the focus must stay on the page`)
+          .toBe("kept");
+      };
+
+      await press("Adjust charge");
+      const dialog = within(screen.getByRole("dialog"));
+      fireEvent.click(dialog.getByLabelText(/^Reduce/));
+      fireEvent.change(dialog.getByLabelText("Reduced amount"), {
+        target: { value: "12.50" },
+      });
+      fireEvent.change(dialog.getByLabelText(/^Reason/), {
+        target: { value: "WRONG_INVOICE" },
+      });
+      fireEvent.change(dialog.getByLabelText(/^What happened/), {
+        target: { value: "Test reason" },
+      });
+      held = true;
+      await press("Save change");
+      sees("the read after it runs", words("no Invoice", reading, ["Back"]));
+      await settle(new Error("offline"));
+      const notRead = words("no Invoice", failed, ["Back", "Retry"]);
+      sees("and the read after it fails", notRead);
+      await press("Retry");
+      // Without Retry there is no read to wait for; the check above names that fault.
+      if (waiting.length > 0) {
+        sees(
+          "the read after it fails, and Retry runs",
+          words("no Invoice", reading, ["Back"]),
+        );
+        await settle(new Error("offline"));
+        sees("the read after it fails, and Retry fails too", notRead);
+        await press("Retry");
+        await settle(CHANGED);
+        sees(
+          "the read after it fails, and then Retry works",
+          words("the new Invoice", shown, before),
+        );
+        expect
+          .soft(
+            document.body.textContent.includes("$12.50"),
+            `Late-payment change ${how}: the card must show the new charge of $12.50`,
+          )
+          .toBe(true);
+      }
+      expect
+        .soft(
+          late.reduceLateCharge.mock.calls.length,
+          `Late-payment change ${how}: the times it was sent`,
+        )
+        .toBe(1);
+    }
+
+    // The Invoice is read again before its late-payment charge is. Until that second read ends the
+    // page says that it loads, and shows no overdue line that names no charge.
+    const OVERDUE_ONLY =
+      "This Invoice is overdue. It became overdue on 06/10/2026, the day after its Due Date.";
+    const CHARGE_FAILED = "The late-payment charge could not be loaded.";
+    const chargeWords = (loading: boolean, overdueOnly: boolean) =>
+      `${loading ? "a" : "no"} loading word, and ${overdueOnly ? `the line "${OVERDUE_ONLY}"` : "no overdue line that names no charge"}`;
+    for (const { how, answer, shown } of cases)
+      for (const end of ["works", "fails"] as const) {
+        cleanup();
+        let held = false;
+        const waiting: {
+          resolve: (found: LateChargeCard) => void;
+          reject: (reason: Error) => void;
+        }[] = [];
+        const late = lateApi();
+        late.lateCharge.mockImplementation(() =>
+          held
+            ? new Promise<LateChargeCard>((resolve, reject) => {
+                waiting.push({ resolve, reject });
+              })
+            : Promise.resolve(CARD),
+        );
+        late.reduceLateCharge.mockImplementation(answer);
+        render(
+          <InvoiceDetail
+            api={{
+              ...invoiceApi(),
+              get: () => Promise.resolve(held ? CHANGED : INVOICE),
+            }}
+            capabilities={null}
+            data={DATA}
+            invoiceDocumentApi={{
+              page: () => Promise.resolve("<p>The page</p>"),
+              pdfUrl: () => "/test.pdf",
+            }}
+            invoiceId="inv-6"
+            language="en"
+            lateApi={late}
+            onChanged={() => undefined}
+            propertyId="property-1"
+            today="2026-10-25"
+          />,
+        );
+        await screen.findByRole("region", { name: "Late-payment charge" });
+        await settled();
+        const before = buttons();
+        await press("Adjust charge");
+        const dialog = within(screen.getByRole("dialog"));
+        fireEvent.click(dialog.getByLabelText(/^Reduce/));
+        fireEvent.change(dialog.getByLabelText("Reduced amount"), {
+          target: { value: "12.50" },
+        });
+        fireEvent.change(dialog.getByLabelText(/^Reason/), {
+          target: { value: "WRONG_INVOICE" },
+        });
+        fireEvent.change(dialog.getByLabelText(/^What happened/), {
+          target: { value: "Test reason" },
+        });
+        held = true;
+        await press("Save change");
+        const text = document.body.textContent;
+        const found = chargeWords(
+          text.includes("Loading"),
+          text.includes(OVERDUE_ONLY),
+        );
+        const wanted = chargeWords(true, false);
+        const where = `Late-payment change ${how}, the Invoice is read and the read of its charge`;
+        expect
+          .soft(found, `${where} runs: expected ${wanted}; found ${found}`)
+          .toBe(wanted);
+
+        for (const one of waiting)
+          if (end === "works") one.resolve(CHANGED_CARD);
+          else one.reject(new Error("offline"));
+        await settled();
+        // With no card there is no Adjust charge; the notice in its place has Retry.
+        const wantedPage = words(
+          "the new Invoice",
+          shown,
+          end === "works"
+            ? before
+            : before.map((name) => (name === "Adjust charge" ? "Retry" : name)),
+        );
+        expect
+          .soft(
+            pageNow(),
+            `${where} ${end}: expected ${wantedPage}; found ${pageNow()}`,
+          )
+          .toBe(wantedPage);
+        const about = end === "works" ? "$12.50" : CHARGE_FAILED;
+        expect
+          .soft(
+            document.body.textContent.includes(about),
+            `${where} ${end}: the page must show "${about}"`,
+          )
+          .toBe(true);
+      }
   });
 });

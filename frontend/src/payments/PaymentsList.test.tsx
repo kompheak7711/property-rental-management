@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InvoiceClientError } from "../invoiceClient";
 import type { InvoicesData } from "../invoices/invoicesData";
@@ -1723,5 +1723,546 @@ describe("UX-45 the Receipt stays when the read after a reprint or a reversal fa
       `no Receipt, only ${noticeWith(FAILED)}`,
       "a Receipt",
     );
+  });
+});
+
+/** A browser moves the focus to the button that is pressed; `fireEvent.click` does not. */
+function focusPressed(event: Event): void {
+  if (event.target instanceof Element) event.target.closest("button")?.focus();
+}
+
+describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
+  beforeEach(() => {
+    document.addEventListener("click", focusPressed, true);
+    vi.spyOn(window, "print").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    document.removeEventListener("click", focusPressed, true);
+  });
+
+  /** What one press gets, and its words in a message of this test. */
+  interface Answer {
+    how: string;
+    give: () => Promise<void>;
+  }
+  const error = (
+    how: string,
+    status: number | null,
+    code: string,
+    unclear = false,
+  ): Answer => ({
+    how,
+    give: () => Promise.reject(new InvoiceClientError(status, code, unclear)),
+  });
+  const NO_ANSWER = error("no answer", null, "NETWORK", true);
+  const NOT_READY = error("a 503", 503, "REQUEST_FAILED", true);
+  const UNREADABLE = error(
+    "an answer that cannot be read",
+    200,
+    "INVALID_RESPONSE",
+    true,
+  );
+  const NEVER_SENT = error(
+    "a press that is never sent",
+    null,
+    "CSRF_UNAVAILABLE",
+  );
+  const CONFLICT = error("a 409", 409, "CONFLICT");
+  const REUSED_KEY = error(
+    "a 409 for a reused key",
+    409,
+    "IDEMPOTENCY_KEY_REUSED",
+  );
+  const BLOCKED = error(
+    "a 409 that the payment is in use",
+    409,
+    "PAYMENT_REVERSAL_BLOCKED",
+  );
+  const NO_RIGHT = error("a 403", 403, "FORBIDDEN");
+  const REFUSALS = [
+    error("a 401", 401, "UNAUTHENTICATED"),
+    NO_RIGHT,
+    error("a 404", 404, "NOT_FOUND"),
+    CONFLICT,
+    error("a 412", 412, "PRECONDITION_FAILED"),
+    error("a 422", 422, "VALIDATION_ERROR"),
+  ];
+  const SAVED: Answer = { how: "saved", give: () => Promise.resolve() };
+
+  const reversedView: ReceiptView = {
+    ...RECEIPT,
+    status: "REVERSED",
+    left: 0,
+    lines: [],
+  };
+  const reprintedView: ReceiptView = {
+    ...RECEIPT,
+    reprints: [
+      {
+        at: "2026-10-26T03:00:00+00:00",
+        by: "Test Staff",
+        reason: "Other: Test detail",
+      },
+    ],
+    reprintCount: 1,
+  };
+
+  const STEPS = [
+    {
+      name: "Reprint",
+      command: "reprint",
+      again:
+        "No answer came back, so the reprint may already be recorded. Press Reprint again: it records once.",
+      refused: "The reprint was not recorded. Try again.",
+      notKnown:
+        "It is not known if the reprint was recorded. Press Cancel and check the list of reprints before you try again.",
+      notRead:
+        "It is not known if the reprint was recorded, and the Receipt could not be loaded again. This page may be old. Press Retry.",
+      savedView: reprintedView,
+    },
+    {
+      name: "Reverse payment",
+      command: "reversePayment",
+      again:
+        "No answer came back, so the payment may already be reversed. Press Reverse again: it reverses once.",
+      refused: "The payment was not reversed. Try again.",
+      notKnown:
+        "It is not known if this payment was reversed. Press Cancel and check the Receipt before you try again.",
+      notRead:
+        "It is not known if this payment was reversed, and the Receipt could not be loaded again. This page may be old. Press Retry.",
+      savedView: reversedView,
+    },
+  ] as const;
+  type Step = (typeof STEPS)[number];
+
+  const buttonIn = (place: ParentNode, name: string) => {
+    const found = [...place.querySelectorAll("button")].find(
+      (entry) => entry.textContent.trim() === name,
+    );
+    return `${name} ${found === undefined ? "not there" : found.disabled ? "off" : "on"}`;
+  };
+
+  /** The open window: its message, its buttons and its reason. */
+  const windowNow = (step: Step) => {
+    const dialog = screen.queryByRole("dialog");
+    if (dialog === null) return "no window";
+    const says = [...dialog.querySelectorAll('[role="alert"] p')]
+      .map((entry) => `"${entry.textContent.trim()}"`)
+      .join(" and ");
+    const reason = dialog.querySelector("select");
+    return `${says === "" ? "no message" : says}, button ${buttonIn(dialog, step.name)}, ${buttonIn(dialog, "Cancel")}, reason ${reason === null ? "not there" : reason.disabled ? "locked" : "open"}`;
+  };
+  const windowWith = (
+    step: Step,
+    says: string | null,
+    button: "on" | "off" | "not there",
+    reason: "open" | "locked" | "not there",
+  ) =>
+    `${says === null ? "no message" : `"${says}"`}, button ${step.name} ${button}, Cancel on, reason ${reason}`;
+
+  /** What is chosen and written as the reason. */
+  const reasonNow = () => {
+    const dialog = screen.queryByRole("dialog");
+    return `"${dialog?.querySelector("select")?.value ?? ""}" with "${dialog?.querySelector("textarea")?.value ?? ""}"`;
+  };
+
+  /** What is wrong, one line for each fault; `report` makes one failure of them. */
+  let faults: string[] = [];
+  beforeEach(() => {
+    faults = [];
+  });
+  const check = (where: string, wanted: string, found: string) => {
+    if (found !== wanted)
+      faults.push(`${where}: expected ${wanted}; found ${found}`);
+  };
+  const report = (part: string) => {
+    expect
+      .soft(faults.length, `${part}, the faults:\n${faults.join("\n")}\n`)
+      .toBe(0);
+    faults = [];
+  };
+
+  /** The Receipt page. Its reads can be held, and each press gets the answer of the test. */
+  const openPage = async (step: Step) => {
+    cleanup();
+    let view = RECEIPT;
+    let held = false;
+    let waiting: {
+      resolve: (found: ReceiptView) => void;
+      reject: (reason: Error) => void;
+    }[] = [];
+    let answer = SAVED;
+    const paymentsApi = {
+      receipt: vi.fn<PaymentsApi["receipt"]>(() =>
+        held
+          ? new Promise<ReceiptView>((resolve, reject) => {
+              waiting.push({ resolve, reject });
+            })
+          : Promise.resolve(view),
+      ),
+      reprint: vi.fn<PaymentsApi["reprint"]>(() => answer.give()),
+      reversePayment: vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(() =>
+        answer.give(),
+      ),
+    };
+    render(
+      <ReceiptPage
+        api={paymentsApi}
+        data={DATA}
+        language="en"
+        mayReprint
+        mayReverse
+        namesFailed={false}
+        onRetryNames={() => undefined}
+        paymentId="p-1"
+        propertyId="property-1"
+      />,
+    );
+    await screen.findByRole("heading", { name: "Receipt RCP260045" });
+    const sent = paymentsApi[step.command].mock.calls;
+    return {
+      sent,
+      reads: () => paymentsApi.receipt.mock.calls.length,
+      reading: () => waiting.length > 0,
+      hold: () => {
+        held = true;
+      },
+      /** The open reads get this Receipt, and so does each later read; or the open reads fail. */
+      settle: async (end: ReceiptView | "fail") => {
+        for (const one of waiting)
+          if (end === "fail") one.reject(new Error("offline"));
+          else one.resolve(end);
+        waiting = [];
+        if (end !== "fail") {
+          view = end;
+          held = false;
+        }
+        await act(async () => {
+          await new Promise((done) => {
+            setTimeout(done, 0);
+          });
+        });
+      },
+      /** Presses the button in the window; a reason that is open is filled in first. */
+      press: async (next: Answer) => {
+        answer = next;
+        const dialog = screen.queryByRole("dialog");
+        const reason = dialog?.querySelector("select");
+        const more = dialog?.querySelector("textarea");
+        if (reason && more && !reason.disabled) {
+          fireEvent.change(reason, { target: { value: "reason_other" } });
+          fireEvent.change(more, { target: { value: "Test detail" } });
+        }
+        await pressButton(step.name);
+      },
+      /** The key of a press beside the key of the first one. */
+      keyOf: (press: number) => {
+        const key = sent[press]?.[2];
+        if (key === undefined) return "not sent";
+        return key === sent[0]?.[2] ? "the same key" : "another key";
+      },
+    };
+  };
+
+  it("TEST-FE-2957 (UX-45, DL-397) Reprint and Reverse payment: after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on; the reason stays locked, and every press sends the same key and reason; a refusal with nothing unknown before it says what it said", async () => {
+    for (const step of STEPS) {
+      const plain = windowWith(step, step.refused, "on", "open");
+      const again = windowWith(step, step.again, "on", "locked");
+      const notKnown = windowWith(step, step.notKnown, "off", "locked");
+      const rows: [presses: Answer[], wanted: string][] = [
+        // Nothing is unknown.
+        ...[...REFUSALS, NEVER_SENT].map((refusal): [Answer[], string] => [
+          [refusal],
+          plain,
+        ]),
+        [[CONFLICT, CONFLICT], plain],
+        // One press got no clear answer.
+        ...[NO_ANSWER, NOT_READY, UNREADABLE].flatMap(
+          (unclear): [Answer[], string][] => [
+            [[unclear], again],
+            [[unclear, CONFLICT], notKnown],
+          ],
+        ),
+        ...[...REFUSALS, REUSED_KEY]
+          .filter((refusal) => refusal !== CONFLICT)
+          .map((refusal): [Answer[], string] => [
+            [NO_ANSWER, refusal],
+            notKnown,
+          ]),
+        [[NO_ANSWER, NOT_READY], again],
+        [[NO_ANSWER, NEVER_SENT], again],
+        [[NO_ANSWER, NEVER_SENT, NO_RIGHT], notKnown],
+        [[CONFLICT, NO_ANSWER, CONFLICT], notKnown],
+        [[NO_ANSWER, SAVED], "no window"],
+      ];
+      if (step.command === "reversePayment")
+        rows.push(
+          [
+            [BLOCKED],
+            windowWith(
+              step,
+              "This payment also paid a Security Deposit, its Customer Credit was used, or it was refunded. Undo those first, then reverse the payment.",
+              "not there",
+              "not there",
+            ),
+          ],
+          [[NO_ANSWER, BLOCKED], notKnown],
+        );
+      for (const [presses, wanted] of rows) {
+        const where = `${step.name}, ${presses.map(({ how }) => how).join(" and then ")}`;
+        const page = await openPage(step);
+        await pressButton(step.name);
+        for (const one of presses) await page.press(one);
+        check(where, wanted, windowNow(step));
+        const keys = new Set(page.sent.map((call) => call[2])).size;
+        const reasons = new Set(page.sent.map((call) => call[1])).size;
+        check(
+          `${where}, what was sent`,
+          `${String(presses.length)} time(s), 1 key(s), 1 reason(s)`,
+          `${String(page.sent.length)} time(s), ${String(keys)} key(s), ${String(reasons)} reason(s)`,
+        );
+      }
+
+      // The next press is still running.
+      const page = await openPage(step);
+      await pressButton(step.name);
+      await page.press(NO_ANSWER);
+      await page.press({
+        how: "still running",
+        give: () => new Promise<void>(() => undefined),
+      });
+      check(
+        `${step.name}, no answer, while the next press runs: the reason`,
+        "locked",
+        screen.queryByRole("dialog")?.querySelector("select")?.disabled === true
+          ? "locked"
+          : "open",
+      );
+      report(`${step.name}, each answer to a press`);
+    }
+  });
+
+  it("TEST-FE-2959 (UX-42, UX-45, DL-397) Reprint and Reverse payment: Cancel or Escape after no clear answer reads the Receipt again; the Receipt stays, with its three buttons off until a read works, and a read that fails says so with Retry; the window opens again with the same reason, locked, and the same key until a press goes through; after a refusal with nothing unknown before it nothing is read and the window opens empty", async () => {
+    const buttons = (reverse: string, others: "on" | "off") =>
+      `Reverse payment ${reverse}, Reprint ${others}, Print Receipt ${others}`;
+    /** The Receipt on the page, what is said about its read, and its three buttons. */
+    const pageNow = () => {
+      if (document.querySelector("article.doc") === null) return "no Receipt";
+      const head = document.querySelector("header.ui-pagehead")?.textContent;
+      const listed =
+        document
+          .getElementById("h-rr")
+          ?.closest("section")
+          ?.querySelectorAll("li").length ?? 0;
+      const says = [
+        ...[...document.querySelectorAll("p")]
+          .filter((entry) => entry.textContent.trim() === "Loading…")
+          .map(() => '"Loading…"'),
+        ...[...document.querySelectorAll(".ui-notice")]
+          .filter((entry) => entry.textContent.includes("could not be loaded"))
+          .map(
+            (entry) =>
+              `"${entry.querySelector("p")?.textContent.trim() ?? ""}" ${buttonIn(entry, "Retry")}`,
+          ),
+      ].join(" and ");
+      return `the Receipt ${head?.includes("Reversed") === true ? "Reversed" : "not Reversed"}, ${String(listed)} reprint(s) in the list, ${says === "" ? "no words about its read" : says}, ${["Reverse payment", "Reprint", "Print Receipt"].map((name) => buttonIn(document, name)).join(", ")}`;
+    };
+    const pageWith = (view: ReceiptView, says: string | null, shown: string) =>
+      `the Receipt ${view.status === "REVERSED" ? "Reversed" : "not Reversed"}, ${String(view.reprints.length)} reprint(s) in the list, ${says ?? "no words about its read"}, ${shown}`;
+    /** "kept", or "lost": nothing has the focus, or a button that is off. */
+    const focusState = () => {
+      const place = document.activeElement;
+      if (place === null || place === document.body) return "lost";
+      return place instanceof HTMLButtonElement && place.disabled
+        ? "lost"
+        : "kept";
+    };
+    const close = async (how: "Cancel" | "Escape") => {
+      if (how === "Cancel") {
+        await pressButton("Cancel");
+        return;
+      }
+      await act(async () => {
+        fireEvent.keyDown(document, { key: "Escape" });
+        await Promise.resolve();
+      });
+    };
+    const REASON = '"reason_other" with "Test detail"';
+
+    for (const step of STEPS) {
+      const again = windowWith(step, step.again, "on", "locked");
+      const cases: [
+        presses: Answer[],
+        how: "Cancel" | "Escape",
+        saved: boolean,
+      ][] = [
+        [[NO_ANSWER], "Cancel", true],
+        [[NO_ANSWER], "Escape", false],
+        [[NO_ANSWER, CONFLICT], "Cancel", false],
+      ];
+      for (const [presses, how, saved] of cases) {
+        const where = `${step.name}, ${presses.map((one) => one.how).join(" and then ")}, then ${how}`;
+        const sees = (moment: string, wanted: string) => {
+          check(`${where}, ${moment}`, wanted, pageNow());
+          check(`${where}, ${moment}, the focus`, "kept", focusState());
+        };
+        const page = await openPage(step);
+        await pressButton(step.name);
+        for (const one of presses) await page.press(one);
+        page.hold();
+        await close(how);
+        check(`${where}, the window`, "no window", windowNow(step));
+        check(
+          where,
+          "2 read(s) of the Receipt",
+          `${String(page.reads())} read(s) of the Receipt`,
+        );
+        const reading = pageWith(RECEIPT, '"Loading…"', buttons("off", "off"));
+        const failed = pageWith(
+          RECEIPT,
+          `"${step.notRead}" Retry on`,
+          buttons("off", "off"),
+        );
+        sees("the read runs", reading);
+        const view = saved ? step.savedView : RECEIPT;
+        const read = pageWith(
+          view,
+          null,
+          buttons(view.status === "REVERSED" ? "not there" : "on", "on"),
+        );
+        // With no read there is nothing to wait for; the checks above name that fault.
+        if (page.reading()) {
+          await page.settle("fail");
+          sees("the read fails", failed);
+          await pressButton("Retry");
+          sees("the read fails, and Retry runs", reading);
+          await page.settle("fail");
+          sees("the read fails, and Retry fails too", failed);
+          await pressButton("Retry");
+        }
+        await page.settle(view);
+        sees("the Receipt is read", read);
+        check(
+          `${where}, the times it was sent`,
+          String(presses.length),
+          String(page.sent.length),
+        );
+        // A payment that is reversed has no Reverse payment button.
+        if (view.status === "REVERSED") continue;
+
+        // The window opens again: a refusal, Cancel, and then a press that goes through.
+        await pressButton(step.name);
+        check(`${where}, opened again`, again, windowNow(step));
+        check(`${where}, opened again, the reason`, REASON, reasonNow());
+        await page.press(NO_RIGHT);
+        check(
+          `${where}, opened again and then a 403`,
+          windowWith(step, step.notKnown, "off", "locked"),
+          windowNow(step),
+        );
+        check(
+          `${where}, opened again, the key`,
+          "the same key",
+          page.keyOf(presses.length),
+        );
+        await close("Cancel");
+        await page.settle(view);
+        await pressButton(step.name);
+        check(`${where}, opened a third time`, again, windowNow(step));
+        await page.press(SAVED);
+        check(
+          `${where}, opened a third time, the key`,
+          "the same key",
+          page.keyOf(presses.length + 1),
+        );
+        check(`${where}, saved at last`, "no window", windowNow(step));
+        await page.settle(step.savedView);
+        if (step.command === "reversePayment") continue;
+
+        // The first reprint is settled, so the next one is a new one.
+        await pressButton(step.name);
+        check(
+          `${where}, saved at last and opened once more`,
+          windowWith(step, null, "on", "open"),
+          windowNow(step),
+        );
+        check(
+          `${where}, saved at last and opened once more, the reason`,
+          '"" with ""',
+          reasonNow(),
+        );
+        await page.press(SAVED);
+        check(
+          `${where}, saved at last and opened once more, the key`,
+          "another key",
+          page.keyOf(presses.length + 2),
+        );
+      }
+
+      // Nothing is unknown: the page stays as it is, and the window opens empty.
+      for (const refusal of [CONFLICT, NEVER_SENT]) {
+        const where = `${step.name}, ${refusal.how}, then Cancel`;
+        const page = await openPage(step);
+        await pressButton(step.name);
+        await page.press(refusal);
+        page.hold();
+        await close("Cancel");
+        check(
+          where,
+          "1 read(s) of the Receipt",
+          `${String(page.reads())} read(s) of the Receipt`,
+        );
+        check(
+          `${where}, the page`,
+          pageWith(RECEIPT, null, buttons("on", "on")),
+          pageNow(),
+        );
+        await pressButton(step.name);
+        check(
+          `${where}, opened again`,
+          windowWith(step, null, "on", "open"),
+          windowNow(step),
+        );
+      }
+      report(`${step.name}, the page after the window closes`);
+    }
+
+    // One reprint is saved. The next one gets no clear answer, so the page no longer says that the
+    // reprint is recorded and that the copy can be printed now.
+    const reprint = STEPS[0];
+    const RECORDED = "Reprint recorded. Print the copy now.";
+    const recordedNow = () =>
+      `${document.body.textContent.includes(RECORDED) ? "with" : "without"} "${RECORDED}"`;
+    const after =
+      "Reprint, one saved, then a second one with no answer, then Cancel";
+    const page = await openPage(reprint);
+    await pressButton(reprint.name);
+    page.hold();
+    await page.press(SAVED);
+    await page.settle(reprintedView);
+    check("Reprint, one saved and read", `with "${RECORDED}"`, recordedNow());
+    await pressButton(reprint.name);
+    await page.press(NO_ANSWER);
+    page.hold();
+    await close("Cancel");
+    const seesOld = (moment: string, says: string) => {
+      check(
+        `${after}, ${moment}`,
+        pageWith(reprintedView, says, buttons("off", "off")),
+        pageNow(),
+      );
+      check(
+        `${after}, ${moment}, the old message`,
+        `without "${RECORDED}"`,
+        recordedNow(),
+      );
+    };
+    seesOld("the read runs", '"Loading…"');
+    await page.settle("fail");
+    seesOld("the read fails", `"${reprint.notRead}" Retry on`);
+    await pressButton("Retry");
+    seesOld("the read fails, and Retry runs", '"Loading…"');
+    report("Reprint, a second one after a saved one");
   });
 });

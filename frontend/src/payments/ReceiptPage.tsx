@@ -80,28 +80,54 @@ const LINE_NAMES = {
 const REASONS = ["reason_lost", "reason_copy", "reason_other"] as const;
 type ReasonKey = (typeof REASONS)[number];
 
+/** A press with no clear answer. The page keeps it after Cancel, until a press succeeds, so every
+ * later press sends the same key and reason (DL-417). */
+interface Unclear<Reason> {
+  reason: Reason;
+  more: string;
+  key: string;
+}
+
+/** What the answer to a press says. After an unclear press a refusal proves nothing about that
+ * press, and a press that is never sent changes nothing (DL-397). */
+function outcomeOf(
+  error: unknown,
+  afterUnclear: boolean,
+): "failed" | "unknown" | "not_known" {
+  if (!(error instanceof InvoiceClientError) || error.outcomeUnknown)
+    return "unknown";
+  if (!afterUnclear) return "failed";
+  return error.status === null ? "unknown" : "not_known";
+}
+
 function ReprintDialog({
   language,
   receipt,
   api,
+  unclear,
+  onUnclear,
   onClose,
   onSaved,
 }: {
   language: Language;
   receipt: ReceiptView;
   api: Pick<PaymentsApi, "reprint">;
+  unclear: Unclear<ReasonKey> | null;
+  onUnclear: (press: Unclear<ReasonKey>) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [reason, setReason] = useState<ReasonKey | "">("");
-  const [more, setMore] = useState("");
+  const [reason, setReason] = useState<ReasonKey | "">(unclear?.reason ?? "");
+  const [more, setMore] = useState(unclear?.more ?? "");
   const [problems, setProblems] = useState<("reason" | "more")[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<"failed" | "unknown" | null>(null);
+  const [failed, setFailed] = useState<ReturnType<typeof outcomeOf> | null>(
+    unclear === null ? null : "unknown",
+  );
   const keys = useRef(new Map<string, string>());
   // After a press with no answer the reprint may be recorded, so the reason is locked and the
   // next press sends the same key (one record).
-  const locked = failed === "unknown";
+  const locked = unclear !== null;
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -115,7 +141,7 @@ function ReprintDialog({
     const words =
       pyt("en", reason) + (more.trim() === "" ? "" : `: ${more.trim()}`);
     // The same reason keeps its key, so pressing Reprint again after no answer records once.
-    const key = keys.current.get(words) ?? crypto.randomUUID();
+    const key = unclear?.key ?? keys.current.get(words) ?? crypto.randomUUID();
     keys.current.set(words, key);
     setBusy(true);
     setFailed(null);
@@ -123,11 +149,9 @@ function ReprintDialog({
       .reprint(receipt.receiptId, words, key)
       .then(onSaved)
       .catch((error: unknown) => {
-        setFailed(
-          !(error instanceof InvoiceClientError) || error.outcomeUnknown
-            ? "unknown"
-            : "failed",
-        );
+        const outcome = outcomeOf(error, unclear !== null);
+        if (outcome === "unknown") onUnclear({ reason, more, key });
+        setFailed(outcome);
       })
       .finally(() => {
         setBusy(false);
@@ -141,6 +165,7 @@ function ReprintDialog({
       onClose={onClose}
       onSubmit={save}
       submitLabel={pyt(language, "rc_reprint")}
+      submitOff={failed === "not_known"}
       title={pyt(language, "dlg_rp_t", receipt.receiptNumber ?? "")}
     >
       <p>{pyt(language, "dlg_rp_c", receipt.receiptNumber ?? "")}</p>
@@ -206,9 +231,7 @@ function ReprintDialog({
       {failed !== null && (
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />
-          <p>
-            {pyt(language, failed === "unknown" ? "rp_unknown" : "rp_failed")}
-          </p>
+          <p>{pyt(language, `rp_${failed}`)}</p>
         </div>
       )}
     </Dialog>
@@ -231,33 +254,40 @@ function ReverseDialog({
   language,
   receipt,
   api,
+  unclear,
+  onUnclear,
   onClose,
   onSaved,
 }: {
   language: Language;
   receipt: ReceiptView;
   api: Required<Pick<PaymentsApi, "reversePayment">>;
+  unclear: Unclear<ReverseReason> | null;
+  onUnclear: (press: Unclear<ReverseReason>) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [reason, setReason] = useState<ReverseReason | "">("");
-  const [more, setMore] = useState("");
+  const [reason, setReason] = useState<ReverseReason | "">(
+    unclear?.reason ?? "",
+  );
+  const [more, setMore] = useState(unclear?.more ?? "");
   const [problems, setProblems] = useState<("reason" | "more")[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<"failed" | "unknown" | "blocked" | null>(
-    null,
-  );
+  const [failed, setFailed] = useState<
+    ReturnType<typeof outcomeOf> | "blocked" | null
+  >(unclear === null ? null : "unknown");
   const keys = useRef(new Map<string, string>());
   // After a press with no answer the reversal may be recorded, so the reason is locked and the
   // next press sends the same key (reversed once).
-  const locked = failed === "unknown";
+  const locked = unclear !== null;
   // A deposit or a refund paid from this money is undone on its own screen first; the server
-  // refuses too.
+  // refuses too. After an unclear press that would hide that the reversal may be recorded.
   const blocked =
-    failed === "blocked" ||
-    receipt.lines.some(
-      (line) => line.kind === "DEPOSIT" || line.kind === "REFUND",
-    );
+    !locked &&
+    (failed === "blocked" ||
+      receipt.lines.some(
+        (line) => line.kind === "DEPOSIT" || line.kind === "REFUND",
+      ));
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -270,7 +300,7 @@ function ReverseDialog({
     // The record keeps the English words, like every other reason in History.
     const words =
       pyt("en", reason) + (more.trim() === "" ? "" : `: ${more.trim()}`);
-    const key = keys.current.get(words) ?? crypto.randomUUID();
+    const key = unclear?.key ?? keys.current.get(words) ?? crypto.randomUUID();
     keys.current.set(words, key);
     setBusy(true);
     setFailed(null);
@@ -278,12 +308,14 @@ function ReverseDialog({
       .reversePayment(receipt.paymentId, words, key)
       .then(onSaved)
       .catch((error: unknown) => {
+        const outcome = outcomeOf(error, unclear !== null);
+        if (outcome === "unknown") onUnclear({ reason, more, key });
         setFailed(
-          !(error instanceof InvoiceClientError) || error.outcomeUnknown
-            ? "unknown"
-            : error.code === "PAYMENT_REVERSAL_BLOCKED"
-              ? "blocked"
-              : "failed",
+          outcome === "failed" &&
+            error instanceof InvoiceClientError &&
+            error.code === "PAYMENT_REVERSAL_BLOCKED"
+            ? "blocked"
+            : outcome,
         );
       })
       .finally(() => {
@@ -299,6 +331,7 @@ function ReverseDialog({
       onClose={onClose}
       onSubmit={blocked ? undefined : save}
       submitLabel={pyt(language, "rc_reverse")}
+      submitOff={failed === "not_known"}
       title={pyt(language, "dlg_rv_t", receipt.receiptNumber ?? "")}
     >
       <dl className="ui-kv">
@@ -393,12 +426,10 @@ function ReverseDialog({
           <p className="ui-muted">{pyt(language, "dlg_rv_after")}</p>
         </>
       )}
-      {(failed === "unknown" || failed === "failed") && (
+      {failed !== null && failed !== "blocked" && (
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />
-          <p>
-            {pyt(language, failed === "unknown" ? "rv_unknown" : "rv_failed")}
-          </p>
+          <p>{pyt(language, `rv_${failed}`)}</p>
         </div>
       )}
     </Dialog>
@@ -466,14 +497,22 @@ function missingWords(
   return noLeases ? "rc_no_leases" : null;
 }
 
-/** A saved step that the Receipt on the page is older than. */
+/** A step that the Receipt on the page may be older than. */
 interface Unread {
+  /** These two are saved. */
   reversal: boolean;
   reprint: boolean;
+  /** This one may be saved: its window was closed after a press with no clear answer (DL-417). */
+  unclear: "reversal" | "reprint" | null;
   /** A read after the step failed; it stays true while Retry runs. */
   failed: boolean;
 }
-const ALL_READ: Unread = { reversal: false, reprint: false, failed: false };
+const ALL_READ: Unread = {
+  reversal: false,
+  reprint: false,
+  unclear: null,
+  failed: false,
+};
 
 export function ReceiptPage({
   language,
@@ -514,6 +553,12 @@ export function ReceiptPage({
   const [reversing, setReversing] = useState(false);
   const [reversed, setReversed] = useState(false);
   const [unread, setUnread] = useState(ALL_READ);
+  const [unclearReprint, setUnclearReprint] =
+    useState<Unclear<ReasonKey> | null>(null);
+  const [unclearReverse, setUnclearReverse] =
+    useState<Unclear<ReverseReason> | null>(null);
+  // What the page says about its read; it keeps the focus while the buttons are off (UX-42).
+  const message = useRef<HTMLDivElement>(null);
   // Each reprint is a new object, so a second reprint on the same day prints too.
   const [copy, setCopy] = useState<{ day: string } | null>(null);
   const sequence = useRef(0);
@@ -552,9 +597,21 @@ export function ReceiptPage({
   // "Receipt" alone, while the number is not read yet or cannot be.
   const plainTitle = pyt(language, "rc_title", "").trim();
 
-  // The step is saved, so a read that fails after it never takes the Receipt away (UI-017).
-  const stepSaved = unread.reversal || unread.reprint;
-  if (problem !== null && !stepSaved)
+  const readAgain = () => {
+    message.current?.focus({ preventScroll: true });
+    load();
+  };
+  /** Cancel after a press with no clear answer: the Receipt may be old, so it is read again, and
+   * "Reprint recorded. Print the copy now." of an earlier reprint goes. */
+  const closeUnclear = (step: "reversal" | "reprint") => {
+    setCopy(null);
+    setUnread((current) => ({ ...current, unclear: step }));
+    readAgain();
+  };
+
+  // The step is or may be saved, so a failed read never takes the Receipt away (UI-017).
+  const stepSent = unread.reversal || unread.reprint || unread.unclear !== null;
+  if (problem !== null && !stepSent)
     return (
       <>
         <PageHeader back={back} title={plainTitle} />
@@ -586,9 +643,14 @@ export function ReceiptPage({
       ? null
       : momentText(lastReprint.at).slice(0, 10));
   const missing = missingWords(data, name, unit, namesFailed, namesReading);
-  // After a reversal the paper waits for the server's own reversed Receipt.
+  // After a reversal, or a step that may be recorded, the paper waits for the server's own Receipt.
   const ready =
-    missing !== "loading" && missing !== "rc_names_failed" && !unread.reversal;
+    missing !== "loading" &&
+    missing !== "rc_names_failed" &&
+    !unread.reversal &&
+    unread.unclear === null;
+  const reading = unread.unclear !== null && missing !== "loading";
+  const area = problem !== null || reading ? "ui-stack" : "ui-live";
 
   return (
     <>
@@ -602,6 +664,7 @@ export function ReceiptPage({
               receipt.status === "RECEIVED" && (
                 <button
                   className="ui-btn danger"
+                  disabled={unread.unclear !== null}
                   onClick={() => {
                     setReversing(true);
                   }}
@@ -654,13 +717,30 @@ export function ReceiptPage({
           .join(" · ")}
         title={pyt(language, "rc_title", receipt.receiptNumber ?? "—")}
       />
-      {problem !== null && (
-        <ReadNotice
-          language={language}
-          onRetry={load}
-          text={unread.reversal ? "rv_not_read" : "rp_not_read"}
-        />
-      )}
+      {/* "ui-live" takes no room while empty; with words in it, it would be a grey box. */}
+      <div className={area} ref={message} tabIndex={-1}>
+        {problem !== null ? (
+          <ReadNotice
+            language={language}
+            onRetry={readAgain}
+            text={
+              unread.unclear === "reversal"
+                ? "rv_unclear_failed"
+                : unread.unclear === "reprint"
+                  ? "rp_unclear_failed"
+                  : unread.reversal
+                    ? "rv_not_read"
+                    : "rp_not_read"
+            }
+          />
+        ) : (
+          reading && (
+            <p className="ui-muted" role="status">
+              {pyt(language, "loading")}
+            </p>
+          )
+        )}
+      </div>
       {missing === "loading" ? (
         <p className="ui-muted" role="status">
           {pyt(language, "loading")}
@@ -831,14 +911,18 @@ export function ReceiptPage({
           language={language}
           onClose={() => {
             setReprinting(false);
+            if (unclearReprint !== null) closeUnclear("reprint");
           }}
           onSaved={() => {
             setReprinting(false);
+            setUnclearReprint(null);
             setUnread((current) => ({ ...current, reprint: true }));
             load();
             setCopy({ day: momentText(new Date().toISOString()).slice(0, 10) });
           }}
+          onUnclear={setUnclearReprint}
           receipt={receipt}
+          unclear={unclearReprint}
         />
       )}
       {reversing && api.reversePayment !== undefined && (
@@ -847,9 +931,11 @@ export function ReceiptPage({
           language={language}
           onClose={() => {
             setReversing(false);
+            if (unclearReverse !== null) closeUnclear("reversal");
           }}
           onSaved={() => {
             setReversing(false);
+            setUnclearReverse(null);
             setReversed(true);
             // The server reverses everything or nothing, and a reversed payment has no lines.
             setReceipt(
@@ -864,7 +950,9 @@ export function ReceiptPage({
             setUnread((current) => ({ ...current, reversal: true }));
             load();
           }}
+          onUnclear={setUnclearReverse}
           receipt={receipt}
+          unclear={unclearReverse}
         />
       )}
     </>
