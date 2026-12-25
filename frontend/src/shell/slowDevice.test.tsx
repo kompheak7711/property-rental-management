@@ -14,6 +14,7 @@ import {
   within,
 } from "@testing-library/react";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -254,6 +255,12 @@ function savedWith(
     version: now.version + 1,
     lines,
     keys: { ...now.keys, ...changes.keys },
+    meters: now.meters.map((meter) => ({
+      ...meter,
+      ...changes.meters?.find(
+        ({ utility_type }) => utility_type === meter.utility_type,
+      ),
+    })),
     signatures: NOT_SIGNED,
   };
 }
@@ -394,14 +401,20 @@ function openForm(start: JointInspection) {
     photosSent: () => others.filter((what) => what === "PHOTO").length,
     /** Every step that is not a save, in the order it was sent. */
     othersSent: () => others.join(", "),
-    /** Every save of lines that was sent, in order, each with the version it was sent at. */
+    /** Every save that was sent, in order, each with the version it was sent at. */
     sent: () =>
       saves
-        .map((changes, index) => {
-          const lines = (changes.lines ?? []).map(({ line_id, ...change }) =>
-            [line_id, ...Object.entries(change).flat().map(String)].join(" "),
-          );
-          return `version ${String(versions[index])}: ${lines.join(", ")}`;
+        .map(({ lines = [], keys, meters = [] }, index) => {
+          const words = (name: string, change: object) =>
+            [name, ...Object.entries(change).flat().map(String)].join(" ");
+          const parts = [
+            ...lines.map(({ line_id, ...change }) => words(line_id, change)),
+            ...(keys === undefined ? [] : [words("keys", keys)]),
+            ...meters.map(({ utility_type, ...change }) =>
+              words(utility_type, change),
+            ),
+          ];
+          return `version ${String(versions[index])}: ${parts.join(", ")}`;
         })
         .join("; "),
   };
@@ -429,6 +442,18 @@ function pressFrom(box: HTMLElement, button: HTMLElement) {
   fireEvent.pointerUp(button);
   fireEvent.mouseUp(button);
   fireEvent.click(button);
+}
+
+/** A click by a person. After each listener the browser lets waiting work run, so React draws what
+ * its first listener changed before its next one runs. A click from a script does not do that, so it
+ * is done here, on the control itself: between the two listeners of React. */
+function clickByHand(control: HTMLElement) {
+  const draw = () => {
+    flushSync(() => undefined);
+  };
+  control.addEventListener("click", draw, { capture: true });
+  fireEvent.click(control);
+  control.removeEventListener("click", draw, { capture: true });
 }
 
 function item(name: string, extra: Partial<JointLine> = {}): JointLine {
@@ -588,17 +613,74 @@ function collect() {
       fireEvent.click(control);
       return true;
     },
-    /** Types and, unless `stay`, leaves the box. */
+    /** One press by a person, while the cursor may be in a box.
+     *
+     * "tap": a finger on a tablet that leaves the cursor in the box. All events of a tap come, in
+     * the order of a browser, and none of them takes the cursor out: when the box is left, the form
+     * did it. "mouse" and "keyboard" (the Tab key, then Enter) move the cursor to the control before
+     * the click, so the box is left first. */
+    pressBy: (
+      how: "tap" | "mouse" | "keyboard",
+      moment: string,
+      what: string,
+      control: Control,
+    ): boolean => {
+      if (!isOn(moment, what, control)) return false;
+      const box = document.activeElement;
+      const moveCursor = () => {
+        act(() => {
+          control.focus();
+        });
+      };
+      if (how === "tap") {
+        fireEvent.pointerDown(control);
+        fireEvent.touchStart(control);
+        // The keyboard of the tablet closes when a box is left. The page can then move under the
+        // finger, and the press is lost.
+        if (document.activeElement !== box)
+          say(moment, "the box is left when the finger lands, want later");
+        fireEvent.pointerUp(control);
+        fireEvent.touchEnd(control);
+        fireEvent.mouseDown(control);
+        fireEvent.mouseUp(control);
+      } else if (how === "mouse") {
+        fireEvent.pointerDown(control);
+        fireEvent.mouseDown(control);
+        moveCursor();
+        fireEvent.pointerUp(control);
+        fireEvent.mouseUp(control);
+      } else moveCursor();
+      clickByHand(control);
+      if (
+        how === "keyboard" &&
+        control.isConnected &&
+        document.activeElement !== control
+      )
+        say(moment, `the cursor is not on ${what} any more after the press`);
+      return true;
+    },
+    /** Types and leaves the box. "stay": only the text changes. "cursor": the cursor is in the box,
+     * and stays there. */
     type: (
       moment: string,
       what: string,
       box: Control,
       value: string,
-      stay?: "stay",
+      stay?: "stay" | "cursor",
     ) => {
       if (!isOn(moment, `the box ${what}`, box)) return;
-      if (stay === undefined) typeAndLeave(box, value);
-      else fireEvent.change(box, { target: { value } });
+      if (stay === undefined) {
+        typeAndLeave(box, value);
+        return;
+      }
+      if (stay === "cursor") {
+        act(() => {
+          box.focus();
+        });
+        if (document.activeElement !== box)
+          say(moment, "the cursor is not in the box: this measures nothing");
+      }
+      fireEvent.change(box, { target: { value } });
     },
     holds: (moment: string, box: Control, want: string) => {
       if (box instanceof HTMLInputElement)
@@ -962,6 +1044,199 @@ describe("On a slow device (T104)", () => {
       report.asks(moment, false);
       cleanup();
     }
+
+    // One press straight from a box with new text: the text is kept, and the control does what it
+    // says. On some tablets a tap leaves the cursor in the box, so the box is not left before.
+    const isNow = (row: "Steps" | "Rooms", name: RegExp) => () =>
+      buttonIn(row, name)?.hasAttribute("aria-current") === true;
+    const isPressed = (name: string, result: string) => () =>
+      markOf(name, result)?.getAttribute("aria-pressed") === "true";
+    const noteOfBed = {
+      start: ROOMS,
+      box: "Note of Bed",
+      find: () => noteOf("Bed"),
+      value: "Leg loose",
+      sent: "version 1: Bed note Leg loose",
+      back: () => [
+        buttonIn("Rooms", /^Kitchen/),
+        buttonIn("Rooms", /^Bedroom/),
+      ],
+    };
+    const noteOfRoom = {
+      ...noteOfBed,
+      start: MOVE_OUT,
+      box: "Note of The room itself",
+      find: () => noteOf("The room itself"),
+      value: "Window latch",
+    };
+    const KEYS = /Keys and meters$/;
+    const presses: readonly {
+      start: JointInspection;
+      /** The box is in step 2. */
+      inKeys?: true;
+      box: string;
+      find: () => Control;
+      value: string;
+      to: string;
+      control: () => Control;
+      /** The control did what it says. */
+      did: () => boolean;
+      sent: string;
+      /** The way back to the box: what is pressed, one after the other. The box is found anew. */
+      back: () => Control[];
+    }[] = [
+      {
+        ...noteOfBed,
+        to: "the room Kitchen",
+        control: () => buttonIn("Rooms", /^Kitchen/),
+        did: isNow("Rooms", /^Kitchen/),
+        back: () => [buttonIn("Rooms", /^Bedroom/)],
+      },
+      {
+        ...noteOfBed,
+        to: "the button of the next room at the bottom",
+        control: () => pageButton("Kitchen"),
+        did: isNow("Rooms", /^Kitchen/),
+        back: () => [pageButton("Bedroom")],
+      },
+      {
+        ...noteOfBed,
+        to: "step 2",
+        control: () => buttonIn("Steps", KEYS),
+        did: isNow("Steps", KEYS),
+        back: () => [buttonIn("Steps", /Rooms/)],
+      },
+      {
+        ...noteOfBed,
+        start: {
+          ...ROOMS,
+          lines: ROOMS.lines.filter(({ group_en }) => group_en === "Bedroom"),
+        },
+        to: "Next: Keys and meters",
+        control: () => pageButton("Next: Keys and meters"),
+        did: isNow("Steps", KEYS),
+        back: () => [pageButton("Back")],
+      },
+      {
+        ...noteOfBed,
+        to: "Good of Lamp",
+        control: () => markOf("Lamp", "Good"),
+        did: isPressed("Lamp", "Good"),
+        sent: `${noteOfBed.sent}; version 2: Lamp result GOOD`,
+      },
+      {
+        ...noteOfBed,
+        to: "Good of Bed",
+        control: () => markOf("Bed", "Good"),
+        did: isPressed("Bed", "Good"),
+        sent: `${noteOfBed.sent}; version 2: Bed result GOOD`,
+        back: () => [markOf("Bed", "Broken")],
+      },
+      {
+        ...noteOfRoom,
+        to: "Tenant caused of the same line, off before",
+        control: () => tickOf("The room itself", "Tenant caused"),
+        did: () =>
+          ticksOf("The room itself") ===
+          "Tenant caused on, Caused by a pet off",
+        sent: "version 1: Room note Window latch; version 2: Room tenant_caused true",
+      },
+      {
+        ...noteOfRoom,
+        to: "Caused by a pet of Bed, on before",
+        control: () => tickOf("Bed", "Caused by a pet"),
+        did: () => ticksOf("Bed") === "Tenant caused on, Caused by a pet off",
+        sent: "version 1: Room note Window latch; version 2: Bed pet_caused false",
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "Door keys",
+        find: () => screen.queryByLabelText("Door keys"),
+        value: "2",
+        to: "Next: Sign",
+        control: () => pageButton("Next: Sign"),
+        did: isNow("Steps", /Sign$/),
+        sent: "version 1: keys door_keys 2",
+        back: () => [pageButton("Back")],
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "Meter reading",
+        find: () => screen.queryByLabelText(/^Meter reading/),
+        value: "1250.5",
+        to: "step 1",
+        control: () => buttonIn("Steps", /Rooms/),
+        did: isNow("Steps", /Rooms/),
+        sent: "version 1: ELECTRICITY reading 1250.5",
+        back: () => [buttonIn("Steps", KEYS)],
+      },
+      {
+        start: ROOMS,
+        inKeys: true,
+        box: "What other keys",
+        find: () => screen.queryByLabelText("What other keys"),
+        value: "Bicycle shed",
+        to: "Back",
+        control: () => pageButton("Back"),
+        did: isNow("Steps", /Rooms/),
+        sent: "version 1: keys other_keys_note Bicycle shed",
+        back: () => [buttonIn("Steps", KEYS)],
+      },
+    ];
+    for (const how of ["tap", "mouse", "keyboard"] as const)
+      for (const one of presses) {
+        moment = `${one.box} typed, then one ${how === "tap" ? "tap" : `press by ${how}`} on ${one.to}`;
+        form = openForm(one.start);
+        await screen.findByRole("group", { name: "Lamp" });
+        if (one.inKeys) report.press(moment, "step 2", buttonIn("Steps", KEYS));
+        report.type(moment, one.box, one.find(), one.value, "cursor");
+        report.pressBy(how, moment, one.to, one.control());
+        await settle();
+        report.equal(
+          moment,
+          `${one.to} did what it says =`,
+          String(one.did()),
+          "true",
+        );
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(moment, "sent", form.sent(), one.sent);
+        moment = `${moment}, and back at the box`;
+        // The next button is on the page only after the press before it.
+        for (let turn = 0; turn < one.back().length; turn += 1)
+          report.press(moment, `number ${String(turn + 1)}`, one.back()[turn]);
+        await settle();
+        report.holds(moment, one.find(), one.value);
+        cleanup();
+      }
+
+    // A tap inside the box that has the cursor is part of the typing.
+    moment = "a tap inside the box with the cursor";
+    form = openForm(ROOMS);
+    await screen.findByRole("group", { name: "Lamp" });
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg", "cursor");
+    report.pressBy("tap", moment, "the box Note of Bed", noteOf("Bed"));
+    await settle();
+    report.equal(moment, "sent", form.sent(), "");
+    report.equal(
+      moment,
+      "the cursor is still in the box =",
+      String(document.activeElement === noteOf("Bed")),
+      "true",
+    );
+    report.holds(moment, noteOf("Bed"), "Leg");
+    moment = `${moment}, more typed, and the box is left`;
+    report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose", "cursor");
+    act(() => {
+      noteOf("Bed")?.blur();
+    });
+    await settle();
+    report.equal(moment, "sent", form.sent(), "version 1: Bed note Leg loose");
+    cleanup();
 
     expect(report.problems.join("\n")).toBe("");
   });
@@ -1588,6 +1863,62 @@ describe("On a slow device (T104)", () => {
         );
         report.saysNot(moment, LIST);
         report.holds(moment, noteOf("Bed"), "my text");
+        report.asks(moment, false);
+      }
+      cleanup();
+    }
+
+    // The same with a tap that leaves the cursor in the box. The first tap brings the text into the
+    // list and never sends or drops it: "Save these changes" then sends nothing, and "Do not save
+    // these changes" leaves out only the others. The second tap does it for the whole list.
+    for (const way of [SAVE, LEAVE_OUT]) {
+      moment = `text typed over their text, one tap on "${way}" from its box`;
+      form = await open(ROOMS);
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.changeElsewhere({ lines: theirNote(ROOMS.lines) });
+      form.refuse(new JointError(412));
+      await settle();
+      report.type(moment, "Note of Bed", noteOf("Bed"), "my text", "cursor");
+      report.pressBy("tap", moment, `the button ${way}`, pageButton(way));
+      await settle();
+      // Nothing is on its way, so these answers do nothing (as above).
+      for (let saved = 0; saved < 2; saved += 1) {
+        form.answer();
+        await settle();
+      }
+      report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+      report.equal(
+        moment,
+        "the list of changes that wait has",
+        listed().join(" | "),
+        way === SAVE
+          ? bothListed
+          : "Bedroom · Bed, Note: my text (saved now: their text)",
+      );
+      report.holds(moment, noteOf("Bed"), "my text");
+      report.asks(moment, true);
+      moment = `${moment}, then a second tap`;
+      if (report.pressBy("tap", moment, `the button ${way}`, pageButton(way))) {
+        await settle();
+        for (let saved = 0; saved < 2; saved += 1) {
+          form.answer();
+          await settle();
+        }
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          way === SAVE
+            ? "version 1: Lamp result GOOD; version 2: Lamp result GOOD; version 3: Bed note my text"
+            : "version 1: Lamp result GOOD",
+        );
+        report.saysNot(moment, LIST);
+        report.holds(
+          moment,
+          noteOf("Bed"),
+          way === SAVE ? "my text" : "their text",
+        );
         report.asks(moment, false);
       }
       cleanup();
