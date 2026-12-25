@@ -3,7 +3,8 @@
 // right after its own Invoice, and staff change the ticks only when the Customer names what to
 // pay. Pressing Receive payment in the dialog is the staff confirmation; the server saves the
 // payment, its Receipt and what it pays in one step, and the same values keep one key, so
-// pressing again after no answer saves once.
+// pressing again after no answer saves once. After no clear answer every press keeps that key,
+// also with changed values, until it is known what was saved (DL-413).
 //
 // UI v81 module batch 2 (Payments, owner 12/11/2026): the page is on the shared layouts
 // (PageHeader with the Back link on top, FormLayout, FieldGrid) and has the design's side column:
@@ -64,8 +65,39 @@ type Outcome =
   | "out_changed"
   | "out_too_many"
   | "out_reused"
+  | "out_still_changed"
+  | "out_still_refused"
   | "pf_err_more"
   | null;
+
+/** One press on Receive payment: what it sent, and the Customer's name then. */
+interface Press {
+  sent: string;
+  body: ReceiveInput;
+  payer: string;
+  /** No clear answer came back, so this press may be the saved payment. */
+  unclear: boolean;
+}
+
+/**
+ * The presses from the first one with no clear answer until it is known what was saved (DL-413).
+ * They all have one key, so the server saves at most one of them.
+ */
+interface Unsettled {
+  presses: readonly Press[];
+  /** The server said that one of them is saved, but its answer could not be fetched yet. */
+  saved: boolean;
+}
+
+/** The result, and what it says about the other presses. */
+interface Done extends ReceiveResult {
+  /** The Customer's name at the press: a later list may no longer have that Customer. */
+  payer: string;
+  /** An earlier press was the saved one, not the last press. */
+  byEarlier: boolean;
+  /** The presses that were not saved, without those with the same money as the saved payment. */
+  notSaved: readonly Press[];
+}
 
 const IDS: Record<Field, string> = {
   cust: "rp-cust",
@@ -136,6 +168,47 @@ export function centsForRiel(riel: number, rate: number): number | null {
   return null;
 }
 
+/** An amount as it was entered: dollars, or riel without its dollar value. */
+function enteredText({ currency, minor_units }: ReceiveInput["amount"]) {
+  return currency === "USD"
+    ? usdFromCents(minor_units)
+    : `${minor_units.toLocaleString("en-US")} ៛`;
+}
+
+/** The same money: the same amount in the currency it was entered in, from the same Customer. */
+function sameMoney({ body: left }: Press, { body: right }: Press): boolean {
+  return (
+    left.payer_customer_id === right.payer_customer_id &&
+    left.amount.currency === right.amount.currency &&
+    left.amount.minor_units === right.amount.minor_units
+  );
+}
+
+/** The presses with this one, each set of values once. */
+function withPress(presses: readonly Press[], press: Press): readonly Press[] {
+  if (!presses.some((entry) => entry.sent === press.sent))
+    return [...presses, press];
+  return press.unclear
+    ? presses.map((entry) => (entry.sent === press.sent ? press : entry))
+    : presses;
+}
+
+/** "$400.00 from <Customer> and $450.00 from <Customer>": the same money is named once. */
+function pressNames(language: Language, presses: readonly Press[]): string {
+  const names = presses
+    .filter(
+      (press, index) =>
+        presses.findIndex((entry) => sameMoney(entry, press)) === index,
+    )
+    .map((press) =>
+      pyt(language, "out_press", enteredText(press.body.amount), press.payer),
+    );
+  const last = names.pop() ?? "";
+  return names.length === 0
+    ? last
+    : pyt(language, "out_press_and", names.join(", "), last);
+}
+
 export function ReceivePayment({
   language,
   propertyId,
@@ -194,20 +267,20 @@ export function ReceivePayment({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
-  // `payer` is the Customer's name at the press: a later list may no longer have that Customer.
-  const [done, setDone] = useState<(ReceiveResult & { payer: string }) | null>(
-    null,
-  );
+  // null while every press had a clear answer.
+  const [unsettled, setUnsettled] = useState<Unsettled | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const identity = useRef<{ sent: string; key: string } | null>(null);
   const reading = useRef(0);
   const readingMethods = useRef(0);
   const readingRate = useRef(0);
   const firstPick = useRef(initialPick);
-  // A payment being typed or sent is a money window: Back or reload asks first.
+  // A payment being typed or sent, or one that may be saved, is a money window: Back or reload
+  // asks first.
   useLeaveGuard(
     done === null &&
-      (amount.trim() !== "" || confirming || busy || outcome === "out_unknown"),
+      (amount.trim() !== "" || confirming || busy || unsettled !== null),
     language,
   );
 
@@ -436,26 +509,90 @@ export function ReceivePayment({
     const body = input();
     if (body === null || busy) return;
     const sent = JSON.stringify(body);
-    if (identity.current?.sent !== sent)
+    // While an earlier press may be saved, changed values keep its key too: a new key would be a
+    // second payment for the server (DL-413).
+    if (
+      identity.current === null ||
+      (unsettled === null && identity.current.sent !== sent)
+    )
       identity.current = { sent, key: crypto.randomUUID() };
     const { key } = identity.current;
+    const press: Press = {
+      sent,
+      body,
+      payer: chosen?.name ?? "",
+      unclear: false,
+    };
+    const earlier = unsettled?.presses ?? [];
+    const savedBefore = unsettled?.saved ?? false;
+
+    const finish = (
+      result: ReceiveResult,
+      saved: Press,
+      byEarlier: boolean,
+    ) => {
+      setDone({
+        ...result,
+        payer: saved.payer,
+        byEarlier,
+        notSaved: withPress(earlier, press).filter(
+          (entry) => !sameMoney(entry, saved),
+        ),
+      });
+      setUnsettled(null);
+      setConfirming(false);
+      onSaved();
+    };
+
+    // The server has just said that this key is stored with other values, so nothing sent with it
+    // can save anything now. The press with the stored values gets the first answer again.
+    const showSaved = async () => {
+      for (const entry of earlier) {
+        if (!entry.unclear || entry.sent === sent) continue;
+        const result = await api
+          .receive(propertyId, entry.body, key)
+          .catch(() => null);
+        if (result === null) continue;
+        finish(result, entry, true);
+        return;
+      }
+      setUnsettled({ presses: withPress(earlier, press), saved: true });
+    };
+
     setBusy(true);
     setOutcome(null);
     void api
       .receive(propertyId, body, key)
       .then((result) => {
-        setDone({ ...result, payer: chosen?.name ?? "" });
-        setConfirming(false);
-        onSaved();
+        finish(result, press, savedBefore);
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         if (!(error instanceof InvoiceClientError) || error.outcomeUnknown) {
-          setOutcome("out_unknown");
+          // Once one press is known to be saved, no other one can be.
+          const presses = withPress(earlier, {
+            ...press,
+            unclear: !savedBefore,
+          });
+          setUnsettled({ presses, saved: savedBefore });
+          // "The payment" is clear for one set of values only. With more, the warning names each
+          // payment that may be saved.
+          if (
+            !savedBefore &&
+            presses.filter((entry) => entry.unclear).length === 1
+          )
+            setOutcome("out_unknown");
           return;
+        }
+        if (unsettled !== null) {
+          if (error.code === "IDEMPOTENCY_KEY_REUSED") {
+            await showSaved();
+            return;
+          }
+          setUnsettled({ ...unsettled, presses: withPress(earlier, press) });
         }
         if (error.code === "RECEIVE_PAYMENT_CHANGED") {
           // The list is read again and the app ticks oldest first from it.
-          setOutcome("out_changed");
+          setOutcome(unsettled === null ? "out_changed" : "out_still_changed");
           setConfirming(false);
           setPicks(null);
           readItems(chosen?.id ?? "");
@@ -468,7 +605,9 @@ export function ReceivePayment({
               ? "pf_err_more"
               : error.code === "IDEMPOTENCY_KEY_REUSED"
                 ? "out_reused"
-                : "out_refused",
+                : unsettled === null
+                  ? "out_refused"
+                  : "out_still_refused",
         );
       })
       .finally(() => {
@@ -479,7 +618,7 @@ export function ReceivePayment({
   const clear = () => {
     chooseCustomer("");
     setWhen(nowText(new Date()));
-    identity.current = null;
+    if (unsettled === null) identity.current = null;
   };
 
   const money = (value: number) => usdFromCents(value);
@@ -521,10 +660,21 @@ export function ReceivePayment({
       done.currency === "USD"
         ? money(done.usdCents)
         : `${done.receivedMinor.toLocaleString("en-US")} ៛`;
+    const notSaved = pressNames(language, done.notSaved);
     return (
       <>
         <PageHeader title={pyt(language, "done_pay_t")} />
         <section className="ui-card">
+          {done.byEarlier && (
+            <div className="ui-notice warn" role="status">
+              <Icon name="alert" />
+              <p>
+                {notSaved === ""
+                  ? pyt(language, "done_earlier_same")
+                  : pyt(language, "done_earlier", notSaved)}
+              </p>
+            </div>
+          )}
           <div className="ui-notice ok" role="status">
             <Icon name="check" />
             <p>
@@ -546,6 +696,12 @@ export function ReceivePayment({
                   )}
             </p>
           </div>
+          {!done.byEarlier && notSaved !== "" && (
+            <div className="ui-notice warn" role="status">
+              <Icon name="alert" />
+              <p>{pyt(language, "done_earlier_not", notSaved)}</p>
+            </div>
+          )}
           {done.allocations.length > 0 && done.credit > 0 && (
             <div className="ui-notice ok" role="note">
               <Icon name="check" />
@@ -586,6 +742,39 @@ export function ReceivePayment({
       </>
     );
   }
+
+  // What the last press did. While an earlier press may be saved, that comes first, on the form
+  // and in the confirm step (UX-45, DL-413).
+  const words: string[] = [];
+  if (unsettled !== null && outcome !== "out_unknown")
+    words.push(
+      unsettled.saved
+        ? pyt(language, "out_reused")
+        : pyt(
+            language,
+            "out_not_known",
+            pressNames(
+              language,
+              unsettled.presses.filter((press) => press.unclear),
+            ),
+          ),
+    );
+  if (outcome !== null)
+    words.push(
+      outcome === "pf_err_more"
+        ? pyt(language, "pf_err_more", money(plan.rest))
+        : pyt(language, outcome),
+    );
+  const pressNotice = words.length > 0 && (
+    <div className="ui-notice warn" role="alert">
+      <Icon name="alert" />
+      <div>
+        {words.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+      </div>
+    </div>
+  );
 
   const shown = new Set(problems ?? []);
   const errorText = (name: Field): string => {
@@ -820,12 +1009,7 @@ export function ReceivePayment({
         label={pyt(language, "rp_title")}
         main={
           <div className="ui-card ui-form">
-            {outcome === "out_changed" && !confirming && (
-              <div className="ui-notice warn" role="alert">
-                <Icon name="alert" />
-                <p>{pyt(language, "out_changed")}</p>
-              </div>
-            )}
+            {!confirming && pressNotice}
             {problems !== null && problems.length > 0 && (
               <div
                 className="ui-notice err"
@@ -1067,6 +1251,8 @@ export function ReceivePayment({
           closeLabel={pyt(language, "cancel")}
           onClose={() => {
             setConfirming(false);
+            // The reason of the last press goes; that a press may be saved stays on the form.
+            setOutcome(null);
           }}
           onSubmit={save}
           submitLabel={pyt(language, "rp_submit")}
@@ -1112,16 +1298,7 @@ export function ReceivePayment({
           </dl>
           <p>{pyt(language, "dlg_pay_c")}</p>
           <p className="ui-small ui-muted">{pyt(language, "pf_two")}</p>
-          {outcome !== null && (
-            <div className="ui-notice warn" role="alert">
-              <Icon name="alert" />
-              <p>
-                {outcome === "pf_err_more"
-                  ? pyt(language, "pf_err_more", money(plan.rest))
-                  : pyt(language, outcome)}
-              </p>
-            </div>
-          )}
+          {pressNotice}
         </Dialog>
       )}
     </>

@@ -5513,6 +5513,28 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-115, DL-118, DL-124, DL-130, DL-237, DL-243; BR-LEASE-024, BR-LEASE-026.
 - **Decision date:** 2026-12-24.
 
+## DL-413 — Receive payment: after no clear answer, every press keeps one key until it is known what was saved
+
+- **Type:** `OWNER DECISION` (owner, task T95, 24/12/2026: "T95 go, all recommended, with pm's A and B" and "T95: A, with pm's C and D"). No route, database, money rule or right changes.
+- **Before.** After a press with no clear answer (the connection was lost, a 5xx, or an answer that could not be read), a changed value made a new key, and the server took it as a new payment. So one payment could be saved twice. A later refusal said "not saved", and Cancel took the warning away.
+- **Rule.**
+  - From the first press with no clear answer until it is known what was saved, every press sends the same key, also with changed values and after Cancel, Clear or another Customer. The server saves one key only once.
+  - Until then the form and the confirm step name each different payment that may be saved. One exception: right after a press with no clear answer, while only one set of values may be saved, the confirm step says that it is not known whether the payment was saved, without its name. A refusal shows the names first, then its reason, and never says that the payment was not saved.
+  - When the server says that the key is stored with other values (409 `IDEMPOTENCY_KEY_REUSED`), the form sends the values of each press with no clear answer again, with the same key, until one gives the saved payment. This cannot save anything. If none gives it, the form says that an earlier press was saved, and the next press tries again.
+- **What the result says.** Each different payment that was not saved is named once, with its amount and Customer.
+  - An earlier press was the saved one: "Not saved: …", above the payment details. When nothing is left to name: what was changed after that press was not saved, and not to record the same money again.
+  - The last press was saved: "An earlier press was not saved: …". When nothing is left to name, nothing is said.
+  - A press with the same amount and the same Customer as the saved payment is never named.
+- **"The same amount"** is the money as the person entered it: the same currency and the same number in that currency. A changed exchange rate alone is not another amount. An amount in dollars and an amount in riel are two amounts. "The same Customer" is the same Customer or guest, not the same name.
+- **Not as DL-397, which was written for the Ledger dialogs.** Cancel keeps the key and the warning, because the form stays open, and it reads nothing again. The button stays on after a refusal. After the 409 the saved payment is shown, not only a sentence.
+- **Cost.** A truly different payment that is entered before the first one is settled is not saved when the first one was. The result names it, and it is entered again. When the same Customer really pays the same amount a second time before that, the result does not name the second payment.
+- **Still open.** A reload, leaving the page and the end of the sign-in: the key is only in the memory of the form. Reload and leaving the page ask first; the end of the sign-in does not. Another tab or another person has another key.
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2927.
+- **Khmer:** no new text. The new texts are in English only (DL-406).
+- **Links:** DL-395, DL-397, DL-406; UI-017, UX-45.
+- **Decision date:** 2026-12-24.
+
 ## DL-411 — A Fund transfer with riel stays within 5% of the riel rate of its day
 
 - **Type:** `OWNER DECISION` (owner, task T68, 24/12/2026: "T68: go, all recommended."). Migration `20271017_503`. No route, right or table changes.
