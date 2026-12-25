@@ -84316,6 +84316,17 @@
       "notes": "Receive payment, the confirm step closes (task T103, UX-42, UX-45): with a message on the form, after Cancel or Escape with a payment that may be saved or because the Invoices changed, the page and the focus go to that message. With no message the focus goes back to the button and the page does not move. That a person sees the message is measured by screen check 24."
     },
     {
+      "test_id": "TEST-FE-2941",
+      "upstream_ids": [
+        "DL-413",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment inside its real page, \"Back to ...\" at the top (task T105, UX-45): while an amount is typed or a payment may be saved it asks one question, when the page was opened directly, by a link or by the app, and again after the person chose to stay. To stay keeps the form, its warning, the address, the name on the link and the key, so the next press saves one payment; to leave opens the page that the link names. With nothing typed or a payment recorded nothing asks."
+    },
+    {
       "test_id": "TEST-FE-2784",
       "upstream_ids": [
         "DL-388"

@@ -152,7 +152,7 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03): record screens have no brea
 
 - Every page has its own address (`#/<page>`), and a record page its own (`#/<page>/<record>`), so it can be bookmarked or sent as a link.
 - A long list on a record (History, Receipts) shows only the latest few, with a button to a full page of its own at the record's address with `?view=<name>`.
-- "Back to X" names the page the person came from and returns to it with its tab, filters, sort, page number and scroll place. It is the browser's own Back, so the browser's Back button does the same. When the record was opened directly (a bookmark or a typed address), Back opens the parent list.
+- "Back to X" names the page the person came from and returns to it with its tab, filters, sort, page number and scroll place. It is the browser's own Back, so the browser's Back button does the same. When the record was opened directly (a bookmark or a typed address), Back opens the parent list. While a money window is open, "Back to X" asks first, as the browser's Back does (DL-113, DL-413).
 - Changing a tab or sub-tab replaces the address instead of adding a step, so Back does not walk through tabs.
 - On the Unit page, Open Lease, Open draft Lease and Open Reservation open that record, not its list (DL-107).
 - The rules are built in `frontend/src/shell/backNav.tsx` and `frontend/src/shell/recordViews.tsx`.

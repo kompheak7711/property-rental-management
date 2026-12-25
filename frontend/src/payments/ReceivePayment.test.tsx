@@ -3742,3 +3742,285 @@ describe("UX-42 Receive payment: the message comes into view when the confirm st
     expectPlace(where);
   });
 });
+
+const MONEY_QUESTION =
+  "Leave this page? A money window is open. Anything not saved yet is lost. If you pressed Save and got no answer, look in Payments before you receive the money again.";
+
+/** Lets the address move: jsdom answers a link and a Back a moment after the press. */
+async function moved() {
+  await act(async () => {
+    await new Promise((done) => {
+      setTimeout(done, 20);
+    });
+  });
+}
+
+/** The "Back to ..." link at the top of the page. */
+function backLink(): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>("button.ui-crumb");
+}
+
+describe("UX-45 Receive payment: Back to ... at the top asks before it leaves", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.removeAttribute("id");
+  });
+
+  it("TEST-FE-2941 (UX-45, DL-413) Back to ... at the top of the page asks one question while an amount is typed or a payment may be saved, however the page was opened and also after the person chose to stay; to stay keeps the form, its warning, the address, the name on the link and the key, to leave opens the page that the link names, and with nothing typed or a payment recorded it does not ask", async () => {
+    const warning = naming(NOT_KNOWN, "$400.00 from Test Tenant");
+    // The app frame has this id. The name of the page that is left is looked for inside it.
+    document.body.id = "shell-view";
+
+    let stays = true;
+    let asked: string[] = [];
+    vi.spyOn(window, "confirm").mockImplementation((question) => {
+      asked.push(question ?? "");
+      return !stays;
+    });
+
+    /** The real page at this address, with a page before it in the history. */
+    const start = async (address: string, server: PaymentServer) => {
+      cleanup();
+      window.history.pushState(null, "", "#/home");
+      window.history.pushState(null, "", address);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await openWithLists(listServer(), address, {
+        payments: api({
+          payable: server.payable,
+          receive: server.receive,
+          receipt: vi.fn(() =>
+            Promise.resolve({
+              paymentId: "payment-1",
+              receiptId: "receipt-1",
+              receiptNumber: "RCP260045",
+              status: "RECEIVED" as const,
+              customerId: TENANT,
+              receivedAt: "2026-11-05T10:24:00+07:00",
+              currency: "USD" as const,
+              receivedMinor: 40_000,
+              usdCents: 40_000,
+              rate: null,
+              methodName: "Cash",
+              methodCode: "CASH",
+              reference: null,
+              payerNote: null,
+              receivedBy: null,
+              left: 0,
+              lines: [],
+              reprints: [],
+              reprintCount: 0,
+            }),
+          ),
+        }),
+      });
+      await moved();
+    };
+    const RECEIPT = hashForPage("payments", "receipt:payment-1");
+    const ways: readonly {
+      how: string;
+      open: (server: PaymentServer) => Promise<void>;
+      /** What the link says, and the address of the page that it names. */
+      label: string;
+      to: string;
+    }[] = [
+      {
+        how: "opened directly",
+        open: (server) => start(RECEIVE, server),
+        label: "Back to Payments",
+        to: PAYMENTS_LIST,
+      },
+      {
+        how: "opened by the link on Payments",
+        open: async (server) => {
+          await start(PAYMENTS_LIST, server);
+          fireEvent.click(
+            screen.getByRole("link", { name: pyt("en", "rp_title") }),
+          );
+          await moved();
+        },
+        label: "Back to Payments",
+        to: PAYMENTS_LIST,
+      },
+      {
+        // The app opens the page itself, so the page before it is remembered.
+        how: "opened by the app from a Receipt",
+        open: async (server) => {
+          await start(RECEIPT, server);
+          act(() => {
+            openPageInAddress("payments", false, "receive");
+          });
+          await moved();
+        },
+        label: "Back to Receipt RCP260045",
+        to: RECEIPT,
+      },
+    ];
+
+    const questions = (count: number) =>
+      `${String(count)} question${count === 1 ? "" : "s"}`;
+    const questionsAsked = () => {
+      const others = asked.filter((question) => question !== MONEY_QUESTION);
+      return `${questions(asked.length)}${others.length === 0 ? "" : ` with other words ("${others.join('", "')}")`}`;
+    };
+    const formWords = (
+      amount: string,
+      notices: string,
+      label: string,
+      address: string,
+    ) =>
+      `the form with "${amount}" and ${notices === warning ? "its warning" : notices}, "${label}" and the address ${address}`;
+    const pageWords = () =>
+      formShown()
+        ? formWords(
+            (document.getElementById("rp-amt") as HTMLInputElement).value,
+            noticesShown(),
+            backLink()?.textContent.trim() ?? "no Back link",
+            window.location.hash,
+          )
+        : `the form gone, at the address ${window.location.hash}`;
+    const expectStayed = (
+      where: string,
+      label: string,
+      amount = "400.00",
+      notices = warning,
+    ) => {
+      expectWords(
+        where,
+        `${questions(1)} and ${formWords(amount, notices, label, RECEIVE)}`,
+        `${questionsAsked()} and ${pageWords()}`,
+      );
+    };
+    const expectLeft = (where: string, count: number, to: string) => {
+      expectWords(
+        where,
+        `${questions(count)} and the form gone, at the address ${to}`,
+        `${questionsAsked()} and ${pageWords()}`,
+      );
+    };
+
+    /** One way to leave the page, and what the person answers when a question comes. */
+    const leaveBy = async (answer: "stay" | "leave", go: () => void) => {
+      stays = answer === "stay";
+      asked = [];
+      go();
+      await moved();
+    };
+    // Only the link of the form: when the form is gone, another page may have such a link too.
+    const pressBack = (answer: "stay" | "leave") =>
+      leaveBy(answer, () => {
+        const link = formShown() ? backLink() : null;
+        if (link !== null) fireEvent.click(link);
+      });
+    const staysFirst: readonly {
+      what: string;
+      stay: (() => Promise<void>) | null;
+    }[] = [
+      { what: "", stay: null },
+      { what: "the same link", stay: () => pressBack("stay") },
+      {
+        what: "the browser's Back",
+        stay: () =>
+          leaveBy("stay", () => {
+            window.history.back();
+          }),
+      },
+      {
+        what: "a menu link",
+        stay: async () => {
+          const link = document.createElement("a");
+          link.href = hashForPage("units");
+          document.body.append(link);
+          await leaveBy("stay", () => {
+            fireEvent.click(link);
+          });
+          link.remove();
+        },
+      },
+    ];
+
+    for (const { how, open, label, to } of ways) {
+      const openForm = async (sends: Send[] = []) => {
+        const server = paymentServer(sends);
+        await open(server);
+        // The start of each case, not the fault: without it the checks would measure nothing.
+        expect(formShown(), `the form, ${how}`).toBe(true);
+        expect(backLink()?.textContent.trim(), `the link, ${how}`).toBe(label);
+        return server;
+      };
+      /** No clear answer and Cancel: the payment may be saved, and here it is. */
+      const openUnclear = async () => {
+        const server = await openForm(["answer lost"]);
+        await typePayment(TENANT, "400.00");
+        await sendPayment();
+        await pressInConfirm(pyt("en", "cancel"));
+        expect(noticesShown(), `the warning, ${how}`).toBe(warning);
+        return server;
+      };
+
+      // 1. A payment may be saved, and the person stays, two times. Then the next press on Receive
+      // payment gives the one payment, with its one key.
+      let where = `${how}, a payment may be saved, "${label}" then stay`;
+      let server = await openUnclear();
+      const steps = window.history.length;
+      await pressBack("stay");
+      expectStayed(where, label);
+      // With no remembered page nothing has moved, so the browser history is as it was.
+      if (to === PAYMENTS_LIST)
+        expectWords(
+          where,
+          `${String(steps)} steps in the browser history`,
+          `${String(window.history.length)} steps in the browser history`,
+        );
+      await pressBack("stay");
+      expectStayed(`${where}, and both once more`, label);
+      await sendPayment();
+      where = `${where}, then Receive payment again`;
+      expectPayments(where, server, 1, 1);
+      expectResult(
+        where,
+        1,
+        "$400.00 from Test Tenant. Receipt RCP260101",
+        null,
+      );
+
+      // 2. The person leaves, at once or after a stay: one question, and the page that the link
+      // names. Nothing asks a second time.
+      for (const { what, stay } of staysFirst) {
+        await openUnclear();
+        where = `${how}, a payment may be saved`;
+        if (stay !== null) {
+          await stay();
+          where = `${where}, ${what} then stay`;
+          expectStayed(where, label);
+        }
+        await pressBack("leave");
+        expectLeft(`${where}, "${label}" then leave`, 1, to);
+      }
+
+      // 3. An amount is only typed.
+      await openForm();
+      await typePayment(TENANT, "35.00");
+      await pressBack("stay");
+      where = `${how}, an amount only typed, "${label}"`;
+      expectStayed(`${where} then stay`, label, "35.00", "no notice");
+      await pressBack("leave");
+      expectLeft(`${where} then stay, then leave`, 1, to);
+
+      // 4. Nothing can be lost: nothing is typed, or the payment is recorded.
+      await openForm();
+      await pressBack("stay");
+      expectLeft(`${how}, nothing typed, "${label}"`, 0, to);
+
+      server = await openForm();
+      await typePayment(TENANT, "400.00");
+      await sendPayment();
+      where = `${how}, a payment recorded`;
+      expectPayments(where, server, 1, 1);
+      await leaveBy("stay", () => {
+        fireEvent.click(screen.getByRole("link", { name: pyt("en", "back") }));
+      });
+      expectLeft(`${where}, "Back"`, 0, PAYMENTS_LIST);
+    }
+  });
+});
