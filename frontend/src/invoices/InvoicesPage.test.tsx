@@ -2374,7 +2374,7 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
 });
 
 describe("One page header (UI standard, DL-388)", () => {
-  it("TEST-FE-2772(UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: no sub-line (it was hidden before, DL-389), New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
+  it("TEST-FE-2772 (UX-01, UX-03, UX-06) the Invoices list draws its head with PageHeader: no sub-line (it was hidden before, DL-389), New Quotation as the head's filled button, and the month switch under the header, not in it", async () => {
     show();
     await screen.findByRole("link", { name: "INV260001" });
     const head = box(document.querySelector("header.ui-pagehead"));
