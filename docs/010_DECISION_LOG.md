@@ -5529,6 +5529,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-395, DL-397, DL-417; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-25.
 
+## DL-421 — The late-payment change keeps one key after no clear answer, and the page keeps its warning
+
+- **Type:** `OWNER DECISION` (owner, task T113 part 3, 26/12/2026: "yes", in answer to the line "T113 part 3 go, all recommended. A kept press is sent without the amount check. The next part directly after it"). No route, database, money rule or right changes.
+- **Before.** A refusal after a press with no clear answer said "This was not saved" and unlocked the fields. Cancel took the key away. A lower amount could then be saved as a second change. Opening another window took the page's warning away.
+- **Rule.** Reduce and Waive follow DL-397 and DL-419: locked values and one key, also after Cancel. A kept press is sent without the check of its amount on the screen, because the charge is already at that amount when the first press was saved.
+- **Until when.** Until a press is saved. A 409 keeps the press, because the server also answers 409 to a deadlock, which proves nothing about the first press.
+- **Adjust charge** stays on the page while a press is kept, also when nothing is left to lower.
+- **The warning.** While a press of Adjust, Bill the missed amount or the late-payment change is kept, the page says that it is not known whenever no window is open. Two such presses have two notices.
+- **Cost.** Another late-payment change can be typed only after the first is settled, or after the page is left and opened again.
+- **Still open.** A reload or leaving the page loses the key.
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2969, TEST-FE-2971.
+- **Khmer:** no new text (DL-406).
+- **Links:** DL-395, DL-397, DL-417, DL-419; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-26.
+
 ## DL-416 — The error summary of a long form follows the marks of its boxes
 
 - **Type:** `OWNER DECISION` (owner, task T89, 25/12/2026: "T89 go, 1 yes, 2 yes, 3 A but keep DL-416 and put it before DL-414, 4 yes"). No route, database or right changes.

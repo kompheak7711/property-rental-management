@@ -36,7 +36,12 @@ import {
 } from "./invoiceDocumentClient";
 import { InvoiceChip } from "./InvoicesList";
 import { IssueDialog } from "./IssueDialog";
-import { LateChargeSection, lateHistory } from "./LateChargeCard";
+import {
+  type KeptLatePress,
+  LateChargeSection,
+  lateHistory,
+  ReduceDialog,
+} from "./LateChargeCard";
 import {
   type InvoicesData,
   cents,
@@ -46,7 +51,7 @@ import {
   stateOf,
   unitOf,
 } from "./invoicesData";
-import { invoiceType, ivt } from "./text";
+import { invoiceType, type InvoicesTextKey, ivt } from "./text";
 import { DetailLayout, PageHeader, WithNote } from "../shell/layouts";
 import { PayerCard, type PayerCardReads } from "../payments/PayerCard";
 
@@ -306,7 +311,7 @@ export function InvoiceDetail({
   );
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [dialog, setDialog] = useState<
-    "issue" | "adjust" | "void" | "delete" | null
+    "issue" | "adjust" | "void" | "delete" | "late" | null
   >(null);
   const [notice, setNotice] = useState<
     | { kind: "issued"; number: string; due: string }
@@ -316,8 +321,9 @@ export function InvoiceDetail({
     | { kind: "unclear"; bill: boolean }
     | null
   >(null);
-  // DL-419: Adjust opens again with this press until it is known if it was saved.
+  // DL-419, DL-421: a window opens again with its press until it is known if it was saved.
   const [kept, setKept] = useState<KeptPress | null>(null);
+  const [keptLate, setKeptLate] = useState<KeptLatePress | null>(null);
   // The message area stays on the page while the Invoice is read again, and keeps the focus (UX-42).
   const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -378,15 +384,16 @@ export function InvoiceDetail({
   }, [loadLate]);
 
   // Runs after a dialog that closed has let go of the focus.
+  const toSay = notice !== null || kept !== null || keptLate !== null;
   useEffect(() => {
-    if (invoice === null && notice !== null)
+    if (invoice === null && toSay)
       message.current?.focus({ preventScroll: true });
-  }, [invoice, notice]);
+  }, [invoice, toSay]);
 
   /** After a conflict, a saved late-payment change or a press with no clear answer the old Invoice may
    * no longer be true, so it goes at once. The new one shows when it is read and the read of its
    * charge ended (UX-45, UI-015). */
-  const readAgain = (next: NonNullable<typeof notice>) => {
+  const readAgain = (next: typeof notice) => {
     setDialog(null);
     setNotice(next);
     setInvoice(null);
@@ -402,29 +409,53 @@ export function InvoiceDetail({
 
   const back = <BackLink language={language} parent="invoices" />;
   const conflict = notice?.kind === "changed";
-  const notKnown = notice?.kind === "unclear";
+  const said =
+    notice === null || notice.kind === "unclear"
+      ? null
+      : notice.kind === "issued"
+        ? ivt(language, "iss_done", notice.number, dayText(notice.due))
+        : notice.kind === "late"
+          ? ivt(language, "lt_saved", notice.number)
+          : ivt(
+              language,
+              notice.kind === "adjusted"
+                ? "adj_done"
+                : notice.kind === "voided"
+                  ? "void_done"
+                  : "changed",
+            );
+  // The message area: each text once, with true when something was saved.
+  const ready = invoice !== null && !lateWaiting;
+  const messages = new Map<string, boolean>();
+  if (said !== null && (ready || !conflict)) messages.set(said, !conflict);
+  // The second sentence is about what the page shows, so it waits for the read.
+  const warn = (first: InvoicesTextKey, second: InvoicesTextKey, on = ready) =>
+    messages.set(
+      ivt(language, first) + (on ? ` ${ivt(language, second)}` : ""),
+      false,
+    );
+  // While no window is open: one warning for each press that is not known (DL-419, DL-421).
+  if (dialog === null) {
+    if ((notice?.kind === "unclear" && !notice.bill) || kept?.kind === "adjust")
+      warn("press_unknown", "press_check");
+    if (kept?.kind === "bill") warn("press_unknown", "press_bill");
+    // Without the charge there is no Adjust charge to press.
+    if (keptLate !== null)
+      warn("late_unknown", "press_late", ready && late !== null);
+  }
+  const notices = [...messages].map(([text, ok]) => (
+    <div className={`ui-notice ${ok ? "ok" : "warn"}`} key={text} role="status">
+      <Icon name={ok ? "check" : "alert"} />
+      <p>{text}</p>
+    </div>
+  ));
 
   if (invoice === null || lateWaiting) {
     return (
       <>
         {back}
         <div className="ui-stack" key="message" ref={message} tabIndex={-1}>
-          {(notice?.kind === "late" || notice?.kind === "adjusted") && (
-            <div className="ui-notice ok" role="status">
-              <Icon name="check" />
-              <p>
-                {notice.kind === "late"
-                  ? ivt(language, "lt_saved", notice.number)
-                  : ivt(language, "adj_done")}
-              </p>
-            </div>
-          )}
-          {notKnown && (
-            <div className="ui-notice warn" role="status">
-              <Icon name="alert" />
-              <p>{ivt(language, "press_unknown")}</p>
-            </div>
-          )}
+          {notices}
           {problem === null ? (
             <p className="ui-muted" role="status">
               {ivt(language, conflict ? "changed_loading" : "loading_one")}
@@ -747,32 +778,9 @@ export function InvoiceDetail({
             : invoice.invoice_number
         }
       />
-      {notice !== null && (
-        <div
-          className={conflict || notKnown ? "ui-notice warn" : "ui-notice ok"}
-          key="message"
-          ref={message}
-          role="status"
-          tabIndex={-1}
-        >
-          <Icon name={conflict || notKnown ? "alert" : "check"} />
-          <p>
-            {notice.kind === "issued"
-              ? ivt(language, "iss_done", notice.number, dayText(notice.due))
-              : notice.kind === "unclear"
-                ? `${ivt(language, "press_unknown")} ${ivt(language, notice.bill ? "press_bill" : "press_check")}`
-                : ivt(
-                    language,
-                    notice.kind === "adjusted"
-                      ? "adj_done"
-                      : notice.kind === "late"
-                        ? "lt_saved"
-                        : notice.kind === "voided"
-                          ? "void_done"
-                          : "changed",
-                    invoice.invoice_number,
-                  )}
-          </p>
+      {notices.length > 0 && (
+        <div className="ui-stack" key="message" ref={message} tabIndex={-1}>
+          {notices}
         </div>
       )}
       {dialog === "issue" && (
@@ -823,6 +831,29 @@ export function InvoiceDetail({
                 }
               : undefined
           }
+        />
+      )}
+      {dialog === "late" && late !== null && lateApi !== undefined && (
+        <ReduceDialog
+          api={lateApi}
+          card={late}
+          invoiceNumber={invoice.invoice_number}
+          kept={keptLate}
+          language={language}
+          onChanged={(unclear) => {
+            readAgain(unclear ? null : { kind: "changed" });
+          }}
+          onClose={(unclear) => {
+            if (unclear) readAgain(null);
+            else setDialog(null);
+          }}
+          onKept={setKeptLate}
+          onSaved={() => {
+            readAgain({ kind: "late", number: invoice.invoice_number });
+          }}
+          who={[name ?? ivt(language, "unknown_customer"), unit]
+            .filter(Boolean)
+            .join(" · ")}
         />
       )}
       {(dialog === "adjust" || dialog === "void") &&
@@ -946,19 +977,16 @@ export function InvoiceDetail({
             <StatusCard invoice={invoice} language={language} today={today} />
             {late !== null && lateApi !== undefined && (
               <LateChargeSection
-                api={lateApi}
                 card={late}
                 invoiceNumber={invoice.invoice_number}
+                kept={keptLate !== null}
                 language={language}
                 mayFix={may("late_payment.charge_correction")}
                 mayReceive={may("payments.record")}
-                onChanged={onConflict}
-                onSaved={() => {
-                  readAgain({ kind: "late", number: invoice.invoice_number });
+                onFix={() => {
+                  setNotice(null);
+                  setDialog("late");
                 }}
-                who={[name ?? ivt(language, "unknown_customer"), unit]
-                  .filter(Boolean)
-                  .join(" · ")}
               />
             )}
             {lateFailed && (
