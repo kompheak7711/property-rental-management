@@ -187,11 +187,10 @@ export function JointInspectionForm({
   }, [load]);
 
   // The form opens on the first room with lines left, and then stays on the room the staff
-  // member chose (it does not jump away when the room is finished).
-  useEffect(() => {
-    if (room === null && inspection !== null)
-      setRoom(firstOpenRoom(inspection.lines));
-  }, [inspection, room]);
+  // member chose (it does not jump away when the room is finished). Set while the form is drawn,
+  // not after it: on a slow tablet a room pressed at once would jump back (T104).
+  if (room === null && inspection !== null)
+    setRoom(firstOpenRoom(inspection.lines));
 
   /** One change at a time, each at the version the one before left. */
   const run = (
@@ -673,6 +672,19 @@ function Photos({
   );
 }
 
+/** The text of a box that saves when it is left. It starts as the saved text, and a new saved text
+ * takes its place. That happens while the box is drawn, not after it: on a slow tablet, text typed
+ * at once after the box shows or is on again would be wiped (T104). */
+function useDraft(saved: string) {
+  const [draft, setDraft] = useState(saved);
+  const [last, setLast] = useState(saved);
+  if (last !== saved) {
+    setLast(saved);
+    setDraft(saved);
+  }
+  return [draft, setDraft] as const;
+}
+
 function NoteBox({
   id,
   language,
@@ -688,10 +700,7 @@ function NoteBox({
   needed: boolean;
   onSave: (note: string) => void;
 }) {
-  const [draft, setDraft] = useState(value ?? "");
-  useEffect(() => {
-    setDraft(value ?? "");
-  }, [value]);
+  const [draft, setDraft] = useDraft(value ?? "");
   const empty = needed && draft.trim() === "";
   return (
     <div className="ui-field ji-note">
@@ -1004,10 +1013,7 @@ function KeyBox({
   busy: boolean;
   onSave: (count: number | null) => void;
 }) {
-  const [draft, setDraft] = useState(value === null ? "" : String(value));
-  useEffect(() => {
-    setDraft(value === null ? "" : String(value));
-  }, [value]);
+  const [draft, setDraft] = useDraft(value === null ? "" : String(value));
   const id = `ji-key-${name}`;
   return (
     <div className="ui-field">
@@ -1061,10 +1067,7 @@ function MeterBox({
   onSave: (reading: string | null) => void;
   onPhoto: (file: File) => void;
 }) {
-  const [draft, setDraft] = useState(meter.reading ?? "");
-  useEffect(() => {
-    setDraft(meter.reading ?? "");
-  }, [meter.reading]);
+  const [draft, setDraft] = useDraft(meter.reading ?? "");
   const id = `ji-meter-${meter.utility_type}`;
   const bad = draft.trim() !== "" && !READING.test(draft.trim());
   const differs =
@@ -1160,12 +1163,9 @@ function KeysStep({
       const before = given[name];
       return now !== null && before !== null && now < before;
     });
-  const [otherNote, setOtherNote] = useState(
+  const [otherNote, setOtherNote] = useDraft(
     inspection.keys.other_keys_note ?? "",
   );
-  useEffect(() => {
-    setOtherNote(inspection.keys.other_keys_note ?? "");
-  }, [inspection.keys.other_keys_note]);
   const saveKey = (keys: Partial<JointKeys>) => {
     void onSave({ keys });
   };

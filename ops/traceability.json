@@ -84479,6 +84479,39 @@
       "notes": "Typed dollars (Ledger, Products, HR and Business rules), percents, counts, days and meter readings: how the number is written is checked first. 12,50 is $12.50 and never $1,250.00, 12,5 and 1.250 are refused, 1,250.50 and 1.250,50 are $1,250.50, a percent of 1,250 is refused, a count of 1,250 is 1250, and a percent sign is taken only at the end."
     },
     {
+      "test_id": "TEST-FE-2960",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Budget on a slow device, where the late work of React runs after the wait of the test ends (task T104, UX-45): with an amount typed and not sent a reload asks, and at the moment the page says that the budget is sent to the Owner a reload no longer asks. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-2962",
+      "upstream_ids": [
+        "UI-017",
+        "DL-395"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Budget on a slow device (tasks T51 and T104, UX-45): at the moment the send button is on again after a send with no clear answer, the page has already asked the server once what it has. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-2964",
+      "upstream_ids": [
+        "DL-243",
+        "DL-340"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection on a slow device (task T104): a note typed at once when its box first shows is saved, a room pressed at once stays the room on the screen, and in Door keys, Meter reading and What other keys a second value typed as soon as the box is on again after the first save is saved. The test first checks that the slow mode makes effects late."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"
