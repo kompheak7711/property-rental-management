@@ -882,6 +882,15 @@ describe("The message about a wrong box is at its box (UX-46, T87)", () => {
       .toEqual([`Qty: ${QTY_WHOLE}`, `Cost of one: ${MONEY}`]);
     cursorOn(NEW_PRODUCT, "Qty", /^Qty/, 'after "1.5" and "12,5" in one press');
     type(/^Qty/, "2");
+    // The line of Qty goes with its mark, without a new press (T89).
+    await tick();
+    const costLeft = summary();
+    expect
+      .soft(
+        costLeft,
+        `${NEW_PRODUCT}: the summary has the lines "${costLeft.join('", "')}" after only the Qty was put right`,
+      )
+      .toEqual([`Cost of one: ${MONEY}`]);
     type(/^Cost of one/, "12,50");
     await tick();
     const left = summary();

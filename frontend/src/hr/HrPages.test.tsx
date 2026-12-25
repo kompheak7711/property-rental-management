@@ -3948,6 +3948,14 @@ describe("The message about an amount is at its box (UX-46, T67d)", () => {
     // An empty Salary is allowed, so it is right.
     type("Salary", "");
     look("Add employee", "Salary", "Salary", "after it was emptied", false);
+    // Its line in the summary goes with its mark, without a new press (T89).
+    await tick();
+    expect
+      .soft(
+        within(dialog()).queryByRole("button", { name: `Salary: ${MESSAGE}` }),
+        `Add employee: the summary at the top still has the line "Salary: ${MESSAGE}" after Salary was emptied`,
+      )
+      .toBeNull();
     expect(add.addEmployee).not.toHaveBeenCalled();
 
     // New salary loan: both amounts are marked in one press.

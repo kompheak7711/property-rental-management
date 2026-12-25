@@ -16,12 +16,16 @@
 //   among its buttons and boxes.
 // - A form that shows its own summary (a red notice with a list, as Receive payment and Create
 //   Invoice do) keeps it and gets no second one.
-// - It is made at each Save, not while typing, and goes away when a Save finds no wrong box or
-//   no box is marked wrong any more. The cursor still goes to the first wrong box, so the
-//   summary is not read aloud as well; it is the first thing in the form.
+// - It comes only at a Save. From then on it follows the marks (DL-416): a line comes, changes and
+//   goes with the mark and the message of its box, without a new Save, and with no box marked
+//   wrong the summary goes away. The cursor still goes to the first wrong box, so the summary is
+//   not read aloud as well; it is the first thing in the form. Only a cursor on a line that goes
+//   is moved: to the summary, or with the last line to its box.
+// - While a mouse button or a finger is down it waits, and changes after the click: a line that
+//   comes or goes moves the form, and the click would miss its button.
 
 import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import type { Language } from "../signInText";
 
@@ -33,6 +37,9 @@ const TEXT = {
 
 /** A form with more fields than this is long. */
 export const LONG_FORM_FIELDS = 8;
+
+/** How long after a release its click may still come (ms). For a finger it is not at once. */
+const CLICK_WITHIN = 150;
 
 const FIELDS =
   'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea';
@@ -163,7 +170,22 @@ function messageOf(box: HTMLElement): string {
     .join(" ");
 }
 
+const keys = new WeakMap<HTMLElement, string>();
+let keysMade = 0;
+
+/** One key for a box as long as it is on the page, so its line stays the same button. */
+function keyOf(box: HTMLElement): string {
+  let key = keys.get(box);
+  if (key === undefined) {
+    keysMade += 1;
+    key = String(keysMade);
+    keys.set(box, key);
+  }
+  return key;
+}
+
 export interface SummaryLine {
+  key: string;
   box: HTMLElement;
   label: string;
   message: string;
@@ -174,6 +196,7 @@ export function wrongBoxes(form: HTMLFormElement): SummaryLine[] {
   return Array.from(form.querySelectorAll<HTMLElement>(WRONG))
     .filter((box) => shown(box, form))
     .map((box) => ({
+      key: keyOf(box),
       box,
       label: labelOf(box, form),
       message: messageOf(box),
@@ -197,6 +220,31 @@ function goTo(box: HTMLElement) {
     target.scrollIntoView({ block: "center" });
 }
 
+function sameLines(a: SummaryLine[], b: SummaryLine[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((line, index) => {
+      const other = b[index];
+      return (
+        line.key === other?.key &&
+        line.label === other.label &&
+        line.message === other.message
+      );
+    })
+  );
+}
+
+/** Moves the cursor to this box, or to the form's first field if the box is gone. */
+function goToBoxOrFirst(form: HTMLFormElement, box: HTMLElement | undefined) {
+  const usable = (one: HTMLElement) =>
+    form.contains(one) && shown(one, form) && !one.matches(":disabled");
+  const next =
+    box !== undefined && usable(box)
+      ? box
+      : Array.from(form.querySelectorAll<HTMLElement>(FIELDS)).find(usable);
+  if (next !== undefined) goTo(next);
+}
+
 function Summary({
   language,
   lines,
@@ -215,16 +263,18 @@ function Summary({
       aria-labelledby={headingId}
       className="ui-notice err ui-errsum"
       role="group"
+      tabIndex={-1}
     >
       <div>
         <p className="ui-errsum-head" id={headingId}>
           {heading}
         </p>
         <ul>
-          {lines.map((line, index) => (
-            <li key={index}>
+          {lines.map((line) => (
+            <li key={line.key}>
               <button
                 className="ui-errsum-line"
+                data-box={line.key}
                 onClick={() => {
                   goTo(line.box);
                 }}
@@ -255,11 +305,47 @@ export function ErrorSummaries({ language }: { language: Language }) {
     const places = new WeakMap<HTMLFormElement, HTMLElement>();
     let made = 0;
     const watchers = new Map<HTMLFormElement, MutationObserver>();
+    const entries = new Map<HTMLFormElement, Shown>();
+    /** A mouse button or a finger is down, or its click may still come. */
+    let waiting = false;
+    let ending: ReturnType<typeof setTimeout> | undefined;
     function drop(form: HTMLFormElement) {
       watchers.get(form)?.disconnect();
       watchers.delete(form);
+      entries.delete(form);
       places.get(form)?.remove();
       setSummaries((all) => all.filter((entry) => entry.form !== form));
+    }
+    /** After a change in the form: the summary shows the boxes that are marked now. */
+    function follow(form: HTMLFormElement) {
+      if (waiting) return;
+      const entry = entries.get(form);
+      if (entry === undefined) return;
+      const lines = wrongBoxes(form);
+      if (sameLines(entry.lines, lines)) return;
+      // A cursor in the summary is not lost with its line (UX-42); any other cursor stays.
+      const { place } = entry;
+      const active = document.activeElement;
+      const inside = place.contains(active);
+      if (lines.length === 0) {
+        const key = active?.getAttribute("data-box");
+        const last =
+          entry.lines.find((line) => line.key === key) ?? entry.lines[0];
+        drop(form);
+        if (inside) goToBoxOrFirst(form, last?.box);
+        return;
+      }
+      // The same id: the summary on the page changes and is not built again. Drawn at once, so
+      // that a cursor that moves to the summary finds its new number.
+      const next = { ...entry, lines };
+      entries.set(form, next);
+      flushSync(() => {
+        setSummaries((all) =>
+          all.map((other) => (other.form === form ? next : other)),
+        );
+      });
+      if (inside && !place.contains(document.activeElement))
+        place.querySelector<HTMLElement>(".ui-errsum")?.focus();
     }
     function show(form: HTMLFormElement) {
       for (const other of Array.from(watchers.keys()))
@@ -278,13 +364,14 @@ export function ErrorSummaries({ language }: { language: Language }) {
       // At the top of the form, before its first part (across all its columns: screens.css).
       if (form.firstChild !== place) form.insertBefore(place, form.firstChild);
       if (!watchers.has(form)) {
-        // Gone when no box is marked wrong any more (the form was cleared or put right).
+        // Marks, messages (a message can change while its mark stays) and boxes on the page.
         const watcher = new MutationObserver(() => {
-          if (form.querySelector(WRONG) === null) drop(form);
+          follow(form);
         });
         watcher.observe(form, {
-          attributeFilter: ["aria-invalid"],
+          attributeFilter: ["aria-invalid", "aria-describedby", "hidden"],
           attributes: true,
+          characterData: true,
           childList: true,
           subtree: true,
         });
@@ -292,25 +379,75 @@ export function ErrorSummaries({ language }: { language: Language }) {
       }
       made += 1;
       const entry = { id: made, form, place, lines };
+      entries.set(form, entry);
       setSummaries((all) => [
         ...all.filter((other) => other.form !== form),
         entry,
       ]);
     }
+    function followAll() {
+      for (const form of Array.from(entries.keys())) follow(form);
+    }
+    function stopWaiting() {
+      clearTimeout(ending);
+      ending = undefined;
+      waiting = false;
+    }
+    function endWait(after: number) {
+      if (!waiting) return;
+      clearTimeout(ending);
+      ending = setTimeout(() => {
+        stopWaiting();
+        followAll();
+      }, after);
+    }
+    // Also the next press when no release was seen: the wait then ends after that press.
+    function onDown() {
+      clearTimeout(ending);
+      ending = undefined;
+      waiting = true;
+    }
+    // The click follows the release; a release away from the place of the press has none.
+    function onRelease() {
+      endWait(CLICK_WITHIN);
+    }
+    // The click, a cancelled press (a scroll, a drag), or a key when no release was seen.
+    function onEnd() {
+      endWait(0);
+    }
+    // The pointer moves with no button down: its release was not seen (a menu can take it).
+    function onMove(event: PointerEvent) {
+      if (event.buttons === 0 && ending === undefined) endWait(0);
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     function onSubmit(event: SubmitEvent) {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
+      stopWaiting();
       // After the form's own handler has run and its wrong boxes are drawn, as focusRefused.
       clearTimeout(timer);
       timer = setTimeout(() => {
         show(form);
+        followAll();
       }, 0);
     }
     document.addEventListener("submit", onSubmit, true);
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("pointermove", onMove, true);
+    document.addEventListener("pointerup", onRelease, true);
+    document.addEventListener("pointercancel", onEnd, true);
+    document.addEventListener("click", onEnd, true);
+    document.addEventListener("keydown", onEnd, true);
     return () => {
       clearTimeout(timer);
+      clearTimeout(ending);
       document.removeEventListener("submit", onSubmit, true);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("pointermove", onMove, true);
+      document.removeEventListener("pointerup", onRelease, true);
+      document.removeEventListener("pointercancel", onEnd, true);
+      document.removeEventListener("click", onEnd, true);
+      document.removeEventListener("keydown", onEnd, true);
       for (const watcher of watchers.values()) watcher.disconnect();
     };
   }, []);

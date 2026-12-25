@@ -5499,6 +5499,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-406, DL-407, DL-409.
 - **Decision date:** 2026-12-24.
 
+## DL-416 — The error summary of a long form follows the marks of its boxes
+
+- **Type:** `OWNER DECISION` (owner, task T89, 25/12/2026: "T89 go, 1 yes, 2 yes, 3 A but keep DL-416 and put it before DL-414, 4 yes"). No route, database or right changes.
+- **Before.** The shared error summary (DL-317) was made at a press and then kept as it was until no box was marked. A box that was put right lost its mark, but its line and the old number of boxes stayed until the next press.
+- **Rule for every form (new words of UX-46).** "A form checks its input before it is sent. A refused long form shows the error summary at its top. The summary lists the boxes that are marked now: a line goes as soon as the mark of its box goes, without a new press."
+- **While the summary is on the page.** Its number is always the number of its lines, in the order of the form. A changed message changes its line. A box that is marked after the press gets a line too. A box that is taken off the page takes its line with it. With the last line the summary goes, and it comes back only at a press. While a mouse button or a finger is down the summary waits and changes only after the click, so that the form does not move under the pointer; the wait also ends when the press is cancelled or has no click, at the next key or press when no release was seen, and when the form is sent (owner, 25/12/2026: "T89 stop 17: B, with pm's five points").
+- **The cursor (UX-42).** Typing is not interrupted. When the cursor is on a line that goes, it moves to the summary, or with the last line to the box of that line (the first field of the form if that box is gone). A screen reader is told nothing by itself.
+- **Not changed.** When a mark goes: in many forms it still stays until the next press (tasks T90 and T91). What a form accepts and sends. The forms with a summary of their own (Receive payment, Create Invoice, New Quotation).
+- **Replaces.** The sentence of DL-317 that the summary is made again at each Save, not while typing.
+- **Not built by this entry.** The line of UX-46 in `docs/UI_STANDARD.md` still has its old words. A later documents task gives it the new words above and TEST-FE-2934.
+- **Tests.** New: TEST-FE-2934. Changed: TEST-FE-2920 and TEST-FE-2926, one more check each.
+- **Khmer:** no new text.
+- **Links:** DL-304, DL-317, UI-094.
+- **Decision date:** 2026-12-25.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.
