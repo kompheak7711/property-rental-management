@@ -5530,7 +5530,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 
 ## DL-413 — Receive payment: after no clear answer, every press keeps one key until it is known what was saved
 
-- **Type:** `OWNER DECISION` (owner, task T95, 24/12/2026: "T95 go, all recommended, with pm's A and B" and "T95: A, with pm's C and D"). The two points of task T103 were built under a line that the owner gave in advance on 25/12/2026: "T90 plan and T103 plan: go if pm agrees". The owner has not answered the questions of that plan. The answers are pm's recommendation, given as "go" by md, and are not the owner's own answers. No route, database, money rule or right changes.
+- **Type:** `OWNER DECISION` (owner, task T95, 24/12/2026: "T95 go, all recommended, with pm's A and B" and "T95: A, with pm's C and D"). The two points of task T103 were built under a line that the owner gave in advance on 25/12/2026: "T90 plan and T103 plan: go if pm agrees". The owner has not answered the questions of that plan. The answers are pm's recommendation, given as "go" by md, and are not the owner's own answers. The point of task T105 is the owner's own answer of 25/12/2026: "T105 go, 1 yes, 2 A, 3 to 7 yes". No route, database, money rule or right changes.
 - **Before.** After a press with no clear answer (the connection was lost, a 5xx, or an answer that could not be read), a changed value made a new key, and the server took it as a new payment. So one payment could be saved twice. A later refusal said "not saved", and Cancel took the warning away.
 - **Rule.**
   - From the first press with no clear answer until it is known what was saved, every press sends the same key, also with changed values and after Cancel, Clear or another Customer. The server saves one key only once.
@@ -5545,9 +5545,9 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Cost.** A truly different payment that is entered before the first one is settled is not saved when the first one was. The result names it, and it is entered again. When the same Customer really pays the same amount a second time before that, the result does not name the second payment.
 - **Sign out (task T103).** While a payment may be saved, Sign out asks first and names each payment that may be saved. When the server has said that an earlier press was saved, the question says that instead. Cancel stays signed in, with the form, its warning and its key. OK signs out, and they are gone. When the sign-in ends by itself, nothing asks.
 - **After the confirm step (task T103).** When the confirm step closes and the form has a message about the last press, the message comes into view and gets the focus.
-- **Still open.** A reload, leaving the page and the end of the sign-in: the key is only in the memory of the form. Reload and leaving the page ask first; the end of the sign-in does not. One exception: "Back to …" at the top of the page does not always ask. Another tab or another person has another key.
+- **Still open.** A reload, leaving the page and the end of the sign-in: the key is only in the memory of the form. Reload and leaving the page ask first; the end of the sign-in does not. "Back to …" at the top of the page asks too (task T105). A page that the app opens by itself does not ask (DL-113). Another tab or another person has another key.
 - **Saved records.** None changes.
-- **Tests.** New: TEST-FE-2927; for task T103 TEST-FE-2935, TEST-FE-2937 and screen check 24.
+- **Tests.** New: TEST-FE-2927; for task T103 TEST-FE-2935, TEST-FE-2937 and screen check 24; for task T105 TEST-FE-2941.
 - **Khmer:** no new text. The new texts are in English only (DL-406).
 - **Links:** DL-395, DL-397, DL-406; UI-017, UX-45.
 - **Decision date:** 2026-12-24.

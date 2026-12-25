@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 
 import type { Language } from "../signInText";
 import { Icon } from "./icons";
+import { confirmLeave } from "./leaveGuard";
 import { hashForPage, pageName, type PageId } from "./navigation";
 
 const TEXT = {
@@ -143,13 +144,22 @@ export function backLabel(label: string, language: Language): string {
   return TEXT.back_to[language === "en" ? 0 : 1].replace("{0}", label);
 }
 
-/** Goes back like the browser Back button; on a direct open, replaces the address with the parent. */
-export function goBack(parent: PageId, parentDetail?: string): void {
+/**
+ * Goes back like the browser Back button. With no remembered page (a direct open, or after the
+ * person chose to stay in a money window) it replaces the address with `target`: the page that the
+ * link names, or else the parent. The leave guard asks about a real Back by itself, but not about
+ * a replaced address, so here the question comes first (DL-413).
+ */
+export function goBack(
+  parent: PageId,
+  parentDetail?: string,
+  target = hashForPage(parent, parentDetail),
+): void {
   if (state().v81From !== undefined) {
     window.history.back();
     return;
   }
-  const target = hashForPage(parent, parentDetail);
+  if (!confirmLeave()) return;
   window.history.replaceState(null, "", target);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
@@ -184,7 +194,7 @@ export function BackLink({
       className="ui-crumb"
       onClick={() => {
         if (onBack !== undefined) onBack();
-        else goBack(parent, parentDetail);
+        else goBack(parent, parentDetail, target.hash);
       }}
       type="button"
     >

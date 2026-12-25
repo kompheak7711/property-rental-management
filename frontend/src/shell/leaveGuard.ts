@@ -1,7 +1,8 @@
 // V1-061 Fix 3 (owner bug list 29/10/2026): "Back or reload must ask before leaving a money
 // window." While a money window is open, reload or closing the tab gets the browser's own
 // "Leave site?" question, and Back or Forward asks first; if the person stays, the address goes
-// back to the money window and the page does not change. A page opened from code (a link the
+// back to the money window and the page does not change. "Back to X" at the top of a page asks the
+// same question before the address moves (DL-413). Any other page opened from code (a link the
 // app follows itself) is not asked about, nor is the address the money window opened at.
 
 import { useEffect } from "react";
@@ -55,6 +56,12 @@ export function useLeaveGuard(active: boolean, language: Language): void {
       open.delete(id);
     };
   }, [active, message]);
+}
+
+/** Asks the question of the open money window, if there is one. False: the person stays. */
+export function confirmLeave(): boolean {
+  const guard = latest();
+  return guard === undefined || window.confirm(guard.message);
 }
 
 /** While `active` (a page holds typed values that are not sent): reload and closing the tab get the
