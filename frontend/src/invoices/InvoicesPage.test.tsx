@@ -4364,6 +4364,291 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
       });
     });
   });
+
+  it("TEST-FE-2987 (UX-45) the Customer card beside an Invoice is read again after a saved Issue, Adjust or Void, also when a press with no clear answer came before it, and shows no old amount meanwhile; it says when its own read fails, and an old answer that comes late changes nothing; after a refusal that changed nothing it is not read again", async () => {
+    const READING = "Reading…";
+    const NOT_READ_NOW = "Could not be read now.";
+    const PHONE = "012 000 118";
+    /** What the server has about the Customer. */
+    interface Amounts {
+      credit: number;
+      owed: number;
+      due: number;
+    }
+    const BEFORE: Amounts = { credit: 2500, owed: 45000, due: 11 };
+    /** Each save: the amounts after it, and the Invoice that the server sends with a new version. */
+    const SAVED: Record<
+      "Issue Invoice" | "Adjust" | "Void",
+      { amounts: Amounts; saved: (old: InvoiceResource) => InvoiceResource }
+    > = {
+      // The Draft of $15.00 is owed now.
+      "Issue Invoice": {
+        amounts: { ...BEFORE, owed: 46500 },
+        saved: (old) => ({
+          ...old,
+          status: "UNPAID",
+          version: 2,
+          invoice_date: TODAY,
+          due_date: "2026-11-01",
+          outstanding_balance: old.adjusted_total,
+        }),
+      },
+      // The Invoice of $450.00 is $50.00 lower.
+      Adjust: {
+        amounts: { ...BEFORE, owed: 40000 },
+        saved: (old) => ({
+          ...old,
+          version: 2,
+          adjusted_total: usd(40000),
+          outstanding_balance: usd(40000),
+        }),
+      },
+      // Nothing is owed on the Invoice any more, and it no longer counts for "Paid on time".
+      Void: {
+        amounts: { ...BEFORE, owed: 0, due: 10 },
+        saved: (old) => ({
+          ...old,
+          status: "VOID",
+          version: 2,
+          outstanding_balance: usd(0),
+          void_event: {
+            reason: "Test reason",
+            occurred_at: "2026-10-25T03:00:00Z",
+          },
+        }),
+      },
+    };
+    type SaveName = keyof typeof SAVED;
+
+    interface Waiting {
+      answer: () => void;
+      fail: () => void;
+    }
+    /** These reads end. */
+    const finish = async (reads: Waiting[], end: keyof Waiting) => {
+      for (const one of reads.splice(0)) one[end]();
+      await settled();
+    };
+
+    /** The page of one Invoice with the Customer card, on a server whose reads can be held. */
+    const open = async (name: SaveName, cardHeld = false) => {
+      cleanup();
+      const dialog = DIALOGS.find((one) => one.name === name);
+      const list = invoices();
+      const old = list.find((item) => item.id === dialog?.invoiceId);
+      if (dialog === undefined || old === undefined)
+        throw new Error("No Invoice");
+      const after = SAVED[name];
+      let invoiceNow = old;
+      let amounts = BEFORE;
+      const held = { invoice: false, card: cardHeld };
+      const invoiceReads: Waiting[] = [];
+      const cardReads: Waiting[] = [];
+      /** One read gets what the server had when it was asked for; a held one waits. */
+      const oneRead = <T,>(
+        value: T,
+        waits = held.card,
+        waiting: Waiting[] = cardReads,
+      ) =>
+        waits
+          ? new Promise<T>((resolve, reject) => {
+              waiting.push({
+                answer: () => {
+                  resolve(value);
+                },
+                fail: () => {
+                  reject(new Error("offline"));
+                },
+              });
+            })
+          : Promise.resolve(value);
+      const get = vi.fn<CustomerApi["get"]>((id) =>
+        oneRead({
+          customer_id: id,
+          legal_name: "Sok Dara",
+          phone_number: PHONE,
+          active: true,
+        } as CustomerDetail),
+      );
+      const read = vi.fn<CustomerLedgerApi["read"]>(() =>
+        oneRead({
+          section: "history",
+          items: [],
+          position: {
+            credit_usd_cents: String(amounts.credit),
+            total_owed_usd_cents: String(amounts.owed),
+          },
+        } as unknown as LedgerReply),
+      );
+      const customerPaidOnTime = vi.fn(() =>
+        oneRead({ on_time: 9, invoice_count: amounts.due }),
+      );
+      const api = invoiceApi(list);
+      api.get = vi.fn(() => oneRead(invoiceNow, held.invoice, invoiceReads));
+      let refusal: InvoiceClientError | null = null;
+      const send = vi.fn(() => {
+        if (refusal !== null) return Promise.reject(refusal);
+        invoiceNow = after.saved(old);
+        amounts = after.amounts;
+        return Promise.resolve(invoiceNow);
+      });
+      if (dialog.command === "deleteDraft") throw new Error("No save");
+      api[dialog.command] = send;
+      window.location.hash = `#/invoices/inv:${dialog.invoiceId}`;
+      render(
+        <InvoicesPage
+          active
+          actorId="actor-1"
+          capabilities={null}
+          customerApi={{ ...customerApi(), get }}
+          invoiceApi={api}
+          invoiceDocumentApi={documentApi()}
+          language="en"
+          leaseApi={leaseApi()}
+          ledgerApi={{ read }}
+          propertyId="property-1"
+          reports={{ customerPaidOnTime }}
+          today={TODAY}
+        />,
+      );
+      await waitFor(() => {
+        if (!buttons().includes(name)) throw new Error("No page");
+      });
+      await settled();
+      return {
+        /** The reads that wait now. */
+        invoiceReads,
+        cardReads,
+        hold: () => {
+          held.invoice = true;
+          held.card = true;
+        },
+        reads: () => {
+          const counts = [get, read, customerPaidOnTime].map(
+            (one) => one.mock.calls.length,
+          );
+          return `${[...new Set(counts)].join(" or ")} read(s) of the card`;
+        },
+        sent: () => send.mock.calls.length,
+        openWindow: async () => {
+          await press(name);
+          dialog.fill();
+        },
+        /** Presses the button in the window; without `refused` the press is saved. */
+        press: async (refused: InvoiceClientError | null = null) => {
+          refusal = refused;
+          await press(dialog.send);
+        },
+      };
+    };
+    type Page = Awaited<ReturnType<typeof open>>;
+
+    const cardWords = (
+      phone: string,
+      onTime: string,
+      credit: string,
+      owed: string,
+    ) =>
+      new Set([phone, onTime, credit, owed]).size === 1
+        ? `"${phone}" in each place`
+        : `Phone "${phone}", Paid on time "${onTime}", Customer Credit "${credit}", Unpaid Invoices "${owed}"`;
+    /** The Customer card with these amounts, or with the same words in each of its places. */
+    const cardWith = (shows: Amounts | string) => {
+      if (typeof shows === "string")
+        return `"Sok Dara", ${cardWords(shows, shows, shows, shows)}`;
+      const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+      return `"Sok Dara", ${cardWords(
+        PHONE,
+        `9 of ${String(shows.due)} Invoices`,
+        dollars(shows.credit),
+        dollars(shows.owed),
+      )}`;
+    };
+    const cardNow = () => {
+      const card = document.getElementById("inv-cust")?.closest("section");
+      if (!card) return "no Customer card";
+      const text = (element: Element | null | undefined) =>
+        element?.textContent.trim() ?? "not there";
+      const [phone, onTime, credit] = card.querySelectorAll("dd:not(.note)");
+      return `"${text(card.querySelector(".ui-who-name"))}", ${cardWords(
+        text(phone),
+        text(onTime),
+        text(credit),
+        text(card.querySelector(".ui-well .line > b:last-child")),
+      )}`;
+    };
+    /** What is wrong, one line for each fault; `report` makes one failure of them. */
+    let faults: string[] = [];
+    const sees = (
+      where: string,
+      page: Page,
+      shows: Amounts | string,
+      reads: number,
+    ) => {
+      const wanted = `${cardWith(shows)}, ${String(reads)} read(s) of the card`;
+      const found = `${cardNow()}, ${page.reads()}`;
+      if (found !== wanted)
+        faults.push(`${where}: expected ${wanted}; found ${found}`);
+    };
+    const report = (part: string) => {
+      expect
+        .soft(faults.length, `${part}, the faults:\n${faults.join("\n")}\n`)
+        .toBe(0);
+      faults = [];
+    };
+    const NO_ANSWER = new InvoiceClientError(null, "NETWORK", true);
+    const NO_RIGHT = new InvoiceClientError(403, "FORBIDDEN", false);
+
+    for (const name of Object.keys(SAVED) as SaveName[]) {
+      const { amounts } = SAVED[name];
+
+      // 1. What stays as it is: nothing changed, so nothing is read again.
+      let page = await open(name);
+      sees(`${name}, the page opens`, page, BEFORE, 1);
+      await page.openWindow();
+      await page.press(NO_RIGHT);
+      await press("Cancel");
+      sees(`${name}, a 403, then Cancel`, page, BEFORE, 1);
+      report(`${name}, the Customer card when nothing changed`);
+
+      // 2. Saved, at the first press or after a press with no clear answer.
+      for (const presses of [[null], [NO_ANSWER, null]]) {
+        const where = `after ${name}${presses.length === 1 ? "" : ", no answer and then saved"}`;
+        page = await open(name);
+        await page.openWindow();
+        page.hold();
+        for (const one of presses) await page.press(one);
+        expect(page.sent(), `${where}: the times it was sent`).toBe(
+          presses.length,
+        );
+        // After no clear answer Issue and Adjust read the Invoice again, and its card with it.
+        await finish(page.invoiceReads, "answer");
+        sees(`${where}, the read of the card runs`, page, READING, 2);
+        await finish(page.cardReads, "answer");
+        sees(`${where}, the read of the card works`, page, amounts, 2);
+        report(`The Customer card ${where}`);
+      }
+
+      page = await open(name);
+      await page.openWindow();
+      page.hold();
+      await page.press();
+      await finish(page.cardReads, "fail");
+      sees(`after ${name}, the card's own read fails`, page, NOT_READ_NOW, 2);
+
+      // 3. The first read of the card still runs when the change is saved.
+      page = await open(name, true);
+      const first = page.cardReads.splice(0);
+      await page.openWindow();
+      await page.press();
+      await finish(first, "answer");
+      const where = `after ${name}, the card's first read answers late`;
+      sees(where, page, READING, 2);
+      await finish(page.cardReads, "answer");
+      sees(`${where}, then the new one answers`, page, amounts, 2);
+      report(`The Customer card after ${name}, a read that fails or is late`);
+    }
+  });
 });
 
 describe("One page header (UI standard, DL-388)", () => {
