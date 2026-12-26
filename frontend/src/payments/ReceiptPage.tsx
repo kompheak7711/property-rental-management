@@ -247,6 +247,33 @@ const REVERSE_REASONS = [
 ] as const;
 type ReverseReason = (typeof REVERSE_REASONS)[number];
 
+/** The refusals of a first press that have words of their own; pressing again does not help. */
+const REVERSE_REFUSALS = new Map<
+  string | null,
+  "blocked" | "changed" | "closed" | "moved"
+>([
+  ["PAYMENT_REVERSAL_BLOCKED", "blocked"],
+  ["CONFLICT", "changed"],
+  ["FINAL_SETTLEMENT_CLOSED", "closed"],
+  ["ALLOCATION_MOVED", "moved"],
+]);
+
+/** The message after a reversal. Only the amount of the payment is certain, so it names no amount
+ * of a line. `receipt`: as the page showed it before the press. */
+function reversedWords(language: Language, receipt: ReceiptView): string {
+  const paid = receipt.lines.some(
+    ({ kind }) => kind === "INVOICE" || kind === "LATE_PAYMENT_CHARGE",
+  );
+  const credit = receipt.lines.some(({ kind }) => kind === "CREDIT");
+  return [
+    pyt(language, "rv_saved", usdFromCents(receipt.usdCents)),
+    paid && pyt(language, "rv_saved_owed"),
+    credit && pyt(language, "rv_saved_credit"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 // Owner decision of 17/11/2026 (full test round 1, finding 3): a Manager or the Owner reverses a
 // payment from its Receipt. The window lists what the reversal undoes; one server command
 // reverses the Allocations, the unused Customer Credit and the payment together, or nothing.
@@ -275,7 +302,12 @@ function ReverseDialog({
   const [problems, setProblems] = useState<("reason" | "more")[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<
-    ReturnType<typeof outcomeOf> | "blocked" | "changed" | null
+    | ReturnType<typeof outcomeOf>
+    | "blocked"
+    | "changed"
+    | "closed"
+    | "moved"
+    | null
   >(unclear === null ? null : "unknown");
   const keys = useRef(new Map<string, string>());
   // After a press with no answer the reversal may be recorded, so the reason is locked and the
@@ -315,13 +347,7 @@ function ReverseDialog({
           outcome === "failed" && error instanceof InvoiceClientError
             ? error.code
             : null;
-        setFailed(
-          code === "PAYMENT_REVERSAL_BLOCKED"
-            ? "blocked"
-            : code === "CONFLICT"
-              ? "changed"
-              : outcome,
-        );
+        setFailed(REVERSE_REFUSALS.get(code) ?? outcome);
       })
       .finally(() => {
         setBusy(false);
@@ -338,7 +364,12 @@ function ReverseDialog({
       }}
       onSubmit={blocked ? undefined : save}
       submitLabel={pyt(language, "rc_reverse")}
-      submitOff={failed === "not_known" || failed === "changed"}
+      submitOff={
+        failed === "not_known" ||
+        failed === "changed" ||
+        failed === "closed" ||
+        failed === "moved"
+      }
       title={pyt(language, "dlg_rv_t", receipt.receiptNumber ?? "")}
     >
       <dl className="ui-kv">
@@ -549,6 +580,7 @@ export function ReceiptPage({
   namesFailed: boolean;
   /** The lists are being read now. */
   namesReading?: boolean;
+  /** Reads the lists again: for Retry, and after a reversal, which changes who owes money. */
   onRetryNames: () => void;
   /** Without the right to Invoices an Invoice number is plain text, not a link. */
   mayInvoices?: boolean;
@@ -566,7 +598,8 @@ export function ReceiptPage({
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [reprinting, setReprinting] = useState(false);
   const [reversing, setReversing] = useState(false);
-  const [reversed, setReversed] = useState(false);
+  // The Receipt as it was before the reversal saved here; the message says what that undid.
+  const [reversed, setReversed] = useState<ReceiptView | null>(null);
   const [unread, setUnread] = useState(ALL_READ);
   // The Customer card is a new one at each read of the Receipt, so it never shows an old amount.
   const [cardKey, setCardKey] = useState(0);
@@ -626,6 +659,17 @@ export function ReceiptPage({
     setCopy(null);
     setUnread((current) => ({ ...current, unclear: step }));
     readAgain();
+    if (step !== "reprint") onRetryNames();
+  };
+  /** Retry of the Receipt's own read. After a reversal the lists are read again too, because
+   * their read may have failed at the same moment; a reprint changes nothing in them. */
+  const retry = () => {
+    readAgain();
+    if (
+      unread.reversal ||
+      (unread.unclear !== null && unread.unclear !== "reprint")
+    )
+      onRetryNames();
   };
 
   // The step is or may be saved, so a failed read never takes the Receipt away (UI-017).
@@ -750,7 +794,7 @@ export function ReceiptPage({
         {problem !== null ? (
           <ReadNotice
             language={language}
-            onRetry={readAgain}
+            onRetry={retry}
             text={
               unread.unclear === "reversal"
                 ? "rv_unclear_failed"
@@ -791,10 +835,10 @@ export function ReceiptPage({
           <p>{pyt(language, "rc_reversed")}</p>
         </div>
       )}
-      {reversed && receipt.status === "REVERSED" && (
+      {reversed !== null && receipt.status === "REVERSED" && (
         <div className="ui-notice ok" role="status">
           <Icon name="check" />
-          <p>{pyt(language, "rv_saved")}</p>
+          <p>{reversedWords(language, reversed)}</p>
         </div>
       )}
       {copy !== null && (
@@ -821,7 +865,12 @@ export function ReceiptPage({
               <h2 id="h-mt">{pyt(language, "rc_matched_to")}</h2>
               {receipt.lines.length === 0 ? (
                 <p className="ui-muted ui-tight">
-                  {pyt(language, "rc_not_matched")}
+                  {pyt(
+                    language,
+                    receipt.status === "REVERSED"
+                      ? "rc_pays_nothing"
+                      : "rc_not_matched",
+                  )}
                 </p>
               ) : (
                 <ul className="ui-apps">
@@ -974,7 +1023,9 @@ export function ReceiptPage({
           onSaved={() => {
             setReversing(false);
             setUnclearReverse(null);
-            setReversed(true);
+            setReversed(receipt);
+            // "Reprint recorded. Print the copy now." of an earlier reprint goes.
+            setCopy(null);
             // The server reverses everything or nothing, and a reversed payment has no lines.
             setReceipt(
               (current) =>
@@ -987,6 +1038,7 @@ export function ReceiptPage({
             );
             setUnread((current) => ({ ...current, reversal: true }));
             load();
+            onRetryNames();
           }}
           onUnclear={setUnclearReverse}
           receipt={receipt}

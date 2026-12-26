@@ -503,10 +503,20 @@ const TEXT = {
     "The payment was not reversed. Try again.",
     "ការបង់ប្រាក់មិនត្រូវបានត្រឡប់វិញទេ។ សូមព្យាយាមម្តងទៀត។",
   ],
-  rv_saved: [
-    "Payment reversed. Its Invoices are owed again.",
-    "ការបង់ប្រាក់ត្រូវបានត្រឡប់វិញ។ វិក្កយបត្ររបស់វាត្រូវជំពាក់ម្តងទៀត។",
-  ],
+  // Two refusals that stay the same at each press (UI-015).
+  rv_closed: englishOnly(
+    "The payment was not reversed. It is part of a closed Final Settlement, so it cannot be reversed here.",
+  ),
+  rv_moved: englishOnly(
+    "The payment was not reversed. Some of its money was moved after it was received, so it cannot be reversed here.",
+  ),
+  // The message after a reversal, put together from what the payment paid (UI-017).
+  rv_saved: englishOnly("Payment of {0} reversed."),
+  rv_saved_owed: englishOnly("What it paid is owed again."),
+  rv_saved_credit: englishOnly("Its Customer Credit is taken back."),
+  rc_pays_nothing: englishOnly(
+    "This payment was reversed, so it pays nothing.",
+  ),
   rc_reversed: [
     "This payment was reversed. The Receipt stays with its number; the money pays nothing.",
     "ការបង់ប្រាក់នេះត្រូវបានត្រឡប់វិញ។ បង្កាន់ដៃនៅរក្សាលេខ ប្រាក់មិនបង់អ្វីទេ។",

@@ -4,17 +4,28 @@
 // First built for the Lease page (pilot, owner 08/11/2026 06:55); the Payments pages use the same
 // card (module batch 2). Display only: it reads, it changes nothing.
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { CustomerApi, CustomerDetail } from "../customerClient";
+import {
+  type CustomerApi,
+  type CustomerDetail,
+  CustomerUnavailableError,
+} from "../customerClient";
 import {
   ledgerMoney,
   type CustomerLedgerApi,
+  CustomerLedgerError,
   type LedgerPosition,
 } from "../customerLedgerClient";
 // The card's words were written for the Lease page and stay in one place.
 import { lt } from "../leases/text";
-import type { PaidOnTime, reportsApi } from "../reportsClient";
+import {
+  ExportGoneError,
+  ExportRefusedError,
+  type PaidOnTime,
+  type reportsApi,
+  ReportsNotAllowedError,
+} from "../reportsClient";
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
@@ -53,6 +64,19 @@ function initials(name: string): string {
     .join("");
 }
 
+/** False when a new read could never help: no right, or not found. A refusal that its client does
+ * not name (a 422 of the Customer read) counts as a failed read. */
+function retryHelps(error: unknown): boolean {
+  if (error instanceof CustomerLedgerError)
+    return ![401, 403, 404, 422].includes(error.status ?? 0);
+  return !(
+    error instanceof CustomerUnavailableError ||
+    error instanceof ReportsNotAllowedError ||
+    error instanceof ExportGoneError ||
+    error instanceof ExportRefusedError
+  );
+}
+
 export function CustomerSideCard({
   language,
   customerId,
@@ -75,10 +99,18 @@ export function CustomerSideCard({
   const [onTime, setOnTime] = useState<Read<PaidOnTime>>(
     reports === undefined || !mayInvoices ? "failed" : "reading",
   );
+  const [mayRetry, setMayRetry] = useState(false);
+  // One more for each press of Retry: the whole card is read again.
+  const [round, setRound] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
+    const failed = (error: unknown) => {
+      if (retryHelps(error)) setMayRetry(true);
+    };
+    setMayRetry(false);
     setCustomer("reading");
     if (mayCustomers) {
       // A client without `get` (older callers) counts as a failed read, not a crash.
@@ -87,8 +119,10 @@ export function CustomerSideCard({
         .then((loaded) => {
           if (live) setCustomer(loaded);
         })
-        .catch(() => {
-          if (live) setCustomer("failed");
+        .catch((error: unknown) => {
+          if (!live) return;
+          setCustomer("failed");
+          failed(error);
         });
     } else {
       setCustomer("failed");
@@ -105,8 +139,10 @@ export function CustomerSideCard({
           if (live)
             setPosition(reply.section === "customers" ? null : reply.position);
         })
-        .catch(() => {
-          if (live) setPosition("failed");
+        .catch((error: unknown) => {
+          if (!live) return;
+          setPosition("failed");
+          failed(error);
         });
     }
     if (reports !== undefined && mayInvoices) {
@@ -116,8 +152,10 @@ export function CustomerSideCard({
         .then((loaded) => {
           if (live) setOnTime(loaded);
         })
-        .catch(() => {
-          if (live) setOnTime("failed");
+        .catch((error: unknown) => {
+          if (!live) return;
+          setOnTime("failed");
+          failed(error);
         });
     }
     return () => {
@@ -133,6 +171,7 @@ export function CustomerSideCard({
     mayInvoices,
     propertyId,
     reports,
+    round,
   ]);
 
   const name =
@@ -166,7 +205,9 @@ export function CustomerSideCard({
   return (
     <section aria-labelledby={headingId} className="ui-card">
       <div className="ui-chead">
-        <h2 id={headingId}>{lt(language, "cu_title")}</h2>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
+          {lt(language, "cu_title")}
+        </h2>
         {mayCustomers && (
           <a
             className="ui-btn link"
@@ -247,6 +288,22 @@ export function CustomerSideCard({
           <b>{money(owed, position)}</b>
         </div>
       </div>
+      {mayRetry && (
+        <div>
+          <button
+            aria-label={`${lt(language, "retry")}: ${lt(language, "cu_title")}`}
+            className="ui-btn"
+            onClick={() => {
+              // The button goes away while the card is read, so the title takes the focus (UX-42).
+              heading.current?.focus({ preventScroll: true });
+              setRound((current) => current + 1);
+            }}
+            type="button"
+          >
+            {lt(language, "retry")}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
