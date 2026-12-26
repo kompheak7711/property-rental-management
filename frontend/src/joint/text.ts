@@ -199,8 +199,9 @@ const TEXT = {
   read_failed: englishOnly("It could not be read again."),
   wait_list: englishOnly("These changes wait on this form:"),
   wait_finished: englishOnly(
-    "This inspection is finished. These changes were not saved:",
+    "This inspection is finished. These changes are not in it:",
   ),
+  is_finished: englishOnly("This inspection is finished."),
   wait_one: englishOnly("{0} (saved now: {1})"),
   wait_good: englishOnly("{0} (saved now: {1}; this line is {2})"),
   box_gone: englishOnly(
@@ -210,6 +211,14 @@ const TEXT = {
   wait_save: englishOnly("Save these changes"),
   wait_leave_out: englishOnly("Do not save these changes"),
   not_saved_one: englishOnly("Not saved: {0}."),
+  // DL-426: a photo, a signature, a photo removal and Finish are named.
+  not_known_one: englishOnly(
+    "The app did not get a clear answer, so it is not known if this was saved in the inspection: {0}. Check the inspection.",
+  ),
+  not_through: englishOnly("This did not go through: {0}."),
+  photo_removed: englishOnly("The photo is removed: {0}."),
+  tenant_signature: englishOnly("The tenant's signature"),
+  staff_signature: englishOnly("The staff member's signature"),
   sign_out_q: englishOnly(
     "Sign out now? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.",
   ),

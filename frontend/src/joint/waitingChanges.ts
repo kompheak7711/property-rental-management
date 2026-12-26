@@ -42,7 +42,7 @@ export function withChanges(
 }
 
 /** A reading, to compare. The server writes 1200 as "1200.000000". */
-const amount = (reading: string | null = null) =>
+export const amount = (reading: string | null = null) =>
   reading === null || Number.isNaN(Number(reading)) ? reading : Number(reading);
 
 /** The lines and the readings, to compare. */

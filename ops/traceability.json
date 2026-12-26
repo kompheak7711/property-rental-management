@@ -84620,7 +84620,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shell/slowDevice.test.tsx",
       "status": "implemented",
-      "notes": "Joint Inspection after a save that does not go through (task T123, UX-45): nothing more is sent by itself, the changes stay and are listed with the value saved now, and both buttons of the list work. The page says if the form is being read again, was read or could not be read, and that it is not known if a change with no clear answer was saved. A photo, a signature, a removal or Finish that may be saved is sent once. A value the server refuses is taken out and named, and the others are sent. Save signature and Finish are off while a change waits. Somebody else's change that comes with the answer of a photo, a removal or another save stops the changes behind it, and a mark saved again with no new value does not. When somebody else finished the inspection, the list says that the changes were not saved and has no Save button. A text just typed is not thrown away by the press on Do not save these changes that leaves its box, and the press on Save these changes that leaves its box sends nothing: the text joins the list beside the value saved now, and the next press sends the whole list. The same holds for a tap that leaves the cursor in the box, on both buttons."
+      "notes": "Joint Inspection after a save that does not go through (task T123, UX-45): nothing more is sent by itself, the changes stay and are listed with the value saved now, and both buttons of the list work. The page says if the form is being read again, was read or could not be read, and that it is not known if a change with no clear answer was saved. A photo, a signature, a removal or Finish that may be saved is sent once. A value the server refuses is taken out and named, and the others are sent. Save signature and Finish are off while a change waits. Somebody else's change that comes with the answer of a photo, a removal or another save stops the changes behind it, and a mark saved again with no new value does not. When somebody else finished the inspection, the list has the changes that are not in it and no Save button. A text just typed is not thrown away by the press on Do not save these changes that leaves its box, and the press on Save these changes that leaves its box sends nothing: the text joins the list beside the value saved now, and the next press sends the whole list. The same holds for a tap that leaves the cursor in the box, on both buttons."
     },
     {
       "test_id": "TEST-FE-2972",
@@ -84644,7 +84644,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shell/slowDevice.test.tsx",
       "status": "implemented",
-      "notes": "Joint Inspection, text in a box that somebody else changes while it is typed (task T123, UX-45). Their change comes with the answer of a photo, a removal or another save, or with the read after a photo with no clear answer, for a Note, a key count, a meter reading and What other keys: leaving the box sends nothing, the list shows the text beside their value, and both buttons work. When their Good, their Other keys 0 or their Finish takes the box away, the text is in the list. The person's own earlier text of the same box, saved or refused, is not taken for somebody else's change."
+      "notes": "Joint Inspection, text in a box that somebody else changes while it is typed (task T123, UX-45). Their change comes with the answer of a photo, a removal or another save, or with the read after a photo with no clear answer, for a Note, a key count, a meter reading and What other keys: leaving the box sends nothing, the list shows the text beside their value, and both buttons work. When their Good, their Other keys 0 or their Finish takes the box away, the text is in the list. The person's own earlier text of the same box, saved or refused, is not taken for somebody else's change. A meter reading in a wrong form stays in its box and is remembered for each meter: the corrected one is not saved over somebody else's, and another step of the form names it as not saved."
     },
     {
       "test_id": "TEST-FE-2976",
@@ -84656,7 +84656,19 @@
       "test_level": "UI component",
       "test_path": "frontend/src/shell/slowDevice.test.tsx",
       "status": "implemented",
-      "notes": "Joint Inspection, each way out of the page (task T123, UX-45): Sign out, a search result, a menu link, the browser's Back and Back to Inspections, opened from the list or directly, each ask one question while text is in a box, a save is on its way or changes wait in the list, by mouse, by keyboard and by a tap that leaves the cursor in the box. To stay keeps the text and the address, to leave moves the address, and with nothing waiting nothing asks. A reload asks in the same states and with a text in each kind of box, and not when the old text is back."
+      "notes": "Joint Inspection, each way out of the page (task T123, UX-45): Sign out, a search result, a menu link, the browser's Back and Back to Inspections, opened from the list or directly, each ask one question while text is in a box, a save is on its way or changes wait in the list, by mouse, by keyboard and by a tap that leaves the cursor in the box. To stay keeps the text and the address, to leave moves the address, and with nothing waiting nothing asks. A reload asks in the same states and with a text in each kind of box, and not when the old text is back. The same holds for a meter reading in a wrong form, also after its box is left, until it is corrected or taken out."
+    },
+    {
+      "test_id": "TEST-FE-2988",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-426"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, the messages of the form (task T123, UX-42, UX-45). A photo, a signature, a photo removal and Finish are named when they get no clear answer or are refused, and a 503 that names the photos folder is a refusal. That line stays beside a later message and when another step works, until Close or until the same thing is done again. When somebody else finished the inspection, the list has only what is not in it. The value saved now shows only after a read that worked. A photo that is removed is named as removed when the read after it fails. A Finish that lost its answer shows as done, also after Try again. The person's own reading whose answer was lost is not somebody else's change, and somebody else's reading still asks. When somebody else's Finish takes away the box with a reading in a wrong form, the cursor goes to the message that names it."
     },
     {
       "test_id": "TEST-FE-2785",
