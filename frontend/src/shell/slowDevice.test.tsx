@@ -3759,6 +3759,173 @@ describe("On a slow device (T104)", () => {
       cleanup();
     }
 
+    // My own later save that worked settles what was lost before it: the version is higher now, so
+    // the server can not do the lost step any more. What comes after that is somebody else's.
+    /** The step on its way gets no clear answer and is not in the read. The next press saves it. */
+    const saveAtNextPress = async (form: Form, moment: string) => {
+      form.refuse(new JointError(503));
+      await settle();
+      report.press(moment, SAVE, pageButton(SAVE));
+      await settle();
+      form.answer();
+      await settle();
+      report.saysNot(`${moment}, right after that`, LIST);
+    };
+
+    // Good of Lamp was lost, then saved, and I corrected it to Broken. Their change comes with the
+    // answer of a photo while Missing of Lamp waits. The second case passes without the rule too.
+    for (const { theirs, savedNow, change } of [
+      {
+        theirs: "the same mark as my lost one",
+        savedNow: "Good",
+        change: (first: JointChanges) => ({
+          lines: savedWith(ROOMS, first).lines,
+        }),
+      },
+      {
+        theirs: "a note",
+        savedNow: "Broken",
+        change: (first: JointChanges, second: JointChanges) =>
+          withBed(savedWith(savedWith(ROOMS, first), second), {
+            note: "their text",
+          }),
+      },
+    ]) {
+      const moment = `my lost mark saved at the next press and then corrected, their change is ${theirs}, a mark of mine waits`;
+      const form = await open();
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      await saveAtNextPress(form, moment);
+      report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+      await settle();
+      form.answer();
+      await settle();
+      sendPhoto(moment, photoBoxOf("The room itself"));
+      await settle();
+      report.press(moment, "Missing of Lamp", markOf("Lamp", "Missing"));
+      await settle();
+      const [first = {}, , second = {}] = form.saves;
+      form.changeElsewhere(change(first, second));
+      const before = form.sent();
+      form.answer();
+      await settle();
+      report.equal(moment, "sent", form.sent(), before);
+      report.says(moment, CHANGED);
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        `Bedroom · Lamp: Missing (saved now: ${savedNow})`,
+      );
+      cleanup();
+    }
+
+    // The same for a text that I still type when their change comes.
+    for (const box of BOXES) {
+      const moment = `my lost ${box.name} saved at the next press and then corrected, theirs is the same as my lost one, it came while I typed on, box left`;
+      // A third text of mine. It is not somebody else's here.
+      const last = box.theirs;
+      const form = await open();
+      if (box.inKeys) toKeys(moment);
+      report.type(moment, box.name, box.find(), box.first);
+      await settle();
+      await saveAtNextPress(form, moment);
+      report.type(moment, box.name, box.find(), box.mine);
+      await settle();
+      form.answer();
+      await settle();
+      if (box.inKeys) sendMeterPhoto(moment);
+      else sendPhoto(moment, photoBoxOf("The room itself"));
+      await settle();
+      report.type(moment, box.name, box.find(), last, "cursor");
+      const { lines, keys, meters } = savedWith(ROOMS, form.saves[0] ?? {});
+      form.changeElsewhere({ lines, keys, meters });
+      const before = form.sent();
+      form.answer();
+      await settle();
+      report.holds(moment, box.find(), last);
+      act(() => {
+        box.find()?.blur();
+      });
+      await settle();
+      report.equal(moment, "sent", form.sent(), before);
+      report.says(moment, CHANGED);
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        `${box.listed}: ${last} (saved now: ${box.first})`,
+      );
+      cleanup();
+    }
+
+    // My first Finish was lost, and then a mark of mine was saved. So the inspection was finished by
+    // somebody else, and my second Finish is refused.
+    {
+      const moment =
+        "my lost Finish, then my mark saved and both signed again, their Finish, then my second Finish";
+      const form = await open(BOTH_SIGNED);
+      toSign(moment);
+      await pressFinish(moment);
+      form.refuse(new JointError(503));
+      await settle();
+      report.saysNotKnown(`${moment}, after the first one`, "Finish");
+      toRooms(moment);
+      report.press(moment, "Missing of Bed", markOf("Bed", "Missing"));
+      await settle();
+      form.answer();
+      await settle();
+      toSign(moment);
+      for (const label of ["Tenant signs here", "Staff member signs here"]) {
+        await sign(moment, label);
+        form.answer();
+        await settle();
+      }
+      form.changeElsewhere(THEIR_FINISH);
+      await pressFinish(moment);
+      report.equal(
+        moment,
+        "other steps sent",
+        form.othersSent(),
+        "Finish, TENANT_SIGNATURE, STAFF_SIGNATURE, Finish",
+      );
+      form.refuse(isFinished());
+      await settle();
+      report.says(moment, FINISH_REFUSED);
+      report.saysNot(moment, DONE);
+      report.saysNot(moment, NOT_KNOWN_START);
+      cleanup();
+    }
+
+    // Nothing of mine is unclear any more, so a refused save names somebody else at once.
+    {
+      const start =
+        "my lost mark saved at the next press, their note, then my next mark is refused";
+      const form = await open();
+      report.press(start, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      await saveAtNextPress(form, start);
+      form.changeElsewhere(
+        withBed(savedWith(ROOMS, form.saves[0] ?? {}), { note: "their text" }),
+      );
+      report.press(start, "Good of Chair", markOf("Chair", "Good"));
+      await settle();
+      form.holdReads();
+      form.refuse(new JointError(412));
+      await settle();
+      const theyAreNamed = (moment: string) => {
+        report.says(moment, CHANGED);
+        report.saysNot(moment, CHANGED_SINCE);
+      };
+      theyAreNamed(`${start}, while the read runs`);
+      await failReads(form);
+      theyAreNamed(`${start}, after the read failed`);
+      const moment = `${start}, after Try again`;
+      await tryAgain(form, moment);
+      theyAreNamed(moment);
+      cleanup();
+    }
+
     // My own late text comes with the answer of a photo, while I type on in the same box.
     for (const box of BOXES) {
       const moment = `my own ${box.name} saved late came with the answer of a photo while I typed on, box left`;
