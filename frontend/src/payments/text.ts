@@ -561,6 +561,17 @@ const TEXT = {
   rv_unclear_failed: englishOnly(
     "It is not known if this payment was reversed, and the Receipt could not be loaded again. This page may be old. Press Retry.",
   ),
+  rp_unclear_list: englishOnly(
+    "It is not known yet if the reprint was recorded.",
+  ),
+  // The first press of Reverse payment is refused as a conflict, and a read that fails after
+  // Cancel (UI-015).
+  rv_changed: englishOnly(
+    "This payment changed meanwhile, so this press changed nothing. Press Cancel and check the Receipt before you try again.",
+  ),
+  rv_changed_failed: englishOnly(
+    "This payment changed meanwhile, and the Receipt could not be loaded again. This page may be old. Press Retry.",
+  ),
   // new
   rp_failed: [
     "The reprint was not recorded. Try again.",
