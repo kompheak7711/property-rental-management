@@ -5676,6 +5676,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-406, DL-420, DL-424, DL-426; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-26.
 
+## DL-430 — Joint Inspection form: a refused Finish or signature reads the form again, and a later refusal does not hide that an earlier press is not known
+
+- **Type:** `OWNER DECISION` (owner, task T123 part 2D-1, 26/12/2026: "yes", in answer to the line "While I am out: go for plans when pm agrees, all recommended. Stop 14: A when the session and pm both recommend A. Merge each when approved and green. Everything else waits for me"). The go for this plan was given under that line; the owner had not seen the plan. No route, database, right or saved value changes.
+- **Before.** After somebody else changed the photos, Finish was refused because the signatures were gone, but the form still showed both and kept Finish on. A photo that was removed late was called "This did not go through". A second press refused with a 401 or a 403 said "This was not saved" or "This did not go through", although the first press may have been saved.
+- **A signature is missing.** When the server refuses Finish or a signature with a 422, the form is read again and what waits stops. The cleared signatures show as gone, and Finish is off while the read runs, after it failed and while a signature is missing.
+- **A removed photo.** When a read does not have the photo any more, or the server answers that the photo does not exist, the page says "The photo that you asked to remove is not in the inspection any more: Bedroom · Bed." It does not say who removed it.
+- **A later refusal.** The form remembers a change, a removal and a Finish with no clear answer until it is settled: a change or a Finish by a higher version or a finished inspection, a removal only when its photo is gone, because the server takes a removal at any version. Until then a refusal of the same step keeps the sentence that it is not known, with the reason after it. After a 401 it gives no reason. A value that does not fit (422) is still called not saved, and a refusal because the inspection changed follows DL-428.
+- **Somebody else's change.** When the read after a step that is not known holds more than the person's own change, the page adds "Someone changed this inspection meanwhile."
+- **Limit.** Somebody else's photo or signature does not raise the version, so the form cannot tell whose it is. It names nobody and shows only what the inspection has now.
+- **Replaces.** In DL-426, that the line about a photo removal with no clear answer always stays until "Close".
+- **Not built by this entry (part 2D-2 of T123).** "This was not saved" after a start or a replacement with no clear answer; a late start that closes a form with text in it; a wrong key count; the buttons that are too wide at 320 px; Other keys that cannot be 0 while "What other keys" has a text. The text of UX-45 about this form follows in 2D-2 as a paragraph of its own.
+- **Tests.** New: TEST-FE-2992. **Khmer:** no new text (DL-406).
+- **Links:** DL-406, DL-420, DL-424, DL-426, DL-428; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-26.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

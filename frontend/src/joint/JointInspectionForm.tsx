@@ -115,6 +115,9 @@ interface Step {
   kind?: "photo" | "finish";
   /** Of a photo. */
   role?: FileRole;
+  /** Of Remove photo: the id of the photo, and what the page says when it is not there any more. */
+  photo?: string;
+  gone?: string;
   /** What the page says when `send` gives null: it is done, and only the read after it failed. */
   done?: string;
   /** Not sent before the person says so: somebody else changed the box while its text was typed, or
@@ -122,6 +125,14 @@ interface Step {
   asks?: "e_stale" | "box_gone";
   send: (now: JointInspection) => Promise<JointInspection | null>;
 }
+
+/** What a change, a removal or Finish asks for, to compare. */
+const keyOf = ({ changes, photo, kind }: Step) =>
+  JSON.stringify([changes, photo, kind === "finish"]);
+
+/** The words with a dot at the end. Some reasons of the server have none. */
+const sentence = (words: string) =>
+  /[.?!។]$/.test(words) ? words : `${words}.`;
 
 /** One box, mark or named step, with its new value in `words` and the value saved now. `same`: the
  * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`: a
@@ -150,10 +161,11 @@ interface Typed {
 interface Waiting {
   steps: readonly Step[];
   /** Set after a save that did not go through: nothing is sent until the person decides. `why` is
-   * null when `refused` says it. */
+   * null when `refused` says it. `unclear`: it is not known if the step was saved. */
   stop: {
     why: string | null;
     read: `read_${"runs" | "works" | "failed"}`;
+    unclear?: boolean;
   } | null;
   /** What is named above the list: a value that does not fit, and each named step that did not go
    * through or got no clear answer. */
@@ -318,9 +330,14 @@ export function JointInspectionForm({
   const current = useRef<JointInspection | null>(null);
   // The same as `waiting`, for a step that is on its way when the next one is pressed.
   const line = useRef(NOTHING_WAITS);
-  // Each change and Finish with no clear answer, until a read settles it (DL-428).
+  // Each change, removal and Finish with no clear answer, until it is settled (DL-428, DL-430).
   const lost = useRef<readonly Step[]>([]);
   const lostFinish = () => lost.current.some(({ kind }) => kind === "finish");
+  const isLost = (step: Step) =>
+    lost.current.some((one) => keyOf(one) === keyOf(step));
+  const forget = (step: Step) => {
+    lost.current = lost.current.filter((one) => keyOf(one) !== keyOf(step));
+  };
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
@@ -449,6 +466,17 @@ export function JointInspectionForm({
       ({ what }) => !parts.some((one) => one.what === what),
     );
 
+  /** The photo of this removal is not there any more. The page says so in place of "not known",
+   * which stays only for another lost removal of the same line: it has the same name. */
+  const nameGone = ({ name = "", gone = "" }: Step) => {
+    const unknown = jt(language, "not_known_one", name);
+    const another = lost.current.some((one) => one.name === name);
+    const others = line.current.refused.filter(
+      ({ words }) => words !== gone && (another || !words.startsWith(unknown)),
+    );
+    put({ refused: [...others, { what: name, words: gone }] });
+  };
+
   /** A reading in a wrong form whose box goes away: the page names it, and nothing asks about it. */
   const nameWrong = (changes: JointChanges) => {
     if (current.current === null) return;
@@ -475,7 +503,8 @@ export function JointInspectionForm({
   /** Shows a new read, which can be the answer of the step `done`. True: it has more than my own
    * changes. The server takes a change or Finish only at the version it was sent at. So at most one
    * lost change is in it, and none when `done` itself raised the version. A higher version settles
-   * them all, also when only `done` raised it. */
+   * them all, also when only `done` raised it. The server takes a removal at any version: only the
+   * photo being gone settles it. */
   const showNew = (next: JointInspection, done?: Step): boolean => {
     const had = current.current ?? next;
     const now = withChanges(had, done === undefined ? [] : [done]);
@@ -487,8 +516,17 @@ export function JointInspectionForm({
     const more = next.version - had.version - raised;
     const theirs =
       more > 1 || (more === 1 && !late.some((own) => isSame(next, own)));
-    if (next.version > had.version || next.status !== "DRAFT")
-      lost.current = [];
+    const settled = next.version > had.version || next.status !== "DRAFT";
+    const photos = next.lines.flatMap((one) =>
+      one.photos.map(({ file_id }) => file_id),
+    );
+    const removed = lost.current.filter(
+      ({ photo }) => photo !== undefined && !photos.includes(photo),
+    );
+    lost.current = lost.current.filter((one) =>
+      one.photo === undefined ? !settled : !removed.includes(one),
+    );
+    removed.forEach(nameGone);
     const { tenant, staff } = next.signatures;
     if (tenant !== null && staff !== null) setNotice(null);
     else if (
@@ -514,21 +552,25 @@ export function JointInspectionForm({
     setNotice(null);
   };
 
-  /** After a save that did not go through: what the server has now. The changes stay. */
-  const readAgain = async (why: string | null) => {
+  /** After a save that did not go through: what the server has now. The changes stay. `unclear`: it
+   * is not known if the step was saved, so somebody else's change in the read is said too. */
+  const readAgain = async (why: string | null, unclear = false) => {
     put({ stop: { why, read: "read_runs" } });
     let next: JointInspection;
     try {
       next = await api.get(propertyId, inspectionId);
     } catch {
-      put({ stop: { why, read: "read_failed" } });
+      put({ stop: { why, read: "read_failed", unclear } });
       return;
     }
     const isDone = lostFinish() && next.status !== "DRAFT";
     const theirs = showNew(next);
     if (next.status === "DRAFT") {
-      const known = theirs && why === jt(language, "e_changed");
-      const reason = known ? jt(language, "e_stale") : why;
+      const stale = jt(language, "e_stale");
+      let reason = why;
+      if (theirs && why === jt(language, "e_changed")) reason = stale;
+      else if (theirs && unclear)
+        reason = why === null ? stale : `${sentence(why)} ${stale}`;
       put({ stop: { why: reason, read: "read_works" } });
       return;
     }
@@ -543,8 +585,9 @@ export function JointInspectionForm({
       showDone({ inspection_number, reports: [], damage_findings: 0 });
       put({ refused: notAbout([{ what, words: what }]) });
     }
-    const left = why === jt(language, "e_not_known") ? null : why;
-    const reason = none ? jt(language, "is_finished") : left;
+    const left = why?.replace(jt(language, "e_not_known"), "").trim() ?? "";
+    const other = left === "" ? null : left;
+    const reason = none ? jt(language, "is_finished") : other;
     put({
       steps,
       stop: isDone && none ? null : { why: reason, read: "read_works" },
@@ -568,6 +611,7 @@ export function JointInspectionForm({
       }
       try {
         const saved = await first.send(now);
+        forget(first);
         if (saved === null) {
           takeOut(first);
           put({ stop: { why: first.done ?? null, read: "read_failed" } });
@@ -582,21 +626,45 @@ export function JointInspectionForm({
       } catch (caught) {
         const { status, detail } =
           caught instanceof JointError ? caught : new JointError();
-        const unfit = status === 413 || status === 415 || status === 422;
+        // Only this value does not fit. A 422 of Finish or of a signature is about the inspection:
+        // the signatures can be gone, and only a read shows it.
+        const unfit =
+          status === 413 ||
+          status === 415 ||
+          (status === 422 &&
+            (first.changes !== undefined || first.kind === "photo"));
         // The photos folder is not set up: the server says why, and it kept nothing.
         const noFolder = status === 503 && detail?.includes("folder") === true;
-        const notKnown = !noFolder && (status === null || status >= 500);
-        // With a lost change or Finish the new version can be my own: the read tells.
-        const unclear = status === 412 && lost.current.length > 0;
+        const noAnswer = !noFolder && (status === null || status >= 500);
+        // The photo to remove is gone. Another 404 does not say so.
+        if (
+          first.photo !== undefined &&
+          status === 404 &&
+          detail?.includes("the photo does not exist") === true
+        ) {
+          takeOut(first);
+          forget(first);
+          nameGone(first);
+          await readAgain(null);
+          continue;
+        }
+        // With a lost change or Finish the new version can be my own: the read tells. A removal does
+        // not raise it.
+        const unclear =
+          status === 412 &&
+          lost.current.some(({ photo }) => photo === undefined);
+        // This refusal says nothing about an earlier press for the same thing with no clear answer.
+        const notKnown = noAnswer || (!unclear && !unfit && isLost(first));
         // The server says that it is finished: perhaps by my Finish that lost its answer.
         const maybeDone =
           first.kind === "finish" &&
-          lostFinish() &&
           status === 409 &&
           detail?.includes("is finished") === true;
         if (
-          notKnown &&
-          (first.changes !== undefined || first.kind === "finish")
+          noAnswer &&
+          (first.changes !== undefined ||
+            first.photo !== undefined ||
+            first.kind === "finish")
         )
           lost.current = [...lost.current, first];
         const why = noFolder
@@ -604,22 +672,25 @@ export function JointInspectionForm({
           : unclear
             ? jt(language, "e_changed")
             : errorText(language, caught);
+        // After "not known" the page never says "This was not saved".
+        const reason = maybeDone || why === jt(language, "e_other") ? "" : why;
         // A photo that may be saved, a signature, a removal or Finish is never sent again.
         const again =
           first.changes !== undefined ||
           (first.kind === "photo" && !notKnown && !noFolder);
         if (again && !unfit) {
-          await readAgain(notKnown ? jt(language, "e_not_known") : why);
+          const unknown = `${jt(language, "e_not_known")} ${reason}`.trim();
+          await readAgain(notKnown ? unknown : why, notKnown);
           continue;
         }
         takeOut(first);
         const parts = partsOf(language, now, first);
         const how = again ? "not_saved_one" : "not_through";
-        if (notKnown || maybeDone) nameAbove(parts, "not_known_one");
+        if (notKnown) nameAbove(parts, "not_known_one", reason);
         else nameAbove(parts, how, unclear ? "" : why);
         // When only this value does not fit, the others go on.
         if (unfit) keepTyped();
-        else await readAgain(unclear ? why : null);
+        else await readAgain(unclear ? why : null, notKnown);
       }
     }
     sending.current = false;
@@ -653,6 +724,8 @@ export function JointInspectionForm({
   const removeFile = (fileId: string, place: string) =>
     run({
       name: `${place}, ${jt(language, "photo_remove")}`,
+      photo: fileId,
+      gone: jt(language, "photo_gone", place),
       done: jt(language, "photo_removed", place),
       send: async (now) => {
         await api.removeFile(propertyId, fileId);
@@ -794,8 +867,7 @@ export function JointInspectionForm({
           <Icon name="alert" />
           <div className="ui-stack">
             <p role="alert">
-              {stop.why !== null &&
-                `${stop.why}${/[.?!។]$/.test(stop.why) ? "" : "."} `}
+              {stop.why !== null && `${sentence(stop.why)} `}
               {draft &&
                 gone > 0 &&
                 stop.why !== jt(language, "box_gone") &&
@@ -832,7 +904,7 @@ export function JointInspectionForm({
             )}
             {stop.read === "read_failed" && (
               <div className="ui-actions">
-                {button("retry", () => void readAgain(stop.why))}
+                {button("retry", () => void readAgain(stop.why, stop.unclear))}
               </div>
             )}
             {stop.read === "read_works" && steps.length > 0 && (
