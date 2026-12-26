@@ -355,6 +355,8 @@ export interface DateInputProps {
   max?: string;
   required?: boolean;
   disabled?: boolean;
+  /** The day cannot be changed, but the box keeps the focus: while a save runs (UX-42). */
+  readOnly?: boolean;
   invalid?: boolean;
   describedBy?: string;
   /** The calendar button's name for screen readers, in the screen's language. */
@@ -372,7 +374,8 @@ export function DateInput({
   min,
   max,
   required,
-  disabled,
+  disabled = false,
+  readOnly = false,
   invalid,
   describedBy,
   calendarLabel = "Calendar",
@@ -449,6 +452,7 @@ export function DateInput({
           if (next !== current) set(next);
         }}
         placeholder="dd/mm/yyyy"
+        readOnly={readOnly}
         required={required}
         type="text"
         value={text}
@@ -460,7 +464,7 @@ export function DateInput({
         aria-expanded={open}
         aria-label={calendarLabel}
         className="ui-date-button"
-        disabled={disabled}
+        disabled={disabled || readOnly}
         onClick={() => {
           setOpen(!open);
         }}
@@ -469,7 +473,7 @@ export function DateInput({
       >
         <Icon name="calendar" small />
       </button>
-      {open && !disabled && (
+      {open && !disabled && !readOnly && (
         <Calendar
           anchor={wrapper}
           language={language}

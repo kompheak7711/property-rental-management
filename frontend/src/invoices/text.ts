@@ -542,6 +542,13 @@ const TEXT = {
     "សេចក្តីព្រាងនេះត្រូវបានប្រើដោយកំណត់ត្រាផ្សេង ឬកម្មវិធីបានបង្កើតវាដោយខ្លួនឯង ដូច្នេះមិនអាចលុបបានទេ។ សូមទុកវាជាមោឃៈជំនួសវិញ។",
   ],
   del_void: ["Void instead", "មោឃៈជំនួសវិញ"],
+  // The server takes no key for this delete, so it never says "saved only once" (DL-425).
+  del_unknown: englishOnly(
+    "We could not tell if the Draft was deleted. Press Delete Draft again, or press Cancel and check if it is still there.",
+  ),
+  del_gone: englishOnly(
+    "This Draft is not there any more, or you may not see it.",
+  ),
   open_lease: ["Open Lease", "បើកកិច្ចសន្យា"],
   // UI v81 (owner 08/11/2026): the Lease number where a Lease is named.
   open_lease_no: ["Open Lease {0}", "បើកកិច្ចសន្យា {0}"],
