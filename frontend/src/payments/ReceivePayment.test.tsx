@@ -4686,3 +4686,432 @@ describe("UX-45 the Receipt: a person who may read neither Customers nor Leases"
     }
   });
 });
+
+describe("UX-45 the lists of the Payments page after a reversal", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("TEST-FE-2993 (UX-45) after a saved reversal, after Cancel or Escape of Reverse payment with no clear answer or a conflict, and after Retry of the Receipt's own read that follows, the lists of the Payments page are read again, so a guest without a Lease whose Invoice is owed again can be chosen on Receive payment; the old names stay meanwhile, a failed read says so with Retry, and a reprint or another refusal reads no list", async () => {
+    vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const WITHOUT_GUEST = EVERYBODY.filter((name) => name !== "Test Guest");
+    const REVERSED_NOTICE = noticeOf(
+      "This payment was reversed. The Receipt stays with its number; the money pays nothing.",
+      false,
+    );
+    const NOT_READ = noticeOf(
+      "This payment is reversed. Do not reverse it again. The Receipt could not be loaded again, so it cannot print yet.",
+      true,
+    );
+
+    /** One press of Reverse payment or Reprint: what the server does, and what comes back. */
+    interface Press {
+      how: string;
+      /** Left out: the press is saved and says so. */
+      error?: InvoiceClientError;
+      /** The payment is reversed from then on, by this press or by another person. */
+      reversed: boolean;
+    }
+    const refused = (how: string, status: number, code: string): Press => ({
+      how,
+      error: new InvoiceClientError(status, code, false),
+      reversed: false,
+    });
+    const SAVED: Press = { how: "saved", reversed: true };
+    const LOST: Press = {
+      how: "no clear answer, but it is saved",
+      error: NO_NETWORK,
+      reversed: true,
+    };
+    const NOT_ARRIVED: Press = {
+      how: "no clear answer",
+      error: NO_NETWORK,
+      reversed: false,
+    };
+    const CONFLICT = refused("a conflict", 409, "CONFLICT");
+    const REVERSED_BY_ANOTHER: Press = {
+      ...CONFLICT,
+      how: "a conflict, because another person reversed it",
+      reversed: true,
+    };
+    const NO_RIGHT = refused("a 403", 403, "FORBIDDEN");
+
+    /**
+     * The Receipt of this Customer on the real page. The guest owed one Invoice, and this payment
+     * paid it in full: the Invoice list has it as unpaid only when the payment is reversed.
+     */
+    const openReceipt = async (
+      customer: string,
+      rights: readonly string[] = ALL_RIGHTS,
+      receiptFails = false,
+    ) => {
+      const lists = threeLists(rights);
+      const guest = lists.people.find(({ id }) => id === GUEST);
+      if (guest === undefined) throw new Error("no guest in the lists");
+      guest.owes = false;
+      const server = { reversed: false, receiptFails };
+      const next: Press[] = [];
+      const handle = () => {
+        const press = next.shift();
+        if (press === undefined)
+          return Promise.reject(new Error("a press that the test does not do"));
+        if (press.reversed) {
+          server.reversed = true;
+          if (customer === GUEST) guest.owes = true;
+        }
+        return press.error === undefined
+          ? Promise.resolve()
+          : Promise.reject(press.error);
+      };
+      const receipt = vi.fn<PaymentsApi["receipt"]>(() => {
+        if (server.receiptFails)
+          return Promise.reject(
+            new InvoiceClientError(500, "SERVER_ERROR", false),
+          );
+        const view = receiptFor(customer);
+        return Promise.resolve<ReceiptView>(
+          server.reversed ? { ...view, status: "REVERSED", lines: [] } : view,
+        );
+      });
+      await openWithLists(lists, RECEIPT_PAGE, {
+        known: true,
+        payments: api({
+          receipt,
+          reprint: vi.fn<PaymentsApi["reprint"]>(handle),
+          reversePayment:
+            vi.fn<NonNullable<PaymentsApi["reversePayment"]>>(handle),
+        }),
+      });
+      return {
+        lists,
+        server,
+        receipt,
+        /** Opens the window of this step and presses its button, one time for each of `presses`. */
+        press: async (
+          step: "Reverse payment" | "Reprint",
+          ...presses: Press[]
+        ) => {
+          fireEvent.click(screen.getByRole("button", { name: step }));
+          await settle();
+          for (const press of presses) {
+            next.push(press);
+            const [id, reason] =
+              step === "Reprint"
+                ? ["rp-reason", "reason_lost"]
+                : ["rv-reason", "rv_wrong_amount"];
+            const field = document.getElementById(id);
+            if (field instanceof HTMLSelectElement && !field.disabled)
+              type(id, reason);
+            await pressInConfirm(step);
+          }
+        },
+      };
+    };
+    type Page = Awaited<ReturnType<typeof openReceipt>>;
+
+    const leave = async (how: "Cancel" | "Escape") => {
+      if (how === "Cancel") await pressInConfirm(pyt("en", "cancel"));
+      else {
+        fireEvent.keyDown(document, { key: "Escape" });
+        await settle();
+      }
+    };
+    /** What is wrong, one line for each fault; `report` makes one failure of them. */
+    let faults: string[] = [];
+    const check = (where: string, wanted: string, found: string) => {
+      if (found !== wanted)
+        faults.push(`${where}: expected ${wanted}; found ${found}`);
+    };
+    const report = (part: string) => {
+      expect
+        .soft(faults.length, `${part}, the faults:\n${faults.join("\n")}\n`)
+        .toBe(0);
+      faults = [];
+    };
+    const seesReceipt = (where: string, wanted: string) => {
+      check(where, wanted, receiptNow());
+    };
+    const seesForm = (
+      where: string,
+      listed: readonly string[],
+      notices = NO_NOTICE,
+    ) => {
+      check(where, formWith(listed, notices), pageNow());
+    };
+    /** How often each list was asked for; a list that the person may not read is never asked for. */
+    const seesLists = (
+      where: string,
+      { lists }: Page,
+      times: number,
+      rights: readonly string[] = ALL_RIGHTS,
+    ) => {
+      for (const [name, right, asked] of [
+        ["Invoice", "invoices.read", lists.invoices.asked],
+        ["Lease", "leases.read", lists.asked.Lease],
+        ["Customer", "customers.read", lists.asked.Customer],
+      ] as const)
+        check(
+          where,
+          `the ${name} list asked for ${String(rights.includes(right) ? times : 0)} time(s)`,
+          `the ${name} list asked for ${String(asked)} time(s)`,
+        );
+    };
+    /** Receive payment, opened from the Receipt. */
+    const openReceive = async () => {
+      act(() => {
+        openPageInAddress("payments", false, "receive");
+      });
+      await settle();
+    };
+    const reversedWords = (
+      print: "on" | "off",
+      name: string | null,
+      unit: string | null,
+      notices: string,
+    ) =>
+      receiptWords(print, name, unit, notices).replace(
+        "Reverse payment on",
+        "Reverse payment not there",
+      );
+
+    // 1. What stays as it is: a reprint and every other refusal change nothing in the lists.
+    for (const press of [
+      NO_RIGHT,
+      refused("a closed Final Settlement", 409, "FINAL_SETTLEMENT_CLOSED"),
+      refused("moved money", 409, "ALLOCATION_MOVED"),
+      refused("a payment in use", 409, "PAYMENT_REVERSAL_BLOCKED"),
+    ]) {
+      const page = await openReceipt(GUEST);
+      await page.press("Reverse payment", press);
+      await leave("Cancel");
+      seesLists(`after ${press.how} in Reverse payment, then Cancel`, page, 1);
+    }
+    const readsOfReceipt = (
+      where: string,
+      { receipt }: Page,
+      times: number,
+    ) => {
+      check(
+        where,
+        `${String(times)} read(s) of the Receipt`,
+        `${String(receipt.mock.calls.length)} read(s) of the Receipt`,
+      );
+    };
+    let page = await openReceipt(GUEST);
+    page.server.receiptFails = true;
+    await page.press("Reprint", { how: "saved", reversed: false });
+    seesLists("after a saved reprint", page, 1);
+    page.server.receiptFails = false;
+    await pressRetry();
+    seesLists("after a saved reprint and Retry", page, 1);
+    readsOfReceipt("after a saved reprint and Retry", page, 3);
+    page = await openReceipt(GUEST);
+    page.server.receiptFails = true;
+    await page.press("Reprint", NOT_ARRIVED);
+    await leave("Cancel");
+    page.server.receiptFails = false;
+    await pressRetry();
+    seesLists("after a reprint with no answer, Cancel and Retry", page, 1);
+    readsOfReceipt("after a reprint with no answer, Cancel and Retry", page, 3);
+    page = await openReceipt(GUEST, ALL_RIGHTS, true);
+    page.server.receiptFails = false;
+    await pressRetry();
+    seesReceipt(
+      "the first read of the Receipt fails, then Retry works",
+      receiptWords("on", "Test Guest", null, NO_NOTICE),
+    );
+    seesLists("after Retry of the first read of the Receipt", page, 1);
+    readsOfReceipt("after Retry of the first read of the Receipt", page, 2);
+    // The start of the cases below: the guest owes nothing, so nobody can choose the guest.
+    await openReceive();
+    seesForm("the guest paid everything", WITHOUT_GUEST);
+    report("The steps that read no list");
+
+    // 2. When the lists are read again, and who can be chosen on Receive payment afterwards.
+    const cases: [presses: Press[], how: "Cancel" | "Escape" | null][] = [
+      [[SAVED], null],
+      [[NOT_ARRIVED, SAVED], null],
+      [[LOST], "Cancel"],
+      [[LOST], "Escape"],
+      [[NOT_ARRIVED], "Cancel"],
+      [[LOST, NO_RIGHT], "Cancel"],
+      [[CONFLICT], "Cancel"],
+      [[REVERSED_BY_ANOTHER], "Cancel"],
+      [[REVERSED_BY_ANOTHER], "Escape"],
+    ];
+    for (const [presses, how] of cases) {
+      const words = presses.map((press) => press.how).join(" and then ");
+      let where =
+        presses[0] === SAVED ? "after a saved reversal" : `after ${words}`;
+      page = await openReceipt(GUEST);
+      await page.press("Reverse payment", ...presses);
+      if (how !== null) {
+        seesLists(`${where}, the window is open`, page, 1);
+        await leave(how);
+        where = `${where}, then ${how}`;
+      }
+      seesLists(where, page, 2);
+      await openReceive();
+      seesForm(
+        `${where}, Receive payment`,
+        page.server.reversed ? EVERYBODY : WITHOUT_GUEST,
+      );
+    }
+    report("The lists after Reverse payment");
+
+    // 3. The lists that the person may not read are not asked for.
+    const NO_CUSTOMERS = [...RECEIVE_RIGHTS, "leases.read"];
+    for (const rights of [
+      NO_CUSTOMERS,
+      [...RECEIVE_RIGHTS, "customers.read"],
+      ALL_RIGHTS.filter((right) => right !== "invoices.read"),
+    ]) {
+      page = await openReceipt(GUEST, rights);
+      await page.press("Reverse payment", SAVED);
+      seesLists(
+        `after a saved reversal, with the rights ${rights.filter((right) => /^(?:invoices|leases|customers)\./.test(right)).join(" and ")}`,
+        page,
+        2,
+        rights,
+      );
+    }
+    report("The lists that the person may read");
+
+    // 4. The old names stay while the lists are read again. Receive payment opens with the old
+    // list; the guest appears by itself, and what was typed stays.
+    for (const [id, name, unit] of [
+      [GUEST, "Test Guest", null],
+      [TENANT, "Test Tenant", "Unit U204"],
+    ] as const) {
+      page = await openReceipt(id);
+      page.lists.hold();
+      await page.press("Reverse payment", SAVED);
+      const reversed = reversedWords("on", name, unit, REVERSED_NOTICE);
+      const where = `the Receipt of ${name} after a saved reversal`;
+      seesReceipt(`${where}, the lists are read again`, reversed);
+      await page.lists.release();
+      seesReceipt(`${where}, the lists are read`, reversed);
+    }
+    page = await openReceipt(GUEST);
+    page.lists.hold();
+    await page.press("Reverse payment", SAVED);
+    await openReceive();
+    let where = "Receive payment opened while the lists are read again";
+    seesForm(where, WITHOUT_GUEST);
+    await typePayment(TENANT, "35.00");
+    await page.lists.release();
+    where = `${where}, then they answer`;
+    seesForm(where, EVERYBODY);
+    expectTyped(where, "Test Tenant · U204", "35.00", "100245789");
+    report("The page while the lists are read again");
+
+    // 5. The read of the lists fails, for each person who can see another thing missing.
+    for (const { what, id, rights, failed, works } of [
+      {
+        what: "a guest with a name",
+        id: GUEST,
+        rights: ALL_RIGHTS,
+        failed: reversedWords(
+          "on",
+          "Test Guest",
+          null,
+          `${UNIT_FAILED}, then ${REVERSED_NOTICE}`,
+        ),
+        works: reversedWords("on", "Test Guest", null, REVERSED_NOTICE),
+      },
+      {
+        what: "a guest, and no right to Customers",
+        id: GUEST,
+        rights: NO_CUSTOMERS,
+        failed: reversedWords(
+          "off",
+          null,
+          null,
+          `${NAME_FAILED}, then ${REVERSED_NOTICE}`,
+        ),
+        works: reversedWords(
+          "on",
+          null,
+          null,
+          `${NAME_NOT_SEEN}, then ${REVERSED_NOTICE}`,
+        ),
+      },
+      {
+        what: "a tenant",
+        id: TENANT,
+        rights: ALL_RIGHTS,
+        failed: reversedWords(
+          "on",
+          "Test Tenant",
+          "Unit U204",
+          REVERSED_NOTICE,
+        ),
+        works: reversedWords("on", "Test Tenant", "Unit U204", REVERSED_NOTICE),
+      },
+    ]) {
+      where = `after a saved reversal, the lists fail, ${what}`;
+      page = await openReceipt(id, rights);
+      page.lists.fail("Lease");
+      await page.press("Reverse payment", SAVED);
+      seesReceipt(where, failed);
+      page.lists.fail();
+      await pressRetry();
+      seesReceipt(`${where}, then Retry`, works);
+      // A tenant has no Retry there: nothing is missing.
+      seesLists(`${where}, then Retry`, page, failed === works ? 2 : 3, rights);
+    }
+    page = await openReceipt(GUEST);
+    page.lists.fail("Invoice");
+    await page.press("Reverse payment", SAVED);
+    await openReceive();
+    where = "after a saved reversal, the lists fail, Receive payment";
+    seesForm(where, WITHOUT_GUEST, FORM_OLD);
+    page.lists.fail();
+    await pressRetry();
+    seesForm(`${where}, then Retry`, EVERYBODY);
+    report("The lists fail after a reversal");
+
+    // 6. The Receipt and the lists fail at one moment: each notice has its own Retry, and the
+    // Retry of the Receipt reads the lists again too.
+    page = await openReceipt(GUEST);
+    page.lists.fail("Lease");
+    page.server.receiptFails = true;
+    await page.press("Reverse payment", SAVED);
+    where = "after a saved reversal, the Receipt and the lists fail";
+    seesReceipt(
+      where,
+      reversedWords(
+        "off",
+        "Test Guest",
+        null,
+        [NOT_READ, UNIT_FAILED, REVERSED_NOTICE].join(", then "),
+      ),
+    );
+    page.lists.fail();
+    page.server.receiptFails = false;
+    await pressRetry();
+    where = `${where}, then Retry of the Receipt`;
+    seesReceipt(
+      where,
+      reversedWords("on", "Test Guest", null, REVERSED_NOTICE),
+    );
+    seesLists(where, page, 3);
+    await openReceive();
+    seesForm(`${where}, Receive payment`, EVERYBODY);
+
+    // The same after Cancel, when only the Receipt fails.
+    for (const press of [LOST, REVERSED_BY_ANOTHER]) {
+      page = await openReceipt(GUEST);
+      await page.press("Reverse payment", press);
+      page.server.receiptFails = true;
+      await leave("Cancel");
+      page.server.receiptFails = false;
+      await pressRetry();
+      where = `after ${press.how}, Cancel, and Retry of the Receipt`;
+      seesLists(where, page, 3);
+      readsOfReceipt(where, page, 3);
+    }
+    report("Retry of the Receipt's own read after a reversal");
+  });
+});
