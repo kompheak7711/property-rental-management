@@ -49,6 +49,7 @@ import {
   amount,
   boxesOf,
   hasBox,
+  isSame,
   raisedBy,
   valueOf,
   withChanges,
@@ -112,6 +113,8 @@ interface Step {
   changes?: JointChanges;
   name?: string;
   kind?: "photo" | "finish";
+  /** Of a photo. */
+  role?: FileRole;
   /** What the page says when `send` gives null: it is done, and only the read after it failed. */
   done?: string;
   /** Not sent before the person says so: somebody else changed the box while its text was typed, or
@@ -122,13 +125,15 @@ interface Step {
 
 /** One box, mark or named step, with its new value in `words` and the value saved now. `same`: the
  * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`: a
- * reading in a wrong form, never sent; its box was left, or somebody else's Finish took it away. */
+ * reading in a wrong form, never sent; its box was left, or somebody else's Finish took it away.
+ * `replaces`: a photo of a meter that has one now. */
 interface Part {
   what: string;
   words: string;
   saved?: string;
   same?: boolean;
   good?: boolean;
+  replaces?: boolean;
   wrong?: "left" | "gone";
 }
 
@@ -145,11 +150,10 @@ interface Typed {
 interface Waiting {
   steps: readonly Step[];
   /** Set after a save that did not go through: nothing is sent until the person decides. `why` is
-   * null when `refused` says it. `lost`: the step with no clear answer, until a read works. */
+   * null when `refused` says it. */
   stop: {
     why: string | null;
     read: `read_${"runs" | "works" | "failed"}`;
-    lost?: Step;
   } | null;
   /** What is named above the list: a value that does not fit, and each named step that did not go
    * through or got no clear answer. */
@@ -167,14 +171,19 @@ function linePlace(language: Language, line: JointLine): string {
   return `${groupName(language, line)} · ${lineName(language, line)}`;
 }
 
-/** Each thing a step changes. `form`: what is saved, with the changes that wait on top. */
+/** Each thing a step changes. `list`: all steps that wait, for the list on the page. Then the parts
+ * also have each saved tick that the server takes off with the step. */
 function partsOf(
   language: Language,
   inspection: JointInspection,
-  { changes, name: step }: Omit<Step, "send">,
-  form = inspection,
+  one: Omit<Step, "send">,
+  list: readonly Omit<Step, "send">[] = [],
 ): Part[] {
   type Value = string | number | boolean | null;
+  const { changes, name: step, role } = one;
+  const form = withChanges(inspection, list);
+  const before = withChanges(inspection, list.slice(0, list.indexOf(one)));
+  const after = withChanges(before, [one]);
   const parts: Part[] = [];
   const text = (value: Value) => {
     if (typeof value === "boolean") return jt(language, value ? "yes" : "no");
@@ -191,7 +200,12 @@ function partsOf(
     const words = `${what}: ${text(value)}`;
     parts.push({ what, words, saved: text(saved), same, good });
   };
-  if (step !== undefined) parts.push({ what: step, words: step });
+  const replaces =
+    inspection.status === "DRAFT" &&
+    inspection.meters.some(
+      ({ utility_type, photo }) => utility_type === role && photo !== null,
+    );
+  if (step !== undefined) parts.push({ what: step, words: step, replaces });
   for (const change of changes?.lines ?? []) {
     const line = inspection.lines.find(
       ({ line_id }) => line_id === change.line_id,
@@ -207,8 +221,14 @@ function partsOf(
       ({ line_id, result }) => line_id === line.line_id && result === "GOOD",
     );
     add(`${place}, ${jt(language, "note")}`, change.note, line.note, good);
-    for (const name of ["tenant_caused", "pet_caused"] as const)
-      add(`${place}, ${jt(language, name)}`, change[name], line[name]);
+    for (const name of ["tenant_caused", "pet_caused"] as const) {
+      const isOn = ({ lines }: JointInspection) =>
+        lines.some((own) => own.line_id === line.line_id && own[name]);
+      const goes =
+        list.length > 0 && line[name] && isOn(before) && !isOn(after);
+      const value = change[name] ?? (goes ? false : undefined);
+      add(`${place}, ${jt(language, name)}`, value, line[name]);
+    }
   }
   for (const name of [...KEY_NAMES, "other_keys_note"] as const)
     add(
@@ -298,6 +318,9 @@ export function JointInspectionForm({
   const current = useRef<JointInspection | null>(null);
   // The same as `waiting`, for a step that is on its way when the next one is pressed.
   const line = useRef(NOTHING_WAITS);
+  // Each change and Finish with no clear answer, until a read settles it (DL-428).
+  const lost = useRef<readonly Step[]>([]);
+  const lostFinish = () => lost.current.some(({ kind }) => kind === "finish");
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
@@ -449,8 +472,28 @@ export function JointInspectionForm({
     }
   };
 
-  /** Shows a new read. `mine`: what it can have when nobody else changed anything. */
-  const showNew = (next: JointInspection, ...mine: JointInspection[]) => {
+  /** Shows a new read, which can be the answer of the step `done`. True: it has more than my own
+   * changes. The server takes a change or Finish only at the version it was sent at. So at most one
+   * lost change is in it, and a higher version settles them all. */
+  const showNew = (next: JointInspection, done?: Step): boolean => {
+    const had = current.current ?? next;
+    const now = withChanges(had, done === undefined ? [] : [done]);
+    const late = lost.current
+      .filter(({ changes }) => changes !== undefined)
+      .map((one) => withChanges(now, [one]));
+    const mine = [now, ...late];
+    const more = next.version - had.version - raisedBy(had, done?.changes);
+    const theirs =
+      more > 1 || (more === 1 && !late.some((own) => isSame(next, own)));
+    if (more > 0 || next.status !== "DRAFT") lost.current = [];
+    const { tenant, staff } = next.signatures;
+    if (tenant !== null && staff !== null) setNotice(null);
+    else if (
+      (had.signatures.tenant !== null || had.signatures.staff !== null) &&
+      tenant === null &&
+      staff === null
+    )
+      setNotice(jt(language, "sign_cleared"));
     typed.current = typed.current.map((one) => {
       const { changes, same, theirs } = one;
       const changed = mine.every(
@@ -460,6 +503,7 @@ export function JointInspectionForm({
     });
     show(next);
     keepTyped();
+    return theirs;
   };
 
   const showDone = (done: JointFinished) => {
@@ -467,21 +511,22 @@ export function JointInspectionForm({
     setNotice(null);
   };
 
-  /** After a save that did not go through: what the server has now. The changes stay. With a `lost`
-   * step the read may bring my own change. */
-  const readAgain = async (why: string | null, lost?: Step) => {
-    put({ stop: { why, read: "read_runs", lost } });
+  /** After a save that did not go through: what the server has now. The changes stay. */
+  const readAgain = async (why: string | null) => {
+    put({ stop: { why, read: "read_runs" } });
     let next: JointInspection;
     try {
       next = await api.get(propertyId, inspectionId);
     } catch {
-      put({ stop: { why, read: "read_failed", lost } });
+      put({ stop: { why, read: "read_failed" } });
       return;
     }
-    const had = current.current ?? next;
-    showNew(next, had, withChanges(had, lost === undefined ? [] : [lost]));
+    const isDone = lostFinish() && next.status !== "DRAFT";
+    const theirs = showNew(next);
     if (next.status === "DRAFT") {
-      put({ stop: { why, read: "read_works" } });
+      const known = theirs && why === jt(language, "e_changed");
+      const reason = known ? jt(language, "e_stale") : why;
+      put({ stop: { why: reason, read: "read_works" } });
       return;
     }
     // A finished inspection cannot change: the app knows what it has, and if a lost Finish worked.
@@ -490,18 +535,16 @@ export function JointInspectionForm({
       partsOf(language, next, one).some(({ same }) => same !== true),
     );
     const none = steps.length === 0;
-    const isDone = lost?.kind === "finish";
     if (isDone) {
+      const what = jt(language, "finish");
       showDone({ inspection_number, reports: [], damage_findings: 0 });
-      put({ refused: notAbout(partsOf(language, next, lost)) });
+      put({ refused: notAbout([{ what, words: what }]) });
     }
-    const known = none ? jt(language, "is_finished") : null;
+    const left = why === jt(language, "e_not_known") ? null : why;
+    const reason = none ? jt(language, "is_finished") : left;
     put({
       steps,
-      stop:
-        isDone && none
-          ? null
-          : { why: lost?.changes ? known : why, read: "read_works" },
+      stop: isDone && none ? null : { why: reason, read: "read_works" },
     });
   };
 
@@ -527,22 +570,11 @@ export function JointInspectionForm({
           put({ stop: { why: first.done ?? null, read: "read_failed" } });
           break;
         }
-        if (
-          (now.signatures.tenant !== null || now.signatures.staff !== null) &&
-          saved.signatures.tenant === null &&
-          saved.signatures.staff === null
-        )
-          setNotice(jt(language, "sign_cleared"));
         takeOut(first);
-        showNew(saved, withChanges(now, [first]));
-        // The answer is a new read. A version higher than this step makes it brings somebody
-        // else's change: what waits is not sent over it, as after a 412. A finished inspection
-        // refuses the next step itself.
-        if (
-          line.current.steps.length > 0 &&
-          saved.status === "DRAFT" &&
-          saved.version > now.version + raisedBy(now, first.changes)
-        )
+        const theirs = showNew(saved, first);
+        // The answer is a new read. When it brings somebody else's change, what waits is not sent
+        // over it, as after a 412. A finished inspection refuses the next step itself.
+        if (theirs && line.current.steps.length > 0 && saved.status === "DRAFT")
           put({ stop: { why: jt(language, "e_stale"), read: "read_works" } });
       } catch (caught) {
         const { status, detail } =
@@ -551,25 +583,40 @@ export function JointInspectionForm({
         // The photos folder is not set up: the server says why, and it kept nothing.
         const noFolder = status === 503 && detail?.includes("folder") === true;
         const notKnown = !noFolder && (status === null || status >= 500);
-        const lost = notKnown ? first : undefined;
+        // With a lost change or Finish the new version can be my own: the read tells.
+        const unclear = status === 412 && lost.current.length > 0;
+        // The server says that it is finished: perhaps by my Finish that lost its answer.
+        const maybeDone =
+          first.kind === "finish" &&
+          lostFinish() &&
+          status === 409 &&
+          detail?.includes("is finished") === true;
+        if (
+          notKnown &&
+          (first.changes !== undefined || first.kind === "finish")
+        )
+          lost.current = [...lost.current, first];
         const why = noFolder
           ? jt(language, "e_files")
-          : errorText(language, caught);
+          : unclear
+            ? jt(language, "e_changed")
+            : errorText(language, caught);
         // A photo that may be saved, a signature, a removal or Finish is never sent again.
         const again =
           first.changes !== undefined ||
           (first.kind === "photo" && !notKnown && !noFolder);
         if (again && !unfit) {
-          await readAgain(notKnown ? jt(language, "e_not_known") : why, lost);
+          await readAgain(notKnown ? jt(language, "e_not_known") : why);
           continue;
         }
         takeOut(first);
         const parts = partsOf(language, now, first);
-        if (notKnown) nameAbove(parts, "not_known_one");
-        else nameAbove(parts, again ? "not_saved_one" : "not_through", why);
+        const how = again ? "not_saved_one" : "not_through";
+        if (notKnown || maybeDone) nameAbove(parts, "not_known_one");
+        else nameAbove(parts, how, unclear ? "" : why);
         // When only this value does not fit, the others go on.
         if (unfit) keepTyped();
-        else await readAgain(null, lost);
+        else await readAgain(unclear ? why : null);
       }
     }
     sending.current = false;
@@ -596,6 +643,7 @@ export function JointInspectionForm({
   const addPhoto = (role: FileRole, file: Blob, place: string, id?: string) =>
     run({
       kind: "photo",
+      role,
       name: `${place}, ${jt(language, "wait_photo")}`,
       send: (now) => api.addFile(propertyId, now, role, file, id),
     });
@@ -756,24 +804,22 @@ export function JointInspectionForm({
                 <p>{jt(language, draft ? "wait_list" : "wait_finished")}</p>
                 <ul>
                   {steps
-                    .flatMap((one) =>
-                      partsOf(
-                        language,
-                        inspection,
-                        one,
-                        withChanges(inspection, steps),
-                      ),
-                    )
+                    .flatMap((one) => partsOf(language, inspection, one, steps))
                     .filter(({ same }) => draft || same !== true)
-                    .map(({ words, saved, good }, index) => (
+                    .map(({ words, saved, good, replaces }, index) => (
                       <li key={index}>
-                        {saved === undefined || stop.read !== "read_works"
+                        {(saved === undefined && !replaces) ||
+                        stop.read !== "read_works"
                           ? words
                           : jt(
                               language,
-                              good ? "wait_good" : "wait_one",
+                              replaces
+                                ? "wait_replaces"
+                                : good
+                                  ? "wait_good"
+                                  : "wait_one",
                               words,
-                              saved,
+                              saved ?? "",
                               jt(language, "GOOD"),
                             )}
                       </li>
@@ -783,7 +829,7 @@ export function JointInspectionForm({
             )}
             {stop.read === "read_failed" && (
               <div className="ui-actions">
-                {button("retry", () => void readAgain(stop.why, stop.lost))}
+                {button("retry", () => void readAgain(stop.why))}
               </div>
             )}
             {stop.read === "read_works" && steps.length > 0 && (

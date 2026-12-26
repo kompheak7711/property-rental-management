@@ -45,9 +45,23 @@ export function withChanges(
 export const amount = (reading: string | null = null) =>
   reading === null || Number.isNaN(Number(reading)) ? reading : Number(reading);
 
-/** The lines and the readings, to compare. */
-const values = ({ lines, meters }: JointInspection) =>
-  JSON.stringify([lines, meters.map(({ reading }) => amount(reading))]);
+/** The marks, notes, ticks, keys and readings, to compare. A photo does not raise the version, so
+ * photos are not in it. */
+const values = ({ lines, keys, meters }: JointInspection) =>
+  JSON.stringify([
+    lines.map((line) => [
+      line.result,
+      line.note,
+      line.tenant_caused,
+      line.pet_caused,
+    ]),
+    [keys.door_keys, keys.key_cards, keys.mailbox_keys, keys.other_keys],
+    keys.other_keys_note,
+    meters.map(({ reading }) => amount(reading)),
+  ]);
+
+export const isSame = (one: JointInspection, other: JointInspection) =>
+  values(one) === values(other);
 
 /** What the boxes named in `changes` (a Note, a count, a text of the keys, a reading) have in
  * `inspection`, to compare. */
@@ -105,6 +119,6 @@ export function hasBox(
  * for keys. A photo, a signature and a removal have no changes and do not raise it. */
 export function raisedBy(now: JointInspection, changes?: JointChanges): 0 | 1 {
   if (changes === undefined) return 0;
-  const isNew = values(withChanges(now, [{ changes }])) !== values(now);
+  const isNew = !isSame(withChanges(now, [{ changes }]), now);
   return isNew || changes.keys !== undefined ? 1 : 0;
 }
