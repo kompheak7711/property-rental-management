@@ -28,6 +28,7 @@ import { JointInspectionForm } from "../joint/JointInspectionForm";
 import type { BudgetApi, BudgetSheet } from "../ledger/budgetClient";
 import { BudgetPage } from "../ledger/BudgetPage";
 import { confirmNotSent } from "./leaveGuard";
+import { namedRefusal } from "./namedRefusal";
 import { hashForPage } from "./navigation";
 import { PHONE } from "./screenWidths";
 import { TopSearch } from "./TopSearch";
@@ -582,6 +583,14 @@ const SIGN_OUT_QUESTION =
 const LEAVE_QUESTION =
   "Leave this page? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.";
 
+/** What the form says when a step got no clear answer, also when it does not name the step. */
+const NOT_KNOWN_START = "it is not known if this was saved in the inspection";
+/** The whole sentence is this and one of two ends: a dot, or the name of the step. */
+const NO_CLEAR_ANSWER = `The app did not get a clear answer, so ${NOT_KNOWN_START}`;
+const TENANT_SIGNATURE_NAME = "The tenant's signature";
+/** Above the list of changes, when the inspection is finished meanwhile. */
+const NOT_IN_IT = "This inspection is finished. These changes are not in it:";
+
 /** The questions Sign out asks now, word for word. */
 function signOutAsks(): string[] {
   const ask = vi.fn<(question?: string) => boolean>(() => true);
@@ -705,6 +714,15 @@ function collect() {
     },
     saysNot: (moment: string, words: string) => {
       if (pageSays(words)) say(moment, `the page says "${words}"`);
+    },
+    /** The sentence about a photo, a signature, a photo removal or Finish with no clear answer. */
+    saysNotKnown: (moment: string, name: string) => {
+      const end = `: ${name}. Check the inspection.`;
+      if (!pageSays(`${NO_CLEAR_ANSWER}${end}`))
+        say(
+          moment,
+          `the page does not say "…saved in the inspection${end}" as a whole sentence`,
+        );
     },
     /** Reload and Sign out ask while a change is not saved, and only then. */
     asks: (moment: string, want: boolean) => {
@@ -1512,8 +1530,8 @@ describe("On a slow device (T104)", () => {
     const READING = "It is being read again.";
     const READ = "It was read again.";
     const NOT_READ = "It could not be read again.";
-    const NOT_KNOWN =
-      "The app did not get a clear answer, so it is not known if this was saved in the inspection.";
+    /** About a mark: the list under it names the change. */
+    const NOT_KNOWN = `${NO_CLEAR_ANSWER}.`;
     const NOT_SAVED = "This was not saved";
     const BED = "Bedroom · Bed, Note: Leg loose (saved now: —)";
     const lampListed = () =>
@@ -1708,7 +1726,7 @@ describe("On a slow device (T104)", () => {
     await settle();
     form.refuse(new JointError(503));
     await settle();
-    report.says(moment, NOT_KNOWN);
+    report.saysNotKnown(moment, "Bedroom · The room itself, A photo");
     report.saysNot(moment, NOT_SAVED);
     report.equal(moment, "sent by itself after it", form.sent(), "");
     if (report.press(moment, SAVE, pageButton(SAVE))) {
@@ -1913,7 +1931,11 @@ describe("On a slow device (T104)", () => {
         give(new Blob(["x"], { type: "image/png" }));
       },
     );
-    for (const step of ["TENANT_SIGNATURE", "removal", "Finish"])
+    for (const [step, name] of [
+      ["TENANT_SIGNATURE", TENANT_SIGNATURE_NAME],
+      ["removal", "Bedroom · Bed, Remove photo"],
+      ["Finish", "Finish"],
+    ] as const)
       for (const status of [null, 503]) {
         moment = `${step} with ${status === null ? "no answer" : "a 503"}`;
         form = await open(
@@ -1944,7 +1966,7 @@ describe("On a slow device (T104)", () => {
         await settle();
         form.refuse(new JointError(status));
         await settle();
-        report.says(moment, NOT_KNOWN);
+        report.saysNotKnown(moment, name);
         report.saysNot(moment, NOT_SAVED);
         report.equal(
           moment,
@@ -1995,13 +2017,11 @@ describe("On a slow device (T104)", () => {
       ),
     );
     await settle();
-    const FINISHED =
-      "This inspection is finished. These changes were not saved:";
-    report.says(moment, FINISHED);
+    report.says(moment, NOT_IN_IT);
     report.saysNot(moment, LIST);
     report.equal(
       moment,
-      "the list of changes that were not saved has",
+      "the list of changes that are not in it has",
       listed().join(" | "),
       "Bedroom · Lamp: Broken (saved now: Good) | Bedroom · Bed, Note: Leg broken (saved now: Leg loose)",
     );
@@ -2010,7 +2030,7 @@ describe("On a slow device (T104)", () => {
     if (report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT))) {
       await settle();
       moment = `${moment}, after "${LEAVE_OUT}"`;
-      report.saysNot(moment, FINISHED);
+      report.saysNot(moment, NOT_IN_IT);
       report.equal(moment, "the list has", listed().join(" | "), "");
       report.asks(moment, false);
     }
@@ -2620,7 +2640,7 @@ describe("On a slow device (T104)", () => {
           done_by: "Staff One",
         },
         listed: "Bedroom · Bed, Note: my text (saved now: —)",
-        says: "This inspection is finished. These changes were not saved:",
+        says: NOT_IN_IT,
         ways: [LEAVE_OUT],
       },
     ] satisfies {
@@ -2962,6 +2982,538 @@ describe("On a slow device (T104)", () => {
     }
 
     // The same fault can show in two cases that differ only in the button pressed later.
+    expect([...new Set(report.problems)].join("\n")).toBe("");
+  });
+
+  it("TEST-FE-2988 (UX-42, UX-45, DL-426, T123) Joint Inspection: what the page says is true after no clear answer, a refusal, a failed read or somebody else's Finish, and it names the photo, signature, removal or Finish it is about", async () => {
+    await effectsAreLate();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    const report = collect();
+    const LEAVE_OUT = "Do not save these changes";
+    const LIST = "These changes wait on this form:";
+    const CHANGED = "Someone changed this inspection meanwhile.";
+    const FINISHED = "This inspection is finished.";
+    const SAVED_NOW = "(saved now:";
+    const NOT_READ = "It could not be read again.";
+    const BED_PHOTO = "Bedroom · Bed, A photo";
+    const refusedNamed = (name: string) => `This did not go through: ${name}.`;
+    const THEIR_FINISH: Partial<JointInspection> = {
+      status: "DONE",
+      signatures: SIGNED,
+      done_at: "2026-11-16T03:15:00Z",
+      done_by: "Staff One",
+    };
+    type Form = ReturnType<typeof openForm>;
+
+    const open = async (start = ROOMS) => {
+      const form = openForm(start);
+      await screen.findByRole("group", { name: "Lamp" });
+      return form;
+    };
+    const toKeys = (moment: string) =>
+      report.press(moment, "step 2", buttonIn("Steps", /Keys and meters$/));
+    const sendPhoto = (moment: string, box: Control) => {
+      if (report.isOn(moment, "the button for a photo", box)) choosePhoto(box);
+    };
+    const leave = async (box: Control) => {
+      act(() => {
+        box?.blur();
+      });
+      await settle();
+    };
+    /** Types in the box of the Electricity meter and leaves it. */
+    const typeReading = async (moment: string, value: string) => {
+      const box = () => readingOf(ELECTRICITY.name);
+      report.type(moment, "Meter reading", box(), value, "cursor");
+      await leave(box());
+    };
+    /** After `holdReads`: each read fails, also a second one that follows by itself. */
+    const failReads = async (form: Form) => {
+      for (let turn = 0; turn < 2; turn += 1) {
+        form.endReads("fail");
+        form.holdReads();
+        await settle();
+      }
+    };
+    /** "Try again", and its read works. */
+    const tryAgain = async (form: Form, moment: string) => {
+      const pressed = report.press(
+        moment,
+        "Try again",
+        pageButton("Try again"),
+      );
+      await settle();
+      form.endReads("work");
+      await settle();
+      return pressed;
+    };
+
+    // My change was saved, only its answer was lost, and somebody else finished the inspection. It
+    // is in the inspection, so the list does not have it, and the app knows that it was saved.
+    for (const [what, behind] of [
+      ["mark", true],
+      ["mark", false],
+      ["meter reading", false],
+    ] as const) {
+      const moment = `my ${what} saved without an answer, then their Finish, ${behind ? "a note behind it" : "nothing else waits"}`;
+      const form = await open();
+      if (what === "mark")
+        report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      else {
+        toKeys(moment);
+        await typeReading(moment, "1200");
+      }
+      if (behind)
+        report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      await settle();
+      form.loseAnswer();
+      form.changeElsewhere({
+        ...THEIR_FINISH,
+        // The server writes 1200 as "1200.000000".
+        ...(what === "mark"
+          ? {}
+          : {
+              meters: ROOMS.meters.map((meter) => ({
+                ...meter,
+                reading: "1200.000000",
+              })),
+            }),
+      });
+      await settle();
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        behind ? "Bedroom · Bed, Note: Leg loose (saved now: —)" : "",
+      );
+      report.saysNot(moment, NOT_KNOWN_START);
+      report.says(moment, behind ? NOT_IN_IT : FINISHED);
+      if (!behind) report.saysNot(moment, NOT_IN_IT);
+      report.asks(moment, behind);
+      cleanup();
+    }
+
+    // The list says what is saved now only after a read that worked.
+    {
+      let moment = "a refused mark, while the read still runs";
+      const form = await open();
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.changeElsewhere({
+        lines: ROOMS.lines.map((entry) =>
+          entry.line_id === "Lamp" ? { ...entry, result: "BROKEN" } : entry,
+        ),
+      });
+      form.holdReads();
+      form.refuse(new JointError(412));
+      await settle();
+      report.says(moment, "Bedroom · Lamp: Good");
+      report.saysNot(moment, SAVED_NOW);
+      moment = "a refused mark, after the read failed";
+      await failReads(form);
+      report.says(moment, NOT_READ);
+      report.says(moment, "Bedroom · Lamp: Good");
+      report.saysNot(moment, SAVED_NOW);
+      moment = "a refused mark, after Try again";
+      if (await tryAgain(form, moment))
+        report.equal(
+          moment,
+          "the list of changes has",
+          listed().join(" | "),
+          "Bedroom · Lamp: Good (saved now: Broken)",
+        );
+      cleanup();
+    }
+
+    // Each step that is not in the list is named in the message.
+    const toSign = (moment: string) =>
+      report.press(moment, "Sign", buttonIn("Steps", /Sign$/));
+    const sign = (moment: string, label: string) => {
+      toSign(moment);
+      const pad = screen.queryByRole("img", { name: label });
+      if (!pad) {
+        report.say(moment, `the box "${label}" is not on the page`);
+        return;
+      }
+      fireEvent.pointerDown(pad);
+      fireEvent.pointerUp(pad);
+      report.press(moment, "Save signature", pageButton("Save signature"));
+    };
+    interface NamedStep {
+      /** How `othersSent()` names it. */
+      sent: string;
+      /** How the page names it. */
+      name: string;
+      start: JointInspection;
+      send: (moment: string) => void;
+    }
+    const linePhoto: NamedStep = {
+      sent: "PHOTO",
+      name: BED_PHOTO,
+      start: ROOMS,
+      send: (moment) => {
+        sendPhoto(moment, photoBoxOf("Bed"));
+      },
+    };
+    const meterPhoto: NamedStep = {
+      sent: "ELECTRICITY",
+      name: "Electricity meter, A photo",
+      start: ROOMS,
+      send: (moment) => {
+        toKeys(moment);
+        sendPhoto(moment, screen.queryByLabelText("Photo of the meter"));
+      },
+    };
+    const tenantSignature: NamedStep = {
+      sent: "TENANT_SIGNATURE",
+      name: TENANT_SIGNATURE_NAME,
+      start: READY,
+      send: (moment) => {
+        sign(moment, "Tenant signs here");
+      },
+    };
+    const staffSignature: NamedStep = {
+      sent: "STAFF_SIGNATURE",
+      name: "The staff member's signature",
+      start: { ...READY, signatures: { tenant: SIGNED.tenant, staff: null } },
+      send: (moment) => {
+        sign(moment, "Staff member signs here");
+      },
+    };
+    const removal: NamedStep = {
+      sent: "removal",
+      name: "Bedroom · Bed, Remove photo",
+      start: READY,
+      send: (moment) => {
+        report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+        report.press(moment, "Remove", pageButton("Remove"));
+      },
+    };
+    const finish: NamedStep = {
+      sent: "Finish",
+      name: "Finish",
+      start: { ...READY, signatures: SIGNED },
+      send: (moment) => {
+        toSign(moment);
+        report.press(moment, "Finish", pageButton("Finish"));
+      },
+    };
+    /** The photos folder is not set up: the server says why, and it kept nothing. The reason comes
+     * in the envelope that `namedRefusal` reads. */
+    const reason = namedRefusal({
+      error: {
+        code: "INSPECTION_FILES_NOT_SET_UP",
+        message: "The inspection files folder is not set up",
+      },
+    });
+    const noFolder = () =>
+      new JointError(503, reason?.message ?? null, reason?.code ?? null);
+    const FOLDER =
+      "The app cannot keep photos yet. Ask the Owner to set up the photos folder.";
+    const REASON = "The reason of the server.";
+    const signatures = [tenantSignature, staffSignature];
+    const all = [linePhoto, meterPhoto, ...signatures, removal, finish];
+    for (const { steps, how, error, says } of [
+      {
+        steps: all,
+        how: "with no answer",
+        error: () => new JointError(),
+        says: null,
+      },
+      {
+        steps: all,
+        how: "with a 503",
+        error: () => new JointError(503),
+        says: null,
+      },
+      {
+        steps: [...signatures, removal, finish],
+        how: "refused with a 412",
+        error: () => new JointError(412),
+        says: (name) => [refusedNamed(name), CHANGED],
+      },
+      {
+        steps: signatures,
+        how: "refused with a 422",
+        error: () => new JointError(422, REASON),
+        says: (name) => [`${refusedNamed(name)} ${REASON}`],
+      },
+      {
+        steps: [linePhoto, tenantSignature],
+        how: "refused with a 503 that names the photos folder",
+        error: noFolder,
+        says: (name) => [`${refusedNamed(name)} ${FOLDER}`],
+      },
+    ] satisfies {
+      steps: NamedStep[];
+      how: string;
+      error: () => JointError;
+      /** What the page says. Null: that it is not known. */
+      says: ((name: string) => string[]) | null;
+    }[])
+      for (const { sent, name, start, send } of steps) {
+        const moment = `${sent} ${how}`;
+        const form = await open(start);
+        send(moment);
+        await settle();
+        const refusal = error();
+        if (refusal.status === 412) form.changeElsewhere({});
+        form.refuse(refusal);
+        await settle();
+        if (says === null) report.saysNotKnown(moment, name);
+        else {
+          for (const words of says(name)) report.says(moment, words);
+          report.saysNot(moment, NOT_KNOWN_START);
+        }
+        report.equal(moment, "other steps sent", form.othersSent(), sent);
+        cleanup();
+      }
+
+    // The sentence about the photo stays when another message comes, and when another step works.
+    // It goes when the same photo is sent again.
+    {
+      let moment =
+        "a photo with no clear answer, their note came with the read";
+      let form = await open();
+      linePhoto.send(moment);
+      await settle();
+      const room = () => noteOf("The room itself");
+      report.type(moment, "Note", room(), "my text", "cursor");
+      form.changeElsewhere({
+        lines: ROOMS.lines.map((entry) =>
+          entry.line_id === "Room" ? { ...entry, note: "their text" } : entry,
+        ),
+      });
+      form.refuse(new JointError(503));
+      await settle();
+      report.says(moment, NOT_KNOWN_START);
+      moment = `${moment}, then the box is left`;
+      await leave(room());
+      report.says(moment, CHANGED);
+      report.says(moment, NOT_KNOWN_START);
+      report.saysNotKnown(moment, BED_PHOTO);
+      cleanup();
+
+      moment = "a photo with no clear answer, then a mark is saved";
+      form = await open();
+      linePhoto.send(moment);
+      await settle();
+      form.refuse(new JointError(503));
+      await settle();
+      report.press(moment, "Good of Lamp", markOf("Lamp", "Good"));
+      await settle();
+      form.answer();
+      await settle();
+      report.equal(moment, "sent", form.sent(), "version 1: Lamp result GOOD");
+      report.says(moment, NOT_KNOWN_START);
+      moment = `${moment}, and the same photo is sent again`;
+      linePhoto.send(moment);
+      await settle();
+      form.answer();
+      await settle();
+      report.equal(
+        moment,
+        "other steps sent",
+        form.othersSent(),
+        "PHOTO, PHOTO",
+      );
+      report.saysNot(moment, NOT_KNOWN_START);
+      cleanup();
+    }
+
+    // The photo is removed, and only the read after it fails.
+    {
+      let moment = "a photo is removed and the read after it fails";
+      const form = await open(removal.start);
+      removal.send(moment);
+      await settle();
+      form.holdReads();
+      form.answer();
+      await settle();
+      await failReads(form);
+      report.says(moment, "The photo is removed: Bedroom · Bed.");
+      report.says(moment, NOT_READ);
+      report.saysNot(moment, NOT_KNOWN_START);
+      moment = `${moment}, after Try again`;
+      if (await tryAgain(form, moment)) {
+        report.saysNot(moment, NOT_READ);
+        report.saysNot(moment, NOT_KNOWN_START);
+        if (pageButton("Remove photo 1"))
+          report.say(moment, "the photo is still on the page");
+      }
+      report.equal(moment, "other steps sent", form.othersSent(), "removal");
+      cleanup();
+    }
+
+    // Finish worked, only its answer was lost: the read shows the inspection as finished.
+    for (const how of ["at once", "after Try again"]) {
+      const moment = `Finish saved without an answer, read ${how}`;
+      const form = await open(finish.start);
+      finish.send(moment);
+      await settle();
+      if (how === "after Try again") form.holdReads();
+      form.loseAnswer();
+      await settle();
+      if (how === "after Try again") {
+        await failReads(form);
+        report.saysNotKnown(`${moment}, before it`, "Finish");
+        await tryAgain(form, moment);
+      }
+      report.says(moment, "JI000001 is done.");
+      report.saysNot(moment, NOT_KNOWN_START);
+      report.equal(moment, "other steps sent", form.othersSent(), "Finish");
+      report.asks(moment, false);
+      cleanup();
+    }
+
+    // My reading was saved, only its answer was lost, and I typed on in the same box. The new read
+    // brings my own reading: the corrected one is sent, and nobody else is named. A reading of
+    // somebody else, which is neither the old one nor mine, still asks.
+    for (const how of ["at once", "after Try again", "theirs"]) {
+      const theirs = how === "theirs";
+      let moment = theirs
+        ? "my reading got no answer and somebody else wrote another one"
+        : `my reading saved without an answer, a wrong one typed, read ${how}`;
+      const form = await open();
+      toKeys(moment);
+      await typeReading(moment, "12");
+      const first = "version 1: ELECTRICITY reading 12";
+      report.equal(moment, "sent", form.sent(), first);
+      await typeReading(moment, ELECTRICITY.wrong);
+      if (how === "after Try again") form.holdReads();
+      form.loseAnswer();
+      if (theirs)
+        form.changeElsewhere({
+          meters: ROOMS.meters.map((meter) => ({
+            ...meter,
+            reading: ELECTRICITY.theirs,
+          })),
+        });
+      await settle();
+      if (how === "after Try again") {
+        await failReads(form);
+        await tryAgain(form, moment);
+      }
+      report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT));
+      await settle();
+      report.holds(moment, readingOf(ELECTRICITY.name), ELECTRICITY.wrong);
+      moment = `${moment}, then corrected`;
+      await typeReading(moment, ELECTRICITY.right);
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        theirs
+          ? first
+          : `${first}; version 2: ELECTRICITY reading ${ELECTRICITY.right}`,
+      );
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        theirs
+          ? `Electricity meter, Meter reading: ${ELECTRICITY.right} (saved now: ${ELECTRICITY.theirs})`
+          : "",
+      );
+      if (theirs) report.says(moment, CHANGED);
+      else report.saysNot(moment, CHANGED);
+      cleanup();
+    }
+
+    // Somebody else finishes while a reading in a wrong form is in its box. The box is gone, so the
+    // page moves to the message that names the reading, and does not ask for a number any more.
+    const WRONG_NAMED = `Not saved: Electricity meter, Meter reading: ${ELECTRICITY.wrong}.`;
+    for (const carrier of ["the answer of a save", "a refused save"]) {
+      const moment = `a wrong reading in the box, their Finish came with ${carrier}`;
+      const form = await open();
+      toKeys(moment);
+      report.type(
+        moment,
+        "Door keys",
+        screen.queryByLabelText("Door keys"),
+        "2",
+      );
+      await settle();
+      report.type(
+        moment,
+        "Meter reading",
+        readingOf(ELECTRICITY.name),
+        ELECTRICITY.wrong,
+        "cursor",
+      );
+      if (carrier === "a refused save") {
+        form.changeElsewhere(THEIR_FINISH);
+        form.refuse(
+          new JointError(
+            409,
+            "This Joint Inspection is finished and cannot change",
+          ),
+        );
+      } else {
+        const own = savedWith(ROOMS, form.saves[0] ?? {});
+        form.answer({ ...own, ...THEIR_FINISH, version: own.version + 1 });
+      }
+      await settle();
+      if (readingOf(ELECTRICITY.name))
+        report.say(moment, "the box is still there: this measures nothing");
+      report.says(moment, `${WRONG_NAMED} ${FINISHED}`);
+      report.saysNot(moment, "Write the number on the meter");
+      const place = document.activeElement;
+      if (
+        place === null ||
+        place === document.body ||
+        !plain(place).includes(WRONG_NAMED)
+      )
+        report.say(
+          moment,
+          "the cursor is not on the message that names the reading",
+        );
+      cleanup();
+    }
+
+    // One button closes the whole message. "Do not save these changes" is only for the list.
+    {
+      let moment = "a wrong reading was named";
+      const form = await open();
+      toKeys(moment);
+      await typeReading(moment, ELECTRICITY.wrong);
+      report.press(moment, "step 1", buttonIn("Steps", /Rooms/));
+      await settle();
+      report.says(moment, WRONG_NAMED);
+      report.isOn(moment, "the button Close", pageButton("Close"));
+      moment = `${moment}, a photo got no clear answer, after "${LEAVE_OUT}"`;
+      linePhoto.send(moment);
+      report.type(moment, "Note of Bed", noteOf("Bed"), "Leg loose");
+      await settle();
+      form.refuse(new JointError(503));
+      await settle();
+      report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT));
+      await settle();
+      report.saysNot(moment, LIST);
+      report.says(moment, WRONG_NAMED);
+      report.saysNotKnown(moment, BED_PHOTO);
+      const closes = screen.queryAllByRole("button", { name: "Close" });
+      if (closes.length > 1)
+        report.say(
+          moment,
+          `the page has ${String(closes.length)} buttons Close, want 1`,
+        );
+      if (report.press(moment, "Close", closes[0])) {
+        await settle();
+        moment = `${moment} and Close`;
+        report.saysNot(moment, WRONG_NAMED);
+        report.saysNot(moment, NOT_KNOWN_START);
+        report.asks(moment, false);
+      }
+      report.equal(moment, "sent", form.sent(), "");
+      cleanup();
+    }
+
     expect([...new Set(report.problems)].join("\n")).toBe("");
   });
 

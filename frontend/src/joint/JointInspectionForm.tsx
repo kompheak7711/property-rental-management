@@ -46,6 +46,7 @@ import { Progress } from "./Progress";
 import { SignaturePad } from "./SignaturePad";
 import { dayText, jt } from "./text";
 import {
+  amount,
   boxesOf,
   hasBox,
   raisedBy,
@@ -105,25 +106,30 @@ function groupName(language: Language, line: JointLine): string {
   return language === "en" ? line.group_en : (line.group_km ?? line.group_en);
 }
 
-/** One step that waits to be sent. A mark, a text, a count or a reading has `changes`, a photo has
- * `photo` (its place); Remove photo, Save signature and Finish have neither. */
+/** One step that waits to be sent. A mark, a text, a count or a reading has `changes`. A photo, a
+ * signature, Remove photo and Finish have a `name`, as the page says it. */
 interface Step {
   changes?: JointChanges;
-  photo?: string;
+  name?: string;
+  kind?: "photo" | "finish";
+  /** What the page says when `send` gives null: it is done, and only the read after it failed. */
+  done?: string;
   /** Not sent before the person says so: somebody else changed the box while its text was typed, or
    * the box is gone. */
   asks?: "e_stale" | "box_gone";
-  send: (now: JointInspection) => Promise<JointInspection>;
+  send: (now: JointInspection) => Promise<JointInspection | null>;
 }
 
-/** One box or mark, with its new value in `words` and the value saved now. `good`: a Note on a line
- * that is Good, where the form has no box for it. `wrong`: a reading in a wrong form, never sent. */
+/** One box, mark or named step, with its new value in `words` and the value saved now. `same`: the
+ * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`: a
+ * reading in a wrong form, never sent; its box was left, or somebody else's Finish took it away. */
 interface Part {
   what: string;
   words: string;
   saved?: string;
+  same?: boolean;
   good?: boolean;
-  wrong?: boolean;
+  wrong?: "left" | "gone";
 }
 
 /** A box tells the form at each key press what it would save, and if its old text is back. */
@@ -138,9 +144,15 @@ interface Typed {
 
 interface Waiting {
   steps: readonly Step[];
-  /** Set after a save that did not go through: nothing is sent until the person decides. */
-  stop: { why: string; read: `read_${"runs" | "works" | "failed"}` } | null;
-  /** The changes the server took out because their value does not fit. */
+  /** Set after a save that did not go through: nothing is sent until the person decides. `why` is
+   * null when `refused` says it. `lost`: the step with no clear answer, until a read works. */
+  stop: {
+    why: string | null;
+    read: `read_${"runs" | "works" | "failed"}`;
+    lost?: Step;
+  } | null;
+  /** What is named above the list: a value that does not fit, and each named step that did not go
+   * through or got no clear answer. */
   refused: readonly Part[];
 }
 
@@ -159,7 +171,7 @@ function linePlace(language: Language, line: JointLine): string {
 function partsOf(
   language: Language,
   inspection: JointInspection,
-  { changes, photo }: Omit<Step, "send">,
+  { changes, name: step }: Omit<Step, "send">,
   form = inspection,
 ): Part[] {
   type Value = string | number | boolean | null;
@@ -173,15 +185,13 @@ function partsOf(
     value: Value | undefined,
     saved: Value,
     good = false,
+    same = value !== undefined && text(value) === text(saved),
   ) => {
     if (value === undefined) return;
     const words = `${what}: ${text(value)}`;
-    parts.push({ what, words, saved: text(saved), good });
+    parts.push({ what, words, saved: text(saved), same, good });
   };
-  if (photo !== undefined) {
-    const what = `${photo}, ${jt(language, "wait_photo")}`;
-    parts.push({ what, words: what });
-  }
+  if (step !== undefined) parts.push({ what: step, words: step });
   for (const change of changes?.lines ?? []) {
     const line = inspection.lines.find(
       ({ line_id }) => line_id === change.line_id,
@@ -206,13 +216,13 @@ function partsOf(
       changes?.keys?.[name],
       inspection.keys[name],
     );
-  for (const { utility_type, reading } of changes?.meters ?? [])
-    add(
-      `${jt(language, utility_type)}, ${jt(language, "reading")}`,
-      reading,
+  for (const { utility_type, reading } of changes?.meters ?? []) {
+    const saved =
       inspection.meters.find((meter) => meter.utility_type === utility_type)
-        ?.reading ?? null,
-    );
+        ?.reading ?? null;
+    const what = `${jt(language, utility_type)}, ${jt(language, "reading")}`;
+    add(what, reading, saved, false, amount(reading) === amount(saved));
+  }
   return parts;
 }
 
@@ -346,15 +356,19 @@ export function JointInspectionForm({
     };
   }, []);
 
-  // How many texts are in the list because their box is gone. The page moves to the message.
+  // How many texts are in the list because their box is gone. The page moves to the message, or to
+  // the one above it that names a reading in a wrong form whose box is gone.
   const gone =
     waiting.stop === null
       ? 0
       : waiting.steps.filter(({ asks }) => asks === "box_gone").length;
+  const wrongGone = waiting.refused.some(({ wrong }) => wrong === "gone");
   const message = useRef<HTMLDivElement>(null);
+  const named = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (gone > 0 && message.current !== null) goToPlace(message.current);
-  }, [gone]);
+    else if (wrongGone && named.current !== null) goToPlace(named.current);
+  }, [gone, wrongGone]);
 
   const show = useCallback((next: JointInspection) => {
     current.current = next;
@@ -388,16 +402,37 @@ export function JointInspectionForm({
     setWaiting(line.current);
   };
 
+  /** Names these above the list. The same words are never there twice. */
+  const nameAbove = (
+    parts: readonly Part[],
+    key: "not_saved_one" | "not_known_one" | "not_through",
+    why = "",
+    wrong?: Part["wrong"],
+  ) => {
+    const lines = parts.map(({ what, words }) => ({
+      what,
+      words: `${jt(language, key, words)} ${why}`.trim(),
+      wrong,
+    }));
+    const others = line.current.refused.filter(
+      ({ words }) => !lines.some((one) => one.words === words),
+    );
+    put({ refused: [...others, ...lines] });
+  };
+
+  /** The lines above the list that are not about the same box, mark or named step. */
+  const notAbout = (parts: readonly Part[]) =>
+    line.current.refused.filter(
+      ({ what }) => !parts.some((one) => one.what === what),
+    );
+
   /** A reading in a wrong form whose box goes away: the page names it, and nothing asks about it. */
   const nameWrong = (changes: JointChanges) => {
     if (current.current === null) return;
-    for (const one of partsOf(language, current.current, { changes })) {
-      const words = `${jt(language, "not_saved_one", one.words)} ${jt(language, "reading_bad")}`;
-      const others = line.current.refused.filter(
-        ({ what }) => what !== one.what,
-      );
-      put({ refused: [...others, { what: one.what, words, wrong: true }] });
-    }
+    const parts = partsOf(language, current.current, { changes });
+    const how = current.current.status === "DRAFT" ? "left" : "gone";
+    put({ refused: notAbout(parts) });
+    nameAbove(parts, "not_saved_one", "", how);
   };
 
   /** Text that is not sent joins the list when the form has no box for it any more. */
@@ -414,27 +449,60 @@ export function JointInspectionForm({
     }
   };
 
-  /** Shows a new read. `mine`: what it has when nobody else changed anything. */
-  const showNew = (next: JointInspection, mine: JointInspection) => {
+  /** Shows a new read. `mine`: what it can have when nobody else changed anything. */
+  const showNew = (next: JointInspection, ...mine: JointInspection[]) => {
     typed.current = typed.current.map((one) => {
       const { changes, same, theirs } = one;
-      const changed = valueOf(next, changes) !== valueOf(mine, changes);
+      const changed = mine.every(
+        (had) => valueOf(next, changes) !== valueOf(had, changes),
+      );
       return { ...one, theirs: theirs || (!same && changed) };
     });
     show(next);
     keepTyped();
   };
 
-  /** After a save that did not go through: what the server has now. The changes stay. */
-  const readAgain = async (why: string) => {
-    put({ stop: { why, read: "read_runs" } });
+  const showDone = (done: JointFinished) => {
+    setFinished(done);
+    setNotice(null);
+  };
+
+  /** After a save that did not go through: what the server has now. The changes stay. With a `lost`
+   * step the read may bring my own change. */
+  const readAgain = async (why: string | null, lost?: Step) => {
+    put({ stop: { why, read: "read_runs", lost } });
+    let next: JointInspection;
     try {
-      const next = await api.get(propertyId, inspectionId);
-      showNew(next, current.current ?? next);
-      put({ stop: { why, read: "read_works" } });
+      next = await api.get(propertyId, inspectionId);
     } catch {
-      put({ stop: { why, read: "read_failed" } });
+      put({ stop: { why, read: "read_failed", lost } });
+      return;
     }
+    const had = current.current ?? next;
+    showNew(next, had, withChanges(had, lost === undefined ? [] : [lost]));
+    if (next.status === "DRAFT") {
+      put({ stop: { why, read: "read_works" } });
+      return;
+    }
+    // A finished inspection cannot change: the app knows what it has, and if a lost Finish worked.
+    const { inspection_number } = next;
+    const steps = line.current.steps.filter((one) =>
+      partsOf(language, next, one).some(({ same }) => same !== true),
+    );
+    const none = steps.length === 0;
+    const isDone = lost?.kind === "finish";
+    if (isDone) {
+      showDone({ inspection_number, reports: [], damage_findings: 0 });
+      put({ refused: notAbout(partsOf(language, next, lost)) });
+    }
+    const known = none ? jt(language, "is_finished") : null;
+    put({
+      steps,
+      stop:
+        isDone && none
+          ? null
+          : { why: lost?.changes ? known : why, read: "read_works" },
+    });
   };
 
   /** Sends the steps that wait, one at a time, each at the version the one before left. */
@@ -454,6 +522,11 @@ export function JointInspectionForm({
       }
       try {
         const saved = await first.send(now);
+        if (saved === null) {
+          takeOut(first);
+          put({ stop: { why: first.done ?? null, read: "read_failed" } });
+          break;
+        }
         if (
           (now.signatures.tenant !== null || now.signatures.staff !== null) &&
           saved.signatures.tenant === null &&
@@ -474,25 +547,29 @@ export function JointInspectionForm({
       } catch (caught) {
         const { status, detail } =
           caught instanceof JointError ? caught : new JointError();
-        const why = errorText(language, caught);
-        if (status === 413 || status === 415 || status === 422) {
-          // Only this value does not fit: the others go on.
-          const parts = partsOf(language, now, first).map((one) => ({
-            ...one,
-            words: `${jt(language, "not_saved_one", one.words)} ${why}`,
-          }));
-          if (parts.length === 0) parts.push({ what: "", words: why });
-          takeOut(first);
-          put({ refused: [...line.current.refused, ...parts] });
-          keepTyped();
+        const unfit = status === 413 || status === 415 || status === 422;
+        // The photos folder is not set up: the server says why, and it kept nothing.
+        const noFolder = status === 503 && detail?.includes("folder") === true;
+        const notKnown = !noFolder && (status === null || status >= 500);
+        const lost = notKnown ? first : undefined;
+        const why = noFolder
+          ? jt(language, "e_files")
+          : errorText(language, caught);
+        // A photo that may be saved, a signature, a removal or Finish is never sent again.
+        const again =
+          first.changes !== undefined ||
+          (first.kind === "photo" && !notKnown && !noFolder);
+        if (again && !unfit) {
+          await readAgain(notKnown ? jt(language, "e_not_known") : why, lost);
           continue;
         }
-        const notKnown = status === null || status >= 500;
-        // A photo that may be saved, a signature, a removal or Finish is never sent again.
-        if (!first.changes && (notKnown || !first.photo)) takeOut(first);
-        if (status === 503 && detail?.includes("folder") === true)
-          await readAgain(jt(language, "e_files"));
-        else await readAgain(notKnown ? jt(language, "e_not_known") : why);
+        takeOut(first);
+        const parts = partsOf(language, now, first);
+        if (notKnown) nameAbove(parts, "not_known_one");
+        else nameAbove(parts, again ? "not_saved_one" : "not_through", why);
+        // When only this value does not fit, the others go on.
+        if (unfit) keepTyped();
+        else await readAgain(null, lost);
       }
     }
     sending.current = false;
@@ -500,16 +577,13 @@ export function JointInspectionForm({
 
   /** Puts a step in the line. After a stop it joins the list and is not sent by itself. */
   const run = (next: Step): Promise<void> => {
-    const { steps, stop, refused } = line.current;
+    const { steps, stop } = line.current;
     const now = current.current;
-    const parts = now === null ? [] : partsOf(language, now, next);
     put({
       steps: [...steps, next],
       stop: waits(line.current) ? stop : null,
-      // "Not saved: …" stays until the same box or mark is changed again.
-      refused: refused.filter(
-        ({ what }) => what !== "" && !parts.some((one) => one.what === what),
-      ),
+      // A line above the list stays until Close, or until the same thing is done again.
+      refused: notAbout(now === null ? [] : partsOf(language, now, next)),
     });
     return sendAll();
   };
@@ -519,16 +593,19 @@ export function JointInspectionForm({
     asks: Step["asks"] = isTheirs(changes) ? "e_stale" : undefined,
   ) =>
     run({ changes, asks, send: (now) => api.save(propertyId, now, changes) });
-  const addFile = (role: FileRole, file: Blob, photo?: string, id?: string) =>
+  const addPhoto = (role: FileRole, file: Blob, place: string, id?: string) =>
     run({
-      photo,
+      kind: "photo",
+      name: `${place}, ${jt(language, "wait_photo")}`,
       send: (now) => api.addFile(propertyId, now, role, file, id),
     });
-  const removeFile = (fileId: string) =>
+  const removeFile = (fileId: string, place: string) =>
     run({
+      name: `${place}, ${jt(language, "photo_remove")}`,
+      done: jt(language, "photo_removed", place),
       send: async (now) => {
         await api.removeFile(propertyId, fileId);
-        return api.get(propertyId, now.inspection_id);
+        return api.get(propertyId, now.inspection_id).catch(() => null);
       },
     });
 
@@ -636,12 +713,28 @@ export function JointInspectionForm({
         </div>
       )}
       {waiting.refused.length > 0 && (
-        <div className="ui-notice warn" role="alert">
+        <div className="ui-notice warn" ref={named} role="alert" tabIndex={-1}>
           <Icon name="alert" />
           <div className="ui-stack">
-            {waiting.refused.map(({ words }, index) => (
-              <p key={index}>{words}</p>
+            {waiting.refused.map(({ words, wrong }, index) => (
+              <p key={index}>
+                {words}
+                {wrong !== undefined &&
+                  ` ${jt(language, draft ? "reading_bad" : "is_finished")}`}
+              </p>
             ))}
+            <div className="ui-actions">
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  const { current: now } = line;
+                  put({ refused: [], stop: waits(now) ? now.stop : null });
+                }}
+                type="button"
+              >
+                {jt(language, "close")}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -650,7 +743,8 @@ export function JointInspectionForm({
           <Icon name="alert" />
           <div className="ui-stack">
             <p role="alert">
-              {/[.?!។]$/.test(stop.why) ? stop.why : `${stop.why}.`}{" "}
+              {stop.why !== null &&
+                `${stop.why}${/[.?!។]$/.test(stop.why) ? "" : "."} `}
               {draft &&
                 gone > 0 &&
                 stop.why !== jt(language, "box_gone") &&
@@ -670,9 +764,10 @@ export function JointInspectionForm({
                         withChanges(inspection, steps),
                       ),
                     )
+                    .filter(({ same }) => draft || same !== true)
                     .map(({ words, saved, good }, index) => (
                       <li key={index}>
-                        {saved === undefined
+                        {saved === undefined || stop.read !== "read_works"
                           ? words
                           : jt(
                               language,
@@ -688,7 +783,7 @@ export function JointInspectionForm({
             )}
             {stop.read === "read_failed" && (
               <div className="ui-actions">
-                {button("retry", () => void readAgain(stop.why))}
+                {button("retry", () => void readAgain(stop.why, stop.lost))}
               </div>
             )}
             {stop.read === "read_works" && steps.length > 0 && (
@@ -696,11 +791,7 @@ export function JointInspectionForm({
                 {button("wait_leave_out", (listed) => {
                   // The text of a box that this press left joined the list after it began: it stays.
                   const rest = line.current.steps.slice(listed);
-                  put({
-                    refused: line.current.refused.filter(({ wrong }) => wrong),
-                    steps: rest,
-                    stop: rest.length > 0 ? stop : null,
-                  });
+                  put({ steps: rest, stop: rest.length > 0 ? stop : null });
                 })}
                 {draft &&
                   button("wait_save", (listed) => {
@@ -773,10 +864,11 @@ export function JointInspectionForm({
   const { tenant, staff } = inspection.signatures;
   const finish = () =>
     run({
+      kind: "finish",
+      name: jt(language, "finish"),
       send: async (now) => {
         const done = await api.finish(propertyId, now);
-        setFinished(done.finished);
-        setNotice(null);
+        showDone(done.finished);
         return done.inspection;
       },
     });
@@ -938,9 +1030,14 @@ export function JointInspectionForm({
             language={language}
             lines={rooms[shownRoom] ?? []}
             onAddPhoto={(file, line) =>
-              addFile("PHOTO", file, linePlace(language, line), line.line_id)
+              addPhoto("PHOTO", file, linePlace(language, line), line.line_id)
             }
-            onRemovePhoto={busy ? null : (fileId) => void removeFile(fileId)}
+            onRemovePhoto={
+              busy
+                ? null
+                : (fileId, line) =>
+                    void removeFile(fileId, linePlace(language, line))
+            }
             onSave={save}
             onType={onType}
             propertyId={propertyId}
@@ -953,7 +1050,9 @@ export function JointInspectionForm({
           busy={!canRecord}
           inspection={shown}
           language={language}
-          onMeterPhoto={(role, file) => addFile(role, file, jt(language, role))}
+          onMeterPhoto={(role, file) =>
+            addPhoto(role, file, jt(language, role))
+          }
           onSave={save}
           onType={onType}
           propertyId={propertyId}
@@ -965,7 +1064,17 @@ export function JointInspectionForm({
           busy={busy || !canRecord}
           inspection={inspection}
           language={language}
-          onSign={(role, picture) => addFile(role, picture)}
+          onSign={(role, picture) =>
+            run({
+              name: jt(
+                language,
+                role === "TENANT_SIGNATURE"
+                  ? "tenant_signature"
+                  : "staff_signature",
+              ),
+              send: (now) => api.addFile(propertyId, now, role, picture),
+            })
+          }
           propertyId={propertyId}
         />
       )}
@@ -1184,7 +1293,7 @@ function LinesStep({
   onSave: (changes: JointChanges) => Promise<void>;
   onType: OnType;
   onAddPhoto: (file: File, line: JointLine) => Promise<void>;
-  onRemovePhoto: ((fileId: string) => void) | null;
+  onRemovePhoto: ((fileId: string, line: JointLine) => void) | null;
 }) {
   const moveOut = inspection.kind === "MOVE_OUT";
   const first = lines[0];
@@ -1266,7 +1375,7 @@ function LineRow({
   onSave: (changes: JointChanges) => Promise<void>;
   onType: OnType;
   onAddPhoto: (file: File, line: JointLine) => Promise<void>;
-  onRemovePhoto: ((fileId: string) => void) | null;
+  onRemovePhoto: ((fileId: string, line: JointLine) => void) | null;
 }) {
   const results: JointResult[] =
     line.line_kind === "ITEM"
@@ -1379,7 +1488,12 @@ function LineRow({
             onAdd={(file) => {
               void onAddPhoto(file, line);
             }}
-            onRemove={onRemovePhoto}
+            onRemove={
+              onRemovePhoto &&
+              ((fileId) => {
+                onRemovePhoto(fileId, line);
+              })
+            }
             photos={line.photos}
             propertyId={propertyId}
           />
