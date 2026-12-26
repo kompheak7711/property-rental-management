@@ -1059,10 +1059,13 @@ export function InvoiceDetail({
               </section>
             ) : (
               <>
+                {/* Each saved Issue, Adjust or Void raises the version: a new card reads the
+                    amounts again and never shows an old one. */}
                 <PayerCard
                   customerId={invoice.customer_id}
                   data={data}
                   headingId="inv-cust"
+                  key={invoice.version}
                   language={language}
                   propertyId={propertyId}
                   reads={payerCard}

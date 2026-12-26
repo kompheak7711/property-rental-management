@@ -84110,7 +84110,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 in Reprint and Reverse payment (task T113): after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on. The reason stays locked and every press sends the same key and reason. A refusal at a first press says what it said before."
+      "notes": "UX-45 in Reprint and Reverse payment (task T113): after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on. The reason stays locked and every press sends the same key and reason. A refusal at a first press says what it said before, but a first conflict in Reverse payment says that the payment changed and turns the button off (task T118)."
     },
     {
       "test_id": "TEST-FE-2959",
@@ -84122,7 +84122,40 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 on the Receipt after Cancel or Escape in Reprint and Reverse payment with no clear answer (task T113): the Receipt is read again and stays, with its three buttons off until a read works; a read that fails says so with Retry; the focus stays on the page. The dialog opens again with the same reason, locked, and the same key until a press succeeds. After a plain refusal nothing is read and the dialog opens empty."
+      "notes": "UX-45 on the Receipt after Cancel or Escape in Reprint and Reverse payment with no clear answer (task T113): the Receipt is read again and stays, with its three buttons off until a read works; a read that fails says so with Retry; the focus stays on the page. The dialog opens again with the same reason, locked, and the same key until a press succeeds. After a plain refusal nothing is read and the dialog opens empty, but after a first conflict in Reverse payment the Receipt is read again too (task T118)."
+    },
+    {
+      "test_id": "TEST-FE-2979",
+      "upstream_ids": [
+        "DL-417",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the Customer card beside the Receipt (task T118): it is read again each time the Receipt is, after a saved reversal or reprint, after Retry and after Cancel or Escape of a press with no clear answer, and shows no old amount meanwhile. It says when its own read fails, an old answer that comes late changes nothing, and the focus stays on the page. After a refusal that changed nothing it is not read again."
+    },
+    {
+      "test_id": "TEST-FE-2981",
+      "upstream_ids": [
+        "DL-417",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Reverse payment refused as a conflict at its first press (task T118): the dialog says that the payment changed and its button goes off. Cancel or Escape reads the Receipt and the Customer card again; the Receipt stays, with its three buttons off until a read works, a read that fails says so with Retry, and the focus goes to the message. The dialog opens empty with a new key. Every other refusal keeps its words and reads nothing."
+    },
+    {
+      "test_id": "TEST-FE-2983",
+      "upstream_ids": [
+        "DL-417",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Reprints card after Cancel or Escape of a Reprint with no clear answer (task T118), with none and with one earlier reprint: until a read of the Receipt works it says that it is not known yet if the reprint was recorded, never that nothing was reprinted. After a refusal, a saved reprint or a press of Reverse payment it says what it said before."
     },
     {
       "test_id": "TEST-FE-2779",
@@ -84452,6 +84485,17 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "UX-45 for a person who may record payments but not read Invoices (task T106): Receive payment shows the form with the Customers who have a Lease and a notice without Retry, or only a notice when nobody can be listed, also when the rights arrive late. The Invoice list is not asked for, the same payment is sent as with the right, and the Receipt prints with Invoice numbers that are no links. A failed Invoice list still says that it could not be loaded."
+    },
+    {
+      "test_id": "TEST-FE-2985",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt inside its real page for a person who may read neither Customers nor Leases (task T118), for a tenant and a guest: it prints while the Invoices are read for the first time and after that read failed, with a notice without Retry that says what is missing. While the rights are not known, and for a person who may read one of the two lists or both, it still does not print then."
     },
     {
       "test_id": "TEST-FE-2784",
@@ -84887,6 +84931,16 @@
       "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
       "status": "implemented",
       "notes": "UX-42 in Issue Invoice (task T113): while a press runs, and after a refusal at a first press, the focus stays in the checkbox, the Due Date box or the reason box, and none of them can be changed while it runs."
+    },
+    {
+      "test_id": "TEST-FE-2987",
+      "upstream_ids": [
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Customer card beside an Invoice (task T118): after a saved Issue, Adjust or Void, also when a press with no clear answer came before it, the card is read again and shows no old amount meanwhile. It says when its own read fails, and an old answer that comes late changes nothing. After a refusal that changed nothing it is not read again."
     },
     {
       "test_id": "TEST-FE-2787",

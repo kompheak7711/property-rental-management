@@ -189,7 +189,9 @@ export function PaymentsPage({
         data={data}
         key={`${propertyId}:${receiptOf}`}
         language={language}
+        mayCustomerList={mayCustomerList}
         mayInvoices={mayInvoices}
+        mayLeaseList={mayLeaseList}
         mayReprint={may("receipts.reprint")}
         mayReverse={
           may("payments.reverse") &&

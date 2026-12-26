@@ -4596,3 +4596,93 @@ describe("UX-45 Receive payment and the Receipt: a person who may not read Invoi
     );
   });
 });
+
+describe("UX-45 the Receipt: a person who may read neither Customers nor Leases", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("TEST-FE-2985 (UX-45) a person who may read neither Customers nor Leases can print the Receipt while the Invoices are read for the first time and after that read failed, with the notice that says what is missing and without Retry; while the rights are not known, and for a person who may read one of the two lists or both, it still does not print then", async () => {
+    const LOADING = receiptWords("off", null, null, LOADING_NOTICE);
+    const NO_NAME = receiptWords("off", null, null, NAME_FAILED);
+    const NEITHER = receiptWords("on", null, null, NAME_AND_UNIT_NOT_SEEN);
+
+    for (const [id, name, amount] of [
+      [TENANT, "Test Tenant", "400.00"],
+      [GUEST, "Test Guest", "120.00"],
+    ] as const) {
+      const who = `the Receipt of ${name}`;
+      const open = (lists: ReturnType<typeof threeLists>, known = true) =>
+        openWithLists(lists, RECEIPT_PAGE, {
+          known,
+          payments: api(receiptCalls(id)),
+        });
+
+      // 1. What stays as it is: a read may still bring the name.
+      for (const [what, more] of [
+        ["the right to both", ["leases.read", "customers.read"]],
+        ["only the right to Leases", ["leases.read"]],
+        ["only the right to Customers", ["customers.read"]],
+        ["only the right to manage Customers", ["customers.manage"]],
+      ] as const) {
+        const lists = threeLists([...RECEIVE_RIGHTS, ...more]);
+        lists.hold();
+        await open(lists);
+        const where = `${who}, ${what}`;
+        expectReceipt(`${where}, the first read runs`, LOADING);
+        lists.fail("Invoice");
+        await lists.release();
+        expectReceipt(`${where}, the Invoice list fails`, NO_NAME);
+      }
+
+      // 2. Neither right: no read could bring the name or the Unit.
+      const neither = `${who}, no right to Leases or Customers`;
+      let lists = threeLists(RECEIVE_RIGHTS);
+      lists.hold();
+      await open(lists);
+      expectReceipt(`${neither}, the first read runs`, NEITHER);
+      lists.fail("Invoice");
+      await lists.release();
+      expectReceipt(`${neither}, the Invoice list fails`, NEITHER);
+      expectAsked(neither, lists, { Lease: 0, Customer: 0 });
+
+      lists = threeLists(RECEIVE_RIGHTS);
+      lists.hold();
+      await open(lists);
+      await lists.release();
+      expectReceipt(`${neither}, the first read works`, NEITHER);
+
+      // The app reads the rights a moment after the sign-in.
+      lists = threeLists(RECEIVE_RIGHTS);
+      lists.hold();
+      const late = await open(lists, false);
+      expectReceipt(`${neither}, the rights are not known yet`, LOADING);
+      await late.rightsArrive();
+      expectReceipt(`${neither}, the rights arrive, a read runs`, NEITHER);
+      lists.fail("Invoice");
+      await lists.release();
+      expectReceipt(`${neither}, the rights arrive, the read fails`, NEITHER);
+
+      // View Receipt after a payment: the page had its data, and reads again.
+      lists = threeLists(RECEIVE_RIGHTS);
+      const server = paymentServer([]);
+      await openWithLists(lists, RECEIVE, {
+        known: true,
+        payments: api({
+          payable: server.payable,
+          receive: server.receive,
+          ...receiptCalls(id),
+        }),
+      });
+      await typePayment(id, amount);
+      lists.hold();
+      await sendPayment();
+      await viewReceipt();
+      const later = `${neither}, View Receipt after the payment`;
+      expectReceipt(`${later}, a later read runs`, NEITHER);
+      lists.fail("Invoice");
+      await lists.release();
+      expectReceipt(`${later}, a later read fails`, NEITHER);
+    }
+  });
+});
