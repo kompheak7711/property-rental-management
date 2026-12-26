@@ -5646,10 +5646,10 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 ## DL-426 — Joint Inspection form: the messages say only what is known, and name what did not go through
 
 - **Type:** `OWNER DECISION` (owner, task T123 part 2B, 26/12/2026: "yes", in answer to the line "While I am out: go for plans when pm agrees, all recommended. Stop 14: A when the session and pm both recommend A. Merge each when approved and green. Everything else waits for me"). The go for this plan was given under that line; the owner had not seen the plan. No route, database, right or saved value changes.
-- **A photo, a signature, a photo removal or Finish** is named above the list. No clear answer: "… it is not known if this was saved in the inspection: Bedroom · Bed, A photo. Check the inspection." Refused: "This did not go through: Finish." with the reason. A photo that is refused for another reason than its size, its kind or the photos folder stays in the list, as before.
+- **A photo, a signature, a photo removal or Finish** is named above the list. No clear answer: "… it is not known if this was saved in the inspection: Bedroom · Bed, A photo. Check the inspection." Refused: "This did not go through: Finish." with the reason. A photo that the server does not take (its size, its kind, a sixth photo of a line, the photos folder) is named above the list. A photo refused for another reason stays in the list.
 - **The photos folder.** A 503 whose reason names the photos folder is a refusal: the page keeps the sentence about the folder and does not say that it is not known. The server sends this 503 with no reason today, so in the app such an answer still counts as no clear answer.
 - **These lines stay** until the button "Close" under them, or until the same thing is done again. "Do not save these changes" does not take them away.
-- **Finished meanwhile.** The list holds only what is not in the finished inspection: "This inspection is finished. These changes are not in it:". The app then knows if a change was saved, so it does not say any more that this is not known. A Finish that lost its answer shows "… is done.", also when only "Try again" brings that read.
+- **Finished meanwhile.** The list holds only what is not in the finished inspection: "This inspection is finished. These changes are not in it:". The app then knows if a change was saved, so it does not say any more that this is not known. For a photo, a signature or a removal the line that it is not known stays until Close. A Finish that lost its answer shows "… is done.", also when only "Try again" brings that read.
 - **"(saved now: …)"** shows only after the read worked.
 - **A removed photo with a failed read after it.** The page says that the photo is removed, and "Try again" reads again.
 - **My own save that lost its answer** is not taken for somebody else's change of a box in which I typed on.
@@ -5658,6 +5658,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Not built by this entry (part 2C of T123).** "This was not saved" after a start or a replacement with no clear answer; a late start that closes a form with text in it; the list does not name a tick of somebody else that Good takes off or a meter photo of somebody else that is replaced; a wrong key count; two buttons that are too wide at 320 px. The line of UX-45 follows in 2C. A later task: leaving does not ask about the reason of a replacement or a drawn signature that is not saved.
 - **Tests.** New: TEST-FE-2988. Changed: TEST-FE-2968 and TEST-FE-2974 (new words). **Khmer:** no new text (DL-406).
 - **Links:** DL-406, DL-420, DL-424; UI-015, UI-017, UX-42, UX-45.
+- **Decision date:** 2026-12-26.
+
+## DL-428 — Joint Inspection form: a step that is saved late is not called refused or somebody else's change
+
+- **Type:** `OWNER DECISION` (owner, task T123 part 2C, 26/12/2026: "yes", in answer to the line "While I am out: go for plans when pm agrees, all recommended. Stop 14: A when the session and pm both recommend A. Merge each when approved and green. Everything else waits for me"). The go for this plan was given under that line; the owner had not seen the plan. No route, database, right or saved value changes.
+- **Before.** The form forgot a step with no clear answer at the first read that worked. When the server saved it only after that read, the page called it refused, or somebody else's change.
+- **Rule.** The form remembers a change or a Finish with no clear answer until a read shows a higher version or a finished inspection. The server takes a step only at the version it was sent at, so such a read settles it.
+- **A change saved late.** When a save is then refused because the inspection changed, the page says "This inspection has changed since the app last read it." It says "Someone changed this inspection meanwhile." only when the read shows more than the person's own change. The person's own late change does not stop what waits, and a box in which they typed on is saved as usual.
+- **A Finish done late.** When a later read shows the inspection finished, the page says "… is done." It does not say who finished it. A second Finish that is refused because the inspection is finished stays "not known" until a read works.
+- **Finished.** When nothing is left in the list, the reason is "This inspection is finished.", whatever step did not go through.
+- **Signatures.** Each new read that shows both signatures gone says "A change after signing clears both signatures. Sign again." This goes when both are there again.
+- **The list names what goes with a change.** Good takes both ticks off, and "Tenant caused" takes "Caused by a pet" with it: each saved tick that goes has its own line. A meter photo that takes the place of a saved one has "(it replaces the photo that is saved now)", only after the read worked.
+- **Replaces.** In "Not built by this entry" of DL-420, DL-424 and DL-426 the sentences about a tick and a meter photo of somebody else.
+- **Not built by this entry (part 2D of T123).** "This was not saved" after a start or a replacement with no clear answer; a late start that closes a form with text in it; a wrong key count; the buttons that are too wide at 320 px. The line of UX-45 follows in 2D. A meter photo of somebody else is still replaced with no question when no save stops: only the server could stop that.
+- **Tests.** New: TEST-FE-2990. **Khmer:** no new text (DL-406).
+- **Links:** DL-406, DL-420, DL-424, DL-426; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-26.
 
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet

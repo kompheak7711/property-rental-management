@@ -190,6 +190,10 @@ const TEXT = {
     "Someone changed this inspection meanwhile.",
     "មានគេកែប្រែការត្រួតពិនិត្យនេះក្នុងពេលនោះ។",
   ],
+  // DL-428: it can be the person's own change, so nobody is named.
+  e_changed: englishOnly(
+    "This inspection has changed since the app last read it.",
+  ),
   // T123 (DL-420): after a save that does not go through.
   e_not_known: englishOnly(
     "The app did not get a clear answer, so it is not known if this was saved in the inspection.",
@@ -204,6 +208,7 @@ const TEXT = {
   is_finished: englishOnly("This inspection is finished."),
   wait_one: englishOnly("{0} (saved now: {1})"),
   wait_good: englishOnly("{0} (saved now: {1}; this line is {2})"),
+  wait_replaces: englishOnly("{0} (it replaces the photo that is saved now)"),
   box_gone: englishOnly(
     "The box you typed in is gone. Your text is in the list.",
   ),

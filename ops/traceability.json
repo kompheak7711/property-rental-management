@@ -84713,6 +84713,18 @@
       "notes": "Joint Inspection, the messages of the form (task T123, UX-42, UX-45). A photo, a signature, a photo removal and Finish are named when they get no clear answer or are refused, and a 503 that names the photos folder is a refusal. That line stays beside a later message and when another step works, until Close or until the same thing is done again. When somebody else finished the inspection, the list has only what is not in it. The value saved now shows only after a read that worked. A photo that is removed is named as removed when the read after it fails. A Finish that lost its answer shows as done, also after Try again. The person's own reading whose answer was lost is not somebody else's change, and somebody else's reading still asks. When somebody else's Finish takes away the box with a reading in a wrong form, the cursor goes to the message that names it."
     },
     {
+      "test_id": "TEST-FE-2990",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-428"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, a step that the server does only after its answer was lost (task T123, UX-45). A Finish done late shows as done, also when a second Finish is refused or its read fails first. A change saved late is not called somebody else's change, and a read with more than that change is. The page says that both signatures were cleared after any read that shows it, until both are there again. A finished inspection with nothing left in the list says that it is finished, whatever step was lost or refused. The list names each saved tick that Good or \"Tenant caused\" takes off, and a meter photo that takes the place of a saved one, only after a read that worked."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"
