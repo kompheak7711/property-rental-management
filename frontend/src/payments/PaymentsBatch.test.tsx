@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,11 +16,26 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { CustomerApi, CustomerDetail } from "../customerClient";
-import type { CustomerLedgerApi, LedgerReply } from "../customerLedgerClient";
+import {
+  type CustomerApi,
+  type CustomerDetail,
+  CustomerRequestError,
+  CustomerUnavailableError,
+} from "../customerClient";
+import {
+  type CustomerLedgerApi,
+  CustomerLedgerError,
+  type LedgerReply,
+} from "../customerLedgerClient";
 import type { InvoicesData } from "../invoices/invoicesData";
 import type { LeaseResource } from "../leaseClient";
 import { lt } from "../leases/text";
+import {
+  ExportGoneError,
+  ExportRefusedError,
+  ReportsNotAllowedError,
+  ReportsUnavailableError,
+} from "../reportsClient";
 import { FormLayout } from "../shell/layouts";
 import { PayerCard, type PayerCardReads } from "./PayerCard";
 import type { PayableItem } from "./payFor";
@@ -754,6 +770,392 @@ describe("UI v81 module batch 2: the payer's Customer card", () => {
     );
     expect(screen.getByText("—", { selector: ".ui-who-name" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open Customer" })).toBeNull();
+  });
+
+  it("TEST-FE-2995 (UX-42, UX-45) when a read of the Customer card really fails the card shows one Retry, under Unpaid Invoices, as soon as it fails; Retry reads the whole card again, shows no old amount meanwhile and puts the focus on the title of the card; a read that the person has no right to, a Customer that is not found and a read that the page does not ask for bring no Retry", async () => {
+    const READING = "Reading…";
+    const NOT_READ = "Could not be read now.";
+    type Part = "Customer" | "paid-on-time" | "ledger";
+    const PARTS: readonly Part[] = ["Customer", "paid-on-time", "ledger"];
+    interface Amounts {
+      phone: string;
+      onTime: number;
+      credit: number;
+      owed: number;
+    }
+    const BEFORE: Amounts = {
+      phone: "012 000 128",
+      onTime: 9,
+      credit: 2_500,
+      owed: 38_500,
+    };
+    const AFTER: Amounts = {
+      phone: "012 000 129",
+      onTime: 8,
+      credit: 1_100,
+      owed: 52_000,
+    };
+    type Errors = Partial<Record<Part, Error>>;
+
+    const settle = () =>
+      act(async () => {
+        await new Promise((done) => {
+          setTimeout(done, 0);
+        });
+      });
+
+    /** The card of this payer, on a server whose reads can fail or wait. */
+    const open = async (
+      errors: Errors,
+      held: readonly Part[] = [],
+      overrides: Partial<PayerCardReads> = {},
+    ) => {
+      cleanup();
+      const server = { has: BEFORE, errors, held };
+      let waiting: { part: Part; end: () => void }[] = [];
+      /** A read gets what the server has when it is asked for. */
+      const answer = <T,>(part: Part, value: (has: Amounts) => T) =>
+        new Promise<T>((resolve, reject) => {
+          const error = server.errors[part];
+          const found = value(server.has);
+          const end = () => {
+            if (error === undefined) resolve(found);
+            else reject(error);
+          };
+          if (server.held.includes(part)) waiting.push({ part, end });
+          else end();
+        });
+      const { card, get, read, customerPaidOnTime } = reads(overrides);
+      get.mockImplementation((id) =>
+        answer(
+          "Customer",
+          ({ phone }) =>
+            ({
+              customer_id: id,
+              legal_name: DATA.names.get(id) ?? "",
+              phone_number: phone,
+              active: true,
+            }) as CustomerDetail,
+        ),
+      );
+      read.mockImplementation(() =>
+        answer(
+          "ledger",
+          ({ credit, owed }) =>
+            ({
+              section: "history",
+              items: [],
+              position: {
+                credit_usd_cents: String(credit),
+                total_owed_usd_cents: String(owed),
+              },
+            }) as unknown as LedgerReply,
+        ),
+      );
+      customerPaidOnTime.mockImplementation(() =>
+        answer("paid-on-time", ({ onTime }) => ({
+          on_time: onTime,
+          invoice_count: 11,
+        })),
+      );
+      const payer = (customerId: string) => (
+        <PayerCard
+          customerId={customerId}
+          data={DATA}
+          headingId="payer"
+          language="en"
+          propertyId="property-1"
+          reads={card}
+          today="2026-11-12"
+        />
+      );
+      const view = render(payer(LIM));
+      await settle();
+      return {
+        server,
+        /** The reads that wait now; they are taken out, so that they can end later. */
+        take: () => {
+          const taken = waiting;
+          waiting = [];
+          return taken;
+        },
+        counts: () =>
+          `${String(get.mock.calls.length)}, ${String(customerPaidOnTime.mock.calls.length)} and ${String(read.mock.calls.length)} read(s)`,
+        show: async (customerId: string) => {
+          view.rerender(payer(customerId));
+          await settle();
+        },
+      };
+    };
+    type Page = Awaited<ReturnType<typeof open>>;
+    const end = async (taken: ReturnType<Page["take"]>) => {
+      for (const one of taken) one.end();
+      await settle();
+    };
+
+    const cardBox = () => {
+      const box = document.getElementById("payer")?.closest("section");
+      if (!box) throw new Error("no Customer card");
+      return box;
+    };
+    const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+    /** The four lines of the card; `instead`: the words in place of what a read brings. */
+    const linesWith = (
+      { phone, onTime, credit, owed }: Amounts,
+      instead: Partial<Record<Part, string>> = {},
+    ) =>
+      `Phone "${instead.Customer ?? phone}", Paid on time "${instead["paid-on-time"] ?? `${String(onTime)} of 11 Invoices`}", Customer Credit "${instead.ledger ?? dollars(credit)}", Unpaid Invoices "${instead.ledger ?? dollars(owed)}"`;
+    const linesNow = () => {
+      const [phone, onTime, credit] = [
+        ...cardBox().querySelectorAll("dd:not(.note)"),
+      ].map((entry) => entry.textContent.trim());
+      const owed = cardBox()
+        .querySelector(".ui-well .line > b:last-child")
+        ?.textContent.trim();
+      return `Phone "${phone ?? "not there"}", Paid on time "${onTime ?? "not there"}", Customer Credit "${credit ?? "not there"}", Unpaid Invoices "${owed ?? "not there"}"`;
+    };
+
+    const retries = () =>
+      [...cardBox().querySelectorAll("button")].filter(
+        (button) => button.textContent.trim() === "Retry",
+      );
+    const retryNow = () => {
+      const [button, ...more] = retries();
+      if (button === undefined) return "no Retry";
+      if (more.length > 0) return `${String(more.length + 1)} Retry buttons`;
+      const named = within(cardBox())
+        .queryAllByRole("button", { name: "Retry: Customer" })
+        .includes(button);
+      const well = cardBox().querySelector(".ui-well");
+      const under =
+        well !== null &&
+        (well.compareDocumentPosition(button) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0;
+      return !named
+        ? 'Retry on the card, not named "Retry: Customer"'
+        : !under
+          ? "Retry on the card, not under Unpaid Invoices"
+          : "Retry on the card";
+    };
+    const focusNow = () => {
+      const place = document.activeElement;
+      if (place === null || place === document.body) return "nowhere";
+      return place === document.getElementById("payer")
+        ? "on the title of the card"
+        : `on "${place.textContent.trim()}"`;
+    };
+    const same = (where: string, wanted: string, found: string) => {
+      expect
+        .soft(found, `${where}: expected ${wanted}; found ${found}`)
+        .toBe(wanted);
+    };
+    const sees = (where: string, retry: boolean, lines: string) => {
+      same(where, retry ? "Retry on the card" : "no Retry", retryNow());
+      same(`${where}, the lines`, lines, linesNow());
+    };
+    /** Presses Retry as a browser does, with the focus on it; false when it is not there. */
+    const pressRetry = async () => {
+      const [button] = retries();
+      if (button === undefined) return false;
+      button.focus();
+      fireEvent.click(button);
+      await settle();
+      return true;
+    };
+
+    // 1. What stays as it is: every read works, or a new read could never help.
+    await open({});
+    sees("every read works", false, linesWith(BEFORE));
+    const never: [what: string, errors: Errors][] = [
+      [
+        "the Customer read is refused (401, 403 or 404)",
+        { Customer: new CustomerUnavailableError() },
+      ],
+      ...[401, 403, 404, 422].map((status): [string, Errors] => [
+        `the ledger read is refused (${String(status)})`,
+        { ledger: new CustomerLedgerError("HTTP_REJECTION", status) },
+      ]),
+      [
+        "the paid-on-time read is refused (401 or 403)",
+        { "paid-on-time": new ReportsNotAllowedError() },
+      ],
+      [
+        "the paid-on-time read is refused (404)",
+        { "paid-on-time": new ExportGoneError() },
+      ],
+      [
+        "the paid-on-time read is refused (422)",
+        { "paid-on-time": new ExportRefusedError() },
+      ],
+    ];
+    const notRead = (errors: Errors) =>
+      Object.fromEntries(
+        PARTS.filter((part) => errors[part] !== undefined).map((part) => [
+          part,
+          NOT_READ,
+        ]),
+      );
+    for (const [what, errors] of never) {
+      await open(errors);
+      sees(what, false, linesWith(BEFORE, notRead(errors)));
+    }
+    const notAsked: [
+      what: string,
+      overrides: Partial<PayerCardReads>,
+      instead: Partial<Record<Part, string>>,
+      counts: string,
+    ][] = [
+      [
+        "no right to Customers",
+        { mayCustomers: false },
+        { Customer: NOT_READ },
+        "0, 1 and 1 read(s)",
+      ],
+      [
+        "no right to Invoices",
+        { mayInvoices: false },
+        { "paid-on-time": NOT_READ },
+        "1, 0 and 1 read(s)",
+      ],
+      [
+        "a page that does not ask for the ledger",
+        { ledgerApi: undefined },
+        { ledger: NOT_READ },
+        "1, 1 and 0 read(s)",
+      ],
+      [
+        "a page that does not ask for paid-on-time",
+        { reports: undefined },
+        { "paid-on-time": NOT_READ },
+        "1, 0 and 1 read(s)",
+      ],
+    ];
+    for (const [what, overrides, instead, counts] of notAsked) {
+      const page = await open({}, [], overrides);
+      sees(what, false, linesWith(BEFORE, instead));
+      same(what, counts, page.counts());
+    }
+
+    // 2. One read fails: a connection, a 5xx, or an answer that cannot be read.
+    const fails: [part: Part, how: string, error: Error][] = [
+      ["Customer", "", new CustomerRequestError()],
+      ["paid-on-time", "", new ReportsUnavailableError()],
+      ["ledger", "", new CustomerLedgerError("UNAVAILABLE")],
+      ["ledger", " (500)", new CustomerLedgerError("HTTP_REJECTION", 500)],
+      ["ledger", " (503)", new CustomerLedgerError("HTTP_REJECTION", 503)],
+      [
+        "ledger",
+        " (an answer that cannot be read)",
+        new CustomerLedgerError("INVALID_RESPONSE", 200),
+      ],
+    ];
+    const ALL_READING = linesWith(BEFORE, {
+      Customer: READING,
+      "paid-on-time": READING,
+      ledger: READING,
+    });
+    for (const [part, how, error] of fails) {
+      const errors: Errors = { [part]: error };
+      let where = `only the ${part} read fails${how}`;
+      const page = await open(errors);
+      sees(where, true, linesWith(BEFORE, notRead(errors)));
+      same(`${where}, the focus`, "nowhere", focusNow());
+
+      // Retry runs and fails again, then it works, with new amounts.
+      page.server.held = PARTS;
+      if (!(await pressRetry())) continue;
+      where = `${where}, Retry`;
+      sees(`${where} runs`, false, ALL_READING);
+      same(`${where} runs`, "2, 2 and 2 read(s)", page.counts());
+      same(`${where} runs, the focus`, "on the title of the card", focusNow());
+      await end(page.take());
+      sees(`${where} fails too`, true, linesWith(BEFORE, notRead(errors)));
+      page.server.errors = {};
+      page.server.has = AFTER;
+      await pressRetry();
+      sees(`${where} runs again`, false, ALL_READING);
+      await end(page.take());
+      where = `${where} works at last`;
+      sees(where, false, linesWith(AFTER));
+      same(where, "3, 3 and 3 read(s)", page.counts());
+      same(`${where}, the focus`, "on the title of the card", focusNow());
+    }
+
+    // 3. Retry shows as soon as one read failed. An old answer that comes after it changes nothing.
+    for (const [part, , error] of fails.slice(0, 3)) {
+      const others = PARTS.filter((one) => one !== part);
+      let where = `the ${part} read fails while the others run`;
+      const page = await open({ [part]: error }, others);
+      sees(
+        where,
+        true,
+        linesWith(BEFORE, {
+          ...Object.fromEntries(others.map((one) => [one, READING])),
+          [part]: NOT_READ,
+        }),
+      );
+      const old = page.take();
+      page.server.errors = {};
+      page.server.has = AFTER;
+      page.server.held = PARTS;
+      if (!(await pressRetry())) continue;
+      await end(old);
+      where = `${where}, Retry runs and the old answers come`;
+      sees(where, false, ALL_READING);
+      await end(page.take());
+      sees(`${where}, then the new ones`, false, linesWith(AFTER));
+    }
+
+    // 4. Every read fails: still one Retry.
+    const everyError: Errors = {
+      Customer: new CustomerRequestError(),
+      "paid-on-time": new ReportsUnavailableError(),
+      ledger: new CustomerLedgerError("UNAVAILABLE"),
+    };
+    let page = await open(everyError);
+    sees("every read fails", true, linesWith(BEFORE, notRead(everyError)));
+
+    // 5. One line lacks the right and another read really failed: Retry is for the one that failed.
+    page = await open({ ledger: new CustomerLedgerError("UNAVAILABLE") }, [], {
+      mayCustomers: false,
+    });
+    let where = "no right to Customers, and the ledger read fails";
+    sees(
+      where,
+      true,
+      linesWith(BEFORE, { Customer: NOT_READ, ledger: NOT_READ }),
+    );
+    page.server.errors = {};
+    if (await pressRetry()) {
+      where = `${where}, then Retry works`;
+      sees(where, false, linesWith(BEFORE, { Customer: NOT_READ }));
+      same(where, "0, 2 and 2 read(s)", page.counts());
+    }
+    const refusedAndFailed: Errors = {
+      ledger: new CustomerLedgerError("HTTP_REJECTION", 403),
+      "paid-on-time": new ReportsUnavailableError(),
+    };
+    page = await open(refusedAndFailed);
+    where = "the ledger read is refused (403), and the paid-on-time read fails";
+    sees(where, true, linesWith(BEFORE, notRead(refusedAndFailed)));
+    page.server.errors = { ledger: refusedAndFailed.ledger };
+    if (await pressRetry())
+      sees(
+        `${where}, then Retry works`,
+        false,
+        linesWith(BEFORE, { ledger: NOT_READ }),
+      );
+
+    // 6. Another Customer on the same page: the Retry of the one before goes.
+    page = await open({ ledger: new CustomerLedgerError("UNAVAILABLE") });
+    page.server.errors = {};
+    page.server.held = PARTS;
+    await page.show(DARA);
+    where = "a read failed, then another Customer";
+    sees(where, false, ALL_READING);
+    await end(page.take());
+    sees(`${where}, every read works`, false, linesWith(BEFORE));
   });
 });
 

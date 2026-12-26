@@ -524,7 +524,7 @@ describe("V1-058 R5c-3 Receipt page", () => {
       within(screen.getByRole("article")).getByText(/REVERSED/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Not matched to an Invoice yet."),
+      screen.getByText("This payment was reversed, so it pays nothing."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reprint" })).toBeNull();
     expect(
@@ -2656,7 +2656,7 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
     report("The focus while the Customer card is read again");
   });
 
-  it("TEST-FE-2981 (UX-42, UX-45) Reverse payment refused as a conflict at its first press says that the payment changed and turns the button off; Cancel or Escape then reads the Receipt and the Customer card again, the Receipt stays with its three buttons off until a read works, a read that fails says so with Retry, the focus goes to the message, and the window opens empty with a new key; every other refusal keeps its words, and Cancel after it reads nothing", async () => {
+  it("TEST-FE-2981 (UX-42, UX-45) Reverse payment refused as a conflict at its first press says that the payment changed and turns the button off; Cancel or Escape then reads the Receipt and the Customer card again, the Receipt stays with its three buttons off until a read works, a read that fails says so with Retry, the focus goes to the message, and the window opens empty with a new key; every other refusal, but not a closed Final Settlement or moved money, keeps its words, and Cancel after it reads nothing", async () => {
     const CHANGED_NOT_READ =
       "This payment changed meanwhile, and the Receipt could not be loaded again. This page may be old. Press Retry.";
     /** The Receipt on the page, what is said about its read, its buttons and its Reprints card. */
@@ -2698,12 +2698,6 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
         ),
       ],
       ...[
-        error(
-          "a 409 that the Final Settlement is closed",
-          409,
-          "FINAL_SETTLEMENT_CLOSED",
-        ),
-        error("a 409 that the money was moved", 409, "ALLOCATION_MOVED"),
         error("a 400", 400, "BAD_REQUEST"),
         ...REFUSALS.filter((refusal) => refusal !== CONFLICT),
         NEVER_SENT,
@@ -2903,5 +2897,296 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       }
       reportFirst(`The Reprints card after a Reprint with no answer, ${which}`);
     }
+  });
+
+  it("TEST-FE-2989 (UX-42, UX-45) Reverse payment refused at its first press because the Final Settlement is closed or because the money was moved says why it cannot be reversed here and turns the button off; Cancel or Escape after it reads nothing and puts the focus back on Reverse payment, and the window opens empty with a new key; a conflict and every refusal after a press with no clear answer keep their words", async () => {
+    const CLOSED = error(
+      "a 409 that the Final Settlement is closed",
+      409,
+      "FINAL_SETTLEMENT_CLOSED",
+    );
+    const MOVED = error(
+      "a 409 that the money was moved",
+      409,
+      "ALLOCATION_MOVED",
+    );
+    const open = async (...presses: Answer[]) => {
+      const page = await openBeside(PAID);
+      await pressButton(REVERSE.name);
+      for (const one of presses) await page.press(REVERSE, one);
+      return page;
+    };
+
+    // 1. What stays as it is.
+    const notKnown = windowWith(REVERSE, REVERSE.notKnown, "off", "locked");
+    const stays: [presses: Answer[], wanted: string][] = [
+      [[CONFLICT], windowWith(REVERSE, PAYMENT_CHANGED, "off", "open")],
+      [[NO_RIGHT], windowWith(REVERSE, REVERSE.refused, "on", "open")],
+      [[NO_ANSWER, CLOSED], notKnown],
+      [[NO_ANSWER, MOVED], notKnown],
+    ];
+    for (const [presses, wanted] of stays) {
+      await open(...presses);
+      check(
+        `Reverse payment, ${presses.map(({ how }) => how).join(" and then ")}`,
+        wanted,
+        windowNow(REVERSE),
+      );
+    }
+    reportFirst("Reverse payment, the answers that keep their words");
+
+    // 2. The two refusals that stay the same at each press.
+    const refusals: [refusal: Answer, says: string][] = [
+      [
+        CLOSED,
+        "The payment was not reversed. It is part of a closed Final Settlement, so it cannot be reversed here.",
+      ],
+      [
+        MOVED,
+        "The payment was not reversed. Some of its money was moved after it was received, so it cannot be reversed here.",
+      ],
+    ];
+    for (const [refusal, says] of refusals) {
+      for (const how of ["Cancel", "Escape"] as const) {
+        let where = `Reverse payment, ${refusal.how}`;
+        const page = await open(refusal);
+        const refused = windowWith(REVERSE, says, "off", "open");
+        check(where, refused, windowNow(REVERSE));
+        await page.press(REVERSE, refusal);
+        check(
+          `${where}, pressed again`,
+          `${refused}, sent 1 time(s)`,
+          `${windowNow(REVERSE)}, sent ${String(page.reversals.length)} time(s)`,
+        );
+        const sent = page.reversals.length;
+
+        // Nothing changed, so the Receipt is not old and nothing is read.
+        await leaveWindow(how);
+        where = `${where}, then ${how}`;
+        check(
+          where,
+          "no window, Reverse payment on, Reprint on, Print Receipt on, 1 read(s) of the Receipt",
+          `${windowNow(REVERSE)}, ${["Reverse payment", "Reprint", "Print Receipt"].map((name) => buttonIn(document, name)).join(", ")}, ${page.receiptReads()}`,
+        );
+        checkCard(`${where}, the Customer card`, page, PAID, 1);
+        check(`${where}, the focus`, 'on "Reverse payment"', focusPlace());
+
+        await pressButton(REVERSE.name);
+        check(
+          `${where}, opened again`,
+          `${windowWith(REVERSE, null, "on", "open")}, "" with ""`,
+          `${windowNow(REVERSE)}, ${reasonNow()}`,
+        );
+        await page.press(REVERSE, refusal);
+        const keys = page.reversals.map((call) => call[2]);
+        check(
+          `${where}, opened again and pressed`,
+          `${refused}, with a new key`,
+          `${windowNow(REVERSE)}, ${keys.length === sent + 1 && !keys.slice(0, sent).includes(keys[sent] ?? "") ? "with a new key" : "without a new key"}`,
+        );
+      }
+      reportFirst(`Reverse payment, ${refusal.how}`);
+    }
+  });
+
+  it("TEST-FE-2991 (UX-45, UI-017) after a reversal the Receipt names the amount of the payment and says what is owed again or taken back, by what the payment paid, and Paid for says that the payment pays nothing, while the Receipt is read again, when that read fails and after Retry; the words of an earlier reprint go; a payment that is not reversed and has no lines keeps its words", async () => {
+    const REVERSED_NOTICE =
+      "This payment was reversed. The Receipt stays with its number; the money pays nothing.";
+    const NOT_READ =
+      "This payment is reversed. Do not reverse it again. The Receipt could not be loaded again, so it cannot print yet.";
+    const PAYS_NOTHING = '"This payment was reversed, so it pays nothing."';
+    const OWED_AGAIN = "What it paid is owed again.";
+    const TAKEN_BACK = "Its Customer Credit is taken back.";
+
+    const textsOf = (entries: Iterable<Element>) =>
+      [...entries].map((entry) => `"${entry.textContent.trim()}"`).join(", ") ||
+      "nothing";
+    /** The green messages of the page. */
+    const messagesNow = () =>
+      textsOf(document.querySelectorAll(".ui-notice.ok p"));
+    /** The warnings of the page. */
+    const warningsNow = () =>
+      textsOf(document.querySelectorAll(".ui-notice.warn p"));
+    const paidForNow = () =>
+      textsOf(
+        document
+          .getElementById("h-mt")
+          ?.closest("section")
+          ?.querySelectorAll("p, .ui-apps > li") ?? [],
+      );
+
+    const invoiceLine = (number: string, amount: number) => ({
+      kind: "INVOICE" as const,
+      invoiceId: `inv-${number}`,
+      invoiceNumber: number,
+      category: "RENT",
+      dueDate: "2026-10-05",
+      depositType: null,
+      amount,
+    });
+    const chargeLine = (amount: number) => ({
+      ...invoiceLine("INV260007", amount),
+      kind: "LATE_PAYMENT_CHARGE" as const,
+      category: null,
+    });
+    const creditLine = (amount: number) => ({
+      kind: "CREDIT" as const,
+      invoiceId: null,
+      invoiceNumber: null,
+      category: null,
+      dueDate: null,
+      depositType: null,
+      amount,
+    });
+    /** A payment in dollars; what its lines do not use is left over. */
+    const paid = (
+      usdCents: number,
+      lines: ReceiptView["lines"],
+    ): ReceiptView => ({
+      ...RECEIPT,
+      currency: "USD",
+      receivedMinor: usdCents,
+      usdCents,
+      rate: null,
+      lines,
+      left: usdCents - lines.reduce((sum, line) => sum + line.amount, 0),
+    });
+    const reversedOf = (view: ReceiptView): ReceiptView => ({
+      ...view,
+      status: "REVERSED",
+      left: 0,
+      lines: [],
+    });
+
+    // 1. What stays as it is: a payment that is not reversed and pays nothing yet.
+    await openBeside({ ...PAID, view: paid(12_300, []) });
+    check(
+      "a payment that is not matched yet",
+      'messages nothing, warnings nothing, under Paid for "Not matched to an Invoice yet.", "Left over: $123.00. Ask the Customer: keep it as Credit, or refund it."',
+      `messages ${messagesNow()}, warnings ${warningsNow()}, under Paid for ${paidForNow()}`,
+    );
+    reportFirst("Paid for, a payment that is not reversed");
+
+    // 2. The message, by what the payment paid. No words name an amount of a line.
+    const kinds: [what: string, view: ReceiptView, message: string][] = [
+      [
+        "that paid one Invoice",
+        paid(40_100, [invoiceLine("INV260007", 40_100)]),
+        `Payment of $401.00 reversed. ${OWED_AGAIN}`,
+      ],
+      [
+        "that paid two Invoices and a late-payment charge, with money left over, in riel",
+        RECEIPT,
+        `Payment of $490.00 reversed. ${OWED_AGAIN}`,
+      ],
+      [
+        "that paid only a late-payment charge",
+        paid(4_200, [chargeLine(4_200)]),
+        `Payment of $42.00 reversed. ${OWED_AGAIN}`,
+      ],
+      [
+        "kept as Credit",
+        paid(123_400, [creditLine(123_400)]),
+        `Payment of $1,234.00 reversed. ${TAKEN_BACK}`,
+      ],
+      [
+        "that paid an Invoice and was kept as Credit for the rest",
+        paid(50_500, [invoiceLine("INV260007", 40_100), creditLine(10_400)]),
+        `Payment of $505.00 reversed. ${OWED_AGAIN} ${TAKEN_BACK}`,
+      ],
+      ["that paid nothing yet", paid(6_700, []), "Payment of $67.00 reversed."],
+    ];
+    /** Each check of the page after a reversal: the message, the warnings and Paid for. */
+    const sees = (where: string, message: string, readFailed: boolean) => {
+      check(where, `"${message}"`, messagesNow());
+      check(
+        `${where}, the warnings`,
+        [...(readFailed ? [NOT_READ] : []), REVERSED_NOTICE]
+          .map((text) => `"${text}"`)
+          .join(", "),
+        warningsNow(),
+      );
+      check(`${where}, under Paid for`, PAYS_NOTHING, paidForNow());
+    };
+    for (const [what, view, message] of kinds) {
+      const page = await openBeside({ ...PAID, view });
+      await pressButton(REVERSE.name);
+      await page.press(REVERSE, SAVED, {
+        ...REVERSED,
+        view: reversedOf(view),
+      });
+      sees(`after a reversal of a payment ${what}`, message, false);
+    }
+    report("The words after a reversal, by what the payment paid");
+
+    // 3. A reprint was saved before it in the same visit. Its words go, and the Reprints card keeps
+    // the reprint, or says that the newest one is not in it.
+    const message = `Payment of $490.00 reversed. ${OWED_AGAIN}`;
+    for (const reprintRead of [true, false]) {
+      let where = `a reprint is saved and its read ${reprintRead ? "works" : "fails"}`;
+      const page = await openBeside(PAID);
+      await pressButton(REPRINT.name);
+      page.held.receipt = true;
+      await page.press(REPRINT, SAVED, { ...PAID, view: reprintedView });
+      await finish(page.receipt, reprintRead ? "answer" : "fail");
+      check(where, '"Reprint recorded. Print the copy now."', messagesNow());
+      const listed = reprintRead
+        ? "a reprint"
+        : '"The newest reprint is not in this list yet."';
+      await pressButton(REVERSE.name);
+      await page.press(REVERSE, SAVED, {
+        ...REVERSED,
+        view: reversedOf(reprintedView),
+      });
+      where = `${where}, then a reversal`;
+      const seesReprint = (moment: string, failed: boolean, list: string) => {
+        sees(`${where}${moment}`, message, failed);
+        check(`${where}${moment}, under Reprints`, list, reprintsNow());
+      };
+      seesReprint("", false, listed);
+      await finish(page.receipt, "fail");
+      seesReprint(", the read fails", true, listed);
+      await pressButton("Retry");
+      seesReprint(", Retry runs", false, listed);
+      await finish(page.receipt, "answer");
+      seesReprint(", then Retry works", false, "a reprint");
+      reportFirst(where);
+    }
+
+    // 4. A payment that was reversed earlier, or whose reversal is found by the read after Cancel:
+    // this visit saved no reversal that the app knows of, so there is no message.
+    const earlier = (where: string) => {
+      check(where, "nothing", messagesNow());
+      check(`${where}, the warnings`, `"${REVERSED_NOTICE}"`, warningsNow());
+      check(`${where}, under Paid for`, PAYS_NOTHING, paidForNow());
+    };
+    await openBeside(REVERSED);
+    earlier("a payment that was reversed earlier");
+    const page = await openBeside(PAID);
+    await pressButton(REVERSE.name);
+    await page.press(REVERSE, NO_ANSWER, REVERSED);
+    await leaveWindow("Cancel");
+    earlier("no clear answer, then Cancel, and the payment is reversed");
+    reportFirst("A payment that is found reversed");
+
+    // 5. The words stay the same while the Receipt is read again, when that read fails, and after.
+    for (const [what, view, words] of kinds) {
+      const after = { ...REVERSED, view: reversedOf(view) };
+      for (const presses of [[SAVED], [NO_ANSWER, SAVED]]) {
+        const where = `after a reversal of a payment ${what}${presses.length > 1 ? ", saved at the second press" : ""}`;
+        const beside = await openBeside({ ...PAID, view });
+        await pressButton(REVERSE.name);
+        beside.held.receipt = true;
+        for (const one of presses) await beside.press(REVERSE, one, after);
+        sees(`${where}, the read runs`, words, false);
+        await finish(beside.receipt, "fail");
+        sees(`${where}, the read fails`, words, true);
+        await pressButton("Retry");
+        sees(`${where}, Retry runs`, words, false);
+        await finish(beside.receipt, "answer");
+        sees(`${where}, then Retry works`, words, false);
+      }
+    }
+    reportFirst("The words after a reversal while the Receipt is read again");
   });
 });

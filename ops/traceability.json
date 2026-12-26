@@ -84144,7 +84144,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 in Reverse payment refused as a conflict at its first press (task T118): the dialog says that the payment changed and its button goes off. Cancel or Escape reads the Receipt and the Customer card again; the Receipt stays, with its three buttons off until a read works, a read that fails says so with Retry, and the focus goes to the message. The dialog opens empty with a new key. Every other refusal keeps its words and reads nothing."
+      "notes": "UX-42 and UX-45 in Reverse payment refused as a conflict at its first press (task T118): the dialog says that the payment changed and its button goes off. Cancel or Escape reads the Receipt and the Customer card again; the Receipt stays, with its three buttons off until a read works, a read that fails says so with Retry, and the focus goes to the message. The dialog opens empty with a new key. Every other refusal keeps its words and reads nothing; a closed Final Settlement and moved money are in TEST-FE-2989 (task T128)."
     },
     {
       "test_id": "TEST-FE-2983",
@@ -84158,6 +84158,27 @@
       "notes": "UX-45 on the Reprints card after Cancel or Escape of a Reprint with no clear answer (task T118), with none and with one earlier reprint: until a read of the Receipt works it says that it is not known yet if the reprint was recorded, never that nothing was reprinted. After a refusal, a saved reprint or a press of Reverse payment it says what it said before."
     },
     {
+      "test_id": "TEST-FE-2989",
+      "upstream_ids": [
+        "DL-417",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Reverse payment refused at its first press because of a closed Final Settlement or moved money (task T128): the dialog says why the payment cannot be reversed here and its button goes off. Cancel or Escape reads nothing and puts the focus back on Reverse payment, and the dialog opens empty with a new key. A conflict, and every refusal after a press with no clear answer, keep their words."
+    },
+    {
+      "test_id": "TEST-FE-2991",
+      "upstream_ids": [
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt after a reversal (task T128): the message names the amount of the payment and says what is owed again or taken back, by what the payment paid; Paid for says that the payment pays nothing; the message of an earlier reprint goes. The words stay the same while the Receipt is read again, when that read fails and after Retry. A payment that is not reversed and has no lines keeps its words."
+    },
+    {
       "test_id": "TEST-FE-2779",
       "upstream_ids": [
         "DL-390"
@@ -84166,6 +84187,16 @@
       "test_path": "frontend/src/payments/PaymentsBatch.test.tsx",
       "status": "implemented",
       "notes": "Receive payment in Khmer shows every number in Latin digits (UX-50): the form with the payer's Customer card, a riel amount the app rate refuses, the confirm dialog and the saved page show no Khmer digit."
+    },
+    {
+      "test_id": "TEST-FE-2995",
+      "upstream_ids": [
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsBatch.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the Customer card (task T128): when one of its three reads fails, the card shows one Retry under Unpaid Invoices as soon as it fails. Retry reads the whole card again, shows no old amount meanwhile and puts the focus on the title of the card. A read that the person has no right to, a Customer that is not found and a read that the page does not ask for bring no Retry."
     },
     {
       "test_id": "TEST-FE-2780",
@@ -84496,6 +84527,17 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "UX-45 on the Receipt inside its real page for a person who may read neither Customers nor Leases (task T118), for a tenant and a guest: it prints while the Invoices are read for the first time and after that read failed, with a notice without Retry that says what is missing. While the rights are not known, and for a person who may read one of the two lists or both, it still does not print then."
+    },
+    {
+      "test_id": "TEST-FE-2993",
+      "upstream_ids": [
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the real Payments page after a reversal (task T128): the lists that the person may read are read again after a saved reversal, after Cancel or Escape of Reverse payment with no clear answer or a conflict, and after Retry of the Receipt's own read that follows, so a guest without a Lease whose Invoice is owed again can be chosen on Receive payment. The old names stay meanwhile and a failed read says so with Retry. A reprint or another refusal reads no list."
     },
     {
       "test_id": "TEST-FE-2784",
