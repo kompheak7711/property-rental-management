@@ -5670,7 +5670,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Finished.** When nothing is left in the list, the reason is "This inspection is finished.", whatever step did not go through.
 - **Signatures.** Each new read that shows both signatures gone says "A change after signing clears both signatures. Sign again." This goes when both are there again.
 - **The list names what goes with a change.** Good takes both ticks off, and "Tenant caused" takes "Caused by a pet" with it: each saved tick that goes has its own line. A meter photo that takes the place of a saved one has "(it replaces the photo that is saved now)", only after the read worked.
-- **Replaces.** In "Not built by this entry" of DL-420 and DL-426 the sentences about a tick and a meter photo of somebody else.
+- **Replaces.** In "Not built by this entry" of DL-420, DL-424 and DL-426 the sentences about a tick and a meter photo of somebody else.
 - **Not built by this entry (part 2D of T123).** "This was not saved" after a start or a replacement with no clear answer; a late start that closes a form with text in it; a wrong key count; the buttons that are too wide at 320 px. The line of UX-45 follows in 2D. A meter photo of somebody else is still replaced with no question when no save stops: only the server could stop that.
 - **Tests.** New: TEST-FE-2990. **Khmer:** no new text (DL-406).
 - **Links:** DL-406, DL-420, DL-424, DL-426; UI-015, UI-017, UX-45.

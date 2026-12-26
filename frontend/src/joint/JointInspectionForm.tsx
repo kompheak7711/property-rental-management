@@ -474,18 +474,21 @@ export function JointInspectionForm({
 
   /** Shows a new read, which can be the answer of the step `done`. True: it has more than my own
    * changes. The server takes a change or Finish only at the version it was sent at. So at most one
-   * lost change is in it, and a higher version settles them all. */
+   * lost change is in it, and none when `done` itself raised the version. A higher version settles
+   * them all, also when only `done` raised it. */
   const showNew = (next: JointInspection, done?: Step): boolean => {
     const had = current.current ?? next;
     const now = withChanges(had, done === undefined ? [] : [done]);
-    const late = lost.current
+    const raised = raisedBy(had, done?.changes);
+    const late = (raised === 1 ? [] : lost.current)
       .filter(({ changes }) => changes !== undefined)
       .map((one) => withChanges(now, [one]));
     const mine = [now, ...late];
-    const more = next.version - had.version - raisedBy(had, done?.changes);
+    const more = next.version - had.version - raised;
     const theirs =
       more > 1 || (more === 1 && !late.some((own) => isSame(next, own)));
-    if (more > 0 || next.status !== "DRAFT") lost.current = [];
+    if (next.version > had.version || next.status !== "DRAFT")
+      lost.current = [];
     const { tenant, staff } = next.signatures;
     if (tenant !== null && staff !== null) setNotice(null);
     else if (
