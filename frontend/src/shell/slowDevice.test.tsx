@@ -424,6 +424,12 @@ function openForm(
     changeElsewhere: (change: Partial<JointInspection>) => {
       now = { ...now, ...change, version: now.version + 1 };
     },
+    /** Someone else adds a photo or takes one off: both signatures go, and the version stays. */
+    changePhotosElsewhere: (
+      photosOf: (line: JointLine) => JointLine["photos"],
+    ) => {
+      now = withPhotos(now, photosOf);
+    },
     /** From now on a read waits, until `endReads`. */
     holdReads: () => {
       reads = [];
@@ -4228,6 +4234,548 @@ describe("On a slow device (T104)", () => {
         form.othersSent(),
         "ELECTRICITY, ELECTRICITY",
       );
+      cleanup();
+    }
+
+    expect([...new Set(report.problems)].join("\n")).toBe("");
+  });
+
+  it("TEST-FE-2992 (UX-45, DL-430, T123) Joint Inspection: after a refused Finish or signature the cleared signatures show as gone, a photo that is gone is not called refused, and a later refusal does not hide that an earlier press is not known", async () => {
+    await effectsAreLate();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    const report = collect();
+    const SAVE = "Save these changes";
+    const LEAVE_OUT = "Do not save these changes";
+    const CHANGED = "Someone changed this inspection meanwhile.";
+    const READ_AGAIN = "It was read again.";
+    const NOT_READ = "It could not be read again.";
+    const NOT_SAVED = "This was not saved";
+    const SIGN_AGAIN =
+      "A change after signing clears both signatures. Sign again.";
+    const REMOVAL = "Bedroom · Bed, Remove photo";
+    const PHOTO_GONE =
+      "The photo that you asked to remove is not in the inspection any more: Bedroom · Bed.";
+    /** The words of the server. Only this 404 says that the photo is gone. */
+    const NO_PHOTO = "the photo does not exist";
+    const NO_INSPECTION = "the Joint Inspection does not exist";
+    const BOTH_MUST_SIGN = "The tenant and the staff member must both sign";
+    const TENANT_FIRST = "The tenant signs first";
+    const refusedNamed = (name: string) => `This did not go through: ${name}.`;
+    const BOTH_SIGNED: JointInspection = { ...READY, signatures: SIGNED };
+    const photo = (file_id: string) => ({ file_id, media_type: "image/jpeg" });
+    type Form = ReturnType<typeof openForm>;
+
+    const open = async (start: JointInspection) => {
+      const form = openForm(start);
+      await screen.findByRole("group", { name: "Lamp" });
+      return form;
+    };
+    const toRooms = (moment: string) =>
+      report.press(moment, "step 1", buttonIn("Steps", /Rooms/));
+    const toSign = (moment: string) =>
+      report.press(moment, "step 3", buttonIn("Steps", /Sign$/));
+    const mark = async (moment: string, name: string, result: string) => {
+      report.press(moment, `${result} of ${name}`, markOf(name, result));
+      await settle();
+    };
+    const pressSave = async (moment: string) => {
+      report.press(moment, SAVE, pageButton(SAVE));
+      await settle();
+    };
+    /** Always the first photo of the line. */
+    const removePhoto = async (moment: string) => {
+      report.press(moment, "Remove photo 1", pageButton("Remove photo 1"));
+      report.press(moment, "Remove", pageButton("Remove"));
+      await settle();
+    };
+    const pressFinish = async (moment: string) => {
+      report.press(moment, "Finish", pageButton("Finish"));
+      await settle();
+    };
+    const sign = async (moment: string, label: string) => {
+      const pad = screen.queryByRole("img", { name: label });
+      if (!pad) {
+        report.say(moment, `the box "${label}" is not on the page`);
+        return;
+      }
+      fireEvent.pointerDown(pad);
+      fireEvent.pointerUp(pad);
+      report.press(moment, "Save signature", pageButton("Save signature"));
+      await settle();
+    };
+    const refuse = async (form: Form, status: number, words?: string) => {
+      form.refuse(new JointError(status, words));
+      await settle();
+    };
+    const answer = async (form: Form) => {
+      form.answer();
+      await settle();
+    };
+    /** After `holdReads`: each read fails, also a second one that follows by itself. */
+    const failReads = async (form: Form) => {
+      for (let turn = 0; turn < 2; turn += 1) {
+        form.endReads("fail");
+        form.holdReads();
+        await settle();
+      }
+    };
+    /** "Try again", and its read works. */
+    const tryAgain = async (form: Form, moment: string) => {
+      report.press(moment, "Try again", pageButton("Try again"));
+      await settle();
+      form.endReads("work");
+      await settle();
+    };
+    /** The step on its way is refused and the read after it fails. `check` runs then, and once more
+     * after "Try again". */
+    const refuseAndNotRead = async (
+      form: Form,
+      moment: string,
+      error: JointError,
+      check: (moment: string) => void,
+    ) => {
+      form.holdReads();
+      form.refuse(error);
+      await settle();
+      await failReads(form);
+      report.says(`${moment}, its read failed`, NOT_READ);
+      check(`${moment}, its read failed`);
+      await tryAgain(form, moment);
+      check(`${moment}, after Try again`);
+    };
+
+    // JIW-02. Both have signed, then somebody else changes the photos. The server clears both
+    // signatures and the version stays, so Finish is refused with a 422.
+    for (const { their, readFails } of [
+      { their: "their new photo", readFails: false },
+      { their: "their new photo", readFails: true },
+      { their: "their removal of a photo", readFails: false },
+    ]) {
+      const start = `both signed, ${their}, Finish gets the 422`;
+      const form = await open(BOTH_SIGNED);
+      toSign(start);
+      form.changePhotosElsewhere(({ line_id, photos }) =>
+        their === "their new photo" && line_id === "Bed"
+          ? [...photos, photo("f-8")]
+          : [],
+      );
+      await pressFinish(start);
+      form.holdReads();
+      await refuse(form, 422, BOTH_MUST_SIGN);
+      const finishIsOff = (moment: string) => {
+        report.says(moment, `${refusedNamed("Finish")} ${BOTH_MUST_SIGN}`);
+        report.isOff(moment, "the button Finish", pageButton("Finish"));
+      };
+      finishIsOff(`${start}, while the read runs`);
+      let moment = `${start}, after the read`;
+      if (readFails) {
+        await failReads(form);
+        report.says(`${start}, its read failed`, NOT_READ);
+        finishIsOff(`${start}, its read failed`);
+        moment = `${start}, after Try again`;
+        await tryAgain(form, moment);
+      } else {
+        form.endReads("work");
+        await settle();
+      }
+      finishIsOff(moment);
+      report.says(moment, SIGN_AGAIN);
+      // The version stayed, so the form cannot tell whose change it was.
+      report.saysNot(moment, CHANGED);
+      report.saysNot(moment, NOT_KNOWN_START);
+      cleanup();
+    }
+    {
+      const moment =
+        "the tenant signed, their new photo, the staff signature gets the 422";
+      const form = await open({
+        ...READY,
+        signatures: { tenant: SIGNED.tenant, staff: null },
+      });
+      toSign(moment);
+      form.changePhotosElsewhere(({ photos }) => [...photos, photo("f-8")]);
+      await sign(moment, "Staff member signs here");
+      await refuse(form, 422, TENANT_FIRST);
+      report.says(
+        moment,
+        `${refusedNamed("The staff member's signature")} ${TENANT_FIRST}`,
+      );
+      report.says(moment, SIGN_AGAIN);
+      cleanup();
+    }
+
+    // JIW-01. The photo is gone: a 404 with the words of the server, or a read, says so.
+    const photoIsGone = (moment: string) => {
+      report.says(moment, PHOTO_GONE);
+      report.saysNot(moment, refusedNamed(REMOVAL));
+      report.saysNot(moment, NOT_KNOWN_START);
+    };
+    for (const { first, readFails } of [
+      { first: "my lost removal done late", readFails: false },
+      { first: "my lost removal done late", readFails: true },
+      { first: "their removal", readFails: false },
+    ]) {
+      const moment = `${first}, then my Remove gets the 404`;
+      const form = await open(READY);
+      if (first === "their removal") form.changePhotosElsewhere(() => []);
+      else {
+        await removePhoto(moment);
+        const removeNow = form.loseUntilLater();
+        await settle();
+        // Passes on the old code too, and must stay so: the photo is still there.
+        report.saysNotKnown(`${moment}, before it`, REMOVAL);
+        report.saysNot(`${moment}, before it`, PHOTO_GONE);
+        removeNow();
+      }
+      await removePhoto(moment);
+      if (readFails)
+        await refuseAndNotRead(
+          form,
+          moment,
+          new JointError(404, NO_PHOTO),
+          photoIsGone,
+        );
+      else {
+        await refuse(form, 404, NO_PHOTO);
+        photoIsGone(moment);
+      }
+      if (pageButton("Remove photo 1"))
+        report.say(moment, "the photo is still on the page");
+      cleanup();
+    }
+    for (const how of ["at once", "after Try again"]) {
+      const moment = `my removal done, only its answer lost, read ${how}`;
+      const form = await open(READY);
+      await removePhoto(moment);
+      if (how === "after Try again") form.holdReads();
+      form.loseAnswer();
+      await settle();
+      if (how === "after Try again") {
+        await failReads(form);
+        // Passes on the old code too, and must stay so: no read says yet that the photo is gone.
+        report.saysNotKnown(`${moment}, before it`, REMOVAL);
+        report.saysNot(`${moment}, before it`, PHOTO_GONE);
+        await tryAgain(form, moment);
+      }
+      photoIsGone(moment);
+      cleanup();
+    }
+
+    // A 404 with other words, or with none, does not say that the photo is gone. Both pass on the
+    // old code too, and must stay so: nothing was lost before, so the removal is refused.
+    for (const words of [NO_INSPECTION, null]) {
+      const moment = `my first Remove gets a 404 ${words === null ? "without words" : `"${words}"`}`;
+      const form = await open(READY);
+      await removePhoto(moment);
+      await refuseAndNotRead(
+        form,
+        moment,
+        new JointError(404, words),
+        (now) => {
+          report.says(now, refusedNamed(REMOVAL));
+          report.saysNot(now, PHOTO_GONE);
+          report.saysNot(now, NOT_KNOWN_START);
+        },
+      );
+      cleanup();
+    }
+    // After a lost removal such a 404 settles nothing.
+    {
+      const moment = `my lost removal, then my Remove gets a 404 "${NO_INSPECTION}"`;
+      const form = await open(READY);
+      await removePhoto(moment);
+      await refuse(form, 503);
+      await removePhoto(moment);
+      await refuseAndNotRead(
+        form,
+        moment,
+        new JointError(404, NO_INSPECTION),
+        (now) => {
+          report.saysNotKnown(now, REMOVAL);
+          report.saysNot(now, refusedNamed(REMOVAL));
+          report.saysNot(now, PHOTO_GONE);
+        },
+      );
+      cleanup();
+    }
+
+    // JIW-03. A 401 (the sign-in ended, so the read fails too) or a 403 says nothing about an
+    // earlier press that got no clear answer.
+    for (const { status, why, joined } of [
+      {
+        status: 401,
+        why: `${NOT_SAVED}. Check the connection and try again.`,
+        joined: "",
+      },
+      {
+        status: 403,
+        why: "Your role cannot do this.",
+        joined: " Your role cannot do this.",
+      },
+    ]) {
+      const refuseLater = async (
+        form: Form,
+        moment: string,
+        check: (moment: string) => void,
+      ) => {
+        if (status === 401) {
+          await refuseAndNotRead(form, moment, new JointError(status), check);
+          return;
+        }
+        await refuse(form, status);
+        check(moment);
+      };
+      /** What the page says of a change (`name` null) or of a named step whose result is not known. */
+      const staysNotKnown = (name: string | null) => (moment: string) => {
+        const end = name === null ? "." : `: ${name}. Check the inspection.`;
+        if (!pageSays(`${NO_CLEAR_ANSWER}${end}${joined}`))
+          report.say(
+            moment,
+            `the page does not say "…saved in the inspection${end}${joined}" as a whole sentence`,
+          );
+        // One line is enough: the sentence of a refused step can end with the other one.
+        if (name !== null && pageSays(refusedNamed(name)))
+          report.saysNot(moment, refusedNamed(name));
+        else report.saysNot(moment, NOT_SAVED);
+      };
+      /** What it says when the refused press is the only one that is not settled. */
+      const isRefused = (name: string | null) => (moment: string) => {
+        report.says(
+          moment,
+          name === null ? why : `${refusedNamed(name)} ${why}`,
+        );
+        report.saysNot(moment, NOT_KNOWN_START);
+      };
+
+      {
+        const moment = `my lost mark, then "${SAVE}" gets a ${String(status)}`;
+        const form = await open(ROOMS);
+        await mark(moment, "Lamp", "Good");
+        await refuse(form, 503);
+        await pressSave(moment);
+        await refuseLater(form, moment, staysNotKnown(null));
+        cleanup();
+      }
+      {
+        const moment = `my lost Finish, then my second Finish gets a ${String(status)}`;
+        const form = await open(BOTH_SIGNED);
+        toSign(moment);
+        await pressFinish(moment);
+        await refuse(form, 503);
+        await pressFinish(moment);
+        await refuseLater(form, moment, staysNotKnown("Finish"));
+        cleanup();
+      }
+      // The server looks at no version when it takes a photo off. So a higher version does not
+      // settle a lost removal: only the photo being gone does.
+      for (const markBetween of status === 403 ? [false, true] : [false]) {
+        const moment = `my lost removal, ${markBetween ? "then my mark saved, " : ""}then my second Remove gets a ${String(status)}`;
+        const form = await open(READY);
+        await removePhoto(moment);
+        await refuse(form, 503);
+        if (markBetween) {
+          await mark(moment, "Lamp", "Broken");
+          await answer(form);
+        }
+        await removePhoto(moment);
+        await refuseLater(form, moment, staysNotKnown(REMOVAL));
+        cleanup();
+      }
+
+      // All cases from here to the end of this loop pass on the old code too, and must stay so: no
+      // earlier press is unclear, or what was lost is settled. The result of the refused press is
+      // known then.
+      {
+        const moment = `my first mark gets a ${String(status)}`;
+        const form = await open(ROOMS);
+        await mark(moment, "Lamp", "Good");
+        await refuseLater(form, moment, isRefused(null));
+        cleanup();
+      }
+      {
+        const moment = `my first Finish gets a ${String(status)}`;
+        const form = await open(BOTH_SIGNED);
+        toSign(moment);
+        await pressFinish(moment);
+        await refuseLater(form, moment, isRefused("Finish"));
+        cleanup();
+      }
+      // A change is settled by a higher version.
+      for (const settledBy of ["the next press", "its own read"]) {
+        const moment = `my lost mark settled by ${settledBy}, then a new change of the same mark gets a ${String(status)}`;
+        const form = await open(ROOMS);
+        await mark(moment, "Lamp", "Good");
+        if (settledBy === "the next press") {
+          await refuse(form, 503);
+          await pressSave(moment);
+          await answer(form);
+        } else {
+          form.loseAnswer();
+          await settle();
+          report.press(moment, LEAVE_OUT, pageButton(LEAVE_OUT));
+          await settle();
+        }
+        await mark(moment, "Lamp", "Broken");
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          settledBy === "the next press"
+            ? "version 1: Lamp result GOOD; version 1: Lamp result GOOD; version 2: Lamp result BROKEN"
+            : "version 1: Lamp result GOOD; version 2: Lamp result BROKEN",
+        );
+        await refuseLater(form, moment, isRefused(null));
+        cleanup();
+      }
+      // A removal is settled when its photo is gone. The other photo of the line has the same name
+      // on the page.
+      for (const settledBy of ["its own read", "the next press", "the 404"]) {
+        const moment = `my lost removal settled by ${settledBy}, then Remove of the other photo gets a ${String(status)}`;
+        const form = await open(
+          withPhotos(READY, ({ line_id }) =>
+            line_id === "Bed" ? [photo("f-9"), photo("f-8")] : [],
+          ),
+        );
+        await removePhoto(moment);
+        if (settledBy === "its own read") {
+          form.loseAnswer();
+          await settle();
+        } else {
+          const removeNow = form.loseUntilLater();
+          await settle();
+          if (settledBy === "the 404") removeNow();
+          await removePhoto(moment);
+          if (settledBy === "the 404") await refuse(form, 404, NO_PHOTO);
+          else await answer(form);
+        }
+        if (pageButton("Remove photo 2"))
+          report.say(moment, "both photos are there: this measures nothing");
+        await removePhoto(moment);
+        await refuseLater(form, moment, isRefused(REMOVAL));
+        cleanup();
+      }
+      // A Finish is settled by a higher version, here of the person's own later save.
+      {
+        const moment = `my lost Finish settled by my saved mark, both signed again, then my second Finish gets a ${String(status)}`;
+        const form = await open(BOTH_SIGNED);
+        toSign(moment);
+        await pressFinish(moment);
+        await refuse(form, 503);
+        toRooms(moment);
+        await mark(moment, "Bed", "Missing");
+        await answer(form);
+        toSign(moment);
+        for (const label of ["Tenant signs here", "Staff member signs here"]) {
+          await sign(moment, label);
+          await answer(form);
+        }
+        await pressFinish(moment);
+        report.equal(
+          moment,
+          "other steps sent",
+          form.othersSent(),
+          "Finish, TENANT_SIGNATURE, STAFF_SIGNATURE, Finish",
+        );
+        await refuseLater(form, moment, isRefused("Finish"));
+        cleanup();
+      }
+    }
+
+    // JIW-05. A step got no clear answer, and the read after it has more than the person's own
+    // change: the page also says that somebody else changed the inspection.
+    interface Lost {
+      what: string;
+      /** How the page names it. Null: a change, which is in the list. */
+      name: string | null;
+      start: JointInspection;
+      send: (moment: string) => Promise<void>;
+    }
+    const lostMark: Lost = {
+      what: "mark",
+      name: null,
+      start: ROOMS,
+      send: (moment) => mark(moment, "Lamp", "Good"),
+    };
+    const lostPhoto: Lost = {
+      what: "photo",
+      name: "Bedroom · Bed, A photo",
+      start: ROOMS,
+      send: async (moment) => {
+        const box = photoBoxOf("Bed");
+        if (report.isOn(moment, "the button for a photo", box))
+          choosePhoto(box);
+        await settle();
+      },
+    };
+    const lostSignature: Lost = {
+      what: "signature",
+      name: TENANT_SIGNATURE_NAME,
+      start: READY,
+      send: async (moment) => {
+        toSign(moment);
+        await sign(moment, "Tenant signs here");
+      },
+    };
+    const lostRemoval: Lost = {
+      what: "removal",
+      name: REMOVAL,
+      start: READY,
+      send: removePhoto,
+    };
+    const lostFinish: Lost = {
+      what: "Finish",
+      name: "Finish",
+      start: BOTH_SIGNED,
+      send: async (moment) => {
+        toSign(moment);
+        await pressFinish(moment);
+      },
+    };
+    for (const { what, name, start, send } of [
+      lostMark,
+      lostPhoto,
+      lostSignature,
+      lostRemoval,
+      lostFinish,
+    ])
+      for (const how of ["at once", "after Try again"]) {
+        const moment = `my ${what} got a 503, their note came with the read ${how}`;
+        const form = await open(start);
+        await send(moment);
+        form.changeElsewhere({
+          ...withBed(start, { note: "their text" }),
+          signatures: NOT_SIGNED,
+        });
+        if (how === "after Try again") form.holdReads();
+        await refuse(form, 503);
+        if (how === "after Try again") {
+          await failReads(form);
+          await tryAgain(form, moment);
+        }
+        report.says(moment, `${CHANGED} ${READ_AGAIN}`);
+        if (name !== null) report.saysNotKnown(moment, name);
+        // The two sentences stand one after the other. When the second one is missing, the line
+        // above has said so.
+        else if (pageSays(CHANGED))
+          report.says(moment, `${NO_CLEAR_ANSWER}. ${CHANGED} ${READ_AGAIN}`);
+        else report.says(moment, `${NO_CLEAR_ANSWER}.`);
+        cleanup();
+      }
+
+    // Passes on the old code too, and must stay so: the read has only the person's own late step.
+    for (const { what, start, send } of [lostMark, lostPhoto, lostSignature]) {
+      const moment = `my ${what} saved, only its answer lost`;
+      const form = await open(start);
+      await send(moment);
+      form.loseAnswer();
+      await settle();
+      report.says(moment, NOT_KNOWN_START);
+      report.saysNot(moment, CHANGED);
       cleanup();
     }
 
