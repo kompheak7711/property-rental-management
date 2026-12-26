@@ -807,6 +807,55 @@ const BOXES: readonly {
   },
 ];
 
+/** The same rooms with two meters. */
+const TWO_METERS: JointInspection = {
+  ...WITH_PHOTO,
+  meters: WITH_PHOTO.meters.flatMap((meter) => [
+    meter,
+    {
+      ...meter,
+      utility_type: "WATER" as const,
+      serial_number: "METER-2",
+      measurement_unit_code: "M3",
+    },
+  ]),
+};
+
+/** The box of the reading in the card of this meter. */
+const readingOf = (meter: string): Control => {
+  const card = screen.queryByRole("region", { name: new RegExp(`^${meter}`) });
+  return card && within(card).queryByLabelText(/^Meter reading/);
+};
+
+/** A reading of the person in a wrong form, the same one corrected, and one of somebody else. */
+const ELECTRICITY = {
+  type: "ELECTRICITY",
+  name: "Electricity meter",
+  wrong: "12,5",
+  right: "12.5",
+  theirs: "1300",
+} as const;
+const WATER = {
+  type: "WATER",
+  name: "Water meter",
+  wrong: "7,5",
+  right: "7.5",
+  theirs: "88",
+} as const;
+type WrongReading = typeof ELECTRICITY | typeof WATER;
+
+/** The two meters after somebody else wrote the reading of these. */
+const theirReadings = (
+  changed: readonly WrongReading[],
+): Partial<JointInspection> => ({
+  meters: TWO_METERS.meters.map((meter) => ({
+    ...meter,
+    reading:
+      changed.find(({ type }) => type === meter.utility_type)?.theirs ??
+      meter.reading,
+  })),
+});
+
 const LIST_ADDRESS = hashForPage("inspections");
 const FORM_ADDRESS = hashForPage("inspections", "ji:ji-1");
 
@@ -2177,14 +2226,40 @@ describe("On a slow device (T104)", () => {
     const IN_BOX = "text in the box";
     const ON_ITS_WAY = "a save on its way";
     const IN_LIST = "a list after a stop";
+    // A reading in a wrong form is not sent when its box is left, and it stays in the box.
+    const WRONG_TYPED = "a wrong reading in the box with the cursor";
+    const WRONG_LEFT = "a wrong reading in a box that was left";
+    const isWrong = (state: string) =>
+      state === WRONG_TYPED || state === WRONG_LEFT;
     const MINE = "my text";
     const LISTED = `Bedroom · Bed, Note: ${MINE} (saved now: —)`;
+    const boxOf = (state: string) =>
+      isWrong(state) ? readingOf(ELECTRICITY.name) : noteOf("Bed");
+    const leaveBox = async (state: string) => {
+      act(() => {
+        boxOf(state)?.blur();
+      });
+      await settle();
+    };
     const bringTo = async (
       state: string,
       moment: string,
       form: ReturnType<typeof openForm>,
     ) => {
       if (state === NOTHING) return;
+      if (isWrong(state)) {
+        report.press(moment, "step 2", buttonIn("Steps", /Keys and meters$/));
+        report.type(
+          moment,
+          "Meter reading",
+          boxOf(state),
+          ELECTRICITY.wrong,
+          "cursor",
+        );
+        if (state === WRONG_LEFT) await leaveBox(state);
+        report.holds(moment, boxOf(state), ELECTRICITY.wrong);
+        return;
+      }
       if (state === IN_BOX) {
         report.type(moment, "Note of Bed", noteOf("Bed"), MINE, "cursor");
         return;
@@ -2274,13 +2349,14 @@ describe("On a slow device (T104)", () => {
     // How the press is made matters only while the cursor is in the box.
     const cases = ways.flatMap((way) => [
       { way, state: NOTHING, how: "mouse" as const, answer: "leave" },
-      ...[IN_BOX, ON_ITS_WAY, IN_LIST].flatMap((state) =>
-        (state === IN_BOX && way.ofBrowser !== true
-          ? (["tap", "mouse", "keyboard"] as const)
-          : (["mouse"] as const)
-        ).flatMap((how) =>
-          ["stay", "leave"].map((answer) => ({ way, state, how, answer })),
-        ),
+      ...[IN_BOX, ON_ITS_WAY, IN_LIST, WRONG_TYPED, WRONG_LEFT].flatMap(
+        (state) =>
+          ((state === IN_BOX || state === WRONG_TYPED) && way.ofBrowser !== true
+            ? (["tap", "mouse", "keyboard"] as const)
+            : (["mouse"] as const)
+          ).flatMap((how) =>
+            ["stay", "leave"].map((answer) => ({ way, state, how, answer })),
+          ),
       ),
     ]);
     for (const { way, state, how, answer } of cases) {
@@ -2303,18 +2379,19 @@ describe("On a slow device (T104)", () => {
       }
       if (state !== NOTHING) moment = `${moment}, to ${answer}`;
       if (answer === "stay") {
-        report.holds(moment, noteOf("Bed"), MINE);
+        report.holds(
+          moment,
+          boxOf(state),
+          isWrong(state) ? ELECTRICITY.wrong : MINE,
+        );
         report.equal(moment, "the address", window.location.hash, FORM_ADDRESS);
         if (state === IN_LIST)
           report.equal(moment, "the list has", listed().join(" | "), LISTED);
         // Text that is still only in the box goes when the box is left.
-        act(() => {
-          noteOf("Bed")?.blur();
-        });
-        await settle();
+        await leaveBox(state);
       } else {
         report.equal(moment, "the address", window.location.hash, way.to);
-        if (noteOf("Bed")) report.say(moment, "the form is still on the page");
+        if (boxOf(state)) report.say(moment, "the form is still on the page");
         if (way.name === "Sign out") report.says(moment, "You are signed out");
       }
       // After the browser's Back the text in the box was never sent, and the person was asked.
@@ -2326,13 +2403,20 @@ describe("On a slow device (T104)", () => {
           moment,
           "sent",
           form.sent(),
-          `version 1: Bed note ${MINE}`,
+          isWrong(state) ? "" : `version 1: Bed note ${MINE}`,
         );
       cleanup();
     }
 
     // Reload, in each state, and with a text in each kind of box.
-    for (const state of [NOTHING, IN_BOX, ON_ITS_WAY, IN_LIST]) {
+    for (const state of [
+      NOTHING,
+      IN_BOX,
+      ON_ITS_WAY,
+      IN_LIST,
+      WRONG_TYPED,
+      WRONG_LEFT,
+    ]) {
       const form = await start("directly");
       await bringTo(state, `${state}, reload`, form);
       report.equal(
@@ -2355,6 +2439,21 @@ describe("On a slow device (T104)", () => {
       report.equal(moment, "asks =", String(reloadAsks()), "false");
       cleanup();
     }
+    // A wrong reading was left. Nothing asks any more when it is corrected and saved, or taken out.
+    for (const [end, value] of [
+      ["corrected and saved", ELECTRICITY.right],
+      ["taken out", ""],
+    ] as const) {
+      const moment = `${WRONG_LEFT}, then ${end}, reload`;
+      const form = await start("directly");
+      await bringTo(WRONG_LEFT, moment, form);
+      report.type(moment, "Meter reading", boxOf(WRONG_LEFT), value, "cursor");
+      await leaveBox(WRONG_LEFT);
+      form.answer();
+      await settle();
+      report.equal(moment, "asks =", String(reloadAsks()), "false");
+      cleanup();
+    }
     window.history.replaceState(null, "", hashForPage("home"));
 
     // A question that does not come is the same fault for "to stay" and "to leave".
@@ -2368,8 +2467,8 @@ describe("On a slow device (T104)", () => {
     const LEAVE_OUT = "Do not save these changes";
     const LIST = "These changes wait on this form:";
     const CHANGED = "Someone changed this inspection meanwhile.";
-    const open = async () => {
-      const form = openForm(WITH_PHOTO);
+    const open = async (start = WITH_PHOTO) => {
+      const form = openForm(start);
       await screen.findByRole("group", { name: "Lamp" });
       return form;
     };
@@ -2617,6 +2716,250 @@ describe("On a slow device (T104)", () => {
         report.saysNot(moment, LIST);
         cleanup();
       }
+
+    // A reading in a wrong form is not sent when its box is left, and it stays in the box. The
+    // corrected reading is not saved over one that somebody else wrote since the wrong one was
+    // typed. Each meter counts by itself.
+    const typeReading = async (
+      moment: string,
+      { name }: WrongReading,
+      value: string,
+      stay?: "stay",
+    ) => {
+      report.type(moment, name, readingOf(name), value, "cursor");
+      if (stay === undefined) await leave(readingOf(name));
+    };
+    for (const { name, wrong, changed, came, corrected, ways } of [
+      {
+        name: "a wrong reading was left, then theirs came",
+        wrong: [ELECTRICITY],
+        changed: [ELECTRICITY],
+        came: "after",
+        corrected: [ELECTRICITY],
+        ways: [SAVE, LEAVE_OUT],
+      },
+      {
+        name: "theirs came while the wrong reading was typed",
+        wrong: [ELECTRICITY],
+        changed: [ELECTRICITY],
+        came: "before the box is left",
+        corrected: [ELECTRICITY],
+        ways: [SAVE],
+      },
+      {
+        name: "a wrong reading was left, theirs came, and a second wrong one was left",
+        wrong: [ELECTRICITY],
+        changed: [ELECTRICITY],
+        came: "before a second wrong one",
+        corrected: [ELECTRICITY],
+        ways: [SAVE],
+      },
+      {
+        name: "a wrong reading was left, theirs came while I typed the door keys",
+        wrong: [ELECTRICITY],
+        changed: [ELECTRICITY],
+        came: "while the door keys are typed",
+        corrected: [ELECTRICITY],
+        ways: [SAVE],
+      },
+      {
+        name: "both meters had a wrong reading, then theirs of both came, the first one corrected first",
+        wrong: [ELECTRICITY, WATER],
+        changed: [ELECTRICITY, WATER],
+        came: "after",
+        corrected: [ELECTRICITY, WATER],
+        ways: [SAVE],
+      },
+      {
+        name: "both meters had a wrong reading, then theirs of both came, the last one corrected first",
+        wrong: [ELECTRICITY, WATER],
+        changed: [ELECTRICITY, WATER],
+        came: "after",
+        corrected: [WATER, ELECTRICITY],
+        ways: [SAVE],
+      },
+      {
+        name: "both meters had a wrong reading, then theirs of the Electricity meter came",
+        wrong: [ELECTRICITY, WATER],
+        changed: [ELECTRICITY],
+        came: "after",
+        corrected: [WATER, ELECTRICITY],
+        ways: [SAVE],
+      },
+      {
+        name: "a wrong reading was left, and nobody else changed it",
+        wrong: [ELECTRICITY],
+        changed: [],
+        came: "after",
+        corrected: [ELECTRICITY],
+        ways: [SAVE],
+      },
+    ] satisfies {
+      name: string;
+      wrong: WrongReading[];
+      /** The meters whose reading somebody else writes. */
+      changed: WrongReading[];
+      came: string;
+      corrected: WrongReading[];
+      ways: string[];
+    }[])
+      for (const way of ways) {
+        let moment = name;
+        const form = await open(TWO_METERS);
+        sendPhoto(moment);
+        await settle();
+        toKeys(moment);
+        for (const meter of wrong)
+          await typeReading(
+            moment,
+            meter,
+            meter.wrong,
+            came === "before the box is left" ? "stay" : undefined,
+          );
+        const doorKeys = () => screen.queryByLabelText("Door keys");
+        const withDoorKeys = came === "while the door keys are typed";
+        if (withDoorKeys)
+          report.type(moment, "Door keys", doorKeys(), "2", "cursor");
+        if (changed.length > 0) form.changeElsewhere(theirReadings(changed));
+        form.answer();
+        await settle();
+        let version = changed.length > 0 ? 2 : 1;
+        let want = "";
+        if (came === "before the box is left")
+          for (const meter of wrong) await leave(readingOf(meter.name));
+        if (came === "before a second wrong one")
+          for (const meter of wrong)
+            await typeReading(moment, meter, `${meter.wrong},`);
+        if (withDoorKeys) {
+          await leave(doorKeys());
+          want = `version ${String(version)}: keys door_keys 2`;
+          report.equal(moment, "sent", form.sent(), want);
+          form.answer();
+          await settle();
+          version += 1;
+        }
+        report.equal(moment, "sent before a correction", form.sent(), want);
+
+        for (const meter of corrected) {
+          const { theirs, right, type } = meter;
+          const isTheirs = changed.some((one) => one === meter);
+          moment = `${name}, the ${meter.name} corrected and its box left`;
+          await typeReading(moment, meter, right);
+          const mine = joined(
+            want,
+            `version ${String(version)}: ${type} reading ${right}`,
+          );
+          if (!isTheirs) {
+            // Nobody else wrote this one: it is sent at once.
+            want = mine;
+            report.equal(moment, "sent", form.sent(), want);
+            report.saysNot(moment, LIST);
+            form.answer();
+            await settle();
+            version += 1;
+            continue;
+          }
+          report.equal(moment, "sent", form.sent(), want);
+          // Saved over their reading: there is nothing left to decide.
+          if (form.sent() !== want) break;
+          report.says(moment, CHANGED);
+          report.equal(
+            moment,
+            "the list of changes has",
+            listed().join(" | "),
+            `${meter.name}, Meter reading: ${right} (saved now: ${theirs})`,
+          );
+          report.holds(moment, readingOf(meter.name), right);
+          report.asks(moment, true);
+          moment = `${moment}, after "${way}"`;
+          if (!(await decide(form, moment, way))) break;
+          if (way === SAVE) {
+            want = mine;
+            version += 1;
+          }
+          report.equal(moment, "sent", form.sent(), want);
+          report.saysNot(moment, LIST);
+          report.holds(
+            moment,
+            readingOf(meter.name),
+            way === SAVE ? right : theirs,
+          );
+          if (meter === corrected.at(-1)) report.asks(moment, false);
+        }
+        cleanup();
+      }
+
+    // Another step of the form takes the box with a wrong reading away. The text is named on the
+    // page as not saved, as for a value the server refuses, and nothing asks about it. The box then
+    // shows what is saved now, and the words go when the reading of that meter is changed again.
+    const notSaved = ({ name, wrong }: WrongReading) =>
+      `Not saved: ${name}, Meter reading: ${wrong}. Write the number on the meter, for example 1250.5`;
+    for (const { how, to, control, theirs } of [
+      {
+        how: "tap",
+        to: "step 1",
+        control: () => buttonIn("Steps", /Rooms/),
+        theirs: false,
+      },
+      {
+        how: "mouse",
+        to: "Next: Sign",
+        control: () => pageButton("Next: Sign"),
+        theirs: false,
+      },
+      {
+        how: "keyboard",
+        to: "Back",
+        control: () => pageButton("Back"),
+        theirs: true,
+      },
+    ] as const) {
+      let moment = `both meters have a wrong reading${theirs ? ", theirs of the Electricity meter came" : ""}, then ${to} by ${how}`;
+      const form = await open(TWO_METERS);
+      sendPhoto(moment);
+      await settle();
+      toKeys(moment);
+      await typeReading(moment, ELECTRICITY, ELECTRICITY.wrong);
+      // The press itself leaves this one.
+      await typeReading(moment, WATER, WATER.wrong, "stay");
+      if (theirs) form.changeElsewhere(theirReadings([ELECTRICITY]));
+      form.answer();
+      await settle();
+      report.pressBy(how, moment, to, control());
+      await settle();
+      if (readingOf(WATER.name))
+        report.say(moment, "the box is still there: this measures nothing");
+      report.says(moment, notSaved(ELECTRICITY));
+      report.says(moment, notSaved(WATER));
+      report.asks(moment, false);
+      report.equal(moment, "sent", form.sent(), "");
+
+      moment = `${moment}, and back in step 2`;
+      toKeys(moment);
+      await settle();
+      report.holds(
+        moment,
+        readingOf(ELECTRICITY.name),
+        theirs ? ELECTRICITY.theirs : "",
+      );
+      report.holds(moment, readingOf(WATER.name), "");
+      report.says(moment, notSaved(WATER));
+      report.asks(moment, false);
+      moment = `${moment}, the Electricity meter corrected`;
+      await typeReading(moment, ELECTRICITY, ELECTRICITY.right);
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        `version ${theirs ? "2" : "1"}: ELECTRICITY reading ${ELECTRICITY.right}`,
+      );
+      form.answer();
+      await settle();
+      report.saysNot(moment, notSaved(ELECTRICITY));
+      report.says(moment, notSaved(WATER));
+      report.asks(moment, false);
+      cleanup();
+    }
 
     // The same fault can show in two cases that differ only in the button pressed later.
     expect([...new Set(report.problems)].join("\n")).toBe("");
