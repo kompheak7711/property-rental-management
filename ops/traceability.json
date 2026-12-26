@@ -84591,6 +84591,30 @@
       "notes": "The shared Dialog on a slow device (task T88, UX-42, UX-45): at the moment the answer to a save shows, Escape and the phone's Back close a form dialog once, by its newest close rule. While a save runs, and from the moment it shows as running, they do not close it. It holds for a plain form dialog and one with its own Escape rule. The test first checks that the slow mode makes effects late."
     },
     {
+      "test_id": "TEST-FE-2974",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-424"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, text in a box that somebody else changes while it is typed (task T123, UX-45). Their change comes with the answer of a photo, a removal or another save, or with the read after a photo with no clear answer, for a Note, a key count, a meter reading and What other keys: leaving the box sends nothing, the list shows the text beside their value, and both buttons work. When their Good, their Other keys 0 or their Finish takes the box away, the text is in the list. The person's own earlier text of the same box, saved or refused, is not taken for somebody else's change."
+    },
+    {
+      "test_id": "TEST-FE-2976",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-424"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, each way out of the page (task T123, UX-45): Sign out, a search result, a menu link, the browser's Back and Back to Inspections, opened from the list or directly, each ask one question while text is in a box, a save is on its way or changes wait in the list, by mouse, by keyboard and by a tap that leaves the cursor in the box. To stay keeps the text and the address, to leave moves the address, and with nothing waiting nothing asks. A reload asks in the same states and with a text in each kind of box, and not when the old text is back."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"

@@ -1,7 +1,7 @@
 // T123 (DL-420): the Joint Inspection form as the person left it. Each change waits in line on the
 // form until it is saved; the boxes and marks show it at once.
 
-import type { JointChanges, JointInspection } from "./jointClient";
+import type { JointChanges, JointInspection, JointKeys } from "./jointClient";
 
 /** The server keeps no empty text. */
 const filled = (text: string | null) => (text === "" ? null : text);
@@ -41,12 +41,57 @@ export function withChanges(
   }, inspection);
 }
 
-/** The lines and the readings, to compare. The server writes 1200 as "1200.000000". */
+/** A reading, to compare. The server writes 1200 as "1200.000000". */
+const amount = (reading: string | null = null) =>
+  reading === null || Number.isNaN(Number(reading)) ? reading : Number(reading);
+
+/** The lines and the readings, to compare. */
 const values = ({ lines, meters }: JointInspection) =>
-  JSON.stringify([
-    lines,
-    meters.map(({ reading }) => (reading === null ? null : Number(reading))),
+  JSON.stringify([lines, meters.map(({ reading }) => amount(reading))]);
+
+/** What the boxes named in `changes` (a Note, a count, a text of the keys, a reading) have in
+ * `inspection`, to compare. */
+export function valueOf(
+  inspection: JointInspection,
+  { lines = [], keys = {}, meters = [] }: JointChanges,
+): string {
+  return JSON.stringify([
+    lines.map(
+      (box) =>
+        inspection.lines.find(({ line_id }) => line_id === box.line_id)?.note,
+    ),
+    Object.keys(keys).map((name) => inspection.keys[name as keyof JointKeys]),
+    meters.map((box) =>
+      amount(
+        inspection.meters.find(
+          ({ utility_type }) => utility_type === box.utility_type,
+        )?.reading,
+      ),
+    ),
   ]);
+}
+
+/** The form that shows `inspection` has the boxes named in `changes`: a Note only on a line that is
+ * Broken or Missing, "What other keys" only with Other keys above 0, and nothing after Finish. */
+export function hasBox(
+  { status, lines, keys, meters }: JointInspection,
+  changes: JointChanges,
+): boolean {
+  return (
+    status === "DRAFT" &&
+    (changes.lines ?? []).every((box) =>
+      lines.some(
+        ({ line_id, result }) =>
+          line_id === box.line_id && result !== null && result !== "GOOD",
+      ),
+    ) &&
+    (changes.keys?.other_keys_note === undefined ||
+      (keys.other_keys ?? 0) > 0) &&
+    (changes.meters ?? []).every((box) =>
+      meters.some(({ utility_type }) => utility_type === box.utility_type),
+    )
+  );
+}
 
 /** By how much the server raises the version for these changes: 1 when a value is new, and always
  * for keys. A photo, a signature and a removal have no changes and do not raise it. */

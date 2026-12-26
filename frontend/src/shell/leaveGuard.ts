@@ -69,20 +69,25 @@ export function confirmLeave(): boolean {
  * page stays mounted, so nothing is lost there. `onlyHere`: the values are gone when another page
  * opens (the open form of Receive payment), so after a no to Sign out no other page may open. The
  * questions change in the same step as the screen, so a page that says "sent" no longer asks
- * (T104). */
+ * (T104). `leaveQuestion`: Back, Forward, a link and "Back to X" ask it too, as for a money window
+ * (the Joint Inspection form, DL-424). */
 export function useNotSentGuard(
   active: boolean,
   question: string,
   onlyHere = false,
+  leaveQuestion?: string,
 ): void {
   useLayoutEffect(() => {
     if (!active) return;
     const id = Symbol("not sent");
     notSent.set(id, { question, onlyHere });
+    if (leaveQuestion !== undefined)
+      open.set(id, { message: leaveQuestion, hash: window.location.hash });
     return () => {
       notSent.delete(id);
+      open.delete(id);
     };
-  }, [active, question, onlyHere]);
+  }, [active, question, onlyHere, leaveQuestion]);
 }
 
 /** Asks before Sign out while typed values are not sent. False: the person stays. */

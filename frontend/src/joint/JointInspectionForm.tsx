@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import { BackLink } from "../shell/backNav";
+import { goToPlace } from "../shell/focusRefused";
 import { momentText } from "../shell/format";
 import { Icon } from "../shell/icons";
 import { PageHeader } from "../shell/layouts";
@@ -44,7 +45,7 @@ import {
 import { Progress } from "./Progress";
 import { SignaturePad } from "./SignaturePad";
 import { dayText, jt } from "./text";
-import { raisedBy, withChanges } from "./waitingChanges";
+import { hasBox, raisedBy, valueOf, withChanges } from "./waitingChanges";
 
 const READING = /^[0-9]{1,13}(\.[0-9]{1,6})?$/;
 const KEY_NAMES = [
@@ -100,15 +101,23 @@ function groupName(language: Language, line: JointLine): string {
 interface Step {
   changes?: JointChanges;
   photo?: string;
+  /** Not sent before the person says so: somebody else changed the box while its text was typed, or
+   * the box is gone. */
+  asks?: "e_stale" | "box_gone";
   send: (now: JointInspection) => Promise<JointInspection>;
 }
 
-/** One box or mark, with its new value in `words` and the value saved now. */
+/** One box or mark, with its new value in `words` and the value saved now. `good`: a Note on a line
+ * that is Good, where the form has no box for it. */
 interface Part {
   what: string;
   words: string;
   saved?: string;
+  good?: boolean;
 }
+
+/** A box tells the form at each key press what it would save, or null when its old text is back. */
+type OnType = (changes: JointChanges | null) => void;
 
 interface Waiting {
   steps: readonly Step[];
@@ -129,11 +138,12 @@ function linePlace(language: Language, line: JointLine): string {
   return `${groupName(language, line)} · ${lineName(language, line)}`;
 }
 
-/** Each thing a step changes. */
+/** Each thing a step changes. `form`: what is saved, with the changes that wait on top. */
 function partsOf(
   language: Language,
   inspection: JointInspection,
   { changes, photo }: Step,
+  form = inspection,
 ): Part[] {
   type Value = string | number | boolean | null;
   const parts: Part[] = [];
@@ -141,9 +151,15 @@ function partsOf(
     if (typeof value === "boolean") return jt(language, value ? "yes" : "no");
     return value === null || value === "" ? "—" : String(value);
   };
-  const add = (what: string, value: Value | undefined, saved: Value) => {
+  const add = (
+    what: string,
+    value: Value | undefined,
+    saved: Value,
+    good = false,
+  ) => {
     if (value === undefined) return;
-    parts.push({ what, words: `${what}: ${text(value)}`, saved: text(saved) });
+    const words = `${what}: ${text(value)}`;
+    parts.push({ what, words, saved: text(saved), good });
   };
   if (photo !== undefined) {
     const what = `${photo}, ${jt(language, "wait_photo")}`;
@@ -160,7 +176,11 @@ function partsOf(
       change.result && jt(language, change.result),
       line.result && jt(language, line.result),
     );
-    for (const name of ["note", "tenant_caused", "pet_caused"] as const)
+    const good = form.lines.some(
+      ({ line_id, result }) => line_id === line.line_id && result === "GOOD",
+    );
+    add(`${place}, ${jt(language, "note")}`, change.note, line.note, good);
+    for (const name of ["tenant_caused", "pet_caused"] as const)
       add(`${place}, ${jt(language, name)}`, change[name], line[name]);
   }
   for (const name of [...KEY_NAMES, "other_keys_note"] as const)
@@ -254,10 +274,62 @@ export function JointInspectionForm({
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
-  // The box that had the cursor when a press outside it began.
-  const toLeave = useRef<HTMLInputElement | null>(null);
+  // The new text of a box that the cursor has not left (DL-424). The state is only for the
+  // questions before leaving.
+  const typed = useRef<JointChanges | null>(null);
+  const [typing, setTyping] = useState(false);
+  // Somebody else changed that box meanwhile. It stays so until the box is left.
+  const theirs = useRef(false);
+  const onType: OnType = (changes) => {
+    typed.current = changes;
+    setTyping(changes !== null);
+  };
   // `onlyHere`: the changes are gone when another page opens, so a no to Sign out stays here.
-  useNotSentGuard(waiting.steps.length > 0, jt(language, "sign_out_q"), true);
+  useNotSentGuard(
+    typing || waiting.steps.length > 0,
+    jt(language, "sign_out_q"),
+    true,
+    jt(language, "leave_q"),
+  );
+
+  // On some tablets a tap leaves the cursor in the box, and its text would be lost. So the box is
+  // left here, after the finger is up and before the click: earlier the page could move under the
+  // finger, and at the click itself a tick is lost. A scroll sends neither of these two events. The
+  // whole page counts, with the menu, the top bar and Sign out.
+  useEffect(() => {
+    let toLeave: HTMLInputElement | null = null;
+    const down = ({ target }: MouseEvent) => {
+      const box = document.activeElement;
+      toLeave =
+        box instanceof HTMLInputElement &&
+        box.closest(".ji-form") !== null &&
+        ![box, ...(box.labels ?? [])].some((own) =>
+          own.contains(target as Node),
+        )
+          ? box
+          : null;
+    };
+    const up = () => {
+      toLeave?.blur();
+      toLeave = null;
+    };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("mouseup", up);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      document.removeEventListener("mouseup", up);
+    };
+  }, []);
+
+  // How many texts are in the list because their box is gone. The page moves to the message.
+  const gone =
+    waiting.stop === null
+      ? 0
+      : waiting.steps.filter(({ asks }) => asks === "box_gone").length;
+  const message = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gone > 0 && message.current !== null) goToPlace(message.current);
+  }, [gone]);
 
   const show = useCallback((next: JointInspection) => {
     current.current = next;
@@ -291,11 +363,34 @@ export function JointInspectionForm({
     setWaiting(line.current);
   };
 
+  /** The text that is typed now joins the list when the form has no box for it any more. */
+  const keepTyped = () => {
+    const changes = typed.current;
+    if (changes === null || current.current === null) return;
+    const form = withChanges(current.current, line.current.steps);
+    if (hasBox(form, changes)) return;
+    onType(null);
+    theirs.current = false;
+    const mine = withChanges(form, [{ changes }]);
+    if (valueOf(mine, changes) !== valueOf(form, changes))
+      void save(changes, "box_gone");
+  };
+
+  /** Shows a new read. `mine`: what it has when nobody else changed anything. */
+  const showNew = (next: JointInspection, mine: JointInspection) => {
+    const changes = typed.current;
+    if (changes !== null && valueOf(next, changes) !== valueOf(mine, changes))
+      theirs.current = true;
+    show(next);
+    keepTyped();
+  };
+
   /** After a save that did not go through: what the server has now. The changes stay. */
   const readAgain = async (why: string) => {
     put({ stop: { why, read: "read_runs" } });
     try {
-      show(await api.get(propertyId, inspectionId));
+      const next = await api.get(propertyId, inspectionId);
+      showNew(next, current.current ?? next);
       put({ stop: { why, read: "read_works" } });
     } catch {
       put({ stop: { why, read: "read_failed" } });
@@ -306,13 +401,17 @@ export function JointInspectionForm({
   const sendAll = async (): Promise<void> => {
     if (sending.current) return;
     sending.current = true;
-    const takeOut = () => {
-      put({ steps: line.current.steps.slice(1) });
+    const takeOut = (done: Step) => {
+      put({ steps: line.current.steps.filter((one) => one !== done) });
     };
     while (line.current.stop === null) {
       const [first] = line.current.steps;
       const now = current.current;
       if (first === undefined || now === null) break;
+      if (first.asks !== undefined) {
+        put({ stop: { why: jt(language, first.asks), read: "read_works" } });
+        break;
+      }
       try {
         const saved = await first.send(now);
         if (
@@ -321,8 +420,8 @@ export function JointInspectionForm({
           saved.signatures.staff === null
         )
           setNotice(jt(language, "sign_cleared"));
-        show(saved);
-        takeOut();
+        takeOut(first);
+        showNew(saved, withChanges(now, [first]));
         // The answer is a new read. A version higher than this step makes it brings somebody
         // else's change: what waits is not sent over it, as after a 412. A finished inspection
         // refuses the next step itself.
@@ -343,13 +442,14 @@ export function JointInspectionForm({
             words: `${jt(language, "not_saved_one", one.words)} ${why}`,
           }));
           if (parts.length === 0) parts.push({ what: "", words: why });
-          takeOut();
+          takeOut(first);
           put({ refused: [...line.current.refused, ...parts] });
+          keepTyped();
           continue;
         }
         const notKnown = status === null || status >= 500;
         // A photo that may be saved, a signature, a removal or Finish is never sent again.
-        if (!first.changes && (notKnown || !first.photo)) takeOut();
+        if (!first.changes && (notKnown || !first.photo)) takeOut(first);
         if (status === 503 && detail?.includes("folder") === true)
           await readAgain(jt(language, "e_files"));
         else await readAgain(notKnown ? jt(language, "e_not_known") : why);
@@ -374,8 +474,11 @@ export function JointInspectionForm({
     return sendAll();
   };
 
-  const save = (changes: JointChanges) =>
-    run({ changes, send: (now) => api.save(propertyId, now, changes) });
+  const save = (
+    changes: JointChanges,
+    asks: Step["asks"] = theirs.current ? "e_stale" : undefined,
+  ) =>
+    run({ changes, asks, send: (now) => api.save(propertyId, now, changes) });
   const addFile = (role: FileRole, file: Blob, photo?: string, id?: string) =>
     run({
       photo,
@@ -503,11 +606,15 @@ export function JointInspectionForm({
         </div>
       )}
       {stop !== null && (
-        <div className="ui-notice warn">
+        <div className="ui-notice warn" ref={message} tabIndex={-1}>
           <Icon name="alert" />
           <div className="ui-stack">
             <p role="alert">
               {/[.?!។]$/.test(stop.why) ? stop.why : `${stop.why}.`}{" "}
+              {draft &&
+                gone > 0 &&
+                stop.why !== jt(language, "box_gone") &&
+                `${jt(language, "box_gone")} `}
               {jt(language, stop.read)}
             </p>
             {steps.length > 0 && (
@@ -515,12 +622,25 @@ export function JointInspectionForm({
                 <p>{jt(language, draft ? "wait_list" : "wait_finished")}</p>
                 <ul>
                   {steps
-                    .flatMap((one) => partsOf(language, inspection, one))
-                    .map(({ words, saved }, index) => (
+                    .flatMap((one) =>
+                      partsOf(
+                        language,
+                        inspection,
+                        one,
+                        withChanges(inspection, steps),
+                      ),
+                    )
+                    .map(({ words, saved, good }, index) => (
                       <li key={index}>
                         {saved === undefined
                           ? words
-                          : jt(language, "wait_one", words, saved)}
+                          : jt(
+                              language,
+                              good ? "wait_good" : "wait_one",
+                              words,
+                              saved,
+                              jt(language, "GOOD"),
+                            )}
                       </li>
                     ))}
                 </ul>
@@ -546,7 +666,13 @@ export function JointInspectionForm({
                   button("wait_save", (listed) => {
                     // Such a text was not shown beside the value saved now: this press sends nothing.
                     if (line.current.steps.length > listed) return;
-                    put({ stop: null });
+                    put({
+                      stop: null,
+                      steps: line.current.steps.map((one) => ({
+                        ...one,
+                        asks: undefined,
+                      })),
+                    });
                     void sendAll();
                   })}
               </div>
@@ -686,24 +812,12 @@ export function JointInspectionForm({
     );
 
   return (
-    // On some tablets a tap leaves the cursor in the box, and its text would be lost. So the box is
-    // left here, after the finger is up and before the click: earlier the page could move under the
-    // finger, and at the click itself a tick is lost. A scroll sends neither of these two events.
     <div
       className="ji-form"
-      onMouseDown={({ target }) => {
-        const box = document.activeElement;
-        toLeave.current =
-          box instanceof HTMLInputElement &&
-          ![box, ...(box.labels ?? [])].some((own) =>
-            own.contains(target as Node),
-          )
-            ? box
-            : null;
-      }}
-      onMouseUp={() => {
-        toLeave.current?.blur();
-        toLeave.current = null;
+      onBlur={() => {
+        // The box itself was told first, and its text is in the line now.
+        onType(null);
+        theirs.current = false;
       }}
     >
       {head}
@@ -783,6 +897,7 @@ export function JointInspectionForm({
             }
             onRemovePhoto={busy ? null : (fileId) => void removeFile(fileId)}
             onSave={save}
+            onType={onType}
             propertyId={propertyId}
           />
         </>
@@ -795,6 +910,7 @@ export function JointInspectionForm({
           language={language}
           onMeterPhoto={(role, file) => addFile(role, file, jt(language, role))}
           onSave={save}
+          onType={onType}
           propertyId={propertyId}
         />
       )}
@@ -929,33 +1045,48 @@ function Photos({
 /** The text of a box that saves when it is left. It starts as the saved text, and a new saved text
  * takes its place. That happens while the box is drawn, not after it: on a slow tablet, text typed
  * at once after the box shows or is on again would be wiped (T104). Text that the person typed and
- * has not left yet keeps its place (T123). */
-function useDraft(saved: string) {
+ * has not left yet keeps its place (T123). `type` is for a key press: it also tells the form, with
+ * `changesOf` the text. */
+function useDraft(
+  saved: string,
+  onType: OnType,
+  changesOf: (text: string) => JointChanges,
+) {
   const [draft, setDraft] = useState(saved);
   const [last, setLast] = useState(saved);
   if (last !== saved) {
     setLast(saved);
     if (draft === last || draft.trim() === saved) setDraft(saved);
   }
-  return [draft, setDraft] as const;
+  const type = (text: string) => {
+    setDraft(text);
+    onType(text === saved ? null : changesOf(text));
+  };
+  return [draft, type, setDraft] as const;
 }
 
 function NoteBox({
-  id,
+  lineId,
   language,
   value,
   busy,
   needed,
   onSave,
+  onType,
 }: {
-  id: string;
+  lineId: string;
   language: Language;
   value: string | null;
   busy: boolean;
   needed: boolean;
-  onSave: (note: string) => void;
+  onSave: (changes: JointChanges) => Promise<void>;
+  onType: OnType;
 }) {
-  const [draft, setDraft] = useDraft(value ?? "");
+  const id = `ji-note-${lineId}`;
+  const changesOf = (text: string): JointChanges => ({
+    lines: [{ line_id: lineId, note: text.trim() }],
+  });
+  const [draft, type] = useDraft(value ?? "", onType, changesOf);
   const empty = needed && draft.trim() === "";
   return (
     <div className="ui-field ji-note">
@@ -968,10 +1099,10 @@ function NoteBox({
         id={id}
         maxLength={500}
         onBlur={() => {
-          if (draft.trim() !== (value ?? "")) onSave(draft.trim());
+          if (draft.trim() !== (value ?? "")) void onSave(changesOf(draft));
         }}
         onChange={(event) => {
-          setDraft(event.currentTarget.value);
+          type(event.currentTarget.value);
         }}
         placeholder={jt(language, "note_need")}
         type="text"
@@ -994,6 +1125,7 @@ function LinesStep({
   lines,
   busy,
   onSave,
+  onType,
   onAddPhoto,
   onRemovePhoto,
 }: {
@@ -1005,6 +1137,7 @@ function LinesStep({
   lines: readonly JointLine[];
   busy: boolean;
   onSave: (changes: JointChanges) => Promise<void>;
+  onType: OnType;
   onAddPhoto: (file: File, line: JointLine) => Promise<void>;
   onRemovePhoto: ((fileId: string) => void) | null;
 }) {
@@ -1057,6 +1190,7 @@ function LinesStep({
               onAddPhoto={onAddPhoto}
               onRemovePhoto={onRemovePhoto}
               onSave={onSave}
+              onType={onType}
               propertyId={propertyId}
             />
           ))}
@@ -1074,6 +1208,7 @@ function LineRow({
   moveOut,
   busy,
   onSave,
+  onType,
   onAddPhoto,
   onRemovePhoto,
 }: {
@@ -1084,6 +1219,7 @@ function LineRow({
   moveOut: boolean;
   busy: boolean;
   onSave: (changes: JointChanges) => Promise<void>;
+  onType: OnType;
   onAddPhoto: (file: File, line: JointLine) => Promise<void>;
   onRemovePhoto: ((fileId: string) => void) | null;
 }) {
@@ -1182,12 +1318,11 @@ function LineRow({
         <div className="ji-linemore">
           <NoteBox
             busy={busy}
-            id={`ji-note-${line.line_id}`}
             language={language}
+            lineId={line.line_id}
             needed
-            onSave={(note) => {
-              void onSave({ lines: [{ line_id: line.line_id, note }] });
-            }}
+            onSave={onSave}
+            onType={onType}
             value={line.note}
           />
           <Photos
@@ -1258,6 +1393,7 @@ function KeyBox({
   given,
   busy,
   onSave,
+  onType,
 }: {
   name: (typeof KEY_NAMES)[number];
   language: Language;
@@ -1265,8 +1401,13 @@ function KeyBox({
   given: number | null | undefined;
   busy: boolean;
   onSave: (count: number | null) => void;
+  onType: OnType;
 }) {
-  const [draft, setDraft] = useDraft(value === null ? "" : String(value));
+  const [draft, type, setDraft] = useDraft(
+    value === null ? "" : String(value),
+    onType,
+    (text) => ({ keys: { [name]: text === "" ? null : Number(text) } }),
+  );
   const id = `ji-key-${name}`;
   return (
     <div className="ui-field">
@@ -1293,7 +1434,7 @@ function KeyBox({
           if (count !== value) onSave(count);
         }}
         onChange={(event) => {
-          setDraft(event.currentTarget.value);
+          type(event.currentTarget.value);
         }}
         type="number"
         value={draft}
@@ -1312,6 +1453,7 @@ function MeterBox({
   meter,
   busy,
   onSave,
+  onType,
   onPhoto,
 }: {
   api: JointApi;
@@ -1320,10 +1462,16 @@ function MeterBox({
   meter: JointMeter;
   busy: boolean;
   onSave: (reading: string | null) => void;
+  onType: OnType;
   onPhoto: (file: File) => void;
 }) {
-  const [draft, setDraft] = useDraft(meter.reading ?? "");
-  const id = `ji-meter-${meter.utility_type}`;
+  const { utility_type } = meter;
+  const [draft, type] = useDraft(meter.reading ?? "", onType, (text) => ({
+    meters: [
+      { utility_type, reading: text.trim() === "" ? null : text.trim() },
+    ],
+  }));
+  const id = `ji-meter-${utility_type}`;
   const bad = draft.trim() !== "" && !READING.test(draft.trim());
   const differs =
     meter.reading !== null &&
@@ -1354,7 +1502,7 @@ function MeterBox({
             if (reading !== meter.reading) onSave(reading);
           }}
           onChange={(event) => {
-            setDraft(event.currentTarget.value);
+            type(event.currentTarget.value);
           }}
           type="text"
           value={draft}
@@ -1399,6 +1547,7 @@ function KeysStep({
   inspection,
   busy,
   onSave,
+  onType,
   onMeterPhoto,
 }: {
   api: JointApi;
@@ -1407,6 +1556,7 @@ function KeysStep({
   inspection: JointInspection;
   busy: boolean;
   onSave: (changes: JointChanges) => Promise<void>;
+  onType: OnType;
   onMeterPhoto: (role: Utility, file: File) => Promise<void>;
 }) {
   const given = inspection.move_in_keys;
@@ -1418,8 +1568,10 @@ function KeysStep({
       const before = given[name];
       return now !== null && before !== null && now < before;
     });
-  const [otherNote, setOtherNote] = useDraft(
+  const [otherNote, typeOtherNote] = useDraft(
     inspection.keys.other_keys_note ?? "",
+    onType,
+    (text) => ({ keys: { other_keys_note: text.trim() } }),
   );
   const saveKey = (keys: Partial<JointKeys>) => {
     void onSave({ keys });
@@ -1439,6 +1591,7 @@ function KeysStep({
               onSave={(count) => {
                 saveKey({ [name]: count });
               }}
+              onType={onType}
               value={inspection.keys[name]}
             />
           ))}
@@ -1460,7 +1613,7 @@ function KeysStep({
                   saveKey({ other_keys_note: otherNote.trim() });
               }}
               onChange={(event) => {
-                setOtherNote(event.currentTarget.value);
+                typeOtherNote(event.currentTarget.value);
               }}
               type="text"
               value={otherNote}
@@ -1496,6 +1649,7 @@ function KeysStep({
                   meters: [{ utility_type: meter.utility_type, reading }],
                 });
               }}
+              onType={onType}
               propertyId={propertyId}
             />
           ))
