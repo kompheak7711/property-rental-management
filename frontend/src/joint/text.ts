@@ -202,12 +202,19 @@ const TEXT = {
     "This inspection is finished. These changes were not saved:",
   ),
   wait_one: englishOnly("{0} (saved now: {1})"),
+  wait_good: englishOnly("{0} (saved now: {1}; this line is {2})"),
+  box_gone: englishOnly(
+    "The box you typed in is gone. Your text is in the list.",
+  ),
   wait_photo: englishOnly("A photo"),
   wait_save: englishOnly("Save these changes"),
   wait_leave_out: englishOnly("Do not save these changes"),
   not_saved_one: englishOnly("Not saved: {0}."),
   sign_out_q: englishOnly(
-    "Sign out now? Changes on this Joint Inspection are not saved yet and will be lost.",
+    "Sign out now? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.",
+  ),
+  leave_q: englishOnly(
+    "Leave this page? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.",
   ),
   yes: englishOnly("Yes"),
   no: englishOnly("No"),

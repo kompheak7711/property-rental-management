@@ -5627,6 +5627,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-243, DL-340, DL-395, DL-406; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-25.
 
+## DL-424 — Joint Inspection form: typed text is not saved over somebody else's and not lost, and leaving the page asks first
+
+- **Type:** `OWNER DECISION` (owner, task T123 part 2A, 26/12/2026: "yes to both", in answer to the line "Stop 2, T123. go, 1 yes, 2 A, 3 A, 4 yes, 5 yes. Up to 450 lines for 2A"). No route, database, right or saved value changes.
+- **Before.** The form knew of a text only when the cursor left its box. Until then somebody else's change of that box was written over with no question, a box that went away took its text with it, and leaving the page asked nothing.
+- **Somebody else changed the same box while a person types.** The text stays in the box. When the box is left, nothing is sent: the text is in the list beside the value saved now, with "Save these changes" and "Do not save these changes".
+- **Somebody else's change takes the box away** (the line is Good, Other keys are 0, or the inspection is finished). The text goes into the list, the page moves to the message, and on a Draft the message says that the box is gone. For a Note on a Good line the list says so, and "Save these changes" keeps the Note on that line.
+- **A meter reading in a wrong form** ("12,5") is not sent when its box is left, and it stays in the box. The form remembers it for each meter: leaving the page asks first, and when somebody else changed that reading meanwhile, the corrected one goes into the list and is not sent. When another step of the form opens, or the inspection is finished by somebody else, the box goes away: the page then says "Not saved: …" with that reading, one line for each meter, until the reading of that meter is changed again, and nothing asks about it. The box then shows what is saved now.
+- **Leaving.** "Back to …", the browser's Back and Forward, a link, a result of the top search, reload and Sign out ask first: while a text is in a box and not sent, while a save is on its way, and while changes wait in the list. The question says that some changes may not be saved, which is true in each case. After leaving, the form goes on sending what waits. A change that is refused then is lost.
+- **A tap** in the menu, the top bar or on Sign out also takes the cursor out of the box first, so the text is sent and the question comes.
+- **Replaces in DL-420.** "Known limit of part 1"; in "A tap" the words "(not in the menu or the top bar of the app)"; the line "Leaving"; and in "Not built by this entry" the sentence about "Back to …".
+- **Still open, text that can be lost or replaced.** A key count above 99 is not saved when its box is left, and nothing asks about it. The end of the sign-in by itself asks nothing. A text of "What other keys" is refused by the server when Other keys are 0; the page then names it with the reason. When the form is left with a save on its way and opened again at once, its first save can stop with "Someone changed this inspection meanwhile." It is not checked whether Safari on an iPad asks at a reload.
+- **Not built by this entry (part 2B of T123).** Messages that are not exact: "These changes were not saved" also about a change that may be saved; "saved now" while the form is read again or after that read failed; which photo, signature, removal or Finish did not go through; a removed photo with a failed read after it; a finished inspection that still says that it is not known; and "This was not saved" after a start or a replacement with no clear answer. The list does not name a tick of somebody else that Good takes off, or a meter photo of somebody else that a new one replaces. When no save stops, such a meter photo is replaced with no question; only the server could stop that. The line of UX-45 and UI-017 are not changed yet.
+- **Tests.** New: TEST-FE-2974 and TEST-FE-2976. Changed: TEST-FE-2966 and TEST-FE-2968 (the words of Sign out). **Khmer:** no new text (DL-406).
+- **Links:** DL-406, DL-413, DL-420; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-26.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

@@ -341,6 +341,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2827, 2831 | `shell/dialogBack.test.tsx` | UX-45 |
 | TEST-FE-2964, 2966, 2968 | `shell/slowDevice.test.tsx` | UX-45 |
 | TEST-FE-2972 | `shell/slowDevice.test.tsx` | UX-42, UX-45 |
+| TEST-FE-2974, 2976 | `shell/slowDevice.test.tsx` | UX-45 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
 | Screen check 14 (the HR overview in English and Khmer: the section cards in two equal columns from 1024 px and one under it, the cards of one row at one height, no capitals and no letter spacing on the card titles and labels) | `e2e/screens.spec.ts` | UX-33, UX-37 |
 | Screen check 15 (the top row of the five Attendance cards in English and Khmer: the title and the note under it inside the card, the controls at the right from 640 px and on the title's line from 1024 px, the shift switch on a row of its own) | `e2e/screens.spec.ts` | UX-34 |
