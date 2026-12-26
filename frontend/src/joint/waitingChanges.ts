@@ -71,6 +71,14 @@ export function valueOf(
   ]);
 }
 
+/** Which boxes `changes` names, to compare. A mark or a tick is no box. */
+export const boxesOf = ({ lines = [], keys = {}, meters = [] }: JointChanges) =>
+  JSON.stringify([
+    lines.map(({ line_id, note }) => note !== undefined && line_id),
+    Object.keys(keys),
+    meters.map(({ utility_type }) => utility_type),
+  ]);
+
 /** The form that shows `inspection` has the boxes named in `changes`: a Note only on a line that is
  * Broken or Missing, "What other keys" only with Other keys above 0, and nothing after Finish. */
 export function hasBox(

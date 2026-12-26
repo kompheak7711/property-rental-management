@@ -45,9 +45,18 @@ import {
 import { Progress } from "./Progress";
 import { SignaturePad } from "./SignaturePad";
 import { dayText, jt } from "./text";
-import { hasBox, raisedBy, valueOf, withChanges } from "./waitingChanges";
+import {
+  boxesOf,
+  hasBox,
+  raisedBy,
+  valueOf,
+  withChanges,
+} from "./waitingChanges";
 
 const READING = /^[0-9]{1,13}(\.[0-9]{1,6})?$/;
+/** A meter reading in a wrong form: it is not sent, and it stays in its box when the box is left. */
+const isWrong = ({ meters = [] }: JointChanges) =>
+  meters.some(({ reading }) => reading !== null && !READING.test(reading));
 const KEY_NAMES = [
   "door_keys",
   "key_cards",
@@ -108,16 +117,24 @@ interface Step {
 }
 
 /** One box or mark, with its new value in `words` and the value saved now. `good`: a Note on a line
- * that is Good, where the form has no box for it. */
+ * that is Good, where the form has no box for it. `wrong`: a reading in a wrong form, never sent. */
 interface Part {
   what: string;
   words: string;
   saved?: string;
   good?: boolean;
+  wrong?: boolean;
 }
 
-/** A box tells the form at each key press what it would save, or null when its old text is back. */
-type OnType = (changes: JointChanges | null) => void;
+/** A box tells the form at each key press what it would save, and if its old text is back. */
+type OnType = (changes: JointChanges, same: boolean) => void;
+
+/** The text of one box that is not sent. `theirs`: somebody else changed the box since then. */
+interface Typed {
+  changes: JointChanges;
+  same: boolean;
+  theirs: boolean;
+}
 
 interface Waiting {
   steps: readonly Step[];
@@ -142,7 +159,7 @@ function linePlace(language: Language, line: JointLine): string {
 function partsOf(
   language: Language,
   inspection: JointInspection,
-  { changes, photo }: Step,
+  { changes, photo }: Omit<Step, "send">,
   form = inspection,
 ): Part[] {
   type Value = string | number | boolean | null;
@@ -274,15 +291,23 @@ export function JointInspectionForm({
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
-  // The new text of a box that the cursor has not left (DL-424). The state is only for the
-  // questions before leaving.
-  const typed = useRef<JointChanges | null>(null);
+  // The new text of the box that the cursor has not left, and each reading in a wrong form that
+  // still stands in its box (DL-424). The state is only for the questions before leaving.
+  const typed = useRef<readonly Typed[]>([]);
   const [typing, setTyping] = useState(false);
-  // Somebody else changed that box meanwhile. It stays so until the box is left.
-  const theirs = useRef(false);
-  const onType: OnType = (changes) => {
-    typed.current = changes;
-    setTyping(changes !== null);
+  const setTyped = (next: readonly Typed[]) => {
+    typed.current = next;
+    setTyping(next.some(({ same }) => !same));
+  };
+  const isTheirs = (changes: JointChanges) =>
+    typed.current.some(
+      (one) => one.theirs && boxesOf(one.changes) === boxesOf(changes),
+    );
+  const onType: OnType = (changes, same) => {
+    const others = typed.current.filter(
+      (one) => boxesOf(one.changes) !== boxesOf(changes),
+    );
+    setTyped([...others, { changes, same, theirs: isTheirs(changes) }]);
   };
   // `onlyHere`: the changes are gone when another page opens, so a no to Sign out stays here.
   useNotSentGuard(
@@ -363,24 +388,39 @@ export function JointInspectionForm({
     setWaiting(line.current);
   };
 
-  /** The text that is typed now joins the list when the form has no box for it any more. */
+  /** A reading in a wrong form whose box goes away: the page names it, and nothing asks about it. */
+  const nameWrong = (changes: JointChanges) => {
+    if (current.current === null) return;
+    for (const one of partsOf(language, current.current, { changes })) {
+      const words = `${jt(language, "not_saved_one", one.words)} ${jt(language, "reading_bad")}`;
+      const others = line.current.refused.filter(
+        ({ what }) => what !== one.what,
+      );
+      put({ refused: [...others, { what: one.what, words, wrong: true }] });
+    }
+  };
+
+  /** Text that is not sent joins the list when the form has no box for it any more. */
   const keepTyped = () => {
-    const changes = typed.current;
-    if (changes === null || current.current === null) return;
+    if (current.current === null) return;
     const form = withChanges(current.current, line.current.steps);
-    if (hasBox(form, changes)) return;
-    onType(null);
-    theirs.current = false;
-    const mine = withChanges(form, [{ changes }]);
-    if (valueOf(mine, changes) !== valueOf(form, changes))
-      void save(changes, "box_gone");
+    const lost = typed.current.filter(({ changes }) => !hasBox(form, changes));
+    setTyped(typed.current.filter((one) => !lost.includes(one)));
+    for (const { changes, same } of lost) {
+      const mine = withChanges(form, [{ changes }]);
+      if (isWrong(changes)) nameWrong(changes);
+      else if (!same && valueOf(mine, changes) !== valueOf(form, changes))
+        void save(changes, "box_gone");
+    }
   };
 
   /** Shows a new read. `mine`: what it has when nobody else changed anything. */
   const showNew = (next: JointInspection, mine: JointInspection) => {
-    const changes = typed.current;
-    if (changes !== null && valueOf(next, changes) !== valueOf(mine, changes))
-      theirs.current = true;
+    typed.current = typed.current.map((one) => {
+      const { changes, same, theirs } = one;
+      const changed = valueOf(next, changes) !== valueOf(mine, changes);
+      return { ...one, theirs: theirs || (!same && changed) };
+    });
     show(next);
     keepTyped();
   };
@@ -476,7 +516,7 @@ export function JointInspectionForm({
 
   const save = (
     changes: JointChanges,
-    asks: Step["asks"] = theirs.current ? "e_stale" : undefined,
+    asks: Step["asks"] = isTheirs(changes) ? "e_stale" : undefined,
   ) =>
     run({ changes, asks, send: (now) => api.save(propertyId, now, changes) });
   const addFile = (role: FileRole, file: Blob, photo?: string, id?: string) =>
@@ -657,7 +697,7 @@ export function JointInspectionForm({
                   // The text of a box that this press left joined the list after it began: it stays.
                   const rest = line.current.steps.slice(listed);
                   put({
-                    ...NOTHING_WAITS,
+                    refused: line.current.refused.filter(({ wrong }) => wrong),
                     steps: rest,
                     stop: rest.length > 0 ? stop : null,
                   });
@@ -717,6 +757,11 @@ export function JointInspectionForm({
     return first === undefined ? "" : groupName(language, first);
   };
   const goStep = (next: 1 | 2 | 3) => {
+    if (next !== step) {
+      const wrong = typed.current.filter(({ changes }) => isWrong(changes));
+      setTyped(typed.current.filter((one) => !wrong.includes(one)));
+      for (const { changes } of wrong) nameWrong(changes);
+    }
     setStep(next);
     window.scrollTo(0, 0);
   };
@@ -815,9 +860,9 @@ export function JointInspectionForm({
     <div
       className="ji-form"
       onBlur={() => {
-        // The box itself was told first, and its text is in the line now.
-        onType(null);
-        theirs.current = false;
+        // The box itself was told first, and its text is in the line now. A reading in a wrong
+        // form is not: it stays in its box.
+        setTyped(typed.current.filter(({ changes }) => isWrong(changes)));
       }}
     >
       {head}
@@ -1060,7 +1105,7 @@ function useDraft(
   }
   const type = (text: string) => {
     setDraft(text);
-    onType(text === saved ? null : changesOf(text));
+    onType(changesOf(text), text === saved);
   };
   return [draft, type, setDraft] as const;
 }
