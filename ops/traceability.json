@@ -84865,6 +84865,30 @@
       "notes": "UX-42 and UX-45 in Issue, with and without another Due Date, after a press with no clear answer (task T113): a later refusal says that it is not known and turns the button off; what was chosen is locked and every press in that window sends the same key, values and version, also when the chosen date has passed; Cancel, Escape or a conflict takes the old Draft away and reads it again, and the page says that it is not known, also when that read fails, with Retry, or finds no Invoice; the focus stays on the page and the window opens empty. A save after no clear answer is read again. An answer at a first press says what it said."
     },
     {
+      "test_id": "TEST-FE-2975",
+      "upstream_ids": [
+        "DL-395",
+        "DL-425",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Delete Draft (task T113): after a press with no clear answer a later refusal says that it is not known and turns the button off; after a 404 the app reads the Invoice first and never says that the Draft was deleted; Cancel, Escape or a conflict after no clear answer reads the Invoice again, and the page says that it is not known, or that the Draft is not there any more. An answer at a first press says what it said."
+    },
+    {
+      "test_id": "TEST-FE-2977",
+      "upstream_ids": [
+        "DL-425",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 in Issue Invoice (task T113): while a press runs, and after a refusal at a first press, the focus stays in the checkbox, the Due Date box or the reason box, and none of them can be changed while it runs."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",
@@ -84913,7 +84937,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/invoices/LateChargeCard.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 on the page of one Invoice while a press of Adjust, Bill the missed amount or the late-payment change is not known (task T113): the page says so whenever no window is open, also after another window or another change; two such presses have two warnings. In Adjust, Bill the missed amount and Void the sentence stays while the next press runs. Adjustment saved stays above the read after it, also when that read fails. On a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button."
+      "notes": "UX-45 on the page of one Invoice while a press of Adjust, Bill the missed amount or the late-payment change is not known (task T113): the page says so whenever no window is open, also after another window or another change; two such presses have two warnings. In Adjust, Bill the missed amount and Void the sentence stays while the next press runs. Adjustment saved stays above the read after it, also when that read fails. On a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button to press."
     },
     {
       "test_id": "TEST-FE-2788",

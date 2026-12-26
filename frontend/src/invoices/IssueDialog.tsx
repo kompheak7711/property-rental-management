@@ -43,7 +43,6 @@ export function IssueDialog({
   // Not kept after Cancel: the server issues a Draft only once (DL-423).
   const [unclear, setUnclear] = useState(false);
   const { busy, outcome, send } = useSend(unclear);
-  const locked = busy || unclear;
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -97,10 +96,12 @@ export function IssueDialog({
       <p className="ui-muted">{ivt(language, "iss_rule")}</p>
       <label className="ui-chk">
         <input
+          // A checkbox has no read-only state; one that is disabled loses the focus (UX-42).
+          aria-disabled={busy}
           checked={other}
-          disabled={locked}
+          disabled={unclear}
           onChange={(event) => {
-            setOther(event.currentTarget.checked);
+            if (!busy) setOther(event.currentTarget.checked);
           }}
           type="checkbox"
         />
@@ -115,13 +116,14 @@ export function IssueDialog({
               describedBy={
                 problems.includes("date") ? "iss-date-err" : undefined
               }
-              disabled={locked}
+              disabled={unclear}
               invalid={problems.includes("date")}
               id="iss-date"
               min={today}
               onChange={(value) => {
                 setDue(value);
               }}
+              readOnly={busy}
               value={due}
             />
             {problems.includes("date") && (

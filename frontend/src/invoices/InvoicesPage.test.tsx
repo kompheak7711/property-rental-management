@@ -3178,6 +3178,8 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
           (control) =>
             control.disabled ||
             control.closest("fieldset[disabled]") !== null ||
+            // A checkbox has no read-only state; this one keeps the focus.
+            control.getAttribute("aria-disabled") === "true" ||
             (control instanceof HTMLInputElement &&
               control.type !== "checkbox" &&
               control.readOnly),
@@ -3675,6 +3677,690 @@ describe("The page of one Invoice after a conflict (UX-45)", () => {
           );
         }
         report("A locked date that has passed");
+      });
+
+      it("TEST-FE-2977 (UX-42) Issue: the focus stays in the checkbox, the Due Date box or the reason box while a press runs and after a refusal; while it runs the checkbox does not change, the calendar button is off and nothing is sent again", async () => {
+        const NAMES = {
+          "the checkbox": "Choose another Due Date",
+          "the Due Date box": "Due Date",
+          "the reason box": "Why this date",
+        };
+        type Box = keyof typeof NAMES;
+        const boxOf = (name: Box) =>
+          within(screen.getByRole("dialog")).queryByLabelText(NAMES[name]);
+        /** A browser takes the focus from a box that goes off; this test page does not. */
+        const dropFocus = () => {
+          const place = document.activeElement;
+          if (!(place instanceof HTMLElement) || !place.matches(":disabled"))
+            return;
+          // `blur` may do nothing on a box that is off, so the focus goes over a button that goes.
+          const helper = document.createElement("button");
+          document.body.append(helper);
+          act(() => {
+            helper.focus();
+            helper.remove();
+          });
+        };
+        const focusIn = () => {
+          const place = document.activeElement;
+          if (place === null || place === document.body)
+            return "the focus lost";
+          const name = (Object.keys(NAMES) as Box[]).find(
+            (one) => boxOf(one) === place,
+          );
+          return `the focus in ${name ?? "another place"}`;
+        };
+
+        const cases: [from: Box, due: Due][] = [
+          ["the Due Date box", OTHER_DATE],
+          ["the checkbox", null],
+          ["the checkbox", OTHER_DATE],
+          ["the reason box", OTHER_DATE],
+        ];
+        for (const [from, due] of cases) {
+          const where = `Issue, sent from ${from}${from === "the checkbox" ? (due === null ? ", not ticked" : ", ticked") : ""}`;
+          const typed =
+            due === null
+              ? NO_OTHER_DATE
+              : `another Due Date "${dayOf(due)}", "${REASON}"`;
+          const page = await openDraft(due);
+          let refuse: (reason: Error) => void = () => undefined;
+          // No window is open yet, so this sets the answer and sends nothing.
+          await page.press({
+            how: "a press that runs until it is refused",
+            give: () =>
+              new Promise<void>((_, reject) => {
+                refuse = reject;
+              }),
+          });
+          await press("Issue Invoice");
+          if (due !== null) {
+            fireEvent.click(box(boxOf("the checkbox")));
+            type("Due Date", dayOf(due));
+            type("Why this date", REASON);
+          }
+          act(() => {
+            box(boxOf(from)).focus();
+          });
+          check(
+            `${where}, before the press`,
+            `the focus in ${from}`,
+            focusIn(),
+          );
+
+          // Enter in a box sends the form.
+          const form = box(screen.getByRole("dialog").querySelector("form"));
+          fireEvent.submit(form);
+          await settled();
+          dropFocus();
+          check(`${where}, the press runs`, `the focus in ${from}`, focusIn());
+          const running = issueWith(null, "off", "locked", typed, "off");
+          check(`${where}, the press runs, the window`, running, issueWindow());
+          const calendar = form.querySelector(".ui-date-button");
+          check(
+            `${where}, the press runs, the calendar button`,
+            due === null ? "not there" : "off",
+            calendar instanceof HTMLButtonElement
+              ? calendar.disabled
+                ? "off"
+                : "on"
+              : "not there",
+          );
+          // A press by a person: unlike `fireEvent.click`, it does nothing on a box that is off.
+          act(() => {
+            box(boxOf("the checkbox")).click();
+          });
+          fireEvent.submit(form);
+          await settled();
+          check(
+            `${where}, the press runs, then the checkbox and Enter`,
+            running,
+            issueWindow(),
+          );
+          check(
+            `${where}, the times it was sent`,
+            "1",
+            String(page.sent.length),
+          );
+
+          refuse(new InvoiceClientError(422, "VALIDATION_ERROR", false));
+          await settled();
+          dropFocus();
+          check(`${where}, then a 422`, `the focus in ${from}`, focusIn());
+          check(
+            `${where}, then a 422, the window`,
+            issueWith(REFUSED, "on", "open", typed),
+            issueWindow(),
+          );
+        }
+        report("The focus in Issue Invoice");
+      });
+    });
+
+    describe("Delete Draft after no clear answer and after a 404 (DL-425)", () => {
+      const DEL_UNKNOWN =
+        "We could not tell if the Draft was deleted. Press Delete Draft again, or press Cancel and check if it is still there.";
+      const DEL_GONE =
+        "This Draft is not there any more, or you may not see it.";
+      const DEL_KEPT =
+        "This Draft is used by another record, or the app made it by itself, so it cannot be deleted. Make it Void instead.";
+      const SAYS = [...ON_PAGE, DEL_UNKNOWN, DEL_GONE, DEL_KEPT];
+      const LIST =
+        "the list of Invoices without the Draft, no message, no word that it was deleted";
+
+      /** What the server has when it answers; `which` is that Invoice in words, null for none. */
+      interface Server {
+        is: string;
+        which: string | null;
+        now: (old: InvoiceResource) => InvoiceResource | null;
+      }
+      const THERE: Server = {
+        is: "the Draft is there",
+        which: "the Draft",
+        now: (old) => old,
+      };
+      const CHANGED: Server = {
+        is: "another person changed the Draft",
+        which: "the Draft as another person changed it",
+        now: (old) => ({
+          ...old,
+          version: 2,
+          original_total: usd(1700),
+          adjusted_total: usd(1700),
+        }),
+      };
+      const ISSUED: Server = {
+        is: "another person issued it",
+        which: "the issued Invoice",
+        now: (old) => ({
+          ...old,
+          status: "UNPAID",
+          version: 2,
+          invoice_date: TODAY,
+          due_date: "2026-11-01",
+          outstanding_balance: old.adjusted_total,
+        }),
+      };
+      const VOIDED_BY_OTHER: Server = {
+        is: "another person made it void",
+        which: VOID,
+        now: voidedOne,
+      };
+      const GONE: Server = {
+        is: "the Draft is gone",
+        which: null,
+        now: () => null,
+      };
+
+      /** A press; `look` is how the read that follows its 404 ends. */
+      interface DeletePress extends Answer {
+        look?: Answer;
+      }
+      const NO_SIGN_IN = error("a 401", 401, "UNAUTHENTICATED");
+      const OTHER_REFUSALS = [
+        NO_RIGHT,
+        NO_SIGN_IN,
+        error("a 400", 400, "BAD_REQUEST"),
+      ];
+      const NOT_THERE = error("a 404", 404, "NOT_FOUND");
+      const LOOKED: DeletePress = {
+        ...NOT_THERE,
+        how: "a 404 and a look",
+        look: SAVED,
+      };
+      const failedLook = (look: Answer): DeletePress => ({
+        ...NOT_THERE,
+        how: `a 404 and a look that gets ${look.how}`,
+        look,
+      });
+
+      const deleteWindow = () => {
+        const dialog = screen.queryByRole("dialog");
+        if (dialog === null) return "no window";
+        const says = [...dialog.querySelectorAll('[role="alert"] p')]
+          .map((entry) => `"${entry.textContent.trim()}"`)
+          .join(" and ");
+        const more = ["Void instead", "Close"]
+          .map((name) => buttonNow(dialog, name))
+          .filter((one) => !one.endsWith("not there"));
+        return [
+          says === "" ? "no message" : says,
+          buttonNow(dialog, "Delete Draft"),
+          buttonNow(dialog, "Cancel"),
+          ...more,
+        ].join(", ");
+      };
+      const deleteWith = (
+        says: string | null,
+        send: "on" | "off",
+        cancel: "on" | "off" = "on",
+      ) =>
+        `${says === null ? "no message" : `"${says}"`}, Delete Draft ${send}, Cancel ${cancel}`;
+
+      const deletePage = () => {
+        const text = document.body.textContent;
+        const says = SAYS.filter((sentence) => text.includes(sentence)).sort(
+          (left, right) => text.indexOf(left) - text.indexOf(right),
+        );
+        if (window.location.hash === "#/invoices") {
+          const row = document.querySelector(
+            'a[href="#/invoices/inv%3Ainv-d1"]',
+          );
+          return `the list of Invoices ${row === null ? "without" : "with"} the Draft, ${says.map((one) => `"${one}"`).join(" and ") || "no message"}, ${/delet/i.test(text) ? "a" : "no"} word that it was deleted`;
+        }
+        const which =
+          document.getElementById("inv-status") === null
+            ? "no Invoice"
+            : text.includes(`Voided: ${REASON}`)
+              ? VOID
+              : document
+                    .querySelector("h1")
+                    ?.textContent.includes("INV260004") === true
+                ? ISSUED.which
+                : text.includes("$17.00")
+                  ? CHANGED.which
+                  : THERE.which;
+        return words(which ?? "no Invoice", says, buttons());
+      };
+      /** The open window, or the page when none is open. */
+      const deleteNow = () => {
+        const shown = deleteWindow();
+        return shown === "no window" ? deletePage() : shown;
+      };
+      const messageFocus = () => {
+        const place = document.activeElement;
+        if (place === null || focusState() === "lost") return "lost";
+        return place.getAttribute("tabindex") === "-1" &&
+          SAYS.some((sentence) => place.textContent.includes(sentence))
+          ? "on the message"
+          : "not on the message";
+      };
+
+      /** As `check`, with the start of the long sentences of Delete Draft. */
+      const checkSays = (where: string, wanted: string, found: string) => {
+        const short = (text: string) =>
+          [DEL_UNKNOWN, DEL_KEPT].reduce(
+            (now, sentence) =>
+              now.split(`"${sentence}"`).join(`"${sentence.slice(0, 55)}…"`),
+            text,
+          );
+        check(where, short(wanted), short(found));
+      };
+
+      /** The buttons on the page of this Invoice as the server has it. */
+      const buttonsWith = async (server: Server) => {
+        cleanup();
+        window.location.hash = "#/invoices/inv:inv-d1";
+        show({
+          invoices: invoiceApi(
+            invoices().map((item) =>
+              item.id === "inv-d1" ? (server.now(item) ?? item) : item,
+            ),
+          ),
+        });
+        await waitFor(() => {
+          if (document.getElementById("inv-status") === null)
+            throw new Error("No page");
+        });
+        await settled();
+        return buttons();
+      };
+
+      /**
+       * The page of a Draft, with a server that deletes it once and does not find it after that.
+       * The list, the reads and the answers all come from what the server has.
+       */
+      const openDraft = async () => {
+        cleanup();
+        const list = invoices();
+        const draft = list.find((item) => item.id === "inv-d1");
+        if (draft === undefined) throw new Error("No Draft");
+        const server: { now: InvoiceResource | null } = { now: draft };
+        const api = invoiceApi(list);
+        let held = false;
+        let reads = 0;
+        let look: Answer | undefined;
+        let waiting: {
+          resolve: (found: InvoiceResource) => void;
+          reject: (reason: Error) => void;
+        }[] = [];
+        let answer: Answer = SAVED;
+        const notFound = () => new InvoiceClientError(404, "NOT_FOUND", false);
+        const read = () =>
+          server.now === null
+            ? Promise.reject(notFound())
+            : Promise.resolve(server.now);
+        api.list = vi.fn(() =>
+          Promise.resolve({
+            items: list.flatMap((item) =>
+              item.id !== draft.id
+                ? [item]
+                : server.now === null
+                  ? []
+                  : [server.now],
+            ),
+            next_cursor: null,
+            capabilities: ["invoices.read"],
+          }),
+        );
+        api.get = vi.fn(async () => {
+          reads += 1;
+          if (look !== undefined) {
+            const ends = look;
+            look = undefined;
+            await ends.give();
+            return read();
+          }
+          if (!held) return read();
+          return new Promise<InvoiceResource>((resolve, reject) => {
+            waiting.push({ resolve, reject });
+          });
+        });
+        const sent: Parameters<InvoiceApi["deleteDraft"]>[] = [];
+        api.deleteDraft = vi.fn(
+          async (...request: Parameters<InvoiceApi["deleteDraft"]>) => {
+            sent.push(request);
+            await answer.give();
+            if (server.now === null) throw notFound();
+            server.now = null;
+          },
+        );
+        window.location.hash = "#/invoices/inv:inv-d1";
+        show({ invoices: api });
+        await waitFor(() => {
+          if (!buttons().includes("Delete Draft")) throw new Error("No page");
+        });
+        await settled();
+        return {
+          reads: () =>
+            `${String(reads)} read${reads === 1 ? "" : "s"} of the Invoice`,
+          reading: () => waiting.length > 0,
+          hold: () => {
+            held = true;
+          },
+          change: (to: Server) => {
+            server.now = to.now(draft);
+          },
+          /** The open reads end: they fail, or they get this Invoice, or what the server has. */
+          settle: async (end?: InvoiceResource | Error) => {
+            if (!(end instanceof Error)) held = false;
+            for (const one of waiting) {
+              const found = end ?? server.now ?? notFound();
+              if (found instanceof Error) one.reject(found);
+              else one.resolve(found);
+            }
+            waiting = [];
+            await settled();
+          },
+          /** Presses Delete Draft in the window. */
+          press: async (next: DeletePress) => {
+            answer = next;
+            if (screen.queryByRole("dialog") === null) return;
+            look = next.look;
+            await press("Delete Draft");
+            await settled();
+          },
+          sent: () =>
+            `${String(sent.length)} time(s), ${[...new Set(sent.map(([id, version]) => `${id} version ${String(version)}`))].join(" and ")}`,
+          lastSent: () => {
+            const last = sent.at(-1);
+            return last === undefined
+              ? "not sent"
+              : `time ${String(sent.length)}, ${last[0]} version ${String(last[1])}`;
+          },
+        };
+      };
+
+      it("TEST-FE-2975 (UX-42, UX-45, DL-395) Delete Draft: after a press with no clear answer the button stays on, and a later refusal says that it is not known, never that it was not saved, and turns the button off; after a 404 the app reads the Invoice first: a Draft that is there was not deleted, one that changed is shown as it is now, one that is not found opens the list with no word that it was deleted, and a read that fails says that it is not known; Cancel, Escape or a conflict after no clear answer takes the old Draft away and reads it again, and the page says that it is not known, also when that read fails, with Retry, or that the Draft is not there any more; the focus stays on the message, and the window opens empty; an answer at a first press says what it said", async () => {
+        const shown = new Map<Server, string[]>();
+        for (const server of [THERE, CHANGED, ISSUED, VOIDED_BY_OTHER])
+          shown.set(server, await buttonsWith(server));
+        const pageOf = (server: Server, says: string[]) =>
+          words(server.which ?? "no Invoice", says, shown.get(server) ?? []);
+        const fresh = deleteWith(null, "on");
+        const refused = deleteWith(REFUSED, "on");
+        const unknown = deleteWith(DEL_UNKNOWN, "on");
+        const notKnown = deleteWith(NOT_KNOWN, "off");
+        const keptWindow = `"${DEL_KEPT}", Delete Draft not there, Cancel not there, Void instead on, Close on`;
+        const changed = (server: Server) => pageOf(server, [SHOWN_AGAIN]);
+        const unclear = (server: Server) =>
+          pageOf(server, [PRESS_UNKNOWN, CHECK_IT]);
+        const nameOf = (presses: DeletePress[], server: Server, how = "") =>
+          `Delete Draft, ${namesOf(presses) || "no press"}${how}${server === THERE ? "" : ` (${server.is})`}`;
+
+        type Row = [presses: DeletePress[], wanted: string, server?: Server];
+        const tryRows = async (rows: Row[]) => {
+          for (const [presses, wanted, server = THERE] of rows) {
+            const where = nameOf(presses, server);
+            const page = await openDraft();
+            page.change(server);
+            await press("Delete Draft");
+            for (const one of presses) await page.press(one);
+            checkSays(where, wanted, deleteNow());
+            check(
+              `${where}, what was sent`,
+              `${String(presses.length)} time(s), inv-d1 version 1`,
+              page.sent(),
+            );
+            const looks = presses.filter((one) => one.look !== undefined);
+            if (looks.length === 0) continue;
+            // The first read, each look, and one more when the page shows the Invoice again.
+            const reads =
+              1 + looks.length + (wanted.includes("buttons:") ? 1 : 0);
+            check(
+              `${where}, the reads`,
+              `${String(reads)} reads of the Invoice`,
+              page.reads(),
+            );
+          }
+        };
+        /** The page did not change and says nothing, and the window opens empty again. */
+        const staysPlain = async (
+          presses: DeletePress[],
+          button: "Cancel" | "Close",
+        ) => {
+          const where = nameOf(presses, THERE, `, then ${button}`);
+          const page = await openDraft();
+          await press("Delete Draft");
+          for (const one of presses) await page.press(one);
+          await press(button);
+          check(where, "1 read of the Invoice", page.reads());
+          checkSays(`${where}, the page`, pageOf(THERE, []), deleteNow());
+          await press("Delete Draft");
+          checkSays(`${where}, opened again`, fresh, deleteNow());
+          await page.press(SAVED);
+          checkSays(`${where}, opened again and deleted`, LIST, deleteNow());
+          check(
+            `${where}, opened again, what was sent`,
+            `${String(presses.length + 1)} time(s), inv-d1 version 1`,
+            page.sent(),
+          );
+        };
+
+        // These answers say today what they must say.
+        await tryRows([
+          [[SAVED], LIST],
+          [[NOT_THERE], LIST, GONE],
+          ...[...OTHER_REFUSALS, NEVER_SENT].map(
+            (one): Row => [[one], refused],
+          ),
+          [[NO_RIGHT, SAVED], LIST],
+          [[INVALID], keptWindow],
+          [[CONFLICT], changed(THERE)],
+          [[STALE], changed(CHANGED), CHANGED],
+          [[STALE], changed(ISSUED), ISSUED],
+          [[STALE], changed(VOIDED_BY_OTHER), VOIDED_BY_OTHER],
+          [[NO_RIGHT, CONFLICT], changed(THERE)],
+          [[RUNNING], deleteWith(null, "off", "off")],
+        ]);
+        await staysPlain([], "Cancel");
+        await staysPlain([NO_RIGHT], "Cancel");
+        await staysPlain([INVALID], "Close");
+        const stale = await openDraft();
+        stale.change(CHANGED);
+        await press("Delete Draft");
+        stale.hold();
+        await stale.press(STALE);
+        for (const moment of ["the read runs", "the Invoice is read"]) {
+          check(
+            `Delete Draft, a 412, ${moment}, the focus`,
+            "on the message",
+            messageFocus(),
+          );
+          await stale.settle();
+        }
+        report("Delete Draft, an answer at a first press that stays as it is");
+
+        await tryRows([
+          ...OTHER_REFUSALS.map((one): Row => [[NO_ANSWER, one], notKnown]),
+          [[NOT_READY, NO_RIGHT], notKnown],
+          [[NO_RIGHT, NO_ANSWER, NO_RIGHT], notKnown],
+          [[NO_ANSWER, NEVER_SENT, NO_RIGHT], notKnown],
+          [[NO_ANSWER], unknown],
+          [[NOT_READY], unknown],
+          [[UNREADABLE], unknown],
+          [[NO_ANSWER, NOT_READY], unknown],
+          [[NO_ANSWER, NEVER_SENT], unknown],
+          [[NO_ANSWER, RUNNING], deleteWith(DEL_UNKNOWN, "off", "off")],
+          [[NO_ANSWER, CONFLICT], unclear(THERE)],
+          [[NO_ANSWER, STALE], unclear(CHANGED), CHANGED],
+          // The Draft is still there, so nothing is unknown any more.
+          [[NO_ANSWER, INVALID], keptWindow],
+          [[NO_ANSWER, SAVED], LIST],
+        ]);
+        await staysPlain([NO_ANSWER, INVALID], "Close");
+        report("Delete Draft, no clear answer and what follows it");
+
+        const found: [server: Server, first: string, later: string][] = [
+          [THERE, refused, notKnown],
+          [CHANGED, changed(CHANGED), unclear(CHANGED)],
+          [ISSUED, changed(ISSUED), unclear(ISSUED)],
+          [VOIDED_BY_OTHER, changed(VOIDED_BY_OTHER), unclear(VOIDED_BY_OTHER)],
+          [GONE, LIST, LIST],
+        ];
+        for (const [server, first, later] of found)
+          await tryRows([
+            [[LOOKED], first, server],
+            [[NO_ANSWER, LOOKED], later, server],
+          ]);
+        report("Delete Draft, a 404 and what the look finds");
+
+        for (const look of [
+          NO_ANSWER,
+          NOT_READY,
+          UNREADABLE,
+          NO_RIGHT,
+          NO_SIGN_IN,
+        ])
+          await tryRows([
+            [[failedLook(look)], unknown],
+            [[NO_ANSWER, failedLook(look)], unknown],
+          ]);
+        // A look that failed leaves the press unknown, also when a later one works.
+        for (const [server, , later] of found)
+          await tryRows([[[failedLook(NOT_READY), LOOKED], later, server]]);
+        await tryRows([
+          [[failedLook(NOT_READY), NO_RIGHT], notKnown],
+          [[failedLook(NOT_READY), STALE], unclear(CHANGED), CHANGED],
+          [[failedLook(NOT_READY), SAVED], LIST],
+        ]);
+        report("Delete Draft, a 404 and a look that fails");
+
+        for (const before of [[], [NO_ANSWER]]) {
+          const where = `${nameOf([...before, NOT_THERE], THERE)}, the look runs`;
+          const running = deleteWith(
+            before.length === 0 ? null : DEL_UNKNOWN,
+            "off",
+            "off",
+          );
+          const page = await openDraft();
+          await press("Delete Draft");
+          for (const one of before) await page.press(one);
+          page.hold();
+          await page.press(NOT_THERE);
+          checkSays(where, running, deleteNow());
+          check(where, "2 reads of the Invoice", page.reads());
+          await close("Escape");
+          await close("Cancel");
+          checkSays(`${where}, then Escape and Cancel`, running, deleteNow());
+          await page.settle();
+          checkSays(
+            `${where}, and then finds the Draft`,
+            before.length === 0 ? refused : notKnown,
+            deleteNow(),
+          );
+          check(
+            `${where}, what was sent`,
+            `${String(before.length + 1)} time(s), inv-d1 version 1`,
+            page.sent(),
+          );
+        }
+        report("Delete Draft, a 404 and a look that runs");
+
+        const reading = words("no Invoice", [PRESS_UNKNOWN, LOADING], ["Back"]);
+        const failed = words(
+          "no Invoice",
+          [PRESS_UNKNOWN, FAILED],
+          ["Back", "Retry"],
+        );
+        const gone = words("no Invoice", [DEL_GONE], ["Back"]);
+        const cases: [
+          presses: DeletePress[],
+          how: "Cancel" | "Escape" | null,
+          server: Server,
+        ][] = [
+          [[NO_ANSWER], "Cancel", THERE],
+          [[NO_ANSWER], "Escape", GONE],
+          [[NO_ANSWER, NO_RIGHT], "Cancel", GONE],
+          [[NO_ANSWER, LOOKED], "Cancel", THERE],
+          [[failedLook(NOT_READY)], "Escape", THERE],
+          [[failedLook(NOT_READY)], "Cancel", GONE],
+          // A conflict closes the window by itself.
+          [[NO_ANSWER, CONFLICT], null, THERE],
+          [[NO_ANSWER, CONFLICT], null, GONE],
+          [[NO_ANSWER, STALE], null, CHANGED],
+          [[NO_ANSWER, STALE], null, ISSUED],
+          [[NO_ANSWER, LOOKED], null, VOIDED_BY_OTHER],
+        ];
+        for (const [presses, how, server] of cases) {
+          const where = nameOf(
+            presses,
+            server,
+            how === null ? "" : `, then ${how}`,
+          );
+          const page = await openDraft();
+          const sees = (moment: string, wanted: string) => {
+            checkSays(`${where}, ${moment}`, wanted, deleteNow());
+            check(
+              `${where}, ${moment}, the focus`,
+              "on the message",
+              messageFocus(),
+            );
+          };
+          page.change(server);
+          await press("Delete Draft");
+          page.hold();
+          for (const one of presses) await page.press(one);
+          if (how !== null) await close(how);
+          const looks = presses.filter((one) => one.look !== undefined).length;
+          check(
+            where,
+            `${String(2 + looks)} reads of the Invoice`,
+            page.reads(),
+          );
+          sees("the read runs", reading);
+          // With no read there is nothing to wait for; the checks above name that fault.
+          if (page.reading()) {
+            await page.settle(new Error("offline"));
+            sees("the read fails", failed);
+            await press("Retry");
+            sees("the read fails, and Retry runs", reading);
+            await page.settle(new Error("offline"));
+            sees("the read fails, and Retry fails too", failed);
+            await press("Retry");
+          }
+          await page.settle();
+          sees("the read ends", server === GONE ? gone : unclear(server));
+          check(
+            `${where}, what was sent`,
+            `${String(presses.length)} time(s), inv-d1 version 1`,
+            page.sent(),
+          );
+          if (server !== THERE && server !== CHANGED) continue;
+          await press("Delete Draft");
+          checkSays(`${where}, opened again`, fresh, deleteNow());
+          await page.press(SAVED);
+          check(
+            `${where}, opened again, what was sent`,
+            `time ${String(presses.length + 1)}, inv-d1 version ${server === THERE ? "1" : "2"}`,
+            page.lastSent(),
+          );
+          checkSays(`${where}, opened again and deleted`, LIST, deleteNow());
+        }
+
+        // The person may no longer see this Invoice.
+        const [draft] = invoices().filter((item) => item.id === "inv-d1");
+        if (draft === undefined) throw new Error("No Draft");
+        for (const [what, end] of [
+          ["a 403", new InvoiceClientError(403, "FORBIDDEN", false)],
+          [
+            "an Invoice of another Property",
+            { ...draft, property_id: "property-2" },
+          ],
+        ] as const) {
+          const page = await openDraft();
+          await press("Delete Draft");
+          await page.press(NO_ANSWER);
+          page.hold();
+          await close("Cancel");
+          await page.settle(end);
+          checkSays(
+            `Delete Draft, no answer, then Cancel, and the read gets ${what}`,
+            gone,
+            deleteNow(),
+          );
+        }
+        report("Delete Draft, the page after no clear answer");
       });
     });
   });

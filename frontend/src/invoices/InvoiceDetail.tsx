@@ -317,8 +317,9 @@ export function InvoiceDetail({
     | { kind: "issued"; number: string; due: string }
     | { kind: "late"; number: string }
     | { kind: "changed" | "adjusted" | "voided" }
-    /** Issue, Adjust, Bill the missed amount or Void closed after a press with no clear answer. */
-    | { kind: "unclear"; bill: boolean }
+    /** Issue, Adjust, Bill the missed amount, Void or Delete Draft closed after a press with no
+     * clear answer. */
+    | { kind: "unclear"; from: "bill" | "delete" | "other" }
     | null
   >(null);
   // DL-419, DL-421: a window opens again with its press until it is known if it was saved.
@@ -409,10 +410,15 @@ export function InvoiceDetail({
   const readUnclear = () => {
     readAgain({
       kind: "unclear",
-      bill: dialog === "adjust" && kept?.kind === "bill",
+      from:
+        dialog === "delete"
+          ? "delete"
+          : dialog === "adjust" && kept?.kind === "bill"
+            ? "bill"
+            : "other",
     });
   };
-  /** How Issue, Adjust and Void close without a save. */
+  /** How Issue, Adjust, Void and Delete Draft close without a save. */
   const closing = {
     onChanged: (unclear: boolean) => {
       if (unclear) readUnclear();
@@ -451,13 +457,18 @@ export function InvoiceDetail({
       ivt(language, first) + (on ? ` ${ivt(language, second)}` : ""),
       false,
     );
+  // The Draft is not found after a Delete Draft that is not known: one sentence says it (DL-425).
+  const draftGone =
+    problem === "missing" &&
+    notice?.kind === "unclear" &&
+    notice.from === "delete";
   // While no window is open: one warning for each press that is not known (DL-419, DL-421).
   if (dialog === null) {
     // A void Invoice has no Adjust button, so there the sentence says where to look (DL-423).
     const isVoid = invoice?.status === "VOID";
     if (kept?.kind === "adjust")
       warn("press_unknown", isVoid ? "press_void" : "press_check");
-    else if (notice?.kind === "unclear" && !notice.bill)
+    else if (notice?.kind === "unclear" && notice.from !== "bill" && !draftGone)
       warn("press_unknown", "press_check");
     if (kept?.kind === "bill")
       warn("press_unknown", isVoid ? "bill_void" : "press_bill");
@@ -489,7 +500,9 @@ export function InvoiceDetail({
                 {ivt(
                   language,
                   problem === "missing"
-                    ? "not_found"
+                    ? draftGone
+                      ? "del_gone"
+                      : "not_found"
                     : conflict
                       ? "changed_failed"
                       : "failed",
@@ -836,13 +849,10 @@ export function InvoiceDetail({
       )}
       {dialog === "delete" && (
         <DeleteDraftDialog
+          {...closing}
           api={api}
           invoice={invoice}
           language={language}
-          onChanged={onConflict}
-          onClose={() => {
-            setDialog(null);
-          }}
           onDeleted={() => {
             setDialog(null);
             onChanged();

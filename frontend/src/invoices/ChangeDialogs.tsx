@@ -531,7 +531,7 @@ export function VoidDialog({
 /**
  * D6 (DL-239): delete a Draft made by a person. Nobody ever owed it, so no reason is asked. A
  * Draft that another record uses (or that the app made by itself) is refused, and may be made
- * Void instead. A Draft already gone is taken as deleted.
+ * Void instead. The server takes no key for it, so nothing here says "saved only once" (DL-425).
  */
 export function DeleteDraftDialog({
   language,
@@ -544,49 +544,70 @@ export function DeleteDraftDialog({
 }: {
   language: Language;
   invoice: InvoiceResource;
-  api: Pick<InvoiceApi, "deleteDraft">;
-  onClose: () => void;
+  api: Pick<InvoiceApi, "deleteDraft" | "get">;
+  /** `unclear`: an earlier press had no clear answer, so the Draft may be deleted. */
+  onClose: (unclear: boolean) => void;
+  /** The Draft is not found any more: deleted, or this person may not see it. */
   onDeleted: () => void;
-  onChanged: () => void;
+  onChanged: (unclear: boolean) => void;
   /** Opens Void for this Draft; none when the person may not void. */
   onVoidInstead?: () => void;
 }) {
   const keyFor = useKeys();
-  const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<
-    "unknown" | "refused" | "del_err_kept" | null
-  >(null);
+  const [unclear, setUnclear] = useState(false);
+  const { busy, outcome, send } = useSend(unclear);
+  // The server refused to delete this Draft, so it is still there.
+  const [kept, setKept] = useState(false);
+
+  /** A 404 says that the Draft is gone, or that this person may not delete it: one read tells. */
+  const look = async (refusal: InvoiceClientError): Promise<"gone"> => {
+    let found: InvoiceResource;
+    try {
+      found = await api.get(invoice.id);
+    } catch (error) {
+      if (error instanceof InvoiceClientError && error.status === 404)
+        return "gone";
+      throw new InvoiceClientError(null, "LOOK_FAILED", true);
+    }
+    if (found.version === invoice.version) throw refusal;
+    throw new InvoiceClientError(412, "CHANGED_MEANWHILE", false);
+  };
+  const remove = async (key: string): Promise<"gone" | "kept"> => {
+    try {
+      await api.deleteDraft(invoice.id, invoice.version, key);
+      return "gone";
+    } catch (error) {
+      if (error instanceof InvoiceClientError && error.status === 404)
+        return look(error);
+      if (error instanceof InvoiceClientError && error.status === 422)
+        return "kept";
+      throw error;
+    }
+  };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
-    setOutcome(null);
     const key = keyFor(String(invoice.version));
-    void api
-      .deleteDraft(invoice.id, invoice.version, key)
-      .then(onDeleted)
-      .catch((error: unknown) => {
-        if (!(error instanceof InvoiceClientError) || error.outcomeUnknown) {
-          setOutcome("unknown");
-          return;
-        }
-        if (error.status === 404) {
-          onDeleted();
-          return;
-        }
-        if (error.status === 409 || error.status === 412) {
-          onChanged();
-          return;
-        }
-        setOutcome(error.status === 422 ? "del_err_kept" : "refused");
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    send(() => remove(key), {
+      onSaved: (end) => {
+        if (end === "kept") setKept(true);
+        else onDeleted();
+      },
+      onUnclear: () => {
+        setUnclear(true);
+      },
+      onChanged: () => {
+        onChanged(unclear);
+      },
+    });
   };
 
-  const kept = outcome === "del_err_kept";
+  const shown = kept
+    ? "del_err_kept"
+    : outcome === "unknown"
+      ? "del_unknown"
+      : outcome;
   return (
     <Dialog
       actions={
@@ -598,16 +619,20 @@ export function DeleteDraftDialog({
       }
       busy={busy}
       closeLabel={ivt(language, kept ? "close" : "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        onClose(unclear && !kept);
+      }}
       onSubmit={kept ? undefined : save}
       submitLabel={ivt(language, "del_save")}
+      // A second press can delete nothing more, so only a later refusal turns the button off.
+      submitOff={outcome === "not_known"}
       title={ivt(language, "del_t")}
     >
       <p>{ivt(language, "del_b")}</p>
-      {outcome !== null && (
+      {shown !== null && (
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />
-          <p>{ivt(language, outcome)}</p>
+          <p>{ivt(language, shown)}</p>
         </div>
       )}
     </Dialog>

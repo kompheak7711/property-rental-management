@@ -5551,13 +5551,30 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Before.** In Issue a refusal after a press with no clear answer said "This was not saved", and Cancel only closed the window. On a void Invoice the page told the person to press Adjust, a button that is not there. In the late-payment window with locked values the hints could speak against those values.
 - **Issue** follows DL-397: locked values and one key while the window is open. Locked values are sent without the check of the Due Date on the screen, because the day can change meanwhile.
 - **After Cancel, and after a conflict,** the old Invoice goes, it is read again, and the page says that it is not known if the change was saved. Issue keeps nothing, as Void (DL-419): the server issues a Draft only once.
-- **A void Invoice.** The sentence about a kept press of Adjust or Bill the missed amount says where to look and names no button. It stays until the page is left. The server adjusts no void Invoice and bills no missed amount from one, so nothing can be saved later.
+- **A void Invoice.** The sentence about a kept press of Adjust or Bill the missed amount says where to look and names no button to press. It stays until the page is left. The server adjusts no void Invoice and bills no missed amount from one, so nothing can be saved later.
 - **The late-payment window.** While its values are locked, the hints under Reduce and Waive do not show.
-- **Not built by this entry.** Delete Draft (the next part of task T113).
+- **Not built by this entry.** Delete Draft (built with DL-425).
 - **Saved records.** None changes.
 - **Tests.** New: TEST-FE-2973. Changed: TEST-FE-2969, TEST-FE-2971.
 - **Khmer:** no new text (DL-406).
 - **Links:** DL-395, DL-397, DL-419, DL-421; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-26.
+
+## DL-425 — Delete Draft after no clear answer, and after a 404
+
+- **Type:** `OWNER DECISION` (owner, task T113 part 5, 26/12/2026: "Yes", in answer to the line "T113 part 5 go, all recommended. Merge it with the same limits. Then T118"). No route, database, money rule or right changes.
+- **Before.** A refusal after a press with no clear answer said "This was not saved", although the first press may have deleted the Draft. The window said "it is saved only once", but the server takes no key for this delete. Cancel only closed the window. Every 404 was taken as deleted, also when the person may not delete.
+- **Rule.** Delete Draft follows DL-395. After no clear answer its button stays on, because a second press can delete nothing more. A later refusal says that it is not known, and the button goes off. A 422 says that the Draft is still there.
+- **After a 404** the app reads the Invoice first. The Draft is there: it was not deleted. It has another version: as a conflict. It is not found: the list opens, with no word that it was deleted. The read fails: it is not known.
+- **After Cancel, and after a conflict,** that follow no clear answer the old Draft goes and is read again, as in Issue and Void (DL-423). When it is not found, the page says that it is not there any more, or that the person may not see it.
+- **Can not be known.** The server gives the same 404 when the Draft is gone and when the person may not see it.
+- **Still open.** The read after Cancel can come before the first press ends on the server, as DL-395 says.
+- **The focus in Issue Invoice.** While a press runs, the checkbox and the Due Date box keep the focus and can not be changed. The shared date box has a read-only state for this.
+- **Replaces.** In DL-239: "A Draft already deleted is shown as deleted."
+- **Saved records.** None changes.
+- **Tests.** New: TEST-FE-2975, TEST-FE-2977. Changed: TEST-FE-2971 (its title), TEST-FE-2973.
+- **Khmer:** no new text (DL-406).
+- **Links:** DL-239, DL-395, DL-419, DL-423; UI-015, UI-017, UX-42, UX-45.
 - **Decision date:** 2026-12-26.
 
 ## DL-416 — The error summary of a long form follows the marks of its boxes

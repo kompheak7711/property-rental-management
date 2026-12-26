@@ -1848,7 +1848,7 @@ describe("The page of one Invoice after a late-payment change (UX-45)", () => {
       }
     });
 
-    it("TEST-FE-2971 (UX-45, DL-397) while a press of Adjust, Bill the missed amount or the late-payment change is not known, the page says so whenever no window is open: after another window was opened and closed, after another change was saved or met a conflict, and while the Invoice is read again; two such presses have two warnings, and one that is settled leaves the other; on a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button; the sentence in the window stays while the next press runs; Adjustment saved stays above the read after it, also when that read fails", async () => {
+    it("TEST-FE-2971 (UX-45, DL-397) while a press of Adjust, Bill the missed amount or the late-payment change is not known, the page says so whenever no window is open: after another window was opened and closed, after another change was saved or met a conflict, and while the Invoice is read again; two such presses have two warnings, and one that is settled leaves the other; on a void Invoice the warning about Adjust or Bill the missed amount says where to look and names no button to press; the sentence in the window stays while the next press runs; Adjustment saved stays above the read after it, also when that read fails", async () => {
       const LOWERED = "the Invoice with the charge at $12.50";
       const RAISED = "the adjusted Invoice with the charge at $35.30";
       /** One press with no clear answer, and Cancel. */
