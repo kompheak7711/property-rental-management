@@ -408,15 +408,55 @@ describe("The messages of Start of a Joint Inspection (T123)", () => {
           if (place === "window" && dialogNow() === null)
             click("Start inspection", pageNow());
         },
-        /** Presses Start. It is on its way until `answer`. */
-        press: async () => {
+        /** Presses Start, or Enter in the reason box. It is on its way until `answer`. */
+        press: async (how: "Start" | "Enter" = "Start") => {
           await go(ADDRESS[place]);
           one.openPlace();
           const box = reason();
           if (box !== null)
             fireEvent.change(box, { target: { value: "Wrong keys" } });
-          pressed = click(START_BUTTON[place]);
+          if (how === "Start") pressed = click(START_BUTTON[place]);
+          else {
+            pressed = buttonIn(area(), START_BUTTON[place]);
+            check(
+              box !== null && pressed !== undefined,
+              "there is no reason box with a Start button",
+            );
+            act(() => {
+              box?.focus();
+            });
+            // As a browser does: Enter clicks the button of the form, and the focus stays in the box.
+            if (box !== null && pressed !== undefined)
+              if (fireEvent.keyDown(box, { key: "Enter" }))
+                fireEvent.click(pressed);
+          }
           await settle();
+        },
+        /** A person with a keyboard still sees where they are: the focus is in the place of the
+         * press, on something that is on screen and not off. */
+        hasFocus: () => {
+          const { activeElement } = document;
+          const own =
+            place === "form" ? (reason()?.closest("form") ?? null) : area();
+          const on =
+            activeElement === null || activeElement === document.body
+              ? "nothing"
+              : activeElement.id === "ji-reason"
+                ? "the reason box"
+                : `"${startOf(activeElement.getAttribute("aria-label") ?? plain(activeElement))}"`;
+          const fault =
+            on === "nothing"
+              ? "want something in this place"
+              : activeElement?.matches(":disabled") === true
+                ? "which is off"
+                : activeElement?.closest(
+                      '[hidden], [inert], [aria-hidden="true"], .ui-sr',
+                    )
+                  ? "which is not on screen"
+                  : own?.contains(activeElement) !== true
+                    ? "which is outside this place"
+                    : null;
+          check(fault === null, `the focus is on ${on}, ${fault ?? ""}`);
         },
         /** The answer to the oldest Start comes now. */
         answer: async (how: JointError | "started") => {
@@ -591,6 +631,7 @@ describe("The messages of Start of a Joint Inspection (T123)", () => {
         one.now("the Start is on its way");
         await one.press();
         one.isOnItsWay();
+        one.hasFocus();
         one.now(`after ${what}`);
         if (how === "started") stay();
         await one.answer(how);
@@ -677,6 +718,18 @@ describe("The messages of Start of a Joint Inspection (T123)", () => {
         "the cursor left the other box",
       );
     }
+
+    // Enter in the reason box sends the replacement too. The box goes off while it has the focus.
+    const enter = await open("form");
+    enter.now("the Start is on its way after Enter in the reason box");
+    await enter.press("Enter");
+    enter.isOnItsWay();
+    enter.hasFocus();
+    // Passes before the change too, and must stay so: the answer takes the focus.
+    enter.now("after Enter in the reason box and a 503");
+    await enter.answer(noAnswer());
+    enter.says(NOT_KNOWN);
+    enter.isInView(NOT_KNOWN);
 
     // Passes before the change too, and must stay so: the Start of the list has its answer while
     // the person types in the Start window.
