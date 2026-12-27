@@ -5691,6 +5691,21 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-406, DL-420, DL-424, DL-426, DL-428; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-26.
 
+## DL-432 — Start of a Joint Inspection: no clear answer is not called "not started", and a late answer opens the new one only where the person pressed
+
+- **Type:** `OWNER DECISION` (owner, task T123 part 2D-2, 27/12/2026: "all recommended", in answer to a question that held the line "Stop 2, T123. go, all A. With pm's point for the build"). No route, database, right or saved value changes.
+- **Where.** "Start the replacement" on the form, the Lease card (Lease and Move-out page), and "Start" and the Start window on the Inspections page.
+- **No clear answer.** The page says: "The app did not get a clear answer, so it is not known if the inspection was started. Look for it under Continue on the Inspections page first." The app remembers this for each Lease and kind until it is reloaded. A later refusal keeps the sentence, with the server's reason after it when there is one; after a 401 there is no reason. A 409 or a Start that works settles it. The server looks first for a Draft of the same Lease and kind, so a second press never makes a second one.
+- **Refused at the first press.** After a 401 the page says "The inspection was not started. Check the connection and try again.", and after a 403 "Your role cannot do this."
+- **A late answer** opens the new inspection only at the address and Property (on the Lease card also the Lease) where the person pressed, also when they left and came back. Text there that is not saved, or an open money window, asks first. When it does not open, that place says: "The inspection is started: JI000002. Look for it under Continue on the Inspections page." Neither sentence shows under another Property or Lease. When the form or the card was closed meanwhile, nothing is said.
+- **Cancel** of the replacement is off until the answer comes. The Inspections page reads its list again when the new inspection did not open, and keeps its message when another tab is opened.
+- **Replaces.** In "Not built by this entry" of DL-424, DL-426, DL-428 and DL-430 the sentences about a start or a replacement with no clear answer and about a late start.
+- **Limits.** A Start that was never sent, because the browser has no CSRF cookie, also says that it is not known. The Lease card does not read its list again after a Start: its button stays, and the server refuses a second one.
+- **Not built by this entry (part 2D-3 of T123).** A signature with no clear answer is not remembered; the buttons that are too wide at 320 px; a wrong key count; Other keys that cannot be 0 while "What other keys" has a text; the paragraph of UX-45 about this form.
+- **Tests.** New: TEST-FE-2998. **Khmer:** no new text (DL-406).
+- **Links:** DL-243, DL-340, DL-406, DL-424, DL-430; UI-015, UI-017, UX-45.
+- **Decision date:** 2026-12-27.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.
