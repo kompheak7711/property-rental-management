@@ -445,7 +445,8 @@ function SpaceDialog({
   // T110: a space cannot move to another building later, so with All buildings the box starts empty.
   const list = useBuildingChoice();
   const start = list.chosen?.building_id ?? null;
-  const box = useBuildingBox(language, "parking-building", list, start);
+  const must = pt(language, "required");
+  const box = useBuildingBox(language, "parking-building", list, start, must);
   const [number, setNumber] = useState("");
   const [type, setType] = useState(
     space?.parking_type ?? choosable[0]?.code ?? "",

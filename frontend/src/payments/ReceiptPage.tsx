@@ -722,10 +722,11 @@ export function ReceiptPage({
   );
   // Then the building of the Unit (T110): it is waited for, but a failed read does not stop the
   // print. A guest has no Unit.
+  const paperRead = building.papersRead(unit);
   const missing =
-    missingName !== null || unit === "" || building.papersRead === "read"
+    missingName !== null || unit === "" || paperRead === "read"
       ? missingName
-      : building.papersRead === "loading"
+      : paperRead === "loading"
         ? "loading"
         : "rc_building_failed";
   // After a reversal, a step that may be recorded or a payment that changed, the paper waits for

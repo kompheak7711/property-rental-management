@@ -52,8 +52,9 @@ export interface BuildingChoice {
   unitsRead: "loading" | "failed" | "read";
   /** The list of buildings: "loading" only when it is read again after a failed read. */
   listRead: "loading" | "failed" | "read";
-  /** If a paper can name the building of a Unit: the list and the Units were read in this visit. */
-  papersRead: "loading" | "failed" | "read";
+  /** If a paper can name the building of this Unit number: the list and the Units were read in this
+   * visit. A building that is not in the old list counts as the last read of the list did. */
+  papersRead: (unitNumber: string) => "loading" | "failed" | "read";
   /** Reads again what failed, the buildings or the Units, for Retry. */
   readAgain: () => void;
 }
@@ -73,7 +74,7 @@ const ALL: BuildingChoice = {
   buildingOfUnitNumber: () => null,
   unitsRead: "read",
   listRead: "read",
-  papersRead: "read",
+  papersRead: () => "read",
   readAgain: () => undefined,
 };
 
@@ -311,9 +312,10 @@ export function BuildingChoiceProvider({
       const id = unitBuilding.get(unitId);
       return id === undefined ? null : (byId.get(id) ?? null);
     };
+    const idOf = (unitNumber: string) =>
+      numberBuilding?.get(unitNumber.replace(/^Unit\s+/, "").trim());
     const buildingOfUnitNumber = (unitNumber: string | null | undefined) => {
-      if (unitNumber == null || numberBuilding === null) return null;
-      const id = numberBuilding.get(unitNumber.replace(/^Unit\s+/, "").trim());
+      const id = unitNumber == null ? undefined : idOf(unitNumber);
       return id === undefined ? null : (byId.get(id) ?? null);
     };
     return {
@@ -331,12 +333,14 @@ export function BuildingChoiceProvider({
       },
       unitsRead,
       listRead,
-      papersRead:
-        unitsRead === "failed" || (!fresh && listRead === "failed")
-          ? "failed"
-          : fresh && unitsRead === "read"
-            ? "read"
-            : "loading",
+      papersRead: (unitNumber) => {
+        if (unitsRead === "failed" || (!fresh && listRead === "failed"))
+          return "failed";
+        if (!fresh || unitsRead !== "read") return "loading";
+        // A parking space is never in the list of Units, so no read of the list brings its building.
+        const id = idOf(unitNumber);
+        return id === undefined || byId.has(id) ? "read" : listRead;
+      },
       readAgain,
     };
   }, [
@@ -440,12 +444,14 @@ function WithNotice({
 
 /** T110 (UX-45): the Building box of New Unit and New space, with a notice and Retry under it; no
  * box when `list` has no buildings. It starts on `start` and never moves to another building by
- * itself: with none, or one that was removed, it says "Choose a building" (`missing`). */
+ * itself: with none, or one that was removed, it says "Choose a building" (`missing`). `required`
+ * is the mark in its label. */
 export function useBuildingBox(
   language: Language,
   id: string,
   list: BuildingsRead,
   start: string | null,
+  required?: string,
 ) {
   const box = useRef<HTMLSelectElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -458,7 +464,10 @@ export function useBuildingBox(
   const field = list.buildings.length > 0 && (
     <WithNotice box={box} failed="list_old" language={language} list={list}>
       <div className="ui-field">
-        <label htmlFor={id}>{word("label")}</label>
+        <label htmlFor={id}>
+          {word("label")}
+          {required !== undefined && <span className="req">{required}</span>}
+        </label>
         <select
           aria-invalid={asked && missing}
           id={id}

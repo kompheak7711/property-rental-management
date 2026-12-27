@@ -669,9 +669,12 @@ export function UnitDetail({
                 fact(
                   ut(language, "building"),
                   <>
-                    {unitBuilding === undefined
-                      ? notRecorded
-                      : buildingName(language, unitBuilding)}
+                    {/* T110: "—" when it is recorded, but the list of buildings is too old. */}
+                    {unitBuilding !== undefined
+                      ? buildingName(language, unitBuilding)
+                      : unit.building_id == null
+                        ? notRecorded
+                        : "—"}
                     {manage &&
                       may("settings.manage") &&
                       buildingApi !== undefined &&
