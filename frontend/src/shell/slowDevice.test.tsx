@@ -5580,6 +5580,171 @@ describe("On a slow device (T104)", () => {
       cleanup();
     }
 
+    // JSC-01. Somebody else sets Other to 0 while a text is typed in "What other keys". The server
+    // refuses that text and gives no reason: the page says what to do, not "Check the connection".
+    const TEXT_NAMED = "Not saved: Keys, What other keys: Gate.";
+    const WRITE_COUNT =
+      "Other is 0 now. If there are other keys, first write how many. Then write the text again.";
+    const SAVE_THESE = "Save these changes";
+    /** The person types "Gate", their Other 0 comes, and "Save these changes" gets a 422. */
+    const textAtOther0 = async (
+      moment: string,
+      start: JointInspection,
+      reason?: string,
+    ) => {
+      const form = await open(start);
+      await sendPhoto(moment);
+      toKeys(moment);
+      await typeIn(moment, "What other keys", otherText, "Gate", "stay");
+      form.changeElsewhere({
+        keys: { ...start.keys, other_keys: 0, other_keys_note: null },
+      });
+      await answer(form);
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        "Keys, What other keys: Gate (saved now: —)",
+      );
+      report.press(moment, SAVE_THESE, pageButton(SAVE_THESE));
+      await settle();
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 2: keys other_keys_note Gate",
+      );
+      await refuse(form, 422, reason);
+      return form;
+    };
+    for (const { before, start } of [
+      { before: "no text was saved", start: NO_TEXT },
+      { before: "they cleared the saved text too", start: WITH_TEXT },
+    ]) {
+      let moment = `their Other 0 while I typed in What other keys, ${before}, "${SAVE_THESE}" gets the 422 without a reason`;
+      const form = await textAtOther0(moment, start);
+      report.says(moment, `${TEXT_NAMED} ${WRITE_COUNT}`);
+      report.saysNot(moment, "connection");
+      // The rest passes on the code before too, and must stay so: the person does what it says.
+      moment = `${moment}, then Other 2 and the text again`;
+      await typeIn(moment, "Other", other, "2");
+      await answer(form);
+      await typeIn(moment, "What other keys", otherText, "Gate");
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 2: keys other_keys_note Gate; version 2: keys other_keys 2; version 3: keys other_keys_note Gate",
+      );
+      await answer(form);
+      report.saysNot(moment, "Not saved:");
+      report.asks(moment, false);
+      cleanup();
+    }
+
+    // JSC-01 and JSC-02. A finished inspection has no such boxes: each of the two lines says that it
+    // is finished, and tells nobody to write.
+    for (const who of ["my Finish", "their Finish"])
+      for (const { what, named, refused } of [
+        {
+          what: "Other 0 refused while a text is saved",
+          named: "Not saved: Keys, Other: 0.",
+          refused: async (moment: string) => {
+            const form = await open(WITH_TEXT);
+            toKeys(moment);
+            await typeIn(moment, "Other", other, "0");
+            await refuse(form, 422);
+            return form;
+          },
+        },
+        {
+          what: "the text of What other keys refused at Other 0",
+          named: TEXT_NAMED,
+          refused: (moment: string) => textAtOther0(moment, NO_TEXT),
+        },
+      ]) {
+        const moment = `${what}, then ${who}`;
+        const form = await refused(moment);
+        // Passes on the code before too, and must stay so: without the line this measures nothing.
+        report.says(`${moment}, before it`, named);
+        if (who === "my Finish") {
+          toSign(moment);
+          for (const { pad } of signers) {
+            await sign(moment, pad);
+            await answer(form);
+          }
+          report.press(moment, "Finish", pageButton("Finish"));
+          await settle();
+          await answer(form);
+        } else {
+          toRooms(moment);
+          await sendPhoto(moment);
+          form.changeElsewhere(THEIR_FINISH);
+          await refuse(
+            form,
+            409,
+            "This Joint Inspection is finished and cannot change",
+          );
+        }
+        if (buttonIn("Steps", /Rooms/))
+          report.say(moment, "it is not finished: this measures nothing");
+        report.says(moment, `${named} ${FINISHED}`);
+        for (const words of [
+          "First clear the text",
+          "first write how many",
+          "Then write",
+          "connection",
+        ])
+          report.saysNot(moment, words);
+        cleanup();
+      }
+
+    // These pass on the code before too, and must stay so: the sentence of JSC-01 is only for a text
+    // that is refused without a reason while the saved Other is 0.
+    {
+      const moment =
+        "the text of What other keys at Other 0, the 422 with a reason of the server";
+      await textAtOther0(moment, NO_TEXT, REASON);
+      report.says(moment, `${TEXT_NAMED} ${REASON}`);
+      report.saysNot(moment, WRITE_COUNT);
+      cleanup();
+    }
+    for (const { what, start, label, value, name } of [
+      {
+        what: "the text of What other keys while the saved Other is 1",
+        start: NO_TEXT,
+        label: "What other keys",
+        value: "Gate",
+        name: TEXT_NAMED,
+      },
+      {
+        what: "the text of What other keys while the saved Other is empty",
+        start: {
+          ...WITH_TEXT,
+          keys: { ...WITH_TEXT.keys, other_keys: null },
+        },
+        label: "What other keys",
+        value: "Gate",
+        name: TEXT_NAMED,
+      },
+      {
+        what: "Door keys 5 while the saved Other is 0",
+        start: READY,
+        label: "Door keys",
+        value: "5",
+        name: "Not saved: Keys, Door keys: 5.",
+      },
+    ]) {
+      const moment = `${what}, the 422 without a reason`;
+      const form = await open(start);
+      toKeys(moment);
+      await typeIn(moment, label, () => screen.queryByLabelText(label), value);
+      await refuse(form, 422);
+      report.says(moment, `${name} ${NOT_SAVED}`);
+      report.saysNot(moment, WRITE_COUNT);
+      cleanup();
+    }
+
     expect([...new Set(report.problems)].join("\n")).toBe("");
   });
 
