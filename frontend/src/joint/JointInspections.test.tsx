@@ -1,7 +1,9 @@
 // DL-243: the Joint Inspection screens. TEST-FE-2290 to TEST-FE-2299.
 // DL-244: the printed copy and the Unit page card. TEST-FE-2305 and TEST-FE-2306.
 // DL-340: the form room by room, move-in photos and the review fixes. TEST-FE-2606 to 2609.
+// DL-432: a Start with no clear answer and a late answer. TEST-FE-2998.
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -930,5 +932,522 @@ describe("Joint Inspection (DL-243)", () => {
       ).getByRole("button", { name: /កូនសោ និងនាឡិកា/ }),
     );
     expect(screen.getByLabelText("អំណាន (kWh)")).toBeInTheDocument();
+  });
+});
+
+const NOT_KNOWN =
+  "The app did not get a clear answer, so it is not known if the inspection was started. Look for it under Continue on the Inspections page first.";
+const IS_STARTED =
+  "The inspection is started: JI000002. Look for it under Continue on the Inspections page.";
+const NOT_STARTED =
+  "The inspection was not started. Check the connection and try again.";
+const NOT_SAVED = "This was not saved";
+const NO_RIGHT = "Your role cannot do this.";
+const ALREADY = "This inspection is already started. Open it and go on.";
+const NOT_SIGNED = "This Lease is not signed.";
+const LEAVE_QUESTION =
+  "Leave this page? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.";
+
+const formAddress = (id: string) => `#/inspections/ji%3A${id}`;
+const OPENED = formAddress("ji-new");
+const OTHER_PAGE = "#/units";
+
+/** Each place where a person can start a Joint Inspection. */
+const PLACES = [
+  "the form",
+  "the Lease card",
+  "the Inspections page",
+  "the Start window",
+] as const;
+type Place = (typeof PLACES)[number];
+const ADDRESS: Record<Place, string> = {
+  "the form": formAddress("ji-1"),
+  "the Lease card": "#/leases/lease-1",
+  "the Inspections page": "#/inspections",
+  "the Start window": "#/inspections",
+};
+/** Which Start: the first one, one for another Lease, or one for the other kind. */
+type Which = "first" | "lease" | "kind";
+/** The form has none: another Lease or kind is another form (`OTHER_FORM`). */
+const START_BUTTON: Record<
+  Exclude<Place, "the form">,
+  Record<Which, string>
+> = {
+  "the Lease card": {
+    first: "Start move-in inspection",
+    lease: "Start move-in inspection",
+    kind: "Start move-out inspection",
+  },
+  "the Inspections page": {
+    first: "Start U101 · Move-in",
+    lease: "Start U102 · Move-in",
+    kind: "Start U101 · Move-out",
+  },
+  "the Start window": {
+    first: "Move-in U101",
+    lease: "Move-in U102",
+    kind: "Move-out U101",
+  },
+};
+const OTHER_FORM: Record<Which, string> = {
+  first: "ji-1",
+  lease: "ji-2",
+  kind: "ji-3",
+};
+
+/** Lets everything that is on its way arrive. The test never waits for words that may not come. */
+async function settle() {
+  await act(async () => {
+    for (let turn = 0; turn < 3; turn += 1)
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+  });
+}
+
+/** Opens another address, as a link does. */
+async function go(address: string) {
+  if (window.location.hash === address) return;
+  act(() => {
+    window.history.pushState(null, "", address);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  await settle();
+}
+
+const plain = (element: Element) =>
+  element.textContent.replace(/\s+/g, " ").trim();
+const pageSays = (words: string) => plain(document.body).includes(words);
+/** The button with this name. `queryByRole` takes too long for so many cases. */
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll("button")].find(
+    (button) => (button.getAttribute("aria-label") ?? plain(button)) === name,
+  );
+/** The start of a long sentence, for a message. */
+const startOf = (words: string) =>
+  words.length > 84 ? `${words.slice(0, 84)}…` : words;
+
+describe("Start of a Joint Inspection (T123)", () => {
+  it("TEST-FE-2998 (UX-45, DL-432, T123) a Start or a replacement with no clear answer says that it is not known if the inspection was started, and a late answer opens it only where the person pressed", async () => {
+    /** Everything that is wrong, in all places, so one run shows it all. */
+    const wrong: string[] = [];
+    const asked: string[] = [];
+    let leaves = true;
+    vi.spyOn(window, "confirm").mockImplementation((question = "") => {
+      asked.push(question);
+      return leaves;
+    });
+    let count = 0;
+
+    /** Draws one place. Each case has its own Property and Leases, so no case knows another one. */
+    const open = async (place: Place, start?: JointInspection) => {
+      cleanup();
+      asked.length = 0;
+      leaves = true;
+      count += 1;
+      const mine = {
+        property: `property-${String(count)}`,
+        lease: `lease-${String(count)}`,
+      };
+      const second = `second-${String(count)}`;
+      const done = (inspection_id: string, extra: Partial<JointInspection>) =>
+        inspection({
+          inspection_id,
+          status: "DONE",
+          version: 9,
+          done_at: "2026-11-16T04:00:00Z",
+          done_by: "Staff One",
+          lease_id: mine.lease,
+          lines: [line({ result: "BROKEN", note: "Crack" })],
+          ...extra,
+        });
+      const finished = done("ji-1", {});
+      const records = new Map<string, JointInspection>([
+        ["ji-1", start ?? finished],
+        ["ji-2", done("ji-2", { lease_id: second, unit_number: "U102" })],
+        ["ji-3", done("ji-3", { kind: "MOVE_OUT" })],
+        ["ji-new", inspection({ inspection_id: "ji-new" })],
+      ]);
+      const sent: {
+        resolve: (made: JointInspection) => void;
+        reject: (error: Error) => void;
+      }[] = [];
+      const list = vi.fn(() => Promise.resolve<JointRow[]>([]));
+      const api: JointApi = {
+        ...fakeApi(finished).api,
+        list,
+        get: (property, id) => {
+          const found = records.get(id);
+          return found === undefined || property !== mine.property
+            ? Promise.reject(new JointError(404))
+            : Promise.resolve(found);
+        },
+        start: () =>
+          new Promise((resolve, reject) => {
+            sent.push({ resolve, reject });
+          }),
+        // Somebody else finished the inspection meanwhile.
+        save: () => {
+          records.set("ji-1", finished);
+          return Promise.reject(
+            new JointError(409, "This Joint Inspection is finished."),
+          );
+        },
+      };
+      const leaseRow = (lease_id: string, unit_number: string) => ({
+        lease_id,
+        lease_number: `${unit_number}L0001`,
+        status: "SIGNED" as const,
+        unit_id: unit_number,
+        unit_number,
+        tenant_name: "Tenant One",
+        start_date: "2026-11-16",
+        move_out_date: "2026-11-20",
+        renewal: false,
+        renewed: false,
+        move_in: null,
+        move_out: null,
+      });
+      const problems = {
+        inspections: (property: string) =>
+          Promise.resolve({
+            as_of: "2026-11-16",
+            move_outs: [],
+            unit_checks: [],
+            leases:
+              property === mine.property
+                ? [leaseRow(mine.lease, "U101"), leaseRow(second, "U102")]
+                : [leaseRow(`${property}-lease`, "U901")],
+          }),
+      } as unknown as ProblemsApi;
+      const draw = (at: { property: string; lease: string }, key = "same") =>
+        place === "the Lease card" ? (
+          <LeaseJointCard
+            api={api}
+            key={key}
+            kinds={["MOVE_IN", "MOVE_OUT"]}
+            language="en"
+            leaseId={at.lease}
+            may={() => true}
+            propertyId={at.property}
+          />
+        ) : (
+          <InspectionsPage
+            api={problems}
+            capabilities={ALL}
+            jointApi={api}
+            language="en"
+            propertyId={at.property}
+          />
+        );
+      window.history.pushState(null, "", ADDRESS[place]);
+      const { rerender } = render(draw(mine));
+      await settle();
+
+      let when = "";
+      const check = (right: boolean, words: string) => {
+        const message = `${place}, ${when}: ${words}`;
+        if (!right && !wrong.includes(message)) wrong.push(message);
+      };
+      const click = (name: string) => {
+        const button = buttonNamed(name);
+        check(button !== undefined, `the button "${name}" is not there`);
+        if (button !== undefined) fireEvent.click(button);
+      };
+      const show = async (
+        at: { property: string; lease: string },
+        key?: string,
+      ) => {
+        rerender(draw(at, key));
+        await settle();
+      };
+      return {
+        mine,
+        second,
+        list,
+        check,
+        click,
+        show,
+        /** What happened before the checks that follow, for the message. */
+        now: (words: string) => {
+          when = words;
+        },
+        /** Presses Start. It is on its way until `answer`. */
+        press: async (which: Which = "first") => {
+          if (place === "the form") {
+            await go(formAddress(OTHER_FORM[which]));
+            if (screen.queryByLabelText("Why is it replaced?") === null)
+              click("Replace");
+            const reason = screen.queryByLabelText("Why is it replaced?");
+            if (reason !== null)
+              fireEvent.change(reason, { target: { value: "Wrong keys" } });
+            click("Start the replacement");
+          } else {
+            if (place === "the Lease card")
+              await show({
+                ...mine,
+                lease: which === "lease" ? second : mine.lease,
+              });
+            if (
+              place === "the Start window" &&
+              screen.queryByRole("dialog") === null
+            )
+              click("Start inspection");
+            click(START_BUTTON[place][which]);
+          }
+          await settle();
+        },
+        /** The answer to the oldest Start comes now. */
+        answer: async (how: JointError | "started") => {
+          const oldest = sent.shift();
+          check(oldest !== undefined, "no Start was sent");
+          if (how !== "started") oldest?.reject(how);
+          else
+            oldest?.resolve(
+              inspection({
+                inspection_id: "ji-new",
+                inspection_number: "JI000002",
+              }),
+            );
+          await settle();
+        },
+        says: (...sentences: string[]) => {
+          for (const words of sentences)
+            check(pageSays(words), `the page does not say "${startOf(words)}"`);
+        },
+        saysNot: (...sentences: string[]) => {
+          for (const words of sentences)
+            check(!pageSays(words), `the page says "${startOf(words)}"`);
+        },
+        isAt: (want: string) => {
+          const { hash } = window.location;
+          check(hash === want, `the address is "${hash}", want "${want}"`);
+        },
+        wasAsked: (want: string) => {
+          const questions = asked.join(" + ");
+          check(questions === want, `asked "${questions}", want "${want}"`);
+        },
+        buttonIs: (name: string, want: "on" | "off") => {
+          const off = buttonNamed(name)?.disabled;
+          const is = off === undefined ? "not there" : off ? "off" : "on";
+          check(is === want, `the button ${name} is ${is}, want ${want}`);
+        },
+      };
+    };
+
+    for (const place of PLACES) {
+      const address = ADDRESS[place];
+
+      // No clear answer, and then a refusal of a second press for the same Lease and kind. That
+      // refusal says nothing about the first press.
+      for (const [lost, first, refused, later] of [
+        ["a 503", new JointError(503), "a 401", new JointError(401)],
+        ["no answer", new JointError(), "a 403", new JointError(403)],
+        [
+          "a 503",
+          new JointError(503),
+          "a 422",
+          new JointError(422, NOT_SIGNED),
+        ],
+      ] as const) {
+        const one = await open(place);
+        one.now(`after ${lost}`);
+        await one.press();
+        await one.answer(first);
+        one.says(NOT_KNOWN);
+        one.saysNot(NOT_SAVED, NOT_STARTED);
+        one.now(`after ${lost} and then ${refused}`);
+        await one.press();
+        await one.answer(later);
+        one.says(NOT_KNOWN);
+        if (later.detail !== null) one.says(later.detail);
+        one.saysNot(NOT_SAVED, NOT_STARTED);
+      }
+
+      // The first press is refused: nothing was started, and the page says so.
+      const refused = await open(place);
+      refused.now("after a first 401");
+      await refused.press();
+      await refused.answer(new JointError(401));
+      refused.says(NOT_STARTED);
+      refused.saysNot(NOT_SAVED, NOT_KNOWN);
+      refused.now("after a first 403");
+      await refused.press();
+      await refused.answer(new JointError(403));
+      refused.says(NO_RIGHT);
+      refused.saysNot(NOT_SAVED, NOT_KNOWN);
+      // Passes before the change too, and must stay so: a 409 shows only the server's words.
+      refused.now("after a first 409");
+      await refused.press();
+      await refused.answer(new JointError(409, ALREADY));
+      refused.says(ALREADY);
+      refused.saysNot(NOT_SAVED, NOT_STARTED, NOT_KNOWN);
+
+      // The next three pass before the change too, and must stay so. A 409 or a Start that works
+      // settles the lost one, and a lost one says nothing about another Lease or kind.
+      const settled = await open(place);
+      settled.now("after a 503 and then a 409");
+      await settled.press();
+      await settled.answer(new JointError(503));
+      await settled.press();
+      await settled.answer(new JointError(409, ALREADY));
+      settled.says(ALREADY);
+      settled.saysNot(NOT_KNOWN);
+      settled.now("after a 503, a 409 and then a 422");
+      await settled.press();
+      await settled.answer(new JointError(422, NOT_SIGNED));
+      settled.says(NOT_SIGNED);
+      settled.saysNot(NOT_KNOWN);
+
+      const works = await open(place);
+      works.now("after a 503 and then a Start that works");
+      await works.press();
+      await works.answer(new JointError(503));
+      await works.press();
+      await works.answer("started");
+      works.isAt(OPENED);
+      works.now("after a 503, a Start that works and then a 422");
+      await go(address);
+      await works.press();
+      await works.answer(new JointError(422, NOT_SIGNED));
+      works.says(NOT_SIGNED);
+      works.saysNot(NOT_KNOWN);
+
+      for (const which of ["lease", "kind"] as const) {
+        const other = await open(place);
+        other.now(`after a 503, and then a 422 for another ${which}`);
+        await other.press();
+        await other.answer(new JointError(503));
+        await other.press(which);
+        await other.answer(new JointError(422, NOT_SIGNED));
+        other.says(NOT_SIGNED);
+        other.saysNot(NOT_KNOWN);
+      }
+
+      // The answer comes late: the person is on another page, or has another inspection open.
+      for (const elsewhere of [OTHER_PAGE, formAddress("ji-2")]) {
+        const late = await open(place);
+        late.now(`the answer comes at ${elsewhere}`);
+        await late.press();
+        await go(elsewhere);
+        const reads = late.list.mock.calls.length;
+        await late.answer("started");
+        late.isAt(elsewhere);
+        late.wasAsked("");
+        // The form is closed when another page opens, so nothing of it is left to say more.
+        if (place === "the form" || elsewhere !== OTHER_PAGE) continue;
+        if (place !== "the Lease card")
+          late.check(
+            late.list.mock.calls.length > reads,
+            "the list is not read again",
+          );
+        late.now(`back after the answer came at ${elsewhere}`);
+        await go(address);
+        late.says(IS_STARTED);
+        // Before the change this passes for another reason: the wrong page opened and closed again.
+        late.buttonIs(START_BUTTON[place].kind, "on");
+      }
+
+      // These two pass before the change too, and must stay so: with nothing unsaved the new
+      // inspection opens with no question, also after the person left and came back.
+      for (const cameBack of [false, true]) {
+        const same = await open(place);
+        same.now(cameBack ? "left and came back" : "stayed at the address");
+        await same.press();
+        if (cameBack) {
+          await go(OTHER_PAGE);
+          await go(address);
+        }
+        await same.answer("started");
+        same.isAt(OPENED);
+        same.wasAsked("");
+      }
+
+      // The Property changes, or the Lease of the card, and the address does not. The Lease page
+      // and the Move-out page then draw a new card, so the card is also drawn anew here.
+      const changes: { what: string; property?: true; anew?: true }[] = [
+        { what: "another Property", property: true },
+        ...(place === "the Lease card"
+          ? ([
+              {
+                what: "another Property, a new card",
+                property: true,
+                anew: true,
+              },
+              { what: "another Lease" },
+              { what: "another Lease, a new card", anew: true },
+            ] as const)
+          : []),
+      ];
+      for (const { what, property, anew } of changes) {
+        const change = async (one: Awaited<ReturnType<typeof open>>) => {
+          await one.show(
+            property === true
+              ? { property: "property-other", lease: "lease-other" }
+              : { ...one.mine, lease: one.second },
+            anew === true ? "anew" : undefined,
+          );
+        };
+        const started = await open(place);
+        started.now(`${what}, and then the answer comes`);
+        await started.press();
+        await change(started);
+        await started.answer("started");
+        started.isAt(address);
+        started.saysNot(NOT_KNOWN, IS_STARTED);
+
+        // The next three pass before the change too, because the sentences do not exist yet.
+        const lost = await open(place);
+        lost.now(`${what}, and then no answer`);
+        await lost.press();
+        await change(lost);
+        await lost.answer(new JointError());
+        lost.saysNot(NOT_KNOWN, IS_STARTED);
+
+        const kept = await open(place);
+        kept.now(`no answer, and then ${what}`);
+        await kept.press();
+        await kept.answer(new JointError());
+        await change(kept);
+        kept.saysNot(NOT_KNOWN, IS_STARTED);
+
+        const later = await open(place);
+        later.now(`the answer comes at ${OTHER_PAGE}, and then ${what}`);
+        await later.press();
+        await go(OTHER_PAGE);
+        await later.answer("started");
+        await change(later);
+        await go(address);
+        later.saysNot(NOT_KNOWN, IS_STARTED);
+      }
+    }
+
+    // The replacement is on its way: Cancel would hide what comes of it.
+    const cancel = await open("the form");
+    cancel.now("the replacement is on its way");
+    await cancel.press();
+    cancel.buttonIs("Cancel", "off");
+    cancel.now("the replacement is refused");
+    await cancel.answer(new JointError(409, ALREADY));
+    cancel.buttonIs("Cancel", "on");
+
+    // Somebody else finished the inspection, and the form still lists what is not saved.
+    for (const stays of [true, false]) {
+      const unsaved = await open("the form", inspection());
+      unsaved.now(
+        `text not saved, and the person ${stays ? "stays" : "leaves"}`,
+      );
+      unsaved.click("All good");
+      await settle();
+      unsaved.says("These changes are not in it:");
+      await unsaved.press();
+      leaves = !stays;
+      await unsaved.answer("started");
+      unsaved.wasAsked(LEAVE_QUESTION);
+      unsaved.isAt(stays ? ADDRESS["the form"] : OPENED);
+      if (stays) unsaved.says(IS_STARTED, "These changes are not in it:");
+    }
+
+    expect(wrong.length, `\n${wrong.join("\n")}\n`).toBe(0);
   });
 });
