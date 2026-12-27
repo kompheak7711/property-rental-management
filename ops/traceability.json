@@ -81314,6 +81314,18 @@
       "notes": "Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-45). After no clear answer the page says that it is not known if the inspection was started, also after a later refusal, until a 409 or a Start that works. A late answer opens the new inspection only at the address, Property and Lease where the person pressed, and asks first when changes on the form are not saved or a money window is open; otherwise that place says that it is started and where to look, also a form that was closed and opened again. Cancel of a replacement is off while it is on its way. On the Inspections page the message stands above the tabs until an inspection opens, and a list that cannot be read again says so, with Try again."
     },
     {
+      "test_id": "TEST-FE-3004",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-434"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/joint/StartMessages.test.tsx",
+      "status": "implemented",
+      "notes": "The messages of Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-42, UX-45). The answer gets the focus and comes into view, but not on another page or while the cursor is in another box. A started inspection has a link. Words say that a Start is on its way and that the list is being read again, with Try again, and Start is off meanwhile. A Draft shown under Continue ends not known. When a sign-in ends the app forgets it all, also a late answer."
+    },
+    {
       "test_id": "TEST-FE-2670",
       "upstream_ids": [
         "DL-365",

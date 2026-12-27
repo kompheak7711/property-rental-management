@@ -5709,6 +5709,22 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-243, DL-340, DL-406, DL-424, DL-430; UI-015, UI-017, UX-45.
 - **Decision date:** 2026-12-27.
 
+## DL-434 — Start of a Joint Inspection: the answer comes into view, a started one has a link, and Sign out forgets it
+
+- **Type:** `OWNER DECISION` (owner, task T123 part 2D-3, 27/12/2026: "Yes", in answer to a question that held the line "Stop 2, T123. go, all A. With pm's point for the build"). No route, database, right or saved value changes.
+- **On its way.** All four places of DL-432 say: "The inspection is being started. The buttons here are off until the answer comes." In the list and the Start window the pressed button says "Starting…". The reason box of a replacement is off too. The focus goes from the pressed button, or from the reason box after Enter, to the part of the page right around it, and the page does not move. When a form, a card or a window is opened again meanwhile, these words do not take the focus.
+- **The answer** gets the focus and the page moves to it, when the person is at that place. It does not when the cursor is in a box outside that place or another window is open, and an old message that is shown again does not. A started inspection is a green message with the link "Go on with JI000002"; a refusal and "not known" are a warning.
+- **Already started.** The server's words are followed by "Look for it under Continue on the Inspections page."
+- **The list** is read again after a Start that did not open and after "Try again". Until the newest read ends, the page and the Start window say "The list is being read again.", with "Try again" beside it because a read has no time limit; the old list stays and its Start buttons are off.
+- **"Not known" also ends** when the tab "To do" shows a Draft of the same Lease and kind, from a read of that list sent after the lost answer. The message then says that the inspection is started, with its link.
+- **A sign-in that ends** (Sign out, 30 minutes, 24 hours, or another person in another tab) forgets all messages and all lost Starts. A Start still on its way then opens nothing and says nothing. A Sign out that does not reach the server forgets nothing.
+- **Replaces in DL-432.** That the app remembers a lost Start until it is reloaded; that only a 409 or a Start that works settles it; that a reason changed after the press is lost, because it can no longer be changed then; and that the page only says where a started inspection is, with no link.
+- **Limits.** The other limits of DL-432 stay. A list read again only because the person comes back to the page shows no line. When the read fails, the Start window itself does not say so: the notice stands on the page behind it. When "Try again" goes, the focus is not moved. The first read of the page has no "Try again" while it hangs.
+- **Not built by this entry (part 2D-4 of T123).** What "Not built by this entry" of DL-432 names.
+- **Tests.** New: TEST-FE-3004. **Khmer:** no new text (DL-406).
+- **Links:** DL-406, DL-432; UI-015, UI-017, UX-42, UX-45.
+- **Decision date:** 2026-12-27.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

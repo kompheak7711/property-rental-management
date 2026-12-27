@@ -42,6 +42,7 @@ import {
   type JointLine,
   type JointMeter,
   type JointResult,
+  type JointRow,
   type Utility,
 } from "./jointClient";
 import { Progress } from "./Progress";
@@ -311,11 +312,27 @@ interface StartPlace {
   notOpened?: () => void;
 }
 const startPlaces = new Set<StartPlace>();
-/** Each Lease and kind whose Start got no clear answer, until a 409 or a Start that works. */
-const lostStarts = new Set<string>();
+/** Counts the answers that were lost and the reads of the list, to know which came first. */
+let turns = 0;
+export const nextTurn = () => ++turns;
+/** Each Lease and kind whose Start got no clear answer, with the turn of that answer, until a 409, a
+ * Start that works, or its Draft is shown (`draftsShown`). */
+const lostStarts = new Map<string, number>();
+const startName = (propertyId: string, leaseId: string, kind: string) =>
+  `${propertyId}:${leaseId}:${kind}`;
+interface Said {
+  text: string | null;
+  busy: boolean;
+  /** The Lease and kind of the Start (`startName`). */
+  what?: string;
+  /** It is not known if it was started, since this turn. */
+  lost?: number;
+  /** The inspection that is started and did not open. */
+  made?: Pick<JointRow, "inspection_id" | "inspection_number">;
+}
 /** What each place, with its Property, says about its last Start, and if that is on its way. Kept
  * here, so a form or a card that was closed and opened again says it too. */
-const said = new Map<string, { text: string | null; busy: boolean }>();
+const said = new Map<string, Said>();
 const saidListeners = new Set<() => void>();
 const onSaid = (listener: () => void) => {
   saidListeners.add(listener);
@@ -323,19 +340,51 @@ const onSaid = (listener: () => void) => {
     saidListeners.delete(listener);
   };
 };
-const say = (key: string, text: string | null, busy = false) => {
-  said.set(key, { text, busy });
+const tellPlaces = () => {
   saidListeners.forEach((listener) => {
     listener();
   });
 };
+const say = (key: string, next: Said) => {
+  said.set(key, next);
+  tellPlaces();
+};
+const NOTHING_SAID: Said = { text: null, busy: false };
+
+let signIns = 0;
+/** A sign-in ended (DL-434): the next person sees nothing of the Starts before, and the answer of one
+ * that is still on its way does nothing. */
+export function forgetStarts() {
+  signIns += 1;
+  lostStarts.clear();
+  said.clear();
+  tellPlaces();
+}
+
+/** The Inspections page shows these rows, read at the turn `sent`. A Draft among them settles each
+ * Start of its Lease and kind that was lost before that read (DL-434). */
+export function draftsShown(
+  propertyId: string,
+  sent: number,
+  rows: readonly JointRow[],
+) {
+  for (const row of rows) {
+    if (row.status !== "DRAFT") continue;
+    const what = startName(propertyId, row.lease_id, row.kind);
+    if ((lostStarts.get(what) ?? sent) < sent) lostStarts.delete(what);
+    said.forEach((one, key) => {
+      if (one.what === what && (one.lost ?? sent) < sent)
+        say(key, { ...NOTHING_SAID, made: row });
+    });
+  }
+}
 
 /** An inspection opened on the Inspections page: what that page and the Lease cards said about a
  * Start before goes. A form (`ji:`) says its own until it is closed. `lostStarts` stays. */
 export function inspectionOpened(propertyId: string) {
   said.forEach(({ busy }, key) => {
     if (!busy && key.startsWith(`${propertyId}:`) && !key.includes(":ji:"))
-      say(key, null);
+      say(key, NOTHING_SAID);
   });
 }
 
@@ -370,13 +419,15 @@ export function useStart(
     const { status, detail, code } =
       caught instanceof JointError ? caught : new JointError();
     const noAnswer = status === null || status >= 500;
-    if (noAnswer) lostStarts.add(what);
+    if (noAnswer) lostStarts.set(what, nextTurn());
     // The server looks first for a Draft of this Lease and kind.
     if (status === 409) lostStarts.delete(what);
     let reason = "";
     if (status === 403) reason = jt(language, "e_forbidden");
     else if (!noAnswer && status !== 401 && detail !== null)
       reason = serverWords(language, { code, message: detail });
+    if (code === "JOINT_INSPECTION_STARTED")
+      reason += ` ${jt(language, "look_continue")}`;
     if (lostStarts.has(what))
       return `${jt(language, "start_not_known")} ${reason}`.trim();
     return reason === "" ? jt(language, "start_failed") : reason;
@@ -384,38 +435,120 @@ export function useStart(
 
   const start = async (body: Parameters<JointApi["start"]>[1]) => {
     const address = window.location.hash;
-    const what = `${propertyId}:${body.lease_id}:${body.kind}`;
-    say(key, null, true);
-    let text: string;
+    const signIn = signIns;
+    const what = startName(propertyId, body.lease_id, body.kind);
+    say(key, { text: null, busy: true, what });
     try {
       const made = await api.start(propertyId, body);
+      if (signIn !== signIns) return;
       lostStarts.delete(what);
       const isHere =
         window.location.hash === address &&
         [...startPlaces].some((one) => one.key === key);
       if (isHere && confirmLeave()) {
-        say(key, null);
+        say(key, NOTHING_SAID);
         openPageInAddress("inspections", false, `ji:${made.inspection_id}`);
         return;
       }
-      text = jt(language, "is_started", made.inspection_number);
+      say(key, { ...NOTHING_SAID, made });
     } catch (caught) {
-      text = refusal(what, caught);
+      if (signIn !== signIns) return;
+      const text = refusal(what, caught);
+      say(key, { text, busy: false, what, lost: lostStarts.get(what) });
     }
-    say(key, text);
     startPlaces.forEach((one) => {
       if (one.key === key) one.notOpened?.();
     });
   };
 
-  const { text = null, busy = false } =
-    useSyncExternalStore(onSaid, () => said.get(key)) ?? {};
+  const { text, busy, what, made } =
+    useSyncExternalStore(onSaid, () => said.get(key)) ?? NOTHING_SAID;
   const clear = () => {
-    say(key, null);
+    say(key, NOTHING_SAID);
   };
-  return { text, busy, start, clear };
+  return {
+    key,
+    text: made ? jt(language, "is_started", made.inspection_number) : text,
+    busy,
+    made,
+    /** The Start of this Lease and kind is on its way: its own button says so. */
+    isStarting: (leaseId: string, kind: JointInspection["kind"]) =>
+      busy && what === startName(propertyId, leaseId, kind),
+    start,
+    clear,
+  };
 }
 export type Starter = ReturnType<typeof useStart>;
+
+/** The message at `place` may take the focus: it is on screen, no other window is open, and the
+ * cursor is in no box outside its own form, card or window. */
+function mayTakeFocus(place: HTMLElement): boolean {
+  const box = document.activeElement?.closest("input, select, textarea");
+  const own = place.closest('[role="dialog"], form, .ui-card');
+  const windows = [...document.querySelectorAll('[role="dialog"]')];
+  return (
+    place.closest("[hidden]") === null &&
+    (!box || own?.contains(box) === true) &&
+    windows.every((one) => one.contains(place) || one.closest("[hidden]"))
+  );
+}
+
+/** What a place says about its Start (DL-434): that it is on its way, or what came of it. An answer
+ * that comes while the person is there comes into view with the focus; an old one does not. Until then
+ * the focus is on what is around the pressed button or box, which is off, and the page stays there. */
+export function StartMessage({
+  language,
+  starter: { key, text, busy, made },
+}: {
+  language: Language;
+  starter: Starter;
+}) {
+  const message = useRef<HTMLDivElement>(null);
+  const before = useRef({ key: "", busy });
+  // In the same step as the draw: a moment later the browser takes the focus from what is off.
+  useLayoutEffect(() => {
+    const { current: place } = message;
+    const pressed = document.activeElement;
+    const changed = before.current.key === key && before.current.busy !== busy;
+    before.current = { key, busy };
+    if (!changed) return;
+    if (place !== null && mayTakeFocus(place)) goToPlace(place);
+    const around = pressed?.matches(":disabled") && pressed.parentElement;
+    if (!busy || !around) return;
+    around.tabIndex = -1;
+    around.focus({ preventScroll: true });
+  }, [busy, key]);
+  if (busy)
+    return (
+      <p className="ui-muted" role="status">
+        {jt(language, "start_runs")}
+      </p>
+    );
+  if (text === null) return null;
+  return (
+    <div
+      className={made ? "ui-notice ok" : "ui-notice warn"}
+      ref={message}
+      role={made ? "status" : "alert"}
+      tabIndex={-1}
+    >
+      <Icon name={made ? "check" : "alert"} />
+      <div className="ui-stack">
+        <p>{text}</p>
+        {made && (
+          <div className="ui-actions">
+            <a
+              className="ui-btn ui-btn-wrap"
+              href={hashForPage("inspections", `ji:${made.inspection_id}`)}
+            >
+              {jt(language, "go_on", made.inspection_number)}
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export interface JointFormProps {
   language: Language;
@@ -2507,7 +2640,7 @@ function ReplaceForm({
 }) {
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
-  const { text, busy, start } = replacement;
+  const { busy, start } = replacement;
   return (
     <form
       className="ji-noprint ji-replace"
@@ -2534,6 +2667,7 @@ function ReplaceForm({
           }
           aria-invalid={tried && reason.trim() === "" ? true : undefined}
           className="ji-input"
+          disabled={busy}
           id="ji-reason"
           maxLength={500}
           onChange={(event) => {
@@ -2548,11 +2682,7 @@ function ReplaceForm({
           </p>
         )}
       </div>
-      {text !== null && (
-        <p className="ui-error" role="alert">
-          {text}
-        </p>
-      )}
+      <StartMessage language={language} starter={replacement} />
       <div className="ui-actions">
         <button
           className="ui-btn"

@@ -12,7 +12,7 @@ import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
-import { STATUS_TONE, useStart } from "./JointInspectionForm";
+import { STATUS_TONE, StartMessage, useStart } from "./JointInspectionForm";
 import type { JointApi, JointKind, JointRow } from "./jointClient";
 import { dayText, jt } from "./text";
 
@@ -48,7 +48,8 @@ export function LeaseJointCard({
   onRows?: (rows: JointRow[]) => void;
 }) {
   const [rows, setRows] = useState<JointRow[] | null>(null);
-  const { text, busy, start } = useStart(language, api, propertyId, leaseId);
+  const starter = useStart(language, api, propertyId, leaseId);
+  const { busy, start } = starter;
 
   useEffect(() => {
     let live = true;
@@ -143,11 +144,7 @@ export function LeaseJointCard({
       {!canStart && (
         <p className="ui-small ui-muted">{jt(language, "not_allowed")}</p>
       )}
-      {text !== null && (
-        <p className="ui-error" role="alert">
-          {text}
-        </p>
-      )}
+      <StartMessage language={language} starter={starter} />
     </section>
   );
 }
