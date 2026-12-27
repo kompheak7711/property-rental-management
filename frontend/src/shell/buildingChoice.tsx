@@ -52,9 +52,18 @@ export interface BuildingChoice {
   unitsRead: "loading" | "failed" | "read";
   /** The list of buildings: "loading" only when it is read again after a failed read. */
   listRead: "loading" | "failed" | "read";
+  /** If a paper can name the building of this Unit number: the list and the Units were read in this
+   * visit. A building that is not in the old list counts as the last read of the list did. */
+  papersRead: (unitNumber: string) => "loading" | "failed" | "read";
   /** Reads again what failed, the buildings or the Units, for Retry. */
   readAgain: () => void;
 }
+
+/** A list of buildings, how it was read, and Retry. */
+export type BuildingsRead = Pick<
+  BuildingChoice,
+  "buildings" | "listRead" | "readAgain"
+>;
 
 const ALL: BuildingChoice = {
   buildings: [],
@@ -65,6 +74,7 @@ const ALL: BuildingChoice = {
   buildingOfUnitNumber: () => null,
   unitsRead: "read",
   listRead: "read",
+  papersRead: () => "read",
   readAgain: () => undefined,
 };
 
@@ -302,9 +312,10 @@ export function BuildingChoiceProvider({
       const id = unitBuilding.get(unitId);
       return id === undefined ? null : (byId.get(id) ?? null);
     };
+    const idOf = (unitNumber: string) =>
+      numberBuilding?.get(unitNumber.replace(/^Unit\s+/, "").trim());
     const buildingOfUnitNumber = (unitNumber: string | null | undefined) => {
-      if (unitNumber == null || numberBuilding === null) return null;
-      const id = numberBuilding.get(unitNumber.replace(/^Unit\s+/, "").trim());
+      const id = unitNumber == null ? undefined : idOf(unitNumber);
       return id === undefined ? null : (byId.get(id) ?? null);
     };
     return {
@@ -322,6 +333,14 @@ export function BuildingChoiceProvider({
       },
       unitsRead,
       listRead,
+      papersRead: (unitNumber) => {
+        if (unitsRead === "failed" || (!fresh && listRead === "failed"))
+          return "failed";
+        if (!fresh || unitsRead !== "read") return "loading";
+        // A parking space is never in the list of Units, so no read of the list brings its building.
+        const id = idOf(unitNumber);
+        return id === undefined || byId.has(id) ? "read" : listRead;
+      },
       readAgain,
     };
   }, [
@@ -352,6 +371,18 @@ const TEXT = {
     "The list of buildings could not be loaded. Press Retry.",
   ),
   list_loading: englishOnly("Loading the list of buildings…"),
+  list_old: englishOnly(
+    "The list of buildings could not be loaded, so this list may be old. Press Retry.",
+  ),
+  pick: englishOnly("Choose a building"),
+  pick_req: englishOnly("Choose the building."),
+  new_no_choice: englishOnly(
+    "You cannot choose the building. This Unit will be saved in the first building. If that is wrong, ask a person with Settings access to move it before it is rented.",
+  ),
+  new_first: englishOnly("the first building"),
+  new_not_known: englishOnly(
+    "Unit {0} was saved, but it is not known in which building it is. Check the building on the Unit page.",
+  ),
   leases: englishOnly(
     "The Units could not be loaded, so the app does not know which Leases belong to {0}. Press Retry, or choose All buildings in the menu.",
   ),
@@ -363,19 +394,40 @@ const TEXT = {
 /** The switch at the top of the side menu; nothing with one building. Under it a notice with
  * Retry when the list of buildings could not be read. */
 export function BuildingSwitch({ language }: { language: Language }) {
-  const { listRead, readAgain } = useBuildingChoice();
+  const list = useBuildingChoice();
   const box = useRef<HTMLSelectElement>(null);
+  return (
+    <WithNotice box={box} failed="list_failed" language={language} list={list}>
+      <SwitchBox box={box} language={language} />
+    </WithNotice>
+  );
+}
+
+function WithNotice({
+  language,
+  list: { listRead, readAgain },
+  box,
+  failed,
+  children,
+}: {
+  language: Language;
+  list: BuildingsRead;
+  box: RefObject<HTMLSelectElement | null>;
+  failed: "list_failed" | "list_old";
+  children: ReactNode;
+}) {
   const retried = useRef(false);
-  // The notice goes away with its Retry: the focus that was on it goes to the switch.
+  // The notice goes away with its Retry: the focus that was on it goes to the box.
   useEffect(() => {
     if (listRead === "loading") return;
     const lost = retried.current && document.activeElement === document.body;
     retried.current = false;
     if (listRead === "read" && lost) box.current?.focus();
-  }, [listRead]);
+  }, [box, listRead]);
+  const key = listRead === "failed" ? failed : "list_loading";
   return (
     <>
-      <SwitchBox box={box} language={language} />
+      {children}
       {listRead !== "read" && (
         <RetryNotice
           language={language}
@@ -383,11 +435,74 @@ export function BuildingSwitch({ language }: { language: Language }) {
             retried.current = true;
             readAgain();
           }}
-          text={TEXT[`list_${listRead}`][language === "km" ? 1 : 0]}
+          text={TEXT[key][language === "km" ? 1 : 0]}
         />
       )}
     </>
   );
+}
+
+/** T110 (UX-45): the Building box of New Unit and New space, with a notice and Retry under it; no
+ * box when `list` has no buildings. It starts on `start` and never moves to another building by
+ * itself: with none, or one that was removed, it says "Choose a building" (`missing`). `required`
+ * is the mark in its label. */
+export function useBuildingBox(
+  language: Language,
+  id: string,
+  list: BuildingsRead,
+  start: string | null,
+  required?: string,
+) {
+  const box = useRef<HTMLSelectElement>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (picked === null && start !== null) setPicked(start);
+  const [asked, setAsked] = useState(false);
+  const known = list.buildings.some((item) => item.building_id === picked);
+  const building = known ? picked : null;
+  const missing = list.buildings.length > 0 && building === null;
+  const word = (key: keyof typeof TEXT) => TEXT[key][language === "km" ? 1 : 0];
+  const field = list.buildings.length > 0 && (
+    <WithNotice box={box} failed="list_old" language={language} list={list}>
+      <div className="ui-field">
+        <label htmlFor={id}>
+          {word("label")}
+          {required !== undefined && <span className="req">{required}</span>}
+        </label>
+        <select
+          aria-invalid={asked && missing}
+          id={id}
+          onChange={(event) => {
+            setPicked(event.currentTarget.value);
+          }}
+          ref={box}
+          value={building ?? ""}
+        >
+          {missing && <option value="">{word("pick")}</option>}
+          {list.buildings.map((item) => (
+            <option key={item.building_id} value={item.building_id}>
+              {buildingName(language, item)}
+            </option>
+          ))}
+        </select>
+        {asked && missing && (
+          <p className="ui-error" role="alert">
+            <Icon name="alert" small />
+            <span>{word("pick_req")}</span>
+          </p>
+        )}
+      </div>
+    </WithNotice>
+  );
+  return { building, missing, field, setAsked };
+}
+
+/** What New Unit says about the building of the new Unit (T110). */
+export function newUnitWords(
+  language: Language,
+  key: "new_no_choice" | "new_first" | "new_not_known",
+  unitNumber = "",
+): string {
+  return TEXT[key][language === "km" ? 1 : 0].replace("{0}", () => unitNumber);
 }
 
 function RetryNotice({

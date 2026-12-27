@@ -19,7 +19,7 @@ import {
   type ParkingSpace,
   parkingApi as defaultParkingApi,
 } from "../parkingClient";
-import { useBuildingChoice } from "../shell/buildingChoice";
+import { useBuildingBox, useBuildingChoice } from "../shell/buildingChoice";
 import { hashForPage } from "../shell/navigation";
 import { usdFromCents } from "../shell/format";
 import { Icon, type ShellIcon } from "../shell/icons";
@@ -375,7 +375,6 @@ export function ParkingPage({
       {editing !== null && types !== null && (
         <SpaceDialog
           api={api}
-          buildingId={chosen?.building_id ?? null}
           language={language}
           onChanged={() => {
             setEditing(null);
@@ -424,7 +423,6 @@ function SpaceDialog({
   api,
   language,
   propertyId,
-  buildingId,
   space,
   types,
   onClose,
@@ -434,7 +432,6 @@ function SpaceDialog({
   api: ParkingApi;
   language: Language;
   propertyId: string;
-  buildingId: string | null;
   space: ParkingSpace | null;
   types: UnitSetupItem[];
   onClose: () => void;
@@ -445,6 +442,11 @@ function SpaceDialog({
   const choosable = types.filter(
     (item) => !item.removed || item.code === space?.parking_type,
   );
+  // T110: a space cannot move to another building later, so with All buildings the box starts empty.
+  const list = useBuildingChoice();
+  const start = list.chosen?.building_id ?? null;
+  const must = pt(language, "required");
+  const box = useBuildingBox(language, "parking-building", list, start, must);
   const [number, setNumber] = useState("");
   const [type, setType] = useState(
     space?.parking_type ?? choosable[0]?.code ?? "",
@@ -484,7 +486,9 @@ function SpaceDialog({
     const cents = fromType ? null : centsOf(price);
     if (!fromType && cents === null) found.price = "e_price";
     setMissing(found);
+    box.setAsked(true);
     if (Object.keys(found).length > 0) return;
+    if (space === null && box.missing) return;
     const source = {
       parking_type: type,
       area: area.trim(),
@@ -499,7 +503,7 @@ function SpaceDialog({
         ? api.create(propertyId, {
             ...source,
             unit_number: number.trim(),
-            building_id: buildingId,
+            building_id: box.building,
           })
         : api.update(space, source);
     void work
@@ -581,6 +585,7 @@ function SpaceDialog({
           {field("type")}
         </div>
       </div>
+      {space === null && box.field}
       <div className="ui-field">
         <label htmlFor="parking-area">
           {pt(language, "area")}

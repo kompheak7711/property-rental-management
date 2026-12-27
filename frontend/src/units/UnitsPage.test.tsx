@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,6 +13,7 @@ import {
   type Building,
   type BuildingApi,
   BuildingRefusedError,
+  BuildingRequestError,
 } from "../buildingClient";
 import type { InvoiceApi, InvoiceResource } from "../invoiceClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
@@ -1849,5 +1851,585 @@ describe("For rent (V1.1 rework part 1)", () => {
     expect(await within(dialog).findByLabelText("Building")).toHaveValue(
       "building-2",
     );
+  });
+});
+
+describe("New Unit when the list of buildings is slow or cannot be read (tasks T110 and T111)", () => {
+  type BuildingsRead = BuildingApi["list"];
+
+  const FIRST = place("building-1", "Building One", 4);
+  const SECOND = place("building-2", "Building Two");
+  const THIRD = place("building-3", "Building Three");
+  const BOTH = "Building One, Building Two";
+  const READING = "Loading the list of buildings…";
+  const OLD_LIST =
+    "The list of buildings could not be loaded, so this list may be old. Press Retry.";
+  const ASKS = "Choose the building.";
+  const NO_CHOICE =
+    "You cannot choose the building. This Unit will be saved in the first building. If that is wrong, ask a person with Settings access to move it before it is rented.";
+  const NOT_KNOWN =
+    "Unit W01 was saved, but it is not known in which building it is. Check the building on the Unit page.";
+  const MOVE_BY_HAND =
+    "not in the building you chose. Use Change building on the Unit page.";
+  const NO_SETTINGS = new Set(["units.read", "utility.read"]);
+
+  beforeEach(() => {
+    // A device of its own: Node on some computers has no storage that works in a test.
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      clear: () => {
+        values.clear();
+      },
+      getItem: (key: string) => values.get(key) ?? null,
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const list = (...items: Building[]) => ({ items, can_manage: true });
+  const good: BuildingsRead = () => Promise.resolve(list(FIRST, SECOND));
+  const single: BuildingsRead = () => Promise.resolve(list(FIRST));
+  const broken: BuildingsRead = () => Promise.reject(new Error("offline"));
+
+  /** A read of the buildings that answers or fails when the test says so. */
+  function later() {
+    let answer: (value: ReturnType<typeof list>) => void = () => undefined;
+    let fail: (reason: Error) => void = () => undefined;
+    const promise = new Promise<ReturnType<typeof list>>((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+    return { read: () => promise, answer, fail };
+  }
+
+  /** Lets every answer that is ready reach the screen. */
+  async function settled() {
+    for (let round = 0; round < 4; round += 1)
+      await act(async () => {
+        await new Promise((done) => {
+          setTimeout(done, 0);
+        });
+      });
+  }
+
+  const nameOf = (id: string | null | undefined) =>
+    [FIRST, SECOND, THIRD].find((item) => item.building_id === id)?.name_en ??
+    "a building that the app does not know";
+
+  /** The Units page beside the menu's Building switch. The two read the buildings apart from each
+   * other, as in the app. The server puts a new Unit in `home`. */
+  async function openUnits(options: {
+    page: BuildingsRead;
+    menu?: BuildingsRead;
+    choose?: string;
+    home?: string;
+    moveUnit?: BuildingApi["moveUnit"];
+    rights?: ReadonlySet<string> | null;
+  }) {
+    window.localStorage.clear();
+    window.location.hash = "#/units";
+    const home = options.home ?? "building-1";
+    const created = unit("W01", { building_id: home });
+    const pageReads = vi.fn(options.page);
+    const menuReads = vi.fn(options.menu ?? good);
+    const unitReads = vi.fn<UnitApi["list"]>(() =>
+      Promise.resolve({ items: units, next_cursor: null, can_manage: true }),
+    );
+    const create = vi.fn<UnitApi["create"]>(() => Promise.resolve(created));
+    const moveUnit = vi.fn<BuildingApi["moveUnit"]>(
+      options.moveUnit ??
+        ((moved, buildingId) =>
+          Promise.resolve({
+            unit_id: moved.unit_id,
+            building_id: buildingId,
+            version: moved.version + 1,
+          })),
+    );
+    const client = unitApi({
+      list: unitReads,
+      create,
+      get: () => Promise.resolve(unit("U201", { building_id: "building-2" })),
+    });
+    const page = {
+      buildingApi: { list: pageReads, moveUnit },
+      invoiceApi: invoiceApi([]),
+      leaseApi: leaseApi(),
+      reservationApi: reservationApi(),
+      servicesApi: servicesApi(),
+      utilityApi: utilityApi(),
+    };
+    const menuApi = { list: menuReads };
+    const tree = (active: boolean) => (
+      <BuildingChoiceProvider
+        buildingApi={menuApi}
+        propertyId="property-1"
+        refreshKey="units"
+        unitApi={client}
+      >
+        <BuildingSwitch language="en" />
+        <UnitsPage
+          {...page}
+          active={active}
+          capabilities={options.rights ?? null}
+          language="en"
+          propertyId="property-1"
+          unitApi={client}
+        />
+      </BuildingChoiceProvider>
+    );
+    const view = render(tree(true));
+    await settled();
+    if (options.choose !== undefined) {
+      fireEvent.change(screen.getByRole("combobox", { name: "Building" }), {
+        target: { value: options.choose },
+      });
+      await settled();
+    }
+    return {
+      create,
+      moveUnit,
+      pageReads,
+      unitReads,
+      /** Another page of the app, then Units again: the page reads its lists again. */
+      openAgain: async () => {
+        view.rerender(tree(false));
+        await settled();
+        view.rerender(tree(true));
+        await settled();
+      },
+      reads: () =>
+        `the page ${String(pageReads.mock.calls.length)}, the menu ${String(menuReads.mock.calls.length)}, the Units ${String(unitReads.mock.calls.length)}`,
+      /** The building that the new Unit is in on the server. */
+      savedIn: () =>
+        create.mock.calls.length === 0
+          ? "no building, because it was not saved"
+          : nameOf(moveUnit.mock.calls.at(-1)?.[1] ?? home),
+    };
+  }
+  type Opened = Awaited<ReturnType<typeof openUnits>>;
+
+  /** Opens New Unit and types a number, a floor and a note. */
+  async function openWindow() {
+    fireEvent.click(await screen.findByRole("button", { name: "New Unit" }));
+    const dialog = screen.getByRole("dialog");
+    for (const [label, value] of [
+      [/^Unit number/, "W01"],
+      [/^Floor/, "FLOOR-F002"],
+      [/^Notes/, "Near the stairs"],
+    ] as const)
+      fireEvent.change(within(dialog).getByLabelText(label), {
+        target: { value },
+      });
+    await settled();
+  }
+
+  function buildingBox(): HTMLSelectElement | null {
+    const dialog = screen.queryByRole("dialog");
+    return dialog === null
+      ? null
+      : within(dialog).queryByLabelText<HTMLSelectElement>(/^Building/);
+  }
+
+  const windowText = () => screen.queryByRole("dialog")?.textContent ?? "";
+
+  const retryButton = () => {
+    const dialog = screen.queryByRole("dialog");
+    return dialog === null
+      ? null
+      : within(dialog).queryByRole("button", { name: "Retry" });
+  };
+
+  /** The Building box of the window and the buildings that it offers. */
+  function boxNow(): string {
+    if (screen.queryByRole("dialog") === null) return "no New Unit window";
+    const box = buildingBox();
+    if (box === null) return "no Building box";
+    const offered = [...box.options]
+      .filter((option) => option.value !== "")
+      .map((option) => option.textContent)
+      .join(", ");
+    return `a Building box on "${box.selectedOptions[0]?.textContent ?? ""}" of ${offered}`;
+  }
+  const boxOn = (shown: string, offered = BOTH) =>
+    `a Building box on "${shown}" of ${offered}`;
+
+  /** What the window says about the list of buildings. */
+  function noticeNow(): string {
+    const said = [OLD_LIST, READING].filter((words) =>
+      windowText().includes(words),
+    );
+    return `${said.length === 0 ? "no notice" : said.join(" and ")}, ${retryButton() === null ? "no Retry" : "Retry"}`;
+  }
+  const NO_NOTICE = "no notice, no Retry";
+  const FAILED = `${OLD_LIST}, Retry`;
+
+  function same(state: string, what: string, wanted: string, found: string) {
+    expect
+      .soft(
+        found,
+        `The list of buildings ${state}: ${what}; expected "${wanted}"; found "${found}"`,
+      )
+      .toBe(wanted);
+  }
+
+  function windowIs(state: string, box: string, notice: string) {
+    same(state, `New Unit shows ${boxNow()}`, box, boxNow());
+    same(state, "the notice in New Unit is wrong", notice, noticeNow());
+  }
+
+  async function pressSave() {
+    const dialog = screen.queryByRole("dialog");
+    if (dialog === null) return;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await settled();
+  }
+
+  /** Presses Save and measures the building that the new Unit is in, and what was typed. */
+  async function savesIn(
+    app: Opened,
+    state: string,
+    chosen: string,
+    expected: string,
+  ) {
+    const box = buildingBox() === null ? "no Building box" : "a Building box";
+    await pressSave();
+    const found = app.savedIn();
+    expect
+      .soft(
+        found,
+        `${chosen} was chosen, but the new Unit stays in ${found}: New Unit shows ${box} (the list of buildings ${state})`,
+      )
+      .toBe(expected);
+    const sent = app.create.mock.calls[0]?.[1];
+    same(
+      state,
+      "what was typed in New Unit was not kept",
+      "W01, FLOOR-F002, Near the stairs",
+      [sent?.unit_number, sent?.floor_item_id, sent?.notes].join(", "),
+    );
+  }
+
+  /** Presses Retry in the window as a person does; false when there is none. */
+  async function pressRetry(): Promise<boolean> {
+    const retry = retryButton();
+    if (retry === null) return false;
+    retry.focus();
+    fireEvent.click(retry);
+    await settled();
+    return true;
+  }
+
+  it("TEST-FE-3013 (UX-42, UX-45, DL-250) New Unit saves in the building that its Building box shows, also while the list of buildings is read, when it could not be loaded, and when a later read fails: the box keeps the last good list, and a notice with Retry stands in the window and keeps what was typed; a building that was removed is asked again; a person without Settings access reads where the Unit goes; a move with no clear answer is not called refused; the Unit page keeps its building; a business with one building sees and reads nothing more", async () => {
+    // ---- the page's own first read still runs, then it answers ----
+    let state = "is still being read";
+    for (const answers of [false, true]) {
+      const slow = later();
+      const app = await openUnits({ page: slow.read, choose: "building-2" });
+      await openWindow();
+      if (answers) {
+        state = "was read while the window was open";
+        slow.answer(list(FIRST, SECOND));
+        await settled();
+      }
+      same(
+        state,
+        `New Unit shows ${boxNow()}`,
+        boxOn("Building Two"),
+        boxNow(),
+      );
+      same(
+        state,
+        "New Unit says that the list failed",
+        "no",
+        windowText().includes(OLD_LIST) ? "yes" : "no",
+      );
+      await savesIn(app, state, "Building Two", "Building Two");
+      cleanup();
+    }
+
+    // ---- the first read fails: the notice, and Save stays on ----
+    state = "could not be loaded";
+    let app = await openUnits({ page: broken, choose: "building-2" });
+    await openWindow();
+    windowIs(state, boxOn("Building Two"), FAILED);
+    await savesIn(app, state, "Building Two", "Building Two");
+    cleanup();
+
+    // ---- Retry fails, then it works; the window and what was typed stay ----
+    const second = later();
+    const third = later();
+    app = await openUnits({
+      page: vi
+        .fn<BuildingsRead>()
+        .mockImplementationOnce(broken)
+        .mockImplementationOnce(second.read)
+        .mockImplementationOnce(third.read)
+        .mockImplementation(good),
+      choose: "building-2",
+    });
+    await openWindow();
+    const unitReads = app.unitReads.mock.calls.length;
+    if (await pressRetry()) {
+      state = "is read by Retry";
+      windowIs(state, boxOn("Building Two"), `${READING}, Retry`);
+      same(
+        state,
+        "the focus is lost",
+        "on a control",
+        document.activeElement === document.body ? "lost" : "on a control",
+      );
+      same(
+        state,
+        "Retry reads something else than the buildings, or not once",
+        `the buildings 2, the Units ${String(unitReads)}`,
+        `the buildings ${String(app.pageReads.mock.calls.length)}, the Units ${String(app.unitReads.mock.calls.length)}`,
+      );
+      second.fail(new Error("offline"));
+      await settled();
+      state = "failed a second time";
+      windowIs(state, boxOn("Building Two"), FAILED);
+      if (await pressRetry()) {
+        third.answer(list(FIRST, SECOND));
+        await settled();
+        state = "was read by Retry";
+        windowIs(state, boxOn("Building Two"), NO_NOTICE);
+        same(
+          state,
+          "the focus did not go to the Building box when the notice went",
+          "yes",
+          buildingBox() !== null && document.activeElement === buildingBox()
+            ? "yes"
+            : "no",
+        );
+      }
+      await savesIn(app, state, "Building Two", "Building Two");
+    }
+    cleanup();
+
+    // ---- all read, and a later read that fails: the good list is not thrown away ----
+    for (const fails of [false, true])
+      for (const choose of [undefined, "building-2"]) {
+        state = fails ? "failed after a good read" : "was read";
+        app = await openUnits({
+          page: vi
+            .fn<BuildingsRead>()
+            .mockImplementationOnce(good)
+            .mockImplementation(fails ? broken : good),
+          choose,
+        });
+        await app.openAgain();
+        await openWindow();
+        const shown = choose === undefined ? "Building One" : "Building Two";
+        windowIs(state, boxOn(shown), fails ? FAILED : NO_NOTICE);
+        await savesIn(app, state, choose === undefined ? "All" : shown, shown);
+        cleanup();
+      }
+
+    // ---- the building in the box was removed: the box never jumps to another one ----
+    const newer = later();
+    app = await openUnits({
+      page: vi
+        .fn<BuildingsRead>()
+        .mockImplementationOnce(broken)
+        .mockImplementationOnce(newer.read)
+        .mockImplementation(good),
+      choose: "building-2",
+    });
+    await openWindow();
+    if (await pressRetry()) {
+      newer.answer(list(FIRST, { ...SECOND, removed: true }, THIRD));
+      await settled();
+      state = "was read by Retry, and Building Two was removed";
+      windowIs(
+        state,
+        boxOn("Choose a building", "Building One, Building Three"),
+        NO_NOTICE,
+      );
+      await pressSave();
+      same(
+        state,
+        "Save does not ask for the building",
+        `asks, sent 0 times`,
+        `${windowText().includes(ASKS) ? "asks" : "does not ask"}, sent ${String(app.create.mock.calls.length)} times`,
+      );
+      const box = buildingBox();
+      if (box !== null)
+        fireEvent.change(box, { target: { value: "building-3" } });
+      await savesIn(app, state, "Building Three", "Building Three");
+    }
+    cleanup();
+
+    // ---- no Settings access: no box, and the window says where the Unit goes ----
+    for (const [read, page] of [
+      ["was read", good],
+      ["could not be loaded", broken],
+    ] as const) {
+      state = `${read}, and the person has no Settings access`;
+      app = await openUnits({ page, rights: NO_SETTINGS });
+      await openWindow();
+      same(state, "New Unit shows a box", "no Building box", boxNow());
+      same(
+        state,
+        "New Unit does not say that the Unit goes to the first building",
+        "says it",
+        windowText().includes(NO_CHOICE) ? "says it" : "says nothing",
+      );
+      await pressSave();
+      same(state, "the Unit is moved", "Building One", app.savedIn());
+      cleanup();
+    }
+
+    // ---- the Unit is saved, but its move is refused or gets no clear answer ----
+    for (const { what, home, error, words } of [
+      {
+        what: "the move is refused",
+        home: "building-1",
+        error: new BuildingRefusedError(),
+        words: `Unit W01 was saved in Building One, ${MOVE_BY_HAND}`,
+      },
+      {
+        what: "the move is refused, and the app does not know the building of the Unit",
+        home: "building-9",
+        error: new BuildingRefusedError(),
+        words: `Unit W01 was saved in the first building, ${MOVE_BY_HAND}`,
+      },
+      {
+        what: "the move gets no clear answer",
+        home: "building-1",
+        error: new BuildingRequestError(),
+        words: NOT_KNOWN,
+      },
+    ]) {
+      state = `was read, and ${what}`;
+      app = await openUnits({
+        page: good,
+        choose: "building-2",
+        home,
+        moveUnit: () => Promise.reject(error),
+      });
+      await openWindow();
+      await pressSave();
+      const said =
+        screen.queryByRole("dialog")?.querySelector('[role="alert"]')
+          ?.textContent ?? "nothing";
+      same(state, "New Unit says something that is not known", words, said);
+      const ok = screen.queryByRole("button", { name: "OK" });
+      if (ok !== null) fireEvent.click(ok);
+      await settled();
+      same(
+        state,
+        "OK does not open the page of the Unit, or the Unit is sent twice",
+        "#/units/unit-W01, sent 1 times, moved 1 times",
+        `${window.location.hash}, sent ${String(app.create.mock.calls.length)} times, moved ${String(app.moveUnit.mock.calls.length)} times`,
+      );
+      cleanup();
+    }
+
+    // ---- the page of one Unit (BLD-07) ----
+    for (const [read, page] of [
+      ["was read", good],
+      ["is still being read", later().read],
+      ["could not be loaded", broken],
+      [
+        "failed after a good read",
+        vi
+          .fn<BuildingsRead>()
+          .mockImplementationOnce(good)
+          .mockImplementation(broken),
+      ],
+    ] as const) {
+      app = await openUnits({ page });
+      act(() => {
+        window.location.hash = "#/units/unit-U201";
+      });
+      await settled();
+      await app.openAgain();
+      const details = (
+        await screen.findByRole("heading", { name: "Unit details" })
+      ).closest("section");
+      if (details === null) throw new Error("no details card");
+      same(
+        read,
+        "the page of Unit U201 does not show its building",
+        "Building Two, with Change building",
+        `${details.textContent.includes("BuildingBuilding Two") ? "Building Two" : "no building"}, ${within(details).queryByRole("button", { name: "Change building" }) === null ? "without" : "with"} Change building`,
+      );
+      cleanup();
+    }
+
+    // ---- the same page, and the old list does not have the building of the Unit ----
+    const without: BuildingsRead = () => Promise.resolve(list(FIRST, THIRD));
+    for (const [read, page] of [
+      [
+        "failed after a good read that did not have Building Two",
+        vi
+          .fn<BuildingsRead>()
+          .mockImplementationOnce(without)
+          .mockImplementation(broken),
+      ],
+      [
+        "could not be loaded, and the list of the menu does not have Building Two",
+        broken,
+      ],
+    ] as const) {
+      app = await openUnits({ page, menu: without });
+      act(() => {
+        window.location.hash = "#/units/unit-U201";
+      });
+      await settled();
+      await app.openAgain();
+      const details = (
+        await screen.findByRole("heading", { name: "Unit details" })
+      ).closest("section");
+      if (details === null) throw new Error("no details card");
+      const fact = [...details.querySelectorAll(".ui-fact")].find(
+        (place) => place.querySelector("small")?.textContent === "Building",
+      );
+      same(
+        read,
+        "the page of Unit U201 says that its building is not recorded, but it is recorded and only missing from the old list",
+        'does not say "Not recorded"',
+        `${fact?.textContent.includes("Not recorded") ? "says" : "does not say"} "Not recorded"`,
+      );
+      cleanup();
+    }
+
+    // ---- one building, as today: no box, no words and no more reads ----
+    for (const [read, page] of [
+      ["has one building", single],
+      ["failed for a business with one building", broken],
+    ] as const)
+      for (const rights of [null, NO_SETTINGS]) {
+        state = `${read}${rights === null ? "" : ", and the person has no Settings access"}`;
+        app = await openUnits({ page, menu: page, rights });
+        const READS = "the page 1, the menu 1, the Units 1";
+        same(state, "the reads of the Units page", READS, app.reads());
+        await openWindow();
+        windowIs(state, "no Building box", NO_NOTICE);
+        same(
+          state,
+          "New Unit speaks of buildings",
+          "no",
+          /building/i.test(windowText()) ? "yes" : "no",
+        );
+        same(state, "New Unit reads more than today", READS, app.reads());
+        await savesIn(app, state, "Nothing", "Building One");
+        same(
+          state,
+          "the Unit is moved",
+          "0",
+          String(app.moveUnit.mock.calls.length),
+        );
+        cleanup();
+      }
   });
 });

@@ -8,9 +8,15 @@ import {
   type BuildingApi,
   BuildingChangedError,
   BuildingRefusedError,
+  BuildingRequestError,
   buildingName,
 } from "../buildingClient";
 import type { Language } from "../signInText";
+import {
+  type BuildingsRead,
+  newUnitWords,
+  useBuildingBox,
+} from "../shell/buildingChoice";
 import { Icon } from "../shell/icons";
 import { Dialog } from "../shell/ui";
 import {
@@ -197,7 +203,7 @@ export function NewUnitDialog({
   propertyId,
   onClose,
   onCreated,
-  buildings = null,
+  buildings,
   buildingApi,
   preferredBuildingId = null,
 }: {
@@ -208,16 +214,20 @@ export function NewUnitDialog({
   propertyId: string;
   onClose: () => void;
   onCreated: (unit: UnitResource) => void;
-  /** DL-250: the buildings not removed; the Building box shows only with two or more. */
-  buildings?: Building[] | null;
+  /** DL-250: the buildings not removed, none with one building. */
+  buildings: BuildingsRead;
+  /** Left out: the person may not choose the building. */
   buildingApi?: Pick<BuildingApi, "moveUnit">;
   /** DL-250 step 3: the building chosen in the side menu starts in the Building box. */
   preferredBuildingId?: string | null;
 }) {
-  const choosable =
-    buildings !== null && buildings.length >= 2 && buildingApi !== undefined
-      ? buildings
-      : null;
+  const first = buildings.buildings[0]?.building_id ?? null;
+  const { building, ...box } = useBuildingBox(
+    language,
+    "unit-building",
+    buildingApi === undefined ? { ...buildings, buildings: [] } : buildings,
+    preferredBuildingId ?? first,
+  );
   // V1-061 (owner 29/10/2026): the default Rent and the required Services are set here too, saved
   // right after the Unit with the same Change command the Unit page uses.
   const read = useServices(servicesApi, propertyId);
@@ -249,10 +259,15 @@ export function NewUnitDialog({
     const floor = text(data, "floor");
     const blanks = { no: unitNumber === "", floor: floor === "" };
     setMissing(blanks);
+    box.setAsked(true);
     if (blanks.no || blanks.floor) {
       form
         .querySelector<HTMLElement>(blanks.no ? "#unit-number" : "#unit-floor")
         ?.focus();
+      return;
+    }
+    if (box.missing) {
+      form.querySelector<HTMLElement>("#unit-building")?.focus();
       return;
     }
     const cents = rentCents(rent);
@@ -279,21 +294,13 @@ export function NewUnitDialog({
         (created) => {
           // DL-250: a new Unit goes into the first building; another chosen building is set
           // right after it is saved, while the Unit has no renting history yet.
-          const chosenBuilding = text(data, "building");
-          const first = choosable?.[0];
           const placed: Promise<UnitResource | null> =
-            choosable === null ||
             buildingApi === undefined ||
-            first === undefined ||
-            chosenBuilding === "" ||
-            chosenBuilding === (created.building_id ?? first.building_id)
+            building === null ||
+            building === (created.building_id ?? first)
               ? Promise.resolve(created)
               : buildingApi
-                  .moveUnit(
-                    created,
-                    chosenBuilding,
-                    "Building chosen on New Unit",
-                  )
+                  .moveUnit(created, building, "Building chosen on New Unit")
                   .then(
                     (place): UnitResource => ({
                       ...created,
@@ -301,19 +308,24 @@ export function NewUnitDialog({
                       version: place.version,
                     }),
                   )
-                  .catch(() => {
-                    const home =
-                      choosable.find(
-                        (item) => item.building_id === created.building_id,
-                      ) ?? first;
+                  .catch((error: unknown) => {
+                    const home = buildings.buildings.find(
+                      (item) => item.building_id === created.building_id,
+                    );
+                    const no = created.unit_number;
                     setSaved(created);
+                    // With no clear answer the Unit may be moved (UX-45).
                     setProblem(
-                      ut(
-                        language,
-                        "bl_new_not_moved",
-                        created.unit_number,
-                        buildingName(language, home),
-                      ),
+                      error instanceof BuildingRequestError
+                        ? newUnitWords(language, "new_not_known", no)
+                        : ut(
+                            language,
+                            "bl_new_not_moved",
+                            no,
+                            home === undefined
+                              ? newUnitWords(language, "new_first")
+                              : buildingName(language, home),
+                          ),
                     );
                     setBusy(false);
                     return null;
@@ -390,23 +402,11 @@ export function NewUnitDialog({
           missing={missing.floor}
         />
       </div>
-      {choosable !== null && (
-        <div className="ui-field">
-          <label htmlFor="unit-building">{ut(language, "building")}</label>
-          <select
-            defaultValue={
-              choosable.find((item) => item.building_id === preferredBuildingId)
-                ?.building_id ?? choosable[0]?.building_id
-            }
-            id="unit-building"
-            name="building"
-          >
-            {choosable.map((item) => (
-              <option key={item.building_id} value={item.building_id}>
-                {buildingName(language, item)}
-              </option>
-            ))}
-          </select>
+      {box.field}
+      {buildingApi === undefined && first !== null && (
+        <div className="ui-notice" role="note">
+          <Icon name="info" />
+          <p>{newUnitWords(language, "new_no_choice")}</p>
         </div>
       )}
       <DetailFields language={language} lists={lists} unit={null} />

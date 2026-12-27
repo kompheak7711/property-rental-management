@@ -573,7 +573,26 @@ describe("One building chosen in the side menu (DL-250)", () => {
       .toEqual(expected);
   };
 
-  it("TEST-FE-3011 (UX-45, DL-250, DL-253) with one building chosen, New space on Parking is sent with that building, and the list shows only its spaces, also when the list of buildings could not be read again, could not be read after a reload, or fails while the window is open; with All buildings and with one building it is sent as before", async () => {
+  /** Presses Save while no building is picked: nothing is sent, and the window asks for it. */
+  const asksForBuilding = async (
+    app: ReturnType<typeof open>,
+    state: string,
+  ) => {
+    const dialog = screen.queryByRole("dialog");
+    if (dialog !== null)
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await settled();
+    const text = screen.queryByRole("dialog")?.textContent ?? "";
+    const found = `sent ${String(app.create.mock.calls.length)} times, ${text.includes("Choose the building.") ? "asks" : "does not ask"} for the building`;
+    expect
+      .soft(
+        found,
+        `No building is picked, and Save of New space: ${found} (${state})`,
+      )
+      .toBe("sent 0 times, asks for the building");
+  };
+
+  it("TEST-FE-3011 (UX-45, DL-250, DL-253) with one building chosen, New space on Parking is sent with that building, and the list shows only its spaces, also when the list of buildings could not be read again, could not be read after a reload, or fails while the window is open; with All buildings Save asks for the building and sends nothing before, and with one building it is sent as before", async () => {
     let state = "the list of buildings was read";
     let app = await visit(good);
     listed(state, ["P02"]);
@@ -634,21 +653,280 @@ describe("One building chosen in the side menu (DL-250)", () => {
     await savesIn(app, state, "Building Two", "building-2");
     cleanup();
 
-    // As today: with All buildings, or with one building, the server chooses the building.
+    // With All buildings the person says which one: a space cannot move to another one later.
     state = "the list of buildings was read";
     window.localStorage.clear();
     app = open(good);
     await settled();
     listed(state, ["P01", "P02"]);
     await openForm();
-    await savesIn(app, state, "All buildings", null);
+    await asksForBuilding(app, state);
     cleanup();
 
+    // As today: with one building the server chooses it.
     state = "the business has one building";
     window.localStorage.clear();
     app = open(() => Promise.resolve({ items: [ONE], can_manage: false }));
     await settled();
     await openForm();
     await savesIn(app, state, "nothing", null);
+  });
+
+  it("TEST-FE-3015 (UX-42, UX-45, DL-250, DL-253) New space on Parking shows a Building box with two or more buildings and is sent with the building that the box shows; with All buildings the box starts empty and Save asks for a building; when the list of buildings could not be loaded, the box keeps the last good list, and a notice with Retry stands in the window and keeps what was typed; a building that was removed is asked again; Edit space shows no box, and a business with one building sees and reads nothing more", async () => {
+    const THREE = building("building-3", "Building Three", 2);
+    const BOTH = "Building One, Building Two";
+    const PICK = "Choose a building";
+    const READING = "Loading the list of buildings…";
+    const OLD_LIST =
+      "The list of buildings could not be loaded, so this list may be old. Press Retry.";
+
+    const inWindow = () => {
+      const dialog = screen.queryByRole("dialog");
+      return dialog === null ? null : within(dialog);
+    };
+    const buildingBox = () =>
+      inWindow()?.queryByLabelText<HTMLSelectElement>(/^Building/) ?? null;
+    const retryButton = () =>
+      inWindow()?.queryByRole("button", { name: "Retry" }) ?? null;
+
+    /** The Building box of the window, and what the window says about the list of buildings. */
+    const windowNow = () => {
+      const box = buildingBox();
+      const offered = [...(box?.options ?? [])]
+        .filter((option) => option.value !== "")
+        .map((option) => option.textContent)
+        .join(", ");
+      const text = screen.queryByRole("dialog")?.textContent ?? "";
+      const said = [OLD_LIST, READING].filter((words) => text.includes(words));
+      return `${box === null ? "no Building box" : `a Building box on "${box.selectedOptions[0]?.textContent ?? ""}" of ${offered}`}; ${said.length === 0 ? "no notice" : said.join(" and ")}; ${retryButton() === null ? "no Retry" : "Retry"}`;
+    };
+    const boxOn = (shown: string, notice = "", offered = BOTH) =>
+      `a Building box on "${shown}" of ${offered}; ${notice === "" ? "no notice; no Retry" : `${notice}; Retry`}`;
+    const NO_BOX = "no Building box; no notice; no Retry";
+
+    const windowIs = (state: string, wanted: string, fault: string) => {
+      const found = windowNow();
+      expect
+        .soft(
+          found,
+          `${fault} (${state}); expected "${wanted}"; found "${found}"`,
+        )
+        .toBe(wanted);
+    };
+    /** The Building box must be filled in, so its label says so before Save, as at Area. */
+    const marked = (state: string) => {
+      const markOf = (box: HTMLElement | null | undefined) => {
+        const label = box?.id
+          ? document.querySelector(`label[for="${box.id}"]`)
+          : null;
+        return label?.querySelector(".req")?.textContent ?? "no mark";
+      };
+      const found = `Area: ${markOf(inWindow()?.queryByLabelText(/^Area/))}; Building: ${markOf(buildingBox())}`;
+      const wanted = "Area: Required; Building: Required";
+      expect
+        .soft(
+          found,
+          `New space does not say at the Building box that it must be filled in (${state}); expected "${wanted}"; found "${found}"`,
+        )
+        .toBe(wanted);
+    };
+    const pick = (id: string) => {
+      const box = buildingBox();
+      if (box !== null) fireEvent.change(box, { target: { value: id } });
+    };
+    /** Presses Retry in the window as a person does; false when there is none. */
+    const pressRetry = async () => {
+      const retry = retryButton();
+      if (retry === null) return false;
+      retry.focus();
+      fireEvent.click(retry);
+      await settled();
+      return true;
+    };
+    /** A read of the buildings that answers or fails when the test says so. */
+    const later = () => {
+      let answer: (...items: Building[]) => void = () => undefined;
+      let fail: () => void = () => undefined;
+      const promise = new Promise<Awaited<ReturnType<typeof good>>>(
+        (resolve, reject) => {
+          answer = (...items) => {
+            resolve({ items, can_manage: false });
+          };
+          fail = () => {
+            reject(new Error("offline"));
+          };
+        },
+      );
+      return { read: () => promise, answer, fail };
+    };
+    /** Opens the app after a reload: the device keeps the good list and this choice. */
+    const reopen = async (chosen: string, list: BuildingApi["list"]) => {
+      await visit(good);
+      if (chosen === "")
+        fireEvent.change(screen.getByRole("combobox", { name: "Building" }), {
+          target: { value: "" },
+        });
+      await settled();
+      cleanup();
+      const app = open(list);
+      await settled();
+      await openForm();
+      return app;
+    };
+
+    const SILENT =
+      "All buildings is chosen and New space shows no Building box: the space goes to the first building without a word";
+    const NOT_NAMED =
+      "Building Two is chosen and New space does not show the building that the space goes to";
+    const FAILED =
+      "The list of buildings could not be loaded and New space does not show the last good list with a notice and Retry";
+
+    // ---- the list was read: All buildings, then one building ----
+    let state = "the list of buildings was read";
+    window.localStorage.clear();
+    let app = open(good);
+    await settled();
+    await openForm();
+    windowIs(state, boxOn(PICK), SILENT);
+    marked("All buildings is chosen");
+    await asksForBuilding(app, state);
+    pick("building-2");
+    await savesIn(app, state, "Building Two", "building-2");
+    cleanup();
+
+    app = await visit(good);
+    await openForm();
+    windowIs(state, boxOn("Building Two"), NOT_NAMED);
+    marked("Building Two is chosen");
+    pick("building-1");
+    await savesIn(
+      app,
+      `${state}, and the person picks Building One in the window`,
+      "Building Two",
+      "building-1",
+    );
+    cleanup();
+
+    // ---- a reload: the list is slow, and the device keeps the last good one ----
+    state = "the list of buildings is still being read after a reload";
+    app = await reopen("building-2", later().read);
+    expect
+      .soft(
+        windowNow().split("; ")[0],
+        `${NOT_NAMED} (${state}); found "${windowNow()}"`,
+      )
+      .toBe(boxOn("Building Two").split("; ")[0]);
+    await savesIn(app, state, "Building Two", "building-2");
+    cleanup();
+
+    // ---- the read fails: Save stays on ----
+    state = "the list of buildings failed after a reload";
+    app = await reopen("building-2", broken);
+    windowIs(state, boxOn("Building Two", OLD_LIST), FAILED);
+    await savesIn(app, state, "Building Two", "building-2");
+    cleanup();
+
+    app = await reopen("", broken);
+    windowIs(state, boxOn(PICK, OLD_LIST), FAILED);
+    await asksForBuilding(app, state);
+    pick("building-1");
+    await savesIn(app, state, "Building One", "building-1");
+    cleanup();
+
+    // ---- Retry fails, then it works; what was typed stays ----
+    const second = later();
+    const third = later();
+    let list = vi
+      .fn<BuildingApi["list"]>()
+      .mockImplementationOnce(broken)
+      .mockImplementationOnce(second.read)
+      .mockImplementation(third.read);
+    app = await reopen("building-2", list);
+    if (await pressRetry()) {
+      state = "Retry reads the list of buildings";
+      windowIs(state, boxOn("Building Two", READING), FAILED);
+      expect
+        .soft(document.activeElement, `The focus is lost (${state})`)
+        .not.toBe(document.body);
+      expect
+        .soft(list.mock.calls.length, `The reads of the buildings (${state})`)
+        .toBe(2);
+      second.fail();
+      await settled();
+      state = "Retry failed";
+      windowIs(state, boxOn("Building Two", OLD_LIST), FAILED);
+      if (await pressRetry()) {
+        third.answer(ONE, TWO);
+        await settled();
+        state = "Retry read the list of buildings";
+        windowIs(state, boxOn("Building Two"), "The window is wrong");
+        expect
+          .soft(
+            buildingBox() !== null && document.activeElement === buildingBox(),
+            `The focus did not go to the Building box when the notice went (${state})`,
+          )
+          .toBe(true);
+      }
+      await savesIn(app, state, "Building Two", "building-2");
+    }
+    cleanup();
+
+    // ---- the building in the box was removed: the box never jumps to another one ----
+    const newer = later();
+    app = await reopen(
+      "building-2",
+      vi
+        .fn<BuildingApi["list"]>()
+        .mockImplementationOnce(broken)
+        .mockImplementation(newer.read),
+    );
+    if (await pressRetry()) {
+      newer.answer(ONE, { ...TWO, removed: true }, THREE);
+      await settled();
+      state = "Retry read the list, and Building Two was removed";
+      windowIs(
+        state,
+        boxOn(PICK, "", "Building One, Building Three"),
+        "New space does not ask again for a building that was removed",
+      );
+      await asksForBuilding(app, state);
+      pick("building-3");
+      await savesIn(app, state, "Building Three", "building-3");
+    }
+    cleanup();
+
+    // ---- Edit space, as today: its building cannot change ----
+    state = "Edit space of P02";
+    await visit(good);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit space: P02" }),
+    );
+    await settled();
+    windowIs(state, NO_BOX, "Edit space shows a Building box");
+    cleanup();
+
+    // ---- one building, as today: no box, no words and no more reads ----
+    for (const [read, answer] of [
+      [
+        "the business has one building",
+        () => Promise.resolve({ items: [ONE], can_manage: false }),
+      ],
+      ["the list of buildings failed for a business with one building", broken],
+    ] as const) {
+      window.localStorage.clear();
+      list = vi.fn<BuildingApi["list"]>(answer);
+      app = open(list);
+      await settled();
+      await openForm();
+      windowIs(read, NO_BOX, "New space speaks of buildings");
+      expect
+        .soft(
+          list.mock.calls.length,
+          `New space reads the buildings more than today (${read})`,
+        )
+        .toBe(1);
+      await savesIn(app, read, "nothing", null);
+      cleanup();
+    }
   });
 });
