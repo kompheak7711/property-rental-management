@@ -4,7 +4,7 @@
 // come next. The list cannot yet tell a closed Final
 // Settlement apart (the server has no read of it), so "To confirm" and "Closed" come later.
 
-import { useBuildingChoice } from "../shell/buildingChoice";
+import { UnitsFailed, useBuildingChoice } from "../shell/buildingChoice";
 import "../shell/screens.css";
 import { BackLink } from "../shell/backNav";
 
@@ -291,7 +291,9 @@ function MoveoutList({
       </button>
     </div>
   );
-  if (rows === null)
+  // T110 (UX-45): without the Units the app does not know which are of the chosen building.
+  const unitsRead = choice.chosen === null ? "read" : choice.unitsRead;
+  if (rows === null || unitsRead === "loading")
     return (
       failure || (
         <p className="ui-muted" role="status">
@@ -299,6 +301,8 @@ function MoveoutList({
         </p>
       )
     );
+  if (unitsRead === "failed")
+    return failure || <UnitsFailed language={language} list="moveouts" />;
 
   // Waiting for a Manager first, then handed back (work to finish), then the soonest end;
   // closed last.

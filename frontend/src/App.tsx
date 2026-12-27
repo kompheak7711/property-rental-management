@@ -1172,7 +1172,12 @@ export function App({
   return (
     <BuildingChoiceProvider
       buildingApi={buildingApi}
-      propertyId={propertyId || (propertyConfiguration?.property_id ?? "")}
+      // Without the right to read Units no building is read or named (T111, UI-016).
+      propertyId={
+        capabilities === null || capabilities.has("units.read")
+          ? propertyId || (propertyConfiguration?.property_id ?? "")
+          : ""
+      }
       refreshKey={page}
       unitApi={unitApi ?? defaultUnitApi}
     >

@@ -21,7 +21,7 @@ import type { LettersApi } from "../letters/lettersClient";
 import { LeaseDetail } from "./LeaseDetail";
 import type { ServiceSettingsApi } from "../settings/serviceSettingsClient";
 import { LeaseForm, formModeOf } from "./LeaseForm";
-import { useBuildingChoice } from "../shell/buildingChoice";
+import { UnitsFailed, useBuildingChoice } from "../shell/buildingChoice";
 import { LeasesList } from "./LeasesList";
 import {
   DepositCell,
@@ -213,7 +213,9 @@ export function LeasesPage({
       </button>
     </div>
   );
-  if (data === null) {
+  // T110 (UX-45): without the Units the app does not know which Leases are of the chosen building.
+  const unitsRead = choice.chosen === null ? "read" : choice.unitsRead;
+  if (data === null || unitsRead === "loading") {
     return (
       failure || (
         <p className="ui-muted" role="status">
@@ -222,6 +224,8 @@ export function LeasesPage({
       )
     );
   }
+  if (unitsRead === "failed")
+    return failure || <UnitsFailed language={language} list="leases" />;
   return (
     <LeasesList
       canCreate={
