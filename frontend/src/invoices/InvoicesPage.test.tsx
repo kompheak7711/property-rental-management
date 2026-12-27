@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Building } from "../buildingClient";
+import type { Building, BuildingApi } from "../buildingClient";
 import type { CustomerApi, CustomerDetail } from "../customerClient";
 import type { CustomerLedgerApi, LedgerReply } from "../customerLedgerClient";
 import {
@@ -21,6 +21,7 @@ import {
 } from "../invoiceClient";
 import type { LeaseApi, LeaseResource } from "../leaseClient";
 import {
+  BUILDING_KEY,
   BuildingChoiceProvider,
   BuildingSwitch,
 } from "../shell/buildingChoice";
@@ -2114,6 +2115,213 @@ describe("One building chosen in the side menu (DL-250)", () => {
     await openTwo(where, { customers: refused() });
     await sees(`Building Two chosen, ${where}`, ONLY_TWO);
     await close(where);
+  });
+
+  describe("The list of buildings is slow or fails (task T111)", () => {
+    beforeEach(() => {
+      // A device of its own: Node on some computers has no storage that works in a test.
+      const values = new Map<string, string>();
+      vi.stubGlobal("localStorage", {
+        clear: () => {
+          values.clear();
+        },
+        getItem: (key: string) => values.get(key) ?? null,
+        removeItem: (key: string) => {
+          values.delete(key);
+        },
+        setItem: (key: string, value: string) => {
+          values.set(key, value);
+        },
+      });
+    });
+
+    afterEach(() => {
+      cleanup();
+      vi.unstubAllGlobals();
+    });
+
+    const good: BuildingApi["list"] = () =>
+      Promise.resolve({
+        items: [
+          building(ONE, "Building One", 0),
+          building(TWO, "Building Two", 1),
+        ],
+        can_manage: false,
+      });
+    const broken: BuildingApi["list"] = () =>
+      Promise.reject(new Error("offline"));
+
+    /** The total and the Invoices only: TEST-FE-3009 measures the notice under the switch. */
+    const amountsOf = (line: string) => line.replace(/ Notice: .*$/, "");
+    const amounts = () => amountsOf(page());
+
+    /** Opens Invoices as the app does: another page of the app reads the buildings again. */
+    const open = (list: BuildingApi["list"]) => {
+      const guest = invoice("inv-g1", "INV260006", {
+        customer: "cust-guest",
+        lease: null,
+        total: 2500,
+      });
+      const buildingApi = { list };
+      const unitApi = { list: vi.fn().mockResolvedValue(UNITS) };
+      const customers = customerApi();
+      const invoicesRead = invoiceApi([...invoices(), guest]);
+      const leases = { list: vi.fn().mockResolvedValue(LEASES) };
+      const tree = (shown: string) => (
+        <BuildingChoiceProvider
+          buildingApi={buildingApi}
+          propertyId="property-1"
+          refreshKey={shown}
+          unitApi={unitApi}
+        >
+          <BuildingSwitch language="en" />
+          <InvoicesPage
+            active={shown === "invoices"}
+            capabilities={null}
+            customerApi={customers}
+            invoiceApi={invoicesRead}
+            language="en"
+            leaseApi={leases}
+            propertyId="property-1"
+            today={TODAY}
+          />
+        </BuildingChoiceProvider>
+      );
+      const view = render(tree("invoices"));
+      return {
+        openPage: (shown: string) => {
+          view.rerender(tree(shown));
+        },
+      };
+    };
+
+    const shows = async (expected: string, message: string) => {
+      await waitFor(
+        () => {
+          if (amounts() !== expected) throw new Error("not yet");
+        },
+        { timeout: 2_000 },
+      ).catch(() => undefined);
+      const found = amounts();
+      expect.soft(found, `${message}; found "${found}"`).toBe(expected);
+    };
+    const showsTwo = (state: string) =>
+      shows(
+        amountsOf(ONLY_TWO),
+        `Building Two is chosen and the list of buildings ${state}: the total must be $475.00, not $955.00 of all buildings`,
+      );
+    const showsEvery = (state: string) =>
+      shows(
+        amountsOf(EVERY),
+        `All buildings is chosen and the list of buildings ${state}: the total must be $955.00`,
+      );
+
+    /** Notes each moment that the page shows the total of all buildings. */
+    const watchForEvery = () => {
+      let seen = false;
+      const observer = new MutationObserver(() => {
+        if (amounts() === amountsOf(EVERY)) seen = true;
+      });
+      observer.observe(document.body, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      return (state: string) => {
+        observer.disconnect();
+        expect
+          .soft(
+            seen,
+            `Building Two is chosen and the list of buildings ${state}: for a moment the total was $955.00 of all buildings`,
+          )
+          .toBe(false);
+      };
+    };
+
+    /** A visit where every read works and the person chooses Building Two. */
+    const visit = async (list: BuildingApi["list"]) => {
+      window.localStorage.clear();
+      const app = open(list);
+      await screen.findByRole("combobox", { name: "Building" });
+      await showsEvery("was read");
+      choose(TWO);
+      await showsTwo("was read");
+      return app;
+    };
+
+    it("TEST-FE-3003 (UX-45, DL-250) with one building chosen, the total and the list of Invoices stay those of that building while the list of buildings is read after a reload, and when that read fails at once or after a page change; All buildings, and a device with no choice, show every Invoice without a wait", async () => {
+      for (const device of ["the last visit", "only the choice"]) {
+        const prepare = async () => {
+          if (device === "the last visit") {
+            await visit(good);
+            cleanup();
+          } else {
+            window.localStorage.clear();
+            window.localStorage.setItem(BUILDING_KEY, TWO);
+          }
+        };
+        const kept = `(the device keeps ${device})`;
+
+        // INB-02: a reload, and the list of buildings takes long.
+        await prepare();
+        const slow = later();
+        let isTwoOnly = watchForEvery();
+        open(() => slow.promise as ReturnType<BuildingApi["list"]>);
+        await showsTwo(`is still being read ${kept}`);
+        slow.answer(await good("property-1"));
+        await showsTwo(`was read late ${kept}`);
+        isTwoOnly(`was read late ${kept}`);
+        cleanup();
+
+        // INB-01: a reload, and the list of buildings fails.
+        await prepare();
+        isTwoOnly = watchForEvery();
+        open(broken);
+        await showsTwo(`failed ${kept}`);
+        isTwoOnly(`failed ${kept}`);
+        cleanup();
+      }
+
+      // INB-01: the list was read, and the read of the next page fails.
+      const app = await visit(
+        vi
+          .fn<BuildingApi["list"]>()
+          .mockImplementationOnce(good)
+          .mockImplementation(broken),
+      );
+      const isTwoOnly = watchForEvery();
+      app.openPage("home");
+      app.openPage("invoices");
+      await act(async () => {
+        await new Promise((done) => {
+          setTimeout(done, 0);
+        });
+      });
+      await showsTwo("failed after a page change");
+      isTwoOnly("failed after a page change");
+      const box = screen.queryByRole("combobox", { name: "Building" });
+      expect
+        .soft(
+          box,
+          "The list of buildings failed after a page change: there is no switch to choose All buildings",
+        )
+        .not.toBeNull();
+      if (box !== null) choose("");
+      await showsEvery("failed after a page change");
+      cleanup();
+
+      // As today: with no choice on the device nothing waits for the list of buildings.
+      for (const [state, list] of [
+        ["is still being read", () => new Promise<never>(() => undefined)],
+        ["failed", broken],
+      ] as const) {
+        window.localStorage.clear();
+        open(list);
+        await showsEvery(state);
+        cleanup();
+      }
+    });
   });
 });
 

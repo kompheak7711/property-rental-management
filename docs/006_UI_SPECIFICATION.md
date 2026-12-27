@@ -181,6 +181,8 @@ Built on Receive payment (task T100): the Invoice, Lease and Customer lists coun
 
 Built on Invoices (task T106): with one building chosen, a failed read of the Leases or the Units shows a notice with Retry in place of the cards, the totals and the list. With All buildings the Invoices show as before.
 
+Built on the Building switch, Leases and Move-outs (tasks T110 and T111): when the list of buildings could not be loaded, the last good list and the chosen building stay, and a notice with Retry stands under the switch. With one building chosen, a failed read of the Units shows a notice with Retry in place of the list on Leases, and of the cards and the list on Move-outs.
+
 Built on the Receipt (task T106): while the Customer's name could not be loaded, Print Receipt and Reprint are off and a notice with Retry says so. When only the Unit could not be loaded, both stay on and a notice with Retry says that no Unit is on the Receipt. When the lists were loaded before and have the name and the Unit, the Receipt prints and shows no notice.
 
 Built on the Customer card (task T128): when one of its reads fails, the card shows one Retry, which reads the whole card again. A read that the person has no right to, or a Customer that is not found, brings no Retry.
@@ -206,6 +208,8 @@ without replaying a financial command blindly.
 Built on Receive payment (task T100): a person who may not read Leases or Customers still gets the form. It says which list the account cannot see and what is missing, with no Retry.
 
 Built on Invoices (task T106): with one building chosen, a person who may not read Leases sees a notice that says so, with no Retry, in place of the cards, the totals and the list. With All buildings the Invoices show.
+
+Built on the Building switch (task T111): a person who may not read Units sees no switch and no notice, and the lists show all buildings.
 
 Built on Receive payment (task T106): a person who may not read Invoices gets the form with the Customers who have a Lease, and a notice with no Retry. Only a person who may read neither Invoices nor Leases gets the notice in place of the form, because nobody could be chosen.
 

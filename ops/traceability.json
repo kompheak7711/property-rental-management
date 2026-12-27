@@ -71004,6 +71004,18 @@
       "notes": "On the Move-out page, step 2 shows the Rent for the days used after a hand-back on the 3rd; the button sends the amounts shown, the page says what the Invoice charges now and reads its records again; a hand-back on the 12th asks nothing."
     },
     {
+      "test_id": "TEST-FE-3007",
+      "upstream_ids": [
+        "DL-250",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/moveout/MoveoutPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on Move-outs with one building chosen (task T110): while the Units are read the page says Loading; when that read fails a notice with Retry stands in place of the count cards and the list."
+    },
+    {
       "test_id": "TEST-FE-2247",
       "upstream_ids": [
         "UI-007",
@@ -73652,6 +73664,17 @@
       "test_path": "frontend/src/parking/ParkingPage.test.tsx",
       "status": "implemented",
       "notes": "The Parking page offers New Parking agreement on spaces not kept for guests to people who may draft Leases."
+    },
+    {
+      "test_id": "TEST-FE-3011",
+      "upstream_ids": [
+        "DL-250",
+        "DL-253"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "New space on Parking keeps the chosen building when the list of buildings could not be read again (task T111)."
     },
     {
       "test_id": "TEST-FE-2349",
@@ -84665,6 +84688,19 @@
       "notes": "Typed dollars (Ledger, Products, HR and Business rules), percents, counts, days and meter readings: how the number is written is checked first. 12,50 is $12.50 and never $1,250.00, 12,5 and 1.250 are refused, 1,250.50 and 1.250,50 are $1,250.50, a percent of 1,250 is refused, a count of 1,250 is 1250, and a percent sign is taken only at the end."
     },
     {
+      "test_id": "TEST-FE-3009",
+      "upstream_ids": [
+        "DL-250",
+        "UI-012",
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/buildingRead.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the Building switch (task T111): the last good list and the choice stay when a read fails and after a reload, with a notice and Retry; a removed building gives All buildings; one building, or no right to read Units, shows no switch and no notice."
+    },
+    {
       "test_id": "TEST-FE-2960",
       "upstream_ids": [
         "UI-017",
@@ -85101,6 +85137,18 @@
       "notes": "UX-45 on the Customer card beside an Invoice (task T118): after a saved Issue, Adjust or Void, also when a press with no clear answer came before it, the card is read again and shows no old amount meanwhile. It says when its own read fails, and an old answer that comes late changes nothing. After a refusal that changed nothing it is not read again."
     },
     {
+      "test_id": "TEST-FE-3003",
+      "upstream_ids": [
+        "DL-250",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/invoices/InvoicesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on Invoices with one building chosen (task T111): while the list of buildings is read, and when that read fails at first or later, the total and the list stay those of the chosen building."
+    },
+    {
       "test_id": "TEST-FE-2787",
       "upstream_ids": [
         "DL-277",
@@ -85162,6 +85210,18 @@
       "test_path": "frontend/src/leases/LeasesPage.test.tsx",
       "status": "implemented",
       "notes": "UX-15 on a Lease: Terminate is enabled with no Manager only for a user with leases.terminate, disabled with Manager only beside it for a user without, and a terminated Lease has neither."
+    },
+    {
+      "test_id": "TEST-FE-3005",
+      "upstream_ids": [
+        "DL-250",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/leases/LeasesPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on Leases with one building chosen (task T110): while the Units are read the page says Loading; when that read fails a notice with Retry stands in place of the list; All buildings shows every Lease."
     },
     {
       "test_id": "TEST-FE-2789",

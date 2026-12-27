@@ -289,6 +289,22 @@ html[lang="km"] {
   font-size: var(--fs-s);
 }
 
+/* T111 (UX-45): the notice under the switch when the list of buildings could not be read: Retry
+   under its words. The light focus ring of the menu would not show on its light ground. */
+.shell-brand .ui-notice {
+  --focus: var(--warn);
+  flex-wrap: wrap;
+  font-size: var(--fs-s);
+}
+
+.shell-brand .ui-notice p {
+  flex: 1;
+}
+
+.shell-brand .ui-notice .ui-btn {
+  flex: 1 0 100%;
+}
+
 .shell-env {
   padding: 1px 6px;
   border-radius: var(--radius-s);
@@ -924,6 +940,7 @@ html[lang="km"] {
 
   html.shell-rail .shell-appname span,
   html.shell-rail .shell-building,
+  html.shell-rail .shell-brand .ui-notice,
   html.shell-rail .shell-property {
     display: none;
   }
