@@ -3310,6 +3310,57 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         );
     }
 
+    // ---- For rent is saved, and then someone else is first: one part is saved, one is not ----
+    const WHOLE_REFUSED = "so your change was not saved";
+    /** As pageIs, with the sentences in the order of the page. */
+    const halfIs = (
+      when: string,
+      words: string,
+      retry: "Retry" | "no Retry",
+      changes: "on" | "off",
+    ) => {
+      const text = document.body.textContent;
+      const said = [
+        HALF_REFUSED,
+        HALF_UNKNOWN,
+        WHOLE_REFUSED,
+        ...BOX.filter((sentence) => sentence !== IS_REFUSED),
+      ]
+        .filter((sentence) => text.includes(sentence))
+        .sort((one, two) => text.indexOf(one) - text.indexOf(two));
+      same(
+        `Update Unit, For rent saved, then someone else was first, ${when}`,
+        `${HALF_REFUSED} ${words}; ${retry}; change buttons ${changes}`,
+        `${said.join(" ") || "nothing"}; ${retryNow()}; ${changesNow()}`,
+      );
+    };
+    for (const readFails of [true, false]) {
+      server = await openPage({ faults: { save: 412 } });
+      const letGo = holdReads(server);
+      await save(both);
+      server.unit = {
+        ...server.unit,
+        version: server.unit.version + 1,
+        notes: "Made-up note of another person",
+      };
+      if (readFails) {
+        halfIs("while the Unit is read again", READING, "no Retry", "off");
+        server.faults.unit = "lost";
+      }
+      await letGo();
+      if (readFails) {
+        halfIs("and the read fails", NOT_AGAIN, "Retry", "off");
+        delete server.faults.unit;
+        if (!(await pressRetry())) continue;
+      }
+      halfIs(
+        `and the Unit is read${readFails ? " by Retry" : ""}`,
+        NEW_DETAILS,
+        "no Retry",
+        "on",
+      );
+    }
+
     // ---- Change building: this whole block can go to part 3; nothing else uses it ----
     {
       const two: Start = { buildings: [ONE, TWO] };
