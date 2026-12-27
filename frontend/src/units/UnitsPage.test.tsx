@@ -2493,7 +2493,15 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
 
   /** No connection, an answer that cannot be read, or the status of the answer. */
   type Fault = "lost" | "unreadable" | number;
-  type Route = "unit" | "unitLeases" | "leases" | "reservations";
+  type Route =
+    | "unit"
+    | "unitLeases"
+    /** The Units of the whole list; without them the list has no Reservations either. */
+    | "units"
+    | "leases"
+    | "reservations"
+    /** A change of the Rent and Services or of the features. */
+    | "terms";
   const UNCLEAR: readonly (readonly [string, Fault])[] = [
     ["a lost connection", "lost"],
     ["an error of the server (500)", 500],
@@ -2540,6 +2548,8 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       faults: { ...start.faults },
       /** While this is set, a read of the Unit waits for it. */
       hold: null as Promise<void> | null,
+      /** While this is set, a read of the Units list waits for it. */
+      holdList: null as Promise<void> | null,
       writes: [] as string[],
     };
     const good = (data: unknown) =>
@@ -2609,8 +2619,12 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           return write("For rent", init, {
             for_rent: sent.for_rent === true,
           });
+        case `PUT ${own}/rent-terms`:
+        case `PUT ${own}/features`:
+          return read("terms", server.unit);
         case "GET /properties/property-1/units":
-          return good(page([server.unit]));
+          if (server.holdList !== null) await server.holdList;
+          return read("units", page([server.unit]));
         case "GET /properties/property-1/unit-setup":
           return good(lists);
         case "GET /properties/property-1/buildings":
@@ -2723,6 +2737,24 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   }
   const FOCUS = "the focus is kept";
 
+  /** The whole text of the warning of the page itself, in the order a person reads it. */
+  const warning = () =>
+    [...document.querySelectorAll(".ui-notice.warn > p")]
+      .filter((words) => words.closest(".ui-card") === null)
+      .map((words) => words.textContent)
+      .join(" ") || "nothing";
+
+  /** Is the focus on the message box, so that a person hears and sees why the button is gone? */
+  function focusOnMessage(): string {
+    const active = document.activeElement;
+    return active !== null &&
+      active !== document.body &&
+      active.querySelector(":scope > .ui-notice.warn") !== null
+      ? ON_MESSAGE
+      : focusNow();
+  }
+  const ON_MESSAGE = "the focus is on the message";
+
   // What is wrong, and where: one run names every point, and the same fault is one line.
   const problems = new Map<string, string[]>();
   function same(state: string, wanted: string, now: string) {
@@ -2811,14 +2843,14 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     );
   }
 
-  /** The reads of the Unit wait until the test lets them go. */
-  function holdReads(server: Server) {
+  /** The reads of the Unit, or of the Units list, wait until the test lets them go. */
+  function holdReads(server: Server, which: "hold" | "holdList" = "hold") {
     let release: () => void = () => undefined;
-    server.hold = new Promise<void>((resolve) => {
+    server[which] = new Promise<void>((resolve) => {
       release = resolve;
     });
     return async () => {
-      server.hold = null;
+      server[which] = null;
       release();
       await settled();
     };
@@ -2848,6 +2880,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       "no Retry",
       "off",
     );
+    same(
+      `${state}, while the Unit is read (the focus)`,
+      ON_MESSAGE,
+      focusOnMessage(),
+    );
     if (readFails) server.faults.unit = "lost";
     await letGo();
     if (readFails) {
@@ -2871,6 +2908,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       `${state}, and the Unit is read (are the new details there)`,
       `${whole} ${other}`,
       found([whole, other]),
+    );
+    same(
+      `${state}, and the Unit is read (the focus)`,
+      ON_MESSAGE,
+      focusOnMessage(),
     );
   }
 
@@ -2898,6 +2940,66 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     );
     const text = heading?.closest("section")?.textContent;
     return text === undefined ? `no card ${name}` : text.slice(name.length);
+  }
+
+  const reservationCard = () =>
+    card("Reservation").includes("Lim Srey")
+      ? "the card Reservation"
+      : "no card Reservation";
+
+  /** Someone else changed Unit U102 first, from one status to another; `before` runs just before
+   * Save is pressed in Update Unit. */
+  async function conflictOnU102(
+    from: UnitResource["status"],
+    to: UnitResource["status"],
+    before: (server: Server) => void,
+    start: Start = {},
+  ) {
+    const server = await openPage({
+      ...start,
+      unit: unit("U102", { status: from }),
+    });
+    server.unit = { ...server.unit, version: 3, status: to };
+    before(server);
+    await save(UPDATE);
+    return server;
+  }
+
+  /** The two windows that have their own card, not a button of the page. */
+  const CARD_WINDOWS = [
+    { name: "Rent and Services", button: "Change", submit: "Save" },
+    {
+      name: "Edit features",
+      button: "Edit features",
+      submit: "Save features",
+    },
+  ] as const;
+
+  /** Opens one of these windows; the server refuses the change, and Cancel closes the window. */
+  async function refusedThenCancel(
+    server: Server,
+    { name, button, submit }: (typeof CARD_WINDOWS)[number],
+    state: string,
+  ) {
+    const heading = [...document.querySelectorAll("h2")].find(
+      (title) => title.textContent === name,
+    );
+    await press(button, heading?.closest("section") ?? undefined);
+    server.faults.terms = 422;
+    const opened = dialogNow();
+    if (opened !== null) await press(submit, opened);
+    same(
+      `${state}, then ${name} refused (the window)`,
+      "Check the Unit details. The Unit number may already be used, or a list item may have been removed.",
+      windowSays(),
+    );
+    const refused = dialogNow();
+    if (refused !== null) await press("Cancel", refused);
+    same(
+      `${state}, then ${name} refused and cancelled (is the window closed)`,
+      "the window is closed",
+      windowSays(),
+    );
   }
 
   it("TEST-FE-3019 (UX-42, UX-45) the page of one Unit says not found or vacant only when that is so, and a failed read says so, with Retry when that helps", async () => {
@@ -2960,7 +3062,33 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           "stays",
           unitShown() ? "stays" : "the Unit is not on the page",
         );
-      else same(`${state} (Retry cannot help)`, "no Retry", retryNow());
+      else {
+        same(`${state} (Retry cannot help)`, "no Retry", retryNow());
+        same(`${state} (the focus)`, ON_MESSAGE, focusOnMessage());
+      }
+    }
+
+    // ---- the next change is refused and cancelled: the message of the change before it goes ----
+    for (const cardWindow of CARD_WINDOWS) {
+      const { server, state } = await savedNotRead(UPDATE);
+      await refusedThenCancel(server, cardWindow, state);
+      same(
+        `${state}, then ${cardWindow.name} refused and cancelled`,
+        `${NOT_AGAIN}; Retry`,
+        `${found([UPDATE.saved, IS_SAVED, NOT_AGAIN])}; ${retryNow()}`,
+      );
+
+      const other = await openPage();
+      other.unit = { ...other.unit, version: 3 };
+      await save(UPDATE);
+      const conflict =
+        "Update Unit, someone else was first and the Unit is read";
+      await refusedThenCancel(other, cardWindow, conflict);
+      same(
+        `${conflict}, then ${cardWindow.name} refused and cancelled`,
+        "nothing; no Retry",
+        `${warning()}; ${retryNow()}`,
+      );
     }
 
     // ---- someone else changed the Unit first, so it is read again ----
@@ -3019,6 +3147,102 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         "nothing; no Retry; the card Reservation",
         `${found(LEASE_WORDS)}; ${retryNow()}; ${card("Reservation").includes("Lim Srey") ? "the card Reservation" : "no card Reservation"}`,
       );
+
+    // ---- the Unit is read, and the Units list with the Reservations is still on its way ----
+    const slow = await openPage({
+      unit: unit("U102", { status: "RESERVED" }),
+      faults: { reservations: 500 },
+    });
+    for (const works of [false, true]) {
+      state = `Reserved, the Reservations failed, then Retry that ${works ? "works" : "fails too"}`;
+      if (works) delete slow.faults.reservations;
+      const listComes = holdReads(slow, "holdList");
+      await pressRetry();
+      same(
+        `${state}, the Unit is read and the list is on its way`,
+        `${READING}; no Retry`,
+        `${warning()}; ${retryNow()}`,
+      );
+      await listComes();
+      same(
+        `${state}, and the list has answered`,
+        works
+          ? "nothing; no Retry; the card Reservation"
+          : `${LEASES_FAILED}; Retry; no card Reservation`,
+        `${warning()}; ${retryNow()}; ${reservationCard()}`,
+      );
+    }
+
+    let listAnswers = () => Promise.resolve();
+    await conflictOnU102("VACANT", "RESERVED", (server) => {
+      listAnswers = holdReads(server, "holdList");
+    });
+    state = "Update Unit, someone else reserved the Unit first";
+    same(
+      `${state}, the Unit is read and the list is on its way`,
+      `${OTHER_FIRST} ${READING}; no Retry; change buttons off`,
+      `${warning()}; ${retryNow()}; ${changesNow()}`,
+    );
+    await listAnswers();
+    same(
+      `${state}, and the list has answered`,
+      `${OTHER_FIRST} ${NEW_DETAILS}; no Retry; the card Reservation; Change status on`,
+      `${warning()}; ${retryNow()}; ${reservationCard()}; Change status ${buttons("Change status").length === 1 ? "on" : "off"}`,
+    );
+
+    // ---- the whole list fails: the old Reservation stays, and the page says so ----
+    const oldList = await conflictOnU102("RESERVED", "VACANT", (server) => {
+      server.faults.units = "lost";
+    });
+    state = "Update Unit, someone else cancelled the Reservation first";
+    same(
+      `${state}, and the list could not be read`,
+      `${OTHER_FIRST} ${NEW_DETAILS} ${LEASES_FAILED}; Retry; the card Reservation`,
+      `${warning()}; ${retryNow()}; ${reservationCard()}`,
+    );
+    delete oldList.faults.units;
+    if (await pressRetry())
+      same(
+        `${state}, the list could not be read, then Retry works`,
+        `${OTHER_FIRST} ${NEW_DETAILS}; no Retry; no card Reservation`,
+        `${warning()}; ${retryNow()}; ${reservationCard()}`,
+      );
+
+    const afterRetry = await openPage({
+      unit: unit("U102", { status: "RESERVED" }),
+      faults: { unitLeases: 500 },
+    });
+    delete afterRetry.faults.unitLeases;
+    afterRetry.faults.units = 500;
+    await pressRetry();
+    state =
+      "Reserved, the Leases failed, then Retry reads them but not the list";
+    same(state, `${LEASES_FAILED}; Retry`, `${warning()}; ${retryNow()}`);
+    delete afterRetry.faults.units;
+    if (await pressRetry())
+      same(
+        `${state}, then Retry works`,
+        "nothing; no Retry; the card Reservation",
+        `${warning()}; ${retryNow()}; ${reservationCard()}`,
+      );
+
+    // A person who may not read Reservations misses nothing, so nothing is said about them.
+    await conflictOnU102(
+      "VACANT",
+      "VACANT",
+      (server) => {
+        server.faults.units = "lost";
+      },
+      {
+        faults: { reservations: 403 },
+        rights: new Set(["units.read", "leases.read"]),
+      },
+    );
+    same(
+      "Update Unit, someone else was first, the list could not be read, and the person may not read Reservations",
+      `${OTHER_FIRST} ${NEW_DETAILS}; no Retry`,
+      `${warning()}; ${retryNow()}`,
+    );
 
     await openPage({ faults: { unitLeases: 500 } });
     same(
