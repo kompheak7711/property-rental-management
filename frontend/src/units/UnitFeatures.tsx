@@ -49,6 +49,7 @@ export function UnitFeaturesPanel({
   unit,
   lists,
   canManage,
+  onOpen,
   onSaved,
   onConflict,
 }: {
@@ -57,6 +58,7 @@ export function UnitFeaturesPanel({
   unit: UnitResource;
   lists: UnitSetupLists | null;
   canManage: boolean;
+  onOpen: () => void;
   onSaved: (unit: UnitResource) => void;
   onConflict: () => void;
 }) {
@@ -87,6 +89,7 @@ export function UnitFeaturesPanel({
         <button
           className="ui-btn"
           onClick={() => {
+            onOpen();
             setEditing(true);
           }}
           type="button"

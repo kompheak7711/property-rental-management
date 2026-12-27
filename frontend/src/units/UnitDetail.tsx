@@ -232,6 +232,10 @@ function readProblem(error: unknown): UnitTextKey {
     : "unit_failed";
 }
 
+/** The last read of the Reservations, which come with the list: "reading" only when this page asked
+ *  for it, "failed" also when the person may not read them. */
+export type ReservationsRead = "read" | "reading" | "failed";
+
 export interface UnitDetailProps {
   language: Language;
   unitId: string;
@@ -242,8 +246,7 @@ export interface UnitDetailProps {
   canManage: boolean;
   /** The active Reservation of this Unit from the list, or null. */
   reservation: ReservationResource | null;
-  /** False when the list could not read the Reservations, or the person may not. */
-  reservationsKnown: boolean;
+  reservationsRead: ReservationsRead;
   capabilities: ReadonlySet<string> | null;
   onChanged: (unit: UnitResource) => void;
   /** Reads the list again, which has the Reservations. */
@@ -272,7 +275,7 @@ export function UnitDetail({
   lists,
   canManage,
   reservation,
-  reservationsKnown,
+  reservationsRead,
   capabilities,
   onChanged: changeList,
   onReadList,
@@ -354,6 +357,11 @@ export function UnitDetail({
     setConflict(true);
     readAgain();
   };
+  /** A window opens: what the page says about the change before it goes. */
+  const clearMessages = () => {
+    setNotice(null);
+    setConflict(false);
+  };
   /** The server's own answer goes on the page at once, so a failed read cannot hide it. */
   const onChanged = (saved: UnitResource) => {
     setUnit(saved);
@@ -366,12 +374,18 @@ export function UnitDetail({
     leases !== null ? null : may("leases.read") ? "leases_failed" : "a_unknown";
   const tenanciesFailed =
     noLeases === "leases_failed" ||
-    (!reservationsKnown && may("reservations.read"));
+    (reservationsRead === "failed" && may("reservations.read"));
+  // After Retry or a conflict the page waits for the Unit and for the list.
+  const listAsked = reservationsRead === "reading";
+  const waiting = reading || listAsked;
   // Until a read works, a change would be made on old details.
-  const locked = conflict && (reading || failed !== null);
+  const locked = conflict && (waiting || failed !== null);
   const first = conflict ? "af_conflict" : notice !== null && "af_saved";
   let words: (UnitTextKey | false)[] = [];
-  if (reading && (failed !== null || conflict || tenanciesFailed))
+  if (
+    listAsked ||
+    (reading && (failed !== null || conflict || tenanciesFailed))
+  )
     words = [first, "af_reading"];
   else if (failed !== null)
     words = [
@@ -379,7 +393,7 @@ export function UnitDetail({
       failed === "unit_failed" && unit !== null ? "af_failed" : failed,
     ];
   else if (conflict) words = ["conflict"];
-  if (tenanciesFailed && failed === null && !reading)
+  if (tenanciesFailed && failed === null && !waiting)
     words.push("tenancies_failed");
   const said = words
     .flatMap((key) => (key === false ? [] : [ut(language, key)]))
@@ -404,7 +418,7 @@ export function UnitDetail({
         <div className="ui-notice warn" role={conflict ? "alert" : "status"}>
           <Icon name="alert" />
           <p>{said}</p>
-          {!reading &&
+          {!waiting &&
             (failed === "unit_failed" ||
               (failed === null && tenanciesFailed)) && (
               <button className="ui-btn" onClick={readAgain} type="button">
@@ -694,8 +708,7 @@ export function UnitDetail({
                   className="ui-btn"
                   disabled={locked}
                   onClick={() => {
-                    setNotice(null);
-                    setConflict(false);
+                    clearMessages();
                     setDialog("status");
                   }}
                   type="button"
@@ -707,8 +720,7 @@ export function UnitDetail({
                   className="ui-btn"
                   disabled={locked}
                   onClick={() => {
-                    setNotice(null);
-                    setConflict(false);
+                    clearMessages();
                     setDialog("update");
                   }}
                   type="button"
@@ -753,8 +765,7 @@ export function UnitDetail({
                       className="ui-btn link"
                       disabled={locked}
                       onClick={() => {
-                        setNotice(null);
-                        setConflict(false);
+                        clearMessages();
                         setDialog("for_rent");
                       }}
                       type="button"
@@ -784,8 +795,7 @@ export function UnitDetail({
                           className="ui-btn link"
                           disabled={locked}
                           onClick={() => {
-                            setNotice(null);
-                            setConflict(false);
+                            clearMessages();
                             setDialog("building");
                           }}
                           type="button"
@@ -826,6 +836,7 @@ export function UnitDetail({
               language={language}
               lists={lists}
               onConflict={onConflict}
+              onOpen={clearMessages}
               onSaved={(saved) => {
                 setNotice(ut(language, "uf_saved", saved.unit_number));
                 onChanged(saved);
@@ -847,6 +858,7 @@ export function UnitDetail({
             canManage={canManage && unit.can_manage !== false && !locked}
             language={language}
             onConflict={onConflict}
+            onOpen={clearMessages}
             onSaved={(saved) => {
               setNotice(ut(language, "rt_saved", saved.unit_number));
               onChanged(saved);

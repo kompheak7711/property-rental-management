@@ -109,6 +109,7 @@ export function RentTermsCard({
   servicesApi,
   unitApi,
   canManage,
+  onOpen,
   onSaved,
   onConflict,
 }: {
@@ -118,6 +119,7 @@ export function RentTermsCard({
   servicesApi: RentTermsServicesApi;
   unitApi: Pick<UnitApi, "setRentTerms">;
   canManage: boolean;
+  onOpen: () => void;
   onSaved: (unit: UnitResource) => void;
   onConflict: () => void;
 }) {
@@ -142,6 +144,7 @@ export function RentTermsCard({
           <button
             className="ui-btn"
             onClick={() => {
+              onOpen();
               setOpen(true);
             }}
             type="button"
