@@ -713,6 +713,23 @@ describe("One building chosen in the side menu (DL-250)", () => {
         )
         .toBe(wanted);
     };
+    /** The Building box must be filled in, so its label says so before Save, as at Area. */
+    const marked = (state: string) => {
+      const markOf = (box: HTMLElement | null | undefined) => {
+        const label = box?.id
+          ? document.querySelector(`label[for="${box.id}"]`)
+          : null;
+        return label?.querySelector(".req")?.textContent ?? "no mark";
+      };
+      const found = `Area: ${markOf(inWindow()?.queryByLabelText(/^Area/))}; Building: ${markOf(buildingBox())}`;
+      const wanted = "Area: Required; Building: Required";
+      expect
+        .soft(
+          found,
+          `New space does not say at the Building box that it must be filled in (${state}); expected "${wanted}"; found "${found}"`,
+        )
+        .toBe(wanted);
+    };
     const pick = (id: string) => {
       const box = buildingBox();
       if (box !== null) fireEvent.change(box, { target: { value: id } });
@@ -771,6 +788,7 @@ describe("One building chosen in the side menu (DL-250)", () => {
     await settled();
     await openForm();
     windowIs(state, boxOn(PICK), SILENT);
+    marked("All buildings is chosen");
     await asksForBuilding(app, state);
     pick("building-2");
     await savesIn(app, state, "Building Two", "building-2");
@@ -779,6 +797,7 @@ describe("One building chosen in the side menu (DL-250)", () => {
     app = await visit(good);
     await openForm();
     windowIs(state, boxOn("Building Two"), NOT_NAMED);
+    marked("Building Two is chosen");
     pick("building-1");
     await savesIn(
       app,

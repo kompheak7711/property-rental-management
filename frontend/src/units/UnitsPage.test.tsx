@@ -2366,6 +2366,43 @@ describe("New Unit when the list of buildings is slow or cannot be read (tasks T
       cleanup();
     }
 
+    // ---- the same page, and the old list does not have the building of the Unit ----
+    const without: BuildingsRead = () => Promise.resolve(list(FIRST, THIRD));
+    for (const [read, page] of [
+      [
+        "failed after a good read that did not have Building Two",
+        vi
+          .fn<BuildingsRead>()
+          .mockImplementationOnce(without)
+          .mockImplementation(broken),
+      ],
+      [
+        "could not be loaded, and the list of the menu does not have Building Two",
+        broken,
+      ],
+    ] as const) {
+      app = await openUnits({ page, menu: without });
+      act(() => {
+        window.location.hash = "#/units/unit-U201";
+      });
+      await settled();
+      await app.openAgain();
+      const details = (
+        await screen.findByRole("heading", { name: "Unit details" })
+      ).closest("section");
+      if (details === null) throw new Error("no details card");
+      const fact = [...details.querySelectorAll(".ui-fact")].find(
+        (place) => place.querySelector("small")?.textContent === "Building",
+      );
+      same(
+        read,
+        "the page of Unit U201 says that its building is not recorded, but it is recorded and only missing from the old list",
+        'does not say "Not recorded"',
+        `${fact?.textContent.includes("Not recorded") ? "says" : "does not say"} "Not recorded"`,
+      );
+      cleanup();
+    }
+
     // ---- one building, as today: no box, no words and no more reads ----
     for (const [read, page] of [
       ["has one building", single],

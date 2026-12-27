@@ -63,6 +63,7 @@ function building(id: string, name: string, order: number): Building {
 
 const ONE = building("building-1", "Building One", 0);
 const TWO = building("building-2", "Building Two", 1);
+const THREE = building("building-3", "Building Three", 2);
 
 const good: BuildingsRead = () =>
   Promise.resolve({ items: [ONE, TWO], can_manage: false });
@@ -354,10 +355,64 @@ describe("The building on the Receipt (task T110)", () => {
     receiptIs("the list failed later in one visit", COMPLETE, CHANGED);
     cleanup();
 
+    // ---- a later read fails, and the old list does not have the building of the Unit ----
+    const newer = held(() => good(PROPERTY));
+    const old = await open(
+      vi
+        .fn<BuildingsRead>()
+        .mockImplementationOnce(() =>
+          Promise.resolve({ items: [ONE, THREE], can_manage: false }),
+        )
+        .mockImplementationOnce(broken)
+        .mockImplementation(newer.read),
+    );
+    await old.openPage("invoices");
+    receiptIs(
+      "the list failed later, and the old list does not have Building Two",
+      FAILED,
+      SILENT,
+    );
+    if (await pressRetry()) {
+      receiptIs(
+        "Retry reads the list, and the old list does not have Building Two",
+        WAITS,
+        TOO_EARLY,
+      );
+      await newer.release();
+      receiptIs("Retry read the list with Building Two", COMPLETE, INCOMPLETE);
+    }
+    cleanup();
+
     // ---- everything was read, and the Unit is not in the list of Units, as today ----
     await open(good, goodUnits, { data: dataOf("X900") });
     receiptIs("the Unit is not in the list of Units", NOTHING_NEW, CHANGED);
     cleanup();
+
+    // ---- a parking space is never in the list of Units: after a good read no notice stays ----
+    for (const [state, before] of [
+      ["the first read of the list failed", [broken]],
+      ["a later read of the list failed", [good, broken]],
+    ] as const) {
+      await visitBefore();
+      const reads = vi.fn<BuildingsRead>(good);
+      for (const read of before) reads.mockImplementationOnce(read);
+      const parking = await open(reads, goodUnits, { data: dataOf("P900") });
+      if (before.length > 1) await parking.openPage("invoices");
+      // Without a notice there is no Retry on the page; then another page reads the list again.
+      if (!(await pressRetry())) await parking.openPage("leases");
+      receiptIs(
+        `a parking space, ${state}, and then the list was read`,
+        NOTHING_NEW,
+        "The Receipt of a parking space keeps a notice after a good read",
+      );
+      expect
+        .soft(
+          reads.mock.calls.length,
+          `The reads of the buildings for a parking space (${state})`,
+        )
+        .toBe(before.length + 1);
+      cleanup();
+    }
 
     // ---- a missing name or Unit is said first, and only one thing is said at a time ----
     await visitBefore();
