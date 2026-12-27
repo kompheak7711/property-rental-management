@@ -37664,7 +37664,7 @@
       "test_level": "DB",
       "test_path": "backend/tests/test_credit_customer_credit_reversal_migration.py",
       "status": "implemented",
-      "notes": "A direct reversal row by the database owner is refused at the table with P4904 and the 8g message; a Credit released from a moved allocation to another Customer still gets the slice 7 refusal first (V1-056 sub-slice 8g)."
+      "notes": "A direct reversal row by the database owner is refused at the table with P4904 and the 8g message; a Credit released from a moved allocation to another Customer still gets the slice 7 refusal first (V1-056 sub-slice 8g). The one-step payment reversal gets the same two refusals, both named PAYMENT_REVERSAL_CREDIT_STAYS, and writes nothing; while a part of the moved allocation is active it is refused as ALLOCATION_MOVED first (task T128)."
     },
     {
       "test_id": "test_credit_customer_credit_reversal_refusal_is_least_privilege_and_forward_only",
@@ -52064,6 +52064,17 @@
       "test_path": "backend/tests/test_payment_move_api.py",
       "status": "implemented",
       "notes": "POST /payment-allocations/{id}/reverse answers 409 ALLOCATION_MOVED and FINAL_SETTLEMENT_CLOSED for their database messages, keeps a plain 409 for another conflict and IDEMPOTENCY_KEY_REUSED for a reused key (V1-056 slice 11d review round 1; ops/reviews/V1-056-slice-11d.md)."
+    },
+    {
+      "test_id": "test_the_one_step_reversal_names_a_credit_that_stays_with_its_customer",
+      "upstream_ids": [
+        "API-060",
+        "BR-CREDIT-014"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_payment_move_api.py",
+      "status": "implemented",
+      "notes": "POST /payments/{id}/full-reversal answers 409 PAYMENT_REVERSAL_CREDIT_STAYS for the two database messages of a Credit that stays with its Customer; its other refusals keep their codes, and the two other reversal routes keep a plain 409 for these messages (task T128)."
     },
     {
       "test_id": "test_a_payment_move_draft_confirm_names_its_database_refusals",
@@ -84110,7 +84121,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 in Reprint and Reverse payment (task T113): after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on. The reason stays locked and every press sends the same key and reason. A refusal at a first press says what it said before, but a first conflict in Reverse payment says that the payment changed and turns the button off (task T118)."
+      "notes": "UX-45 in Reprint and Reverse payment (task T113): after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on. The reason stays locked and every press sends the same key and reason. A refusal at a first press says what it said before, but in Reverse payment a refusal with words of its own says those (task T128), and a first conflict says that the payment changed and turns the button off (task T118)."
     },
     {
       "test_id": "TEST-FE-2959",
@@ -84144,7 +84155,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 in Reverse payment refused as a conflict at its first press (task T118): the dialog says that the payment changed and its button goes off. Cancel or Escape reads the Receipt and the Customer card again; the Receipt stays, with its three buttons off until a read works, a read that fails says so with Retry, and the focus goes to the message. The dialog opens empty with a new key. Every other refusal keeps its words and reads nothing; a closed Final Settlement and moved money are in TEST-FE-2989 (task T128)."
+      "notes": "UX-42 and UX-45 in Reverse payment refused as a conflict at its first press (task T118): the dialog says that the payment changed and its button goes off. Cancel or Escape reads the Receipt and the Customer card again; the Receipt stays, with its three buttons off until a read works, a read that fails says so with Retry, and the focus goes to the message. The dialog opens empty with a new key. A payment that is in use, and every refusal that is not one with words of its own, keep their words and read nothing; the refusals with words of their own are in TEST-FE-2989, 2997 and 2999 (task T128)."
     },
     {
       "test_id": "TEST-FE-2983",
@@ -84166,7 +84177,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 in Reverse payment refused at its first press because of a closed Final Settlement or moved money (task T128): the dialog says why the payment cannot be reversed here and its button goes off. Cancel or Escape reads nothing and puts the focus back on Reverse payment, and the dialog opens empty with a new key. A conflict, and every refusal after a press with no clear answer, keep their words."
+      "notes": "UX-42 and UX-45 in Reverse payment refused at its first press because of a closed Final Settlement or moved money (task T128): the dialog says why the payment cannot be reversed here, shows no reason field, and its button goes off. Cancel or Escape reads nothing and puts the focus back on Reverse payment, and the dialog opens empty with a new key. A conflict, and every refusal after a press with no clear answer, keep their words."
     },
     {
       "test_id": "TEST-FE-2991",
@@ -84177,6 +84188,39 @@
       "test_path": "frontend/src/payments/PaymentsList.test.tsx",
       "status": "implemented",
       "notes": "UX-45 on the Receipt after a reversal (task T128): the message names the amount of the payment and says what is owed again or taken back, by what the payment paid; Paid for says that the payment pays nothing; the message of an earlier reprint goes. The words stay the same while the Receipt is read again, when that read fails and after Retry. A payment that is not reversed and has no lines keeps its words."
+    },
+    {
+      "test_id": "TEST-FE-2997",
+      "upstream_ids": [
+        "DL-417",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Reverse payment refused at its first press because Credit must stay with its Customer (task T128): the dialog says so and its button goes off. Cancel or Escape reads nothing and puts the focus back on Reverse payment, and the dialog opens empty with a new key. A plain conflict still says that the payment changed, and after a press with no clear answer it is still not known."
+    },
+    {
+      "test_id": "TEST-FE-2999",
+      "upstream_ids": [
+        "DL-417",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in Reverse payment refused at its first press because the payment is not found (task T128): the dialog says that the app could not find it or that the account has no right to reverse it, and its button goes off. Cancel or Escape reads nothing. Every other plain refusal, and a Reprint that is not found, still say to try again, and after a press with no clear answer it is still not known."
+    },
+    {
+      "test_id": "TEST-FE-3001",
+      "upstream_ids": [
+        "DL-417",
+        "UI-015"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/PaymentsList.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 in Reverse payment after a refusal for good (task T128): the dialog shows only its title, why the payment is not reversed, Cancel and the red button, which is off; opened again it shows the lines and the reason fields. A payment that is in use keeps the lines, and after a refusal to try again, no clear answer or a refusal after one the lines and the reason stay."
     },
     {
       "test_id": "TEST-FE-2779",

@@ -375,12 +375,33 @@ ALLOCATION_REVERSAL_REFUSALS: Final[Mapping[str, Refusal]] = MappingProxyType(
     }
 )
 
+# T128: some of the payment's money became Customer Credit that never goes back to the payer.
+PAYMENT_REVERSAL_CREDIT_STAYS: Final = Refusal(
+    409,
+    "PAYMENT_REVERSAL_CREDIT_STAYS",
+    "Some of this payment's money became Customer Credit that must stay with its Customer, "
+    "so the payment cannot be reversed.",
+    ("BR-CREDIT-014",),
+)
+# The one-step payment reversal reverses the Allocations first and then the Credits.
+PAYMENT_REVERSAL_REFUSALS: Final[Mapping[str, Refusal]] = MappingProxyType(
+    {
+        **ALLOCATION_REVERSAL_REFUSALS,
+        "A Credit released to a Customer other than the payer stays with that Customer; "
+        "apply it to that Customer's obligations or refund it to that Customer": (
+            PAYMENT_REVERSAL_CREDIT_STAYS
+        ),
+        "A Credit released from a moved Payment stays with its Customer; "
+        "apply it to that Customer's Invoices": PAYMENT_REVERSAL_CREDIT_STAYS,
+    }
+)
 
-def _named_reversal(call: Callable[[], T]) -> T:
+
+def _named_reversal(call: Callable[[], T], refusals: Mapping[str, Refusal]) -> T:
     try:
         return call()
     except AllocationConflictError as exc:
-        refusal = database_refusal(exc, ALLOCATION_REVERSAL_REFUSALS)
+        refusal = database_refusal(exc, refusals)
         if refusal is not None:
             raise RefusedRequest(refusal) from exc
         raise
@@ -604,7 +625,8 @@ def create_allocation_receipt_router(
             request,
             _invoke(
                 lambda: _named_reversal(
-                    lambda: flow.reverse_allocation(prop, allocation_id, command, actor=actor)
+                    lambda: flow.reverse_allocation(prop, allocation_id, command, actor=actor),
+                    ALLOCATION_REVERSAL_REFUSALS,
                 )
             ),
         )
@@ -643,7 +665,8 @@ def create_allocation_receipt_router(
         try:
             result = _invoke(
                 lambda: _named_reversal(
-                    lambda: flow.reverse_payment_completely(prop, payment_id, command, actor=actor)
+                    lambda: flow.reverse_payment_completely(prop, payment_id, command, actor=actor),
+                    PAYMENT_REVERSAL_REFUSALS,
                 )
             )
         except PaymentReversalBlockedError as exc:

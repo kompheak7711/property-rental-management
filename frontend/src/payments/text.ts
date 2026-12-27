@@ -503,12 +503,19 @@ const TEXT = {
     "The payment was not reversed. Try again.",
     "ការបង់ប្រាក់មិនត្រូវបានត្រឡប់វិញទេ។ សូមព្យាយាមម្តងទៀត។",
   ],
-  // Two refusals that stay the same at each press (UI-015).
+  // The refusals that stay the same at each press (UI-015).
   rv_closed: englishOnly(
     "The payment was not reversed. It is part of a closed Final Settlement, so it cannot be reversed here.",
   ),
   rv_moved: englishOnly(
     "The payment was not reversed. Some of its money was moved after it was received, so it cannot be reversed here.",
+  ),
+  rv_stays: englishOnly(
+    "The payment was not reversed. Some of its money became Customer Credit that must stay with its Customer, so it cannot be reversed here.",
+  ),
+  // The server does not say which of the two it is.
+  rv_not_found: englishOnly(
+    "The payment was not reversed. The app could not find it, or your account has no right to reverse it.",
   ),
   // The message after a reversal, put together from what the payment paid (UI-017).
   rv_saved: englishOnly("Payment of {0} reversed."),

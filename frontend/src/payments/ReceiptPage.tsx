@@ -248,14 +248,20 @@ const REVERSE_REASONS = [
 type ReverseReason = (typeof REVERSE_REASONS)[number];
 
 /** The refusals of a first press that have words of their own; pressing again does not help. */
-const REVERSE_REFUSALS = new Map<
-  string | null,
-  "blocked" | "changed" | "closed" | "moved"
->([
+type ReverseRefusal =
+  | "blocked"
+  | "changed"
+  | "closed"
+  | "moved"
+  | "stays"
+  | "not_found";
+const REVERSE_REFUSALS = new Map<string | null, ReverseRefusal>([
   ["PAYMENT_REVERSAL_BLOCKED", "blocked"],
   ["CONFLICT", "changed"],
   ["FINAL_SETTLEMENT_CLOSED", "closed"],
   ["ALLOCATION_MOVED", "moved"],
+  ["PAYMENT_REVERSAL_CREDIT_STAYS", "stays"],
+  ["NOT_FOUND", "not_found"],
 ]);
 
 /** The message after a reversal. Only the amount of the payment is certain, so it names no amount
@@ -302,12 +308,7 @@ function ReverseDialog({
   const [problems, setProblems] = useState<("reason" | "more")[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<
-    | ReturnType<typeof outcomeOf>
-    | "blocked"
-    | "changed"
-    | "closed"
-    | "moved"
-    | null
+    ReturnType<typeof outcomeOf> | ReverseRefusal | null
   >(unclear === null ? null : "unknown");
   const keys = useRef(new Map<string, string>());
   // After a press with no answer the reversal may be recorded, so the reason is locked and the
@@ -321,6 +322,13 @@ function ReverseDialog({
       receipt.lines.some(
         (line) => line.kind === "DEPOSIT" || line.kind === "REFUND",
       ));
+  // Refused for good: the window shows only why, because nothing will be undone.
+  const refused =
+    failed === "changed" ||
+    failed === "closed" ||
+    failed === "moved" ||
+    failed === "stays" ||
+    failed === "not_found";
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -364,40 +372,38 @@ function ReverseDialog({
       }}
       onSubmit={blocked ? undefined : save}
       submitLabel={pyt(language, "rc_reverse")}
-      submitOff={
-        failed === "not_known" ||
-        failed === "changed" ||
-        failed === "closed" ||
-        failed === "moved"
-      }
+      submitOff={failed === "not_known" || refused}
       title={pyt(language, "dlg_rv_t", receipt.receiptNumber ?? "")}
     >
-      <dl className="ui-kv">
-        {receipt.lines.map((line, index) => (
-          <Fragment
-            key={`${line.kind}:${line.invoiceId ?? ""}:${String(index)}`}
-          >
-            <dt>
-              {line.kind === "CREDIT"
-                ? pyt(language, "dlg_rv_credit")
-                : line.kind === "INVOICE" || line.kind === "LATE_PAYMENT_CHARGE"
-                  ? pyt(language, "dlg_rv_owed", line.invoiceNumber ?? "—")
-                  : pyt(language, LINE_NAMES[line.kind])}
-            </dt>
-            <dd className="ui-num">{usdFromCents(line.amount)}</dd>
-          </Fragment>
-        ))}
-        <dt>{pyt(language, "dlg_rv_total")}</dt>
-        <dd className="ui-num">
-          <strong>{usdFromCents(receipt.usdCents)}</strong>
-        </dd>
-      </dl>
+      {!refused && (
+        <dl className="ui-kv">
+          {receipt.lines.map((line, index) => (
+            <Fragment
+              key={`${line.kind}:${line.invoiceId ?? ""}:${String(index)}`}
+            >
+              <dt>
+                {line.kind === "CREDIT"
+                  ? pyt(language, "dlg_rv_credit")
+                  : line.kind === "INVOICE" ||
+                      line.kind === "LATE_PAYMENT_CHARGE"
+                    ? pyt(language, "dlg_rv_owed", line.invoiceNumber ?? "—")
+                    : pyt(language, LINE_NAMES[line.kind])}
+              </dt>
+              <dd className="ui-num">{usdFromCents(line.amount)}</dd>
+            </Fragment>
+          ))}
+          <dt>{pyt(language, "dlg_rv_total")}</dt>
+          <dd className="ui-num">
+            <strong>{usdFromCents(receipt.usdCents)}</strong>
+          </dd>
+        </dl>
+      )}
       {blocked ? (
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />
           <p>{pyt(language, "rv_blocked")}</p>
         </div>
-      ) : (
+      ) : refused ? null : (
         <>
           <div className="ui-field">
             <label htmlFor="rv-reason">

@@ -19,8 +19,16 @@ from alembic import command as alembic_command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from payment_test_support import seed_payment
+from property_rental.allocation_receipt_api import (
+    PAYMENT_REVERSAL_CREDIT_STAYS,
+    PAYMENT_REVERSAL_REFUSALS,
+)
+from property_rental.api_refusals import ALLOCATION_MOVED, Refusal, database_refusal
 from property_rental.credit import CreditConflictError, ReverseCreditCommand
 from property_rental.identity import AuthenticatedActor
+from property_rental.payment_allocation import AllocationConflictError, ReversePaymentCommand
+from property_rental.payment_full_reversal import CAPABILITIES, PaymentFullReversalService
 from refund_test_support import cash
 from test_credit_adjustment_excess_migration import credit as credit_adjustment
 from test_credit_customer_refund_migration import (
@@ -35,8 +43,24 @@ from test_credit_customer_refund_migration import service as refunds
 from test_credit_migration import credit_id, recognize
 from test_credit_migration import service as credits
 from test_credit_migration import source as credit_source
+from test_invoice_migration import financial_database_url, runtime_database_url
 from test_migrations import _temporary_migration_database
-from test_payment_move_migration import WrongAllocation, person, rows, value, wrong_allocation
+from test_payment_allocation_migration import designated
+from test_payment_allocation_migration import service as allocations
+from test_payment_move_migration import (
+    WrongAllocation,
+    approver,
+    draft_id,
+    move,
+    moves,
+    person,
+    preparer,
+    released_credit,
+    rows,
+    value,
+    wrong_allocation,
+)
+from test_payment_reversal_context_migration import snapshot
 from test_reservation_migration import migrated_database_url  # noqa: F401
 
 REFUSAL = "app.validate_credit_customer_credit_reversal()"
@@ -48,6 +72,9 @@ REFUSED = (
 MOVED_REFUSED = (
     "A Credit released from a moved Payment stays with its Customer; "
     "apply it to that Customer's Invoices"
+)
+MOVED_ALLOCATION = (
+    "A moved allocation changes only through another move draft or a credit Adjustment"
 )
 
 
@@ -96,6 +123,61 @@ def payer_adjustment_credit(url: str) -> tuple[WrongAllocation, UUID]:
         )
     )
     return case, credit
+
+
+def wholly_released_moved_credit(url: str) -> tuple[WrongAllocation, UUID]:
+    """A Payment of 5,000 is moved to the Unit 201 Invoice, which has 75,000 paid already; a
+    credit Adjustment of 5,000 there releases the newest value first, so the whole moved
+    allocation becomes Credit of the Unit 201 Customer and nothing of it is re-posted."""
+    case = wrong_allocation(url, amount=5_000, allocated=5_000)
+    with psycopg.connect(url) as connection:
+        own = seed_payment(
+            connection,
+            actor_id=case.human,
+            property_id=case.prop,
+            customer_id=case.customer_right,
+            amount=75_000,
+        )
+    allocations().post(
+        case.prop,
+        own,
+        designated(case.invoice_right, case.line_right, 75_000),
+        actor=person(case.human, case.prop, "payments.allocate"),
+    )
+    draft = moves().record(case.prop, move(case), actor=preparer(case))
+    moves().confirm(case.prop, draft_id(draft), actor=approver(case))
+    credit_adjustment(url, case.human, case.prop, case.invoice_right, case.line_right, 5_000)
+    # No allocation of the Payment is active any more.
+    assert (
+        value(
+            url,
+            "SELECT count(*) FROM app.payment_allocations allocation WHERE payment_id=%s "
+            "AND NOT EXISTS(SELECT 1 FROM app.payment_allocation_reversals reversal "
+            "WHERE reversal.payment_allocation_id=allocation.id)",
+            case.payment,
+        )
+        == 0
+    )
+    return case, released_credit(url, case.payment)
+
+
+def one_step_refusal(url: str, case: WrongAllocation, message: str, refusal: Refusal) -> None:
+    """The one-step payment reversal meets this database message, which the route names with this
+    refusal, and writes nothing."""
+    before = snapshot(url)
+    with pytest.raises(AllocationConflictError) as refused:
+        PaymentFullReversalService(runtime_database_url(), financial_database_url()).reverse(
+            case.prop,
+            case.payment,
+            ReversePaymentCommand(uuid4(), "Wrong payment method"),
+            actor=person(case.human, case.prop, *CAPABILITIES),
+        )
+    cause = refused.value.__cause__
+    assert isinstance(cause, psycopg.Error)
+    assert cause.diag.message_primary == message
+    assert database_refusal(refused.value, PAYMENT_REVERSAL_REFUSALS) == refusal
+    assert snapshot(url) == before
+    assert value(url, "SELECT status FROM app.payments WHERE id=%s", case.payment) == "RECEIVED"
 
 
 def test_a_third_party_adjustment_credit_is_not_reversed_back_onto_the_payers_payment(
@@ -168,16 +250,22 @@ def test_every_writer_is_refused_and_the_slice_7_refusal_still_answers_first(
 ) -> None:
     """The refusal sits on the table, so even the database owner's direct row is refused; a
     Credit released from a moved allocation to another Customer meets both refusals, and the
-    slice 7 one answers first, as before."""
+    slice 7 one answers first, as before. The one-step payment reversal (T128) meets the same
+    refusals: it names them and writes nothing."""
     url = migrated_database_url
     case, credit, _ = third_party_credit(url)
     refused = direct_reversal(url, credit, case.human)
     assert (refused.sqlstate, refused.diag.message_primary) == ("P4904", REFUSED)
+    one_step_refusal(url, case, REFUSED, PAYMENT_REVERSAL_CREDIT_STAYS)
     moved_case, moved = moved_credit(url)
     assert value(url, "SELECT app.credit_customer_refund_basis(%s) IS NOT NULL", moved) is True
     refused = direct_reversal(url, moved, moved_case.human)
     assert (refused.sqlstate, refused.diag.message_primary) == ("P4904", MOVED_REFUSED)
-    assert reversals(url, credit) == 0 and reversals(url, moved) == 0
+    # 75,000 of the moved allocation is still active, and the Allocations are reversed first.
+    one_step_refusal(url, moved_case, MOVED_ALLOCATION, ALLOCATION_MOVED)
+    whole_case, whole = wholly_released_moved_credit(url)
+    one_step_refusal(url, whole_case, MOVED_REFUSED, PAYMENT_REVERSAL_CREDIT_STAYS)
+    assert [reversals(url, one) for one in (credit, moved, whole)] == [0, 0, 0]
 
 
 def test_credit_customer_credit_reversal_refusal_is_least_privilege_and_forward_only(
