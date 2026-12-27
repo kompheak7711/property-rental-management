@@ -141,9 +141,10 @@ const sentence = (words: string) =>
   /[.?!។]$/.test(words) ? words : `${words}.`;
 
 /** One box, mark or named step, with its new value in `words` and the value saved now. `same`: the
- * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`: a
- * count or a reading in a wrong form, never sent, with what to write; `gone`: somebody else's Finish
- * took its box away. `replaces`: a photo of a meter that has one now. */
+ * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`:
+ * what to write, for a count or a reading in a wrong form, never sent, and for Other keys and their
+ * text that do not go together; a finished inspection says that it is finished instead. `gone`:
+ * somebody else's Finish took its box away. `replaces`: a photo of a meter that has one now. */
 interface Part {
   what: string;
   words: string;
@@ -151,7 +152,7 @@ interface Part {
   same?: boolean;
   good?: boolean;
   replaces?: boolean;
-  wrong?: "count_bad" | "reading_bad";
+  wrong?: "count_bad" | "reading_bad" | "clear_first" | "count_first";
   gone?: boolean;
 }
 
@@ -938,19 +939,20 @@ export function JointInspectionForm({
           const had = first.signs && now.signatures[first.signs]?.file_id;
           lost.current = [...lost.current, { ...first, had }];
         }
-        // The server gives no reason when Other keys cannot be 0 because their text is saved.
-        const clearFirst =
-          status === 422 &&
-          detail === null &&
-          first.changes?.keys?.other_keys === 0 &&
-          now.keys.other_keys_note !== null;
+        // The server takes no text of Other keys while they are 0, and gives no reason for it.
+        const { other_keys, other_keys_note } = first.changes?.keys ?? {};
+        let wrong: Part["wrong"];
+        if (status === 422 && detail === null) {
+          if (other_keys === 0 && now.keys.other_keys_note !== null)
+            wrong = "clear_first";
+          else if (other_keys_note && now.keys.other_keys === 0)
+            wrong = "count_first";
+        }
         const why = noFolder
           ? jt(language, "e_files")
           : unclear
             ? jt(language, "e_changed")
-            : clearFirst
-              ? jt(language, "clear_first")
-              : errorText(language, caught);
+            : errorText(language, caught);
         // After "not known" the page never says "This was not saved".
         const reason = maybeDone || why === jt(language, "e_other") ? "" : why;
         // A photo that may be saved, a signature, a removal or Finish is never sent again.
@@ -963,10 +965,12 @@ export function JointInspectionForm({
           continue;
         }
         takeOut(first);
-        const parts = partsOf(language, now, first);
+        const parts = partsOf(language, now, first).map(
+          (part): Part => ({ ...part, wrong }),
+        );
         const how = again ? "not_saved_one" : "not_through";
         if (notKnown) nameAbove(parts, "not_known_one", reason);
-        else nameAbove(parts, how, unclear ? "" : why);
+        else nameAbove(parts, how, unclear || wrong !== undefined ? "" : why);
         // When only this value does not fit, the others go on.
         if (unfit) keepTyped();
         else await readAgain(unclear ? why : null, notKnown);
