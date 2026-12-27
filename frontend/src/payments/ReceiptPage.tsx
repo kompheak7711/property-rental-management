@@ -599,7 +599,7 @@ export function ReceiptPage({
   /** What the Customer card beside the Receipt reads; left out, the card is not shown. */
   payerCard?: PayerCardReads;
 }) {
-  const { buildingOfUnitNumber } = useBuildingChoice();
+  const building = useBuildingChoice();
   const [receipt, setReceipt] = useState<ReceiptView | null>(null);
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [reprinting, setReprinting] = useState(false);
@@ -711,7 +711,7 @@ export function ReceiptPage({
     (lastReprint === undefined
       ? null
       : momentText(lastReprint.at).slice(0, 10));
-  const missing = missingWords(
+  const missingName = missingWords(
     data,
     name,
     unit,
@@ -720,6 +720,14 @@ export function ReceiptPage({
     !mayLeaseList,
     !mayCustomerList,
   );
+  // Then the building of the Unit (T110): it is waited for, but a failed read does not stop the
+  // print. A guest has no Unit.
+  const missing =
+    missingName !== null || unit === "" || building.papersRead === "read"
+      ? missingName
+      : building.papersRead === "loading"
+        ? "loading"
+        : "rc_building_failed";
   // After a reversal, a step that may be recorded or a payment that changed, the paper waits for
   // the server's own Receipt.
   const ready =
@@ -827,6 +835,15 @@ export function ReceiptPage({
         </p>
       ) : missing === "rc_names_failed" || missing === "rc_unit_failed" ? (
         <ReadNotice language={language} onRetry={onRetryNames} text={missing} />
+      ) : missing === "rc_building_failed" ? (
+        <ReadNotice
+          language={language}
+          onRetry={() => {
+            message.current?.focus({ preventScroll: true });
+            building.readAgain();
+          }}
+          text={missing}
+        />
       ) : (
         missing !== null && (
           <div className="ui-notice" role="note">
@@ -858,7 +875,7 @@ export function ReceiptPage({
           <SheetFrame>
             <ReceiptDocument
               name={name}
-              building={buildingOfUnitNumber(unit)}
+              building={building.buildingOfUnitNumber(unit)}
               receipt={receipt}
               reprint={reprintDay}
               unit={unit}

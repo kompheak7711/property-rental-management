@@ -547,6 +547,9 @@ const TEXT = {
   rc_unit_failed: englishOnly(
     "The app could not check if this Customer has a Unit, so no Unit is on the Receipt. Press Retry before you print.",
   ),
+  rc_building_failed: englishOnly(
+    "The building could not be loaded, so its name and address are not on the Receipt. Press Retry before you print.",
+  ),
   rc_no_customers: englishOnly(
     "Your account cannot see Customers, so the Receipt has no Customer name. You can still print it.",
   ),

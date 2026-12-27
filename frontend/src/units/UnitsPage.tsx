@@ -25,7 +25,7 @@ import { Icon } from "../shell/icons";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
-import { useBuildingChoice } from "../shell/buildingChoice";
+import { type BuildingsRead, useBuildingChoice } from "../shell/buildingChoice";
 import { NewUnitDialog } from "./UnitDialogs";
 import { UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
@@ -78,9 +78,29 @@ export function UnitsPage({
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // DL-250: null when the buildings could not be read; then no building shows.
-  const [buildings, setBuildings] = useState<Building[] | null>(null);
+  // T110: the last good list of this Property, empty with one building; before it, the menu's.
+  const [kept, setKept] = useState({ of: "", buildings: [] as Building[] });
+  const buildings = kept.of === propertyId ? kept.buildings : choice.buildings;
+  const [listRead, setListRead] = useState<BuildingsRead["listRead"]>("read");
   const sequence = useRef(0);
+
+  const readBuildings = useCallback(
+    (operation: number) => {
+      setListRead((before) => (before === "read" ? "read" : "loading"));
+      void buildingApi
+        .list(propertyId)
+        .then(({ items }) => {
+          if (operation !== sequence.current) return;
+          const found = activeBuildings(items);
+          setKept({ of: propertyId, buildings: found.length < 2 ? [] : found });
+          setListRead("read");
+        })
+        .catch(() => {
+          if (operation === sequence.current) setListRead("failed");
+        });
+    },
+    [buildingApi, propertyId],
+  );
 
   const load = useCallback(() => {
     if (propertyId === "") return;
@@ -93,14 +113,8 @@ export function UnitsPage({
       .catch(() => {
         if (operation === sequence.current) setFailed(true);
       });
-    void buildingApi
-      .list(propertyId)
-      .then((found) => activeBuildings(found.items))
-      .catch(() => null)
-      .then((found) => {
-        if (operation === sequence.current) setBuildings(found);
-      });
-  }, [buildingApi, leaseApi, propertyId, reservationApi, unitApi]);
+    readBuildings(operation);
+  }, [leaseApi, propertyId, readBuildings, reservationApi, unitApi]);
 
   // Read again each time the page is opened, so it shows what others changed meanwhile.
   useEffect(() => {
@@ -237,7 +251,13 @@ export function UnitsPage({
               ? buildingApi
               : undefined
           }
-          buildings={buildings}
+          buildings={{
+            buildings,
+            listRead,
+            readAgain: () => {
+              if (listRead === "failed") readBuildings(sequence.current);
+            },
+          }}
           preferredBuildingId={choice.chosen?.building_id ?? null}
           servicesApi={servicesApi}
           language={language}

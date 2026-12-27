@@ -73392,6 +73392,18 @@
       "notes": "Use the Unit Type price locks the Rent box and saves the type price; the card says so."
     },
     {
+      "test_id": "TEST-FE-3013",
+      "upstream_ids": [
+        "DL-250",
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on New Unit (task T110): the Unit is saved in the building that the Building box shows, also while the list of buildings is read or after a read that failed, with a notice and Retry. A removed building is asked again. A person without Settings access reads that the Unit goes to the first building. A move with no clear answer says that the building is not known. The Unit page keeps its building."
+    },
+    {
       "test_id": "TEST-FE-2337",
       "upstream_ids": [
         "DL-253",
@@ -73675,6 +73687,18 @@
       "test_path": "frontend/src/parking/ParkingPage.test.tsx",
       "status": "implemented",
       "notes": "New space on Parking keeps the chosen building when the list of buildings could not be read again (task T111)."
+    },
+    {
+      "test_id": "TEST-FE-3015",
+      "upstream_ids": [
+        "DL-250",
+        "DL-253",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/parking/ParkingPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on New space (tasks T110 and T111): the space is saved in the building that the Building box shows. With All buildings the box starts empty and Save asks for the building. After a failed read the box keeps the last good list, with a notice and Retry. A removed building is asked again."
     },
     {
       "test_id": "TEST-FE-2349",
@@ -84617,6 +84641,18 @@
       "test_path": "frontend/src/payments/ReceivePayment.test.tsx",
       "status": "implemented",
       "notes": "UX-45 on the real Payments page after a reversal (task T128): the lists that the person may read are read again after a saved reversal, after Cancel or Escape of Reverse payment with no clear answer or a conflict, and after Retry of the Receipt's own read that follows, so a guest without a Lease whose Invoice is owed again can be chosen on Receive payment. The old names stay meanwhile and a failed read says so with Retry. A reprint or another refusal reads no list."
+    },
+    {
+      "test_id": "TEST-FE-3017",
+      "upstream_ids": [
+        "DL-250",
+        "UI-012",
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/payments/receiptBuilding.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on the Receipt (task T110): with two or more buildings it does not print while the building of its Unit is read. When the building could not be loaded it prints, and a notice with Retry says that its name and address are missing. A missing name or Unit is said first. A guest without a Unit, a person who may not read Units and a business with one building see nothing new."
     },
     {
       "test_id": "TEST-FE-2784",
