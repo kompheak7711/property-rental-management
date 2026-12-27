@@ -253,7 +253,8 @@ export type SetupItemChange = Partial<
 >;
 
 export class UnitUnavailableError extends Error {
-  constructor() {
+  /** 401: the sign-in has ended. 403: this person may not do it. */
+  constructor(readonly status?: number) {
     super("Unit management is unavailable for this session.");
     this.name = "UnitUnavailableError";
   }
@@ -279,7 +280,12 @@ export class UnitInUseError extends Error {
 }
 
 export class UnitRequestError extends Error {
-  constructor() {
+  /** `mayBeSaved`: no clear answer came (no connection, a 5xx or an answer that cannot be read),
+   * so a change may be saved (UX-45). A 4xx, or a request that was never sent, saved nothing. */
+  constructor(
+    readonly status?: number,
+    readonly mayBeSaved = status === undefined || status >= 500,
+  ) {
     super("The Unit request was not completed.");
     this.name = "UnitRequestError";
   }
@@ -320,13 +326,13 @@ async function request(
     throw new UnitRequestError();
   }
   if (response.status === 401 || response.status === 403) {
-    throw new UnitUnavailableError();
+    throw new UnitUnavailableError(response.status);
   }
   if (response.status === 409 || response.status === 412) {
     throw new UnitConflictError(response.status);
   }
   if (response.status === 422) throw new UnitInvalidError();
-  if (!response.ok) throw new UnitRequestError();
+  if (!response.ok) throw new UnitRequestError(response.status);
   try {
     const payload: unknown = await response.json();
     if (!isObject(payload) || !isObject(payload.data))
@@ -490,7 +496,8 @@ function unit(value: unknown): UnitResource {
 
 function mutationHeaders(version?: number): HeadersInit {
   const token = csrfToken();
-  if (token === null || token.length === 0) throw new UnitRequestError();
+  if (token === null || token.length === 0)
+    throw new UnitRequestError(undefined, false);
   return {
     "Content-Type": "application/json",
     "X-CSRF-Token": token,

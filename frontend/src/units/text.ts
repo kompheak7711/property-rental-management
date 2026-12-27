@@ -2,7 +2,7 @@
 // (i18n). Khmer needs the native check before the app is used. Lines marked "new" are not in
 // the mock-up.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -79,6 +79,33 @@ const TEXT = {
     "This Unit was not found. Go back to the Units list.",
     "រកមិនឃើញបន្ទប់នេះទេ។ ត្រឡប់ទៅបញ្ជីបន្ទប់។",
   ],
+  // T130 (UX-45): the other failed reads of the Unit page, and what it says after a change.
+  unit_failed: englishOnly(
+    "This Unit could not be loaded. Check the connection and press Retry.",
+  ),
+  unit_no_right: englishOnly(
+    "Your account cannot see this Unit. Ask the Owner if you need it.",
+  ),
+  unit_signed_out: englishOnly(
+    "Your sign-in has ended, so this Unit could not be loaded. Reload the page and sign in again.",
+  ),
+  af_saved: englishOnly("Your change is saved. Do not make it again."),
+  af_unknown: englishOnly("It is not known if your change was saved."),
+  af_refused: englishOnly(
+    "Someone else changed this Unit first, so your change was not saved.",
+  ),
+  af_reading: englishOnly("This Unit is read again…"),
+  af_failed: englishOnly(
+    "This Unit could not be loaded again. This page may be old. Press Retry.",
+  ),
+  af_now: englishOnly(
+    "This is the Unit as it is now. Check it before you try again.",
+  ),
+  tenancies_failed: englishOnly(
+    "The Leases or the Reservations of this Unit could not be loaded, so one may be missing on this page. Press Retry.",
+  ),
+  leases_failed: englishOnly("The Leases could not be loaded."),
+  status_is: englishOnly("The status of this Unit is {0}."),
   make_reservation: ["New Reservation", "ធ្វើការកក់"],
   new_lease: ["New Lease", "កិច្ចសន្យាថ្មី"],
   new_lease_from_res: ["New Lease from Reservation", "កិច្ចសន្យាថ្មីពីការកក់"],
@@ -248,6 +275,24 @@ const TEXT = {
     "The change was not saved. Retry when the service is available.",
     "ការផ្លាស់ប្តូរមិនត្រូវបានរក្សាទុកទេ។ សូមព្យាយាមម្តងទៀតពេលសេវាអាចប្រើបាន។",
   ],
+  // T130 (UX-45): why a save did not go through, and what to do when it may be saved.
+  not_allowed: englishOnly(
+    "The change was not saved: the server did not allow it. Ask the Owner if you may do this.",
+  ),
+  sign_in_ended: englishOnly(
+    "The change was not saved, because your sign-in has ended. Reload the page and sign in again.",
+  ),
+  not_clear: englishOnly(
+    "The app did not get a clear answer, so it is not known if this was saved.",
+  ),
+  check_reload: englishOnly("Reload the page and check before you try again."),
+  check_cancel: englishOnly(
+    "Press Cancel and check the Unit before you try again.",
+  ),
+  half_unknown: englishOnly(
+    "For rent is saved. It is not known if the other changes were saved.",
+  ),
+  half_refused: englishOnly("For rent is saved. The other changes are not."),
   blocked_lease: [
     "This Unit has a signed Lease. Its status changes only through a move-out.",
     "បន្ទប់នេះមានកិច្ចសន្យាបានចុះហត្ថលេខា។ ស្ថានភាពប្តូរបានតែតាមរយៈការចាកចេញប៉ុណ្ណោះ។",

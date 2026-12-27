@@ -25,10 +25,12 @@ import {
   UnitDetails,
   UnitInUseError,
   UnitInvalidError,
+  UnitRequestError,
   UnitResource,
   UnitSetupItem,
   UnitSetupLists,
   UnitStatus,
+  UnitUnavailableError,
 } from "../unitClient";
 import { ForRentField, isForRent, isInUse } from "./ForRent";
 import {
@@ -37,7 +39,7 @@ import {
   rentCents,
   useServices,
 } from "./RentTerms";
-import { ut } from "./text";
+import { type UnitTextKey, ut } from "./text";
 
 function text(data: FormData, name: string): string {
   const value = data.get(name);
@@ -68,10 +70,39 @@ function detailsFrom(
   };
 }
 
-function failure(language: Language, error: unknown): string {
-  if (error instanceof UnitInvalidError) return ut(language, "invalid");
-  if (error instanceof UnitConflictError) return ut(language, "conflict");
-  return ut(language, "not_saved");
+/** Closes the window; the page reads the Unit again. It says `said`, and `onceRead` after the read.
+ * `current` is the newest Unit that the server sent, when the page does not have it yet. */
+type OnReadAgain = (
+  said: UnitTextKey,
+  onceRead: UnitTextKey,
+  current?: UnitResource,
+) => void;
+
+const mayBeSaved = (error: unknown) =>
+  error instanceof UnitRequestError && error.mayBeSaved;
+
+function refusal(error: unknown): UnitTextKey {
+  if (error instanceof UnitInvalidError) return "invalid";
+  if (error instanceof UnitConflictError) return "conflict";
+  if (error instanceof UnitInUseError) return "fr_in_use";
+  if (error instanceof UnitUnavailableError)
+    return error.status === 401 ? "sign_in_ended" : "not_allowed";
+  return "not_saved";
+}
+
+/** Why a save did not go through; `check` says what to do when it may be saved (UX-45). */
+function failure(
+  language: Language,
+  error: unknown,
+  check: "check_reload" | "check_cancel",
+  half = false,
+): string {
+  const say = (...keys: UnitTextKey[]) =>
+    keys.map((key) => ut(language, key)).join(" ");
+  if (mayBeSaved(error)) return say(half ? "half_unknown" : "not_clear", check);
+  const why = refusal(error);
+  if (!half) return say(why);
+  return why === "not_saved" ? say("half_refused") : say("half_refused", why);
 }
 
 function Problem({ message }: { message: string | null }) {
@@ -363,7 +394,7 @@ export function NewUnitDialog({
           });
         },
         (error: unknown) => {
-          setProblem(failure(language, error));
+          setProblem(failure(language, error, "check_reload"));
           setBusy(false);
         },
       );
@@ -434,7 +465,7 @@ export function UpdateUnitDialog({
   unit,
   onClose,
   onSaved,
-  onConflict,
+  onReadAgain,
 }: {
   api: UnitApi;
   language: Language;
@@ -442,11 +473,15 @@ export function UpdateUnitDialog({
   unit: UnitResource;
   onClose: () => void;
   onSaved: (unit: UnitResource) => void;
-  onConflict: () => void;
+  onReadAgain: OnReadAgain;
 }) {
   const [busy, setBusy] = useState(false);
   const [missingFloor, setMissingFloor] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // For rent is saved, but not the other changes: the next press goes on from this Unit.
+  const [marked, setMarked] = useState<UnitResource | null>(null);
+  // What the page says when the window is closed now; null when nothing is or may be saved.
+  const [left, setLeft] = useState<UnitTextKey | null>(null);
   // V1.1 rework part 1 (owner 02/11/2026): For rent can be changed here too.
   const [forRent, setForRent] = useState(isForRent(unit));
 
@@ -463,27 +498,37 @@ export function UpdateUnitDialog({
     setBusy(true);
     setProblem(null);
     // For rent goes first: a Unit in use for renting refuses it and nothing is saved.
-    const marked =
-      forRent === isForRent(unit)
-        ? Promise.resolve(unit)
-        : api.setForRent(unit, forRent);
-    void marked
-      .then((current) =>
-        api.update(current, {
+    let current = marked ?? unit;
+    let half = false;
+    const first =
+      forRent === isForRent(current)
+        ? Promise.resolve(current)
+        : api.setForRent(current, forRent);
+    void first
+      .then((ready) => {
+        current = ready;
+        half = ready !== unit;
+        if (half) setMarked(ready);
+        return api.update(ready, {
           floor_item_id: floor,
           unit_type: text(data, "type"),
           ...detailsFrom(data),
-        }),
-      )
+        });
+      })
       .then(onSaved)
       .catch((error: unknown) => {
         setBusy(false);
-        if (error instanceof UnitInUseError) {
-          setProblem(ut(language, "fr_in_use"));
+        if (error instanceof UnitConflictError) {
+          onReadAgain(
+            half ? "half_refused" : "af_refused",
+            "conflict",
+            current,
+          );
           return;
         }
-        setProblem(failure(language, error));
-        if (error instanceof UnitConflictError) onConflict();
+        if (mayBeSaved(error)) setLeft(half ? "half_unknown" : "af_unknown");
+        else setLeft(current === unit ? null : "half_refused");
+        setProblem(failure(language, error, "check_cancel", half));
       });
   }
 
@@ -491,9 +536,13 @@ export function UpdateUnitDialog({
     <Dialog
       busy={busy}
       closeLabel={ut(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        if (left === null) onClose();
+        else onReadAgain(left, "af_now", marked ?? unit);
+      }}
       onSubmit={submit}
       submitLabel={ut(language, "save")}
+      submitOff={left === "af_unknown" || left === "half_unknown"}
       title={`${ut(language, "update_unit")} · ${unit.unit_number}`}
     >
       <FloorField
@@ -534,7 +583,7 @@ export function ChangeStatusDialog({
   blocked,
   onClose,
   onSaved,
-  onConflict,
+  onReadAgain,
 }: {
   api: UnitApi;
   language: Language;
@@ -542,9 +591,10 @@ export function ChangeStatusDialog({
   blocked: "lease" | "reservation" | null;
   onClose: () => void;
   onSaved: (unit: UnitResource) => void;
-  onConflict: () => void;
+  onReadAgain: OnReadAgain;
 }) {
   const [busy, setBusy] = useState(false);
+  const [unclear, setUnclear] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [reasonMissing, setReasonMissing] = useState(false);
   const title = `${ut(language, "change_status")} · ${unit.unit_number}`;
@@ -590,9 +640,11 @@ export function ChangeStatusDialog({
       .update(unit, { status, reason })
       .then(onSaved)
       .catch((error: unknown) => {
-        setProblem(failure(language, error));
+        setProblem(failure(language, error, "check_cancel"));
+        setUnclear(mayBeSaved(error));
         setBusy(false);
-        if (error instanceof UnitConflictError) onConflict();
+        if (error instanceof UnitConflictError)
+          onReadAgain("af_refused", "conflict");
       });
   }
 
@@ -600,9 +652,13 @@ export function ChangeStatusDialog({
     <Dialog
       busy={busy}
       closeLabel={ut(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        if (unclear) onReadAgain("af_unknown", "af_now");
+        else onClose();
+      }}
       onSubmit={submit}
       submitLabel={ut(language, "save")}
+      submitOff={unclear}
       title={title}
     >
       <fieldset className="ui-radios">

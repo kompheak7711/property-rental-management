@@ -171,9 +171,10 @@ export function UnitsPage({
         leaseApi={leaseApi}
         lists={data.lists}
         onChanged={changed}
+        onReadList={load}
         propertyId={propertyId}
         reservation={reservationFor(data, detail)}
-        tenanciesKnown={data.leases !== null && data.reservations !== null}
+        reservationsKnown={data.reservations !== null}
         unitApi={unitApi}
         servicesApi={servicesApi}
         productsApi={productsApi}

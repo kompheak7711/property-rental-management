@@ -41,9 +41,12 @@ import { Chip, type Tone } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   UnitApi,
+  UnitInvalidError,
+  UnitRequestError,
   UnitResource,
   UnitSetupLists,
   UnitTimelineEvent,
+  UnitUnavailableError,
 } from "../unitClient";
 import { ForRentDialog, isForRent, isInUse } from "./ForRent";
 import { type RentTermsServicesApi, RentTermsCard } from "./RentTerms";
@@ -54,7 +57,7 @@ import {
 } from "./UnitDialogs";
 import { UnitFeaturesPanel } from "./UnitFeatures";
 import { UnitChip, floorText } from "./UnitsList";
-import { ut } from "./text";
+import { type UnitTextKey, ut } from "./text";
 import { type UtilityPricesApi, UnitUtilitiesCard } from "./UtilityPrices";
 import { itemName, typeName } from "./unitsData";
 import { PageHeader } from "../shell/layouts";
@@ -219,6 +222,16 @@ function when(value: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? dayText(value) : momentText(value);
 }
 
+/** Only the server can say that there is no such Unit; an address that is no Unit id gets 422. */
+function readProblem(error: unknown): UnitTextKey {
+  if (error instanceof UnitUnavailableError)
+    return error.status === 401 ? "unit_signed_out" : "unit_no_right";
+  return error instanceof UnitInvalidError ||
+    (error instanceof UnitRequestError && error.status === 404)
+    ? "unit_missing"
+    : "unit_failed";
+}
+
 export interface UnitDetailProps {
   language: Language;
   unitId: string;
@@ -229,10 +242,12 @@ export interface UnitDetailProps {
   canManage: boolean;
   /** The active Reservation of this Unit from the list, or null. */
   reservation: ReservationResource | null;
-  /** False when the person may not read Leases or Reservations. */
-  tenanciesKnown: boolean;
+  /** False when the list could not read the Reservations, or the person may not. */
+  reservationsKnown: boolean;
   capabilities: ReadonlySet<string> | null;
   onChanged: (unit: UnitResource) => void;
+  /** Reads the list again, which has the Reservations. */
+  onReadList: () => void;
   /** V1-061: the Unit's Meters and the Utility prices. */
   utilityApi: UtilityPricesApi;
   /** V1-061 (DL-110): the Property's Services, for the required Services. */
@@ -257,9 +272,10 @@ export function UnitDetail({
   lists,
   canManage,
   reservation,
-  tenanciesKnown,
+  reservationsKnown,
   capabilities,
-  onChanged,
+  onChanged: changeList,
+  onReadList,
   utilityApi,
   servicesApi,
   productsApi,
@@ -271,14 +287,21 @@ export function UnitDetail({
   const khmer = language === "km";
   const view = useHashView();
   const [unit, setUnit] = useState<UnitResource | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [reading, setReading] = useState(true);
+  // Why the last read of the Unit failed; it stays while the Unit is read again.
+  const [failed, setFailed] = useState<UnitTextKey | null>(null);
   const [events, setEvents] = useState<UnitTimelineEvent[]>([]);
   const [leases, setLeases] = useState<LeaseResource[] | null>(null);
   const [dialog, setDialog] = useState<
     "update" | "status" | "for_rent" | "building" | null
   >(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
+  // After a change that is refused or not known: what came of it, and the words once the Unit is read.
+  const [warning, setWarning] = useState<[UnitTextKey, UnitTextKey] | null>(
+    null,
+  );
+  // The message box; it takes the focus when the pressed button goes away or off (UX-42).
+  const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
   const today = todayInPhnomPenh();
   const may = (capability: string) =>
@@ -286,6 +309,7 @@ export function UnitDetail({
 
   const load = useCallback(() => {
     const operation = ++sequence.current;
+    setReading(true);
     void Promise.all([
       unitApi.get(unitId),
       unitApi.timeline(unitId).catch(() => null),
@@ -294,12 +318,15 @@ export function UnitDetail({
       .then(([loaded, timeline, unitLeases]) => {
         if (operation !== sequence.current) return;
         setUnit(loaded);
-        setMissing(false);
+        setReading(false);
+        setFailed(null);
         setEvents(timeline?.items ?? []);
         setLeases(unitLeases?.items ?? null);
       })
-      .catch(() => {
-        if (operation === sequence.current) setMissing(true);
+      .catch((error: unknown) => {
+        if (operation !== sequence.current) return;
+        setReading(false);
+        setFailed(readProblem(error));
       });
   }, [leaseApi, propertyId, unitApi, unitId]);
 
@@ -310,16 +337,102 @@ export function UnitDetail({
     load();
   }, [load]);
 
-  const back = <BackLink language={language} parent="units" />;
+  // A Unit that cannot be shown any more takes the button with the focus away.
+  useEffect(() => {
+    const lost = document.activeElement === document.body;
+    if (failed !== null && unit !== null && lost)
+      message.current?.focus({ preventScroll: true });
+  }, [failed, unit]);
 
-  if (missing) {
+  const readAgain = () => {
+    message.current?.focus({ preventScroll: true });
+    load();
+    onReadList();
+  };
+  /** A window closed, and the Unit on the page may be old. */
+  const closeUnsure = (
+    said: UnitTextKey,
+    onceRead: UnitTextKey,
+    current = unit,
+  ) => {
+    setDialog(null);
+    setNotice(null);
+    setWarning([said, onceRead]);
+    setUnit(current);
+    readAgain();
+  };
+  /** The server's own answer goes on the page at once, so a failed read cannot hide it. */
+  const onChanged = (saved: UnitResource) => {
+    setUnit(saved);
+    setWarning(null);
+    changeList(saved);
+  };
+
+  const leasesFailed = leases === null && may("leases.read");
+  const tenanciesFailed =
+    leasesFailed || (!reservationsKnown && may("reservations.read"));
+  // Until a read works, a change could be made twice or on old details.
+  const locked = warning !== null && (reading || failed !== null);
+  const first = warning?.[0] ?? (notice !== null && "af_saved");
+  let words: (UnitTextKey | false)[] = [];
+  if (reading && (failed !== null || warning !== null || tenanciesFailed))
+    words = [first, "af_reading"];
+  else if (failed !== null)
+    words = [
+      first,
+      failed === "unit_failed" && unit !== null ? "af_failed" : failed,
+    ];
+  else if (warning !== null)
+    words = first === "af_refused" ? [warning[1]] : [...warning];
+  if (tenanciesFailed && failed === null && !reading)
+    words.push("tenancies_failed");
+  const said = words
+    .flatMap((key) => (key === false ? [] : [ut(language, key)]))
+    .join(" ");
+
+  const back = <BackLink language={language} parent="units" />;
+  // The same key at both places, so the box and its focus stay when the page around it changes.
+  const messages = (
+    <div
+      className={notice !== null || said !== "" ? "ui-stack" : "ui-live"}
+      key="messages"
+      ref={message}
+      tabIndex={-1}
+    >
+      {notice !== null && (
+        <div className="ui-notice ok" role="status">
+          <Icon name="check" />
+          <p>{notice}</p>
+        </div>
+      )}
+      {said !== "" && (
+        <div
+          className="ui-notice warn"
+          role={warning === null ? "status" : "alert"}
+        >
+          <Icon name="alert" />
+          <p>{said}</p>
+          {!reading &&
+            (failed === "unit_failed" ||
+              (failed === null && tenanciesFailed)) && (
+              <button className="ui-btn" onClick={readAgain} type="button">
+                {ut(language, "retry")}
+              </button>
+            )}
+        </div>
+      )}
+    </div>
+  );
+
+  if (
+    failed === "unit_missing" ||
+    failed === "unit_no_right" ||
+    (failed !== null && unit === null)
+  ) {
     return (
       <>
         {back}
-        <div className="ui-notice warn" role="status">
-          <Icon name="alert" />
-          <p>{ut(language, "unit_missing")}</p>
-        </div>
+        {messages}
       </>
     );
   }
@@ -474,7 +587,7 @@ export function UnitDetail({
     );
   } else {
     const key =
-      !tenanciesKnown &&
+      !(may("leases.read") && may("reservations.read")) &&
       (unit.status === "OCCUPIED" || unit.status === "RESERVED")
         ? "a_unknown"
         : unit.status === "CLEANING" ||
@@ -484,11 +597,13 @@ export function UnitDetail({
           ? (`a_${unit.status}` as const)
           : unit.for_rent === false
             ? "fr_no"
-            : "a_VACANT";
+            : unit.status === "VACANT"
+              ? "a_VACANT"
+              : "status_is";
     now = (
       <section aria-labelledby="unit-now" className="ui-card">
         <h2 id="unit-now">{ut(language, "availability")}</h2>
-        <p>{ut(language, key)}</p>
+        <p>{ut(language, key, ut(language, `s_${unit.status}`))}</p>
         {unit.lease_starts_on != null && (
           <p>{ut(language, "a_lease_from", dayText(unit.lease_starts_on))}</p>
         )}
@@ -585,6 +700,7 @@ export function UnitDetail({
               <>
                 <button
                   className="ui-btn"
+                  disabled={locked}
                   onClick={() => {
                     setNotice(null);
                     setWarning(null);
@@ -597,6 +713,7 @@ export function UnitDetail({
                 </button>
                 <button
                   className="ui-btn"
+                  disabled={locked}
                   onClick={() => {
                     setNotice(null);
                     setWarning(null);
@@ -621,18 +738,7 @@ export function UnitDetail({
         numeric
         title={unit.unit_number}
       />
-      {warning !== null && (
-        <div className="ui-notice warn" role="alert">
-          <Icon name="alert" />
-          <p>{warning}</p>
-        </div>
-      )}
-      {notice !== null && (
-        <div className="ui-notice ok" role="status">
-          <Icon name="check" />
-          <p>{notice}</p>
-        </div>
-      )}
+      {messages}
       <div className="ui-split">
         <div className="ui-stack">
           <section aria-labelledby="unit-details" className="ui-card">
@@ -653,6 +759,7 @@ export function UnitDetail({
                   {manage && !isInUse(unit) && (
                     <button
                       className="ui-btn link"
+                      disabled={locked}
                       onClick={() => {
                         setNotice(null);
                         setWarning(null);
@@ -683,6 +790,7 @@ export function UnitDetail({
                       (leases === null || leases.length === 0) && (
                         <button
                           className="ui-btn link"
+                          disabled={locked}
                           onClick={() => {
                             setNotice(null);
                             setWarning(null);
@@ -722,12 +830,11 @@ export function UnitDetail({
                 the Room features. */}
             <UnitFeaturesPanel
               api={unitApi}
-              canManage={canManage && unit.can_manage !== false}
+              canManage={canManage && unit.can_manage !== false && !locked}
               language={language}
               lists={lists}
               onConflict={() => {
-                setWarning(ut(language, "conflict"));
-                load();
+                closeUnsure("af_refused", "conflict");
               }}
               onSaved={(saved) => {
                 setNotice(ut(language, "uf_saved", saved.unit_number));
@@ -747,11 +854,10 @@ export function UnitDetail({
             />
           </section>
           <RentTermsCard
-            canManage={canManage && unit.can_manage !== false}
+            canManage={canManage && unit.can_manage !== false && !locked}
             language={language}
             onConflict={() => {
-              setWarning(ut(language, "conflict"));
-              load();
+              closeUnsure("af_refused", "conflict");
             }}
             onSaved={(saved) => {
               setNotice(ut(language, "rt_saved", saved.unit_number));
@@ -770,9 +876,11 @@ export function UnitDetail({
             <h2 id="unit-past">{ut(language, "past_leases")}</h2>
             {past.length === 0 ? (
               <p className="ui-small ui-muted">
-                {leases === null
-                  ? ut(language, "a_unknown")
-                  : ut(language, "no_past")}
+                {leasesFailed
+                  ? ut(language, "leases_failed")
+                  : leases === null
+                    ? ut(language, "a_unknown")
+                    : ut(language, "no_past")}
               </p>
             ) : (
               <ul className="ui-apps">
@@ -822,6 +930,7 @@ export function UnitDetail({
               api={invoiceApi}
               language={language}
               lease={current}
+              leasesFailed={leasesFailed}
               propertyId={propertyId}
             />
           )}
@@ -866,11 +975,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onConflict={() => {
-            setDialog(null);
-            setWarning(ut(language, "conflict"));
-            load();
-          }}
+          onReadAgain={closeUnsure}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(ut(language, "saved", saved.unit_number));
@@ -917,9 +1022,7 @@ export function UnitDetail({
             setDialog(null);
           }}
           onConflict={() => {
-            setDialog(null);
-            setWarning(ut(language, "conflict"));
-            load();
+            closeUnsure("af_refused", "conflict");
           }}
           onSaved={(saved) => {
             setDialog(null);
@@ -950,11 +1053,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onConflict={() => {
-            setDialog(null);
-            setWarning(ut(language, "conflict"));
-            load();
-          }}
+          onReadAgain={closeUnsure}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(
@@ -981,11 +1080,13 @@ function UnitInvoicesCard({
   api,
   language,
   lease,
+  leasesFailed,
   propertyId,
 }: {
   api: Pick<InvoiceApi, "list">;
   language: Language;
   lease: LeaseResource | null;
+  leasesFailed: boolean;
   propertyId: string;
 }) {
   const leaseId = lease?.lease_id ?? null;
@@ -1019,7 +1120,8 @@ function UnitInvoicesCard({
     };
   }, [api, leaseId, propertyId]);
   let body: ReactNode;
-  if (leaseId === null) body = ut(language, "inv_no_lease");
+  if (leaseId === null)
+    body = ut(language, leasesFailed ? "leases_failed" : "inv_no_lease");
   else if (failed) body = ut(language, "inv_failed");
   else if (rows === null) body = ut(language, "loading");
   else if (rows.length === 0) body = ut(language, "inv_none");
