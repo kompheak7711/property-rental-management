@@ -4810,3 +4810,281 @@ describe("Add occupant (DL-102)", () => {
     }
   });
 });
+
+describe("One building chosen in the side menu (DL-250)", () => {
+  beforeEach(() => {
+    // A device of its own: Node on some computers has no storage that works in a test.
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      clear: () => {
+        values.clear();
+      },
+      getItem: (key: string) => values.get(key) ?? null,
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    menuWrapper = null;
+    vi.unstubAllGlobals();
+  });
+
+  const LOADING = "Loading the Leases…";
+  const UNITS_FAILED =
+    "The Units could not be loaded, so the app does not know which Leases belong to Building Two. Press Retry, or choose All buildings in the menu.";
+
+  const building = (id: string, name: string, order: number) => ({
+    building_id: id,
+    property_id: "property-1",
+    name_en: name,
+    name_km: null,
+    address_text: null,
+    description: null,
+    takes_short_stays: false,
+    sort_order: order,
+    removed: false,
+    unit_count: 1,
+    version: 1,
+  });
+  const ONE = building("building-1", "Building One", 0);
+  const TWO = building("building-2", "Building Two", 1);
+
+  // U101 and U201 are in Building One, U102 is in Building Two. The Unit of the cancelled Lease
+  // of U203 is not in the Units read, so that Lease shows under every building (DL-250).
+  const LEASES = [running, ending, draft, cancelled];
+  const UNITS = {
+    items: [
+      { unit_id: "unit-U101", unit_number: "U101", building_id: "building-1" },
+      { unit_id: "unit-U201", unit_number: "U201", building_id: "building-1" },
+      { unit_id: "unit-U102", unit_number: "U102", building_id: "building-2" },
+    ] as UnitResource[],
+    next_cursor: null,
+    can_manage: false,
+  };
+
+  const line = (leases: string, cards: string, notice: string) =>
+    `Leases: ${leases}. Cards: ${cards} Notice: ${notice}`;
+  const EVERY = line(
+    "U102, U101, U201, U203",
+    "Current: 2. Ending soon: 1. Drafts: 1. Ended: 1.",
+    "none. No Retry.",
+  );
+  const ONLY_TWO = line(
+    "U102, U203",
+    "Current: 1. Ending soon: 1. Drafts: 0. Ended: 1.",
+    "none. No Retry.",
+  );
+  const NOTICE = line("none", "none.", `${UNITS_FAILED} Retry.`);
+
+  /** What the page shows, in one line: the Leases, the number cards, the notices and Retry. */
+  const page = (): string => {
+    if (screen.queryByText(LOADING) !== null) return LOADING;
+    const leases = screen
+      .queryAllByRole("link", { name: /^U\d+$/ })
+      .map((link) => link.textContent);
+    const cards = screen
+      .queryAllByRole("button", {
+        name: /^(Current|Ending soon|Drafts|Ended): \d+\./,
+      })
+      .map((card) => card.getAttribute("aria-label"));
+    const notices = [...document.querySelectorAll(".ui-notice p")].map(
+      (notice) => notice.textContent,
+    );
+    const retry = screen.queryAllByRole("button", { name: "Retry" });
+    return line(
+      leases.join(", ") || "none",
+      cards.join(" ") || "none.",
+      `${notices.join(" ") || "none."} ${retry.length === 0 ? "No Retry." : "Retry."}`,
+    );
+  };
+
+  const sees = async (where: string, expected: string) => {
+    await waitFor(
+      () => {
+        if (page() !== expected) throw new Error("not yet");
+      },
+      { timeout: 2_000 },
+    ).catch(() => undefined);
+    const found = page();
+    const fault =
+      found.includes("U101") && !expected.includes("U101")
+        ? ": Leases still lists Leases of Building One"
+        : ": Leases shows something else";
+    expect
+      .soft(found, `${where}${fault}; expected "${expected}"; found "${found}"`)
+      .toBe(expected);
+  };
+
+  const choose = (buildingId: string) => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Building" }), {
+      target: { value: buildingId },
+    });
+  };
+
+  const pressRetry = (where: string): boolean => {
+    const retry = screen.queryByRole("button", { name: "Retry" });
+    expect.soft(retry, `${where}: Leases has no Retry to press`).not.toBeNull();
+    if (retry === null) return false;
+    fireEvent.click(retry);
+    return true;
+  };
+
+  /** A read of the Units that answers or fails when the test says so. */
+  const later = () => {
+    let answer: (value: typeof UNITS) => void = () => undefined;
+    let fail: (reason: Error) => void = () => undefined;
+    const promise = new Promise<typeof UNITS>((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+    return { promise, answer, fail };
+  };
+
+  const open = (
+    buildings: () => Promise<{
+      items: (typeof ONE)[];
+      can_manage: boolean;
+    }>,
+    units: UnitApi["list"],
+  ) => {
+    const buildingApi = { list: buildings };
+    const unitApi = { list: units };
+    menuWrapper = ({ children }) => (
+      <BuildingChoiceProvider
+        buildingApi={buildingApi}
+        propertyId="property-1"
+        refreshKey="leases"
+        unitApi={unitApi}
+      >
+        <BuildingSwitch language="en" />
+        {children}
+      </BuildingChoiceProvider>
+    );
+    show(
+      api({
+        list: vi.fn().mockResolvedValue({
+          items: LEASES,
+          next_cursor: null,
+          can_create: true,
+        }),
+      }),
+    );
+  };
+  const both = () => Promise.resolve({ items: [ONE, TWO], can_manage: false });
+
+  /** A new device; every Lease shows, then the person chooses Building Two. */
+  const openTwo = async (units: UnitApi["list"]) => {
+    window.localStorage.clear();
+    open(both, units);
+    await screen.findByRole("combobox", { name: "Building" });
+    await sees("All buildings is chosen", EVERY);
+    choose("building-2");
+  };
+
+  it("TEST-FE-3005 (UX-45, DL-250) with one building chosen, Leases says Loading while the Units are read, and a notice with Retry stands in place of the cards and the list when that read fails; Retry brings the Leases of that building, All buildings shows every Lease, and an open Lease stays", async () => {
+    await openTwo(() => Promise.resolve(UNITS));
+    await sees("Building Two is chosen and the Units were read", ONLY_TWO);
+    cleanup();
+
+    const first = later();
+    const second = later();
+    await openTwo(
+      vi
+        .fn<UnitApi["list"]>()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise)
+        .mockResolvedValue(UNITS),
+    );
+    await sees("Building Two is chosen and the Units are being read", LOADING);
+    first.fail(new Error("offline"));
+    await sees(
+      "Building Two is chosen and the Units could not be read",
+      NOTICE,
+    );
+    choose("");
+    await sees(
+      "All buildings is chosen and the Units could not be read",
+      EVERY,
+    );
+    choose("building-2");
+    await sees(
+      "Building Two is chosen again and the Units could not be read",
+      NOTICE,
+    );
+    if (pressRetry("Building Two is chosen and the Units could not be read")) {
+      await sees("Building Two is chosen and Retry reads the Units", LOADING);
+      second.fail(new Error("offline"));
+      await sees(
+        "Building Two is chosen and the Units could not be read a second time",
+        NOTICE,
+      );
+      if (pressRetry("The Units could not be read a second time"))
+        await sees("Building Two is chosen and Retry read the Units", ONLY_TWO);
+    }
+    choose("");
+    await sees("All buildings is chosen at the end", EVERY);
+    cleanup();
+
+    // The page of one Lease does not need the building: it stays when the Units fail.
+    const third = later();
+    window.localStorage.clear();
+    window.location.hash = "#/leases/lease-U101";
+    open(both, () => third.promise);
+    await screen.findByRole("combobox", { name: "Building" });
+    choose("building-2");
+    await screen.findByRole("heading", { name: "Lease · U101" });
+    third.fail(new Error("offline"));
+    await act(async () => {
+      await new Promise((done) => {
+        setTimeout(done, 0);
+      });
+    });
+    expect
+      .soft(
+        screen.queryByRole("heading", { name: "Lease · U101" }),
+        "The Units could not be read: the open page of one Lease went away",
+      )
+      .not.toBeNull();
+    expect
+      .soft(
+        screen.queryByText(UNITS_FAILED),
+        "The Units could not be read: the page of one Lease shows the notice of the list",
+      )
+      .toBeNull();
+    cleanup();
+    window.location.hash = "#/leases";
+
+    // As today: one building, or a list of buildings that the server refuses, on a new device.
+    for (const [who, buildings] of [
+      [
+        "A business with one building",
+        () => Promise.resolve({ items: [ONE], can_manage: false }),
+      ],
+      [
+        "A person whom the server refuses the buildings",
+        () => Promise.reject(new Error("refused")),
+      ],
+    ] as const) {
+      window.localStorage.clear();
+      const units = vi.fn<UnitApi["list"]>().mockResolvedValue(UNITS);
+      open(buildings, units);
+      await sees(who, EVERY);
+      expect
+        .soft(units.mock.calls.length, `${who}: the reads of the Units`)
+        .toBe(0);
+      expect
+        .soft(
+          screen.queryByRole("combobox", { name: "Building" }),
+          `${who}: a Building switch`,
+        )
+        .toBeNull();
+      cleanup();
+    }
+  });
+});
