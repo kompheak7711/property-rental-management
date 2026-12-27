@@ -34,6 +34,8 @@
 // in view (check 24, UX-42, UX-45).
 // When the list of buildings could not be loaded, the open menu says so, and New Unit shows the
 // Building box with a notice and Retry (check 25, UX-45).
+// When one Unit could not be loaded, its page says so with Retry, not that it was not found (check
+// 27, UX-45).
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
@@ -2227,6 +2229,96 @@ for (const [width, height] of [
       problems.push(
         "New Unit shows no notice with Retry after the list of buildings failed",
       );
+    const wide = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    if (wide > width + 1)
+      problems.push(
+        `the page is ${String(wide)} px wide in a ${String(width)} px window`,
+      );
+    expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
+  });
+}
+
+// 27. One Unit could not be loaded (T130, UX-45). The page of a made-up Unit is opened, and the read
+//     of that Unit fails (500); every other read is the recorded one. The page says that the Unit
+//     could not be loaded, and not that it was not found. Retry is inside the window and nothing
+//     covers it, and the page is not wider than the window. One picture at each size.
+const MADE_UP_UNIT = "00000000-0000-4000-8000-000000000270";
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  const title = `a Unit could not be loaded, Units, en at ${String(width)}×${String(height)}`;
+  test(title, async ({ page }) => {
+    const units = SCREENS.find((item) => item.name === "units");
+    if (units === undefined) throw new Error("no screen units");
+    await page.setViewportSize({ width, height });
+    await open(
+      page,
+      { ...units, hash: `#/units/${MADE_UP_UNIT}` },
+      { "chetana.language": "en" },
+    );
+    let reads = 0;
+    await page.route(
+      (url) => url.pathname === `/units/${MADE_UP_UNIT}`,
+      async (route) => {
+        reads += 1;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: "{}",
+        });
+      },
+    );
+    await page.reload();
+    const notice = page
+      .locator(".ui-notice:visible")
+      .filter({ hasText: /This Unit (was not found|could not be loaded)/ });
+    await expect(
+      notice,
+      `${title}: the page says nothing about the failed read`,
+    ).toHaveCount(1, { timeout: 30_000 });
+    expect(
+      reads,
+      `${title}: the check proves nothing here: the Unit was not read`,
+    ).toBeGreaterThan(0);
+    await page.waitForTimeout(600);
+    await page.screenshot({
+      path: join(
+        SHOTS,
+        `unit-not-loaded-${String(width)}x${String(height)}.png`,
+      ),
+    });
+
+    const problems: string[] = [];
+    const words =
+      "This Unit could not be loaded. Check the connection and press Retry.";
+    const said = await notice.locator("p").innerText();
+    if (said !== words)
+      problems.push(
+        `the read failed with 500, and the page says "${said}" and not "${words}"`,
+      );
+    const retry = notice.getByRole("button", { name: "Retry", exact: true });
+    if ((await retry.count()) !== 1) problems.push("the notice has no Retry");
+    else if (
+      !(await retry.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.top >= 0 &&
+          rect.left >= 0 &&
+          rect.bottom <= window.innerHeight &&
+          rect.right <= window.innerWidth &&
+          el.contains(
+            document.elementFromPoint(
+              (rect.left + rect.right) / 2,
+              (rect.top + rect.bottom) / 2,
+            ),
+          )
+        );
+      }))
+    )
+      problems.push("Retry is not in view, or something covers it");
     const wide = await page.evaluate(() =>
       Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
     );
