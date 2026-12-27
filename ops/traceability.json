@@ -81335,7 +81335,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/joint/JointInspections.test.tsx",
       "status": "implemented",
-      "notes": "Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-45). After no clear answer the page says that it is not known if the inspection was started, also after a later refusal, until a 409 or a Start that works. A late answer opens the new inspection only at the address, Property and Lease where the person pressed, and asks first when changes on the form are not saved or a money window is open; otherwise that place says that it is started and where to look, also a form that was closed and opened again. Cancel of a replacement is off while it is on its way. On the Inspections page the message stands above the tabs until an inspection opens, and a list that cannot be read again says so, with Try again."
+      "notes": "Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-45). After no clear answer the page says that it is not known if the inspection was started, also after a later refusal, until a 409, a Start that works, its Draft under Continue or the end of the sign-in (DL-434, TEST-FE-3004). A late answer opens the new inspection only at the address, Property and Lease where the person pressed, and asks first when changes on the form are not saved or a money window is open; otherwise that place says that it is started and where to look, also a form that was closed and opened again. Cancel of a replacement is off while it is on its way. On the Inspections page the message stands above the tabs until an inspection opens, and a list that cannot be read again says so, with Try again."
     },
     {
       "test_id": "TEST-FE-3004",
@@ -84875,6 +84875,18 @@
       "test_path": "frontend/src/shell/slowDevice.test.tsx",
       "status": "implemented",
       "notes": "Joint Inspection, a refusal after somebody else's photo or after a press with no clear answer (task T123, UX-45). When Finish or a signature gets a 422 the form is read again, the cleared signatures show as gone and Finish is off. A photo that a read or the 404 of the server shows as gone is named as not in the inspection any more; another 404 does not say so. A 401 or 403 after a change, a removal or a Finish with no clear answer keeps the sentence that it is not known, and only until that press is settled. When the read after a step with no clear answer has more than the person's own change, the page says that someone changed the inspection."
+    },
+    {
+      "test_id": "TEST-FE-3006",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-436"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, a lost signature and the key counts (task T123, UX-45, UX-46). A 401, 403 or 422 after a signature with no clear answer keeps the sentence that it is not known, for the tenant and the staff member, and only until that press is settled. A key count that is not a whole number from 0 to 99 stays in its box with a message, is not sent and asks before leaving; zeros in front are dropped first. Another step or somebody else's Finish names it, above the signatures until Close, and the corrected one is not saved over somebody else's. When Other keys cannot be 0 because What other keys has a saved text, the page says to clear the text first, and that box shows while a text is saved."
     },
     {
       "test_id": "TEST-FE-2785",

@@ -216,6 +216,14 @@ const TEXT = {
   wait_save: englishOnly("Save these changes"),
   wait_leave_out: englishOnly("Do not save these changes"),
   not_saved_one: englishOnly("Not saved: {0}."),
+  // DL-436: a wrong key count, Other keys that cannot be 0 yet, and their text while Other is 0.
+  count_bad: englishOnly("Write a whole number from 0 to 99."),
+  clear_first: englishOnly(
+    'First clear the text in "What other keys". Then write 0 again.',
+  ),
+  count_first: englishOnly(
+    "Other is 0 now. If there are other keys, first write how many. Then write the text again.",
+  ),
   // DL-426: a photo, a signature, a photo removal and Finish are named.
   not_known_one: englishOnly(
     "The app did not get a clear answer, so it is not known if this was saved in the inspection: {0}. Check the inspection.",

@@ -4782,6 +4782,972 @@ describe("On a slow device (T104)", () => {
     expect([...new Set(report.problems)].join("\n")).toBe("");
   });
 
+  it("TEST-FE-3006 (UX-45, UX-46, DL-436, T123) Joint Inspection: a lost signature stays not known after a later refusal, a wrong key count stays in its box and is not sent, and a refused Other 0 says what to do first", async () => {
+    await effectsAreLate();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    const report = collect();
+    const CHANGED = "Someone changed this inspection meanwhile.";
+    const FINISHED = "This inspection is finished.";
+    const NOT_READ = "It could not be read again.";
+    const NOT_SAVED = "This was not saved. Check the connection and try again.";
+    const NO_RIGHT = "Your role cannot do this.";
+    const REASON = "The reason of the server.";
+    const SIGN_AGAIN =
+      "A change after signing clears both signatures. Sign again.";
+    const BED_PHOTO = "Bedroom · Bed, A photo";
+    const TENANT_PAD = "Tenant signs here";
+    const STAFF_PAD = "Staff member signs here";
+    const THEIR_FINISH: Partial<JointInspection> = {
+      status: "DONE",
+      signatures: SIGNED,
+      done_at: "2026-11-16T03:15:00Z",
+      done_by: "Staff One",
+    };
+    const TENANT_SIGNED: JointInspection = {
+      ...READY,
+      signatures: { tenant: SIGNED.tenant, staff: null },
+    };
+    const BOTH_SIGNED: JointInspection = { ...READY, signatures: SIGNED };
+    const refusedNamed = (name: string) => `This did not go through: ${name}.`;
+    type Form = ReturnType<typeof openForm>;
+
+    const open = async (start: JointInspection) => {
+      const form = openForm(start);
+      await screen.findByRole("group", { name: "Lamp" });
+      return form;
+    };
+    const toRooms = (moment: string) =>
+      report.press(moment, "step 1", buttonIn("Steps", /Rooms/));
+    const toKeys = (moment: string) =>
+      report.press(moment, "step 2", buttonIn("Steps", /Keys and meters$/));
+    const toSign = (moment: string) =>
+      report.press(moment, "step 3", buttonIn("Steps", /Sign$/));
+    const refuse = async (form: Form, status: number, words?: string) => {
+      form.refuse(new JointError(status, words));
+      await settle();
+    };
+    const answer = async (form: Form, saved?: JointInspection) => {
+      form.answer(saved);
+      await settle();
+    };
+    const sendPhoto = async (moment: string) => {
+      const box = photoBoxOf("Bed");
+      if (report.isOn(moment, "the button for a photo", box)) choosePhoto(box);
+      await settle();
+    };
+    /** Types with the cursor in the box, and leaves it. "stay": the cursor stays in the box. */
+    const typeIn = async (
+      moment: string,
+      what: string,
+      find: () => Control,
+      value: string,
+      stay?: "stay",
+    ) => {
+      report.type(moment, what, find(), value, "cursor");
+      if (stay === undefined)
+        act(() => {
+          find()?.blur();
+        });
+      await settle();
+    };
+
+    // JIX-01. A signature got no clear answer. A later refusal says nothing about that press.
+    interface Signer {
+      sent: string;
+      name: string;
+      pad: string;
+      start: JointInspection;
+      /** The label of the other person. */
+      otherPad: string;
+    }
+    const signers: readonly Signer[] = [
+      {
+        sent: "TENANT_SIGNATURE",
+        name: TENANT_SIGNATURE_NAME,
+        pad: TENANT_PAD,
+        start: READY,
+        otherPad: STAFF_PAD,
+      },
+      {
+        sent: "STAFF_SIGNATURE",
+        name: "The staff member's signature",
+        pad: STAFF_PAD,
+        start: TENANT_SIGNED,
+        otherPad: TENANT_PAD,
+      },
+    ];
+    /** Signs in the box of this person. When a signature shows there, "Sign again" comes first. */
+    const sign = async (moment: string, label: string) => {
+      const find = () => screen.queryByRole("img", { name: label });
+      const signed = find()?.closest("figure");
+      if (signed)
+        report.press(
+          moment,
+          `Sign again of "${label}"`,
+          within(signed).queryByRole("button", { name: "Sign again" }),
+        );
+      const pad = find();
+      const around = pad?.parentElement;
+      if (!pad || !around) {
+        report.say(moment, `the box "${label}" is not on the page`);
+        return;
+      }
+      fireEvent.pointerDown(pad);
+      fireEvent.pointerUp(pad);
+      report.press(
+        moment,
+        "Save signature",
+        within(around).queryByRole("button", { name: "Save signature" }),
+      );
+      await settle();
+    };
+    /** How often a signature of this person was sent. A press that is not sent measures nothing. */
+    const sentTimes = (
+      moment: string,
+      form: Form,
+      { sent }: Signer,
+      want: number,
+    ) => {
+      const times = form
+        .othersSent()
+        .split(", ")
+        .filter((what) => what === sent).length;
+      report.equal(moment, `${sent} sent, times`, String(times), String(want));
+    };
+    /** The step on its way is refused, and `check` runs. A 401 is the end of the sign-in: the read
+     * after it fails too, and `check` runs then and once more after "Try again". */
+    const refuseAndCheck = async (
+      form: Form,
+      moment: string,
+      status: number,
+      check: (moment: string) => void,
+    ) => {
+      if (status !== 401) {
+        await refuse(form, status, status === 422 ? REASON : undefined);
+        check(moment);
+        return;
+      }
+      form.holdReads();
+      await refuse(form, status);
+      for (let turn = 0; turn < 2; turn += 1) {
+        form.endReads("fail");
+        form.holdReads();
+        await settle();
+      }
+      report.says(`${moment}, its read failed`, NOT_READ);
+      check(`${moment}, its read failed`);
+      report.press(moment, "Try again", pageButton("Try again"));
+      await settle();
+      form.endReads("work");
+      await settle();
+      check(`${moment}, after Try again`);
+    };
+    /** `why`: the reason after "not known". `alone`: the reason when nothing earlier is unclear. */
+    const refusals = [
+      { status: 401, why: "", alone: NOT_SAVED },
+      { status: 403, why: ` ${NO_RIGHT}`, alone: NO_RIGHT },
+      { status: 422, why: ` ${REASON}`, alone: REASON },
+    ] as const;
+    const staysNotKnown = (name: string, why: string) => (moment: string) => {
+      const end = `: ${name}. Check the inspection.${why}`;
+      if (!pageSays(`${NO_CLEAR_ANSWER}${end}`)) {
+        report.say(
+          moment,
+          `the page does not say "…saved in the inspection${end}" as a whole sentence`,
+        );
+        return;
+      }
+      report.saysNot(moment, refusedNamed(name));
+      report.saysNot(moment, NOT_SAVED);
+    };
+    const isRefused = (name: string, why: string) => (moment: string) => {
+      report.says(moment, `${refusedNamed(name)} ${why}`);
+      report.saysNot(moment, NOT_KNOWN_START);
+    };
+
+    const STRAIGHT = "";
+    const CLOSE = "Close, ";
+    const SECOND_503 = "a second 503, ";
+    const THEIR_PHOTO = "their photo, ";
+    const OTHER_PERSON = "the other person's signature, ";
+    for (const signer of signers)
+      for (const { status, why } of refusals)
+        for (const between of status === 403
+          ? [STRAIGHT, CLOSE, SECOND_503, THEIR_PHOTO, OTHER_PERSON]
+          : [STRAIGHT]) {
+          const { sent, name, pad, otherPad } = signer;
+          const moment = `${sent} got a 503, ${between}then a ${String(status)}`;
+          // The tenant's new signature clears the one of the staff member, so that person can sign
+          // between only when both signed before. The lost press is "Sign again" then.
+          const form = await open(
+            between === OTHER_PERSON && pad === TENANT_PAD
+              ? BOTH_SIGNED
+              : signer.start,
+          );
+          toSign(moment);
+          await sign(moment, pad);
+          if (between === THEIR_PHOTO)
+            form.changePhotosElsewhere(({ line_id, photos }) =>
+              line_id === "Bed"
+                ? [...photos, { file_id: "f-8", media_type: "image/jpeg" }]
+                : photos,
+            );
+          await refuse(form, 503);
+          // Passes on the old code too, and must stay so: the first answer is not clear.
+          report.saysNotKnown(`${moment}, before it`, name);
+          if (between === CLOSE) {
+            report.press(moment, "Close", pageButton("Close"));
+            await settle();
+            // Passes on the old code too, and must stay so: "Close" takes the line away.
+            report.saysNot(`${moment}, after Close`, NOT_KNOWN_START);
+          }
+          if (between === SECOND_503) {
+            await sign(moment, pad);
+            await refuse(form, 503);
+          }
+          if (between === THEIR_PHOTO && pad === STAFF_PAD) {
+            // Passes on the old code too, and must stay so: the tenant's signature is cleared.
+            report.says(moment, SIGN_AGAIN);
+            await sign(moment, TENANT_PAD);
+            await answer(form);
+          }
+          if (between === OTHER_PERSON) {
+            await sign(moment, otherPad);
+            await answer(form);
+          }
+          await sign(moment, pad);
+          sentTimes(moment, form, signer, between === SECOND_503 ? 3 : 2);
+          await refuseAndCheck(form, moment, status, staysNotKnown(name, why));
+          cleanup();
+        }
+
+    // All cases from here to the key counts pass on the old code too, and must stay so.
+    // No earlier press is unclear, or the lost signature is settled: the refusal is known then.
+    for (const signer of signers) {
+      const { sent, name, pad, start } = signer;
+      for (const { status, alone } of refusals) {
+        const moment = `the first ${sent} gets a ${String(status)}`;
+        const form = await open(start);
+        toSign(moment);
+        await sign(moment, pad);
+        await refuseAndCheck(form, moment, status, isRefused(name, alone));
+        cleanup();
+      }
+      for (const settledBy of [
+        "the next press",
+        "a read with a new file",
+        "a 412 of the next press",
+      ]) {
+        const moment = `a lost ${sent} settled by ${settledBy}, then one more press gets a 403`;
+        const form = await open(start);
+        toSign(moment);
+        await sign(moment, pad);
+        if (settledBy === "a read with a new file") {
+          form.loseAnswer();
+          await settle();
+          // The app cannot tell whose signature it is, so the line stays until the next press.
+          report.saysNotKnown(`${moment}, before it`, name);
+          if (!screen.queryByRole("img", { name: pad })?.closest("figure"))
+            report.say(moment, "the signature of the read does not show");
+        } else {
+          await refuse(form, 503);
+          await sign(moment, pad);
+          if (settledBy === "the next press") {
+            await answer(form);
+            report.saysNot(`${moment}, before it`, NOT_KNOWN_START);
+          } else {
+            // A signature never raises the version: the higher one is somebody else's change, and
+            // the page says so at once, not only after the read.
+            form.changeElsewhere({});
+            form.holdReads();
+            await refuse(form, 412);
+            const check = isRefused(name, CHANGED);
+            check(`${moment}, while the read after the 412 runs`);
+            form.endReads("work");
+            await settle();
+            check(`${moment}, after the read of the 412`);
+          }
+        }
+        await sign(moment, pad);
+        sentTimes(
+          moment,
+          form,
+          signer,
+          settledBy === "a read with a new file" ? 2 : 3,
+        );
+        await refuseAndCheck(form, moment, 403, isRefused(name, NO_RIGHT));
+        cleanup();
+      }
+
+      // A lost signature makes no other step "not known".
+      {
+        const moment = `${sent} got a 503, then my photo gets a 403`;
+        const form = await open(start);
+        toSign(moment);
+        await sign(moment, pad);
+        await refuse(form, 503);
+        toRooms(moment);
+        await sendPhoto(moment);
+        await refuse(form, 403);
+        report.says(moment, NO_RIGHT);
+        report.saysNot(moment, `${NO_CLEAR_ANSWER}.`);
+        report.saysNot(moment, `: ${BED_PHOTO}. Check the inspection.`);
+        report.saysNotKnown(moment, name);
+        cleanup();
+      }
+      {
+        const moment = `${sent} got a 503, then my mark gets a 412, while the read runs`;
+        const form = await open(start);
+        toSign(moment);
+        await sign(moment, pad);
+        await refuse(form, 503);
+        toRooms(moment);
+        report.press(moment, "Broken of Lamp", markOf("Lamp", "Broken"));
+        await settle();
+        form.changeElsewhere(withBed(start, { note: "their text" }));
+        form.holdReads();
+        await refuse(form, 412);
+        report.says(moment, CHANGED);
+        report.saysNot(
+          moment,
+          "This inspection has changed since the app last read it.",
+        );
+        report.saysNot(moment, `${NO_CLEAR_ANSWER}.`);
+        cleanup();
+      }
+      {
+        const moment = `${sent} got a 503, their Finish came with the read`;
+        const form = await open(start);
+        toSign(moment);
+        await sign(moment, pad);
+        form.changeElsewhere(THEIR_FINISH);
+        await refuse(form, 503);
+        report.says(moment, FINISHED);
+        report.saysNotKnown(moment, name);
+        cleanup();
+      }
+    }
+
+    // The key counts. The saved count of the door keys is 2.
+    const COUNTS: JointInspection = {
+      ...READY,
+      keys: { ...READY.keys, door_keys: 2 },
+    };
+    const COUNT_BAD = "Write a whole number from 0 to 99.";
+    const countNamed = (count: string) =>
+      `Not saved: Keys, Door keys: ${count}.`;
+    const doorKeys = (): Control => screen.queryByLabelText("Door keys");
+
+    // JIT-03, JIU-01, JIU-02. In the test browser a box for numbers gives "3-", Khmer digits, "1 2"
+    // and "12 keys" as an empty text, and the old code sends an empty count for them. A real browser
+    // can drop some of these signs while they are typed. The old code puts the old count back for
+    // 100, 3.5, 1e2 and -1, and it sends 1e1 as 10 and 3.0 as 3.
+    for (const wrong of [
+      "3-",
+      "៣",
+      "12 keys",
+      "1 2",
+      "100",
+      "3.5",
+      "1e2",
+      "-1",
+      "1e1",
+      "3.0",
+    ]) {
+      let moment = `count ${wrong} typed`;
+      const form = await open(COUNTS);
+      toKeys(moment);
+      await typeIn(moment, "Door keys", doorKeys, wrong, "stay");
+      const isMarked = () => {
+        const box = doorKeys();
+        report.says(moment, COUNT_BAD);
+        // Without the sentence there is nothing to mark: the line above has said so.
+        if (!pageSays(COUNT_BAD)) return;
+        report.holds(moment, box, wrong);
+        report.equal(
+          moment,
+          "the box is marked as wrong =",
+          box?.getAttribute("aria-invalid") ?? "false",
+          "true",
+        );
+        const read = (box?.getAttribute("aria-describedby") ?? "")
+          .split(" ")
+          .map((id) => document.getElementById(id)?.textContent ?? "");
+        if (!read.join(" ").includes(COUNT_BAD))
+          report.say(
+            moment,
+            `a screen reader does not read "${COUNT_BAD}" with the box`,
+          );
+      };
+      isMarked();
+      const wasSaid = pageSays(COUNT_BAD);
+      moment = `count ${wrong}, box left`;
+      act(() => {
+        doorKeys()?.blur();
+      });
+      await settle();
+      report.equal(moment, "sent", form.sent(), "");
+      report.holds(moment, doorKeys(), wrong);
+      // When it was missing before, the line above has said so.
+      if (wasSaid) isMarked();
+      report.equal(moment, "reload asks =", String(reloadAsks()), "true");
+      // The question itself is the same for each count.
+      if (wrong === "100") report.asks(moment, true);
+      cleanup();
+    }
+
+    // Right counts. Only the one with spaces fails on the old code (it is sent as an empty count).
+    // The others pass on it too, and must stay so.
+    for (const { typed, count, shows } of [
+      { typed: " 3 ", count: "3", shows: "3" },
+      { typed: "", count: "null", shows: "" },
+      { typed: "  ", count: "null", shows: "" },
+      { typed: "0", count: "0", shows: "0" },
+      { typed: "99", count: "99", shows: "99" },
+      { typed: "12", count: "12", shows: "12" },
+      // Zeros in front are dropped first.
+      { typed: "007", count: "7", shows: "7" },
+      { typed: "000", count: "0", shows: "0" },
+      // The saved count again: nothing to send.
+      { typed: "02", count: null, shows: "2" },
+    ]) {
+      const moment = `the right count "${typed}", box left`;
+      const form = await open(COUNTS);
+      toKeys(moment);
+      // The number keys of a phone.
+      report.equal(
+        moment,
+        "the box asks for the keys",
+        String(doorKeys()?.getAttribute("inputmode")),
+        "numeric",
+      );
+      await typeIn(moment, "Door keys", doorKeys, typed);
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        count === null ? "" : `version 1: keys door_keys ${count}`,
+      );
+      report.holds(moment, doorKeys(), shows);
+      report.saysNot(moment, COUNT_BAD);
+      await answer(form);
+      report.asks(`${moment}, and saved`, false);
+      cleanup();
+    }
+
+    // Another step takes the box away. The count is named, and nothing asks about it any more.
+    for (const wrong of ["3-", "100"]) {
+      let moment = `the wrong count ${wrong}, then step 1`;
+      const form = await open(COUNTS);
+      toKeys(moment);
+      await typeIn(moment, "Door keys", doorKeys, wrong);
+      toRooms(moment);
+      await settle();
+      if (doorKeys())
+        report.say(moment, "the box is still there: this measures nothing");
+      report.says(moment, `${countNamed(wrong)} ${COUNT_BAD}`);
+      report.equal(moment, "sent", form.sent(), "");
+      // Sent as an empty count: the rest is about another save.
+      if (form.sent() !== "") {
+        cleanup();
+        continue;
+      }
+      report.asks(moment, false);
+      const wasNamed = pageSays(countNamed(wrong));
+      moment = `${moment}, and back in step 2`;
+      toKeys(moment);
+      await settle();
+      report.holds(moment, doorKeys(), "2");
+      if (wasNamed) report.says(moment, `${countNamed(wrong)} ${COUNT_BAD}`);
+      moment = `${moment}, then 3`;
+      await typeIn(moment, "Door keys", doorKeys, "3");
+      report.equal(moment, "sent", form.sent(), "version 1: keys door_keys 3");
+      report.saysNot(moment, countNamed(wrong));
+      await answer(form);
+      report.asks(moment, false);
+      cleanup();
+    }
+    // A wrong reading beside it keeps its own sentence.
+    {
+      const moment = "a wrong count and a wrong reading, then step 1";
+      const form = await open({ ...COUNTS, meters: DRAFT.meters });
+      toKeys(moment);
+      await typeIn(moment, "Door keys", doorKeys, "100");
+      await typeIn(
+        moment,
+        "Meter reading",
+        () => readingOf(ELECTRICITY.name),
+        ELECTRICITY.wrong,
+      );
+      toRooms(moment);
+      await settle();
+      report.says(moment, `${countNamed("100")} ${COUNT_BAD}`);
+      // Passes on the old code too, and must stay so.
+      report.says(
+        moment,
+        `Not saved: Electricity meter, Meter reading: ${ELECTRICITY.wrong}. Write the number on the meter, for example 1250.5`,
+      );
+      report.equal(moment, "sent", form.sent(), "");
+      cleanup();
+    }
+
+    // Step 3. The counts go on the signed inspection, and Finish uses the saved count. So the line
+    // stands above the signatures until "Close". It does not go away by itself, also not after a
+    // signature is saved.
+    for (const wrong of ["3-", "100"]) {
+      const start = `the wrong count ${wrong}, then step 3`;
+      const words = `${countNamed(wrong)} ${COUNT_BAD}`;
+      const form = await open(COUNTS);
+      toKeys(start);
+      await typeIn(start, "Door keys", doorKeys, wrong, "stay");
+      report.pressBy("tap", start, "Next: Sign", pageButton("Next: Sign"));
+      await settle();
+      const isAbove = (moment: string) => {
+        const named = screen
+          .queryAllByRole("alert")
+          .find((one) => plain(one).includes(words));
+        const pad = screen.queryByRole("img", { name: TENANT_PAD });
+        if (!named) report.say(moment, `the page does not say "${words}"`);
+        else if (!pad)
+          report.say(moment, "the box of the tenant is not on the page");
+        else if (
+          named.compareDocumentPosition(pad) !==
+          Node.DOCUMENT_POSITION_FOLLOWING
+        )
+          report.say(moment, `"${words}" does not stand above the signatures`);
+      };
+      isAbove(start);
+      report.equal(start, "sent", form.sent(), "");
+      // Sent as an empty count: nobody can sign, and the rest is about another save.
+      if (form.sent() !== "") {
+        cleanup();
+        continue;
+      }
+      report.says(start, "Door keys 2 · Key cards 1");
+      report.asks(start, false);
+      for (const { sent, pad } of signers) {
+        const moment = `${start}, ${sent} saved`;
+        await sign(moment, pad);
+        await answer(form);
+        isAbove(moment);
+      }
+      const moment = `${start}, after Close`;
+      // Without the line there is nothing to close: the lines above have said so.
+      if (pageSays(countNamed(wrong)))
+        report.press(moment, "Close", pageButton("Close"));
+      await settle();
+      report.saysNot(moment, countNamed(wrong));
+      report.press(moment, "Finish", pageButton("Finish"));
+      await settle();
+      report.equal(
+        moment,
+        "other steps sent",
+        form.othersSent(),
+        "TENANT_SIGNATURE, STAFF_SIGNATURE, Finish",
+      );
+      cleanup();
+    }
+
+    // Somebody else's Finish takes the box away.
+    {
+      const moment = "the wrong count 100 in the box, then their Finish";
+      const form = await open(COUNTS);
+      toKeys(moment);
+      await typeIn(
+        moment,
+        "Key cards",
+        () => screen.queryByLabelText("Key cards"),
+        "3",
+      );
+      await typeIn(moment, "Door keys", doorKeys, "100", "stay");
+      const own = savedWith(COUNTS, form.saves[0] ?? {});
+      await answer(form, {
+        ...own,
+        ...THEIR_FINISH,
+        version: own.version + 1,
+      });
+      if (doorKeys())
+        report.say(moment, "the box is still there: this measures nothing");
+      report.says(moment, `${countNamed("100")} ${FINISHED}`);
+      report.saysNot(moment, COUNT_BAD);
+      const place = document.activeElement;
+      if (
+        pageSays(countNamed("100")) &&
+        (place === null ||
+          place === document.body ||
+          !plain(place).includes(countNamed("100")))
+      )
+        report.say(moment, "the focus is not on the message with the count");
+      cleanup();
+    }
+
+    // Somebody else changed that count. The corrected one is not sent over theirs.
+    for (const came of ["after the box was left", "while it was typed"]) {
+      let moment = `the wrong count 100, their 5 came ${came}`;
+      const form = await open(COUNTS);
+      await sendPhoto(moment);
+      toKeys(moment);
+      await typeIn(
+        moment,
+        "Door keys",
+        doorKeys,
+        "100",
+        came === "while it was typed" ? "stay" : undefined,
+      );
+      form.changeElsewhere({ keys: { ...COUNTS.keys, door_keys: 5 } });
+      await answer(form);
+      act(() => {
+        doorKeys()?.blur();
+      });
+      await settle();
+      report.holds(moment, doorKeys(), "100");
+      moment = `${moment}, then corrected to 3`;
+      await typeIn(moment, "Door keys", doorKeys, "3");
+      report.equal(moment, "sent", form.sent(), "");
+      // Saved over their count: there is nothing left to decide.
+      if (form.sent() === "") {
+        report.says(moment, CHANGED);
+        report.equal(
+          moment,
+          "the list of changes has",
+          listed().join(" | "),
+          "Keys, Door keys: 3 (saved now: 5)",
+        );
+      }
+      cleanup();
+    }
+
+    // JIW-06. The server refuses Other 0 while "What other keys" has a text, and gives no reason.
+    const FIRST_CLEAR =
+      'First clear the text in "What other keys". Then write 0 again.';
+    const TEXT = "Bicycle shed";
+    const WITH_TEXT: JointInspection = {
+      ...READY,
+      keys: { ...READY.keys, other_keys: 1, other_keys_note: TEXT },
+    };
+    const NO_TEXT: JointInspection = {
+      ...READY,
+      keys: { ...READY.keys, other_keys: 1 },
+    };
+    const other = (): Control => screen.queryByLabelText("Other");
+    const otherText = (): Control => screen.queryByLabelText("What other keys");
+    /** The person does what the sentence says. The server keeps no empty text. */
+    const clearAndWrite0 = async (
+      form: Form,
+      moment: string,
+      now: JointInspection,
+    ) => {
+      const before = form.sent();
+      const { version } = now;
+      await typeIn(moment, "What other keys", otherText, "");
+      await answer(form, {
+        ...now,
+        version: version + 1,
+        keys: { ...now.keys, other_keys_note: null },
+      });
+      await typeIn(moment, "Other", other, "0");
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        `${before}; version ${String(version)}: keys other_keys_note ; version ${String(version + 1)}: keys other_keys 0`,
+      );
+      await answer(form);
+      report.saysNot(moment, "Not saved:");
+      report.asks(moment, false);
+    };
+    {
+      let moment = "Other 0 while a text is saved, the 422 without a reason";
+      const form = await open(WITH_TEXT);
+      toKeys(moment);
+      await typeIn(moment, "Other", other, "0");
+      report.equal(moment, "sent", form.sent(), "version 1: keys other_keys 0");
+      await refuse(form, 422);
+      report.says(moment, `Not saved: Keys, Other: 0. ${FIRST_CLEAR}`);
+      report.saysNot(moment, NOT_SAVED);
+      report.holds(moment, other(), "1");
+      // The page does not clear the text by itself.
+      report.holds(moment, otherText(), TEXT);
+      moment = `${moment}, then the text cleared and 0 again`;
+      await clearAndWrite0(form, moment, WITH_TEXT);
+      cleanup();
+    }
+    // These pass on the old code too, and must stay so: the sentence is only for that one case.
+    for (const { what, start, name, count, reason } of [
+      {
+        what: "Door keys 0 while a text is saved",
+        start: WITH_TEXT,
+        name: "Door keys",
+        count: "0",
+        reason: undefined,
+      },
+      {
+        what: "Other 5 while a text is saved",
+        start: WITH_TEXT,
+        name: "Other",
+        count: "5",
+        reason: undefined,
+      },
+      {
+        what: "Other 0 with no saved text",
+        start: NO_TEXT,
+        name: "Other",
+        count: "0",
+        reason: undefined,
+      },
+      {
+        what: "Other 0 while a text is saved, with a reason of the server",
+        start: WITH_TEXT,
+        name: "Other",
+        count: "0",
+        reason: REASON,
+      },
+    ]) {
+      const moment = `${what}, the 422`;
+      const form = await open(start);
+      toKeys(moment);
+      await typeIn(moment, name, () => screen.queryByLabelText(name), count);
+      await refuse(form, 422, reason);
+      report.says(
+        moment,
+        `Not saved: Keys, ${name}: ${count}. ${reason ?? NOT_SAVED}`,
+      );
+      report.saysNot(moment, FIRST_CLEAR);
+      cleanup();
+    }
+
+    // The box "What other keys" also shows while a text is saved and Other is empty (question 1 A).
+    {
+      let moment = "Other emptied while a text is saved";
+      const form = await open(WITH_TEXT);
+      toKeys(moment);
+      await typeIn(moment, "Other", other, "");
+      await answer(form);
+      const now = savedWith(WITH_TEXT, { keys: { other_keys: null } });
+      report.isOn(moment, "the box What other keys", otherText());
+      if (otherText()) report.holds(moment, otherText(), TEXT);
+      moment = `${moment}, then Other 0 gets the 422 without a reason`;
+      await typeIn(moment, "Other", other, "0");
+      await refuse(form, 422);
+      report.says(moment, `Not saved: Keys, Other: 0. ${FIRST_CLEAR}`);
+      moment = `${moment}, then the text cleared and 0 again`;
+      // Without the box the person cannot do it: the line above has said so.
+      if (otherText()) await clearAndWrite0(form, moment, now);
+      cleanup();
+    }
+    {
+      const moment = "their empty Other came while I typed in What other keys";
+      const form = await open(WITH_TEXT);
+      await sendPhoto(moment);
+      toKeys(moment);
+      await typeIn(moment, "What other keys", otherText, "Gate", "stay");
+      form.changeElsewhere({ keys: { ...WITH_TEXT.keys, other_keys: null } });
+      await answer(form);
+      report.holds(moment, otherText(), "Gate");
+      // Without the box there is nothing to leave: the line above has said so.
+      if (otherText()) {
+        report.saysNot(moment, "The box you typed in is gone.");
+        act(() => {
+          otherText()?.blur();
+        });
+        await settle();
+        report.equal(
+          moment,
+          "sent",
+          form.sent(),
+          "version 2: keys other_keys_note Gate",
+        );
+      }
+      cleanup();
+    }
+    // Passes on the old code too, and must stay so: with no saved text there is no such box.
+    {
+      const moment = "Other emptied with no saved text";
+      const form = await open(NO_TEXT);
+      toKeys(moment);
+      await typeIn(moment, "Other", other, "");
+      await answer(form);
+      if (otherText())
+        report.say(
+          moment,
+          "the box What other keys is on the page, want it gone",
+        );
+      cleanup();
+    }
+
+    // JSC-01. Somebody else sets Other to 0 while a text is typed in "What other keys". The server
+    // refuses that text and gives no reason: the page says what to do, not "Check the connection".
+    const TEXT_NAMED = "Not saved: Keys, What other keys: Gate.";
+    const WRITE_COUNT =
+      "Other is 0 now. If there are other keys, first write how many. Then write the text again.";
+    const SAVE_THESE = "Save these changes";
+    /** The person types "Gate", their Other 0 comes, and "Save these changes" gets a 422. */
+    const textAtOther0 = async (
+      moment: string,
+      start: JointInspection,
+      reason?: string,
+    ) => {
+      const form = await open(start);
+      await sendPhoto(moment);
+      toKeys(moment);
+      await typeIn(moment, "What other keys", otherText, "Gate", "stay");
+      form.changeElsewhere({
+        keys: { ...start.keys, other_keys: 0, other_keys_note: null },
+      });
+      await answer(form);
+      report.equal(
+        moment,
+        "the list of changes has",
+        listed().join(" | "),
+        "Keys, What other keys: Gate (saved now: —)",
+      );
+      report.press(moment, SAVE_THESE, pageButton(SAVE_THESE));
+      await settle();
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 2: keys other_keys_note Gate",
+      );
+      await refuse(form, 422, reason);
+      return form;
+    };
+    for (const { before, start } of [
+      { before: "no text was saved", start: NO_TEXT },
+      { before: "they cleared the saved text too", start: WITH_TEXT },
+    ]) {
+      let moment = `their Other 0 while I typed in What other keys, ${before}, "${SAVE_THESE}" gets the 422 without a reason`;
+      const form = await textAtOther0(moment, start);
+      report.says(moment, `${TEXT_NAMED} ${WRITE_COUNT}`);
+      report.saysNot(moment, "connection");
+      // The rest passes on the code before too, and must stay so: the person does what it says.
+      moment = `${moment}, then Other 2 and the text again`;
+      await typeIn(moment, "Other", other, "2");
+      await answer(form);
+      await typeIn(moment, "What other keys", otherText, "Gate");
+      report.equal(
+        moment,
+        "sent",
+        form.sent(),
+        "version 2: keys other_keys_note Gate; version 2: keys other_keys 2; version 3: keys other_keys_note Gate",
+      );
+      await answer(form);
+      report.saysNot(moment, "Not saved:");
+      report.asks(moment, false);
+      cleanup();
+    }
+
+    // JSC-01 and JSC-02. A finished inspection has no such boxes: each of the two lines says that it
+    // is finished, and tells nobody to write.
+    for (const who of ["my Finish", "their Finish"])
+      for (const { what, named, refused } of [
+        {
+          what: "Other 0 refused while a text is saved",
+          named: "Not saved: Keys, Other: 0.",
+          refused: async (moment: string) => {
+            const form = await open(WITH_TEXT);
+            toKeys(moment);
+            await typeIn(moment, "Other", other, "0");
+            await refuse(form, 422);
+            return form;
+          },
+        },
+        {
+          what: "the text of What other keys refused at Other 0",
+          named: TEXT_NAMED,
+          refused: (moment: string) => textAtOther0(moment, NO_TEXT),
+        },
+      ]) {
+        const moment = `${what}, then ${who}`;
+        const form = await refused(moment);
+        // Passes on the code before too, and must stay so: without the line this measures nothing.
+        report.says(`${moment}, before it`, named);
+        if (who === "my Finish") {
+          toSign(moment);
+          for (const { pad } of signers) {
+            await sign(moment, pad);
+            await answer(form);
+          }
+          report.press(moment, "Finish", pageButton("Finish"));
+          await settle();
+          await answer(form);
+        } else {
+          toRooms(moment);
+          await sendPhoto(moment);
+          form.changeElsewhere(THEIR_FINISH);
+          await refuse(
+            form,
+            409,
+            "This Joint Inspection is finished and cannot change",
+          );
+        }
+        if (buttonIn("Steps", /Rooms/))
+          report.say(moment, "it is not finished: this measures nothing");
+        report.says(moment, `${named} ${FINISHED}`);
+        for (const words of [
+          "First clear the text",
+          "first write how many",
+          "Then write",
+          "connection",
+        ])
+          report.saysNot(moment, words);
+        cleanup();
+      }
+
+    // These pass on the code before too, and must stay so: the sentence of JSC-01 is only for a text
+    // that is refused without a reason while the saved Other is 0.
+    {
+      const moment =
+        "the text of What other keys at Other 0, the 422 with a reason of the server";
+      await textAtOther0(moment, NO_TEXT, REASON);
+      report.says(moment, `${TEXT_NAMED} ${REASON}`);
+      report.saysNot(moment, WRITE_COUNT);
+      cleanup();
+    }
+    for (const { what, start, label, value, name } of [
+      {
+        what: "the text of What other keys while the saved Other is 1",
+        start: NO_TEXT,
+        label: "What other keys",
+        value: "Gate",
+        name: TEXT_NAMED,
+      },
+      {
+        what: "the text of What other keys while the saved Other is empty",
+        start: {
+          ...WITH_TEXT,
+          keys: { ...WITH_TEXT.keys, other_keys: null },
+        },
+        label: "What other keys",
+        value: "Gate",
+        name: TEXT_NAMED,
+      },
+      {
+        what: "Door keys 5 while the saved Other is 0",
+        start: READY,
+        label: "Door keys",
+        value: "5",
+        name: "Not saved: Keys, Door keys: 5.",
+      },
+    ]) {
+      const moment = `${what}, the 422 without a reason`;
+      const form = await open(start);
+      toKeys(moment);
+      await typeIn(moment, label, () => screen.queryByLabelText(label), value);
+      await refuse(form, 422);
+      report.says(moment, `${name} ${NOT_SAVED}`);
+      report.saysNot(moment, WRITE_COUNT);
+      cleanup();
+    }
+
+    expect([...new Set(report.problems)].join("\n")).toBe("");
+  });
+
   it("TEST-FE-2972 (UX-42, UX-45, T88) a form dialog: at the moment the answer to a save shows, Escape and the phone's Back close it once, by its newest close rule; from the moment a save shows as running they do not close it", async () => {
     await effectsAreLate();
     vi.stubGlobal("matchMedia", (query: string) => ({

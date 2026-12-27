@@ -52,6 +52,7 @@ import {
   amount,
   boxesOf,
   hasBox,
+  hasOtherBox,
   isSame,
   raisedBy,
   valueOf,
@@ -59,9 +60,8 @@ import {
 } from "./waitingChanges";
 
 const READING = /^[0-9]{1,13}(\.[0-9]{1,6})?$/;
-/** A meter reading in a wrong form: it is not sent, and it stays in its box when the box is left. */
-const isWrong = ({ meters = [] }: JointChanges) =>
-  meters.some(({ reading }) => reading !== null && !READING.test(reading));
+/** A key count, 0 to 99. Zeros in front do not count (DL-436). */
+const COUNT = /^0*[0-9]{1,2}$/;
 const KEY_NAMES = [
   "door_keys",
   "key_cards",
@@ -121,6 +121,9 @@ interface Step {
   /** Of Remove photo: the id of the photo, and what the page says when it is not there any more. */
   photo?: string;
   gone?: string;
+  /** Of a signature: whose. And the file it had before a press with no clear answer. */
+  signs?: "tenant" | "staff";
+  had?: string;
   /** What the page says when `send` gives null: it is done, and only the read after it failed. */
   done?: string;
   /** Not sent before the person says so: somebody else changed the box while its text was typed, or
@@ -129,18 +132,19 @@ interface Step {
   send: (now: JointInspection) => Promise<JointInspection | null>;
 }
 
-/** What a change, a removal or Finish asks for, to compare. */
-const keyOf = ({ changes, photo, kind }: Step) =>
-  JSON.stringify([changes, photo, kind === "finish"]);
+/** What a change, a removal, a signature or Finish asks for, to compare. */
+const keyOf = ({ changes, photo, signs, kind }: Step) =>
+  JSON.stringify([changes, photo, signs, kind === "finish"]);
 
 /** The words with a dot at the end. Some reasons of the server have none. */
 const sentence = (words: string) =>
   /[.?!។]$/.test(words) ? words : `${words}.`;
 
 /** One box, mark or named step, with its new value in `words` and the value saved now. `same`: the
- * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`: a
- * reading in a wrong form, never sent; its box was left, or somebody else's Finish took it away.
- * `replaces`: a photo of a meter that has one now. */
+ * two are equal. `good`: a Note on a line that is Good, where the form has no box for it. `wrong`:
+ * what to write, for a count or a reading in a wrong form, never sent, and for Other keys and their
+ * text that do not go together; a finished inspection says that it is finished instead. `gone`:
+ * somebody else's Finish took its box away. `replaces`: a photo of a meter that has one now. */
 interface Part {
   what: string;
   words: string;
@@ -148,16 +152,20 @@ interface Part {
   same?: boolean;
   good?: boolean;
   replaces?: boolean;
-  wrong?: "left" | "gone";
+  wrong?: "count_bad" | "reading_bad" | "clear_first" | "count_first";
+  gone?: boolean;
 }
 
-/** A box tells the form at each key press what it would save, and if its old text is back. */
-type OnType = (changes: JointChanges, same: boolean) => void;
+/** A box tells the form at each key press what it would save, and if its old text is back. `wrong`:
+ * the text of a count or a reading in a wrong form. It is not sent, and it stays in its box when the
+ * box is left. */
+type OnType = (changes: JointChanges, same: boolean, wrong?: string) => void;
 
 /** The text of one box that is not sent. `theirs`: somebody else changed the box since then. */
 interface Typed {
   changes: JointChanges;
   same: boolean;
+  wrong?: string;
   theirs: boolean;
 }
 
@@ -579,7 +587,7 @@ export function JointInspectionForm({
   const current = useRef<JointInspection | null>(null);
   // The same as `waiting`, for a step that is on its way when the next one is pressed.
   const line = useRef(NOTHING_WAITS);
-  // Each change, removal and Finish with no clear answer, until it is settled (DL-428, DL-430).
+  // Each step with no clear answer, but not a photo, until it is settled (DL-428, DL-430, DL-436).
   const lost = useRef<readonly Step[]>([]);
   const lostFinish = () => lost.current.some(({ kind }) => kind === "finish");
   const isLost = (step: Step) =>
@@ -590,8 +598,8 @@ export function JointInspectionForm({
   const sending = useRef(false);
   // How many changes the list showed when a press on one of its buttons began.
   const seen = useRef<number | null>(null);
-  // The new text of the box that the cursor has not left, and each reading in a wrong form that
-  // still stands in its box (DL-424). The state is only for the questions before leaving.
+  // The new text of the box that the cursor has not left, and each count or reading in a wrong form
+  // that still stands in its box (DL-424). The state is only for the questions before leaving.
   const typed = useRef<readonly Typed[]>([]);
   const [typing, setTyping] = useState(false);
   const setTyped = (next: readonly Typed[]) => {
@@ -602,11 +610,11 @@ export function JointInspectionForm({
     typed.current.some(
       (one) => one.theirs && boxesOf(one.changes) === boxesOf(changes),
     );
-  const onType: OnType = (changes, same) => {
+  const onType: OnType = (changes, same, wrong) => {
     const others = typed.current.filter(
       (one) => boxesOf(one.changes) !== boxesOf(changes),
     );
-    setTyped([...others, { changes, same, theirs: isTheirs(changes) }]);
+    setTyped([...others, { changes, same, wrong, theirs: isTheirs(changes) }]);
   };
   // `onlyHere`: the changes are gone when another page opens, so a no to Sign out stays here.
   useNotSentGuard(
@@ -646,12 +654,12 @@ export function JointInspectionForm({
   }, []);
 
   // How many texts are in the list because their box is gone. The page moves to the message, or to
-  // the one above it that names a reading in a wrong form whose box is gone.
+  // the one above it that names a count or a reading in a wrong form whose box is gone.
   const gone =
     waiting.stop === null
       ? 0
       : waiting.steps.filter(({ asks }) => asks === "box_gone").length;
-  const wrongGone = waiting.refused.some(({ wrong }) => wrong === "gone");
+  const wrongGone = waiting.refused.some((one) => one.gone);
   const message = useRef<HTMLDivElement>(null);
   const named = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -696,12 +704,12 @@ export function JointInspectionForm({
     parts: readonly Part[],
     key: "not_saved_one" | "not_known_one" | "not_through",
     why = "",
-    wrong?: Part["wrong"],
   ) => {
-    const lines = parts.map(({ what, words }) => ({
+    const lines = parts.map(({ what, words, wrong, gone }) => ({
       what,
       words: `${jt(language, key, words)} ${why}`.trim(),
       wrong,
+      gone,
     }));
     const others = line.current.refused.filter(
       ({ words }) => !lines.some((one) => one.words === words),
@@ -726,24 +734,36 @@ export function JointInspectionForm({
     put({ refused: [...others, { what: name, words: gone }] });
   };
 
-  /** A reading in a wrong form whose box goes away: the page names it, and nothing asks about it. */
-  const nameWrong = (changes: JointChanges) => {
+  /** A count or a reading in a wrong form whose box goes away: the page names it as it was typed, and
+   * nothing asks about it. */
+  const nameWrong = ({ changes, wrong = "" }: Typed) => {
     if (current.current === null) return;
-    const parts = partsOf(language, current.current, { changes });
-    const how = current.current.status === "DRAFT" ? "left" : "gone";
+    const gone = current.current.status !== "DRAFT";
+    const parts = partsOf(language, current.current, { changes }).map(
+      ({ what }): Part => ({
+        what,
+        words: `${what}: ${wrong}`,
+        wrong: changes.keys === undefined ? "reading_bad" : "count_bad",
+        gone,
+      }),
+    );
     put({ refused: notAbout(parts) });
-    nameAbove(parts, "not_saved_one", "", how);
+    nameAbove(parts, "not_saved_one");
   };
 
   /** Text that is not sent joins the list when the form has no box for it any more. */
   const keepTyped = () => {
-    if (current.current === null) return;
-    const form = withChanges(current.current, line.current.steps);
-    const lost = typed.current.filter(({ changes }) => !hasBox(form, changes));
+    const { current: saved } = current;
+    if (saved === null) return;
+    const form = withChanges(saved, line.current.steps);
+    const lost = typed.current.filter(
+      ({ changes }) => !hasBox(form, changes, saved),
+    );
     setTyped(typed.current.filter((one) => !lost.includes(one)));
-    for (const { changes, same } of lost) {
+    for (const one of lost) {
+      const { changes, same, wrong } = one;
       const mine = withChanges(form, [{ changes }]);
-      if (isWrong(changes)) nameWrong(changes);
+      if (wrong !== undefined) nameWrong(one);
       else if (!same && valueOf(mine, changes) !== valueOf(form, changes))
         void save(changes, "box_gone");
     }
@@ -753,7 +773,7 @@ export function JointInspectionForm({
    * changes. The server takes a change or Finish only at the version it was sent at. So at most one
    * lost change is in it, and none when `done` itself raised the version. A higher version settles
    * them all, also when only `done` raised it. The server takes a removal at any version: only the
-   * photo being gone settles it. */
+   * photo being gone settles it. A signature raises no version: another file of it settles it too. */
   const showNew = (next: JointInspection, done?: Step): boolean => {
     const had = current.current ?? next;
     const now = withChanges(had, done === undefined ? [] : [done]);
@@ -772,9 +792,11 @@ export function JointInspectionForm({
     const removed = lost.current.filter(
       ({ photo }) => photo !== undefined && !photos.includes(photo),
     );
-    lost.current = lost.current.filter((one) =>
-      one.photo === undefined ? !settled : !removed.includes(one),
-    );
+    lost.current = lost.current.filter((one) => {
+      if (one.photo !== undefined) return !removed.includes(one);
+      const file = one.signs && next.signatures[one.signs]?.file_id;
+      return !settled && (file === undefined || file === one.had);
+    });
     removed.forEach(nameGone);
     const { tenant, staff } = next.signatures;
     if (tenant !== null && staff !== null) setNotice(null);
@@ -897,25 +919,35 @@ export function JointInspectionForm({
           await readAgain(null);
           continue;
         }
-        // With a lost change or Finish the new version can be my own: the read tells. A removal does
-        // not raise it.
+        // With a lost change or Finish the new version can be my own: the read tells. A removal and a
+        // signature do not raise it.
         const unclear =
           status === 412 &&
-          lost.current.some(({ photo }) => photo === undefined);
+          lost.current.some(
+            ({ photo, signs }) => photo === undefined && signs === undefined,
+          );
         // This refusal says nothing about an earlier press for the same thing with no clear answer.
-        const notKnown = noAnswer || (!unclear && !unfit && isLost(first));
+        // A 412 does: at the new version that press is not in the inspection, or the read tells.
+        const notKnown =
+          noAnswer || (status !== 412 && !unfit && isLost(first));
         // The server says that it is finished: perhaps by my Finish that lost its answer.
         const maybeDone =
           first.kind === "finish" &&
           status === 409 &&
           detail?.includes("is finished") === true;
-        if (
-          noAnswer &&
-          (first.changes !== undefined ||
-            first.photo !== undefined ||
-            first.kind === "finish")
-        )
-          lost.current = [...lost.current, first];
+        if (noAnswer && first.kind !== "photo") {
+          const had = first.signs && now.signatures[first.signs]?.file_id;
+          lost.current = [...lost.current, { ...first, had }];
+        }
+        // The server takes no text of Other keys while they are 0, and gives no reason for it.
+        const { other_keys, other_keys_note } = first.changes?.keys ?? {};
+        let wrong: Part["wrong"];
+        if (status === 422 && detail === null) {
+          if (other_keys === 0 && now.keys.other_keys_note !== null)
+            wrong = "clear_first";
+          else if (other_keys_note && now.keys.other_keys === 0)
+            wrong = "count_first";
+        }
         const why = noFolder
           ? jt(language, "e_files")
           : unclear
@@ -933,10 +965,12 @@ export function JointInspectionForm({
           continue;
         }
         takeOut(first);
-        const parts = partsOf(language, now, first);
+        const parts = partsOf(language, now, first).map(
+          (part): Part => ({ ...part, wrong }),
+        );
         const how = again ? "not_saved_one" : "not_through";
         if (notKnown) nameAbove(parts, "not_known_one", reason);
-        else nameAbove(parts, how, unclear ? "" : why);
+        else nameAbove(parts, how, unclear || wrong !== undefined ? "" : why);
         // When only this value does not fit, the others go on.
         if (unfit) keepTyped();
         else await readAgain(unclear ? why : null, notKnown);
@@ -1093,7 +1127,7 @@ export function JointInspectionForm({
               <p key={index}>
                 {words}
                 {wrong !== undefined &&
-                  ` ${jt(language, draft ? "reading_bad" : "is_finished")}`}
+                  ` ${jt(language, draft ? wrong : "is_finished")}`}
               </p>
             ))}
             <div className="ui-actions">
@@ -1220,9 +1254,9 @@ export function JointInspectionForm({
   };
   const goStep = (next: 1 | 2 | 3) => {
     if (next !== step) {
-      const wrong = typed.current.filter(({ changes }) => isWrong(changes));
-      setTyped(typed.current.filter((one) => !wrong.includes(one)));
-      for (const { changes } of wrong) nameWrong(changes);
+      const all = typed.current;
+      setTyped(all.filter(({ wrong }) => wrong === undefined));
+      all.filter(({ wrong }) => wrong !== undefined).forEach(nameWrong);
     }
     setStep(next);
     window.scrollTo(0, 0);
@@ -1323,9 +1357,9 @@ export function JointInspectionForm({
     <div
       className="ji-form"
       onBlur={() => {
-        // The box itself was told first, and its text is in the line now. A reading in a wrong
-        // form is not: it stays in its box.
-        setTyped(typed.current.filter(({ changes }) => isWrong(changes)));
+        // The box itself was told first, and its text is in the line now. A count or a reading in a
+        // wrong form is not: it stays in its box.
+        setTyped(typed.current.filter(({ wrong }) => wrong !== undefined));
       }}
     >
       {head}
@@ -1419,6 +1453,7 @@ export function JointInspectionForm({
         <KeysStep
           api={api}
           busy={!canRecord}
+          hasOther={hasOtherBox(shown, inspection)}
           inspection={shown}
           language={language}
           onMeterPhoto={(role, file) =>
@@ -1443,6 +1478,7 @@ export function JointInspectionForm({
                   ? "tenant_signature"
                   : "staff_signature",
               ),
+              signs: role === "TENANT_SIGNATURE" ? "tenant" : "staff",
               send: (now) => api.addFile(propertyId, now, role, picture),
             })
           }
@@ -1571,12 +1607,15 @@ function Photos({
  * takes its place. That happens while the box is drawn, not after it: on a slow tablet, text typed
  * at once after the box shows or is on again would be wiped (T104). Text that the person typed and
  * has not left yet keeps its place (T123). `type` is for a key press: it also tells the form, with
- * `changesOf` the text. */
+ * `changesOf` the text. `right`: what a count or a reading must look like; `bad`: it does not. */
 function useDraft(
   saved: string,
   onType: OnType,
   changesOf: (text: string) => JointChanges,
+  right = /^/,
 ) {
+  const isBad = (text: string) =>
+    text.trim() !== "" && !right.test(text.trim());
   const [draft, setDraft] = useState(saved);
   const [last, setLast] = useState(saved);
   if (last !== saved) {
@@ -1585,9 +1624,10 @@ function useDraft(
   }
   const type = (text: string) => {
     setDraft(text);
-    onType(changesOf(text), text === saved);
+    const wrong = isBad(text) ? text.trim() : undefined;
+    onType(changesOf(text), text === saved, wrong);
   };
-  return [draft, type, setDraft] as const;
+  return [draft, type, setDraft, isBad(draft)] as const;
 }
 
 function NoteBox({
@@ -1933,32 +1973,28 @@ function KeyBox({
   onSave: (count: number | null) => void;
   onType: OnType;
 }) {
-  const [draft, type, setDraft] = useDraft(
+  const countOf = (text: string) =>
+    COUNT.test(text.trim()) ? Number(text.trim()) : null;
+  const [draft, type, setDraft, bad] = useDraft(
     value === null ? "" : String(value),
     onType,
-    (text) => ({ keys: { [name]: text === "" ? null : Number(text) } }),
+    (text) => ({ keys: { [name]: countOf(text) } }),
+    COUNT,
   );
   const id = `ji-key-${name}`;
   return (
     <div className="ui-field">
       <label htmlFor={id}>{jt(language, name)}</label>
       <input
+        aria-describedby={bad ? `${id}-bad` : undefined}
+        aria-invalid={bad ? true : undefined}
         className="ji-input ji-count ui-num"
         disabled={busy}
         id={id}
         inputMode="numeric"
-        max={99}
-        min={0}
         onBlur={() => {
-          const trimmed = draft.trim();
-          const count = trimmed === "" ? null : Number(trimmed);
-          if (
-            count !== null &&
-            (!Number.isInteger(count) || count < 0 || count > 99)
-          ) {
-            setDraft(value === null ? "" : String(value));
-            return;
-          }
+          if (bad) return;
+          const count = countOf(draft);
           // "01" shows as 1, as it is saved.
           setDraft(count === null ? "" : String(count));
           if (count !== value) onSave(count);
@@ -1966,9 +2002,14 @@ function KeyBox({
         onChange={(event) => {
           type(event.currentTarget.value);
         }}
-        type="number"
+        type="text"
         value={draft}
       />
+      {bad && (
+        <p className="ui-error" id={`${id}-bad`}>
+          {jt(language, "count_bad")}
+        </p>
+      )}
       {given !== undefined && given !== null && (
         <p className="help">{jt(language, "keys_given", given)}</p>
       )}
@@ -1996,13 +2037,17 @@ function MeterBox({
   onPhoto: (file: File) => void;
 }) {
   const { utility_type } = meter;
-  const [draft, type] = useDraft(meter.reading ?? "", onType, (text) => ({
-    meters: [
-      { utility_type, reading: text.trim() === "" ? null : text.trim() },
-    ],
-  }));
+  const [draft, type, , bad] = useDraft(
+    meter.reading ?? "",
+    onType,
+    (text) => ({
+      meters: [
+        { utility_type, reading: text.trim() === "" ? null : text.trim() },
+      ],
+    }),
+    READING,
+  );
   const id = `ji-meter-${utility_type}`;
-  const bad = draft.trim() !== "" && !READING.test(draft.trim());
   const differs =
     meter.reading !== null &&
     meter.utilities_reading !== null &&
@@ -2026,8 +2071,8 @@ function MeterBox({
           id={id}
           inputMode="decimal"
           onBlur={() => {
+            if (bad) return;
             const trimmed = draft.trim();
-            if (trimmed !== "" && !READING.test(trimmed)) return;
             const reading = trimmed === "" ? null : trimmed;
             if (reading !== meter.reading) onSave(reading);
           }}
@@ -2075,6 +2120,7 @@ function KeysStep({
   propertyId,
   language,
   inspection,
+  hasOther,
   busy,
   onSave,
   onType,
@@ -2084,6 +2130,8 @@ function KeysStep({
   propertyId: string;
   language: Language;
   inspection: JointInspection;
+  /** The box "What other keys" shows. */
+  hasOther: boolean;
   busy: boolean;
   onSave: (changes: JointChanges) => Promise<void>;
   onType: OnType;
@@ -2126,7 +2174,7 @@ function KeysStep({
             />
           ))}
         </div>
-        {(inspection.keys.other_keys ?? 0) > 0 && (
+        {hasOther && (
           <div className="ui-field">
             <label htmlFor="ji-key-note">
               {jt(language, "other_keys_note")}
