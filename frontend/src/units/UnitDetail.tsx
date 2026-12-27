@@ -296,10 +296,8 @@ export function UnitDetail({
     "update" | "status" | "for_rent" | "building" | null
   >(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // After a change that is refused or not known: what came of it, and the words once the Unit is read.
-  const [warning, setWarning] = useState<[UnitTextKey, UnitTextKey] | null>(
-    null,
-  );
+  // The last change was refused, because someone else changed the Unit first.
+  const [conflict, setConflict] = useState(false);
   // The message box; it takes the focus when the pressed button goes away or off (UX-42).
   const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -349,41 +347,38 @@ export function UnitDetail({
     load();
     onReadList();
   };
-  /** A window closed, and the Unit on the page may be old. */
-  const closeUnsure = (
-    said: UnitTextKey,
-    onceRead: UnitTextKey,
-    current = unit,
-  ) => {
+  /** The window closes, and the page is read again: its latest details can be a new Reservation. */
+  const onConflict = () => {
     setDialog(null);
     setNotice(null);
-    setWarning([said, onceRead]);
-    setUnit(current);
+    setConflict(true);
     readAgain();
   };
   /** The server's own answer goes on the page at once, so a failed read cannot hide it. */
   const onChanged = (saved: UnitResource) => {
     setUnit(saved);
-    setWarning(null);
+    setConflict(false);
     changeList(saved);
   };
 
-  const leasesFailed = leases === null && may("leases.read");
+  // Why the page has no Leases: the read failed, or the person may not read them.
+  const noLeases =
+    leases !== null ? null : may("leases.read") ? "leases_failed" : "a_unknown";
   const tenanciesFailed =
-    leasesFailed || (!reservationsKnown && may("reservations.read"));
-  // Until a read works, a change could be made twice or on old details.
-  const locked = warning !== null && (reading || failed !== null);
-  const first = warning?.[0] ?? (notice !== null && "af_saved");
+    noLeases === "leases_failed" ||
+    (!reservationsKnown && may("reservations.read"));
+  // Until a read works, a change would be made on old details.
+  const locked = conflict && (reading || failed !== null);
+  const first = conflict ? "af_conflict" : notice !== null && "af_saved";
   let words: (UnitTextKey | false)[] = [];
-  if (reading && (failed !== null || warning !== null || tenanciesFailed))
+  if (reading && (failed !== null || conflict || tenanciesFailed))
     words = [first, "af_reading"];
   else if (failed !== null)
     words = [
       first,
       failed === "unit_failed" && unit !== null ? "af_failed" : failed,
     ];
-  else if (warning !== null)
-    words = first === "af_refused" ? [warning[1]] : [...warning];
+  else if (conflict) words = ["conflict"];
   if (tenanciesFailed && failed === null && !reading)
     words.push("tenancies_failed");
   const said = words
@@ -406,10 +401,7 @@ export function UnitDetail({
         </div>
       )}
       {said !== "" && (
-        <div
-          className="ui-notice warn"
-          role={warning === null ? "status" : "alert"}
-        >
+        <div className="ui-notice warn" role={conflict ? "alert" : "status"}>
           <Icon name="alert" />
           <p>{said}</p>
           {!reading &&
@@ -703,7 +695,7 @@ export function UnitDetail({
                   disabled={locked}
                   onClick={() => {
                     setNotice(null);
-                    setWarning(null);
+                    setConflict(false);
                     setDialog("status");
                   }}
                   type="button"
@@ -716,7 +708,7 @@ export function UnitDetail({
                   disabled={locked}
                   onClick={() => {
                     setNotice(null);
-                    setWarning(null);
+                    setConflict(false);
                     setDialog("update");
                   }}
                   type="button"
@@ -762,7 +754,7 @@ export function UnitDetail({
                       disabled={locked}
                       onClick={() => {
                         setNotice(null);
-                        setWarning(null);
+                        setConflict(false);
                         setDialog("for_rent");
                       }}
                       type="button"
@@ -793,7 +785,7 @@ export function UnitDetail({
                           disabled={locked}
                           onClick={() => {
                             setNotice(null);
-                            setWarning(null);
+                            setConflict(false);
                             setDialog("building");
                           }}
                           type="button"
@@ -833,9 +825,7 @@ export function UnitDetail({
               canManage={canManage && unit.can_manage !== false && !locked}
               language={language}
               lists={lists}
-              onConflict={() => {
-                closeUnsure("af_refused", "conflict");
-              }}
+              onConflict={onConflict}
               onSaved={(saved) => {
                 setNotice(ut(language, "uf_saved", saved.unit_number));
                 onChanged(saved);
@@ -856,9 +846,7 @@ export function UnitDetail({
           <RentTermsCard
             canManage={canManage && unit.can_manage !== false && !locked}
             language={language}
-            onConflict={() => {
-              closeUnsure("af_refused", "conflict");
-            }}
+            onConflict={onConflict}
             onSaved={(saved) => {
               setNotice(ut(language, "rt_saved", saved.unit_number));
               onChanged(saved);
@@ -876,11 +864,7 @@ export function UnitDetail({
             <h2 id="unit-past">{ut(language, "past_leases")}</h2>
             {past.length === 0 ? (
               <p className="ui-small ui-muted">
-                {leasesFailed
-                  ? ut(language, "leases_failed")
-                  : leases === null
-                    ? ut(language, "a_unknown")
-                    : ut(language, "no_past")}
+                {ut(language, noLeases ?? "no_past")}
               </p>
             ) : (
               <ul className="ui-apps">
@@ -930,7 +914,7 @@ export function UnitDetail({
               api={invoiceApi}
               language={language}
               lease={current}
-              leasesFailed={leasesFailed}
+              noLeases={noLeases}
               propertyId={propertyId}
             />
           )}
@@ -975,7 +959,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onReadAgain={closeUnsure}
+          onConflict={onConflict}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(ut(language, "saved", saved.unit_number));
@@ -1021,9 +1005,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onConflict={() => {
-            closeUnsure("af_refused", "conflict");
-          }}
+          onConflict={onConflict}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(
@@ -1053,7 +1035,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onReadAgain={closeUnsure}
+          onConflict={onConflict}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(
@@ -1080,13 +1062,14 @@ function UnitInvoicesCard({
   api,
   language,
   lease,
-  leasesFailed,
+  noLeases,
   propertyId,
 }: {
   api: Pick<InvoiceApi, "list">;
   language: Language;
   lease: LeaseResource | null;
-  leasesFailed: boolean;
+  /** Why it is not known if a Lease is running, or null. */
+  noLeases: UnitTextKey | null;
   propertyId: string;
 }) {
   const leaseId = lease?.lease_id ?? null;
@@ -1120,8 +1103,7 @@ function UnitInvoicesCard({
     };
   }, [api, leaseId, propertyId]);
   let body: ReactNode;
-  if (leaseId === null)
-    body = ut(language, leasesFailed ? "leases_failed" : "inv_no_lease");
+  if (leaseId === null) body = ut(language, noLeases ?? "inv_no_lease");
   else if (failed) body = ut(language, "inv_failed");
   else if (rows === null) body = ut(language, "loading");
   else if (rows.length === 0) body = ut(language, "inv_none");

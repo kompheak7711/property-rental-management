@@ -73404,6 +73404,19 @@
       "notes": "UX-42 and UX-45 on New Unit (task T110): the Unit is saved in the building that the Building box shows, also while the list of buildings is read or after a read that failed, with a notice and Retry. A removed building is asked again. A person without Settings access reads that the Unit goes to the first building. A move with no clear answer says that the building is not known. The Unit page keeps its building."
     },
     {
+      "test_id": "TEST-FE-3019",
+      "upstream_ids": [
+        "UI-014",
+        "UI-015",
+        "UI-016",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the page of one Unit (task T130): it says not found only when the server says so, and another failed read says why, with Retry when that helps. After a saved change the saved message stays when the read fails. After a conflict the change buttons are off until a read works. A failed read of the Leases or the Reservations is named, and only a Vacant Unit is called vacant."
+    },
+    {
       "test_id": "TEST-FE-2337",
       "upstream_ids": [
         "DL-253",

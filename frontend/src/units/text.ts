@@ -90,16 +90,10 @@ const TEXT = {
     "Your sign-in has ended, so this Unit could not be loaded. Reload the page and sign in again.",
   ),
   af_saved: englishOnly("Your change is saved. Do not make it again."),
-  af_unknown: englishOnly("It is not known if your change was saved."),
-  af_refused: englishOnly(
-    "Someone else changed this Unit first, so your change was not saved.",
-  ),
+  af_conflict: englishOnly("Someone else changed this Unit first."),
   af_reading: englishOnly("This Unit is read again…"),
   af_failed: englishOnly(
     "This Unit could not be loaded again. This page may be old. Press Retry.",
-  ),
-  af_now: englishOnly(
-    "This is the Unit as it is now. Check it before you try again.",
   ),
   tenancies_failed: englishOnly(
     "The Leases or the Reservations of this Unit could not be loaded, so one may be missing on this page. Press Retry.",
@@ -275,24 +269,6 @@ const TEXT = {
     "The change was not saved. Retry when the service is available.",
     "ការផ្លាស់ប្តូរមិនត្រូវបានរក្សាទុកទេ។ សូមព្យាយាមម្តងទៀតពេលសេវាអាចប្រើបាន។",
   ],
-  // T130 (UX-45): why a save did not go through, and what to do when it may be saved.
-  not_allowed: englishOnly(
-    "The change was not saved: the server did not allow it. Ask the Owner if you may do this.",
-  ),
-  sign_in_ended: englishOnly(
-    "The change was not saved, because your sign-in has ended. Reload the page and sign in again.",
-  ),
-  not_clear: englishOnly(
-    "The app did not get a clear answer, so it is not known if this was saved.",
-  ),
-  check_reload: englishOnly("Reload the page and check before you try again."),
-  check_cancel: englishOnly(
-    "Press Cancel and check the Unit before you try again.",
-  ),
-  half_unknown: englishOnly(
-    "For rent is saved. It is not known if the other changes were saved.",
-  ),
-  half_refused: englishOnly("For rent is saved. The other changes are not."),
   blocked_lease: [
     "This Unit has a signed Lease. Its status changes only through a move-out.",
     "បន្ទប់នេះមានកិច្ចសន្យាបានចុះហត្ថលេខា។ ស្ថានភាពប្តូរបានតែតាមរយៈការចាកចេញប៉ុណ្ណោះ។",
