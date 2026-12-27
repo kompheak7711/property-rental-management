@@ -253,7 +253,8 @@ export type SetupItemChange = Partial<
 >;
 
 export class UnitUnavailableError extends Error {
-  constructor() {
+  /** 401: the sign-in has ended. 403: this person may not do it. */
+  constructor(readonly status?: number) {
     super("Unit management is unavailable for this session.");
     this.name = "UnitUnavailableError";
   }
@@ -279,7 +280,8 @@ export class UnitInUseError extends Error {
 }
 
 export class UnitRequestError extends Error {
-  constructor() {
+  /** Left out: no answer came, or it could not be read. */
+  constructor(readonly status?: number) {
     super("The Unit request was not completed.");
     this.name = "UnitRequestError";
   }
@@ -320,13 +322,13 @@ async function request(
     throw new UnitRequestError();
   }
   if (response.status === 401 || response.status === 403) {
-    throw new UnitUnavailableError();
+    throw new UnitUnavailableError(response.status);
   }
   if (response.status === 409 || response.status === 412) {
     throw new UnitConflictError(response.status);
   }
   if (response.status === 422) throw new UnitInvalidError();
-  if (!response.ok) throw new UnitRequestError();
+  if (!response.ok) throw new UnitRequestError(response.status);
   try {
     const payload: unknown = await response.json();
     if (!isObject(payload) || !isObject(payload.data))

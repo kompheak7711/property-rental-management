@@ -27,7 +27,7 @@ import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
 import { type BuildingsRead, useBuildingChoice } from "../shell/buildingChoice";
 import { NewUnitDialog } from "./UnitDialogs";
-import { UnitDetail } from "./UnitDetail";
+import { type ReservationsRead, UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
 import { ut } from "./text";
 import { type UtilityPricesApi, UtilityPricesStrip } from "./UtilityPrices";
@@ -76,6 +76,8 @@ export function UnitsPage({
   const choice = useBuildingChoice();
   const [data, setData] = useState<UnitsData | null>(null);
   const [failed, setFailed] = useState(false);
+  const [reservationsRead, setReservationsRead] =
+    useState<ReservationsRead>("read");
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // T110: the last good list of this Property, empty with one building; before it, the menu's.
@@ -108,10 +110,14 @@ export function UnitsPage({
     setFailed(false);
     void loadUnitsData({ unitApi, leaseApi, reservationApi }, propertyId)
       .then((loaded) => {
-        if (operation === sequence.current) setData(loaded);
+        if (operation !== sequence.current) return;
+        setData(loaded);
+        setReservationsRead(loaded.reservations === null ? "failed" : "read");
       })
       .catch(() => {
-        if (operation === sequence.current) setFailed(true);
+        if (operation !== sequence.current) return;
+        setFailed(true);
+        setReservationsRead("failed");
       });
     readBuildings(operation);
   }, [leaseApi, propertyId, readBuildings, reservationApi, unitApi]);
@@ -171,9 +177,13 @@ export function UnitsPage({
         leaseApi={leaseApi}
         lists={data.lists}
         onChanged={changed}
+        onReadList={() => {
+          setReservationsRead("reading");
+          load();
+        }}
         propertyId={propertyId}
         reservation={reservationFor(data, detail)}
-        tenanciesKnown={data.leases !== null && data.reservations !== null}
+        reservationsRead={reservationsRead}
         unitApi={unitApi}
         servicesApi={servicesApi}
         productsApi={productsApi}

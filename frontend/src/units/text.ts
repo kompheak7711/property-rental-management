@@ -2,7 +2,7 @@
 // (i18n). Khmer needs the native check before the app is used. Lines marked "new" are not in
 // the mock-up.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -79,6 +79,27 @@ const TEXT = {
     "This Unit was not found. Go back to the Units list.",
     "រកមិនឃើញបន្ទប់នេះទេ។ ត្រឡប់ទៅបញ្ជីបន្ទប់។",
   ],
+  // T130 (UX-45): the other failed reads of the Unit page, and what it says after a change.
+  unit_failed: englishOnly(
+    "This Unit could not be loaded. Check the connection and press Retry.",
+  ),
+  unit_no_right: englishOnly(
+    "Your account cannot see this Unit. Ask the Owner if you need it.",
+  ),
+  unit_signed_out: englishOnly(
+    "Your sign-in has ended, so this Unit could not be loaded. Reload the page and sign in again.",
+  ),
+  af_saved: englishOnly("Your change is saved. Do not make it again."),
+  af_conflict: englishOnly("Someone else changed this Unit first."),
+  af_reading: englishOnly("This Unit is read again…"),
+  af_failed: englishOnly(
+    "This Unit could not be loaded again. This page may be old. Press Retry.",
+  ),
+  tenancies_failed: englishOnly(
+    "The Leases or the Reservations of this Unit could not be loaded, so one may be missing on this page. Press Retry.",
+  ),
+  leases_failed: englishOnly("The Leases could not be loaded."),
+  status_is: englishOnly("The status of this Unit is {0}."),
   make_reservation: ["New Reservation", "ធ្វើការកក់"],
   new_lease: ["New Lease", "កិច្ចសន្យាថ្មី"],
   new_lease_from_res: ["New Lease from Reservation", "កិច្ចសន្យាថ្មីពីការកក់"],
