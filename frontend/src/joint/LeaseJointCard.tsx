@@ -10,17 +10,10 @@ import { useEffect, useState } from "react";
 
 import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
-import { openPageInAddress } from "../shell/useHashPage";
 import { Chip } from "../shell/ui";
 import type { Language } from "../signInText";
-import { serverWords } from "../shell/serverText";
-import { STATUS_TONE } from "./JointInspectionForm";
-import {
-  type JointApi,
-  JointError,
-  type JointKind,
-  type JointRow,
-} from "./jointClient";
+import { STATUS_TONE, useStart } from "./JointInspectionForm";
+import type { JointApi, JointKind, JointRow } from "./jointClient";
 import { dayText, jt } from "./text";
 
 /** The inspection in force of each kind: a Draft or the Done one (never a Replaced one). */
@@ -55,8 +48,7 @@ export function LeaseJointCard({
   onRows?: (rows: JointRow[]) => void;
 }) {
   const [rows, setRows] = useState<JointRow[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { text, busy, start } = useStart(language, api, propertyId, leaseId);
 
   useEffect(() => {
     let live = true;
@@ -78,29 +70,6 @@ export function LeaseJointCard({
 
   if (rows === null) return null;
   const canStart = may("joint_inspections.record");
-
-  const start = (kind: JointKind) => {
-    setBusy(true);
-    setError(null);
-    void api
-      .start(propertyId, { lease_id: leaseId, kind })
-      .then((made) => {
-        openPageInAddress("inspections", false, `ji:${made.inspection_id}`);
-      })
-      .catch((caught: unknown) => {
-        setError(
-          caught instanceof JointError && caught.detail !== null
-            ? serverWords(language, {
-                code: caught.code,
-                message: caught.detail,
-              })
-            : jt(language, "e_other"),
-        );
-      })
-      .finally(() => {
-        setBusy(false);
-      });
-  };
 
   const link = (row: JointRow, key: "open" | "go_on") => (
     <a
@@ -155,7 +124,7 @@ export function LeaseJointCard({
                     className="ui-btn primary"
                     disabled={busy}
                     onClick={() => {
-                      start(kind);
+                      void start({ lease_id: leaseId, kind });
                     }}
                     type="button"
                   >
@@ -174,9 +143,9 @@ export function LeaseJointCard({
       {!canStart && (
         <p className="ui-small ui-muted">{jt(language, "not_allowed")}</p>
       )}
-      {error !== null && (
+      {text !== null && (
         <p className="ui-error" role="alert">
-          {error}
+          {text}
         </p>
       )}
     </section>

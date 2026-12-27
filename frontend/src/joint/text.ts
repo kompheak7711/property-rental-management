@@ -338,6 +338,13 @@ const TEXT = {
     "The inspection was not started. Check the connection and try again.",
     "មិនបានចាប់ផ្តើមការត្រួតពិនិត្យទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
   ],
+  // DL-432: a Start with no clear answer, and one whose answer came too late to open it.
+  start_not_known: englishOnly(
+    "The app did not get a clear answer, so it is not known if the inspection was started. Look for it under Continue on the Inspections page first.",
+  ),
+  is_started: englishOnly(
+    "The inspection is started: {0}. Look for it under Continue on the Inspections page.",
+  ),
   close: ["Close", "បិទ"],
   // The form, DL-340.
   form_title: ["{0} · {1}", "{0} · {1}"],

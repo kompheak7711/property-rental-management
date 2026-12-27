@@ -20,7 +20,10 @@ import {
 import {
   JointInspectionForm,
   STATUS_TONE,
+  type Starter,
+  inspectionOpened,
   kindTitle,
+  useStart,
 } from "../joint/JointInspectionForm";
 import {
   JointError,
@@ -43,9 +46,8 @@ import {
   SubTabs,
   useSubTab,
 } from "../shell/ui";
-import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
+import { useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
-import { serverWords } from "../shell/serverText";
 import {
   type InspectionLeaseRow,
   type ProblemsApi,
@@ -82,15 +84,6 @@ function problemsText(language: Language, row: JointRow): string {
     row.new_problems > 0
     ? jt(language, "problems_new", row.problems, row.new_problems)
     : jt(language, "problems_n", row.problems);
-}
-
-function startErrorText(language: Language, error: unknown): string {
-  if (error instanceof JointError) {
-    if (error.status === 403) return jt(language, "e_forbidden");
-    if ((error.status === 409 || error.status === 422) && error.detail !== null)
-      return serverWords(language, { code: error.code, message: error.detail });
-  }
-  return jt(language, "start_failed");
 }
 
 export function InspectionsPage({
@@ -139,10 +132,18 @@ export function InspectionsPage({
       });
   }, [api, jointApi, propertyId]);
 
+  // Here and not in the tab or the window, so every tab shows what the list says (DL-432).
+  const inList = useStart(language, jointApi, propertyId, "list", load);
+  const inWindow = useStart(language, jointApi, propertyId, "window", load);
+
   const inForm = propertyId !== "" && detail?.startsWith("ji:") === true;
   useEffect(() => {
     if (active && !inForm) load();
   }, [active, inForm, load]);
+  const opened = inForm ? detail : null;
+  useEffect(() => {
+    if (opened !== null) inspectionOpened(propertyId);
+  }, [opened, propertyId]);
 
   if (inForm) {
     const inspectionId = detail.slice(3);
@@ -159,32 +160,26 @@ export function InspectionsPage({
   }
 
   const canRecord = may("joint_inspections.record");
-  const open = (inspectionId: string) => {
-    openPageInAddress("inspections", false, `ji:${inspectionId}`);
-  };
-  const startOne = (leaseId: string, kind: JointKind) =>
-    jointApi.start(propertyId, { lease_id: leaseId, kind }).then((made) => {
-      open(made.inspection_id);
-    });
+  const notRead = problem !== null && (
+    <div className="ui-notice warn" role="status">
+      <Icon name="alert" />
+      <p>{jt(language, problem)}</p>
+      {problem === "page_failed" && (
+        <button className="ui-btn" onClick={load} type="button">
+          {jt(language, "retry")}
+        </button>
+      )}
+    </div>
+  );
 
   if (data === null)
     return (
       <>
         <PageHeader />
-        {problem === null ? (
+        {notRead || (
           <p className="ui-muted" role="status">
             {jt(language, "page_loading")}
           </p>
-        ) : (
-          <div className="ui-notice warn" role="status">
-            <Icon name="alert" />
-            <p>{jt(language, problem)}</p>
-            {problem === "page_failed" && (
-              <button className="ui-btn" onClick={load} type="button">
-                {jt(language, "retry")}
-              </button>
-            )}
-          </div>
         )}
       </>
     );
@@ -250,6 +245,13 @@ export function InspectionsPage({
           summary.length > 0 ? summary.join(" · ") : jt(language, "sum_clear")
         }
       />
+      {inList.text !== null && (
+        <div className="ui-notice warn" role="alert">
+          <Icon name="alert" />
+          <p>{inList.text}</p>
+        </div>
+      )}
+      {notRead}
       <SubTabs
         current={tab}
         idPrefix="insp"
@@ -269,10 +271,10 @@ export function InspectionsPage({
             onAllDone={() => {
               setTab("done");
             }}
-            onStart={startOne}
             recent={finished
               .filter((row) => row.status === "DONE")
               .slice(0, RECENT_SHOWN)}
+            starter={inList}
             today={today}
           />
         )}
@@ -299,8 +301,9 @@ export function InspectionsPage({
           leases={data.property.leases}
           onClose={() => {
             setStarting(false);
+            inWindow.clear();
           }}
-          onStart={startOne}
+          starter={inWindow}
         />
       )}
     </>
@@ -411,7 +414,7 @@ function TodoTab({
   due,
   recent,
   canRecord,
-  onStart,
+  starter: { busy, start },
   onAllDone,
 }: {
   language: Language;
@@ -420,12 +423,10 @@ function TodoTab({
   due: DueItem[];
   recent: JointRow[];
   canRecord: boolean;
-  onStart: (leaseId: string, kind: JointKind) => Promise<void>;
+  starter: Starter;
   onAllDone: () => void;
 }) {
   const [all, setAll] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const shown = all ? due : due.slice(0, DUE_SHOWN);
   return (
     <>
@@ -477,12 +478,6 @@ function TodoTab({
           id="ih-due"
           title={jt(language, "due_t")}
         />
-        {error !== null && (
-          <div className="ui-notice warn" role="alert">
-            <Icon name="alert" />
-            <p>{error}</p>
-          </div>
-        )}
         {due.length === 0 ? (
           <EmptyState
             line={jt(language, "todo_none")}
@@ -499,16 +494,12 @@ function TodoTab({
                       <button
                         aria-label={`${jt(language, "start")} ${kindTitle(language, item.lease.unit_number, item.kind)}`}
                         className="ui-btn"
-                        disabled={busy !== null}
+                        disabled={busy}
                         onClick={() => {
-                          setBusy(key);
-                          setError(null);
-                          onStart(item.lease.lease_id, item.kind).catch(
-                            (caught: unknown) => {
-                              setError(startErrorText(language, caught));
-                              setBusy(null);
-                            },
-                          );
+                          void start({
+                            lease_id: item.lease.lease_id,
+                            kind: item.kind,
+                          });
                         }}
                         type="button"
                       >
@@ -820,18 +811,16 @@ function StartDialog({
   language,
   leases,
   canRecord,
-  onStart,
+  starter: { text, busy, start },
   onClose,
 }: {
   language: Language;
   leases: InspectionLeaseRow[];
   canRecord: boolean;
-  onStart: (leaseId: string, kind: JointKind) => Promise<void>;
+  starter: Starter;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const words = query.trim().toLowerCase();
   const found = leases
     .filter(
@@ -843,14 +832,6 @@ function StartDialog({
           .includes(words),
     )
     .slice(0, 8);
-  const start = (leaseId: string, kind: JointKind) => {
-    setBusy(true);
-    setError(null);
-    onStart(leaseId, kind).catch((caught: unknown) => {
-      setError(startErrorText(language, caught));
-      setBusy(false);
-    });
-  };
   const choice = (lease: InspectionLeaseRow, kind: JointKind) => {
     const live = kind === "MOVE_IN" ? lease.move_in : lease.move_out;
     if (live?.status === "DRAFT")
@@ -870,7 +851,7 @@ function StartDialog({
         className="ui-btn"
         disabled={busy}
         onClick={() => {
-          start(lease.lease_id, kind);
+          void start({ lease_id: lease.lease_id, kind });
         }}
         type="button"
       >
@@ -899,9 +880,9 @@ function StartDialog({
           value={query}
         />
       </div>
-      {error !== null && (
+      {text !== null && (
         <p className="ui-error" role="alert">
-          {error}
+          {text}
         </p>
       )}
       {found.length === 0 ? (
