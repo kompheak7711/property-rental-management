@@ -84725,6 +84725,18 @@
       "notes": "Joint Inspection, a step that the server does only after its answer was lost (task T123, UX-45). A Finish done late shows as done, also when a second Finish is refused or its read fails first. A change saved late is not called somebody else's change, and a read with more than that change is. The page says that both signatures were cleared after any read that shows it, until both are there again. A finished inspection with nothing left in the list says that it is finished, whatever step was lost or refused. The list names each saved tick that Good or \"Tenant caused\" takes off, and a meter photo that takes the place of a saved one, only after a read that worked."
     },
     {
+      "test_id": "TEST-FE-2992",
+      "upstream_ids": [
+        "UI-015",
+        "UI-017",
+        "DL-430"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, a refusal after somebody else's photo or after a press with no clear answer (task T123, UX-45). When Finish or a signature gets a 422 the form is read again, the cleared signatures show as gone and Finish is off. A photo that a read or the 404 of the server shows as gone is named as not in the inspection any more; another 404 does not say so. A 401 or 403 after a change, a removal or a Finish with no clear answer keeps the sentence that it is not known, and only until that press is settled. When the read after a step with no clear answer has more than the person's own change, the page says that someone changed the inspection."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"

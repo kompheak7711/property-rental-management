@@ -222,6 +222,10 @@ const TEXT = {
   ),
   not_through: englishOnly("This did not go through: {0}."),
   photo_removed: englishOnly("The photo is removed: {0}."),
+  // DL-430: the app does not know who removed it, so nobody is named.
+  photo_gone: englishOnly(
+    "The photo that you asked to remove is not in the inspection any more: {0}.",
+  ),
   tenant_signature: englishOnly("The tenant's signature"),
   staff_signature: englishOnly("The staff member's signature"),
   sign_out_q: englishOnly(
