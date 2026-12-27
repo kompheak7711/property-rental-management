@@ -21,6 +21,7 @@ import {
   JointInspectionForm,
   STATUS_TONE,
   type Starter,
+  inspectionOpened,
   kindTitle,
   useStart,
 } from "../joint/JointInspectionForm";
@@ -131,7 +132,7 @@ export function InspectionsPage({
       });
   }, [api, jointApi, propertyId]);
 
-  // Here and not in the tab or the window, so the message stays when another tab is opened (DL-432).
+  // Here and not in the tab or the window, so every tab shows what the list says (DL-432).
   const inList = useStart(language, jointApi, propertyId, "list", load);
   const inWindow = useStart(language, jointApi, propertyId, "window", load);
 
@@ -139,6 +140,10 @@ export function InspectionsPage({
   useEffect(() => {
     if (active && !inForm) load();
   }, [active, inForm, load]);
+  const opened = inForm ? detail : null;
+  useEffect(() => {
+    if (opened !== null) inspectionOpened(propertyId);
+  }, [opened, propertyId]);
 
   if (inForm) {
     const inspectionId = detail.slice(3);
@@ -155,25 +160,26 @@ export function InspectionsPage({
   }
 
   const canRecord = may("joint_inspections.record");
+  const notRead = problem !== null && (
+    <div className="ui-notice warn" role="status">
+      <Icon name="alert" />
+      <p>{jt(language, problem)}</p>
+      {problem === "page_failed" && (
+        <button className="ui-btn" onClick={load} type="button">
+          {jt(language, "retry")}
+        </button>
+      )}
+    </div>
+  );
 
   if (data === null)
     return (
       <>
         <PageHeader />
-        {problem === null ? (
+        {notRead || (
           <p className="ui-muted" role="status">
             {jt(language, "page_loading")}
           </p>
-        ) : (
-          <div className="ui-notice warn" role="status">
-            <Icon name="alert" />
-            <p>{jt(language, problem)}</p>
-            {problem === "page_failed" && (
-              <button className="ui-btn" onClick={load} type="button">
-                {jt(language, "retry")}
-              </button>
-            )}
-          </div>
         )}
       </>
     );
@@ -239,6 +245,13 @@ export function InspectionsPage({
           summary.length > 0 ? summary.join(" · ") : jt(language, "sum_clear")
         }
       />
+      {inList.text !== null && (
+        <div className="ui-notice warn" role="alert">
+          <Icon name="alert" />
+          <p>{inList.text}</p>
+        </div>
+      )}
+      {notRead}
       <SubTabs
         current={tab}
         idPrefix="insp"
@@ -401,7 +414,7 @@ function TodoTab({
   due,
   recent,
   canRecord,
-  starter: { text, busy, start },
+  starter: { busy, start },
   onAllDone,
 }: {
   language: Language;
@@ -465,12 +478,6 @@ function TodoTab({
           id="ih-due"
           title={jt(language, "due_t")}
         />
-        {text !== null && (
-          <div className="ui-notice warn" role="alert">
-            <Icon name="alert" />
-            <p>{text}</p>
-          </div>
-        )}
         {due.length === 0 ? (
           <EmptyState
             line={jt(language, "todo_none")}

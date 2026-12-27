@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { BackLink } from "../shell/backNav";
@@ -306,12 +307,37 @@ function errorText(language: Language, error: unknown): string {
 /** Each place on screen that can start an inspection: a form, a Lease card, the Inspections page. */
 interface StartPlace {
   key: string;
-  say: (key: string, text: string | null, busy?: boolean) => void;
+  place: string;
   notOpened?: () => void;
 }
 const startPlaces = new Set<StartPlace>();
 /** Each Lease and kind whose Start got no clear answer, until a 409 or a Start that works. */
 const lostStarts = new Set<string>();
+/** What each place, with its Property, says about its last Start, and if that is on its way. Kept
+ * here, so a form or a card that was closed and opened again says it too. */
+const said = new Map<string, { text: string | null; busy: boolean }>();
+const saidListeners = new Set<() => void>();
+const onSaid = (listener: () => void) => {
+  saidListeners.add(listener);
+  return () => {
+    saidListeners.delete(listener);
+  };
+};
+const say = (key: string, text: string | null, busy = false) => {
+  said.set(key, { text, busy });
+  saidListeners.forEach((listener) => {
+    listener();
+  });
+};
+
+/** An inspection opened on the Inspections page: what that page and the Lease cards said about a
+ * Start before goes. A form (`ji:`) says its own until it is closed. `lostStarts` stays. */
+export function inspectionOpened(propertyId: string) {
+  said.forEach(({ busy }, key) => {
+    if (!busy && key.startsWith(`${propertyId}:`) && !key.includes(":ji:"))
+      say(key, null);
+  });
+}
 
 /** Start or replace an inspection (DL-432). A late answer opens the new one only at the address and in
  * the `place` (with its Property) where the person pressed, also when that place was closed and opened
@@ -324,20 +350,21 @@ export function useStart(
   notOpened?: () => void,
 ) {
   const key = `${propertyId}:${place}`;
-  const [said, setSaid] = useState<
-    Partial<Record<string, { text: string | null; busy: boolean }>>
-  >({});
-  const say: StartPlace["say"] = useCallback((of, text, busy = false) => {
-    setSaid((old) => ({ ...old, [of]: { text, busy } }));
-  }, []);
   // In the same step as the draw, so an answer never meets the Property of the draw before.
   useLayoutEffect(() => {
-    const mine = { key, say, notOpened };
+    const mine = { key, place, notOpened };
     startPlaces.add(mine);
     return () => {
       startPlaces.delete(mine);
+      if (said.get(key)?.busy === true) return;
+      // The sentence goes when its form or card is closed. A place that is drawn again at once, or
+      // for another Property, is not closed.
+      queueMicrotask(() => {
+        if (![...startPlaces].some((one) => one.place === place))
+          said.delete(key);
+      });
     };
-  }, [key, say, notOpened]);
+  }, [key, place, notOpened]);
 
   const refusal = (what: string, caught: unknown): string => {
     const { status, detail, code } =
@@ -358,12 +385,7 @@ export function useStart(
   const start = async (body: Parameters<JointApi["start"]>[1]) => {
     const address = window.location.hash;
     const what = `${propertyId}:${body.lease_id}:${body.kind}`;
-    const tell = (text: string | null, busy?: boolean) => {
-      startPlaces.forEach((one) => {
-        one.say(key, text, busy);
-      });
-    };
-    tell(null, true);
+    say(key, null, true);
     let text: string;
     try {
       const made = await api.start(propertyId, body);
@@ -372,7 +394,7 @@ export function useStart(
         window.location.hash === address &&
         [...startPlaces].some((one) => one.key === key);
       if (isHere && confirmLeave()) {
-        tell(null);
+        say(key, null);
         openPageInAddress("inspections", false, `ji:${made.inspection_id}`);
         return;
       }
@@ -380,13 +402,14 @@ export function useStart(
     } catch (caught) {
       text = refusal(what, caught);
     }
-    tell(text);
+    say(key, text);
     startPlaces.forEach((one) => {
       if (one.key === key) one.notOpened?.();
     });
   };
 
-  const { text = null, busy = false } = said[key] ?? {};
+  const { text = null, busy = false } =
+    useSyncExternalStore(onSaid, () => said.get(key)) ?? {};
   const clear = () => {
     say(key, null);
   };
@@ -419,7 +442,7 @@ export function JointInspectionForm({
   // left.
   const [room, setRoom] = useState<number | null>(null);
   const [finished, setFinished] = useState<JointFinished | null>(null);
-  const replacement = useStart(language, api, propertyId, inspectionId);
+  const replacement = useStart(language, api, propertyId, `ji:${inspectionId}`);
   const current = useRef<JointInspection | null>(null);
   // The same as `waiting`, for a step that is on its way when the next one is pressed.
   const line = useRef(NOTHING_WAITS);
@@ -2247,7 +2270,9 @@ function DoneView({
   may: (capability: string) => boolean;
   replacement: Starter;
 }) {
-  const [replacing, setReplacing] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  // Open by itself when the form is opened again while a replacement is on its way or has an answer.
+  const replacing = pressed || replacement.busy || replacement.text !== null;
   const canReplace =
     inspection.status === "DONE" && may("joint_inspections.replace");
   const moveOut = inspection.kind === "MOVE_OUT";
@@ -2283,7 +2308,7 @@ function DoneView({
             <button
               className="ui-btn ji-noprint"
               onClick={() => {
-                setReplacing(true);
+                setPressed(true);
               }}
               type="button"
             >
@@ -2310,7 +2335,7 @@ function DoneView({
             inspection={inspection}
             language={language}
             onCancel={() => {
-              setReplacing(false);
+              setPressed(false);
               replacement.clear();
             }}
             replacement={replacement}

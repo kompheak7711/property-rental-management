@@ -81277,7 +81277,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/joint/JointInspections.test.tsx",
       "status": "implemented",
-      "notes": "Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-45). After no clear answer the page says that it is not known if the inspection was started, also after a later refusal, until a 409 or a Start that works. A late answer opens the new inspection only at the address, Property and Lease where the person pressed, and asks first when text there is not saved; otherwise that place says that it is started and where to look. Cancel of a replacement is off while it is on its way."
+      "notes": "Start of a Joint Inspection on the form (Replace), the Lease card, the Inspections page and its Start window (task T123, UX-45). After no clear answer the page says that it is not known if the inspection was started, also after a later refusal, until a 409 or a Start that works. A late answer opens the new inspection only at the address, Property and Lease where the person pressed, and asks first when changes on the form are not saved or a money window is open; otherwise that place says that it is started and where to look, also a form that was closed and opened again. Cancel of a replacement is off while it is on its way. On the Inspections page the message stands above the tabs until an inspection opens, and a list that cannot be read again says so, with Try again."
     },
     {
       "test_id": "TEST-FE-2670",
