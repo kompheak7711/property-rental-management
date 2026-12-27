@@ -5743,6 +5743,32 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-243, DL-406, DL-424, DL-426, DL-428, DL-430, DL-432, DL-434; UI-015, UI-017, UX-45, UX-46.
 - **Decision date:** 2026-12-27.
 
+## DL-438 — UI standard: the new design is decided and not built; page header, buttons and signs (UX-58 to UX-65)
+
+- **Type:** `OWNER DECISION` (owner, the design review of 23/12/2026 to 27/12/2026, "review finished."; task T76, 28/12/2026: "Yes", in answer to a question that held the line "Stop 2, T76. go, all recommended. UX-63 also names "Receive deposit" on Deposits held as a sign alone."). Documents only: no code, test, route, database, money rule or right changes.
+- **Before.** The standard held the rules of today's app and nothing of the new design. Some of them say the opposite of what the owner decided: UX-14 asks for an outline button where the new design has a sign with no border.
+- **The mark.** The new rules stand in a section of their own, `docs/UI_STANDARD.md` 3.9, with the list "Pages in the new design". The list is empty now. A page follows section 3.9 only when it is on the list, and there a rule of 3.9 wins over an older one. Every other page is checked against sections 3.1 to 3.8, whose text does not change. The pull request that builds a page adds it to the list. When a rule is built on every page, it moves to its place in 3.1 to 3.8 and the old one goes.
+- **The owner's words for each rule.** "All recommended" is the answer to a question that held the recommendation.
+  - UX-58 (Back link): 24/12/2026, "5. Yes to all three".
+  - UX-59 (the title stands once): 26/12/2026, "All recommended. Yet, Employees: title and card are employees."; then for every page "All recommended."; then for every page with tabs "all recommended."
+  - UX-60 (a step in a row): 25/12/2026, "1. yes / 2. Yes" and "all recommended". The question was if all pages follow Payments: "row actions as borderless icons, no labels above filters, and the green main button at the top of a page in words". One size in a column: 24/12/2026, "all button in column "Next step" must be the same size". No "more" menu was decided page by page, and for all pages with this entry. The buttons that keep their words: 25/12/2026, "all recommended." (Cash count) and "Change "Choose another Invoice" button to "Another Invoice" button." (Not matched); 26/12/2026, "All recommended." (Turn off).
+  - UX-61 (an opened record): 25/12/2026, for the Invoice and the Quotation "All recommended except 4. I want to choose Frame B md's proposal."; for the other pages "All recommended", for the employee on 26/12/2026. For the Receipt, 24/12/2026: "Use icon only & borderless for Reverse payment, Reprint, Send (later is other button?), Print receipt button." The place of the red sign is decided with this entry.
+  - UX-62 (an opened record on a phone): 24/12/2026, "A yes, B all recommended, C all recommended, D all recommended", to "Adjust, Void, Refund, Reverse payment stay rows with words. Phone has no tooltip." The Quotation and the Receipt: 25/12/2026.
+  - UX-63 (the main button): 25/12/2026, "undo it to word button: "Receive Payment" button." and the answer at UX-60. The two signs: 24/12/2026, "Use icon only & borderless for Clear and Receive payment buttons." and "Use icon only & borderless for Receive deposit."; on 25/12/2026 the owner kept both.
+  - UX-64 ("Add"): 24/12/2026, ""New Quotation" become "+ Quotation"", "we don't need word Customer, Just "Add" button is enough" and "so use add or new only for which page title already has the same word." Inspections: 25/12/2026 and 27/12/2026, "All recommended."
+  - UX-65 (one sign for one act): 24/12/2026, "design all recommended, agreed", to "Same sign for same act". 25/12/2026, "All recommended." (one sign for a new person) and "use icon the same as Unit" (a new Parking agreement).
+- **An iPad has no tooltip either.** Signs alone hold there too, from 640 px.
+- **The size of a sign.** 22 px in a row, and 28 px for PAY, so that its letters can be read. No size is set for the top of a page.
+- **Not the owner's word.** That a sign reaches 3:1 on its background (UI-007) follows from WCAG 2.2 AA (DL-074).
+- **Replaces, only on a page of the list.** The outline button of DL-309 for a step that is now a sign. The "More" menu on a phone (point 5) and "no icon-only button" of DL-277. "Back to" in the Back link, and a red button leftmost in a page head, of DL-389. The buttons that wrap under the title on a phone, of DL-390, for an opened record.
+- **Left out, not decided yet.** If a button in the head of a card is a sign or words. The two green buttons on Not matched are no rule; that is settled when the page is built.
+- **Not built by this entry.** All eight rules; the drawings of the signs, which each building pull request adds; and the other rules of the design review (lists, tables and filters; forms and dialogs; rights, charts, papers, notifications, words and the menu), which come in later entries.
+- **Built.** `docs/UI_STANDARD.md` (section 1 and section 3.9), `docs/006_UI_SPECIFICATION.md` (notes under UI-007 and UI-011) and `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rule 15).
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-074, DL-277, DL-309, DL-388, DL-389, DL-390; UI-007, UI-011, UX-02, UX-07, UX-09, UX-10, UX-12, UX-14, UX-34.
+- **Decision date:** 2026-12-28.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.
