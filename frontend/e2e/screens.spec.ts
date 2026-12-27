@@ -32,6 +32,8 @@
 // A form that opens from another form on a phone stays open (check 23), and one Back closes it.
 // When the confirm step of Receive payment closes after no clear answer, the warning on the form is
 // in view (check 24, UX-42, UX-45).
+// When the list of buildings could not be loaded, the open menu says so, and New Unit shows the
+// Building box with a notice and Retry (check 25, UX-45).
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
@@ -2067,6 +2069,172 @@ for (const [width, height] of [
       problems,
       `${title}: after Cancel the warning is not in view: ${problems.join("; ")}`,
     ).toEqual([]);
+  });
+}
+
+// 25. The list of buildings could not be loaded (T110, UX-45, DL-250). The recorded data has no
+//     buildings and no Unit setup lists, so the check adds made-up ones: two buildings, one floor
+//     and one Unit Type. Building Two is chosen in the menu, then the app is opened again and every
+//     read of the buildings fails (500). The open menu shows the notice with Retry. New Unit shows
+//     the Building box on Building Two, and a notice with Retry inside the window. The page is not
+//     wider than the window. One picture of the menu and one of New Unit, at each size.
+const MADE_UP_BUILDINGS = ["Building One", "Building Two"].map(
+  (name, index) => ({
+    building_id: `00000000-0000-4000-8000-00000000025${String(index + 1)}`,
+    property_id: "00000000-0000-4000-8000-000000000250",
+    name_en: name,
+    name_km: null,
+    address_text: null,
+    description: null,
+    takes_short_stays: false,
+    sort_order: index,
+    removed: false,
+    unit_count: 0,
+    version: 1,
+  }),
+);
+const madeUpSetupItem = (kind: string, code: string, name: string) => ({
+  item_id: `made-up-${code}`,
+  list_kind: kind,
+  code,
+  name_en: name,
+  name_km: null,
+  sort_order: 0,
+  removed: false,
+  in_use: false,
+  version: 1,
+  feature_type_item_id: null,
+});
+const MADE_UP_UNIT_SETUP = {
+  lists: {
+    FLOOR: [madeUpSetupItem("FLOOR", "F001", "Floor 1")],
+    UNIT_TYPE: [madeUpSetupItem("UNIT_TYPE", "STUDIO", "Studio")],
+    VIEW: [],
+    KITCHEN: [],
+    ROOM_FEATURE: [],
+    FEATURE_TYPE: [],
+    UNIT_FEATURE: [],
+    ITEM_TYPE: [],
+    PARKING_TYPE: [],
+  },
+  can_manage: true,
+};
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  const size = `${String(width)}×${String(height)}`;
+  const title = `buildings could not be loaded, Units, en at ${size}`;
+  test(title, async ({ page }) => {
+    const units = SCREENS.find((item) => item.name === "units");
+    if (units === undefined) throw new Error("no screen units");
+    await page.setViewportSize({ width, height });
+    await open(page, units, { "chetana.language": "en" });
+    let fails = false;
+    await page.route(
+      (url) =>
+        /^\/properties\/[^/]+\/(buildings|unit-setup)$/.test(url.pathname),
+      async (route) => {
+        const buildings = new URL(route.request().url()).pathname.endsWith(
+          "/buildings",
+        );
+        await route.fulfill({
+          status: buildings && fails ? 500 : 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            buildings && fails
+              ? {}
+              : {
+                  data: buildings
+                    ? { items: MADE_UP_BUILDINGS, can_manage: true }
+                    : MADE_UP_UNIT_SETUP,
+                },
+          ),
+        });
+      },
+    );
+    const newUnit = page.getByRole("button", { name: "New Unit", exact: true });
+    const menu = page.locator("#shell-nav");
+    const menuButton = page.getByRole("button", { name: "Menu", exact: true });
+    /** Opens the app again; on a phone the menu is opened too. */
+    const openAgain = async () => {
+      await page.reload();
+      await expect(newUnit).toBeVisible({ timeout: 30_000 });
+      if (await menuButton.isVisible()) await menuButton.click();
+      await expect(
+        menu.getByLabel("Building", { exact: true }),
+        `${title}: the check proves nothing here: the menu has no Building switch`,
+      ).toBeVisible();
+    };
+    const shot = async (state: string) => {
+      await page.waitForTimeout(600);
+      await page.screenshot({
+        path: join(
+          SHOTS,
+          `buildings-failed-${String(width)}x${String(height)}-${state}.png`,
+        ),
+      });
+    };
+
+    await openAgain();
+    await menu
+      .getByLabel("Building", { exact: true })
+      .selectOption({ label: "Building Two" });
+    fails = true;
+    await openAgain();
+    const menuNotice = menu.locator(".ui-notice:visible").filter({
+      hasText: "The list of buildings could not be loaded. Press Retry.",
+    });
+    await expect(
+      menuNotice.getByRole("button", { name: "Retry", exact: true }),
+      `${title}: the open menu shows no notice with Retry`,
+    ).toBeVisible();
+    await shot("menu");
+    const closeMenu = page.getByRole("button", {
+      name: "Close the menu",
+      exact: true,
+    });
+    if (await closeMenu.isVisible()) await closeMenu.click();
+
+    await newUnit.click();
+    const dialog = page.getByRole("dialog", { name: "New Unit" });
+    await expect(dialog).toBeVisible();
+    await shot("new-unit");
+    const problems: string[] = [];
+    const box = dialog
+      .getByLabel(/^Building/)
+      .and(page.locator("select:visible"));
+    if ((await box.count()) !== 1)
+      problems.push(
+        "New Unit shows no Building box after the list of buildings failed",
+      );
+    else {
+      const shown = await box.evaluate(
+        (el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? "",
+      );
+      if (shown !== "Building Two")
+        problems.push(
+          `the Building box shows "${shown}", and Building Two is chosen in the menu`,
+        );
+    }
+    const notice = dialog.locator(".ui-notice:visible").filter({
+      hasText:
+        "The list of buildings could not be loaded, so this list may be old. Press Retry.",
+    });
+    const retry = notice.getByRole("button", { name: "Retry", exact: true });
+    if ((await retry.count()) !== 1)
+      problems.push(
+        "New Unit shows no notice with Retry after the list of buildings failed",
+      );
+    const wide = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    );
+    if (wide > width + 1)
+      problems.push(
+        `the page is ${String(wide)} px wide in a ${String(width)} px window`,
+      );
+    expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
   });
 }
 
