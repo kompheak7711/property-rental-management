@@ -1782,10 +1782,11 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
     "PAYMENT_REVERSAL_BLOCKED",
   );
   const NO_RIGHT = error("a 403", 403, "FORBIDDEN");
+  const NOT_FOUND = error("a 404", 404, "NOT_FOUND");
   const REFUSALS = [
     error("a 401", 401, "UNAUTHENTICATED"),
     NO_RIGHT,
-    error("a 404", 404, "NOT_FOUND"),
+    NOT_FOUND,
     CONFLICT,
     error("a 412", 412, "PRECONDITION_FAILED"),
     error("a 422", 422, "VALIDATION_ERROR"),
@@ -1970,21 +1971,23 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
     };
   };
 
-  it("TEST-FE-2957 (UX-45, DL-397) Reprint and Reverse payment: after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on; the reason stays locked, and every press sends the same key and reason; a refusal with nothing unknown before it says what it said, but a first conflict in Reverse payment says that the payment changed and turns the button off", async () => {
+  it("TEST-FE-2957 (UX-45, DL-397) Reprint and Reverse payment: after a press with no clear answer a later refusal says that it is not known, never that it was not recorded or not reversed, and turns the button off; no answer again, or a press that is never sent, keeps the button on; the reason stays locked, and every press sends the same key and reason; a refusal with nothing unknown before it says what it said, but in Reverse payment a refusal with words of its own says those, and a first conflict says that the payment changed and turns the button off", async () => {
     for (const step of STEPS) {
       const reverses = step.command === "reversePayment";
       const plain = windowWith(step, step.refused, "on", "open");
       const conflict = reverses
-        ? windowWith(step, PAYMENT_CHANGED, "off", "open")
+        ? windowWith(step, PAYMENT_CHANGED, "off", "not there")
         : plain;
       const again = windowWith(step, step.again, "on", "locked");
       const notKnown = windowWith(step, step.notKnown, "off", "locked");
       const rows: [presses: Answer[], wanted: string, sent?: number][] = [
-        // Nothing is unknown.
-        ...[...REFUSALS, NEVER_SENT].map((refusal): [Answer[], string] => [
-          [refusal],
-          refusal === CONFLICT ? conflict : plain,
-        ]),
+        // Nothing is unknown. Reverse payment has words of its own for a 404 (TEST-FE-2999).
+        ...[...REFUSALS, NEVER_SENT]
+          .filter((refusal) => !reverses || refusal !== NOT_FOUND)
+          .map((refusal): [Answer[], string] => [
+            [refusal],
+            refusal === CONFLICT ? conflict : plain,
+          ]),
         // In Reverse payment the button is off, so the second press sends nothing.
         [[CONFLICT, CONFLICT], conflict, reverses ? 1 : 2],
         // One press got no clear answer.
@@ -2656,7 +2659,7 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
     report("The focus while the Customer card is read again");
   });
 
-  it("TEST-FE-2981 (UX-42, UX-45) Reverse payment refused as a conflict at its first press says that the payment changed and turns the button off; Cancel or Escape then reads the Receipt and the Customer card again, the Receipt stays with its three buttons off until a read works, a read that fails says so with Retry, the focus goes to the message, and the window opens empty with a new key; every other refusal, but not a closed Final Settlement or moved money, keeps its words, and Cancel after it reads nothing", async () => {
+  it("TEST-FE-2981 (UX-42, UX-45) Reverse payment refused as a conflict at its first press says that the payment changed and turns the button off; Cancel or Escape then reads the Receipt and the Customer card again, the Receipt stays with its three buttons off until a read works, a read that fails says so with Retry, the focus goes to the message, and the window opens empty with a new key; a payment that is in use, and every refusal that is not one with words of its own, keep their words, and Cancel after them reads nothing", async () => {
     const CHANGED_NOT_READ =
       "This payment changed meanwhile, and the Receipt could not be loaded again. This page may be old. Press Retry.";
     /** The Receipt on the page, what is said about its read, its buttons and its Reprints card. */
@@ -2699,7 +2702,9 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       ],
       ...[
         error("a 400", 400, "BAD_REQUEST"),
-        ...REFUSALS.filter((refusal) => refusal !== CONFLICT),
+        ...REFUSALS.filter(
+          (refusal) => refusal !== CONFLICT && refusal !== NOT_FOUND,
+        ),
         NEVER_SENT,
       ].map((refusal): [Answer, string] => [refusal, plain]),
     ];
@@ -2736,7 +2741,7 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       await page.press(REVERSE, CONFLICT, after);
       check(
         where,
-        windowWith(REVERSE, PAYMENT_CHANGED, "off", "open"),
+        windowWith(REVERSE, PAYMENT_CHANGED, "off", "not there"),
         windowNow(REVERSE),
       );
       await page.press(REVERSE, CONFLICT);
@@ -2920,7 +2925,7 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
     // 1. What stays as it is.
     const notKnown = windowWith(REVERSE, REVERSE.notKnown, "off", "locked");
     const stays: [presses: Answer[], wanted: string][] = [
-      [[CONFLICT], windowWith(REVERSE, PAYMENT_CHANGED, "off", "open")],
+      [[CONFLICT], windowWith(REVERSE, PAYMENT_CHANGED, "off", "not there")],
       [[NO_RIGHT], windowWith(REVERSE, REVERSE.refused, "on", "open")],
       [[NO_ANSWER, CLOSED], notKnown],
       [[NO_ANSWER, MOVED], notKnown],
@@ -2950,7 +2955,7 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       for (const how of ["Cancel", "Escape"] as const) {
         let where = `Reverse payment, ${refusal.how}`;
         const page = await open(refusal);
-        const refused = windowWith(REVERSE, says, "off", "open");
+        const refused = windowWith(REVERSE, says, "off", "not there");
         check(where, refused, windowNow(REVERSE));
         await page.press(REVERSE, refusal);
         check(
@@ -3188,5 +3193,328 @@ describe("UX-45 Reprint and Reverse payment after no clear answer", () => {
       }
     }
     reportFirst("The words after a reversal while the Receipt is read again");
+  });
+
+  // Task T128 part 2: Reverse payment, refused for good.
+  const CREDIT_STAYS = error(
+    "a 409 that Credit stays with its Customer",
+    409,
+    "PAYMENT_REVERSAL_CREDIT_STAYS",
+  );
+  const STAYS_SAYS =
+    "The payment was not reversed. Some of its money became Customer Credit that must stay with its Customer, so it cannot be reversed here.";
+  const NOT_FOUND_SAYS =
+    "The payment was not reversed. The app could not find it, or your account has no right to reverse it.";
+
+  /** Opens the page and the window of Reverse payment, and presses its button for each answer. */
+  const openReverse = async (server: Server, ...presses: Answer[]) => {
+    const page = await openBeside(server);
+    await pressButton(REVERSE.name);
+    for (const one of presses) await page.press(REVERSE, one);
+    return page;
+  };
+  /** The message and the buttons of the window; TEST-FE-3001 checks what else it shows. */
+  const wordsAndButtons = (shown: string) =>
+    shown.replace(/, reason [a-z ]+$/, "");
+
+  /** The words, the button that is off, and Cancel and Escape after a refusal for good. */
+  const checkRefusedForGood = async (refusal: Answer, says: string) => {
+    const refused = wordsAndButtons(
+      windowWith(REVERSE, says, "off", "not there"),
+    );
+    for (const how of ["Cancel", "Escape"] as const) {
+      let where = `Reverse payment, ${refusal.how}`;
+      const page = await openReverse(PAID, refusal);
+      check(where, refused, wordsAndButtons(windowNow(REVERSE)));
+      await page.press(REVERSE, refusal);
+      check(
+        `${where}, pressed again`,
+        `${refused}, sent 1 time(s)`,
+        `${wordsAndButtons(windowNow(REVERSE))}, sent ${String(page.reversals.length)} time(s)`,
+      );
+      const sent = page.reversals.length;
+
+      // Nothing changed, so the Receipt is not old and nothing is read.
+      await leaveWindow(how);
+      where = `${where}, then ${how}`;
+      check(
+        where,
+        "no window, Reverse payment on, Reprint on, Print Receipt on, 1 read(s) of the Receipt",
+        `${windowNow(REVERSE)}, ${["Reverse payment", "Reprint", "Print Receipt"].map((name) => buttonIn(document, name)).join(", ")}, ${page.receiptReads()}`,
+      );
+      checkCard(`${where}, the Customer card`, page, PAID, 1);
+      check(`${where}, the focus`, 'on "Reverse payment"', focusPlace());
+
+      await pressButton(REVERSE.name);
+      check(
+        `${where}, opened again`,
+        `${windowWith(REVERSE, null, "on", "open")}, "" with ""`,
+        `${windowNow(REVERSE)}, ${reasonNow()}`,
+      );
+      await page.press(REVERSE, refusal);
+      const keys = page.reversals.map((call) => call[2]);
+      check(
+        `${where}, opened again and pressed`,
+        `${refused}, with a new key`,
+        `${wordsAndButtons(windowNow(REVERSE))}, ${keys.length === sent + 1 && !keys.slice(0, sent).includes(keys[sent] ?? "") ? "with a new key" : "without a new key"}`,
+      );
+    }
+  };
+
+  /** After a press with no clear answer this refusal proves nothing, and Cancel reads again. */
+  const checkNotKnown = async (refusal: Answer) => {
+    const where = `Reverse payment, no answer and then ${refusal.how}`;
+    const page = await openReverse(PAID, NO_ANSWER, refusal);
+    check(
+      where,
+      windowWith(REVERSE, REVERSE.notKnown, "off", "locked"),
+      windowNow(REVERSE),
+    );
+    await leaveWindow("Cancel");
+    check(
+      `${where}, then Cancel`,
+      "no window, 2 read(s) of the Receipt",
+      `${windowNow(REVERSE)}, ${page.receiptReads()}`,
+    );
+  };
+
+  it("TEST-FE-2997 (UX-42, UX-45) Reverse payment refused at its first press because Credit must stay with its Customer says so and turns the button off; Cancel or Escape after it reads nothing and puts the focus back on Reverse payment, and the window opens empty with a new key; a plain conflict still says that the payment changed, and after a press with no clear answer it is still not known", async () => {
+    // 1. What stays as it is.
+    await openReverse(PAID, CONFLICT);
+    check(
+      "Reverse payment, a 409",
+      wordsAndButtons(windowWith(REVERSE, PAYMENT_CHANGED, "off", "not there")),
+      wordsAndButtons(windowNow(REVERSE)),
+    );
+    await checkNotKnown(CREDIT_STAYS);
+    reportFirst("Reverse payment, the answers that keep their words");
+
+    // 2. The new refusal.
+    await checkRefusedForGood(CREDIT_STAYS, STAYS_SAYS);
+    reportFirst(`Reverse payment, ${CREDIT_STAYS.how}`);
+  });
+
+  it("TEST-FE-2999 (UX-42, UX-45) Reverse payment refused at its first press because the payment is not found says that the app could not find it or that the account has no right to reverse it, and turns the button off; Cancel or Escape after it reads nothing and puts the focus back on Reverse payment, and the window opens empty with a new key; every other plain refusal, and a Reprint that is not found, still say to try again, and after a press with no clear answer it is still not known", async () => {
+    // 1. What stays as it is.
+    for (const refusal of [
+      error("a 400", 400, "BAD_REQUEST"),
+      ...REFUSALS.filter((one) => one !== CONFLICT && one !== NOT_FOUND),
+      REUSED_KEY,
+      NEVER_SENT,
+    ]) {
+      await openReverse(PAID, refusal);
+      check(
+        `Reverse payment, ${refusal.how}`,
+        windowWith(REVERSE, REVERSE.refused, "on", "open"),
+        windowNow(REVERSE),
+      );
+    }
+    const page = await openBeside(PAID);
+    await pressButton(REPRINT.name);
+    await page.press(REPRINT, NOT_FOUND);
+    check(
+      `Reprint, ${NOT_FOUND.how}`,
+      windowWith(REPRINT, REPRINT.refused, "on", "open"),
+      windowNow(REPRINT),
+    );
+    await checkNotKnown(NOT_FOUND);
+    reportFirst("The answers that keep their words");
+
+    // 2. The payment is not found.
+    await checkRefusedForGood(NOT_FOUND, NOT_FOUND_SAYS);
+    reportFirst(`Reverse payment, ${NOT_FOUND.how}`);
+  });
+
+  it("TEST-FE-3001 (UX-45) after a refusal for good the window of Reverse payment shows only its title, why the payment is not reversed, Cancel and the red button, which is off: no line of what a reversal would undo, no reason field and no words about the Receipt after it; opened again it shows them all; a payment that is in use keeps the lines, and after a refusal to try again, no clear answer or a refusal after one the lines and the reason stay", async () => {
+    const line = (amount: number) => ({
+      kind: "INVOICE" as const,
+      invoiceId: "inv-7",
+      invoiceNumber: "INV260007",
+      category: "RENT",
+      dueDate: "2026-10-05",
+      depositType: null,
+      amount,
+    });
+    const noInvoice = {
+      invoiceId: null,
+      invoiceNumber: null,
+      category: null,
+      dueDate: null,
+    };
+    const paid = (lines: ReceiptView["lines"]): Server => {
+      const usdCents = lines.reduce((sum, one) => sum + one.amount, 0);
+      return {
+        ...PAID,
+        view: {
+          ...RECEIPT,
+          currency: "USD",
+          receivedMinor: usdCents,
+          usdCents,
+          rate: null,
+          left: 0,
+          lines,
+        },
+      };
+    };
+    /** It paid an Invoice and its late-payment charge, and the rest was kept as Credit. */
+    const withCredit = paid([
+      line(31_000),
+      { ...line(2_500), kind: "LATE_PAYMENT_CHARGE", category: null },
+      { ...noInvoice, kind: "CREDIT", depositType: null, amount: 9_500 },
+    ]);
+    const withDeposit = paid([
+      line(31_000),
+      {
+        ...noInvoice,
+        kind: "DEPOSIT",
+        depositType: "SECURITY",
+        amount: 45_000,
+      },
+    ]);
+
+    const TITLE = '"Reverse payment RCP260045?"';
+    const LINES = [
+      '"INV260007: owed again"',
+      '"$310.00"',
+      '"INV260007: owed again"',
+      '"$25.00"',
+      '"Customer Credit taken back"',
+      '"$95.00"',
+      '"Payment reversed"',
+      '"$430.00"',
+    ];
+    const reasonFields = (state: "open" | "locked") => [
+      `the field "Reason" ${state}`,
+      `the field "More detail" ${state}`,
+      '"The Receipt keeps its number and is marked REVERSED. Record the right payment after this."',
+    ];
+    const CANCEL = 'the button "Cancel" on';
+    const redButton = (state: "on" | "off") =>
+      `the button "Reverse payment" ${state}`;
+
+    /** Each thing in the window, from top to bottom. */
+    const partsNow = () =>
+      [
+        ...(screen
+          .queryByRole("dialog")
+          ?.querySelectorAll("h2, dt, dd, label, p, button") ?? []),
+      ].map((entry) => {
+        if (entry instanceof HTMLLabelElement) {
+          const field = document.getElementById(entry.htmlFor);
+          return `the field "${entry.firstChild?.textContent ?? ""}" ${field?.hasAttribute("disabled") === true ? "locked" : "open"}`;
+        }
+        const text = `"${entry.textContent.trim()}"`;
+        return entry instanceof HTMLButtonElement
+          ? `the button ${text} ${entry.disabled ? "off" : "on"}`
+          : text;
+      });
+    const checkParts = (where: string, wanted: string[]) => {
+      const found = partsNow();
+      const more = found.filter((one) => !wanted.includes(one));
+      const gone = wanted.filter((one) => !found.includes(one));
+      const only = `only ${wanted.join(", ")}`;
+      const faulty = [
+        ...(more.length > 0 ? [`also ${more.join(", ")}`] : []),
+        ...(gone.length > 0 ? [`not ${gone.join(", ")}`] : []),
+      ].join(", but ");
+      check(
+        where,
+        only,
+        found.join() === wanted.join()
+          ? only
+          : faulty || `another order: ${found.join(", ")}`,
+      );
+    };
+
+    const refusals: [refusal: Answer, says: string][] = [
+      [CONFLICT, PAYMENT_CHANGED],
+      [
+        error(
+          "a 409 that the Final Settlement is closed",
+          409,
+          "FINAL_SETTLEMENT_CLOSED",
+        ),
+        "The payment was not reversed. It is part of a closed Final Settlement, so it cannot be reversed here.",
+      ],
+      [
+        error("a 409 that the money was moved", 409, "ALLOCATION_MOVED"),
+        "The payment was not reversed. Some of its money was moved after it was received, so it cannot be reversed here.",
+      ],
+      [CREDIT_STAYS, STAYS_SAYS],
+      [NOT_FOUND, NOT_FOUND_SAYS],
+    ];
+    const opened = [
+      TITLE,
+      ...LINES,
+      ...reasonFields("open"),
+      CANCEL,
+      redButton("on"),
+    ];
+    const withReason = (
+      says: string,
+      state: "open" | "locked",
+      button: "on" | "off",
+    ) => [
+      TITLE,
+      ...LINES,
+      ...reasonFields(state),
+      `"${says}"`,
+      CANCEL,
+      redButton(button),
+    ];
+
+    // 1. What stays as it is.
+    const IN_USE =
+      '"This payment also paid a Security Deposit, its Customer Credit was used, or it was refunded. Undo those first, then reverse the payment."';
+    await openReverse(withCredit);
+    checkParts("Reverse payment, opened", opened);
+    await openReverse(withCredit, BLOCKED);
+    checkParts(`Reverse payment, ${BLOCKED.how}`, [
+      TITLE,
+      ...LINES,
+      IN_USE,
+      CANCEL,
+    ]);
+    await openReverse(withDeposit);
+    checkParts("Reverse payment of a payment that also paid a deposit", [
+      TITLE,
+      '"INV260007: owed again"',
+      '"$310.00"',
+      '"Deposits"',
+      '"$450.00"',
+      '"Payment reversed"',
+      '"$760.00"',
+      IN_USE,
+      CANCEL,
+    ]);
+    await openReverse(withCredit, NO_RIGHT);
+    checkParts(
+      `Reverse payment, ${NO_RIGHT.how}`,
+      withReason(REVERSE.refused, "open", "on"),
+    );
+    await openReverse(withCredit, NO_ANSWER);
+    checkParts(
+      "Reverse payment, no answer",
+      withReason(REVERSE.again, "locked", "on"),
+    );
+    for (const refusal of [BLOCKED, ...refusals.map(([one]) => one)]) {
+      await openReverse(withCredit, NO_ANSWER, refusal);
+      checkParts(
+        `Reverse payment, no answer and then ${refusal.how}`,
+        withReason(REVERSE.notKnown, "locked", "off"),
+      );
+    }
+    report("The window of Reverse payment that keeps its lines");
+
+    // 2. Each refusal for good.
+    for (const [refusal, says] of refusals) {
+      const where = `Reverse payment, ${refusal.how}`;
+      await openReverse(withCredit, refusal);
+      checkParts(where, [TITLE, `"${says}"`, CANCEL, redButton("off")]);
+      await leaveWindow("Cancel");
+      await pressButton(REVERSE.name);
+      checkParts(`${where}, then Cancel, opened again`, opened);
+    }
+    report("The window of Reverse payment after a refusal for good");
   });
 });

@@ -17,6 +17,7 @@ from property_rental.payment_allocation import (
     AllocationConflictError,
     AllocationIdempotencyKeyReused,
 )
+from property_rental.payment_full_reversal import PaymentReversalBlockedError
 from property_rental.payment_move import (
     PaymentMoveConflictError,
     PaymentMoveInvalidError,
@@ -248,3 +249,96 @@ def test_the_one_call_reversal_names_a_moved_or_relied_on_allocation() -> None:
     status, code = _reverse(unnamed)
     assert status == 409 and code not in {"ALLOCATION_MOVED", "FINAL_SETTLEMENT_CLOSED"}
     assert _reverse(AllocationIdempotencyKeyReused("reused")) == (409, "IDEMPOTENCY_KEY_REUSED")
+
+
+# The two database messages of a Credit that must stay with its Customer (migrations 96 and 85).
+CREDIT_STAYS_MESSAGES = (
+    "A Credit released to a Customer other than the payer stays with that Customer; apply it to "
+    "that Customer's obligations or refund it to that Customer",
+    "A Credit released from a moved Payment stays with its Customer; apply it to that Customer's "
+    "Invoices",
+)
+
+
+def _conflict(message: str) -> AllocationConflictError:
+    error = AllocationConflictError("Payment state changed; inspect the current state")
+    error.__cause__ = _DatabaseRefusal(message)
+    return error
+
+
+def _refusal(route: str, error: Exception) -> tuple[int, dict[str, object]]:
+    """The answer of one of the three reversal routes when its command raises this error."""
+    flow = AllocationFlow(error=error)
+    path, capability, body = {
+        "full-reversal": (
+            f"payments/{flow.payment}/full-reversal",
+            "payments.reverse",
+            {"reason": "Wrong payment method", "expected_status": "RECEIVED"},
+        ),
+        "payment": (
+            f"payments/{flow.payment}/reverse",
+            "payments.reverse",
+            {"reason": "Wrong payment method", "expected_status": "RECEIVED"},
+        ),
+        "allocation": (
+            f"payment-allocations/{flow.allocation}/reverse",
+            "payments.allocations.reverse",
+            {"reason": "Correct target"},
+        ),
+    }[route]
+    who = actor(flow.prop, capability)
+    answer = allocation_api(flow, who).post(
+        f"/api/v1/{path}",
+        json=body,
+        headers={**mutation_headers(), "X-Billing-Actor-ID": who.actor_id},
+    )
+    # No text of the database, and none of the service, is in the answer.
+    for text in (str(error), str(error.__cause__), "apply it to", "A Credit released"):
+        assert text not in answer.text, f"{route}: the answer holds the inner text {text!r}"
+    return answer.status_code, answer.json()["error"]
+
+
+def test_the_one_step_reversal_names_a_credit_that_stays_with_its_customer() -> None:
+    """T128 part 2: a Credit that must stay with its Customer has a code of its own."""
+    # What stays as it is: every other refusal of the one-step reversal.
+    others: list[tuple[Exception, str]] = [
+        *(
+            (_conflict(message), refusal.code)
+            for message, refusal in ALLOCATION_REVERSAL_REFUSALS.items()
+        ),
+        (_conflict("Payment state changed"), "CONFLICT"),
+        (_conflict(f"{CREDIT_STAYS_MESSAGES[0]}."), "CONFLICT"),
+        (_conflict(CREDIT_STAYS_MESSAGES[1].partition(";")[0]), "CONFLICT"),
+        (AllocationConflictError("Payment changed while it was read"), "CONFLICT"),
+        (AllocationIdempotencyKeyReused("key was reused"), "IDEMPOTENCY_KEY_REUSED"),
+        (PaymentReversalBlockedError(("DEPOSIT_LINE",)), "PAYMENT_REVERSAL_BLOCKED"),
+    ]
+    for error, code in others:
+        status, found = _refusal("full-reversal", error)
+        assert (status, found["code"]) == (409, code), f"full-reversal, {error.__cause__ or error}"
+    # The two other reversal routes answer as before.
+    for route in ("payment", "allocation"):
+        for message in CREDIT_STAYS_MESSAGES:
+            status, found = _refusal(route, _conflict(message))
+            assert (status, found["code"]) == (409, "CONFLICT"), f"{route}, {message}"
+
+    # The one-step reversal names both cases.
+    answers = {
+        message: _refusal("full-reversal", _conflict(message)) for message in CREDIT_STAYS_MESSAGES
+    }
+    faults = [
+        f"{message!r}: expected 409 PAYMENT_REVERSAL_CREDIT_STAYS; got {status} {found['code']}"
+        for message, (status, found) in answers.items()
+        if (status, found["code"]) != (409, "PAYMENT_REVERSAL_CREDIT_STAYS")
+    ]
+    assert not faults, (
+        "POST /payments/{id}/full-reversal, a Credit that must stay with its Customer (the window "
+        'shows CONFLICT as "This payment changed meanwhile", which is not true):\n'
+        + "\n".join(faults)
+    )
+    for _, found in answers.values():
+        assert found["rule_ids"] == ["BR-CREDIT-014"]
+        assert found["message"] == (
+            "Some of this payment's money became Customer Credit that must stay with its "
+            "Customer, so the payment cannot be reversed."
+        )
