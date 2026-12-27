@@ -93,12 +93,19 @@ export const boxesOf = ({ lines = [], keys = {}, meters = [] }: JointChanges) =>
     meters.map(({ utility_type }) => utility_type),
   ]);
 
-/** The form that shows `inspection` has the boxes named in `changes`: a Note only on a line that is
- * Broken or Missing, "What other keys" only with Other keys above 0, and nothing after Finish. */
+/** "What other keys" has a box with Other keys above 0, and while a text of it is saved (DL-436). A
+ * text that only waits gives it no box. */
+export const hasOtherBox = (form: JointInspection, saved: JointInspection) =>
+  (form.keys.other_keys ?? 0) > 0 || saved.keys.other_keys_note !== null;
+
+/** The `form`, what is `saved` with the changes that wait, has the boxes named in `changes`: a Note
+ * only on a line that is Broken or Missing, "What other keys" as above, and nothing after Finish. */
 export function hasBox(
-  { status, lines, keys, meters }: JointInspection,
+  form: JointInspection,
   changes: JointChanges,
+  saved: JointInspection,
 ): boolean {
+  const { status, lines, meters } = form;
   return (
     status === "DRAFT" &&
     (changes.lines ?? []).every((box) =>
@@ -107,8 +114,7 @@ export function hasBox(
           line_id === box.line_id && result !== null && result !== "GOOD",
       ),
     ) &&
-    (changes.keys?.other_keys_note === undefined ||
-      (keys.other_keys ?? 0) > 0) &&
+    (changes.keys?.other_keys_note === undefined || hasOtherBox(form, saved)) &&
     (changes.meters ?? []).every((box) =>
       meters.some(({ utility_type }) => utility_type === box.utility_type),
     )

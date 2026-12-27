@@ -179,6 +179,8 @@ These rules point to `006`. They do not repeat its text.
 | UX-50 | Dates are dd/mm/yyyy. Every number, date and amount is in Latin digits (0 to 9), in English and in Khmer, on the screen and on the paper sheets. An empty value shows "—", never a blank and never a 0 the server did not send. | `dayText` (`shell/format.ts`) | DL-074, UI-013, DL-390 | TEST-FE-2793, 2795, 2797 and 2799 (Ledger second reads), TEST-FE-2805, 2807 and 2809 (the number in a Ledger saved message), TEST-FE-2800 and 2802 (report registers), TEST-FE-2804 (Latest Receipts), TEST-FE-2903 (Fund transfer with no clear rate shows "You receive —"), review |
 | UX-57 | While the language switch is off, every screen is in English and shows no language switch, also in a browser that has Khmer saved. A new screen text needs English only, written with `englishOnly("...")`; a new server refusal is written with `ENGLISH_ONLY`. Khmer text that exists stays, with its tests. When a change makes a Khmer text wrong, the text becomes `englishOnly`. A new screen check runs in English only. Words that go to another person in Khmer, or are saved in Khmer, keep both languages: the bots, the PDFs, the paper sheets, the notices and the viewing messages. | `languageSwitchOn`, `englishOnly` (`signInText.ts`), `ENGLISH_ONLY` (`shell/serverText.ts`) | DL-406 | TEST-FE-2894, TEST-FE-2898 (a text written with `englishOnly`) |
 
+**UX-45 on the Joint Inspection form.** A change that is not saved stays on the form and is listed beside the value saved now, and the person decides (DL-420). Text in a box is not saved over somebody else's and not lost, and leaving the page asks first (DL-424). A photo, a signature, a removal and Finish are named when they do not go through (DL-426). A step saved late is not called refused or somebody else's change (DL-428). A refused Finish or signature reads the form again, and a later refusal keeps "not known" (DL-430), also for a signature (DL-436). A Start with no clear answer says that it is not known, and a late one opens only where the person pressed (DL-432). While a Start is on its way the page says so; its answer comes into view with the focus, a started inspection has a link, and a sign-in that ends forgets it all (DL-434). A wrong key count stays in its box with a message and is not sent, and when Other keys cannot be 0 the page says what to do first (DL-436). Tests: TEST-FE-2964, 2966, 2968, 2974, 2976, 2988, 2990, 2992, 2998, 3004 and 3006.
+
 ## 3.8 Smallest width, numbers, page structure, waiting
 
 | Rule | Is it true? | Component | Source | Enforced by |
@@ -354,6 +356,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2988 | `shell/slowDevice.test.tsx` | UX-42, UX-45 |
 | TEST-FE-2990 | `shell/slowDevice.test.tsx` | UX-45 |
 | TEST-FE-2992 | `shell/slowDevice.test.tsx` | UX-45 |
+| TEST-FE-3006 | `shell/slowDevice.test.tsx` | UX-45, UX-46 |
 | TEST-FE-2998 | `joint/JointInspections.test.tsx` | UX-45 |
 | TEST-FE-3004 | `joint/StartMessages.test.tsx` | UX-42, UX-45 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |
