@@ -345,6 +345,15 @@ const TEXT = {
   is_started: englishOnly(
     "The inspection is started: {0}. Look for it under Continue on the Inspections page.",
   ),
+  // DL-434: where a started one is, a Start on its way, and the list after it.
+  look_continue: englishOnly(
+    "Look for it under Continue on the Inspections page.",
+  ),
+  start_runs: englishOnly(
+    "The inspection is being started. The buttons here are off until the answer comes.",
+  ),
+  starting: englishOnly("Starting…"),
+  list_again: englishOnly("The list is being read again."),
   close: ["Close", "បិទ"],
   // The form, DL-340.
   form_title: ["{0} · {1}", "{0} · {1}"],

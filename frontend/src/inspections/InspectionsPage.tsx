@@ -20,9 +20,12 @@ import {
 import {
   JointInspectionForm,
   STATUS_TONE,
+  StartMessage,
   type Starter,
+  draftsShown,
   inspectionOpened,
   kindTitle,
+  nextTurn,
   useStart,
 } from "../joint/JointInspectionForm";
 import {
@@ -65,6 +68,8 @@ const DONE_SHOWN = 20;
 const RECENT_SHOWN = 3;
 
 interface Loaded {
+  /** When this read was sent (`nextTurn`). */
+  sent: number;
   property: PropertyInspections;
   joint: JointRow[];
 }
@@ -111,18 +116,25 @@ export function InspectionsPage({
   );
   const [tab, setTab] = useSubTab<Tab>(TABS, "todo");
   const [starting, setStarting] = useState(false);
+  // The list is read after a Start that did not open, or after "Try again", until the newest read
+  // ends. A read on coming back to the page alone does not set it (DL-434).
+  const [reading, setReading] = useState(false);
   const sequence = useRef(0);
 
   const load = useCallback(() => {
     if (propertyId === "") return;
     const operation = ++sequence.current;
+    const sent = nextTurn();
     setProblem(null);
     void Promise.all([api.inspections(propertyId), jointApi.list(propertyId)])
       .then(([property, joint]) => {
-        if (operation === sequence.current) setData({ property, joint });
+        if (operation !== sequence.current) return;
+        setData({ sent, property, joint });
+        setReading(false);
       })
       .catch((error: unknown) => {
         if (operation !== sequence.current) return;
+        setReading(false);
         setProblem(
           (error instanceof ProblemsError || error instanceof JointError) &&
             error.status === 403
@@ -131,10 +143,20 @@ export function InspectionsPage({
         );
       });
   }, [api, jointApi, propertyId]);
+  const loadAgain = useCallback(() => {
+    setReading(true);
+    load();
+  }, [load]);
 
   // Here and not in the tab or the window, so every tab shows what the list says (DL-432).
-  const inList = useStart(language, jointApi, propertyId, "list", load);
-  const inWindow = useStart(language, jointApi, propertyId, "window", load);
+  const inList = useStart(language, jointApi, propertyId, "list", loadAgain);
+  const inWindow = useStart(
+    language,
+    jointApi,
+    propertyId,
+    "window",
+    loadAgain,
+  );
 
   const inForm = propertyId !== "" && detail?.startsWith("ji:") === true;
   useEffect(() => {
@@ -144,6 +166,11 @@ export function InspectionsPage({
   useEffect(() => {
     if (opened !== null) inspectionOpened(propertyId);
   }, [opened, propertyId]);
+  const todoShown = active && !inForm && tab === "todo";
+  useEffect(() => {
+    if (todoShown && data !== null)
+      draftsShown(propertyId, data.sent, data.joint);
+  }, [todoShown, data, propertyId]);
 
   if (inForm) {
     const inspectionId = detail.slice(3);
@@ -165,10 +192,20 @@ export function InspectionsPage({
       <Icon name="alert" />
       <p>{jt(language, problem)}</p>
       {problem === "page_failed" && (
-        <button className="ui-btn" onClick={load} type="button">
+        <button className="ui-btn" onClick={loadAgain} type="button">
           {jt(language, "retry")}
         </button>
       )}
+    </div>
+  );
+  // A read has no time limit, so the person can start it again here.
+  const readingAgain = reading && (
+    <div className="ui-notice info" role="status">
+      <Icon name="info" />
+      <p>{jt(language, "list_again")}</p>
+      <button className="ui-btn" onClick={loadAgain} type="button">
+        {jt(language, "retry")}
+      </button>
     </div>
   );
 
@@ -245,13 +282,8 @@ export function InspectionsPage({
           summary.length > 0 ? summary.join(" · ") : jt(language, "sum_clear")
         }
       />
-      {inList.text !== null && (
-        <div className="ui-notice warn" role="alert">
-          <Icon name="alert" />
-          <p>{inList.text}</p>
-        </div>
-      )}
-      {notRead}
+      <StartMessage language={language} starter={inList} />
+      {notRead || readingAgain}
       <SubTabs
         current={tab}
         idPrefix="insp"
@@ -274,6 +306,7 @@ export function InspectionsPage({
             recent={finished
               .filter((row) => row.status === "DONE")
               .slice(0, RECENT_SHOWN)}
+            reading={reading}
             starter={inList}
             today={today}
           />
@@ -303,6 +336,7 @@ export function InspectionsPage({
             setStarting(false);
             inWindow.clear();
           }}
+          readingAgain={readingAgain}
           starter={inWindow}
         />
       )}
@@ -414,7 +448,8 @@ function TodoTab({
   due,
   recent,
   canRecord,
-  starter: { busy, start },
+  reading,
+  starter: { busy, isStarting, start },
   onAllDone,
 }: {
   language: Language;
@@ -423,6 +458,8 @@ function TodoTab({
   due: DueItem[];
   recent: JointRow[];
   canRecord: boolean;
+  /** The list is being read again: Start is off. */
+  reading: boolean;
   starter: Starter;
   onAllDone: () => void;
 }) {
@@ -487,14 +524,20 @@ function TodoTab({
           <ul className="ui-plain ji-rows">
             {shown.map((item) => {
               const key = `${item.lease.lease_id}:${item.kind}`;
+              const word = jt(
+                language,
+                isStarting(item.lease.lease_id, item.kind)
+                  ? "starting"
+                  : "start",
+              );
               return (
                 <Row
                   action={
                     canRecord && (
                       <button
-                        aria-label={`${jt(language, "start")} ${kindTitle(language, item.lease.unit_number, item.kind)}`}
+                        aria-label={`${word} ${kindTitle(language, item.lease.unit_number, item.kind)}`}
                         className="ui-btn"
-                        disabled={busy}
+                        disabled={busy || reading}
                         onClick={() => {
                           void start({
                             lease_id: item.lease.lease_id,
@@ -503,7 +546,7 @@ function TodoTab({
                         }}
                         type="button"
                       >
-                        {jt(language, "start")}
+                        {word}
                       </button>
                     )
                   }
@@ -811,15 +854,19 @@ function StartDialog({
   language,
   leases,
   canRecord,
-  starter: { text, busy, start },
+  readingAgain,
+  starter,
   onClose,
 }: {
   language: Language;
   leases: InspectionLeaseRow[];
   canRecord: boolean;
+  /** The line that the list is being read again: Start is off. */
+  readingAgain: ReactNode;
   starter: Starter;
   onClose: () => void;
 }) {
+  const { busy, isStarting, start } = starter;
   const [query, setQuery] = useState("");
   const words = query.trim().toLowerCase();
   const found = leases
@@ -845,17 +892,21 @@ function StartDialog({
       );
     if (live !== null || !canRecord) return null;
     if (kind === "MOVE_IN" && lease.status !== "SIGNED") return null;
+    const word = jt(
+      language,
+      isStarting(lease.lease_id, kind) ? "starting" : kind,
+    );
     return (
       <button
-        aria-label={`${jt(language, kind)} ${lease.unit_number}`}
+        aria-label={`${word} ${lease.unit_number}`}
         className="ui-btn"
-        disabled={busy}
+        disabled={busy || Boolean(readingAgain)}
         onClick={() => {
           void start({ lease_id: lease.lease_id, kind });
         }}
         type="button"
       >
-        {jt(language, kind)}
+        {word}
       </button>
     );
   };
@@ -880,11 +931,8 @@ function StartDialog({
           value={query}
         />
       </div>
-      {text !== null && (
-        <p className="ui-error" role="alert">
-          {text}
-        </p>
-      )}
+      <StartMessage language={language} starter={starter} />
+      {readingAgain}
       {found.length === 0 ? (
         <p className="ui-empty">{jt(language, "start_none")}</p>
       ) : (

@@ -170,6 +170,7 @@ import {
 import { NoAccess, PropertyNeeded } from "./shell/pages";
 import { InspectionsPage } from "./inspections/InspectionsPage";
 import { jointApi as defaultJointApi } from "./joint/jointClient";
+import { forgetStarts } from "./joint/JointInspectionForm";
 import { openPageInAddress, useHashPage } from "./shell/useHashPage";
 import type { CustomerCommandGate } from "./customers/commands";
 import { CustomersPage } from "./customers/CustomersPage";
@@ -625,6 +626,7 @@ export function App({
   function returnToSignIn(entry: SignInEntry) {
     // V1-058 R1: the next person starts on Home, not on the page the last person left open.
     openPageInAddress("home", true);
+    forgetStarts();
     accessSequence.current += 1;
     setCapabilities(null);
     setEnforcementDraftsDirty(false);
