@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InspectionsPage } from "../inspections/InspectionsPage";
 import { type ProblemsApi, reportOf } from "../problems/problemsClient";
+import { useLeaveGuard } from "../shell/leaveGuard";
 import {
   type FileRole,
   type JointApi,
@@ -945,6 +946,7 @@ const NOT_SAVED = "This was not saved";
 const NO_RIGHT = "Your role cannot do this.";
 const ALREADY = "This inspection is already started. Open it and go on.";
 const NOT_SIGNED = "This Lease is not signed.";
+const LIST_FAILED = "The inspections could not be loaded.";
 const LEAVE_QUESTION =
   "Leave this page? Some changes on this Joint Inspection may not be saved. What is not saved will be lost.";
 
@@ -1026,6 +1028,12 @@ const buttonNamed = (name: string) =>
 /** The start of a long sentence, for a message. */
 const startOf = (words: string) =>
   words.length > 84 ? `${words.slice(0, 84)}…` : words;
+
+/** An open money window: leaving asks first. */
+function MoneyWindow() {
+  useLeaveGuard(true, "en");
+  return null;
+}
 
 describe("Start of a Joint Inspection (T123)", () => {
   it("TEST-FE-2998 (UX-45, DL-432, T123) a Start or a replacement with no clear answer says that it is not known if the inspection was started, and a late answer opens it only where the person pressed", async () => {
@@ -1227,7 +1235,9 @@ describe("Start of a Joint Inspection (T123)", () => {
           const questions = asked.join(" + ");
           check(questions === want, `asked "${questions}", want "${want}"`);
         },
-        buttonIs: (name: string, want: "on" | "off") => {
+        /** How many Starts were sent and have no answer yet. */
+        onTheirWay: () => sent.length,
+        buttonIs: (name: string, want: "on" | "off" | "not there") => {
           const off = buttonNamed(name)?.disabled;
           const is = off === undefined ? "not there" : off ? "off" : "on";
           check(is === want, `the button ${name} is ${is}, want ${want}`);
@@ -1447,6 +1457,206 @@ describe("Start of a Joint Inspection (T123)", () => {
       unsaved.isAt(stays ? ADDRESS["the form"] : OPENED);
       if (stays) unsaved.says(IS_STARTED, "These changes are not in it:");
     }
+
+    // The replacement is on its way, and the person leaves the form and comes back. The box of
+    // Replace may be open or closed then, so the test opens it when it can.
+    const form = ADDRESS["the form"];
+    const openBox = () => {
+      const replace = buttonNamed("Replace");
+      if (
+        screen.queryByLabelText("Why is it replaced?") === null &&
+        replace !== undefined
+      )
+        fireEvent.click(replace);
+    };
+    for (const elsewhere of [OTHER_PAGE, formAddress("ji-2")]) {
+      const back = await open("the form");
+      back.now(`the replacement is on its way, back from ${elsewhere}`);
+      await back.press();
+      await go(elsewhere);
+      await go(form);
+      openBox();
+      back.check(
+        buttonNamed("Cancel")?.disabled !== false,
+        "the button Cancel is on, want off or not there",
+      );
+      const reason = screen.queryByLabelText("Why is it replaced?");
+      if (reason !== null)
+        fireEvent.change(reason, { target: { value: "Wrong keys" } });
+      const again = buttonNamed("Start the replacement");
+      if (again !== undefined) fireEvent.click(again);
+      await settle();
+      back.check(
+        back.onTheirWay() === 1,
+        `${String(back.onTheirWay())} replacements are on their way, want 1`,
+      );
+      // Passes before the change too, and must stay so: the answer turns the buttons on again.
+      back.now(`the replacement is refused, back from ${elsewhere}`);
+      await back.answer(new JointError(409, ALREADY));
+      back.says(ALREADY);
+      openBox();
+      back.buttonIs("Cancel", "on");
+      back.buttonIs("Start the replacement", "on");
+    }
+
+    // Left the form and came back before the answer. Nobody presses Replace again.
+    const unclear = await open("the form");
+    unclear.now("back before a 503, Replace is not pressed again");
+    await unclear.press();
+    await go(OTHER_PAGE);
+    await go(form);
+    await unclear.answer(new JointError(503));
+    unclear.says(NOT_KNOWN);
+
+    const stayed = await open("the form");
+    stayed.now(
+      'back before a Start that works, "Stay", Replace is not pressed again',
+    );
+    await stayed.press();
+    await go(OTHER_PAGE);
+    await go(form);
+    render(<MoneyWindow />);
+    leaves = false;
+    await stayed.answer("started");
+    stayed.isAt(form);
+    stayed.check(
+      asked.length === 1,
+      `the leave question came ${String(asked.length)} times, want 1`,
+    );
+    stayed.says(IS_STARTED);
+
+    // The same, but the answer comes while the person is away.
+    for (const [what, how, sentence] of [
+      ["a 503", new JointError(503), NOT_KNOWN],
+      ["a Start that works", "started", IS_STARTED],
+      ["a 401", new JointError(401), NOT_STARTED],
+      ["a 409", new JointError(409, ALREADY), ALREADY],
+    ] as const) {
+      const after = await open("the form");
+      after.now(`back after ${what}, Replace is not pressed again`);
+      await after.press();
+      await go(OTHER_PAGE);
+      await after.answer(how);
+      await go(form);
+      after.says(sentence);
+      // Passes before the change too, and must stay so: nothing is on its way any more.
+      openBox();
+      after.buttonIs("Cancel", "on");
+      after.buttonIs("Start the replacement", "on");
+    }
+
+    // The sentence over the list goes when an inspection opens on the Inspections page.
+    const page = "the Inspections page";
+    const list = ADDRESS[page];
+    for (const sentence of [NOT_KNOWN, IS_STARTED])
+      for (const way of ["from the list", "by its address"]) {
+        const lost = sentence === NOT_KNOWN;
+        const over = await open(page);
+        over.list.mockResolvedValue([
+          row({
+            inspection_id: "ji-new",
+            inspection_number: "JI000002",
+            status: "DRAFT",
+          }),
+        ]);
+        await over.press();
+        if (!lost) await go(OTHER_PAGE);
+        await over.answer(lost ? new JointError(503) : "started");
+        // Passes before the change too, and must stay so: that page opens no inspection.
+        over.now("back from a page that opens no inspection");
+        await go(OTHER_PAGE);
+        await go(list);
+        over.says(sentence);
+
+        over.now(`an inspection was opened ${way}`);
+        if (way === "from the list") {
+          const link = screen.queryByLabelText("Continue JI000002");
+          over.check(link !== null, 'the link "Continue" is not there');
+          if (link !== null) fireEvent.click(link);
+          await settle();
+          over.isAt(OPENED);
+        } else {
+          await go(OTHER_PAGE);
+          await go(formAddress("ji-2"));
+        }
+        await go(list);
+        over.buttonIs(START_BUTTON[page].first, "on");
+        over.saysNot(sentence);
+        if (!lost) continue;
+        // Passes before the change too, and must stay so: only the sentence goes. The app still
+        // remembers that the first Start is not settled.
+        for (const status of [401, 403]) {
+          over.now(
+            `an inspection was opened ${way}, and then a ${String(status)}`,
+          );
+          await over.press();
+          await over.answer(new JointError(status));
+          over.says(NOT_KNOWN);
+        }
+      }
+
+    // "Start" in the list, and another tab is opened before the answer.
+    for (const tab of ["Done", "Unit checks"])
+      for (const sentence of [NOT_KNOWN, IS_STARTED]) {
+        const other = await open(page);
+        const openTab = (name: string) => {
+          const found = [
+            ...document.querySelectorAll<HTMLElement>('[role="tab"]'),
+          ].find((one) => plain(one).startsWith(name));
+          other.check(found !== undefined, `the tab "${name}" is not there`);
+          if (found !== undefined) fireEvent.click(found);
+        };
+        const saysOnce = () => {
+          const times = plain(document.body).split(sentence).length - 1;
+          other.check(
+            times === 1,
+            `the page says "${startOf(sentence)}" ${String(times)} times, want 1`,
+          );
+        };
+        other.now(`the answer comes on the tab ${tab}`);
+        await other.press();
+        openTab(tab);
+        await other.answer(
+          sentence === NOT_KNOWN ? new JointError(503) : "started",
+        );
+        saysOnce();
+        // Passes before the change too, and must stay so.
+        other.now(`the answer came on the tab ${tab}, and then the tab To do`);
+        openTab("To do");
+        saysOnce();
+      }
+
+    // The Start did not open, and the read of the list after it fails.
+    for (const place of [page, "the Start window"] as const)
+      for (const sentence of [NOT_KNOWN, IS_STARTED]) {
+        const unread = await open(place);
+        unread.now(
+          `the list cannot be read after ${sentence === NOT_KNOWN ? "a 503" : "a Start that works and did not open"}`,
+        );
+        await unread.press();
+        if (sentence === IS_STARTED) await go(OTHER_PAGE);
+        unread.list.mockRejectedValue(new JointError(503));
+        await unread.answer(
+          sentence === NOT_KNOWN ? new JointError(503) : "started",
+        );
+        await go(list);
+        unread.says(LIST_FAILED);
+        // These two pass before the change too, and must stay so: the old list and the sentence.
+        unread.buttonIs(START_BUTTON[place].first, "on");
+        unread.says(sentence);
+
+        unread.list.mockResolvedValue([]);
+        const reads = unread.list.mock.calls.length;
+        unread.click("Try again");
+        await settle();
+        unread.check(
+          unread.list.mock.calls.length > reads,
+          "the list is not read again",
+        );
+        unread.now("the list is read again");
+        unread.saysNot(LIST_FAILED);
+        unread.buttonIs("Try again", "not there");
+      }
 
     expect(wrong.length, `\n${wrong.join("\n")}\n`).toBe(0);
   });
