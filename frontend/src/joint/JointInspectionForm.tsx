@@ -494,7 +494,8 @@ function mayTakeFocus(place: HTMLElement): boolean {
 }
 
 /** What a place says about its Start (DL-434): that it is on its way, or what came of it. An answer
- * that comes while the person is there comes into view with the focus; an old one does not. */
+ * that comes while the person is there comes into view with the focus; an old one does not. Until then
+ * the focus is on what is around the pressed button or box, which is off, and the page stays there. */
 export function StartMessage({
   language,
   starter: { key, text, busy, made },
@@ -503,12 +504,19 @@ export function StartMessage({
   starter: Starter;
 }) {
   const message = useRef<HTMLDivElement>(null);
-  const onItsWay = useRef<string | null>(null);
-  useEffect(() => {
+  const before = useRef({ key: "", busy });
+  // In the same step as the draw: a moment later the browser takes the focus from what is off.
+  useLayoutEffect(() => {
     const { current: place } = message;
-    if (place !== null && onItsWay.current === key && mayTakeFocus(place))
-      goToPlace(place);
-    onItsWay.current = busy ? key : null;
+    const pressed = document.activeElement;
+    const changed = before.current.key === key && before.current.busy !== busy;
+    before.current = { key, busy };
+    if (!changed) return;
+    if (place !== null && mayTakeFocus(place)) goToPlace(place);
+    const around = pressed?.matches(":disabled") && pressed.parentElement;
+    if (!busy || !around) return;
+    around.tabIndex = -1;
+    around.focus({ preventScroll: true });
   }, [busy, key]);
   if (busy)
     return (
