@@ -128,14 +128,18 @@ def test_every_named_refusal_message_is_still_raised_at_head(
     # Slice 11c-4: the walk-in Security Deposit create and the Deposit receipt.
     messages |= {*SECURITY_DEPOSIT_REFUSALS, *DEPOSIT_RECEIPT_REFUSALS}
     # Slice 11d: the wrong-Unit Payment move and the one-call allocation reversal.
-    from property_rental.allocation_receipt_api import ALLOCATION_REVERSAL_REFUSALS
+    from property_rental.allocation_receipt_api import (
+        ALLOCATION_REVERSAL_REFUSALS,
+        PAYMENT_REVERSAL_REFUSALS,
+    )
     from property_rental.draft_record_api import (
         PAYMENT_MOVE_CONFIRM_REFUSALS,
         PAYMENT_MOVE_REFUSALS,
     )
 
     messages |= {*PAYMENT_MOVE_REFUSALS, *PAYMENT_MOVE_CONFIRM_REFUSALS}
-    messages |= set(ALLOCATION_REVERSAL_REFUSALS)
+    # T128: with the one-step payment reversal, which also names a Credit that stays.
+    messages |= {*ALLOCATION_REVERSAL_REFUSALS, *PAYMENT_REVERSAL_REFUSALS}
     # Slice 11e-1: the Final Settlement start, preview, draft and confirm.
     from property_rental.final_settlement_api import (
         FINAL_SETTLEMENT_CONFIRM_REFUSALS,

@@ -1155,6 +1155,14 @@ Deposit Applications/Dispositions, and any required DB-REFUND-002 verified retur
 before it sets `REVERSED`; it then recomputes affected balances/statuses without
 deleting history.
 
+`POST /payments/{payment_id}/full-reversal` (DL-245) reverses the Allocations, the
+unused Customer Credit and the payment in one step, or nothing. It answers 409 with
+`PAYMENT_REVERSAL_BLOCKED` (a deposit, used Credit or a refund must be undone first),
+`FINAL_SETTLEMENT_CLOSED`, `ALLOCATION_MOVED` or `PAYMENT_REVERSAL_CREDIT_STAYS`
+(money of the payment became Customer Credit that must stay with its Customer,
+BR-CREDIT-002 (before: BR-CREDIT-014)). A plain `CONFLICT` means that the payment
+changed meanwhile. A refusal writes nothing.
+
 ## API-092 — Receipt and Reprint
 
 - `GET /payments/{payment_id}/receipt`
