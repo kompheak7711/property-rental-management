@@ -254,11 +254,17 @@ const TEXT = {
     "A new Unit starts as Vacant with an empty inventory. After saving, add its items and its electricity and water meters on the Unit page.",
     "បន្ទប់ថ្មីចាប់ផ្តើមជាទំនេរ ជាមួយបញ្ជីសម្ភារៈទទេ។ ក្រោយរក្សាទុក សូមបន្ថែមសម្ភារៈ និងនាឡិកាស្ទង់អគ្គិសនី និងទឹក នៅទំព័របន្ទប់។",
   ],
-  // new (V1-061): the Unit was saved but its Rent and Services were not
-  rt_new_not_saved: [
-    "Unit {0} is saved, but its Rent and Services are not. Set them on the Unit page with Change.",
-    "បន្ទប់ {0} បានរក្សាទុក ប៉ុន្តែថ្លៃឈ្នួល និងសេវាមិនទាន់រក្សាទុកទេ។ សូមកំណត់វានៅទំព័របន្ទប់ ដោយចុច ប្តូរ។",
-  ],
+  // T130 (UX-45): what New Unit says when not all is saved. Each step is named once.
+  st_unit: englishOnly("Unit {0}"),
+  st_building: englishOnly("the building you chose"),
+  st_building_in: englishOnly("the building you chose (the Unit is in {0})"),
+  st_saved: englishOnly("Saved: {0}."),
+  st_refused: englishOnly("Not saved: {0}."),
+  st_unknown: englishOnly("Not known if saved: {0}."),
+  st_unsent: englishOnly("Not sent: {0}."),
+  st_check: englishOnly(
+    "Check the page of the Unit, and set there what is missing.",
+  ),
   edit_note: [
     "Changes are dated and kept in the audit log. The Unit number cannot change.",
     "ការផ្លាស់ប្តូរមានកាលបរិច្ឆេទ និងរក្សាទុកក្នុងប្រវត្តិ។ លេខបន្ទប់មិនអាចប្តូរបានទេ។",
@@ -439,11 +445,6 @@ const TEXT = {
     "បន្ទប់នេះត្រូវបានកក់ ឬមានអ្នកស្នាក់នៅ ដូច្នេះវានៅតែសម្រាប់ជួល។ អាចប្តូរបាន ពេលវាទំនេរ។",
   ],
   // new
-  fr_new_not_saved: [
-    "Unit {0} is saved, but For rent is not. Change it on the Unit page.",
-    "បន្ទប់ {0} ត្រូវបានរក្សាទុក ប៉ុន្តែ សម្រាប់ជួល មិនទាន់។ សូមប្តូរវានៅទំព័របន្ទប់។",
-  ],
-  // new
   fr_saved_yes: ["{0} is for rent now.", "{0} ឥឡូវសម្រាប់ជួល។"],
   // new
   fr_saved_no: ["{0} is not for rent now.", "{0} ឥឡូវមិនសម្រាប់ជួល។"],
@@ -467,10 +468,6 @@ const TEXT = {
     "អគារមិនត្រូវបានប្តូរទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។",
   ],
   bl_moved: ["Unit {0} is now in {1}.", "បន្ទប់ {0} ឥឡូវនៅក្នុង {1}។"],
-  bl_new_not_moved: [
-    "Unit {0} was saved in {1}, not in the building you chose. Use Change building on the Unit page.",
-    "បន្ទប់ {0} ត្រូវបានរក្សាទុកនៅ {1} មិនមែនអគារដែលអ្នកជ្រើសទេ។ សូមប្រើ ប្តូរអគារ នៅទំព័របន្ទប់។",
-  ],
 } as const;
 
 export type UnitTextKey = keyof typeof TEXT;

@@ -90,6 +90,19 @@ function withNewest<Data extends UnitsData>(
   };
 }
 
+/** The list with a new Unit, in its right place and only once. */
+function withUnit<Data extends UnitsData>(
+  data: Data,
+  unit: UnitResource,
+): Data {
+  const known = [...data.units, ...data.notForRent];
+  const others = known.filter((other) => other.unit_id !== unit.unit_id);
+  return withNewest(
+    { ...data, units: [...others, unit], notForRent: [] },
+    known,
+  );
+}
+
 export function UnitsPage({
   language,
   propertyId,
@@ -176,6 +189,16 @@ export function UnitsPage({
     setData((current) =>
       current === null ? current : withNewest(current, [unit]),
     );
+  }
+
+  /** New Unit is closed: a saved Unit goes into the list at once, and the list is read again. */
+  function added(unit: UnitResource | null) {
+    setAdding(false);
+    if (unit !== null)
+      setData((current) =>
+        current?.of === unit.property_id ? withUnit(current, unit) : current,
+      );
+    load();
   }
 
   if (propertyId === "") {
@@ -315,15 +338,14 @@ export function UnitsPage({
             setAdding(false);
           }}
           onCreated={(unit) => {
-            setAdding(false);
             setNotice(ut(language, "new_saved", unit.unit_number));
-            setData((current) =>
-              current === null
-                ? current
-                : { ...current, units: [...current.units, unit] },
-            );
-            load();
+            added(unit);
             openPageInAddress("units", false, unit.unit_id);
+          }}
+          onLeft={({ unit }, open) => {
+            added(unit);
+            if (open && unit !== null)
+              openPageInAddress("units", false, unit.unit_id);
           }}
           propertyId={propertyId}
         />

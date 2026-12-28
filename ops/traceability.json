@@ -73426,7 +73426,19 @@
       "test_level": "UI component",
       "test_path": "frontend/src/units/UnitsPage.test.tsx",
       "status": "implemented",
-      "notes": "UX-45 on Update Unit, Change status and the first save of New Unit (task T130): after no clear answer the window says that it is not known if this was saved. In the first two Save goes off, and Cancel reads the Unit and the list again. When For rent is saved and the other changes are not, or that is not known, the window and the page say so. A refused save still says that it was not saved. A saved change stays in the Units list when an older answer comes after it, for the same Property."
+      "notes": "UX-45 on Update Unit, Change status and the first save of New Unit (task T130): after no clear answer the window says that it is not known if this was saved. Save goes off. In the first two Cancel reads the Unit and the list again, in New Unit the list. When For rent is saved and the other changes are not, or that is not known, the window and the page say so. A refused save still says that it was not saved. A saved change stays in the Units list when an older answer comes after it, for the same Property."
+    },
+    {
+      "test_id": "TEST-FE-3023",
+      "upstream_ids": [
+        "DL-250",
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on New Unit (task T130): the Unit is saved first, then the chosen building, Not for rent, and Rent and Services. When not all is saved, the window names each one as saved, not saved, not known or not sent. A refused step does not stop the next one; a step with no clear answer, or with an unexpected error, does. After no clear answer to the Unit itself Save goes off, and Cancel reads the list again. A saved Unit is in the right list, for rent or not for rent, before that read answers, and stays there when it fails."
     },
     {
       "test_id": "TEST-FE-2337",
