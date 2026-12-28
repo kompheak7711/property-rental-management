@@ -91,10 +91,25 @@ const TEXT = {
   ),
   af_saved: englishOnly("Your change is saved. Do not make it again."),
   af_conflict: englishOnly("Someone else changed this Unit first."),
+  af_unknown: englishOnly("It is not known if your change was saved."),
   af_reading: englishOnly("This Unit is read again…"),
   af_failed: englishOnly(
     "This Unit could not be loaded again. This page may be old. Press Retry.",
   ),
+  af_now: englishOnly(
+    "This is the Unit as it is now. Check it before you try again.",
+  ),
+  // T130 (UX-45): the Settings lists have the names of the View and of the features.
+  no_lists: englishOnly(
+    "The Settings lists could not be loaded, so some names and change buttons on this page are missing.",
+  ),
+  no_lists_reader: englishOnly(
+    "The Settings lists could not be loaded, so some names on this page are missing.",
+  ),
+  old_lists: englishOnly(
+    "The Settings lists could not be loaded again, so some names on this page may be old.",
+  ),
+  no_name: englishOnly("Name not loaded"),
   tenancies_failed: englishOnly(
     "The Leases or the Reservations of this Unit could not be loaded, so one may be missing on this page. Press Retry.",
   ),
@@ -125,7 +140,6 @@ const TEXT = {
   // V1.1 (DL-115 (I)): the Unit's features.
   uf_title: ["Unit features", "លក្ខណៈបន្ទប់"],
   uf_none: ["No features recorded yet.", "មិនទាន់កត់ត្រាលក្ខណៈទេ។"],
-  uf_unknown: ["Removed feature", "លក្ខណៈដែលបានដកចេញ"],
   uf_edit: ["Edit features", "កែលក្ខណៈ"],
   uf_save: ["Save features", "រក្សាលក្ខណៈ"],
   uf_less: ["One fewer {0}", "{0} តិចមួយ"],
@@ -269,6 +283,18 @@ const TEXT = {
     "The change was not saved. Retry when the service is available.",
     "ការផ្លាស់ប្តូរមិនត្រូវបានរក្សាទុកទេ។ សូមព្យាយាមម្តងទៀតពេលសេវាអាចប្រើបាន។",
   ],
+  // T130 (UX-45): a save that may be saved, and what to do then.
+  not_clear: englishOnly(
+    "The app did not get a clear answer, so it is not known if this was saved.",
+  ),
+  check_cancel: englishOnly(
+    "Press Cancel and check the Unit before you try again.",
+  ),
+  check_reload: englishOnly("Reload the page and check before you try again."),
+  half_unknown: englishOnly(
+    "For rent is saved. It is not known if the other changes were saved.",
+  ),
+  half_refused: englishOnly("For rent is saved. The other changes are not."),
   blocked_lease: [
     "This Unit has a signed Lease. Its status changes only through a move-out.",
     "បន្ទប់នេះមានកិច្ចសន្យាបានចុះហត្ថលេខា។ ស្ថានភាពប្តូរបានតែតាមរយៈការចាកចេញប៉ុណ្ណោះ។",

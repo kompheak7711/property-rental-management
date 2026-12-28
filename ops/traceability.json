@@ -73414,7 +73414,19 @@
       "test_level": "UI component",
       "test_path": "frontend/src/units/UnitsPage.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 on the page of one Unit (task T130): it says not found only when the server says so, and another failed read says why, with Retry when that helps. After a saved change the saved message stays when the read fails. After a conflict the change buttons are off until a read works. A failed read of the Leases or the Reservations is named, and only a Vacant Unit is called vacant."
+      "notes": "UX-42 and UX-45 on the page of one Unit (task T130): it says not found only when the server says so, and another failed read says why, with Retry when that helps. After a saved change the saved message stays when the read fails. After a conflict the change buttons are off until a read works. A failed read of the Leases or the Reservations is named, and only a Vacant Unit is called vacant. A failed read of the Settings lists is named too, with Name not loaded for a missing name, lists that were loaded before stay for the same Property, and the full History page shows the messages and Retry."
+    },
+    {
+      "test_id": "TEST-FE-3021",
+      "upstream_ids": [
+        "UI-014",
+        "UI-015",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-45 on Update Unit, Change status and the first save of New Unit (task T130): after no clear answer the window says that it is not known if this was saved. In the first two Save goes off, and Cancel reads the Unit and the list again. When For rent is saved and the other changes are not, or that is not known, the window and the page say so. A refused save still says that it was not saved. A saved change stays in the Units list when an older answer comes after it, for the same Property."
     },
     {
       "test_id": "TEST-FE-2337",

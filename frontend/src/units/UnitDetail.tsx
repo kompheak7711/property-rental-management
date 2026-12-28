@@ -243,6 +243,8 @@ export interface UnitDetailProps {
   unitApi: UnitApi;
   leaseApi: LeaseApi;
   lists: UnitSetupLists | null;
+  /** The last read of the Settings lists failed; `lists` are then older ones, or null. */
+  listsFailed: boolean;
   canManage: boolean;
   /** The active Reservation of this Unit from the list, or null. */
   reservation: ReservationResource | null;
@@ -273,6 +275,7 @@ export function UnitDetail({
   unitApi,
   leaseApi,
   lists,
+  listsFailed,
   canManage,
   reservation,
   reservationsRead,
@@ -299,8 +302,11 @@ export function UnitDetail({
     "update" | "status" | "for_rent" | "building" | null
   >(null);
   const [notice, setNotice] = useState<string | null>(null);
-  // The last change was refused, because someone else changed the Unit first.
-  const [conflict, setConflict] = useState(false);
+  // After a change that was refused or is not known: what came of it, and the words after it once the
+  // Unit is read.
+  const [warning, setWarning] = useState<[UnitTextKey, UnitTextKey] | null>(
+    null,
+  );
   // The message box; it takes the focus when the pressed button goes away or off (UX-42).
   const message = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -351,21 +357,29 @@ export function UnitDetail({
     onReadList();
   };
   /** The window closes, and the page is read again: its latest details can be a new Reservation. */
-  const onConflict = () => {
+  const onReadAgain = (
+    said: UnitTextKey,
+    onceRead: UnitTextKey,
+    saved: UnitResource | null = null,
+  ) => {
     setDialog(null);
     setNotice(null);
-    setConflict(true);
+    if (saved !== null) onChanged(saved);
+    setWarning([said, onceRead]);
     readAgain();
+  };
+  const onConflict = () => {
+    onReadAgain("af_conflict", "conflict");
   };
   /** A window opens: what the page says about the change before it goes. */
   const clearMessages = () => {
     setNotice(null);
-    setConflict(false);
+    setWarning(null);
   };
   /** The server's own answer goes on the page at once, so a failed read cannot hide it. */
   const onChanged = (saved: UnitResource) => {
     setUnit(saved);
-    setConflict(false);
+    setWarning(null);
     changeList(saved);
   };
 
@@ -375,16 +389,23 @@ export function UnitDetail({
   const tenanciesFailed =
     noLeases === "leases_failed" ||
     (reservationsRead === "failed" && may("reservations.read"));
-  // After Retry or a conflict the page waits for the Unit and for the list.
+  const mayChange = canManage && unit?.can_manage !== false;
+  // What is missing without the Settings lists; the full History page uses none of them.
+  const listsWords =
+    listsFailed &&
+    view !== "history" &&
+    (lists !== null ? "old_lists" : mayChange ? "no_lists" : "no_lists_reader");
+  const incomplete = tenanciesFailed || listsWords !== false;
+  // After Retry, a conflict or no clear answer the page waits for the Unit and for the list.
   const listAsked = reservationsRead === "reading";
   const waiting = reading || listAsked;
-  // Until a read works, a change would be made on old details.
-  const locked = conflict && (waiting || failed !== null);
-  const first = conflict ? "af_conflict" : notice !== null && "af_saved";
+  // Until a read works, a change would be made on old details, or made twice.
+  const locked = warning !== null && (waiting || failed !== null);
+  const first = warning?.[0] ?? (notice !== null && "af_saved");
   let words: (UnitTextKey | false)[] = [];
   if (
     listAsked ||
-    (reading && (failed !== null || conflict || tenanciesFailed))
+    (reading && (failed !== null || warning !== null || incomplete))
   )
     words = [first, "af_reading"];
   else if (failed !== null)
@@ -392,9 +413,11 @@ export function UnitDetail({
       first,
       failed === "unit_failed" && unit !== null ? "af_failed" : failed,
     ];
-  else if (conflict) words = ["conflict"];
-  if (tenanciesFailed && failed === null && !waiting)
-    words.push("tenancies_failed");
+  // "conflict" says itself that someone else was first.
+  else if (warning !== null)
+    words = first === "af_conflict" ? [warning[1]] : [...warning];
+  if (failed === null && !waiting)
+    words.push(listsWords, tenanciesFailed && "tenancies_failed");
   const said = words
     .flatMap((key) => (key === false ? [] : [ut(language, key)]))
     .join(" ");
@@ -415,12 +438,14 @@ export function UnitDetail({
         </div>
       )}
       {said !== "" && (
-        <div className="ui-notice warn" role={conflict ? "alert" : "status"}>
+        <div
+          className="ui-notice warn"
+          role={warning === null ? "status" : "alert"}
+        >
           <Icon name="alert" />
           <p>{said}</p>
           {!waiting &&
-            (failed === "unit_failed" ||
-              (failed === null && tenanciesFailed)) && (
+            (failed === "unit_failed" || (failed === null && incomplete)) && (
               <button className="ui-btn" onClick={readAgain} type="button">
                 {ut(language, "retry")}
               </button>
@@ -461,7 +486,7 @@ export function UnitDetail({
     .sort((left, right) =>
       (right.start_date ?? "").localeCompare(left.start_date ?? ""),
     );
-  const manage = canManage && unit.can_manage !== false && lists !== null;
+  const manage = mayChange && lists !== null;
   // V1.1 rework part 1: a Unit not for rent gets no Reservation and no Lease.
   const forRent = isForRent(unit);
   const canLease =
@@ -628,6 +653,7 @@ export function UnitDetail({
         recordName={unit.unit_number}
         title={rvt(language, "history_title", unit.unit_number)}
       >
+        {messages}
         {history.length === 0 ? (
           <p className="ui-small ui-muted">{ut(language, "history_none")}</p>
         ) : (
@@ -819,7 +845,10 @@ export function UnitDetail({
               )}
               {fact(
                 ut(language, "view"),
-                itemName(lists, unit.view_item_id, khmer) ?? notRecorded,
+                unit.view_item_id === null
+                  ? notRecorded
+                  : (itemName(lists, unit.view_item_id, khmer) ??
+                      ut(language, "no_name")),
               )}
             </div>
             {!forRent && (
@@ -832,7 +861,7 @@ export function UnitDetail({
                 the Room features. */}
             <UnitFeaturesPanel
               api={unitApi}
-              canManage={canManage && unit.can_manage !== false && !locked}
+              canManage={mayChange && !locked}
               language={language}
               lists={lists}
               onConflict={onConflict}
@@ -855,7 +884,7 @@ export function UnitDetail({
             />
           </section>
           <RentTermsCard
-            canManage={canManage && unit.can_manage !== false && !locked}
+            canManage={mayChange && !locked}
             language={language}
             onConflict={onConflict}
             onOpen={clearMessages}
@@ -971,7 +1000,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onConflict={onConflict}
+          onReadAgain={onReadAgain}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(ut(language, "saved", saved.unit_number));
@@ -1047,7 +1076,7 @@ export function UnitDetail({
           onClose={() => {
             setDialog(null);
           }}
-          onConflict={onConflict}
+          onReadAgain={onReadAgain}
           onSaved={(saved) => {
             setDialog(null);
             setNotice(

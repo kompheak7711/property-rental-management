@@ -280,8 +280,12 @@ export class UnitInUseError extends Error {
 }
 
 export class UnitRequestError extends Error {
-  /** Left out: no answer came, or it could not be read. */
-  constructor(readonly status?: number) {
+  /** `status` is left out when no answer came, or it could not be read. `mayBeSaved`: after that, or
+   * a 5xx, a change may be saved (UX-45). A 4xx, or a request that was never sent, saved nothing. */
+  constructor(
+    readonly status?: number,
+    readonly mayBeSaved = status === undefined || status >= 500,
+  ) {
     super("The Unit request was not completed.");
     this.name = "UnitRequestError";
   }
@@ -492,7 +496,8 @@ function unit(value: unknown): UnitResource {
 
 function mutationHeaders(version?: number): HeadersInit {
   const token = csrfToken();
-  if (token === null || token.length === 0) throw new UnitRequestError();
+  if (token === null || token.length === 0)
+    throw new UnitRequestError(undefined, false);
   return {
     "Content-Type": "application/json",
     "X-CSRF-Token": token,
