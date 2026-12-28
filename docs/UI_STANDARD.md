@@ -1,7 +1,7 @@
 # UI standard
 
 **Document Status:** Owner Review
-**Authority:** DL-388, DL-389, DL-390, DL-400, DL-404, DL-406. Downstream of `006_UI_SPECIFICATION.md`.
+**Authority:** DL-388, DL-389, DL-390, DL-400, DL-404, DL-406, DL-438. Downstream of `006_UI_SPECIFICATION.md`.
 **Scope:** The layout and look of every screen of the signed-in app
 **Rule identifiers:** `UX-*`
 
@@ -28,6 +28,13 @@ change the file it overrides in the same commit (section 6).
 Not every screen follows these rules yet. `docs/ui-audit/10_UI_STANDARD_AUDIT.md` lists
 where the code differs on 08/12/2026. A screen moves onto the standard when it is next
 changed, or in its own pull request. New code follows the standard from the first day.
+
+**The new design.** The owner finished the design review on 27/12/2026. Its rules are in
+section 3.9. They are decided and not built, and they do not describe the app of today. A
+page follows section 3.9 only when it is on the list "Pages in the new design" there. Any
+other page is checked against sections 3.1 to 3.8 only, and a difference from section 3.9
+is not a fault. For a page on the list, a rule of section 3.9 wins over an older rule that
+says something else. The pull request that builds a page adds it to the list.
 
 One exception: the paper document sheets. The Receipt sheet (`payments/ReceiptDocument.tsx`)
 and the Quotation sheet (`quotations/QuotationDocument.tsx`), and any later sheet built the
@@ -191,6 +198,27 @@ These rules point to `006`. They do not repeat its text.
 | UX-54 | A percent is written `12.5%`, with 1 decimal, on every screen. Only a rate that was set with 2 decimals shows both. A unit comes after a space (`125 kWh`) or is in the column heading. A number that is a name (phone, ID, invoice number, unit number, year) has no thousands comma and is left-aligned. | all | DL-400, DL-404 | review |
 | UX-55 | The main content is in one `<main>`, and a skip link, the first thing the Tab key reaches, goes to it. The page has one `<h1>` (UX-08). The headings under it are in order, with no level skipped. | the app frame (`AppShell`), `PageHeader` | DL-400 | Screen check 9 (one `<h1>`), review |
 | UX-56 | When a wait is over 1 second, the screen shows that it is working. From 2 to 10 seconds, a page or a part of a page that loads shows a skeleton, the shape of what is coming, not only a spinner; a save or another step a person started may show a spinner. Over 10 seconds it shows a progress bar or the step it is on. The loading state itself is UX-45. | `Skeleton` | DL-400, DL-404 | review |
+
+## 3.9 The new design: decided, not built yet
+
+Section 1 says which pages follow these rules. When a rule is built on every page, the
+pull request that does it moves the rule to its place in 3.1 to 3.8 and takes the old one
+out.
+
+**Pages in the new design:** none yet.
+
+"In place of" names the older rule that gives way on a page of the list.
+
+| Rule | Is it true? | In place of | Source | State |
+|---|---|---|---|---|
+| UX-58 | The Back link is an arrow and the name of the page it goes back to ("Invoices"), without the words "Back to". | The words "Back to X" of UI-011. UX-07 stays. | DL-438 | Decided, not built |
+| UX-59 | The page title stands once. The card of a list has no title when it would repeat the page title or the open tab. The list keeps that name for a screen reader. | UX-34, "its title at the left", for such a card | DL-438 | Decided, not built |
+| UX-60 | A step in a row of a list is a sign alone: no border, no fill, a press area of 44 × 44 px and a sign of 22 px. Only the sign PAY is 28 px. The name of the step is the tooltip. The name with the record is its name for a screen reader. The press areas in one column have one size. A row has no button in words and no "more" menu. These buttons keep their words, in a row or not: "Approve: post to 6180" and "Refuse: count again" on Cash count, "Turn off" on the four AI pages, and "Another Invoice" and "Match" on Not matched. | UX-14 and the outline button of UI-007 | DL-438 | Decided, not built |
+| UX-61 | From 640 px, on the opened page of a record, the main step is the filled button in words. The other steps are signs alone: no border, no fill, a press area of 44 × 44 px, with the names of UX-60. No size is set for a sign at the top of a page. A red sign is the last of the signs, a little apart, before the filled button. This is decided for Invoice, Quotation, Reservation, Lease, move-out, booking, Customer, Unit and Problem report. On a Receipt and on an employee every step is a sign. For another page, ask first. | UX-14, and UX-12 for the place of a red sign | DL-438 | Decided, not built |
+| UX-62 | On a phone (under 640 px) the main step of an opened record is one filled button in words, at full width. The other steps are rows of a list with their words, the red one last. Print and Download may be signs alone. Two pages differ: a Quotation has three signs in a row and the button "Customer signed" under them, and a Receipt has its four steps as signs. | UX-02 (the buttons wrap), UX-14 for the signs, and the phone's "More" menu (DL-277, point 5) | DL-438 | Decided, not built |
+| UX-63 | The main button at the top of a page keeps its words and its green fill ("Add" on a phone: UX-64). Two buttons inside a page are signs alone: "Receive payment" on the form Receive payment, from 640 px, with "Clear" beside it as a sign too; and "Receive deposit" on Deposits held. | UX-09 and UX-10, for these two buttons only | DL-438 | Decided, not built |
+| UX-64 | The button at the top of a page that starts a new record says "Add" alone when the page title has the name of the record. The open tab counts as the title when the button shows on that tab alone. On a phone it is then the plus sign alone, in a filled button of 44 px. Elsewhere it is the plus sign and the name ("+ Quotation"). Its tooltip and its name for a screen reader are the full words ("Add Customer"). Inspections differs: the button says "Start inspection", and "Start Unit check" on the tab Unit checks. On a phone it keeps the plus sign. | Nothing. New. | DL-438 | Decided, not built |
+| UX-65 | One act has one sign on every page. Receive payment and Receive deposit share a sign, and so do Customer signed and Sign Lease, New Customer and Add occupant, and a new Lease and a new Parking agreement. | Nothing. New. | DL-438 | Decided, not built |
 
 # 4. Components
 

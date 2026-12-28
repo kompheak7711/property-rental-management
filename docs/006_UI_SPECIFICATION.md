@@ -87,6 +87,8 @@ Amended by DL-309 (owner, 7 Nov 2026, UI v81 round 3; recorded by plan item D2b,
 - The chosen part of a switch has the selected-card look: a tint with a green line under it and bold words, not a green fill. So an area never shows two filled buttons.
 - The words on a button reach 4.5:1 on its fill and under the pointer, and its edge 3:1 on cards and on the page, in light and dark (TEST-FE-1076). Destructive buttons are red (DL-306, above).
 
+Amended by DL-438 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a step in a row of a list, and from 640 px most steps of an opened record, are a sign with no border and no fill. This replaces the outline button there. Such a sign has a name for a screen reader, a tooltip, a visible focus ring and a press area of 44 × 44 px, and it reaches 3:1 on its background (WCAG 2.2 AA).
+
 # 3. Application Shell and Navigation
 
 Amended by DL-305 (owner, 29 Nov 2026, plan item U1; WCAG 2.4.2 Page Titled): the browser tab names the open page in the app's language, then the app: "Invoices · CHETANA Residence Management" (Khmer: "វិក្កយបត្រ · CHETANA Residence Management"). The sign-in screens, and any time no page is open, show "CHETANA Residence Management".
@@ -156,6 +158,8 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03): record screens have no brea
 - Changing a tab or sub-tab replaces the address instead of adding a step, so Back does not walk through tabs.
 - On the Unit page, Open Lease, Open draft Lease and Open Reservation open that record, not its list (DL-107).
 - The rules are built in `frontend/src/shell/backNav.tsx` and `frontend/src/shell/recordViews.tsx`.
+
+Amended by DL-438 (owner, 2026-12-24; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the link shows an arrow and the page's name, without "Back to". Where it goes does not change.
 
 # 4. Common Screen States
 
