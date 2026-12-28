@@ -5755,18 +5755,67 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - UX-61 (an opened record): 25/12/2026, for the Invoice and the Quotation "All recommended except 4. I want to choose Frame B md's proposal."; for the other pages "All recommended", for the employee on 26/12/2026. For the Receipt, 24/12/2026: "Use icon only & borderless for Reverse payment, Reprint, Send (later is other button?), Print receipt button." The place of the red sign is decided with this entry.
   - UX-62 (an opened record on a phone): 24/12/2026, "A yes, B all recommended, C all recommended, D all recommended", to "Adjust, Void, Refund, Reverse payment stay rows with words. Phone has no tooltip." The Quotation and the Receipt: 25/12/2026.
   - UX-63 (the main button): 25/12/2026, "undo it to word button: "Receive Payment" button." and the answer at UX-60. The two signs: 24/12/2026, "Use icon only & borderless for Clear and Receive payment buttons." and "Use icon only & borderless for Receive deposit."; on 25/12/2026 the owner kept both.
-  - UX-64 ("Add"): 24/12/2026, ""New Quotation" become "+ Quotation"", "we don't need word Customer, Just "Add" button is enough" and "so use add or new only for which page title already has the same word." Inspections: 25/12/2026 and 27/12/2026, "All recommended."
+  - UX-64 ("Add"): 24/12/2026, ""New Quotation" become "+ Quotation"", "we don't need word Customer, Just "Add" button is enough" and "so use add or new only for which page title already has the same word." Inspections: 25/12/2026 and 27/12/2026, "All recommended." "New Expense report" as a sign beside "Add": 26/12/2026, "All recommended."
   - UX-65 (one sign for one act): 24/12/2026, "design all recommended, agreed", to "Same sign for same act". 25/12/2026, "All recommended." (one sign for a new person) and "use icon the same as Unit" (a new Parking agreement).
 - **An iPad has no tooltip either.** Signs alone hold there too, from 640 px.
 - **The size of a sign.** 22 px in a row, and 28 px for PAY, so that its letters can be read. No size is set for the top of a page.
 - **Not the owner's word.** That a sign reaches 3:1 on its background (UI-007) follows from WCAG 2.2 AA (DL-074).
-- **Replaces, only on a page of the list.** The outline button of DL-309 for a step that is now a sign. The "More" menu on a phone (point 5) and "no icon-only button" of DL-277. "Back to" in the Back link, and a red button leftmost in a page head, of DL-389. The buttons that wrap under the title on a phone, of DL-390, for an opened record.
+- **Replaces, only on a page of the list.** The outline button of DL-309 for a step that is now a sign. The "More" menu on a phone (point 5) and "no icon-only button" of DL-277. "Back to" in the Back link, and a red button leftmost in a page head, of DL-389. The buttons that wrap under the title on a phone, of DL-390, for an opened record. Of DL-388: the filled button as the rightmost of its row (for the two signs of UX-63), a red button at the left (UX-61), and the title at the left of a card's top row (UX-34, for a list card of UX-59).
 - **Left out, not decided yet.** If a button in the head of a card is a sign or words. The two green buttons on Not matched are no rule; that is settled when the page is built.
 - **Not built by this entry.** All eight rules; the drawings of the signs, which each building pull request adds; and the other rules of the design review (lists, tables and filters; forms and dialogs; rights, charts, papers, notifications, words and the menu), which come in later entries.
 - **Built.** `docs/UI_STANDARD.md` (section 1 and section 3.9), `docs/006_UI_SPECIFICATION.md` (notes under UI-007 and UI-011) and `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rule 15).
 - **Tests:** none added, none changed.
 - **Khmer:** no new text.
 - **Links:** DL-074, DL-277, DL-309, DL-388, DL-389, DL-390; UI-007, UI-011, UX-02, UX-07, UX-09, UX-10, UX-12, UX-14, UX-34.
+- **Decision date:** 2026-12-28.
+
+## DL-440 — UI standard: lists, tables and filters of the new design (UX-66 to UX-77), decided and not built
+
+- **Type:** `OWNER DECISION` (owner, the design review of 23/12/2026 to 28/12/2026; task T76 part 2, 28/12/2026: "Yes to both line", in answer to a question that held the line "Stop 2, T76. go, all recommended, except question 7, third point: on a phone, tables that are only read are drawn as rows, folded where their board folds them. Name the Audit log filter sheet as an exception."). Documents only: no code, test, route, database, money rule or right changes.
+- **Before.** Section 3.9 of `docs/UI_STANDARD.md` held the page header, the buttons and the signs of the new design, and nothing about its lists, tables and filters. The mark "Decided, not built" and the list "Pages in the new design" of DL-438 hold for these rules too. The list stays empty.
+- **The owner's words for each rule.** "All recommended" is the answer to a question that held the recommendation. "This entry" means the answer under "Type".
+  - UX-66 (no labels above filters): 23/12/2026, "remove label "Period""; for all pages 25/12/2026, "1. yes / 2. Yes" and "all recommended". That a pick list never says only "All" is decided with this entry.
+  - UX-67 (the sign Filters): 24/12/2026, "yes. all recommended", "I choose this filters inside search box." and "chose A for the desktop, and Filters inside the box for the phone." The press area of 44 px: 28/12/2026, "all recommended". Next Invoices with no filters on a phone: 24/12/2026, "design all recommended, document task yes." From 640 to 1023 px as on the desktop: this entry.
+  - UX-68 (the sheet): 24/12/2026, "all recommended, B all recommended, C all recommended"; then "design all recommended", to "Filter sheet as drawn: no "Cancel", x closes, "Clear filters" keeps search text."; then "Filter sheet: ok".
+  - The Audit log in UX-67 and UX-68: its page was agreed as drawn on 26/12/2026, "All recommended.", with "When" in the sheet. It is named as an exception with this entry.
+  - UX-69 (stacks): 23/12/2026, "for all lists in all screens"; 24/12/2026, "Payments, stacks: Ok."; the last line of 44 px: 28/12/2026, "Yes". Decided with this entry: which rows must not hide is asked for each list, all meters that need a reading show on Utilities, and tables that are only read are drawn as rows.
+  - UX-70 (the chevron): 23/12/2026. The owner decided it in words, but the words are not on record. The chevron in the count line, for a list with no title, follows from UX-59.
+  - UX-71 (rows of 48 px): 24/12/2026, "A yes, B all recommended, C all recommended, D all recommended". On a short screen too: this entry.
+  - UX-72 (rows of 40 px): 26/12/2026, "All recommended.", to rows of 40 px for reports read on the desktop, and "All recommended." again, to one look for all reports. Only with a mouse or a touchpad: this entry.
+  - UX-73 (column names): 26/12/2026, "Make sure all Table's column header should Top align. like "Things you owned before the start" in opening balance." The size of 14 px: 24/12/2026, "design all recommended".
+  - UX-74 (a link in a table): 28/12/2026, "all recommended"; then "Yes", for all drawings. Only with a mouse or a touchpad: this entry.
+  - UX-75 (a box inside a row): 25/12/2026, "All recommended.", for every page, and the same answer for the meter readings; 28/12/2026, "all recommended" (New Quotation) and "Yes" (Unit inventory).
+  - UX-76 (rows of choices), the width: 25/12/2026, "distribue width cash, aba pay, transfer.", "US dollar and kh riel the same width size" and "make these three button has the same width too."; 27/12/2026, "look at 3 buttons Reschedule, No-show, Customer cancelled." The height: 25/12/2026, "All recommended".
+  - UX-77 (the head of a card): 25/12/2026, "All recommended. Yet, replace "+Occupant" by "Add user2.png" icon." and "all recommended" (Add vehicle, and the sign Open on Ledger overview); 26/12/2026, "All recommended." (the AI pages, and "+ Task" in words); 27/12/2026, "All recommended" (the pen alone on three Settings cards).
+- **Wider than the owner's first words,** and decided so with this entry.
+  - UX-67: the question named Payments. The rule holds for every list with a search box, because the sign is a shared part.
+  - UX-68: the sheet was drawn for Payments and Invoices. The rule holds for every page with the sign, because the sign does one thing everywhere. Only the Audit log differs, in what its sheet holds.
+  - UX-69: the first words name lists. The rule also holds for a table that is only read. Some are folded in their agreed drawings (Journal entries, the Invoice register, Unit occupancy), and some show every row.
+  - UX-72: the words name reports. The rule holds for every table that is only read, because later drawings used it so, also on Telegram and on Users and access. It is a rule for the desktop. On a phone UX-69 holds.
+  - UX-76: the height was asked for five places, and the width for a few forms and cards by name. The rule holds for all pages.
+  - UX-77: the words name the cards one by one. The rule holds for all pages. On the phone page of an opened record the step stays a row with its words, as was drawn for "Add occupant".
+- **Changes three rules of DL-438.** UX-60: "Write again" and "Close year" keep their words (this entry). "Close December 2026" stays in words too (26/12/2026, "all recommended"). UX-61: an opened meter and an opened Expense request follow it (this entry). UX-64: "New Expense report" is a sign beside "Add".
+- **Corrects DL-438.** The note under UI-007 now covers the signs on a phone (UX-62). The words for "New Expense report" and what is replaced of DL-388 are added in DL-438 itself.
+- **Decides what DL-438 left out.** A step in the head of a card is a sign (UX-77).
+- **Not the owner's words.** That a screen reader hears if a stack or a folded table is open, and that words say what a colour of the line means, follow from WCAG 2.2 AA (DL-074).
+- **Replaces, only on a page of the list.**
+  - The press area of 44 px for a record link in a table, of DL-341 and DL-342, from 1024 px with a mouse or a touchpad (UX-74).
+  - The grey edge of a text box, of DL-107, for a box in a row (UX-75).
+  - The outline button of DL-309, for a chevron and for a step in the head of a card (UX-70, UX-77).
+  - Of DL-388: on a phone the bar with the filters and the table (UX-31); the tighter rows on a short screen (UX-32); and "Cancel" as the first button, for the sheet of filters.
+  - On a phone, for a list and for a table that is only read: the sideways scroll of DL-400 (UX-51), and the money columns that slide beside the Account column, of DL-342.
+- **Left out, not decided yet.**
+  - Which rows must not hide, for each list; which rows of a folded table show first; and how a long opened list is paged and sorted.
+  - Budget on a phone. That all twelve months stand in the table and scroll sideways, with Account and the total in place, was decided on 26/12/2026 ("All recommended.") with no word on the screen. From 640 px UX-69 does not change it. For a phone it is asked when the page is built.
+  - On the Audit log: what "Clear filters" does with "When", and if "When" counts on the sign.
+  - The column "Next step" as a rule, the look of an empty list, a button "Filters" for a list with no search box, the arrow of a pick list, the width of number columns, and the space inside a row of 40 px.
+  - The figures above a list in place of number cards (UX-20, UX-25): a later entry.
+  - If a list is searched while a person types or with Enter: no general rule. Each page does what was decided for it.
+- **Not built by this entry.** All twelve rules, and the shared parts they need: the search box with the sign, the sheet and the stack. Screen check 2 measures every link at 44 × 44 px; it changes in the pull request that builds UX-74. Screen check 18 measures the column headings of Balance sheet and Cash flow on a phone; it changes in the pull request that builds UX-69 there.
+- **Built.** `docs/UI_STANDARD.md` (section 3.9), `docs/006_UI_SPECIFICATION.md` (notes under UI-007, UI-018, UI-019 and UI-101), `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rule 15) and two lines of DL-438.
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-074, DL-107, DL-309, DL-341, DL-342, DL-388, DL-400, DL-438; UI-007, UI-018, UI-019, UI-101, UX-06, UX-14, UX-31, UX-32, UX-41, UX-51, UX-59 to UX-62, UX-64.
 - **Decision date:** 2026-12-28.
 
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
