@@ -36,6 +36,8 @@
 // Building box with a notice and Retry (check 25, UX-45).
 // When one Unit could not be loaded, its page says so with Retry, not that it was not found (check
 // 27, UX-45).
+// After New Unit got no clear answer, a message over the Units list says so, with Retry and a link to
+// the Unit (check 29, UX-45).
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
 // stays in its own row; Budget's account names stay at the left too (check 18, UX-47).
 // Each amount in the value lists of Bank and cash and Month end is whole, on one line, and ends at
@@ -2326,6 +2328,177 @@ for (const [width, height] of [
       problems.push(
         `the page is ${String(wide)} px wide in a ${String(width)} px window`,
       );
+    expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
+  });
+}
+
+// 29. New Unit got no clear answer (T130, UX-45). The person types U203, a number that the recorded
+//     list has, chooses Not for rent and types a Rent. The save gets a 500, and so does the read of the
+//     list after Cancel: the message over the list says that it is not known, with Retry. Then Retry
+//     reads the Units, but not the Settings lists: the message has its longest words, the link to the
+//     Unit and Retry. Each time the whole message is inside the window and under the top bar, nothing
+//     covers it or its buttons, and the page is not wider than the window; 1 px is allowed. The Unit
+//     setup lists are the made-up ones of check 25. Two pictures at each size.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  const title = `New Unit was not clear, Units, en at ${String(width)}×${String(height)}`;
+  test(title, async ({ page }) => {
+    const units = SCREENS.find((item) => item.name === "units");
+    if (units === undefined) throw new Error("no screen units");
+    await page.setViewportSize({ width, height });
+    // The app sends no save without a sign-in token; this one is made up.
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "cookie", {
+        configurable: true,
+        get: () => "__Host-prm_csrf=made-up-token",
+      });
+    });
+    await open(page, units, { "chetana.language": "en" });
+    let listFails = false;
+    let setupFails = false;
+    let sent = 0;
+    const answer = (status: number, body: object) => ({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+    await page.route(
+      (url) => /^\/properties\/[^/]+\/unit-setup$/.test(url.pathname),
+      async (route) => {
+        await route.fulfill(
+          setupFails
+            ? answer(500, {})
+            : answer(200, { data: MADE_UP_UNIT_SETUP }),
+        );
+      },
+    );
+    await page.route(
+      (url) => /^\/properties\/[^/]+\/units$/.test(url.pathname),
+      async (route) => {
+        const saves = route.request().method() === "POST";
+        if (saves) sent += 1;
+        if (saves || listFails) await route.fulfill(answer(500, {}));
+        else await route.fallback();
+      },
+    );
+    await page.reload();
+    const newUnit = page.getByRole("button", { name: "New Unit", exact: true });
+    await expect(newUnit).toBeVisible({ timeout: 30_000 });
+    await newUnit.click();
+    const dialog = page.getByRole("dialog", { name: "New Unit" });
+    await dialog.getByLabel(/^Unit number/).fill("U203");
+    await dialog.getByLabel(/^Floor/).selectOption({ label: "Floor 1" });
+    await dialog.getByLabel("Not for rent", { exact: true }).check();
+    await dialog.getByLabel("Default Rent per month").fill("350.00");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      dialog.getByRole("alert"),
+      `${title}: the window does not say that the result is not known`,
+    ).toContainText("it is not known if this was saved");
+    expect(sent, `${title}: the Unit was not sent once`).toBe(1);
+    listFails = true;
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const message = page
+      .locator(".ui-notice.warn:visible")
+      .filter({ hasText: "It is not known if Unit U203 was saved." });
+    await expect(
+      message,
+      `${title}: after Cancel the list does not say that it is not known if Unit U203 was saved`,
+    ).toHaveCount(1);
+    const retry = message.getByRole("button", { name: "Retry", exact: true });
+    const link = message.getByRole("link", {
+      name: "Open Unit U203",
+      exact: true,
+    });
+    const problems: string[] = [];
+    /** Takes a picture and measures the message, when the page is still. */
+    const measure = async (state: string, words: string) => {
+      // On a phone the closed window takes its history step away a moment later.
+      await page.waitForTimeout(600);
+      await page.screenshot({
+        path: join(
+          SHOTS,
+          `new-unit-not-clear-${String(width)}x${String(height)}-${state}.png`,
+        ),
+      });
+      const said = (await message.locator("p").allInnerTexts()).join(" ");
+      if (said !== words)
+        problems.push(
+          `${state}: the message says "${said}" and not "${words}"`,
+        );
+      const found = await message.evaluate((el) => {
+        const px = (value: number) => String(Math.round(value));
+        const list: string[] = [];
+        const top =
+          document.querySelector(".shell-topbar")?.getBoundingClientRect()
+            .bottom ?? 0;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < top - 1)
+          list.push(
+            `the message starts ${px(top - rect.top)} px over the bottom edge of the top bar`,
+          );
+        if (rect.bottom > window.innerHeight + 1)
+          list.push(
+            `the message ends ${px(rect.bottom - window.innerHeight)} px under the bottom edge of the window`,
+          );
+        for (const part of [el, ...el.querySelectorAll("p, a, button")]) {
+          const box = part.getBoundingClientRect();
+          const name = part === el ? "the message" : `"${part.textContent}"`;
+          if (box.left < -1 || box.right > window.innerWidth + 1)
+            list.push(`${name} is wider than the window`);
+          else if (
+            !part.contains(
+              document.elementFromPoint(
+                (box.left + box.right) / 2,
+                (box.top + box.bottom) / 2,
+              ),
+            )
+          )
+            list.push(`something covers ${name}, or it is not in view`);
+        }
+        const wide = Math.max(
+          document.documentElement.scrollWidth,
+          document.body.scrollWidth,
+        );
+        if (wide > window.innerWidth + 1)
+          list.push(
+            `the page is ${px(wide)} px wide in a ${px(window.innerWidth)} px window`,
+          );
+        return list;
+      });
+      problems.push(...found.map((problem) => `${state}: ${problem}`));
+    };
+
+    const start =
+      "It is not known if Unit U203 was saved. Not sent: Not for rent, Rent and Services.";
+    await expect(
+      retry,
+      `${title}: the read of the list failed, and the message has no Retry`,
+    ).toBeVisible();
+    await measure(
+      "list-failed",
+      `${start} The list of Units could not be loaded again, so it may be old. Press Retry.`,
+    );
+
+    listFails = false;
+    setupFails = true;
+    await retry.click();
+    await expect(
+      link,
+      `${title}: Retry read the list with Unit U203, and the message has no link to it`,
+    ).toBeVisible();
+    await expect(
+      retry,
+      `${title}: the Settings lists failed, and the message has no Retry`,
+    ).toBeVisible();
+    await measure(
+      "settings-failed",
+      `${start} There is a Unit with this number now. You or someone else made it, so open it and check it. The Settings lists could not be loaded again, so some names on this page may be old.`,
+    );
     expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
   });
 }

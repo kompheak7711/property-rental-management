@@ -73441,6 +73441,27 @@
       "notes": "UX-45 on New Unit (task T130): the Unit is saved first, then the chosen building, Not for rent, and Rent and Services. When not all is saved, the window names each one as saved, not saved, not known or not sent. A refused step does not stop the next one; a step with no clear answer, or with an unexpected error, does. After no clear answer to the Unit itself Save goes off, and Cancel reads the list again. A saved Unit is in the right list, for rent or not for rent, before that read answers, and stays there when it fails."
     },
     {
+      "test_id": "TEST-FE-3025",
+      "upstream_ids": [
+        "UI-014",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 after New Unit (task T130): a message over the list, or on the page of the new Unit, repeats what the window said and takes the focus. Over the list it says that the list is read again, what the list has then, or that the read failed, with Retry. After no clear answer New Unit is off until the list is read. The message over the list goes only after it was shown with a list that was read, and a later change on the page of the Unit takes the message there away."
+    },
+    {
+      "test_id": "TEST-FE-3027",
+      "upstream_ids": [
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 in New Unit (task T130): when the Services could not be loaded, the window says that it saves the Unit without them, with Retry, and Save works. Retry reads the Services again, keeps what was typed and chosen, and gives the focus to the group Required Services. The window Rent and Services of one Unit cannot save without them, so it keeps its words."
+    },
+    {
       "test_id": "TEST-FE-2337",
       "upstream_ids": [
         "DL-253",

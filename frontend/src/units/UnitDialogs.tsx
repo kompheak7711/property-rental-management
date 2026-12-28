@@ -301,7 +301,8 @@ export function NewUnitDialog({
   );
   // V1-061 (owner 29/10/2026): the default Rent and the required Services are set here too, saved
   // right after the Unit with the same Change command the Unit page uses.
-  const read = useServices(servicesApi, propertyId);
+  const [attempt, setAttempt] = useState(0);
+  const read = useServices(servicesApi, propertyId, attempt);
   const services = read === null || read === "failed" ? read : read.services;
   const [rent, setRent] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -443,7 +444,7 @@ export function NewUnitDialog({
           );
           setLeft({ number: unitNumber, unit: null, words });
           setProblem(
-            `${ut(language, "not_clear")} ${ut(language, "check_reload")} ${words}`.trim(),
+            `${ut(language, "not_clear")} ${ut(language, "check_list")} ${words}`.trim(),
           );
         },
       );
@@ -500,12 +501,22 @@ export function NewUnitDialog({
         language={language}
         onChosen={setChosen}
         onRent={setRent}
+        onRetry={
+          left === null
+            ? () => {
+                setAttempt((before) => before + 1);
+              }
+            : null
+        }
         rent={rent}
         rentProblem={rentProblem}
         services={services}
       />
       <p className="ui-small ui-muted">{ut(language, "new_note")}</p>
       <Problem message={problem} />
+      {left?.unit != null && (
+        <p className="ui-small ui-muted">{ut(language, "st_late")}</p>
+      )}
     </Dialog>
   );
 }
