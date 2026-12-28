@@ -4851,6 +4851,23 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   const comeBack = (app: NewUnitApp, place: Place, address = "#/units") =>
     place === "the page of Unit U201" ? goTo(address) : app.back(address);
 
+  /** Every window on the page of one Unit that changes it. */
+  const UNIT_WINDOWS: readonly { name: string; button: string }[] = [
+    { name: STATUS.label, button: STATUS.button },
+    { name: UPDATE.label, button: UPDATE.button },
+    { name: FOR_RENT.label, button: FOR_RENT.button },
+    { name: "Change building", button: "Change building" },
+    ...CARD_WINDOWS,
+  ];
+  /** Opens it with the button of its own card, or of the page when it has no card. */
+  const openUnitWindow = ({ name, button }: (typeof UNIT_WINDOWS)[number]) =>
+    press(
+      button,
+      [...document.querySelectorAll("h2")]
+        .find((title) => title.textContent === name)
+        ?.closest("section") ?? undefined,
+    );
+
   it("TEST-FE-3025 (UX-42, UX-45) after New Unit the list or the page of the new Unit says what is saved, not saved, not known or not sent, and what its own read found", async () => {
     // ---- 1, 2, 3, 5 and 10: over the list, with the focus, New Unit and what is heard ----
     for (const kind of [IS_THERE, IS_NOT_THERE, IN_PART])
@@ -5015,6 +5032,62 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         }
       }
 
+      // A window on the page of another Unit says nothing about the new one, so the message stays.
+      for (const opens of UNIT_WINDOWS)
+        for (const read of ["still runs", "failed", "works meanwhile"] as const)
+          for (const end of ["Cancel", "Save"] as const) {
+            // Change status goes through every mix, the other windows only through the first one.
+            if (
+              opens.name !== STATUS.label &&
+              (read !== "still runs" || end === "Save")
+            )
+              continue;
+            const { server } = await saveNewUnit(kind.start);
+            const listComes = holdReads(server, "holdList");
+            await closeWindow("Cancel");
+            if (read === "failed") {
+              server.faults.units = "lost";
+              await listComes();
+            }
+            await goTo("#/units/unit-U201");
+            await openUnitWindow(opens);
+            const state = `${closed}, the read of the list ${read}, then ${opens.name} and ${end} on the page of Unit U201`;
+            same(
+              `${state} (is the window there)`,
+              "a window",
+              dialogNow() === null ? "no window" : "a window",
+            );
+            if (read === "works meanwhile") await listComes();
+            const opened = dialogNow();
+            if (end === "Save" && opened !== null) STATUS.fill(opened);
+            await press(end, opened ?? undefined);
+            same(
+              `${state} (is the window closed)`,
+              "the window is closed",
+              windowSays(),
+            );
+            await goTo("#/units");
+            overList(
+              `${state}, back on the list`,
+              kind,
+              read === "still runs"
+                ? "reading"
+                : read === "failed"
+                  ? "failed"
+                  : "read",
+            );
+            if (read === "works meanwhile") continue;
+            if (read === "failed") {
+              delete server.faults.units;
+              if (!(await retryMessage())) continue;
+            } else await listComes();
+            overList(
+              `${state}, back on the list, and then it is read`,
+              kind,
+              "read",
+            );
+          }
+
       const again = await saveNewUnit(kind.start);
       await closeWindow("Cancel");
       overList(`${closed}, the list is read`, kind, "read");
@@ -5138,6 +5211,8 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
 
   const LATER =
     "The Services could not be loaded. New Unit saves the Unit without them. Add them later on its page, or press Retry to choose them now.";
+  /** After a part is saved, or that is not known: true in both cases. */
+  const NOT_READ = "The Services could not be loaded.";
   const CANNOT_SAVE =
     "The Services could not be loaded, so this cannot be saved now. Open it again later.";
 
@@ -5266,6 +5341,54 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         onServer(),
       );
     }
+
+    // ---- once a part is saved, or that is not known, no Service can be chosen in this window: the
+    // group says only what is true then, and the rest of the window keeps its words ----
+    for (const [how, start, words, button, group] of [
+      [
+        "a part is saved, and Not for rent is refused",
+        { forRent: 409 },
+        `Saved: Unit U203. Not saved: Not for rent. ${CHECK_PAGE}`,
+        "OK",
+        `${NOT_READ}; no Retry; no Service`,
+      ],
+      [
+        "a part is saved, and Not for rent gets no clear answer",
+        { forRent: "lost" },
+        `Saved: Unit U203. Not known if saved: Not for rent. ${CHECK_PAGE}`,
+        "OK",
+        `${NOT_READ}; no Retry; no Service`,
+      ],
+      [
+        "the first save gets no clear answer",
+        { create: "lost" },
+        `${NOT_CLEAR} ${CHECK_LIST} Not sent: Not for rent.`,
+        "Save off",
+        `${NOT_READ}; no Retry; no Service`,
+      ],
+      [
+        // Nothing is saved, so Save still saves the Unit, and a Service can still be chosen.
+        "the first save is refused (404)",
+        { create: 404 },
+        NOT_SAVED,
+        "Save on",
+        `${LATER}; Retry; no Service`,
+      ],
+    ] as const)
+      for (const retryRuns of [false, true]) {
+        const app = await openNewUnit({
+          ...start,
+          services: 500,
+          chosen: ["forRent"],
+        });
+        const servicesCome = holdReads(app.server, "holdServices");
+        if (retryRuns) await press("Retry", servicesGroup());
+        await app.save();
+        await servicesCome();
+        const state = `The Services failed, then ${how}${retryRuns ? ", and then Retry, pressed before Save, fails" : ""}`;
+        same(state, group, servicesNow());
+        newUnitSays(state, words, button);
+      }
 
     // ---- 4: Rent and Services of one Unit cannot be saved without them, so it keeps its words ----
     const page = await openNewUnit({ services: 500, chosen: [] });
