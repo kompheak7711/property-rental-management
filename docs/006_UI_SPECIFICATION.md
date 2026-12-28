@@ -87,7 +87,9 @@ Amended by DL-309 (owner, 7 Nov 2026, UI v81 round 3; recorded by plan item D2b,
 - The chosen part of a switch has the selected-card look: a tint with a green line under it and bold words, not a green fill. So an area never shows two filled buttons.
 - The words on a button reach 4.5:1 on its fill and under the pointer, and its edge 3:1 on cards and on the page, in light and dark (TEST-FE-1076). Destructive buttons are red (DL-306, above).
 
-Amended by DL-438 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a step in a row of a list, and from 640 px most steps of an opened record, are a sign with no border and no fill. This replaces the outline button there. Such a sign has a name for a screen reader, a tooltip, a visible focus ring and a press area of 44 × 44 px, and it reaches 3:1 on its background (WCAG 2.2 AA).
+Amended by DL-438 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a step in a row of a list, and most steps of an opened record, are a sign with no border and no fill. On a phone (under 640 px) only the steps that UX-62 names as signs are signs; the others are rows with words. This replaces the outline button there. Such a sign has a name for a screen reader, a tooltip, a visible focus ring and a press area of 44 × 44 px, and it reaches 3:1 on its background (WCAG 2.2 AA).
+
+Amended by DL-440 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a box inside a row of a list or a table has a line under it in place of its edge (UX-75). The line reaches 3:1 on its background, the box has a name for a screen reader, and words say what a colour of the line means.
 
 # 3. Application Shell and Navigation
 
@@ -268,11 +270,15 @@ Data tables support server-side pagination, deterministic sorting, accessible
 headers, total/next-page context where available, and preserved filters during
 detail navigation.
 
+Amended by DL-440 (owner, 2026-12-23 and 2026-12-28; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a list on a phone (under 640 px) is a stack: some rows show, and the whole list opens in place (UX-69). A table that is only read is drawn as rows there too, folded only where its agreed drawing folds it, and does not scroll sideways. A screen reader hears if a stack or a folded table is open.
+
 ## UI-019 — Standard Filters
 
 Only meaningful approved fields are filterable, including status, date/period,
 Unit, Customer, Lease association, Invoice category, Payment method, and audit
 actor/action where applicable.
+
+Amended by DL-440 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a search box and a filter have no visible label; the name stays for a screen reader (UX-66). On a phone the filters are in a sheet, except the search and the Period or the Month (UX-67, UX-68). On the Audit log "When" is in the sheet too. The sign says its name and how many are on ("Filters, 1 on").
 
 ## UI-020 — Monetary Columns
 
@@ -1276,6 +1282,8 @@ smaller screens without hiding financial context.
 Amended by DL-074 (owner, 2026-10-20): full work is supported on desktop, laptop and iPad, in portrait and landscape, with touch targets at least 44px tall, in the latest Chrome, Edge and Safari (Safari on iPad included). Phones are for viewing and confirming, but every screen must still display on a phone.
 
 Amended by DL-400 (owner, 2026-12-23): full work is supported on a phone too. This replaces "Phones are for viewing and confirming" in the note above. The smallest width is in `docs/UI_STANDARD.md` (UX-51).
+
+Amended by DL-440 (owner, 2026-12-28; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a link in a table may be 24 px high to press, only from 1024 px on a device with a mouse or a touchpad (UX-74). Touch targets stay at least 44 px.
 
 ## UI-102 — Unsaved Changes
 
