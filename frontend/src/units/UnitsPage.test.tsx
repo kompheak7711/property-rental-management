@@ -1240,7 +1240,7 @@ describe("Unit page", () => {
   });
 
   it("TEST-FE-1122 when the Unit is saved but its Rent and Services are not, New Unit says so and only closes (V1-061)", async () => {
-    const setRentTerms = vi.fn().mockRejectedValue(new Error("offline"));
+    const setRentTerms = vi.fn().mockRejectedValue(new UnitInvalidError());
     const client = unitApi({ setRentTerms });
     show(client);
     fireEvent.click(await screen.findByRole("button", { name: "New Unit" }));
@@ -1255,11 +1255,9 @@ describe("Unit page", () => {
       target: { value: "350" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(
-      await within(dialog).findByText(
-        "Unit U107 is saved, but its Rent and Services are not. Set them on the Unit page with Change.",
-      ),
-    ).toBeInTheDocument();
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Saved: Unit U107. Not saved: Rent and Services. Check the page of the Unit, and set there what is missing.",
+    );
     fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
     await waitFor(() => {
       expect(window.location.hash).toBe("#/units/unit-U107");
@@ -1741,7 +1739,7 @@ describe("For rent (V1.1 rework part 1)", () => {
 
     const refused = buildingApi(
       [ONE, TWO],
-      vi.fn(() => Promise.reject(new Error("down"))),
+      vi.fn(() => Promise.reject(new BuildingRefusedError())),
     );
     show(unitApi({ create: vi.fn().mockResolvedValue(created) }), {
       buildings: refused,
@@ -1758,11 +1756,9 @@ describe("For rent (V1.1 rework part 1)", () => {
       target: { value: "FLOOR-F001" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(
-      await within(dialog).findByText(
-        "Unit W02 was saved in CHETANA Residence, not in the building you chose. Use Change building on the Unit page.",
-      ),
-    ).toBeInTheDocument();
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Saved: Unit W02. Not saved: the building you chose (the Unit is in CHETANA Residence). Check the page of the Unit, and set there what is missing.",
+    );
     expect(within(dialog).getByRole("button", { name: "OK" })).toBeVisible();
   });
 
@@ -1884,10 +1880,8 @@ describe("New Unit when the list of buildings is slow or cannot be read (tasks T
   const ASKS = "Choose the building.";
   const NO_CHOICE =
     "You cannot choose the building. This Unit will be saved in the first building. If that is wrong, ask a person with Settings access to move it before it is rented.";
-  const NOT_KNOWN =
-    "Unit W01 was saved, but it is not known in which building it is. Check the building on the Unit page.";
-  const MOVE_BY_HAND =
-    "not in the building you chose. Use Change building on the Unit page.";
+  const CHECK_PAGE =
+    "Check the page of the Unit, and set there what is missing.";
   const NO_SETTINGS = new Set(["units.read", "utility.read"]);
 
   beforeEach(() => {
@@ -2311,19 +2305,19 @@ describe("New Unit when the list of buildings is slow or cannot be read (tasks T
         what: "the move is refused",
         home: "building-1",
         error: new BuildingRefusedError(),
-        words: `Unit W01 was saved in Building One, ${MOVE_BY_HAND}`,
+        words: `Saved: Unit W01. Not saved: the building you chose (the Unit is in Building One). ${CHECK_PAGE}`,
       },
       {
         what: "the move is refused, and the app does not know the building of the Unit",
         home: "building-9",
         error: new BuildingRefusedError(),
-        words: `Unit W01 was saved in the first building, ${MOVE_BY_HAND}`,
+        words: `Saved: Unit W01. Not saved: the building you chose. ${CHECK_PAGE}`,
       },
       {
         what: "the move gets no clear answer",
         home: "building-1",
         error: new BuildingRequestError(),
-        words: NOT_KNOWN,
+        words: `Saved: Unit W01. Not known if saved: the building you chose. ${CHECK_PAGE}`,
       },
     ]) {
       state = `was read, and ${what}`;
@@ -2703,7 +2697,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           return failed(404);
       }
     };
-    return { server, answer };
+    return { server, answer, good, failed };
   }
   type Server = ReturnType<typeof madeUpServer>["server"];
 
@@ -3710,13 +3704,13 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     };
     for (const [how, fault] of UNCLEAR) {
       const server = await newUnit(fault);
-      windowIs(`New Unit after ${how}`, `${NOT_CLEAR} ${RELOAD}`, "on");
+      windowIs(`New Unit after ${how}`, `${NOT_CLEAR} ${RELOAD}`, "off");
       const before = server.listReads;
       await pressCancel();
       same(
         `New Unit after ${how}, then Cancel`,
-        "the window is closed; 0 new reads",
-        `${windowSays()}; ${String(server.listReads - before)} new reads`,
+        "the window is closed; new reads of the list: 1",
+        `${windowSays()}; new reads of the list: ${String(server.listReads - before)}`,
       );
     }
 
@@ -3927,6 +3921,531 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         "Change status saved, then another Property is opened, in its list",
         "for rent, Out of service",
         await inList(),
+      );
+    }
+    nothingIsWrong();
+  });
+
+  // ---- New Unit: the Unit first, then each thing that was chosen, one after the other ----
+
+  /** What New Unit sends after the Unit, in this order. */
+  const STEPS = ["building", "forRent", "terms"] as const;
+  type Step = (typeof STEPS)[number];
+  /** What the window calls each of them, and what the list of the sent changes calls it. */
+  const SAID: Record<Step, string> = {
+    building: "the building you chose",
+    forRent: "Not for rent",
+    terms: "Rent and Services",
+  };
+  const SENT: Record<Step, string> = {
+    building: "the building",
+    forRent: "For rent",
+    terms: "Rent and Services",
+  };
+  /** Unexpected: the server saves the change, but `fetch` gives the client no answer at all, so the
+   * client stops on a TypeError. That is none of the errors that the clients name. */
+  type StepFault = Fault | "unexpected";
+
+  const FIRST = place("building-1", "Building One");
+  const SECOND = place("building-2", "Building Two");
+  const CHECK_PAGE =
+    "Check the page of the Unit, and set there what is missing.";
+
+  interface NewUnit extends Partial<Record<Step, StepFault>> {
+    create?: Fault;
+    /** What is chosen besides the number and the floor; all three when it is left out. */
+    chosen?: readonly Step[];
+    buildings?: Building[];
+    rights?: ReadonlySet<string>;
+    /** The sign-in token is gone after the Unit is saved, so the app cannot send the next step. */
+    tokenGone?: boolean;
+  }
+
+  /** The made-up server with a second Unit in the list, and with the new Unit U203 when it is made.
+   * A new Unit has version 1 and is in the first building; each saved step makes it one higher. */
+  function newUnitServer(start: NewUnit) {
+    const { server, answer: other, good, failed } = madeUpServer({});
+    let made: UnitResource | null = null;
+    const step = (
+      name: Step,
+      init: RequestInit,
+      change: Partial<UnitResource>,
+    ) => {
+      const version =
+        new Headers(init.headers).get("If-Match")?.replaceAll('"', "") ?? "";
+      server.writes.push(`${SENT[name]} with version ${version}`);
+      const fault = start[name];
+      if (typeof fault === "number" && fault < 500) return failed(fault);
+      if (made === null || version !== String(made.version)) return failed(412);
+      made = { ...made, ...change, version: made.version + 1 };
+      if (fault === undefined) return good(made);
+      return fault === "unexpected"
+        ? Promise.resolve(undefined as unknown as Response)
+        : failed(fault);
+    };
+    const answer: typeof fetch = async (input, init = {}) => {
+      if (typeof input !== "string") return other(input, init);
+      const sent = (
+        typeof init.body === "string" ? JSON.parse(init.body) : {}
+      ) as Record<string, unknown>;
+      const { pathname } = new URL(input, "http://made-up.test");
+      switch (`${init.method ?? "GET"} ${pathname}`) {
+        case "POST /properties/property-1/units":
+          server.writes.push("a new Unit");
+          if (typeof start.create === "number" && start.create < 500)
+            return failed(start.create);
+          made = unit("U203", {
+            building_id: "building-1",
+            floor: "2",
+            floor_item_id: "FLOOR-F002",
+            version: 1,
+          });
+          if (start.tokenGone === true) cookie("");
+          return start.create === undefined ? good(made) : failed(start.create);
+        case "POST /units/unit-U203/building":
+          return step("building", init, {
+            building_id: String(sent.building_id),
+          });
+        case "PUT /units/unit-U203/for-rent":
+          return step("forRent", init, { for_rent: sent.for_rent === true });
+        case "PUT /units/unit-U203/rent-terms":
+          return step("terms", init, sent);
+        case "GET /units/unit-U203":
+          return made === null ? failed(404) : good(made);
+        case "GET /properties/property-1/buildings":
+          return good({
+            items: start.buildings ?? [FIRST, SECOND],
+            can_manage: true,
+          });
+        case "GET /properties/property-1/units": {
+          server.listReads += 1;
+          // The list is as it was when it was asked for, also when it comes late.
+          const items = [server.unit, unit("U301"), ...(made ? [made] : [])];
+          if (server.holdList !== null) await server.holdList;
+          return server.faults.units === undefined
+            ? good({ items, next_cursor: null, can_manage: true })
+            : failed(server.faults.units);
+        }
+        default:
+          return other(input, init);
+      }
+    };
+    /** The new Unit as the server has it. */
+    const onServer = () =>
+      made === null
+        ? "no Unit"
+        : `${made.building_id ?? "no building"}, ${made.for_rent === false ? "not for rent" : "for rent"}, Rent ${String(made.default_monthly_rent_usd_cents ?? "not set")}, Services ${(made.required_service_ids ?? []).join(", ") || "none"}`;
+    return { server, answer, onServer };
+  }
+
+  /** Opens New Unit on a made-up server and types U203, the floor and what is chosen. */
+  async function openNewUnit(start: NewUnit) {
+    cleanup();
+    cookie("__Host-prm_csrf=made-up-token");
+    const { server, answer, onServer } = newUnitServer(start);
+    vi.stubGlobal("fetch", answer);
+    window.location.hash = "#/units";
+    show(realUnitApi, {
+      buildings: realBuildingApi,
+      capabilities: start.rights ?? null,
+      leases: realLeaseApi,
+      reservations: realReservationApi,
+    });
+    await settled();
+    await press("New Unit");
+    const dialog = dialogNow();
+    if (dialog === null) throw new Error("no New Unit window");
+    const inWindow = within(dialog);
+    const type = (label: string | RegExp, value: string) => {
+      fireEvent.change(inWindow.getByLabelText(label), { target: { value } });
+    };
+    type(/^Unit number/, "U203");
+    type(/^Floor/, "FLOOR-F002");
+    const chosen = start.chosen ?? STEPS;
+    if (chosen.includes("building")) type("Building", "building-2");
+    if (chosen.includes("forRent"))
+      fireEvent.click(inWindow.getByLabelText("Not for rent"));
+    if (chosen.includes("terms")) {
+      type("Default Rent per month", "350");
+      fireEvent.click(inWindow.getByLabelText("Parking"));
+    }
+    return { server, onServer, save: () => press("Save", dialog) };
+  }
+
+  async function saveNewUnit(start: NewUnit) {
+    const opened = await openNewUnit(start);
+    await opened.save();
+    return opened;
+  }
+
+  /** The words of the window, and its button: Save, or OK when the Unit is saved. */
+  function newUnitSays(
+    state: string,
+    words: string,
+    button: "Save on" | "Save off" | "OK",
+  ) {
+    const dialog = dialogNow();
+    const ok = dialog !== null && buttons("OK", dialog).length === 1;
+    same(
+      `${state} (the words)`,
+      `${words}; ${button}`,
+      `${windowSays()}; ${ok ? "OK" : saveNow()}`,
+    );
+  }
+
+  /** What must be sent when these words are true: everything that they do not call not sent. Only a
+   * saved step makes the version one higher. */
+  function sentFor(words: string): string {
+    const sentences = words.split(". ");
+    const has = (start: string, step: Step) =>
+      sentences.some(
+        (sentence) =>
+          sentence.startsWith(start) && sentence.includes(SAID[step]),
+      );
+    let version = 1;
+    const sent = ["a new Unit"];
+    for (const step of STEPS) {
+      if (!words.includes(SAID[step]) || has("Not sent:", step)) continue;
+      sent.push(`${SENT[step]} with version ${String(version)}`);
+      if (has("Saved:", step)) version += 1;
+    }
+    return sent.join(", ");
+  }
+
+  /** Presses Save when the Unit is saved and a later step is not, or that is not known. */
+  async function savedInPart(state: string, start: NewUnit, words: string) {
+    const opened = await saveNewUnit(start);
+    newUnitSays(state, `${words} ${CHECK_PAGE}`, "OK");
+    same(
+      `${state} (what was sent)`,
+      sentFor(words),
+      opened.server.writes.join(", "),
+    );
+    return opened;
+  }
+
+  async function closeWindow(how: "Cancel" | "Escape") {
+    if (how === "Cancel") await pressCancel();
+    else {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await settled();
+    }
+  }
+
+  /** The Units of the two lists, in their order. */
+  function listNow(): string {
+    const numbers = (forRent: boolean) =>
+      [...document.querySelectorAll("a.ui-no")]
+        .filter((link) => (link.closest(".ui-unitlist") !== null) === forRent)
+        .map((link) => link.textContent)
+        .join(", ") || "none";
+    return `for rent ${numbers(true)}; not for rent ${numbers(false)}`;
+  }
+  const FOR_RENT_NOW = "for rent U201, U203, U301; not for rent none";
+  const NOT_FOR_RENT_NOW = "for rent U201, U301; not for rent U203";
+
+  it("TEST-FE-3023 (UX-45) New Unit names what is saved, not saved, not known and not sent, and a saved Unit is in the right list at once", async () => {
+    // ---- 1 and 2: no clear answer to the Unit itself, then Cancel or Escape ----
+    for (const [index, [how, fault]] of UNCLEAR.entries()) {
+      const { server } = await saveNewUnit({ create: fault });
+      const state = `The Unit itself gets ${how}`;
+      newUnitSays(
+        state,
+        `${NOT_CLEAR} ${RELOAD} Not sent: the building you chose, Not for rent, Rent and Services.`,
+        "Save off",
+      );
+      same(`${state} (what was sent)`, "a new Unit", server.writes.join(", "));
+      const before = server.listReads;
+      const close = index === 1 ? "Escape" : "Cancel";
+      await closeWindow(close);
+      same(
+        `${state}, then ${close}`,
+        `the window is closed; new reads of the list: 1; ${FOR_RENT_NOW}`,
+        `${windowSays()}; new reads of the list: ${String(server.listReads - before)}; ${listNow()}`,
+      );
+    }
+    await saveNewUnit({ create: "lost", chosen: ["forRent"] });
+    newUnitSays(
+      "The Unit itself gets a lost connection, and only Not for rent was chosen",
+      `${NOT_CLEAR} ${RELOAD} Not sent: Not for rent.`,
+      "Save off",
+    );
+
+    // ---- 3 to 6: every mix of the three steps that is not all saved. A refused step does not stop
+    // the next one; a step with no clear answer does ----
+    const saved = undefined;
+    for (const [state, building, forRent, terms, words] of [
+      [
+        "The move gets no clear answer (a lost connection)",
+        "lost",
+        saved,
+        saved,
+        "Saved: Unit U203. Not known if saved: the building you chose. Not sent: Not for rent, Rent and Services.",
+      ],
+      [
+        "For rent gets no clear answer (a lost connection)",
+        saved,
+        "lost",
+        saved,
+        "Saved: Unit U203, the building you chose. Not known if saved: Not for rent. Not sent: Rent and Services.",
+      ],
+      [
+        "The move is refused (409), and For rent gets no clear answer (500)",
+        409,
+        500,
+        saved,
+        "Saved: Unit U203. Not saved: the building you chose (the Unit is in Building One). Not known if saved: Not for rent. Not sent: Rent and Services.",
+      ],
+      [
+        "Rent and Services are refused (422)",
+        saved,
+        saved,
+        422,
+        "Saved: Unit U203, the building you chose, Not for rent. Not saved: Rent and Services.",
+      ],
+      [
+        "Rent and Services get no clear answer (a lost connection)",
+        saved,
+        saved,
+        "lost",
+        "Saved: Unit U203, the building you chose, Not for rent. Not known if saved: Rent and Services.",
+      ],
+      [
+        "For rent is refused (409)",
+        saved,
+        409,
+        saved,
+        "Saved: Unit U203, the building you chose, Rent and Services. Not saved: Not for rent.",
+      ],
+      [
+        "Someone else changed the Unit after the move (412)",
+        saved,
+        412,
+        412,
+        "Saved: Unit U203, the building you chose. Not saved: Not for rent, Rent and Services.",
+      ],
+      [
+        "For rent is refused (422), and Rent and Services get no clear answer (500)",
+        saved,
+        422,
+        500,
+        "Saved: Unit U203, the building you chose. Not saved: Not for rent. Not known if saved: Rent and Services.",
+      ],
+      [
+        "The move is refused (409)",
+        409,
+        saved,
+        saved,
+        "Saved: Unit U203, Not for rent, Rent and Services. Not saved: the building you chose (the Unit is in Building One).",
+      ],
+      [
+        "The move is refused (403)",
+        403,
+        saved,
+        saved,
+        "Saved: Unit U203, Not for rent, Rent and Services. Not saved: the building you chose (the Unit is in Building One).",
+      ],
+      [
+        "The move (422) and Rent and Services (404) are refused",
+        422,
+        saved,
+        404,
+        "Saved: Unit U203, Not for rent. Not saved: the building you chose (the Unit is in Building One), Rent and Services.",
+      ],
+      [
+        "The move is refused (409), and Rent and Services get no clear answer (an answer that cannot be read)",
+        409,
+        saved,
+        "unreadable",
+        "Saved: Unit U203, Not for rent. Not saved: the building you chose (the Unit is in Building One). Not known if saved: Rent and Services.",
+      ],
+      [
+        "The move (409) and For rent (404) are refused",
+        409,
+        404,
+        saved,
+        "Saved: Unit U203, Rent and Services. Not saved: the building you chose (the Unit is in Building One), Not for rent.",
+      ],
+      [
+        "The sign-in ended after the Unit was saved (401)",
+        401,
+        401,
+        401,
+        "Saved: Unit U203. Not saved: the building you chose (the Unit is in Building One), Not for rent, Rent and Services.",
+      ],
+      [
+        "Someone else changed the Unit first (412)",
+        412,
+        412,
+        412,
+        "Saved: Unit U203. Not saved: the building you chose (the Unit is in Building One), Not for rent, Rent and Services.",
+      ],
+      [
+        "The move and For rent are refused (409), and Rent and Services get no clear answer (a lost connection)",
+        409,
+        409,
+        "lost",
+        "Saved: Unit U203. Not saved: the building you chose (the Unit is in Building One), Not for rent. Not known if saved: Rent and Services.",
+      ],
+    ] as const)
+      await savedInPart(state, { building, forRent, terms }, words);
+
+    // The other ways to get no clear answer. The building client does not tell a 404 from a lost
+    // answer. An error that the clients do not name is never called not saved.
+    for (const [step, faults, words] of [
+      [
+        "building",
+        [500, "unreadable", 404, "unexpected"],
+        "Saved: Unit U203. Not known if saved: the building you chose. Not sent: Not for rent, Rent and Services.",
+      ],
+      [
+        "forRent",
+        ["unreadable", "unexpected"],
+        "Saved: Unit U203, the building you chose. Not known if saved: Not for rent. Not sent: Rent and Services.",
+      ],
+      [
+        "terms",
+        ["unexpected"],
+        "Saved: Unit U203, the building you chose, Not for rent. Not known if saved: Rent and Services.",
+      ],
+    ] as const)
+      for (const fault of faults)
+        await savedInPart(
+          `After the Unit, ${SENT[step]} gets this answer: ${String(fault)}`,
+          { [step]: fault },
+          words,
+        );
+    const { server: unsent } = await saveNewUnit({
+      chosen: ["forRent", "terms"],
+      tokenGone: true,
+    });
+    const gone = "After the Unit, the app has no sign-in token for For rent";
+    newUnitSays(
+      gone,
+      `Saved: Unit U203. Not known if saved: Not for rent. Not sent: Rent and Services. ${CHECK_PAGE}`,
+      "OK",
+    );
+    same(`${gone} (what was sent)`, "a new Unit", unsent.writes.join(", "));
+
+    // What was typed is on the server after a refused move, and OK opens the page of the Unit.
+    const refused = await saveNewUnit({ building: 409 });
+    same(
+      "The move is refused (409), the Unit on the server",
+      "building-1, not for rent, Rent 35000, Services svc-parking",
+      refused.onServer(),
+    );
+    await press("OK", dialogNow() ?? undefined);
+    same(
+      "The move is refused (409), then OK",
+      "#/units/unit-U203, the window is closed, new Units: 1",
+      `${window.location.hash}, ${windowSays()}, new Units: ${String(refused.server.writes.filter((name) => name === "a new Unit").length)}`,
+    );
+
+    // ---- 7: everything is saved ----
+    const whole = await saveNewUnit({});
+    same(
+      "Everything is saved (what was sent)",
+      "a new Unit, the building with version 1, For rent with version 2, Rent and Services with version 3",
+      whole.server.writes.join(", "),
+    );
+    same(
+      "Everything is saved (the window, the page and the Unit on the server)",
+      "the window is closed; #/units/unit-U203; nothing; building-2, not for rent, Rent 35000, Services svc-parking",
+      `${windowSays()}; ${window.location.hash}; ${found([CHECK_PAGE])}; ${whole.onServer()}`,
+    );
+
+    // ---- 8: saved in part, then the window is closed: the Unit is in the list at once ----
+    for (const [what, start, close, atOnce, afterRead] of [
+      [
+        "Rent and Services are refused",
+        { terms: 422, chosen: ["terms"] },
+        "Cancel",
+        FOR_RENT_NOW,
+        FOR_RENT_NOW,
+      ],
+      [
+        "Rent and Services are refused after Not for rent",
+        { terms: 422 },
+        "Escape",
+        NOT_FOR_RENT_NOW,
+        NOT_FOR_RENT_NOW,
+      ],
+      [
+        // The server saved it, so the read moves the Unit to the other list.
+        "For rent gets no clear answer",
+        { forRent: "lost" },
+        "Cancel",
+        FOR_RENT_NOW,
+        NOT_FOR_RENT_NOW,
+      ],
+    ] as const)
+      for (const readFails of [false, true]) {
+        const { server } = await saveNewUnit(start);
+        const listComes = holdReads(server, "holdList");
+        const before = server.listReads;
+        await closeWindow(close);
+        const state = `${what}, then ${close}`;
+        same(
+          `${state}, before the list is read again`,
+          `the window is closed; new reads of the list: 1; ${atOnce}`,
+          `${windowSays()}; new reads of the list: ${String(server.listReads - before)}; ${listNow()}`,
+        );
+        if (readFails) server.faults.units = "lost";
+        await listComes();
+        same(
+          `${state}, and the read of the list ${readFails ? "fails" : "works"}`,
+          readFails ? atOnce : afterRead,
+          listNow(),
+        );
+      }
+
+    // ---- 9: everything is saved: the Unit is in the right list, once, before the read answers ----
+    for (const [what, chosen, wanted] of [
+      ["Not for rent", ["forRent"], NOT_FOR_RENT_NOW],
+      ["for rent", [], FOR_RENT_NOW],
+    ] as const)
+      for (const readFails of [false, true]) {
+        const { server, save: pressSave } = await openNewUnit({ chosen });
+        const listComes = holdReads(server, "holdList");
+        await pressSave();
+        await goTo("#/units");
+        const state = `A new Unit ${what} is saved`;
+        same(`${state}, before the list is read again`, wanted, listNow());
+        if (readFails) server.faults.units = "lost";
+        await listComes();
+        same(
+          `${state}, and the read of the list ${readFails ? "fails" : "works"}`,
+          wanted,
+          listNow(),
+        );
+      }
+
+    // ---- 10: the person chose no building, so none is named ----
+    const noChoice: [string, NewUnit][] = [
+      ["One building", { buildings: [FIRST] }],
+      [
+        "Several buildings, without Settings access",
+        { rights: new Set(["units.read", "utility.read"]) },
+      ],
+      ["Several buildings, and the first one stays chosen", {}],
+    ];
+    for (const [who, start] of noChoice) {
+      const two: NewUnit = { ...start, chosen: ["forRent", "terms"] };
+      await savedInPart(
+        `${who}, For rent is refused (409)`,
+        { ...two, forRent: 409 },
+        "Saved: Unit U203, Rent and Services. Not saved: Not for rent.",
+      );
+      await savedInPart(
+        `${who}, For rent gets no clear answer`,
+        { ...two, forRent: "lost" },
+        "Saved: Unit U203. Not known if saved: Not for rent. Not sent: Rent and Services.",
+      );
+      await saveNewUnit({ ...two, create: "lost" });
+      newUnitSays(
+        `${who}, the Unit itself gets no clear answer`,
+        `${NOT_CLEAR} ${RELOAD} Not sent: Not for rent, Rent and Services.`,
+        "Save off",
       );
     }
     nothingIsWrong();
