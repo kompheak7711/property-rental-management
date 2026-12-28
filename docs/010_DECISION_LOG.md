@@ -5808,7 +5808,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - Which rows must not hide, for each list; which rows of a folded table show first; and how a long opened list is paged and sorted.
   - Budget on a phone. That all twelve months stand in the table and scroll sideways, with Account and the total in place, was decided on 26/12/2026 ("All recommended.") with no word on the screen. From 640 px UX-69 does not change it. For a phone it is asked when the page is built.
   - On the Audit log: what "Clear filters" does with "When", and if "When" counts on the sign.
-  - The column "Next step" as a rule, the look of an empty list, a button "Filters" for a list with no search box, the arrow of a pick list, the width of number columns, and the space inside a row of 40 px.
+  - The column "Next step" as a rule, the look of an empty list, a button "Filters" for a list with no search box, the arrow of a pick list, the width of number columns, the space inside a row of 40 px, three lines in a row on a phone, the part of the tab before the open one that stays in view, and the sizes and the keyboard order inside the search box of UX-67.
   - The figures above a list in place of number cards (UX-20, UX-25): a later entry.
   - If a list is searched while a person types or with Enter: no general rule. Each page does what was decided for it.
 - **Not built by this entry.** All twelve rules, and the shared parts they need: the search box with the sign, the sheet and the stack. Screen check 2 measures every link at 44 × 44 px; it changes in the pull request that builds UX-74. Screen check 18 measures the column headings of Balance sheet and Cash flow on a phone; it changes in the pull request that builds UX-69 there.
@@ -5816,6 +5816,47 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** none added, none changed.
 - **Khmer:** no new text.
 - **Links:** DL-074, DL-107, DL-309, DL-341, DL-342, DL-388, DL-400, DL-438; UI-007, UI-018, UI-019, UI-101, UX-06, UX-14, UX-31, UX-32, UX-41, UX-51, UX-59 to UX-62, UX-64.
+- **Decision date:** 2026-12-28.
+
+## DL-442 — UI standard: forms, dialogs and accessibility of the new design (UX-78 to UX-89), decided and not built
+
+- **Type:** `OWNER DECISION` (owner, the design review of 23/12/2026 to 28/12/2026; task T76 part 3, 28/12/2026: "yes to all three.", in answer to three questions, one of which held the line "Stop 2, T76. go, all recommended. Budget on a phone: yes, one row for each account with its year total, a tap shows its 12 months. New Quotation offers only Customers with a signed Lease and has no sign New Customer. Damaged, not Broken"). The owner took md's line and did not type it. Documents only: no code, test, route, database, money rule or right changes.
+- **Before.** Section 3.9 of `docs/UI_STANDARD.md` held nothing about the forms, the dialogs and the accessibility colours of the new design. The mark "Decided, not built" and the list "Pages in the new design" of DL-438 hold for these rules too. The list stays empty.
+- **The owner's words for each rule.** "All recommended" is the answer to a question that held the recommendation. "This entry" means the answer under "Type".
+  - UX-78 (a page or a dialog): 25/12/2026, "By the way, Add Customer form, a full page vs a dialog?", then "All recommended." (Add Customer and New Unit are pages, New space is a dialog, and a form inside another form is a dialog) and "all recommended." (Add product and New purchase); 26/12/2026, "All recommended." (Record a bill with its photo at the left, Add fixed asset, Add employee, and New salary loan as a dialog). This entry: what "long" means; a dialog stays a dialog on a phone; New Reservation is a dialog on a computer, and New space and New Reservation are pages on a phone.
+  - UX-79 (short pages): 26/12/2026, "Add employee, full page is too long for phone, why don't make 5 pages for phone?"; then "five short pages is good. If you can apply for all long full page, on phone, that is great."; then "All recommended.", to the number of pages of each form. The Joint Inspection: 27/12/2026, "if the page on the phone is too long, make it short by split into pages.", then "All recommended."
+  - UX-80 (wrong boxes in short pages): this entry, the whole rule.
+  - UX-81 (the place of the buttons): 27/12/2026, "should all buttons are right align? you should check it agian." That the buttons of a dialog keep their words was decided on 23/12/2026 in words, but the words are not on record. This entry: "Cancel" directly to the left of the main button, and the main button on top on a phone.
+  - UX-82 (numbers in boxes): 26/12/2026, "right align for currency formation.", then "All recommended." (every money box); "All forms: should make every Number and Date & time box is aligned right?", then "all recommended" (numbers at the right, dates and times at the left). 27/12/2026, "you said that you keep the date & time left-aligned."
+  - UX-83 (the box that picks a Customer): 27/12/2026, "I prefer popup guest's full name, ID/Passport number, Phone number, when typing."; then "all recommended" (the same list on New Reservation, New Lease and Add occupant); then "Icon New customer button move into Customer input box, and right side of the input box. And remove the list's last line "New Customer"." and ""+ Another guest" is button under ID or passport number input box."; then "A" (that button empties the three boxes). The fixed Customer of a New Lease from a Reservation: 25/12/2026, "All recommended." New Quotation, and that each box keeps its own rule about who may be picked: this entry.
+  - Who sees the ID number in UX-83: 27/12/2026, 21:13, "Yes to both", to md's two questions. The first was to answer four questions of the build list with "all recommended". One of the four was that a guest's ID or passport number, while a name is typed, shows only to people who may already see it on the Customer, and that others see the name and the phone number. The owner took the line of pm and md and did not type it.
+  - UX-84 (the eye): 26/12/2026, "Sign in: change show button to icon and place in password input box. what do you think?", then "All recommended" (every password box).
+  - UX-85 (the language box): 26/12/2026, "Khmer and English should look like one box or one switch. switch off or on.", then "All recommended" (two halves, the chosen one green).
+  - UX-86 (the marks of an inspection): 25/12/2026, "these buttons (Good, Broken, Missing) should be the same even selected or unselected."; then "If change Good, Broken, Missing to icon for both desktop and phone.", then "All recommended." The table with one sign for each mark: 27/12/2026, "All recommended." The word "Damaged": 25/12/2026, to a question that held it, "All recommended except 1.", where point 1 was another matter; and this entry.
+  - UX-87 and UX-88 (hint text and focus ring): 28/12/2026, "all recommended", then "Yes", for all drawings. The faint line of the two boxes on New Lease, and UX-89 (the calendar): the same "Yes", to a question that held "leave the calendar days and the two "New Lease" boxes as they are". That "Yes" stands in the list of rules of the review, not in the list of the owner's words.
+- **Wider than the owner's first words,** and decided so with this entry. UX-83: the words name New booking, New Reservation, New Lease and Add occupant. The rule holds for every box that picks a Customer, also on New Quotation and a new Parking agreement. Receive payment keeps its own search.
+- **Only two places have a filled colour for a chosen part:** the language box (UX-85) and the marks of a Joint Inspection (UX-86). Everywhere else UX-18 stays. Decided with this entry.
+- **Decides what DL-440 left out.** Budget on a phone: one row for each account with its year total, and a tap shows its 12 months (28/12/2026, this entry; UX-69). Before this entry no word of the owner named it. From 640 px the table stays as decided on 26/12/2026: all twelve months, with Account and the total in place.
+- **Corrects.** The note under UI-007: a step in a row of a list is a sign on a phone too. UX-60: "Write again" stands on the card "Month note"; today that card is under Profit and loss, and no word of the owner moves it. Under "Left out" of DL-440 three points were missing and are added there.
+- **Not the owner's words.** What a screen reader hears, that a sign reaches 3:1 on its fill, and where the focus goes after "Next", follow from WCAG 2.2 AA (DL-074). That the server does not send the ID number to a person who may not see it follows from SEC-041. Which buttons do not move (UX-81) is the list of the design session. "At least" in UX-89 is added here, because a wider phone has more room.
+- **Replaces, only on a page of the list.**
+  - "Not a green fill" of DL-309, for the language box and for the marks of a Joint Inspection.
+  - Of DL-388 (UX-30): the fields at the left, for Record a bill; and one page on a phone, for a form cut into short pages.
+  - The width of 44 px of UX-41, for the days of one calendar.
+  - The 3:1 edge of UX-43, for two boxes that cannot be changed.
+  - Of DL-078: that a list shows no ID number, for the list of a box that picks a Customer.
+- **Left out, not decided yet.**
+  - The arrow of a pick list as a rule. The owner named the fault in the drawings twice, and the app already draws its own arrow.
+  - If a dialog that adds a Customer on a phone is cut into short pages; and what the list shows when a person types an ID number in place of a name.
+  - If the top bar of a phone becomes dark green. The drawings have it, the app does not.
+  - "No sign saves at the first tap" as a rule. UX-13 and UI-098 stay.
+  - If the last short page of Receive payment takes the place of its confirm step. UI-098 and DL-413 stay until its page is built.
+  - What a person without a right sees: a later entry.
+- **Not built by this entry.** All twelve rules, and the shared parts they need: the short pages, the box that picks a Customer and the password box. The list of UX-83 needs a server change, because the list of Customers does not send the ID number today. One right, `customers.read`, opens both that list and the page of a Customer today, so everybody who gets the list may see the number. Screen check 2 measures 44 × 44 px; it changes in the pull request that builds UX-89. Screen check 18 slides Budget sideways on a phone; it changes in the pull request that builds Budget there.
+- **Built.** `docs/UI_STANDARD.md` (section 3.9), `docs/006_UI_SPECIFICATION.md` (notes under UI-007, UI-028, UI-094 and UI-109), `docs/008_SECURITY_MODEL.md` (a note under SEC-041), `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rule 15) and one line of DL-440.
+- **Tests:** none added, none changed.
+- **Khmer:** no new text.
+- **Links:** DL-074, DL-078, DL-309, DL-317, DL-388, DL-406, DL-413, DL-438, DL-440; UI-007, UI-028, UI-094, UI-098, UI-109, SEC-041, UX-10 to UX-13, UX-18, UX-30, UX-40, UX-41, UX-43, UX-46, UX-57, UX-60, UX-63, UX-68, UX-69, UX-76.
 - **Decision date:** 2026-12-28.
 
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet

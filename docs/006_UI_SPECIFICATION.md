@@ -87,9 +87,11 @@ Amended by DL-309 (owner, 7 Nov 2026, UI v81 round 3; recorded by plan item D2b,
 - The chosen part of a switch has the selected-card look: a tint with a green line under it and bold words, not a green fill. So an area never shows two filled buttons.
 - The words on a button reach 4.5:1 on its fill and under the pointer, and its edge 3:1 on cards and on the page, in light and dark (TEST-FE-1076). Destructive buttons are red (DL-306, above).
 
-Amended by DL-438 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a step in a row of a list, and most steps of an opened record, are a sign with no border and no fill. On a phone (under 640 px) only the steps that UX-62 names as signs are signs; the others are rows with words. This replaces the outline button there. Such a sign has a name for a screen reader, a tooltip, a visible focus ring and a press area of 44 × 44 px, and it reaches 3:1 on its background (WCAG 2.2 AA).
+Amended by DL-438 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a step in a row of a list, and most steps of an opened record, are a sign with no border and no fill. On the phone page of an opened record (under 640 px) the main step is a button in words, only the steps that UX-62 names as signs are signs, and the others are rows with words. A step in a row of a list stays a sign on a phone (UX-60). This replaces the outline button there. Such a sign has a name for a screen reader, a tooltip, a visible focus ring and a press area of 44 × 44 px, and it reaches 3:1 on its background (WCAG 2.2 AA).
 
 Amended by DL-440 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a box inside a row of a list or a table has a line under it in place of its edge (UX-75). The line reaches 3:1 on its background, the box has a name for a screen reader, and words say what a colour of the line means.
+
+Amended by DL-442 (owner, 2026-12-25 and 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the chosen half of the language box and the chosen mark of a Joint Inspection have a fill (UX-85, UX-86). Each has its word as its name, a screen reader hears if it is chosen, and the sign reaches 3:1 on its fill.
 
 # 3. Application Shell and Navigation
 
@@ -370,6 +372,8 @@ Search and display approved identifying/contact fields and concise current
 relationship indicators. Do not assign permanent Customer types.
 
 Amended by DL-078 (owner, 2026-10-20): the Customers page search may find a Customer by ID or passport number; the result list does not show the ID number (SEC-041). The top bar search never searches ID numbers.
+
+Amended by DL-442 (owner, 2026-12-27; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the list of a box that picks a Customer shows the ID or passport number beside the name and the phone number, only to a person who may already see it on the page of the Customer (UX-83). The list on the Customers page and the top bar search do not change.
 
 ## UI-029 — Customer Detail
 
@@ -1154,6 +1158,8 @@ Amended by DL-081 (login sub-slice L6, Q-2026-10-24-187): the sign-in screens of
 
 Amended by DL-406 (owner, 23 Dec 2026): the language switch is hidden and the screens are in English only, until the owner turns it on again.
 
+Amended by DL-442 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) every password box has an eye inside it in place of the button "Show" (UX-84), and the two languages are one box with two halves (UX-85). The box shows only while the language switch is on (DL-406).
+
 ## UI-110 — MFA Enrollment and Challenge
 
 Owner and Manager are directed through protected standards-based MFA enrollment before
@@ -1215,6 +1221,8 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03; the rule is the owner's answ
 - A short form has no summary.
 
 Amended by DL-317 (owner, plan item U8, 2026-12-03): the summary is built for every form in the app (`ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`). A form is long when it has more than 8 fields (a group of option buttons or check boxes counts as one field; buttons are not fields) or 2 or more section headings. After a refused Save the summary says how many boxes to check ("Check these 4 boxes"), and each of its lines gives a wrong box's label and red message and moves the cursor to that box. It comes only at a Save. From then on it lists the boxes that are marked now: a line goes as soon as the mark of its box goes, without a new press, a box marked later gets a line, and the summary goes away when no box is marked (DL-416). A form that already shows its own summary (Receive payment, Create Invoice) keeps it and gets no second one. On Receive payment a line of the summary, with the red mark and the message of its field, goes as soon as the field is right, without a new press. There a press while the riel rate or the list of what is owed is still loading, or could not be loaded, marks its field and says so.
+
+Amended by DL-442 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a long form on a phone is cut into short pages (UX-79). "Next" checks its own page and shows no summary; the summary comes at the last button (UX-80). After "Next" the focus goes to the top of the new page, and a screen reader hears the step.
 
 ## UI-095 — Dates and Periods
 
