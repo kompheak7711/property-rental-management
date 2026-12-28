@@ -501,9 +501,13 @@ export function NewUnitDialog({
         language={language}
         onChosen={setChosen}
         onRent={setRent}
-        onRetry={() => {
-          setAttempt((before) => before + 1);
-        }}
+        onRetry={
+          left === null
+            ? () => {
+                setAttempt((before) => before + 1);
+              }
+            : null
+        }
         rent={rent}
         rentProblem={rentProblem}
         services={services}

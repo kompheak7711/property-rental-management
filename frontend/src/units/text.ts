@@ -411,6 +411,8 @@ const TEXT = {
   rt_services_later: englishOnly(
     "The Services could not be loaded. New Unit saves the Unit without them. Add them later on its page, or press Retry to choose them now.",
   ),
+  // The same window once a part is saved, or that is not known.
+  rt_services_missing: englishOnly("The Services could not be loaded."),
   rt_no_property_services: [
     "There are no Services yet. Add them in Settings › Rates and services.",
     "មិនទាន់មានសេវាទេ។ សូមបន្ថែមនៅ ការកំណត់ › តម្លៃ និងសេវា។",

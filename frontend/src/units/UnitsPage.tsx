@@ -355,7 +355,8 @@ export function UnitsPage({
         listsFailed={data.listsFailed}
         onChanged={changed}
         onForget={() => {
-          setAfter(null);
+          // What waits for the list is not said here, so a window on this page does not end it.
+          if (shown !== null) setAfter(null);
         }}
         onReadList={() => {
           setReservationsRead("reading");

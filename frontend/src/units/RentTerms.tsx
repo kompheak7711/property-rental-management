@@ -337,8 +337,9 @@ export function RentTermsFields({
   onChosen: (chosen: Set<string>) => void;
   services: ServiceSetting[] | "failed" | null;
   rentProblem: string | null;
-  /** T130: reads the Services again; only for New Unit, which can save without them. */
-  onRetry?: () => void;
+  /** T130: reads the Services again; only for New Unit, which can save without them. Null once this
+   * window sends nothing more, so choosing a Service would do nothing. */
+  onRetry?: (() => void) | null;
 }) {
   const ready = services !== null && services !== "failed";
   return (
@@ -378,18 +379,25 @@ export function RentTermsFields({
         {services === "failed" && onRetry !== undefined && (
           <div className="ui-notice warn" role="status">
             <Icon name="alert" />
-            <p>{ut(language, "rt_services_later")}</p>
-            <button
-              className="ui-btn"
-              onClick={(event) => {
-                // Retry goes away while it reads, so the group takes the focus (UX-42).
-                event.currentTarget.closest("fieldset")?.focus();
-                onRetry();
-              }}
-              type="button"
-            >
-              {ut(language, "retry")}
-            </button>
+            <p>
+              {ut(
+                language,
+                onRetry === null ? "rt_services_missing" : "rt_services_later",
+              )}
+            </p>
+            {onRetry !== null && (
+              <button
+                className="ui-btn"
+                onClick={(event) => {
+                  // Retry goes away while it reads, so the group takes the focus (UX-42).
+                  event.currentTarget.closest("fieldset")?.focus();
+                  onRetry();
+                }}
+                type="button"
+              >
+                {ut(language, "retry")}
+              </button>
+            )}
           </div>
         )}
         {ready && services.length === 0 && (
