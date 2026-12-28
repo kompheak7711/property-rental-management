@@ -7,8 +7,9 @@ import {
   type Building,
   type BuildingApi,
   BuildingChangedError,
+  BuildingInvalidError,
   BuildingRefusedError,
-  BuildingRequestError,
+  BuildingUnavailableError,
   buildingName,
 } from "../buildingClient";
 import type { Language } from "../signInText";
@@ -30,6 +31,7 @@ import {
   UnitSetupItem,
   UnitSetupLists,
   UnitStatus,
+  UnitUnavailableError,
 } from "../unitClient";
 import { ForRentField, isForRent, isInUse } from "./ForRent";
 import {
@@ -87,17 +89,13 @@ function refusal(error: unknown): UnitTextKey {
   return "not_saved";
 }
 
-/** Why a save did not go through; `check` says what to do when it may be saved (UX-45). With `half`
- * For rent is saved, and this is about the other changes. */
-function failure(
-  language: Language,
-  error: unknown,
-  check: "check_cancel" | "check_reload",
-  half = false,
-): string {
+/** Why a save of one Unit did not go through, and what to do when it may be saved (UX-45). With
+ * `half` For rent is saved, and this is about the other changes. */
+function failure(language: Language, error: unknown, half = false): string {
   const say = (...keys: UnitTextKey[]) =>
     keys.map((key) => ut(language, key)).join(" ");
-  if (mayBeSaved(error)) return say(half ? "half_unknown" : "not_clear", check);
+  if (mayBeSaved(error))
+    return say(half ? "half_unknown" : "not_clear", "check_cancel");
   const why = refusal(error);
   if (!half) return say(why);
   return why === "not_saved" ? say("half_refused") : say("half_refused", why);
@@ -223,6 +221,47 @@ function DetailFields({
   );
 }
 
+/** T130 (UX-45): only an error that a client names as a refusal, or a 4xx, says that nothing was
+ * saved. Any other error, also an unexpected one, leaves it not known. */
+const isRefused = (error: unknown) =>
+  [
+    UnitUnavailableError,
+    UnitConflictError,
+    UnitInUseError,
+    UnitInvalidError,
+    BuildingUnavailableError,
+    BuildingRefusedError,
+    BuildingChangedError,
+    BuildingInvalidError,
+  ].some((refused) => error instanceof refused) ||
+  (error instanceof UnitRequestError &&
+    error.status !== undefined &&
+    error.status >= 400 &&
+    error.status < 500);
+
+/** One thing that New Unit sends, and how it ended. */
+type Step = [name: string, end: "saved" | "refused" | "unknown" | "unsent"];
+
+/** Names each step once, behind how it ended. */
+function stepsSaid(language: Language, steps: Step[]): string {
+  return (["saved", "refused", "unknown", "unsent"] as const)
+    .flatMap((end) => {
+      const names = steps.filter((step) => step[1] === end);
+      return names.length === 0
+        ? []
+        : [ut(language, `st_${end}`, names.map(([name]) => name).join(", "))];
+    })
+    .join(" ");
+}
+
+/** What New Unit leaves for the page when not all is saved, or that is not known. */
+export interface NewUnitLeft {
+  number: string;
+  /** Null when it is not known if the Unit was saved. */
+  unit: UnitResource | null;
+  words: string;
+}
+
 /** New Unit: the number and floor are required; the Unit starts as Vacant. */
 export function NewUnitDialog({
   api,
@@ -232,6 +271,7 @@ export function NewUnitDialog({
   propertyId,
   onClose,
   onCreated,
+  onLeft,
   buildings,
   buildingApi,
   preferredBuildingId = null,
@@ -243,6 +283,8 @@ export function NewUnitDialog({
   propertyId: string;
   onClose: () => void;
   onCreated: (unit: UnitResource) => void;
+  /** Closed when not all is saved, or not known; `open` asks for the page of the Unit. */
+  onLeft: (left: NewUnitLeft, open: boolean) => void;
   /** DL-250: the buildings not removed, none with one building. */
   buildings: BuildingsRead;
   /** Left out: the person may not choose the building. */
@@ -266,8 +308,8 @@ export function NewUnitDialog({
   const [rentProblem, setRentProblem] = useState<string | null>(null);
   // V1.1 rework part 1 (owner 02/11/2026): For rent is chosen on New Unit too.
   const [forRent, setForRent] = useState(true);
-  // The Unit is saved but its Rent and Services were not; the next press only closes.
-  const [saved, setSaved] = useState<UnitResource | null>(null);
+  // Not all is saved, or that is not known: closing the window leaves this for the page.
+  const [left, setLeft] = useState<NewUnitLeft | null>(null);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<{ no: boolean; floor: boolean }>({
     no: false,
@@ -277,8 +319,8 @@ export function NewUnitDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saved !== null) {
-      onCreated(saved);
+    if (left !== null) {
+      onLeft(left, true);
       return;
     }
     const form = event.currentTarget;
@@ -311,6 +353,36 @@ export function NewUnitDialog({
     }
     setBusy(true);
     setProblem(null);
+    // What else was chosen. Each step is sent with the version of the step before it.
+    const steps = (home: string | null) => {
+      const all: [UnitTextKey, (to: UnitResource) => Promise<UnitResource>][] =
+        [];
+      // DL-250: the server puts a new Unit into the first building. It can move while it has no
+      // renting history yet.
+      if (buildingApi !== undefined && building !== null && building !== home)
+        all.push([
+          "st_building",
+          async (to) => {
+            const { building_id, version } = await buildingApi.moveUnit(
+              to,
+              building,
+              "Building chosen on New Unit",
+            );
+            return { ...to, building_id, version };
+          },
+        ]);
+      if (!forRent) all.push(["fr_no", (to) => api.setForRent(to, false)]);
+      if (cents !== null || chosen.size > 0)
+        all.push([
+          "rt_title",
+          (to) =>
+            api.setRentTerms(to, {
+              default_monthly_rent_usd_cents: cents,
+              required_service_ids: [...chosen],
+            }),
+        ]);
+      return all;
+    };
     void api
       .create(propertyId, {
         unit_number: unitNumber,
@@ -320,80 +392,59 @@ export function NewUnitDialog({
         ...detailsFrom(data),
       })
       .then(
-        (created) => {
-          // DL-250: a new Unit goes into the first building; another chosen building is set
-          // right after it is saved, while the Unit has no renting history yet.
-          const placed: Promise<UnitResource | null> =
-            buildingApi === undefined ||
-            building === null ||
-            building === (created.building_id ?? first)
-              ? Promise.resolve(created)
-              : buildingApi
-                  .moveUnit(created, building, "Building chosen on New Unit")
-                  .then(
-                    (place): UnitResource => ({
-                      ...created,
-                      building_id: place.building_id,
-                      version: place.version,
-                    }),
-                  )
-                  .catch((error: unknown) => {
-                    const home = buildings.buildings.find(
-                      (item) => item.building_id === created.building_id,
-                    );
-                    const no = created.unit_number;
-                    setSaved(created);
-                    // With no clear answer the Unit may be moved (UX-45).
-                    setProblem(
-                      error instanceof BuildingRequestError
-                        ? newUnitWords(language, "new_not_known", no)
-                        : ut(
-                            language,
-                            "bl_new_not_moved",
-                            no,
-                            home === undefined
-                              ? newUnitWords(language, "new_first")
-                              : buildingName(language, home),
-                          ),
-                    );
-                    setBusy(false);
-                    return null;
-                  });
-          // A Unit not for rent is set so right after it is saved, before its Rent terms.
-          const marked = placed.then((current) =>
-            current === null || forRent
-              ? current
-              : api.setForRent(current, false).catch(() => {
-                  setSaved(current);
-                  setProblem(
-                    ut(language, "fr_new_not_saved", current.unit_number),
-                  );
-                  setBusy(false);
-                  return null;
-                }),
+        async (created) => {
+          let unit = created;
+          let end: Step[1] = "saved";
+          const ends: Step[] = [
+            [ut(language, "st_unit", created.unit_number), end],
+          ];
+          const home = buildings.buildings.find(
+            (item) => item.building_id === created.building_id,
           );
-          void marked.then((unit) => {
-            if (unit === null) return;
-            if (cents === null && chosen.size === 0) {
-              onCreated(unit);
-              return;
-            }
-            api
-              .setRentTerms(unit, {
-                default_monthly_rent_usd_cents: cents,
-                required_service_ids: [...chosen],
-              })
-              .then(onCreated)
-              .catch(() => {
-                setSaved(unit);
-                setProblem(ut(language, "rt_new_not_saved", unit.unit_number));
-                setBusy(false);
-              });
-          });
+          for (const [key, send] of steps(created.building_id ?? first)) {
+            if (end === "unknown" || end === "unsent") end = "unsent";
+            else
+              try {
+                unit = await send(unit);
+                end = "saved";
+              } catch (error: unknown) {
+                // A refused step changed nothing, so the next one is still sent.
+                end = isRefused(error) ? "refused" : "unknown";
+              }
+            ends.push([
+              key === "st_building" && end === "refused" && home !== undefined
+                ? ut(language, "st_building_in", buildingName(language, home))
+                : ut(language, key),
+              end,
+            ]);
+          }
+          if (ends.every((step) => step[1] === "saved")) {
+            onCreated(unit);
+            return;
+          }
+          const words = `${stepsSaid(language, ends)} ${ut(language, "st_check")}`;
+          setLeft({ number: created.unit_number, unit, words });
+          setProblem(words);
+          setBusy(false);
         },
         (error: unknown) => {
-          setProblem(failure(language, error, "check_reload"));
           setBusy(false);
+          // Also when the Unit client never sent it, nothing was saved.
+          if (
+            isRefused(error) ||
+            (error instanceof UnitRequestError && !error.mayBeSaved)
+          ) {
+            setProblem(ut(language, refusal(error)));
+            return;
+          }
+          const words = stepsSaid(
+            language,
+            steps(first).map(([key]): Step => [ut(language, key), "unsent"]),
+          );
+          setLeft({ number: unitNumber, unit: null, words });
+          setProblem(
+            `${ut(language, "not_clear")} ${ut(language, "check_reload")} ${words}`.trim(),
+          );
         },
       );
   }
@@ -402,9 +453,13 @@ export function NewUnitDialog({
     <Dialog
       busy={busy}
       closeLabel={ut(language, "cancel")}
-      onClose={onClose}
+      onClose={() => {
+        if (left === null) onClose();
+        else onLeft(left, false);
+      }}
       onSubmit={submit}
-      submitLabel={ut(language, saved === null ? "save" : "ok")}
+      submitLabel={ut(language, left?.unit == null ? "save" : "ok")}
+      submitOff={left !== null && left.unit === null}
       title={ut(language, "new_unit")}
     >
       <div className="ui-row2">
@@ -435,7 +490,7 @@ export function NewUnitDialog({
       {buildingApi === undefined && first !== null && (
         <div className="ui-notice" role="note">
           <Icon name="info" />
-          <p>{newUnitWords(language, "new_no_choice")}</p>
+          <p>{newUnitWords(language)}</p>
         </div>
       )}
       <DetailFields language={language} lists={lists} unit={null} />
@@ -525,7 +580,7 @@ export function UpdateUnitDialog({
         }
         if (mayBeSaved(error)) setLeft(half ? "half_unknown" : "af_unknown");
         else setLeft(saved === null ? null : "half_refused");
-        setProblem(failure(language, error, "check_cancel", half));
+        setProblem(failure(language, error, half));
       });
   }
 
@@ -643,7 +698,7 @@ export function ChangeStatusDialog({
           return;
         }
         setUnclear(mayBeSaved(error));
-        setProblem(failure(language, error, "check_cancel"));
+        setProblem(failure(language, error));
       });
   }
 

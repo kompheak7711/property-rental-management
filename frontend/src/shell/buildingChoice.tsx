@@ -379,10 +379,6 @@ const TEXT = {
   new_no_choice: englishOnly(
     "You cannot choose the building. This Unit will be saved in the first building. If that is wrong, ask a person with Settings access to move it before it is rented.",
   ),
-  new_first: englishOnly("the first building"),
-  new_not_known: englishOnly(
-    "Unit {0} was saved, but it is not known in which building it is. Check the building on the Unit page.",
-  ),
   leases: englishOnly(
     "The Units could not be loaded, so the app does not know which Leases belong to {0}. Press Retry, or choose All buildings in the menu.",
   ),
@@ -497,12 +493,8 @@ export function useBuildingBox(
 }
 
 /** What New Unit says about the building of the new Unit (T110). */
-export function newUnitWords(
-  language: Language,
-  key: "new_no_choice" | "new_first" | "new_not_known",
-  unitNumber = "",
-): string {
-  return TEXT[key][language === "km" ? 1 : 0].replace("{0}", () => unitNumber);
+export function newUnitWords(language: Language): string {
+  return TEXT.new_no_choice[language === "km" ? 1 : 0];
 }
 
 function RetryNotice({
