@@ -65,12 +65,15 @@ export function UnitsList({
   language,
   data,
   onNewUnit,
+  newUnitOff = false,
   top,
 }: {
   language: Language;
   data: UnitsData;
   /** Null when the person may not add Units or the Settings lists are missing. */
   onNewUnit: (() => void) | null;
+  /** T130: after a save that is not known, until the list is read again. */
+  newUnitOff?: boolean;
   /** What shows right under the header: the page's notices (UX-01). */
   top?: ReactNode;
 }) {
@@ -134,6 +137,7 @@ export function UnitsList({
           onNewUnit !== null && (
             <button
               className="ui-btn primary"
+              disabled={newUnitOff}
               onClick={onNewUnit}
               type="button"
             >

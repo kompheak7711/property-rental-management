@@ -22,15 +22,16 @@ import type { LeaseApi } from "../leaseClient";
 import type { ReservationApi } from "../reservationClient";
 import { todayInPhnomPenh } from "../shell/format";
 import { Icon } from "../shell/icons";
+import { hashForPage } from "../shell/navigation";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
 import { type BuildingsRead, useBuildingChoice } from "../shell/buildingChoice";
 import { isForRent } from "./ForRent";
-import { NewUnitDialog } from "./UnitDialogs";
+import { NewUnitDialog, type NewUnitLeft } from "./UnitDialogs";
 import { type ReservationsRead, UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
-import { ut } from "./text";
+import { type UnitTextKey, ut } from "./text";
 import { type UtilityPricesApi, UtilityPricesStrip } from "./UtilityPrices";
 import type { RentTermsServicesApi } from "./RentTerms";
 import { UnitsData, loadUnitsData, reservationFor } from "./unitsData";
@@ -103,6 +104,91 @@ function withUnit<Data extends UnitsData>(
   );
 }
 
+/** The last read of the whole list. */
+type ListRead = "reading" | "failed" | "read";
+
+/** T130 (UX-45): what New Unit left to say, for its own Property and at one place. */
+interface AfterNewUnit {
+  of: string;
+  /** The Unit whose page shows it, or null for over the list. */
+  at: string | null;
+  /** Everything is saved: the green message. */
+  saved: string | null;
+  /** Not all is saved, or that is not known. */
+  left: NewUnitLeft | null;
+}
+
+/** T130 (UX-42, UX-45): over the list when New Unit was closed and not all is saved, or that is not
+ * known. It takes the focus when it comes, and says what the list has once it is read. */
+function NewUnitNotice({
+  language,
+  left,
+  data,
+  read,
+  onRetry,
+}: {
+  language: Language;
+  left: NewUnitLeft;
+  /** The whole list, also when the menu shows one building. */
+  data: PageData;
+  read: ListRead;
+  onRetry: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+  const say = (key: UnitTextKey) => ut(language, key, left.number);
+  const oldLists = read === "read" && data.listsFailed && data.lists !== null;
+  const retry = read === "failed" || oldLists;
+  const there =
+    left.unit ??
+    (read === "read"
+      ? [...data.units, ...data.notForRent].find(
+          (unit) => unit.unit_number === left.number,
+        )
+      : undefined);
+  const words = [left.words];
+  if (left.unit === null) words.unshift(say("nu_unknown"));
+  if (read !== "read") words.push(say(`nu_${read}`));
+  else if (left.unit === null)
+    words.push(say(there === undefined ? "nu_none" : "nu_there"));
+  if (oldLists) words.push(say("old_lists"));
+  return (
+    <div className="ui-notice warn" ref={box} tabIndex={-1}>
+      <Icon name="alert" />
+      <div className="ui-stack">
+        {/* The focus reads "is read again…" out, and this the words that come after it. */}
+        <p aria-busy={read === "reading"} role="status">
+          {words.filter((part) => part !== "").join(" ")}
+        </p>
+        {(retry || there !== undefined) && (
+          <div className="ui-qa">
+            {there !== undefined && (
+              <a className="ui-btn" href={hashForPage("units", there.unit_id)}>
+                {say("nu_open")}
+              </a>
+            )}
+            {retry && (
+              <button
+                className="ui-btn"
+                onClick={() => {
+                  // Retry goes away while the list is read (UX-42).
+                  box.current?.focus();
+                  onRetry();
+                }}
+                type="button"
+              >
+                {say("retry")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function UnitsPage({
   language,
   propertyId,
@@ -122,11 +208,15 @@ export function UnitsPage({
   const choice = useBuildingChoice();
   const [lastRead, setData] = useState<PageData | null>(null);
   const data = lastRead?.of === propertyId ? lastRead : null;
-  const [failed, setFailed] = useState(false);
+  const [read, setRead] = useState<ListRead>("reading");
+  // True from the moment a read starts, so also before the page is drawn with "reading".
+  const running = useRef(false);
   const [reservationsRead, setReservationsRead] =
     useState<ReservationsRead>("read");
   const [adding, setAdding] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [after, setAfter] = useState<AfterNewUnit | null>(null);
+  // The person saw it: on the page of the Unit, or over a list that was read.
+  const seen = useRef(false);
   // T110: the last good list of this Property, empty with one building; before it, the menu's.
   const [kept, setKept] = useState({ of: "", buildings: [] as Building[] });
   const buildings = kept.of === propertyId ? kept.buildings : choice.buildings;
@@ -154,10 +244,13 @@ export function UnitsPage({
   const load = useCallback(() => {
     if (propertyId === "") return;
     const operation = ++sequence.current;
-    setFailed(false);
+    running.current = true;
+    setRead("reading");
     void loadUnitsData({ unitApi, leaseApi, reservationApi }, propertyId)
       .then((loaded) => {
         if (operation !== sequence.current) return;
+        running.current = false;
+        setRead("read");
         setData((before) => {
           const old = before?.of === propertyId ? before : null;
           return {
@@ -174,7 +267,8 @@ export function UnitsPage({
       })
       .catch(() => {
         if (operation !== sequence.current) return;
-        setFailed(true);
+        running.current = false;
+        setRead("failed");
         setReservationsRead("failed");
       });
     readBuildings(operation);
@@ -191,14 +285,34 @@ export function UnitsPage({
     );
   }
 
-  /** New Unit is closed: a saved Unit goes into the list at once, and the list is read again. */
-  function added(unit: UnitResource | null) {
+  const shown =
+    active && after?.of === propertyId && after.at === detail ? after : null;
+  // What New Unit left goes when the person leaves its place, but only once it was seen there. This
+  // stands after the effect that reads the list, so a read that has just started counts.
+  useEffect(() => {
+    if (shown === null) {
+      if (seen.current) setAfter(null);
+      seen.current = false;
+    } else if (shown.at !== null || (read === "read" && !running.current))
+      seen.current = true;
+  }, [read, shown]);
+
+  /** New Unit is closed: a saved Unit goes into the list at once, and the list is read again. With
+   * `open` its page opens. What New Unit left to say shows there, or over the list. */
+  function added(
+    unit: UnitResource | null,
+    said: Pick<AfterNewUnit, "saved" | "left">,
+    open: boolean,
+  ) {
+    const at = open && unit !== null ? unit.unit_id : null;
     setAdding(false);
+    setAfter({ ...said, of: propertyId, at });
     if (unit !== null)
       setData((current) =>
         current?.of === unit.property_id ? withUnit(current, unit) : current,
       );
     load();
+    if (at !== null) openPageInAddress("units", false, at);
   }
 
   if (propertyId === "") {
@@ -209,7 +323,7 @@ export function UnitsPage({
       </div>
     );
   }
-  if (failed && data === null) {
+  if (read === "failed" && data === null) {
     return (
       <div className="ui-notice warn" role="status">
         <Icon name="alert" />
@@ -233,12 +347,16 @@ export function UnitsPage({
       <UnitDetail
         canManage={data.canManage}
         capabilities={capabilities}
+        fromNewUnit={shown}
         key={detail}
         language={language}
         leaseApi={leaseApi}
         lists={data.lists}
         listsFailed={data.listsFailed}
         onChanged={changed}
+        onForget={() => {
+          setAfter(null);
+        }}
         onReadList={() => {
           setReservationsRead("reading");
           load();
@@ -279,21 +397,25 @@ export function UnitsPage({
       <UnitsList
         data={shownData}
         language={language}
+        newUnitOff={shown?.left?.unit === null && read !== "read"}
         onNewUnit={
           data.canManage && lists !== null
             ? () => {
-                setNotice(null);
+                setAfter(null);
                 setAdding(true);
               }
             : null
         }
         top={
           <>
-            {notice !== null && (
-              <div className="ui-notice ok" role="status">
-                <Icon name="check" />
-                <p>{notice}</p>
-              </div>
+            {shown?.left != null && (
+              <NewUnitNotice
+                data={data}
+                language={language}
+                left={shown.left}
+                onRetry={load}
+                read={read}
+              />
             )}
             {data.canManage && lists === null && (
               <div className="ui-notice warn">
@@ -338,14 +460,11 @@ export function UnitsPage({
             setAdding(false);
           }}
           onCreated={(unit) => {
-            setNotice(ut(language, "new_saved", unit.unit_number));
-            added(unit);
-            openPageInAddress("units", false, unit.unit_id);
+            const saved = ut(language, "new_saved", unit.unit_number);
+            added(unit, { saved, left: null }, true);
           }}
-          onLeft={({ unit }, open) => {
-            added(unit);
-            if (open && unit !== null)
-              openPageInAddress("units", false, unit.unit_id);
+          onLeft={(left, open) => {
+            added(left.unit, { saved: null, left }, open);
           }}
           propertyId={propertyId}
         />

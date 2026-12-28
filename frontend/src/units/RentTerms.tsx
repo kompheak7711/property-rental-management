@@ -72,10 +72,12 @@ export interface ServicesRead {
   types: ServiceType[];
 }
 
-/** The Property's Services, read once; null while reading, "failed" when they cannot be read. */
+/** The Property's Services, read once and again when `attempt` changes; null while reading, "failed"
+ * when they cannot be read. */
 export function useServices(
   api: RentTermsServicesApi,
   propertyId: string,
+  attempt = 0,
 ): ServicesRead | "failed" | null {
   const [services, setServices] = useState<ServicesRead | "failed" | null>(
     null,
@@ -98,7 +100,7 @@ export function useServices(
     return () => {
       run.live = false;
     };
-  }, [api, propertyId]);
+  }, [api, attempt, propertyId]);
   return services;
 }
 
@@ -324,6 +326,7 @@ export function RentTermsFields({
   services,
   rentProblem,
   rentLocked = false,
+  onRetry,
 }: {
   language: Language;
   /** DL-253: the Unit uses its Unit Type price, so the Rent box cannot be typed in. */
@@ -334,6 +337,8 @@ export function RentTermsFields({
   onChosen: (chosen: Set<string>) => void;
   services: ServiceSetting[] | "failed" | null;
   rentProblem: string | null;
+  /** T130: reads the Services again; only for New Unit, which can save without them. */
+  onRetry?: () => void;
 }) {
   const ready = services !== null && services !== "failed";
   return (
@@ -358,17 +363,34 @@ export function RentTermsFields({
           </p>
         )}
       </div>
-      <fieldset className="ui-radios">
+      <fieldset className="ui-radios" tabIndex={-1}>
         <legend>{ut(language, "rt_services")}</legend>
         {services === null && (
           <p className="ui-small ui-muted" role="status">
             {ut(language, "rt_loading")}
           </p>
         )}
-        {services === "failed" && (
+        {services === "failed" && onRetry === undefined && (
           <p className="ui-small" role="status">
             {ut(language, "rt_services_failed")}
           </p>
+        )}
+        {services === "failed" && onRetry !== undefined && (
+          <div className="ui-notice warn" role="status">
+            <Icon name="alert" />
+            <p>{ut(language, "rt_services_later")}</p>
+            <button
+              className="ui-btn"
+              onClick={(event) => {
+                // Retry goes away while it reads, so the group takes the focus (UX-42).
+                event.currentTarget.closest("fieldset")?.focus();
+                onRetry();
+              }}
+              type="button"
+            >
+              {ut(language, "retry")}
+            </button>
+          </div>
         )}
         {ready && services.length === 0 && (
           <p className="ui-small ui-muted">

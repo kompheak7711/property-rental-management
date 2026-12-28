@@ -266,6 +266,12 @@ export interface UnitDetailProps {
   /** DL-250: the buildings not removed; the building shows only with two or more. */
   buildings?: Building[] | null;
   buildingApi?: Pick<BuildingApi, "moveUnit">;
+  /** T130: what New Unit left to say when it opened this page; `onForget` takes it away. */
+  fromNewUnit: {
+    saved: string | null;
+    left: { words: string } | null;
+  } | null;
+  onForget: () => void;
 }
 
 export function UnitDetail({
@@ -289,6 +295,8 @@ export function UnitDetail({
   jointApi,
   buildings = null,
   buildingApi,
+  fromNewUnit,
+  onForget,
 }: UnitDetailProps) {
   const khmer = language === "km";
   const view = useHashView();
@@ -301,7 +309,8 @@ export function UnitDetail({
   const [dialog, setDialog] = useState<
     "update" | "status" | "for_rent" | "building" | null
   >(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [changed, setNotice] = useState<string | null>(null);
+  const notice = changed ?? fromNewUnit?.saved ?? null;
   // After a change that was refused or is not known: what came of it, and the words after it once the
   // Unit is read.
   const [warning, setWarning] = useState<[UnitTextKey, UnitTextKey] | null>(
@@ -344,6 +353,11 @@ export function UnitDetail({
     load();
   }, [load]);
 
+  // New Unit closed when this page opened, so the focus has no button to go back to (UX-42).
+  useEffect(() => {
+    if (fromNewUnit !== null) message.current?.focus();
+  }, []);
+
   // A Unit that cannot be shown any more takes the button with the focus away.
   useEffect(() => {
     const lost = document.activeElement === document.body;
@@ -373,6 +387,7 @@ export function UnitDetail({
   };
   /** A window opens: what the page says about the change before it goes. */
   const clearMessages = () => {
+    onForget();
     setNotice(null);
     setWarning(null);
   };
@@ -418,8 +433,13 @@ export function UnitDetail({
     words = first === "af_conflict" ? [warning[1]] : [...warning];
   if (failed === null && !waiting)
     words.push(listsWords, tenanciesFailed && "tenancies_failed");
-  const said = words
-    .flatMap((key) => (key === false ? [] : [ut(language, key)]))
+  // While the Unit is read the first time, only what New Unit left shows.
+  if (unit === null && failed === null) words = [];
+  const said = [
+    fromNewUnit?.left?.words ?? "",
+    ...words.map((key) => (key === false ? "" : ut(language, key))),
+  ]
+    .filter((part) => part !== "")
     .join(" ");
 
   const back = <BackLink language={language} parent="units" />;
@@ -471,6 +491,7 @@ export function UnitDetail({
     return (
       <>
         {back}
+        {messages}
         <p className="ui-muted" role="status">
           {ut(language, "loading")}
         </p>

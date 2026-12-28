@@ -265,6 +265,20 @@ const TEXT = {
   st_check: englishOnly(
     "Check the page of the Unit, and set there what is missing.",
   ),
+  st_late: englishOnly("What you change in this window now is not sent."),
+  // T130 (UX-45): what the list says once New Unit is closed.
+  nu_unknown: englishOnly("It is not known if Unit {0} was saved."),
+  nu_reading: englishOnly("The list of Units is read again…"),
+  nu_failed: englishOnly(
+    "The list of Units could not be loaded again, so it may be old. Press Retry.",
+  ),
+  nu_there: englishOnly(
+    "There is a Unit with this number now. You or someone else made it, so open it and check it.",
+  ),
+  nu_none: englishOnly(
+    "There is no Unit with this number now. You can add it again. If the number is already used, also by a parking space, it is refused.",
+  ),
+  nu_open: englishOnly("Open Unit {0}"),
   edit_note: [
     "Changes are dated and kept in the audit log. The Unit number cannot change.",
     "ការផ្លាស់ប្តូរមានកាលបរិច្ឆេទ និងរក្សាទុកក្នុងប្រវត្តិ។ លេខបន្ទប់មិនអាចប្តូរបានទេ។",
@@ -296,7 +310,9 @@ const TEXT = {
   check_cancel: englishOnly(
     "Press Cancel and check the Unit before you try again.",
   ),
-  check_reload: englishOnly("Reload the page and check before you try again."),
+  check_list: englishOnly(
+    "Press Cancel and check the list of Units before you try again.",
+  ),
   half_unknown: englishOnly(
     "For rent is saved. It is not known if the other changes were saved.",
   ),
@@ -391,6 +407,10 @@ const TEXT = {
     "The Services could not be loaded, so this cannot be saved now. Open it again later.",
     "មិនអាចអានសេវាបានទេ ដូច្នេះមិនអាចរក្សាទុកបានឥឡូវនេះ។ សូមបើកម្តងទៀតពេលក្រោយ។",
   ],
+  // T130 (UX-45): only for New Unit, which can save without them.
+  rt_services_later: englishOnly(
+    "The Services could not be loaded. New Unit saves the Unit without them. Add them later on its page, or press Retry to choose them now.",
+  ),
   rt_no_property_services: [
     "There are no Services yet. Add them in Settings › Rates and services.",
     "មិនទាន់មានសេវាទេ។ សូមបន្ថែមនៅ ការកំណត់ › តម្លៃ និងសេវា។",
