@@ -3952,7 +3952,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     "Check the page of the Unit, and set there what is missing.";
 
   interface NewUnit extends Partial<Record<Step, StepFault>> {
-    create?: Fault;
+    create?: StepFault;
     /** What is chosen besides the number and the floor; all three when it is left out. */
     chosen?: readonly Step[];
     buildings?: Building[];
@@ -3966,6 +3966,10 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   function newUnitServer(start: NewUnit) {
     const { server, answer: other, good, failed } = madeUpServer({});
     let made: UnitResource | null = null;
+    const unclear = (fault: StepFault) =>
+      fault === "unexpected"
+        ? Promise.resolve(undefined as unknown as Response)
+        : failed(fault);
     const step = (
       name: Step,
       init: RequestInit,
@@ -3978,10 +3982,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       if (typeof fault === "number" && fault < 500) return failed(fault);
       if (made === null || version !== String(made.version)) return failed(412);
       made = { ...made, ...change, version: made.version + 1 };
-      if (fault === undefined) return good(made);
-      return fault === "unexpected"
-        ? Promise.resolve(undefined as unknown as Response)
-        : failed(fault);
+      return fault === undefined ? good(made) : unclear(fault);
     };
     const answer: typeof fetch = async (input, init = {}) => {
       if (typeof input !== "string") return other(input, init);
@@ -4001,7 +4002,9 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
             version: 1,
           });
           if (start.tokenGone === true) cookie("");
-          return start.create === undefined ? good(made) : failed(start.create);
+          return start.create === undefined
+            ? good(made)
+            : unclear(start.create);
         case "POST /units/unit-U203/building":
           return step("building", init, {
             building_id: String(sent.building_id),
@@ -4146,7 +4149,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
 
   it("TEST-FE-3023 (UX-45) New Unit names what is saved, not saved, not known and not sent, and a saved Unit is in the right list at once", async () => {
     // ---- 1 and 2: no clear answer to the Unit itself, then Cancel or Escape ----
-    for (const [index, [how, fault]] of UNCLEAR.entries()) {
+    const unclearCreate: readonly (readonly [string, StepFault])[] = [
+      ...UNCLEAR,
+      ["an error that the Unit client does not name", "unexpected"],
+    ];
+    for (const [index, [how, fault]] of unclearCreate.entries()) {
       const { server } = await saveNewUnit({ create: fault });
       const state = `The Unit itself gets ${how}`;
       newUnitSays(
@@ -4170,6 +4177,18 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       `${NOT_CLEAR} ${RELOAD} Not sent: Not for rent.`,
       "Save off",
     );
+    // The Unit client itself says that nothing was saved: the words and the button stay as they are.
+    for (const [how, fault, sent] of [
+      ["is refused (404)", 404, "a new Unit"],
+      ["could not be sent, without a sign-in token", undefined, ""],
+    ] as const) {
+      const { server, save: pressSave } = await openNewUnit({ create: fault });
+      if (fault === undefined) cookie("");
+      await pressSave();
+      const state = `The Unit itself ${how}`;
+      newUnitSays(state, NOT_SAVED, "Save on");
+      same(`${state} (what was sent)`, sent, server.writes.join(", "));
+    }
 
     // ---- 3 to 6: every mix of the three steps that is not all saved. A refused step does not stop
     // the next one; a step with no clear answer does ----
