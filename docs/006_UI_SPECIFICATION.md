@@ -51,6 +51,8 @@ Navigation, actions, fields, exports, and audit views reflect the authenticated
 user's capabilities. Hidden or disabled controls are usability features; API
 authorization remains mandatory.
 
+Amended by DL-444 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a control that a person has no right to is hidden, never shown as off with "Manager only" (UX-90).
+
 ## UI-005 — Financial Clarity
 
 Amounts always display currency, exact formatting, source/selected rate when
@@ -130,6 +132,8 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03): the list above is from befo
 
 A tab shows only to a person who holds one of its page's capabilities (everyone signed in, for a page that needs none), and a menu item shows when at least one of its tabs does; the rest are hidden, never shown as unavailable. The menu is display only: every route still checks the capability on the server. At 1080 px wide and narrower the menu is a drawer behind the ☰ button (DL-304 Q4). The sections, items, tabs and their order are set in one place, `MENU` in `frontend/src/shell/navigation.ts`; a change there is also made in this list.
 
+Amended by DL-444 (owner, 2026-12-24; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) Units and Parking are one page "Units" with two tabs, "Units" and "Parking". In the menu Parking is a line under "Units", not an item of its own. Nothing else in the menu changes.
+
 ## UI-009 — Global Context
 
 The shell displays Property name, Property-local date/time context, authenticated
@@ -140,6 +144,8 @@ Amended by DL-074 (owner, 2026-10-20): the app names itself "CHETANA Residence M
 
 Amended by DL-406 (owner, 23 Dec 2026): the language switch is hidden and the screens are in English only, until the owner turns it on again.
 
+Amended by DL-444 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the real logo stands in place of the letters: 36 px high in the head of a phone, 38 px high in the side menu, and on the sign-in page 260 px wide on a computer and 150 px on a phone.
+
 ## UI-010 — Global Search
 
 Authorized users may search by stable identifiers and approved identifying fields
@@ -147,6 +153,8 @@ for Units, Customers, Reservations, Leases, Invoices, and Payments. Results are
 grouped by type and Property scope and reveal only authorized summary fields.
 
 Amended by DL-074 (owner, 2026-10-04): the top bar search finds Units, Customer names, phone numbers, and Invoice, Receipt and Refund numbers. It never searches or shows ID numbers. Leases and Reservations are found by their Unit, and a Payment by its Receipt number.
+
+Amended by DL-444 (owner, 2026-12-23 and 2026-12-24; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the top bar has a bell that opens the list of notifications (UX-97, UX-98). The app has no such list yet; it needs the server.
 
 ## UI-011 — Breadcrumbs and Deep Links
 
@@ -321,6 +329,8 @@ Amended by DL-072 (owner, 2026-10-04): "Leases approaching End Date" means 60 da
 Amended by DL-079 (owner, 2026-10-20): the Home page has eight cards in two rows with counts and totals (for example occupancy, outstanding Invoices, unallocated Payments, broken-meter charges, failed jobs). The dated items (expiring Reservations, Leases near their End Date, missing Readings, day-20 and day-30 letters, overdue Initial Rent, drafts waiting for approval, Deposits waiting for a decision, open Final Settlements, "Refund due by") go in a to-do list grouped Overdue, Today, This week, Later. Each card and to-do shows its as-of time and opens its page. Not built yet (V1-057).
 
 Amended by DL-388 (owner, 2026-12-08): the Home page has 16 cards, four per row, in the order recorded in DL-388. It replaces the eight cards of DL-079. The layout of the cards is in `docs/UI_STANDARD.md` (UX-20 to UX-28).
+
+Amended by DL-444 (owner, 2026-12-27; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) Home has the layout of its own agreed drawing in place of the 16 cards (UX-92).
 
 ## UI-024 — Financial Dashboard Values
 
@@ -599,6 +609,8 @@ Amended by DL-295 (owner, 30 Nov 2026): the printed Invoice and the Tenant bot's
 
 Amended by DL-303 (owner, 29 Nov and 2 Dec 2026; U9 step 2): the Invoice page beside the status card is the server's Invoice page (DL-302), the same page the Tenant bot sends as a PDF, shown in a frame where no script runs and scaled to its column. While it loads, a note says "Loading the Invoice…"; when it cannot load, an alert says "The Invoice could not load." with Reload. Print Invoice opens the PDF of the same page in a new tab, to print from there (it no longer waits for the QR code). The app has no Invoice page of its own any more.
 
+Amended by DL-444 (owner, 2026-12-27; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) an opened Invoice on a phone (under 640 px) shows the button "View Invoice" in place of the frame (UX-96).
+
 ## UI-049 — Draft Invoice
 
 Draft entry exposes only fields/categories authorized by API/product requirements.
@@ -802,6 +814,8 @@ its original Receipt as historical evidence.
 Amended by DL-080 (owner, 2026-10-20): the printed Receipt is A5, with the same language, date, time, riel, header and logo rules as the printed Invoice (UI-048) and the reprint mark "REPRINT · ច្បាប់ចម្លង" with the reprint date.
 
 Built (task T106): when the Receipt prints without a name or a Unit, and when it does not print, is in UI-014 and UI-016.
+
+Amended by DL-444 (owner, 2026-12-27; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) an opened Receipt on a phone (under 640 px) shows the button "View Receipt" in place of the paper (UX-96).
 
 ## UI-068 — Overpayment Choices
 
@@ -1090,6 +1104,8 @@ Amended by DL-072 (owner, 2026-10-04; answer 10 changed 2026-10-20 and 2026-10-2
 
 Amended by DL-079 (owner, 2026-10-20): four "Totals by Unit and month" reports come first (Total Income, Total Payment, Total Electricity, Total Water; Owner and Manager only), then the nine above in this order: Invoice register and balances, Payments and allocations, Utility consumption, Customer Credit ledger, Deposit liability and disposition, Final Settlement register, Unit occupancy, Lease dates, Audit activity. Staff keep Unit occupancy, Lease dates and Utility consumption (without amounts). The Payments report has no separate "Move-out charges" line, and its Paid to Invoices equals the Invoice register Paid total. Not built yet (V1-057).
 
+Amended by DL-444 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) each report has its figures at the top, then its chart, then its table (UX-93).
+
 ## UI-089 — Report Parameters
 
 Every report shows Property scope, as-of or date range, filters, currencies,
@@ -1102,6 +1118,8 @@ Amended by DL-079 (owner, 2026-10-20): every report summary has a chart; money c
 Amended by DL-108 (V1-060 B7, 2026-10-28): a Totals table counts whole months, so picked days widen to their whole months and the parameter bar says "Totals count whole months."; while only some rows are shown, the table footer says "Total, all N rows"; a chart that shows only the last 31 days with events says so in its title.
 
 Amended by DL-109 (V1-060 B7 second review, 2026-10-28): the table footer says "Total, all rows", with no number, because a report may join the server's rows into fewer lines; Pick dates pressed again keeps the days typed.
+
+Amended by DL-444 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) not every report has a chart, and a ring stands in place of one or two bars (UX-94).
 
 ## UI-090 — Currency Separation
 
@@ -1222,7 +1240,7 @@ Amended by DL-308 (owner, plan item D2, 2026-12-03; the rule is the owner's answ
 
 Amended by DL-317 (owner, plan item U8, 2026-12-03): the summary is built for every form in the app (`ErrorSummaries` in `frontend/src/shell/errorSummary.tsx`). A form is long when it has more than 8 fields (a group of option buttons or check boxes counts as one field; buttons are not fields) or 2 or more section headings. After a refused Save the summary says how many boxes to check ("Check these 4 boxes"), and each of its lines gives a wrong box's label and red message and moves the cursor to that box. It comes only at a Save. From then on it lists the boxes that are marked now: a line goes as soon as the mark of its box goes, without a new press, a box marked later gets a line, and the summary goes away when no box is marked (DL-416). A form that already shows its own summary (Receive payment, Create Invoice) keeps it and gets no second one. On Receive payment a line of the summary, with the red mark and the message of its field, goes as soon as the field is right, without a new press. There a press while the riel rate or the list of what is owed is still loading, or could not be loaded, marks its field and says so.
 
-Amended by DL-442 (owner, 2026-12-26; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a long form on a phone is cut into short pages (UX-79). "Next" checks its own page and shows no summary; the summary comes at the last button (UX-80). After "Next" the focus goes to the top of the new page, and a screen reader hears the step.
+Amended by DL-442 (owner, 2026-12-26, and 2026-12-28 for UX-80; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) a long form on a phone is cut into short pages (UX-79). "Next" checks its own page and shows no summary; the summary comes at the last button (UX-80). After "Next" the focus goes to the top of the new page, and a screen reader hears the step.
 
 ## UI-095 — Dates and Periods
 

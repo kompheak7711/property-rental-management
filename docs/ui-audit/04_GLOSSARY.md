@@ -1,6 +1,6 @@
 # 04 Glossary (UI v81)
 
-Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every screen says the same thing. Source: the 02/11 terms, the owner decisions in 03_WORDING_REVIEW.md, the owner's spreadsheet (accepted 07/11) and design v81. Khmer is not changed here.
+Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every screen says the same thing. Source: the 02/11 terms, the owner decisions in 03_WORDING_REVIEW.md, the owner's spreadsheet (accepted 07/11) and design v81. Khmer is not changed here, except the names in the last section.
 
 ## Records and people
 
@@ -90,3 +90,33 @@ Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every scre
 | Rate now | | The riel rate the app would use at this moment (ABA Sell rate plus 0.5%, rounded up). "Not available" when the app cannot read it. |
 | Last rate used | | The newest confirmed rate, with "ABA rate" or "Entered by hand" and its time. "No riel payment yet." when there is none. |
 | Test computer | Needs attention (for health records not set up on a test app) | System health on a test app. The real install keeps "Needs attention". |
+
+## The new design (DL-444): decided, not built
+
+These words hold on a page in the new design (`docs/UI_STANDARD.md`, section 3.9).
+
+| Use | Do not use | Note |
+|---|---|---|
+| Balance due | Balance, left | The unpaid amount of one Invoice, also the column in the list of Invoices. "Owes" and "owed" may stand for all that a Customer owes. |
+| Not matched | left | The part of a payment that is not matched to an Invoice. "Left over" and "Credit left" stay. Bank and cash keeps "Reconciled". |
+| Overdue | Late | For tasks and reports too, not only for money. On a phone a row under the heading "Overdue" does not repeat it. "Late" stays for attendance. |
+| Reject, Rejected | Refuse, Refused | The button and the status. "Customer declined" on a Quotation stays, because that is the Customer's decision. |
+| Units rented | Occupancy | A figure. A reserved Unit is not rented. The report "Unit occupancy" keeps its name. |
+| Parking rented | Parking taken | A figure. It counts places. "Vacant Units" and "Vacant parking" stay. |
+| Parking space, place | parking place (for the record) | A parking space is the record. A place is the room for one vehicle in it. |
+| Force save | Save anyway | Utilities. The Khmer text stays. |
+| Damaged | Broken | A mark of a Joint Inspection (UX-86). "Broken" stays for a meter and in the Unit inventory. |
+| The tenant signs, the staff member signs | two finger signatures | A person signs with one finger or a stylus. |
+| Rent arrears, Lease breach, Guests | the long names, on a tab | The tabs of Notices. Khmer: បំណុលថ្លៃឈ្នួល, រំលោភកិច្ចសន្យា, ភ្ញៀវ. |
+| Tenant's signature | Received by the tenant | The last line of the Rent letters and the Termination letter. |
+| (no words) | Manager only, Owner and Manager | A button without the right does not show (UX-90). |
+
+## Khmer names (owner, 28/12/2026, DL-444)
+
+One name for each thing, on every screen and every paper and in every bot. Decided, not built: the texts change in later pull requests.
+
+| Thing | Use | Do not use |
+|---|---|---|
+| Joint Inspection | ការត្រួតពិនិត្យរួមគ្នា | អធិការកិច្ចរួម, ការត្រួតពិនិត្យរួម |
+| Regular check | ការពិនិត្យទូទៅ | ពិនិត្យធម្មតា, ការត្រួតពិនិត្យធម្មតា |
+| Meter | នាឡិកាស្ទង់ | កុងទ័រ, មីទ័រ, and នាឡិកា alone |
