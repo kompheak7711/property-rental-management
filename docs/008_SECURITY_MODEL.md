@@ -414,6 +414,8 @@ Amended by DL-072 (owner, 2026-10-04): an export shows a Customer only with name
 
 Amended by DL-078 (owner, 2026-10-20): the owner approves date of birth, gender and nationality as Customer fields (SEC-006). The Customers page search may find a Customer by ID number without listing it; exports still hold only name, Unit and phone.
 
+Amended by DL-442 (owner, 2026-12-27; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the list of a box that picks a Customer in a form shows the ID or passport number only to a person who may already see it on the page of the Customer. Another person gets the name and the phone number, and the server does not send the number. The list on the Customers page, the top bar search and the exports do not change.
+
 ## SEC-042 — Export Protection
 
 Customer and financial exports require an export capability, an audit event, and

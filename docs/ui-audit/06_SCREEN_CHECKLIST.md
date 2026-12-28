@@ -63,7 +63,7 @@ given. The UI specification wins if the two ever disagree.
 |---|---|---|
 | 13 | Does the screen handle every state in the list below that applies to it? | UI-012 to UI-017 · `AGENTS.md` |
 | 14 | Can it be used with the keyboard only, with visible focus and a label on every field (WCAG 2.2 AA)? | UI-007 · `AGENTS.md` |
-| 15 | Replaced by DL-388. Does it follow `docs/UI_STANDARD.md`, rules UX-01 to UX-57, and UX-58 to UX-77 for a page on the list in section 3.9, with shared components only? | `docs/UI_STANDARD.md` · `AGENTS.md` |
+| 15 | Replaced by DL-388. Does it follow `docs/UI_STANDARD.md`, rules UX-01 to UX-57, and UX-58 to UX-89 for a page on the list in section 3.9, with shared components only? | `docs/UI_STANDARD.md` · `AGENTS.md` |
 
 ## F. Screen sizes
 
