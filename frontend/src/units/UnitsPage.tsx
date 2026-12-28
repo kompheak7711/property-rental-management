@@ -26,6 +26,7 @@ import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
 import type { UnitApi, UnitResource } from "../unitClient";
 import { type BuildingsRead, useBuildingChoice } from "../shell/buildingChoice";
+import { isForRent } from "./ForRent";
 import { NewUnitDialog } from "./UnitDialogs";
 import { type ReservationsRead, UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
@@ -57,6 +58,38 @@ export interface UnitsPageProps {
   buildingApi?: Pick<BuildingApi, "list" | "moveUnit">;
 }
 
+/** What was read last. It is shown only for its own Property. */
+interface PageData extends UnitsData {
+  of: string;
+  /** The last read of the Settings lists failed; `lists` are then older ones, or null. */
+  listsFailed: boolean;
+}
+
+/** The list as read, but a Unit that was saved meanwhile keeps its newer version. */
+function withNewest<Data extends UnitsData>(
+  data: Data,
+  known: UnitResource[],
+): Data {
+  const units = [...data.units, ...data.notForRent]
+    .map(
+      (unit) =>
+        known.find(
+          (other) =>
+            other.unit_id === unit.unit_id && other.version > unit.version,
+        ) ?? unit,
+    )
+    .sort((left, right) =>
+      left.unit_number.localeCompare(right.unit_number, undefined, {
+        numeric: true,
+      }),
+    );
+  return {
+    ...data,
+    units: units.filter(isForRent),
+    notForRent: units.filter((unit) => !isForRent(unit)),
+  };
+}
+
 export function UnitsPage({
   language,
   propertyId,
@@ -74,7 +107,8 @@ export function UnitsPage({
 }: UnitsPageProps) {
   const detail = useHashDetail("units");
   const choice = useBuildingChoice();
-  const [data, setData] = useState<UnitsData | null>(null);
+  const [lastRead, setData] = useState<PageData | null>(null);
+  const data = lastRead?.of === propertyId ? lastRead : null;
   const [failed, setFailed] = useState(false);
   const [reservationsRead, setReservationsRead] =
     useState<ReservationsRead>("read");
@@ -111,7 +145,18 @@ export function UnitsPage({
     void loadUnitsData({ unitApi, leaseApi, reservationApi }, propertyId)
       .then((loaded) => {
         if (operation !== sequence.current) return;
-        setData(loaded);
+        setData((before) => {
+          const old = before?.of === propertyId ? before : null;
+          return {
+            ...withNewest(loaded, [
+              ...(old?.units ?? []),
+              ...(old?.notForRent ?? []),
+            ]),
+            of: propertyId,
+            lists: loaded.lists ?? old?.lists ?? null,
+            listsFailed: loaded.lists === null,
+          };
+        });
         setReservationsRead(loaded.reservations === null ? "failed" : "read");
       })
       .catch(() => {
@@ -129,14 +174,7 @@ export function UnitsPage({
 
   function changed(unit: UnitResource) {
     setData((current) =>
-      current === null
-        ? current
-        : {
-            ...current,
-            units: current.units.map((entry) =>
-              entry.unit_id === unit.unit_id ? unit : entry,
-            ),
-          },
+      current === null ? current : withNewest(current, [unit]),
     );
   }
 
@@ -176,6 +214,7 @@ export function UnitsPage({
         language={language}
         leaseApi={leaseApi}
         lists={data.lists}
+        listsFailed={data.listsFailed}
         onChanged={changed}
         onReadList={() => {
           setReservationsRead("reading");

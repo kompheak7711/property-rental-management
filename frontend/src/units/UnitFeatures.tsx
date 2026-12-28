@@ -21,8 +21,9 @@ import { ut } from "./text";
 const MAX_COUNT = 9;
 const MAX_FEATURES = 50;
 
+/** A feature that a Unit uses cannot be removed in Settings, so a missing name was not loaded. */
 function label(item: UnitSetupItem | undefined, language: Language): string {
-  if (item === undefined) return "";
+  if (item === undefined) return ut(language, "no_name");
   return language === "km" && item.name_km !== null
     ? item.name_km
     : item.name_en;
@@ -77,8 +78,7 @@ export function UnitFeaturesPanel({
           {(lists === null ? features : ordered(features, lists)).map(
             (feature) => (
               <li key={feature.item_id}>
-                {label(byId.get(feature.item_id), language) ||
-                  ut(language, "uf_unknown")}{" "}
+                {label(byId.get(feature.item_id), language)}{" "}
                 <b className="ui-num">×{feature.count}</b>
               </li>
             ),
@@ -202,7 +202,7 @@ function EditFeaturesDialog({
         <ul className="ui-feature-edit">
           {rows.map((row) => {
             const item = items.get(row.item_id);
-            const name = label(item, language) || ut(language, "uf_unknown");
+            const name = label(item, language);
             return (
               <li key={row.item_id}>
                 {/* V1.1 rework part 1: a Unit feature is a place, with no Feature type. */}

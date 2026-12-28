@@ -389,21 +389,24 @@ function servicesApi(): RentTermsServicesApi & {
   };
 }
 
-function show(
+interface ShowOptions {
+  leases?: LeaseApi;
+  reservations?: ReservationApi;
+  capabilities?: ReadonlySet<string> | null;
+  utilities?: UtilityPricesApi;
+  services?: RentTermsServicesApi;
+  invoices?: Pick<InvoiceApi, "list">;
+  buildings?: Pick<BuildingApi, "list" | "moveUnit">;
+  /** DL-250 step 3: the side-menu Building switch, with these buildings. */
+  menuBuildings?: Building[];
+}
+
+function unitsPage(
   client: UnitApi,
-  options: {
-    leases?: LeaseApi;
-    reservations?: ReservationApi;
-    capabilities?: ReadonlySet<string> | null;
-    utilities?: UtilityPricesApi;
-    services?: RentTermsServicesApi;
-    invoices?: Pick<InvoiceApi, "list">;
-    buildings?: Pick<BuildingApi, "list" | "moveUnit">;
-    /** DL-250 step 3: the side-menu Building switch, with these buildings. */
-    menuBuildings?: Building[];
-  } = {},
+  options: ShowOptions,
+  propertyId = "property-1",
 ) {
-  const page = (
+  return (
     <UnitsPage
       active
       buildingApi={options.buildings ?? buildingApi([ONE])}
@@ -411,13 +414,17 @@ function show(
       invoiceApi={options.invoices ?? invoiceApi([])}
       language="en"
       leaseApi={options.leases ?? leaseApi()}
-      propertyId="property-1"
+      propertyId={propertyId}
       reservationApi={options.reservations ?? reservationApi()}
       servicesApi={options.services ?? servicesApi()}
       unitApi={client}
       utilityApi={options.utilities ?? utilityApi()}
     />
   );
+}
+
+function show(client: UnitApi, options: ShowOptions = {}) {
+  const page = unitsPage(client, options);
   const menu = options.menuBuildings;
   return render(
     menu === undefined ? (
@@ -2491,6 +2498,29 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   const LEASE_WORDS = [VACANT, NO_LEASE_RIGHT, LEASES_FAILED];
   const CARD_FAILED = "The Leases could not be loaded.";
 
+  // The words about the Settings lists, which have the names of a View and of the features.
+  const LISTS_FAILED =
+    "The Settings lists could not be loaded, so some names and change buttons on this page are missing.";
+  const LISTS_FAILED_READER =
+    "The Settings lists could not be loaded, so some names on this page are missing.";
+  const LISTS_OLD =
+    "The Settings lists could not be loaded again, so some names on this page may be old.";
+  const NAMES = "View River view; features Bedroom ×1";
+  const NO_NAMES = "View Name not loaded; features Name not loaded ×1";
+
+  // The words of the windows.
+  const NOT_CLEAR =
+    "The app did not get a clear answer, so it is not known if this was saved.";
+  const PRESS_CANCEL = "Press Cancel and check the Unit before you try again.";
+  const RELOAD = "Reload the page and check before you try again.";
+  const NOT_SAVED =
+    "The change was not saved. Retry when the service is available.";
+  const CHECK_DETAILS =
+    "Check the Unit details. The Unit number may already be used, or a list item may have been removed.";
+  const HALF_UNKNOWN =
+    "For rent is saved. It is not known if the other changes were saved.";
+  const HALF_REFUSED = "For rent is saved. The other changes are not.";
+
   /** No connection, an answer that cannot be read, or the status of the answer. */
   type Fault = "lost" | "unreadable" | number;
   type Route =
@@ -2500,6 +2530,13 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     | "units"
     | "leases"
     | "reservations"
+    /** The Settings lists. */
+    | "setup"
+    /** The first save of New Unit. */
+    | "create"
+    /** The details and the status. */
+    | "save"
+    | "forRent"
     /** A change of the Rent and Services or of the features. */
     | "terms";
   const UNCLEAR: readonly (readonly [string, Fault])[] = [
@@ -2513,15 +2550,20 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     leases?: LeaseResource[];
     faults?: Partial<Record<Route, Fault>>;
     rights?: ReadonlySet<string> | null;
+    /** False: the server says that this person may not change Units. */
+    mayChange?: boolean;
+    /** The address that is opened; the page of the Unit when it is left out. */
+    address?: string;
   }
+
+  const cookie = (value: string) => {
+    Object.defineProperty(document, "cookie", { configurable: true, value });
+  };
 
   beforeEach(() => {
     problems.clear();
     // The app sends no save without a sign-in token; this one is made up.
-    Object.defineProperty(document, "cookie", {
-      configurable: true,
-      value: "__Host-prm_csrf=made-up-token",
-    });
+    cookie("__Host-prm_csrf=made-up-token");
   });
 
   afterEach(() => {
@@ -2541,15 +2583,20 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   }
 
   /** A made-up server behind the real clients. It keeps one Unit with its version, so a save with
-   * an old version gets 412. */
+   * an old version gets 412, and a save whose answer is lost is still saved. */
   function madeUpServer(start: Start) {
+    const mayChange = start.mayChange ?? true;
     const server = {
-      unit: start.unit ?? unit("U201", { building_id: "building-1" }),
+      unit:
+        start.unit ??
+        unit("U201", { building_id: "building-1", can_manage: mayChange }),
       faults: { ...start.faults },
       /** While this is set, a read of the Unit waits for it. */
       hold: null as Promise<void> | null,
       /** While this is set, a read of the Units list waits for it. */
       holdList: null as Promise<void> | null,
+      unitReads: 0,
+      listReads: 0,
       writes: [] as string[],
     };
     const good = (data: unknown) =>
@@ -2572,6 +2619,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       return fault === undefined ? good(data) : failed(fault);
     };
     const write = (
+      route: Route,
       name: string,
       init: RequestInit,
       change: Partial<UnitResource>,
@@ -2579,18 +2627,20 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       const version =
         new Headers(init.headers).get("If-Match")?.replaceAll('"', "") ?? "";
       server.writes.push(`${name} with version ${version}`);
+      const fault = server.faults[route];
+      if (typeof fault === "number" && fault < 500) return failed(fault);
       if (version !== String(server.unit.version)) return failed(412);
       server.unit = {
         ...server.unit,
         ...change,
         version: server.unit.version + 1,
       };
-      return good(server.unit);
+      return fault === undefined ? good(server.unit) : failed(fault);
     };
     const page = (items: unknown[]) => ({
       items,
       next_cursor: null,
-      can_manage: true,
+      can_manage: mayChange,
     });
     const answer: typeof fetch = async (input, init = {}) => {
       const address =
@@ -2604,8 +2654,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       const sent = (
         typeof init.body === "string" ? JSON.parse(init.body) : {}
       ) as Record<string, unknown>;
-      switch (`${init.method ?? "GET"} ${url.pathname}`) {
+      // Every Property of this server has the same Unit and the same lists.
+      const path = url.pathname.replace("/property-2/", "/property-1/");
+      switch (`${init.method ?? "GET"} ${path}`) {
         case `GET ${own}`:
+          server.unitReads += 1;
           if (server.hold !== null) await server.hold;
           return read("unit", server.unit);
         case `GET ${own}/timeline`:
@@ -2613,20 +2666,27 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         case `PATCH ${own}`: {
           const change = { ...sent };
           delete change.reason;
-          return write("the details", init, change);
+          return write("save", "the details", init, change);
         }
         case `PUT ${own}/for-rent`:
-          return write("For rent", init, {
+          return write("forRent", "For rent", init, {
             for_rent: sent.for_rent === true,
           });
         case `PUT ${own}/rent-terms`:
         case `PUT ${own}/features`:
           return read("terms", server.unit);
-        case "GET /properties/property-1/units":
+        case "GET /properties/property-1/units": {
+          server.listReads += 1;
+          // The list is as it was when it was asked for, also when it comes late.
+          const asked = server.unit;
           if (server.holdList !== null) await server.holdList;
-          return read("units", page([server.unit]));
+          return read("units", page([asked]));
+        }
+        case "POST /properties/property-1/units":
+          server.writes.push("a new Unit");
+          return read("create", server.unit);
         case "GET /properties/property-1/unit-setup":
-          return good(lists);
+          return read("setup", lists);
         case "GET /properties/property-1/buildings":
           return good(page([ONE]));
         case "GET /properties/property-1/reservations":
@@ -2652,15 +2712,32 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     cleanup();
     const { server, answer } = madeUpServer(start);
     vi.stubGlobal("fetch", answer);
-    window.location.hash = `#/units/${server.unit.unit_id}`;
-    show(realUnitApi, {
+    window.location.hash = start.address ?? `#/units/${server.unit.unit_id}`;
+    const options: ShowOptions = {
       buildings: realBuildingApi,
       capabilities: start.rights ?? null,
       leases: realLeaseApi,
       reservations: realReservationApi,
-    });
+    };
+    const shown = show(realUnitApi, options);
+    showProperty = (propertyId) => {
+      shown.rerender(unitsPage(realUnitApi, options, propertyId));
+    };
     await settled();
     return server;
+  }
+
+  /** Gives the open page another Property, as the app does: the page is not made new. */
+  let showProperty: (propertyId: string) => void = () => undefined;
+  async function openProperty(propertyId: string) {
+    showProperty(propertyId);
+    await settled();
+  }
+
+  /** Goes to another address of the app. */
+  async function goTo(address: string) {
+    window.location.hash = address;
+    await settled();
   }
 
   /** Those of these sentences that are on the screen now. */
@@ -3002,6 +3079,120 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     );
   }
 
+  const viewNow = () => {
+    const fact = [...document.querySelectorAll(".ui-fact")].find(
+      (item) => item.querySelector("small")?.textContent === "View",
+    );
+    return `View ${fact?.querySelector("b")?.textContent ?? "is not there"}`;
+  };
+  /** The names on the page that come from the Settings lists. */
+  const namesNow = () => {
+    const features = [...document.querySelectorAll(".ui-feature-chips li")];
+    return `${viewNow()}; features ${features.map((item) => item.textContent).join(", ")}`;
+  };
+
+  /** The whole warning of the page, Retry, and the names from the Settings lists. */
+  function listsAre(
+    state: string,
+    words: string,
+    retry: "Retry" | "no Retry",
+    names: string,
+  ) {
+    same(
+      state,
+      `${words}; ${retry}; ${names}`,
+      `${warning()}; ${retryNow()}; ${namesNow()}`,
+    );
+  }
+
+  /** The full History page has one card, and the message box may stand in it. */
+  function historyIs(
+    state: string,
+    words: string,
+    retry: "Retry" | "no Retry",
+  ) {
+    const title = document.querySelector("[data-record-title]")?.textContent;
+    const said = [...document.querySelectorAll(".ui-notice.warn > p")]
+      .map((item) => item.textContent)
+      .join(" ");
+    const count = buttons("Retry").length;
+    same(
+      `The full History page, ${state}`,
+      `History · U201: ${words}; ${retry}`,
+      `${title ?? "another page"}: ${said || "nothing"}; ${count === 0 ? "no Retry" : count === 1 ? "Retry" : `${String(count)} Retry buttons`}`,
+    );
+  }
+
+  function saveNow(): string {
+    const dialog = dialogNow();
+    if (dialog === null) return "no window";
+    return buttons("Save", dialog).length === 0 ? "Save off" : "Save on";
+  }
+  function windowIs(state: string, words: string, button: "on" | "off") {
+    same(state, `${words}; Save ${button}`, `${windowSays()}; ${saveNow()}`);
+  }
+  const pressCancel = () => press("Cancel", dialogNow() ?? undefined);
+
+  /** Closes the window after no clear answer: the Unit and the list are read again, and the
+   * buttons that change the Unit stay off until both have answered. */
+  async function closeUnclear(
+    server: Server,
+    state: string,
+    change: ChangeWindow,
+    close: "Cancel" | "Escape",
+    readFails: boolean,
+  ) {
+    const before = { unit: server.unitReads, list: server.listReads };
+    const unitComes = holdReads(server);
+    const listComes = holdReads(server, "holdList");
+    if (close === "Cancel") await pressCancel();
+    else {
+      fireEvent.keyDown(document, { key: "Escape" });
+      await settled();
+    }
+    const closed = `${state}, then ${close}`;
+    const reads = server.unitReads - before.unit;
+    same(
+      `${closed} (is it read again)`,
+      "the window is closed; new reads: 1 of the Unit, 1 of the list",
+      `${windowSays()}; new reads: ${String(reads)} of the Unit, ${String(server.listReads - before.list)} of the list`,
+    );
+    if (reads === 0) return;
+    pageIs(
+      `${closed}, while the Unit and the list are read again`,
+      `${IS_UNKNOWN} ${READING}`,
+      "no Retry",
+      "off",
+    );
+    if (readFails) server.faults.unit = "lost";
+    await unitComes();
+    if (!readFails)
+      pageIs(
+        `${closed}, the Unit is read and the list is on its way`,
+        `${IS_UNKNOWN} ${READING}`,
+        "no Retry",
+        "off",
+      );
+    await listComes();
+    if (readFails) {
+      pageIs(
+        `${closed}, and the read of the Unit fails`,
+        `${IS_UNKNOWN} ${NOT_AGAIN}`,
+        "Retry",
+        "off",
+      );
+      delete server.faults.unit;
+      if (!(await pressRetry())) return;
+    }
+    const done = `${closed}, and both are read${readFails ? " by Retry" : ""}`;
+    pageIs(done, `${IS_UNKNOWN} ${AS_IT_IS}`, "no Retry", "on");
+    same(
+      `${done} (the Unit as it is now, and the focus)`,
+      `${change.shows}, ${ON_MESSAGE}`,
+      `${found([change.shows])}, ${focusOnMessage()}`,
+    );
+  }
+
   it("TEST-FE-3019 (UX-42, UX-45) the page of one Unit says not found or vacant only when that is so, and a failed read says so, with Retry when that helps", async () => {
     // ---- the first opening ----
     for (const [how, fault, words, retry] of [
@@ -3293,6 +3484,451 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       NO_LEASE_RIGHT,
       card("Invoices for this Unit"),
     );
+
+    // ---- the Settings lists could not be loaded: their names are not loaded, not missing ----
+    for (const [how, fault] of UNCLEAR) {
+      const server = await openPage({ faults: { setup: fault } });
+      state = `The Settings lists failed with ${how}`;
+      listsAre(state, LISTS_FAILED, "Retry", NO_NAMES);
+      if (fault !== "lost" || !(await pressRetry())) continue;
+      listsAre(`${state}, Retry fails too`, LISTS_FAILED, "Retry", NO_NAMES);
+      delete server.faults.setup;
+      const listComes = holdReads(server, "holdList");
+      await pressRetry();
+      same(
+        `${state}, while Retry reads them`,
+        `${READING}; no Retry`,
+        `${warning()}; ${retryNow()}`,
+      );
+      await listComes();
+      listsAre(`${state}, then Retry works`, "nothing", "no Retry", NAMES);
+      same(
+        `${state}, then Retry works (the buttons and the focus)`,
+        `change buttons on, ${FOCUS}`,
+        `${changesNow()}, ${focusNow()}`,
+      );
+    }
+    await openPage({ mayChange: false, faults: { setup: 500 } });
+    listsAre(
+      "The Settings lists failed, for a person who may not change Units",
+      LISTS_FAILED_READER,
+      "Retry",
+      NO_NAMES,
+    );
+    await openPage({ faults: { setup: 500, unitLeases: 500 } });
+    listsAre(
+      "The Settings lists and the Leases failed",
+      `${LISTS_FAILED} ${LEASES_FAILED}`,
+      "Retry",
+      NO_NAMES,
+    );
+    for (const faults of [{}, { setup: 500 }]) {
+      await openPage({ unit: unit("U201", { view_item_id: null }), faults });
+      same(
+        `A Unit with no View, the Settings lists ${"setup" in faults ? "failed" : "are there"}`,
+        "View Not recorded",
+        viewNow(),
+      );
+    }
+
+    // ---- they were loaded, and a later read fails: the old lists stay, and the page says so ----
+    for (const [button, type, typed] of [
+      [
+        "Update Unit",
+        UPDATE.fill,
+        (dialog: HTMLElement) =>
+          dialog.querySelector<HTMLTextAreaElement>("#unit-notes")?.value,
+      ],
+      [
+        "Edit features",
+        (dialog: HTMLElement) => {
+          fireEvent.click(within(dialog).getByLabelText("One more Bedroom"));
+        },
+        (dialog: HTMLElement) => dialog.querySelector("output")?.textContent,
+      ],
+    ] as const) {
+      const server = await openPage({ faults: { reservations: 500 } });
+      delete server.faults.reservations;
+      server.faults.setup = 500;
+      const listComes = holdReads(server, "holdList");
+      await pressRetry();
+      await press(button);
+      const opened = dialogNow();
+      if (opened !== null) type(opened);
+      const text = opened === null ? undefined : typed(opened);
+      await listComes();
+      const still = dialogNow();
+      state = `A later read of the Settings lists failed while ${button} was open`;
+      same(
+        `${state} (the window and what was typed)`,
+        `open, ${button === "Update Unit" ? UPDATE.shows : "2"}`,
+        still === null
+          ? `the window is gone, with ${text ?? "nothing"}`
+          : `open, ${typed(still) ?? "nothing"}`,
+      );
+      if (still !== null) await pressCancel();
+      listsAre(state, LISTS_OLD, "Retry", NAMES);
+      same(`${state} (the buttons)`, "change buttons on", changesNow());
+      delete server.faults.setup;
+      if (await pressRetry())
+        listsAre(`${state}, then Retry works`, "nothing", "no Retry", NAMES);
+    }
+
+    const renamed = await openPage();
+    renamed.unit = {
+      ...renamed.unit,
+      version: 3,
+      view_item_id: "VIEW-NEW",
+      features: [
+        { item_id: "UNIT_FEATURE-BEDROOM", count: 1 },
+        { item_id: "UNIT_FEATURE-NEW", count: 2 },
+      ],
+    };
+    renamed.faults.setup = 500;
+    await save(UPDATE);
+    state =
+      "Update Unit, someone else was first with a new View and a new feature, and the Settings lists failed";
+    listsAre(
+      state,
+      `${OTHER_FIRST} ${NEW_DETAILS} ${LISTS_OLD}`,
+      "Retry",
+      "View Name not loaded; features Bedroom ×1, Name not loaded ×2",
+    );
+    await press("Edit features");
+    same(
+      `${state}, the window Edit features`,
+      "Bedroom, Name not loaded",
+      [...document.querySelectorAll(".ui-feature-name")]
+        .map((name) => name.textContent)
+        .join(", ") || "no window",
+    );
+
+    // ---- another Property: the lists of the first one are not kept for it ----
+    const moved = await openPage();
+    moved.faults.setup = 500;
+    await openProperty("property-2");
+    state = "Another Property is opened, and its Settings lists failed";
+    listsAre(state, LISTS_FAILED, "Retry", NO_NAMES);
+    await goTo("#/units");
+    const listWords =
+      "The Settings lists could not be loaded, so Units cannot be added or changed now.";
+    same(
+      `${state}, the Units list`,
+      `${listWords}; New Unit is not there; Unit Type STUDIO`,
+      `${found([listWords])}; New Unit is ${buttons("New Unit").length === 0 ? "not " : ""}there; Unit Type ${rowOf("U201").textContent.includes("STUDIO") ? "STUDIO" : "of the first Property"}`,
+    );
+
+    // ---- the full History page has the same messages and Retry ----
+    const history = "#/units/unit-U201?view=history";
+    const signed = lease({ unit_id: "unit-U201", unit_number: "U201" });
+    const missing = await openPage({
+      address: history,
+      leases: [signed],
+      faults: { unitLeases: 500 },
+    });
+    historyIs("the Leases failed", LEASES_FAILED, "Retry");
+    delete missing.faults.unitLeases;
+    const unitComes = holdReads(missing);
+    if (await press("Retry"))
+      historyIs("while Retry reads the Leases", READING, "no Retry");
+    await unitComes();
+    if (buttons("Retry").length === 0 && missing.unitReads > 1) {
+      historyIs("the Leases failed, then Retry works", "nothing", "no Retry");
+      same(
+        "The full History page, the Leases failed, then Retry works (the line of the Lease)",
+        "Sok Dara moved in.",
+        found(["Sok Dara moved in."]),
+      );
+    }
+
+    const { server: after } = await savedNotRead(UPDATE);
+    await goTo(history);
+    state = "Update Unit saved, then a failed read";
+    historyIs(state, `${IS_SAVED} ${NOT_AGAIN}`, "Retry");
+    same(
+      `The full History page, ${state} (the saved message)`,
+      UPDATE.saved,
+      found([UPDATE.saved]),
+    );
+    delete after.faults.unit;
+    if (await press("Retry")) {
+      historyIs(`${state}, then Retry works`, "nothing", "no Retry");
+      same(
+        `The full History page, ${state}, then Retry works (the focus)`,
+        FOCUS,
+        focusNow(),
+      );
+    }
+
+    // It uses no Settings list, so it says nothing about them.
+    await openPage({ address: history, faults: { setup: 500 } });
+    historyIs("the Settings lists failed", "nothing", "no Retry");
+    await openPage({
+      address: history,
+      faults: { setup: 500, unitLeases: 500 },
+    });
+    historyIs(
+      "the Settings lists and the Leases failed",
+      LEASES_FAILED,
+      "Retry",
+    );
+    nothingIsWrong();
+  });
+
+  it("TEST-FE-3021 (UX-45) a save of a Unit with no clear answer says that it is not known, and a saved change stays in the Units list", async () => {
+    // ---- no clear answer: the change may be saved ----
+    for (const change of [UPDATE, STATUS])
+      for (const [how, fault] of UNCLEAR) {
+        const server = await openPage({ faults: { save: fault } });
+        await save(change);
+        const state = `${change.label} after ${how}`;
+        windowIs(state, `${NOT_CLEAR} ${PRESS_CANCEL}`, "off");
+        if (change === UPDATE && fault === "lost")
+          await closeUnclear(server, state, change, "Cancel", true);
+        if (change === STATUS && fault === 500)
+          await closeUnclear(server, state, change, "Escape", false);
+      }
+
+    // ---- New Unit has no page of the Unit to go back to, so its last sentence is another one ----
+    const newUnit = async (fault: Fault) => {
+      const server = await openPage({
+        address: "#/units",
+        faults: { create: fault },
+      });
+      await press("New Unit");
+      const dialog = dialogNow();
+      if (dialog === null) throw new Error("no New Unit window");
+      for (const [label, value] of [
+        [/^Unit number/, "U203"],
+        [/^Floor/, "FLOOR-F002"],
+      ] as const)
+        fireEvent.change(within(dialog).getByLabelText(label), {
+          target: { value },
+        });
+      await press("Save", dialog);
+      return server;
+    };
+    for (const [how, fault] of UNCLEAR) {
+      const server = await newUnit(fault);
+      windowIs(`New Unit after ${how}`, `${NOT_CLEAR} ${RELOAD}`, "on");
+      const before = server.listReads;
+      await pressCancel();
+      same(
+        `New Unit after ${how}, then Cancel`,
+        "the window is closed; 0 new reads",
+        `${windowSays()}; ${String(server.listReads - before)} new reads`,
+      );
+    }
+
+    // ---- the two endings are not mixed up ----
+    const ending = () =>
+      [PRESS_CANCEL, RELOAD]
+        .filter((words) => windowSays().includes(words))
+        .join(" ") || "neither ending";
+    for (const change of [UPDATE, STATUS]) {
+      await openPage({ faults: { save: "lost" } });
+      await save(change);
+      same(`The ending in ${change.label}`, PRESS_CANCEL, ending());
+    }
+    await newUnit("lost");
+    same("The ending in New Unit", RELOAD, ending());
+
+    // ---- a refused change was not saved, and the window still says so ----
+    const refused = [
+      ["no such Unit (404)", 404, NOT_SAVED],
+      ["refused details (422)", 422, CHECK_DETAILS],
+      ["no right to do it (403)", 403, "The change was not saved"],
+      ["an ended sign-in (401)", 401, "The change was not saved"],
+    ] as const;
+    const refusal = (state: string, words: string) => {
+      const said = windowSays();
+      same(
+        state,
+        `${words}; Save on`,
+        `${said.startsWith(words) && !said.includes(NOT_CLEAR) ? words : said}; ${saveNow()}`,
+      );
+    };
+    for (const [how, fault, words] of refused) {
+      await newUnit(fault);
+      refusal(`New Unit after ${how}`, words);
+      for (const change of [UPDATE, STATUS]) {
+        const server = await openPage({ faults: { save: fault } });
+        await save(change);
+        const state = `${change.label} after ${how}`;
+        refusal(state, words);
+        if (fault !== 404) continue;
+        await pressCancel();
+        pageIs(`${state}, then Cancel`, "nothing", "no Retry", "on");
+        same(`${state}, then Cancel (reads)`, "1", String(server.unitReads));
+      }
+    }
+    for (const change of [UPDATE, STATUS]) {
+      const server = await openPage();
+      cookie("");
+      await save(change);
+      cookie("__Host-prm_csrf=made-up-token");
+      same(
+        `${change.label} that the app could not send`,
+        `${NOT_SAVED}; Save on; sent 0 times`,
+        `${windowSays()}; ${saveNow()}; sent ${String(server.writes.length)} times`,
+      );
+    }
+
+    // ---- Update Unit sends For rent first, then the other changes ----
+    const both: ChangeWindow = {
+      ...UPDATE,
+      fill: (dialog) => {
+        UPDATE.fill(dialog);
+        FOR_RENT.fill(dialog);
+      },
+    };
+    let server = await openPage({ faults: { save: "lost" } });
+    await save(both);
+    let state = "Update Unit, For rent saved, no clear answer for the rest";
+    windowIs(state, `${HALF_UNKNOWN} ${PRESS_CANCEL}`, "off");
+    await pressCancel();
+    same(
+      `${state}, then Cancel`,
+      `${HALF_UNKNOWN} ${AS_IT_IS}; ${FOR_RENT.shows}; 2 reads of the Unit`,
+      `${warning()}; ${found([FOR_RENT.shows])}; ${String(server.unitReads)} reads of the Unit`,
+    );
+
+    server = await openPage({ faults: { forRent: "lost" } });
+    await save(both);
+    state = "Update Unit, For rent itself gets no clear answer";
+    windowIs(state, `${NOT_CLEAR} ${PRESS_CANCEL}`, "off");
+    same(
+      `${state} (what was sent)`,
+      "For rent with version 2",
+      server.writes.join(", "),
+    );
+
+    for (const [fault, why] of [
+      [404, ""],
+      [422, ` ${CHECK_DETAILS}`],
+    ] as const)
+      for (const then of ["Save", "Cancel"] as const) {
+        server = await openPage({ faults: { save: fault } });
+        await save(both);
+        state = `Update Unit, For rent saved, the rest refused (${String(fault)})`;
+        if (then === "Save") windowIs(state, `${HALF_REFUSED}${why}`, "on");
+        delete server.faults.save;
+        await press(then, dialogNow() ?? undefined);
+        if (then === "Save")
+          same(
+            `${state}, then Save again`,
+            `${UPDATE.saved} Sent: For rent with version 2, the details with version 3, the details with version 3`,
+            `${found([UPDATE.saved, OTHER_FIRST])} Sent: ${server.writes.join(", ")}`,
+          );
+        else
+          same(
+            `${state}, then Cancel`,
+            `${HALF_REFUSED} ${AS_IT_IS}; ${FOR_RENT.shows}; 2 reads of the Unit`,
+            `${warning()}; ${found([FOR_RENT.shows])}; ${String(server.unitReads)} reads of the Unit`,
+          );
+      }
+
+    // ---- For rent is saved, and then someone else is first ----
+    for (const readFails of [true, false]) {
+      server = await openPage({ faults: { save: 412 } });
+      const unitComes = holdReads(server);
+      await save(both);
+      server.unit = { ...server.unit, version: server.unit.version + 1 };
+      state = "Update Unit, For rent saved, then someone else was first";
+      const pageSays = (when: string, words: string, changes: "on" | "off") => {
+        same(
+          `${state}, ${when}${readFails ? " (a read that fails)" : ""}`,
+          `${words}; change buttons ${changes}`,
+          `${warning()}; ${retryNow()}; ${changesNow()}`,
+        );
+      };
+      pageSays(
+        "while the Unit is read again",
+        `${HALF_REFUSED} ${READING}; no Retry`,
+        "off",
+      );
+      if (readFails) server.faults.unit = "lost";
+      await unitComes();
+      if (readFails) {
+        pageSays(
+          "and the read fails",
+          `${HALF_REFUSED} ${NOT_AGAIN}; Retry`,
+          "off",
+        );
+        delete server.faults.unit;
+        if (!(await pressRetry())) continue;
+      }
+      pageSays(
+        `and the Unit is read${readFails ? " by Retry" : ""}`,
+        `${HALF_REFUSED} ${OTHER_FIRST} ${NEW_DETAILS}; no Retry`,
+        "on",
+      );
+    }
+
+    // ---- R2-02, a saved change stays in the Units list: this whole block can be taken out, with
+    // the words "and a saved change stays in the Units list" of the title; nothing else uses it ----
+    {
+      /** Where the Units list has the Unit, and with which status. */
+      const inList = async () => {
+        await goTo("#/units");
+        const row = [...document.querySelectorAll("a.ui-no")]
+          .find((link) => link.textContent === "U201")
+          ?.closest("tr");
+        if (row == null) return "not in the list";
+        return row.closest(".ui-unitlist") === null
+          ? "under Units not for rent"
+          : `for rent, ${row.querySelector(".pc-end")?.textContent ?? "no status"}`;
+      };
+      for (const [change, wanted] of [
+        [STATUS, "for rent, Cleaning"],
+        [FOR_RENT, "under Units not for rent"],
+      ] as const) {
+        const late = await openPage({ faults: { reservations: 500 } });
+        delete late.faults.reservations;
+        const listComes = holdReads(late, "holdList");
+        await pressRetry();
+        await save(change);
+        const when = `${change.label} saved while the Units list is read, in the list`;
+        same(`${when} before it has answered`, wanted, await inList());
+        await listComes();
+        same(`${when} after it has answered`, wanted, await inList());
+      }
+
+      await openPage({ unit: unit("U201", { for_rent: false }) });
+      await save({
+        ...FOR_RENT,
+        fill: (dialog) => {
+          fireEvent.click(within(dialog).getByLabelText("Yes"));
+        },
+      });
+      same(
+        "A Unit not for rent is set to For rent, in the list",
+        "for rent, Vacant",
+        await inList(),
+      );
+
+      // Only the newer one stays: a later change of another person comes into the list.
+      const other = await openPage();
+      await save(STATUS);
+      other.unit = { ...other.unit, version: 4, status: "OUT_OF_SERVICE" };
+      await save(UPDATE);
+      same(
+        "Change status saved, then a newer change of someone else, in the list",
+        "for rent, Out of service",
+        await inList(),
+      );
+
+      // The made-up second Property has a Unit with the same id and an older version.
+      const first = await openPage();
+      await save(STATUS);
+      first.unit = { ...first.unit, version: 1, status: "OUT_OF_SERVICE" };
+      await openProperty("property-2");
+      same(
+        "Change status saved, then another Property is opened, in its list",
+        "for rent, Out of service",
+        await inList(),
+      );
+    }
     nothingIsWrong();
   });
 });
