@@ -2785,10 +2785,10 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     return true;
   }
 
-  /** The Retry of the page itself, not one of a card. */
-  function retryNow(): string {
+  /** The Retry of the page itself, not one of a card; `withCards` counts those too. */
+  function retryNow(withCards = false): string {
     const count = buttons("Retry").filter(
-      (button) => button.closest(".ui-card") === null,
+      (button) => withCards || button.closest(".ui-card") === null,
     ).length;
     return count === 0
       ? "no Retry"
@@ -2826,10 +2826,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   }
   const FOCUS = "the focus is kept";
 
-  /** The whole text of the warning of the page itself, in the order a person reads it. */
-  const warning = () =>
+  /** The whole text of the warning of the page itself, in the order a person reads it; `withCards`
+   * reads those in a card too. */
+  const warning = (withCards = false) =>
     [...document.querySelectorAll(".ui-notice.warn > p")]
-      .filter((words) => words.closest(".ui-card") === null)
+      .filter((words) => withCards || words.closest(".ui-card") === null)
       .map((words) => words.textContent)
       .join(" ") || "nothing";
 
@@ -2950,8 +2951,10 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   }
 
   /** Presses the Retry of the page; false when there is none. */
-  const pressRetry = () =>
-    retryNow() === "no Retry" ? Promise.resolve(false) : press("Retry");
+  const pressRetry = (withCards = false) =>
+    retryNow(withCards) === "no Retry"
+      ? Promise.resolve(false)
+      : press("Retry");
 
   /** Someone else changed the Unit first: the window closes, and "Its latest details are shown now"
    * comes only when they are there. */
@@ -5577,6 +5580,12 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     return words.filter((part) => text.includes(part)).join(" ") || "nothing";
   }
 
+  /** The notice of the page and its Retry. The full History page is one card and they stand in it,
+   * so there every notice and every Retry counts. */
+  const noticeNow = (place: HistoryPlace) =>
+    `${warning(place === "full page")}; ${retryNow(place === "full page")}`;
+  const retryOn = (place: HistoryPlace) => pressRetry(place === "full page");
+
   it("TEST-FE-3029 (UX-42, UX-45) a History that could not be loaded is not called “No history yet.” in the card or on the full page: a notice says so, the lines read earlier stay, and Retry reads it again", async () => {
     // ---- the first read fails ----
     for (const place of HISTORY_PLACES)
@@ -5589,11 +5598,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         const state = `The ${place}, the History failed with ${how}`;
         const isNow = (when: string, shows: string, notice: string) => {
           same(`${state}${when} (the History)`, shows, historyShows(place));
-          same(
-            `${state}${when} (the notice)`,
-            notice,
-            `${warning()}; ${retryNow()}`,
-          );
+          same(`${state}${when} (the notice)`, notice, noticeNow(place));
         };
         isNow("", HISTORY_PART, `${HISTORY_FAILED}; Retry`);
         same(
@@ -5612,12 +5617,12 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
             server.listReads,
           ];
           const unitComes = holdReads(server);
-          if (!(await pressRetry())) break;
+          if (!(await retryOn(place))) break;
           const retried = `, then Retry that ${works ? "works" : "fails too"}`;
           same(
             `${state}${retried}, while it reads`,
             `${READING}; no Retry; ${ON_MESSAGE}; not called empty`,
-            `${warning()}; ${retryNow()}; ${focusOnMessage()}; ${historyShows(place, [NO_HISTORY]) === "nothing" ? "not called empty" : NO_HISTORY}`,
+            `${noticeNow(place)}; ${focusOnMessage()}; ${historyShows(place, [NO_HISTORY]) === "nothing" ? "not called empty" : NO_HISTORY}`,
           );
           await unitComes();
           same(
@@ -5661,14 +5666,14 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       same(
         state,
         `${UPDATE.saved} ${MADE}; ${HISTORY_FAILED}; Retry`,
-        `${found([UPDATE.saved])} ${historyShows(place, [NO_HISTORY, MADE, DETAILS])}; ${warning()}; ${retryNow()}`,
+        `${found([UPDATE.saved])} ${historyShows(place, [NO_HISTORY, MADE, DETAILS])}; ${noticeNow(place)}`,
       );
       delete server.faults.timeline;
-      if (!(await pressRetry())) continue;
+      if (!(await retryOn(place))) continue;
       same(
         `${state}, then Retry works`,
         `${MADE} ${DETAILS}; nothing; no Retry; ${FOCUS}`,
-        `${historyShows(place)}; ${warning()}; ${retryNow()}; ${focusNow()}`,
+        `${historyShows(place)}; ${noticeNow(place)}; ${focusNow()}`,
       );
     }
 
@@ -5693,7 +5698,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       same(
         `The ${place}, every read works, and there is no line`,
         `${NO_HISTORY}; nothing; no Retry`,
-        `${historyShows(place)}; ${warning()}; ${retryNow()}`,
+        `${historyShows(place)}; ${noticeNow(place)}`,
       );
       for (const [route, name] of [
         ["unitLeases", "Leases"],
@@ -5703,7 +5708,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         same(
           `The ${place}, there is no line, and the ${name} failed`,
           `${HISTORY_PART}; ${LEASES_FAILED}; Retry`,
-          `${historyShows(place)}; ${warning()}; ${retryNow()}`,
+          `${historyShows(place)}; ${noticeNow(place)}`,
         );
       }
     }
@@ -5917,6 +5922,36 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         `${typed.server.writes.join(", ") || "nothing"}, ${String(typed.server.listReads - before)}`,
       );
     }
+
+    // ---- another Property takes New Unit away too: what it said, or says later, is not said over
+    // the list of that Property, and waits over the list of its own ----
+    for (const kind of [IS_THERE, IS_NOT_THERE, IN_PART])
+      for (const late of [false, true]) {
+        const app = await openNewUnit(kind.start);
+        const answerComes = late ? holdReads(app.server, "holdCreate") : null;
+        await app.save();
+        await app.draw(true, "property-2");
+        const state = `${kind.what}, ${late ? "with an answer that comes only after another Property is opened" : "then another Property is opened"}`;
+        if (answerComes !== null) {
+          listIsQuiet(`${state}, before the answer`, "off");
+          await answerComes();
+        }
+        listIsQuiet(state, "on");
+        same(
+          `${state} (the Units of the other Property)`,
+          "for rent U201; not for rent none",
+          listNow(),
+        );
+        const before = app.server.listReads;
+        await app.draw(true);
+        const back = `${state}, and then its own Property again`;
+        listSaysLeft(back, kind, "read");
+        same(
+          `${back} (the Units, new reads of the list)`,
+          `${kind === IS_NOT_THERE ? "for rent U201, U301; not for rent none" : FOR_RENT_NOW}, 1`,
+          `${listNow()}, ${String(app.server.listReads - before)}`,
+        );
+      }
 
     // ---- another page of the app is no page of a Unit: the window stays with its words ----
     const hidden = await saveNewUnit(IS_THERE.start);
