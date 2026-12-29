@@ -1,6 +1,6 @@
 # 04 Glossary (UI v81)
 
-Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every screen says the same thing. Source: the 02/11 terms, the owner decisions in 03_WORDING_REVIEW.md, the owner's spreadsheet (accepted 07/11) and design v81. Khmer is not changed here, except the names in the last section.
+Branch `ui-v81`, 07/11/2026. The words the app uses after batch 5, so every screen says the same thing. Source: the 02/11 terms, the owner decisions in 03_WORDING_REVIEW.md, the owner's spreadsheet (accepted 07/11) and design v81. Khmer is not changed here, except the names in the last section and the Khmer names of the three Notices tabs in the section before it.
 
 ## Records and people
 

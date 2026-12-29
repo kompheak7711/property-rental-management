@@ -5867,12 +5867,12 @@ The unpublished due-attribution implementation is removed by a forward commit: m
   - UX-90 (no right): 26/12/2026, "I suggestion remove "Owner and Manager". If unauthorized user log in, make sure hide all pages or boards that user has no right to enter. and that's it." That the status of the record still says that it waits for approval: this entry.
   - UX-91 (figures and a row of choices): 24/12/2026, "design all recommended, document task yes." (Quotations), "3 points all recommended" (Leases) and "A yes, B all recommended, C all recommended, D all recommended" (Customers). "Past tenants": this entry.
   - UX-92 (Home and Receipts): 27/12/2026, "All recommended.", to a point that keeps the two layouts for these two pages only.
-  - UX-93 (reports): 26/12/2026, "All recommended." The Ledger statements keep their look: this entry.
+  - UX-93 (reports): 26/12/2026, "All recommended." The two stay reports: the same day, "Long stay and short stay report both should look the same. long stay doesn't have "Guest who signed a lease" and "How we judge the test". but long stay should has "Cancelled" too." The Ledger statements keep their look: this entry.
   - UX-94 (charts): 26/12/2026, "shall we use ring chart when it has only 1 or 2 bar of chart? what do you think? 1 or 2 bars look not clean and unprofessional", then "all recommended." Payments and allocations: the same day, "All recommended.", to columns for several months; that this means two months or more: this entry. Top 5 Units: "All recommended except 2.", where point 2 was another chart.
   - UX-95 (papers): 27/12/2026, "Make sure invoice, receipt, other documents are used from our templates." and "Printed papers: 8 to 10, redraw it base on this new design.", then "All recommended."
   - UX-96 (papers on a phone): 27/12/2026, "Replace preview the invoice, receipt, and quotation, on the phone by view an invoice, a receipt, a quotation button." That the button is plain: this entry.
   - UX-97 and UX-98 (notifications and the bell): 23/12/2026. The owner decided them in words, but the words are not on record. The bell on Home: 24/12/2026, "4 questions: all recommended."
-  - The logo: 25/12/2026, "All recommended except 1", where point 1 was another matter.
+  - The logo: 25/12/2026, "All recommended except 1", where point 1 was another matter. The design session added the side menu, 38 px high, as the app has it today.
   - The menu: 24/12/2026, "A, parking option 2, design all recommended".
 - **The words** are in `docs/ui-audit/04_GLOSSARY.md`. The owner's words for them: 24/12/2026, "round 11, all recommended", "yes. all recommended", "all recommended, B all recommended, C all recommended" and "merge #275 and #276, design all recommended"; 25/12/2026, "Should say "Force save" instead of "Save anyway"." and "I write or sign with one finger only. or use stylus to sign is better."; 28/12/2026, "yes, use them as they are." (the Khmer names of the three tabs of Notices) and "All recommended" (Tenant's signature). This entry: "Reject" and "Rejected" in place of "Refuse" and "Refused", with "Customer declined" kept on a Quotation, because that is the Customer's decision; and "parking space" for the record, "place" for one vehicle in it. "Damaged" is of DL-442.
 - **Three Khmer names:** 28/12/2026, "All recommended": Joint Inspection, Regular check and Meter have one Khmer name each, in the last section of the glossary. They replace the Khmer name of Joint Inspection in part (D) of DL-115, which is not rewritten.
@@ -5899,6 +5899,30 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests:** none added, none changed.
 - **Khmer:** the three names and the three tabs of Notices. The app texts change in their own pull request; nobody sees them on the app's screens while the language switch is off (DL-406). The Staff bot, the Telegram texts, the inspection PDF and the names in the database belong to a task of their own. Until it is done, people may see old names there.
 - **Links:** DL-074, DL-079, DL-115, DL-277, DL-303, DL-342, DL-388, DL-392, DL-406, DL-438, DL-440, DL-442; UI-004, UI-008, UI-009, UI-010, UI-016, UI-023, UI-048, UI-088, UI-089, UI-106; UX-12, UX-15, UX-20, UX-25, UX-28, UX-60, UX-62, UX-66, UX-72, UX-81, UX-83.
+- **Decision date:** 2026-12-28.
+
+## DL-446 — The new design, first shared parts: the sign button (UX-60) and the rows of a list table (UX-71, UX-73), first on Settings, Unit setup
+
+- **Type:** `OWNER DECISION` (owner, task T131, 28/12/2026: "Yes to both", in answer to a question whose second point held the line "Stop 2, T131. go for number 1, after my real app is held at the fix line, on a new branch from the main line. 1 A, 3 yes, 4 yes for number 1, decide the keyboard before Payments. 2: number 1, then the window faults, then T119, then number 2. The row in ops/traceability.json is approved."). The owner took md's line and did not type it. No route, database, money rule or right changes.
+- **Before.** UX-58 to UX-98 were decided and not built (DL-438, DL-440, DL-442, DL-444), and the list "Pages in the new design" was empty.
+- **How the new design is built.** Each shared part goes on one real page first (answer 1 A), so for some weeks the old and the new look stand side by side, also inside one page. The order: this first part, the faults of the shared window, task T119, then the second part.
+- **A second list.** Section 3.9 of `docs/UI_STANDARD.md` has the list "Pages with parts of the new design". A page there follows only the rules named beside it, in the part named there. The pull request that builds the whole page moves it to the first list, which stays empty.
+- **The first page** (answer 3): Settings, Unit setup, the tables of Buildings and of Unit features. The other lists of Unit setup keep their words, because their step "Price" has no drawing yet.
+- **The parts.**
+  - `SignButton` (`shell/ui.tsx`): a sign of 22 px in a press area of 44 × 44 px, with no border and no fill, in the colour of the text, or red for a step that deletes, ends or undoes a record. Edit is the pen and Remove is the red x.
+  - The class `ui-rows` (`shell/screens.css`): 12 px above and below the text, 16 px at the sides, at least 48 px high, on a short screen too, and the column names at the top. The cell with the signs has 2 px above and below, so a sign does not make the row higher.
+  - The focus ring of a sign is the ring of today, drawn inside the press area. Outside it, the edge of the table would cut it (UX-42).
+- **The name of a sign** shows under a mouse and is said by a screen reader. A person who uses the keyboard or a finger does not see it. That is accepted for this first part (answer 4). What the keyboard shows is decided before Payments is built.
+- **Corrects.**
+  - UX-95: only the Invoice, the Quotation and the Receipt use the owner's Invoice template. The Joint Inspection paper and the Unit check paper keep their own agreed look (the Unit check paper: 27/12/2026).
+  - UX-94 and UX-98: a ring has a text for a screen reader, and the bell has a name with its number. DL-444 had both, the rules did not.
+  - The first lines of `docs/ui-audit/04_GLOSSARY.md` also name the three tabs of Notices.
+  - DL-444: the owner's words for the two stay reports (UX-93), and that the design session added the logo in the side menu. UI-009 says the same about the logo.
+- **Not built by this entry.** Every other rule of section 3.9, and these three rules on every other page. The colour of a normal sign, that of the text, is not the owner's word.
+- **Built.** `frontend/src/shell/ui.tsx`, `frontend/src/shell/screens.css`, `frontend/src/settings/BuildingsCard.tsx`, `frontend/src/settings/UnitSetupTab.tsx`, `docs/UI_STANDARD.md`, `docs/006_UI_SPECIFICATION.md` (UI-009), `docs/ui-audit/04_GLOSSARY.md`, `docs/ui-audit/06_SCREEN_CHECKLIST.md` (rule 15) and two lines of DL-444.
+- **Tests:** TEST-FE-3026 and screen check 28.
+- **Khmer:** no new text.
+- **Links:** DL-438, DL-440, DL-442, DL-444; UI-007, UI-009, UX-11, UX-42, UX-60, UX-71, UX-73, UX-93, UX-94, UX-95, UX-98.
 - **Decision date:** 2026-12-28.
 
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet

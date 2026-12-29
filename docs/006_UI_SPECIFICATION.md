@@ -144,7 +144,7 @@ Amended by DL-074 (owner, 2026-10-20): the app names itself "CHETANA Residence M
 
 Amended by DL-406 (owner, 23 Dec 2026): the language switch is hidden and the screens are in English only, until the owner turns it on again.
 
-Amended by DL-444 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the real logo stands in place of the letters: 36 px high in the head of a phone, 38 px high in the side menu, and on the sign-in page 260 px wide on a computer and 150 px on a phone.
+Amended by DL-444 (owner, 2026-12-25; decided, not built yet): on a page in the new design (`docs/UI_STANDARD.md`, section 3.9) the real logo stands in place of the letters: 36 px high in the head of a phone, and on the sign-in page 260 px wide on a computer and 150 px on a phone. The design session added the side menu, 38 px high, as the app has it today.
 
 ## UI-010 — Global Search
 
