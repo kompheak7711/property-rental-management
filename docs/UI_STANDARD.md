@@ -190,6 +190,8 @@ These rules point to `006`. They do not repeat its text.
 
 **UX-45 on the Joint Inspection form.** A change that is not saved stays on the form and is listed beside the value saved now, and the person decides (DL-420). Text in a box is not saved over somebody else's and not lost, and leaving the page asks first (DL-424). A photo, a signature, a removal and Finish are named when they do not go through (DL-426). A step saved late is not called refused or somebody else's change (DL-428). A refused Finish or signature reads the form again, and a later refusal keeps "not known" (DL-430), also for a signature (DL-436). A Start with no clear answer says that it is not known, and a late one opens only where the person pressed (DL-432). While a Start is on its way the page says so; its answer comes into view with the focus, a started inspection has a link, and a sign-in that ends forgets it all (DL-434). A wrong key count stays in its box with a message and is not sent, and when Other keys cannot be 0, or their text is refused because Other is 0, the page says what to do first, and after Finish that the inspection is finished (DL-436). Tests: TEST-FE-2964, 2966, 2968, 2974, 2976, 2988, 2990, 2992, 2998, 3004 and 3006.
 
+**UX-45 and UX-46 at the moment a page changes.** A value that a person types as soon as its box shows stays, also on a slow device. On New Lease the Unit's default Rent does not take the place of a typed Rent or Security Deposit. In the shared date box the text and the cursor stay. A signature pad has its size before the first touch. The question before leaving a page changes in the same step as the screen: a page that says that a payment or a Lease warning is recorded, and a money window that has closed after its save, do not ask any more. Tests: TEST-FE-3036, 3038, 3040, 3042 and 3044.
+
 ## 3.8 Smallest width, numbers, page structure, waiting
 
 | Rule | Is it true? | Component | Source | Enforced by |
@@ -439,6 +441,7 @@ that draws no header the shell draws a `PageHeader` itself.
 | TEST-FE-2990 | `shell/slowDevice.test.tsx` | UX-45 |
 | TEST-FE-2992 | `shell/slowDevice.test.tsx` | UX-45 |
 | TEST-FE-3006 | `shell/slowDevice.test.tsx` | UX-45, UX-46 |
+| TEST-FE-3036, 3038, 3040, 3042, 3044 | `shell/slowDevice.test.tsx` | UX-45, UX-46 |
 | TEST-FE-2998 | `joint/JointInspections.test.tsx` | UX-45 |
 | TEST-FE-3004 | `joint/StartMessages.test.tsx` | UX-42, UX-45 |
 | Screen checks 1 to 4 and 8 | `e2e/screens.spec.ts` | UX-19, UX-41, UX-27, UX-15, UX-36, UX-47 |

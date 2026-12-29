@@ -5,7 +5,7 @@
 // same question before the address moves (DL-413). Any other page opened from code (a link the
 // app follows itself) is not asked about, nor is the address the money window opened at.
 
-import { useEffect, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 
 import type { Language } from "../signInText";
 
@@ -45,10 +45,11 @@ window.addEventListener("beforeunload", (event: BeforeUnloadEvent) => {
   event.preventDefault();
 });
 
-/** Asks before Back, Forward or reload while `active` (a money window is open). */
+/** Asks before Back, Forward or reload while `active` (a money window is open). The question goes in
+ * the same step as the screen, so a page that says "Payment recorded" no longer asks (T119). */
 export function useLeaveGuard(active: boolean, language: Language): void {
   const message = TEXT.leave_money[language === "en" ? 0 : 1];
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
     const id = Symbol("money window");
     open.set(id, { message, hash: window.location.hash });
