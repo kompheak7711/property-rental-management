@@ -45982,6 +45982,17 @@
       "notes": "The default Staff bundle constant is exactly the 31 approved capabilities, all bundle capabilities; with the never-for-Staff list, the nine of Q-164 and the two rate capabilities that L5 replaces it covers every bundle capability without overlap (login slice sub-slice L1c; owner answers (a) to Q-2026-10-21-150 and Q-2026-10-21-164, G7, DL-081)."
     },
     {
+      "test_id": "test_the_rights_that_need_the_sign_in_code_are_the_decided_ones",
+      "upstream_ids": [
+        "DL-447",
+        "SEC-013"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_access_control.py",
+      "status": "implemented",
+      "notes": "T145: the rights that need the sign-in code for a Staff account are exactly the decided 59 of 16 permissions, the migration holds the same list without settings.manage, and every right of the catalog has a decision."
+    },
+    {
       "test_id": "test_the_default_bundles_hold_the_approved_capabilities",
       "upstream_ids": [
         "DL-074",
@@ -46829,6 +46840,17 @@
       "test_path": "backend/tests/test_access_admin_flow.py",
       "status": "implemented",
       "notes": "Over every code point but the surrogates, the spaces that are tidied are exactly Unicode category Zs (Q-2026-10-22-170 (a), login slice sub-slice L2d review round 1, DL-081)."
+    },
+    {
+      "test_id": "test_giving_a_strong_role_asks_the_staff_account_for_its_sign_in_code",
+      "upstream_ids": [
+        "DL-447",
+        "SEC-013"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_access_admin_flow.py",
+      "status": "implemented",
+      "notes": "T145: with a stand-in for the database, making a user, giving a role and changing a role ask each active Staff holder of a right that needs the sign-in code for it, in the same transaction, and nobody else."
     },
     {
       "test_id": "test_request_refuses_a_username_that_sign_in_would_tidy",
@@ -61913,6 +61935,30 @@
       "notes": "V1.1 part 3: on upgrade from 272 the old per-user Settings access becomes the role Change business rules with the same rights, and the old grant is removed with a reason."
     },
     {
+      "test_id": "test_a_staff_account_uses_strong_rights_only_with_its_sign_in_code",
+      "upstream_ids": [
+        "DL-447",
+        "SEC-013",
+        "DB-RP-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_roles_permissions_migration.py",
+      "status": "implemented",
+      "notes": "T145: a Staff account holds the rights that need the sign-in code only while its code is set up, also after a reset; its other rights and those of Owner and Manager accounts do not change."
+    },
+    {
+      "test_id": "test_staff_with_a_strong_role_at_the_upgrade_are_asked_for_the_sign_in_code",
+      "upstream_ids": [
+        "DL-447",
+        "SEC-013",
+        "DB-RP-001"
+      ],
+      "test_level": "DB",
+      "test_path": "backend/tests/test_roles_permissions_migration.py",
+      "status": "implemented",
+      "notes": "T145: on upgrade from 503 an active Staff account with a right that needs the sign-in code is asked for it, its session ends and both histories record it; every other account stays as it was."
+    },
+    {
       "test_id": "test_roles_and_permissions_are_read_and_saved_whole_by_the_access_administrator",
       "upstream_ids": [
         "DL-120",
@@ -61922,6 +61968,18 @@
       "test_path": "backend/tests/test_access_admin_api.py",
       "status": "implemented",
       "notes": "V1.1 part 3: the roles and permissions are read in one answer, a role is made (201 with Location) and saved whole at its version (If-Match)."
+    },
+    {
+      "test_id": "test_a_staff_account_made_with_the_code_required_shows_its_one_time_password",
+      "upstream_ids": [
+        "DL-447",
+        "DL-276",
+        "API-079"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_access_admin_add_staff_api.py",
+      "status": "implemented",
+      "notes": "T145: Add user answers 201 with the one-time password for a Staff account that must use the sign-in code; a Manager without the code, another account class and a missing one-time password still fail closed."
     },
     {
       "test_id": "TEST-FE-1141",

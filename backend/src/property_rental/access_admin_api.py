@@ -145,7 +145,8 @@ class RoleBundleView:
 @dataclass(frozen=True, slots=True)
 class PermissionView:
     """One permission of the Roles editor (V1.1 part 3): a set of capabilities with English and
-    Khmer names. ``BASIC`` has no group: every role has it and it is not shown."""
+    Khmer names. ``BASIC`` has no group: every role has it and it is not shown. With
+    ``needs_sign_in_code`` it works for a Staff account only with the code set up (DL-447)."""
 
     permission_code: str
     group_code: str | None
@@ -154,6 +155,7 @@ class PermissionView:
     name_en: str
     name_kh: str
     capability_ids: tuple[str, ...]
+    needs_sign_in_code: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -801,6 +803,7 @@ class PermissionData(BaseModel):
     name_en: str
     name_kh: str
     capability_ids: tuple[str, ...]
+    needs_sign_in_code: bool
 
 
 class RoleData(BaseModel):
@@ -1160,9 +1163,10 @@ def create_access_admin_router(
             audit_context=_audit_context(actor.actor_id, request),
         )
         _require_matching_property(user.property_id, property_id)
-        # Q-2026-10-21-152 (a): the class asked for, with the MFA policy it sets (fail closed).
-        if user.account_class != payload.account_class or user.mfa_policy_class != (
-            "required" if payload.account_class == "manager" else "optional"
+        # Q-2026-10-21-152 (a): the class asked for, and a Manager always with the sign-in code
+        # (fail closed). A new Staff account may need the code too (DL-276, DL-447).
+        if user.account_class != payload.account_class or (
+            payload.account_class == "manager" and user.mfa_policy_class != "required"
         ):
             raise AccessAdministrationUnavailable
         # Q-2026-10-21-153 (a): a new account's first password, shown once (fail closed).

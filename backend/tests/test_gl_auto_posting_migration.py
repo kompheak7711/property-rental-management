@@ -41,6 +41,7 @@ from test_payment_reversal_context_migration import deposit_source
 from test_refund_service_migration import create, refund_id
 from test_refund_service_migration import service as refunds
 from test_reservation_migration import migrated_database_url  # noqa: F401
+from test_settings_access_migration import add_sign_in_code
 
 Connection = psycopg.Connection[Any]
 SET_ACCOUNT = (
@@ -59,7 +60,8 @@ def accounts_right(connection: Connection, prop: UUID, human: UUID) -> None:
     """Give the test person the Owner's right ``ledger.accounts.manage`` for the Property.
 
     Since migration 20270708_373 (DL-202 (E)) ``gl_set_method_account`` checks the right inside
-    the database, so the person who opens the books here holds it, as the Owner does.
+    the database, so the person who opens the books here holds it, as the Owner does. Since
+    migration 20271018_504 (DL-447) a Staff account uses it only with its sign-in code set up.
     """
     bundle = uuid4()
     connection.execute(
@@ -82,6 +84,12 @@ def accounts_right(connection: Connection, prop: UUID, human: UUID) -> None:
         "property_id, provenance) VALUES (%s, %s, %s, %s, 'gl-auto-posting-test')",
         (uuid4(), human, bundle, prop),
     )
+    # A test may open the books twice for one person, and an account has one live code.
+    has_code = connection.execute(
+        "SELECT app.staff_sign_in_code_is_set_up(%s)", (human,)
+    ).fetchone()
+    if has_code == (False,):
+        add_sign_in_code(connection, human)
 
 
 def today_at(connection: Connection, prop: UUID) -> date:

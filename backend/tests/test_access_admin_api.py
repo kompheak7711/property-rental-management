@@ -277,6 +277,7 @@ class RecordingAccessAdministrationFlow(AccessAdministrationFlow):
                     name_en="Sign, warn and end Leases",
                     name_kh="ចុះហត្ថលេខា",
                     capability_ids=("leases.sign",),
+                    needs_sign_in_code=False,
                 ),
             ),
             roles=(
@@ -1965,7 +1966,7 @@ def test_administration_results_must_match_the_change_that_was_asked() -> None:
     }
     wrong_results = (
         replace(account, account_class="manager", mfa_policy_class="optional"),
-        replace(account, account_class="staff", mfa_policy_class="required"),
+        replace(account, account_class="manager", mfa_policy_class="required"),
         replace(account, account_class="owner", mfa_policy_class="required"),
         replace(account, account_class=None, mfa_policy_class="optional"),
     )

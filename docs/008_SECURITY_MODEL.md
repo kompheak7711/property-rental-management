@@ -140,6 +140,8 @@ Amended by DL-081 (owner rule of 2026-10-21; login sub-slice L1e): an account th
 
 Amended by DL-276 (owner, 2026-11-24; cloud web app): on the cloud server, which is reached over the internet (DL-275), every account needs the sign-in code, Staff too. The server setting `APP_EVERY_ACCOUNT_NEEDS_SIGN_IN_CODE=true` makes each new Staff account with the code required, in the same step as the account (through the audited change of `app.admin_update_account`), so the person sets the code up at the first sign-in after the one-time password; and turning an account's code off is refused (`409 SIGN_IN_CODE_REQUIRED`). The Mac mini test app keeps the setting off, so Staff MFA stays optional there.
 
+Amended by DL-447 (owner, T145): the sign-in code follows the rights, not only the account class. A right that approves or moves money, shows or changes salaries, or changes rates, prices, Property details or business rules, works for a Staff account only while its sign-in code is set up (MFA required and an active enrollment). A Staff account that gets such a right is signed out and sets the code up at its next sign-in. Its other rights do not depend on the code. Owner and Manager accounts always need it, as before.
+
 ## SEC-014 — Account Lifecycle
 
 Account creation, disablement, capability changes, credential resets, and session
