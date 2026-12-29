@@ -10,9 +10,11 @@ import ast
 import re
 import uuid
 from pathlib import Path
+from runpy import run_path
 
 import pytest
 
+from property_rental import access_control
 from property_rental.access_control import (
     BUNDLE_CAPABILITIES,
     CAPABILITY_CATALOG,
@@ -529,3 +531,153 @@ def test_the_default_staff_bundle_holds_exactly_the_approved_daily_work() -> Non
     assert not STAFF_APPROVED & (
         OWNER_CLASS_CAPABILITIES | PER_USER_CAPABILITIES | SERVICE_PRINCIPAL_CAPABILITIES
     )
+
+
+# DL-447 (task T145): the permissions of the Roles screen whose rights work for a Staff account only
+# while its sign-in code is set up, each with all its rights. test_roles_permissions_migration.py
+# checks them on the real database.
+SIGN_IN_CODE_PERMISSIONS = {
+    "APPROVE": frozenset(
+        {
+            "credits.applications.reverse",
+            "credits.apply",
+            "credits.recognize",
+            "credits.reverse",
+            "deposits.correct",
+            "deposits.dispose",
+            "deposits.manage",
+            "deposits.refund.qualify",
+            "financial.approve",
+            "invoices.adjust",
+            "invoices.void",
+            "late_payment.charge_correction",
+            "late_payment.final_decision",
+            "late_payment.review",
+            "payments.allocations.reverse",
+            "payments.reverse",
+            "refunds.correct",
+            "refunds.corrections.reverse",
+            "rent.below_default",
+            "reservation_deposits.correct",
+            "reservation_deposits.dispose",
+            "reservation_deposits.override",
+            "reservation_deposits.refund",
+        }
+    ),
+    "SETUP": frozenset(
+        {
+            "exchange_rates.manage",
+            "property.manage",
+            "service_rates.manage",
+            "utility_meters.manage",
+            "utility_rates.manage",
+        }
+    ),
+    "GL_REQOK": frozenset({"expenses.approve", "ledger.petty_cash"}),
+    "GL_EXPOK": frozenset({"expenses.approve_over_limit"}),
+    "GL_MANUAL": frozenset({"ledger.adjustments.approve", "ledger.adjustments.prepare"}),
+    "GL_ACCT": frozenset(
+        {
+            "ledger.accounts.manage",
+            "ledger.budgets.approve",
+            "ledger.budgets.prepare",
+            "ledger.fixed_assets",
+            "ledger.opening_balances",
+        }
+    ),
+    "GL_OWNER": frozenset({"ledger.owner_money", "ledger.write_off"}),
+    "GL_EXP": frozenset(
+        {
+            "expenses.record",
+            "ledger.cash_count",
+            "ledger.money_move",
+            "supplier_bills.manage",
+            "supplier_bills.pay",
+        }
+    ),
+    "GL_CLOSE": frozenset({"ledger.close", "ledger.reconcile"}),
+    "HR_PAY_APPROVE": frozenset({"hr.loans.approve", "hr.payroll.approve", "hr.payroll.pay"}),
+    "HR_SALARIES": frozenset(
+        {"hr.loans.prepare", "hr.payroll.prepare", "hr.salaries.manage", "hr.salaries.read"}
+    ),
+    "PRODUCT_PRICES": frozenset({"products.prices"}),
+    "QUOTATION_LOWER_PRICE": frozenset({"quotations.lower_price"}),
+    "RULES": frozenset({SETTINGS_MANAGE_CAPABILITY}),
+    "SHORT_STAYS_APPROVE": frozenset({"short_stays.approve"}),
+    "SHORT_STAYS_CREDIT": frozenset({"short_stays.credit"}),
+}
+SIGN_IN_CODE_RIGHTS = frozenset().union(*SIGN_IN_CODE_PERMISSIONS.values())
+# DL-447: decided not to need the code, next to the daily work of STAFF_APPROVED.
+NO_SIGN_IN_CODE_RIGHTS = frozenset(
+    {
+        "accountant_ai.books_check",
+        "accountant_ai.manage",
+        "ai_manager.manage",
+        "ai_office.view",
+        "audit.export",
+        "audit.view",
+        "billing.generate",
+        "damage_charges.bill",
+        "data.export",
+        "front_desk_ai.history",
+        "front_desk_ai.manage",
+        "hr.attendance.manage",
+        "hr.attendance.read",
+        "hr.employees.manage",
+        "hr.employees.read",
+        "hr.overtime.approve",
+        # Only the Owner account has it, and that account always needs the code.
+        "identity.manage_access",
+        "invoices.create",
+        "invoices.issue",
+        "joint_inspections.replace",
+        "leases.sign",
+        "leases.terminate",
+        "leases.warn",
+        "ledger.read",
+        "operations.status.read",
+        "problem_reports.costs",
+        "problem_reports.join",
+        "problem_reports.plan",
+        "products.manage",
+        "quotations.make",
+        "reports.read",
+        "reservations.extend",
+        "staff_tasks.give",
+        "stock.adjust",
+        "telegram.faq",
+        "telegram.operate",
+        "telegram.read",
+        "tenant_helper.history",
+        "tenant_helper.manage",
+        "utility.estimate",
+        "utility_readings.correct",
+        "visit_requests.manage",
+    }
+)
+MIGRATIONS = Path(__file__).parents[1] / "migrations" / "versions"
+
+
+def test_the_rights_that_need_the_sign_in_code_are_the_decided_ones() -> None:
+    """DL-447 (task T145): every right a person can hold is decided, with or without the sign-in
+    code, and the code and the database hold the same list. `settings.manage` has its own older
+    rule in the database (DL-081), so the migration does not name it."""
+    every = set(CAPABILITY_CATALOG) - SERVICE_PRINCIPAL_CAPABILITIES
+    groups = (SIGN_IN_CODE_RIGHTS, NO_SIGN_IN_CODE_RIGHTS, STAFF_APPROVED)
+    undecided = sorted(every - frozenset().union(*groups))
+    assert not undecided, f"decide if these rights need the sign-in code (DL-447): {undecided}"
+    assert frozenset().union(*groups) == every
+    assert sum(len(group) for group in groups) == len(every)
+    assert (len(SIGN_IN_CODE_PERMISSIONS), len(SIGN_IN_CODE_RIGHTS)) == (16, 59)
+
+    # Read by name, so that a missing list is reported as the fault and not as an import error.
+    in_code = frozenset(getattr(access_control, "SIGN_IN_CODE_CAPABILITIES", ()))
+    missing = sorted(SIGN_IN_CODE_RIGHTS - in_code)
+    assert not missing, f"these rights do not need the sign-in code in the code: {missing}"
+    extra = sorted(in_code - SIGN_IN_CODE_RIGHTS)
+    assert not extra, f"these rights need the sign-in code in the code, not decided: {extra}"
+
+    files = [path.name for path in MIGRATIONS.glob("*_sign_in_code_follows_rights.py")]
+    assert len(files) == 1, f"one migration gives the database this rule, found: {files}"
+    in_database = run_path(str(MIGRATIONS / files[0]))["CAPABILITIES"]
+    assert sorted(in_database) == sorted(SIGN_IN_CODE_RIGHTS - {SETTINGS_MANAGE_CAPABILITY})

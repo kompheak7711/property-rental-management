@@ -1,8 +1,14 @@
 """Helpers of the PostgreSQL administration flow (login slice sub-slice L2b-2)."""
 
+import re
 import sys
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 from uuid import UUID, uuid4
 
 import psycopg
@@ -12,10 +18,19 @@ from property_rental.access_admin_api import (
     AccessAdministrationNotFound,
     AccessAdministrationRejected,
     AccessAdministrationUnavailable,
+    AdministrationAuditContext,
 )
 from property_rental.access_admin_flow import (
+    ACCOUNTS,
+    ASSIGNMENTS,
+    BUNDLES,
     CORRELATION_NAMESPACE,
+    ISSUE_ONE_TIME_PASSWORD,
     KNOWN_REFUSALS,
+    RECENT_REAUTHENTICATION,
+    ROLES,
+    Connection,
+    PostgresAccessAdministrationFlow,
     _page,
     _refusal,
     correlation_id,
@@ -152,3 +167,252 @@ def test_the_tidied_spaces_are_exactly_the_unicode_space_separators() -> None:
         if not 0xD800 <= point <= 0xDFFF and SPACE_SEPARATORS.fullmatch(chr(point))
     }
     assert tidied == space_separators
+
+
+STAND_IN_PROPERTY = "a3c5e1d2-6f70-4b18-9c2d-5e4f3a2b1c0d"
+STAND_IN_CONTEXT = AdministrationAuditContext(
+    actor_id="b7d9f3e4-1a2b-4c3d-8e5f-6a7b8c9d0e1f",
+    request_id="stand-in",
+    session_token="stand-in-session",
+    reauthentication_token="stand-in-reauthentication",
+)
+
+
+@dataclass
+class StandInAccount:
+    account_class: str
+    mfa_policy_class: str
+    lifecycle_state: str = "active"
+    names: tuple[str, str, str] = ("stand.in", "Stand In", "Stand In")
+    version: int = 1
+
+
+@dataclass
+class StandInRole:
+    capability_ids: tuple[str, ...]
+    name: str
+    version: int = 1
+    turned_off: bool = False
+
+
+class StandInRows:
+    def __init__(self, rows: list[tuple[object, ...]]) -> None:
+        self._rows = rows
+
+    def fetchone(self) -> tuple[object, ...] | None:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[tuple[object, ...]]:
+        return self._rows
+
+
+class StandInDatabase:
+    """Answers the flow's statements from plain records. It shows only what the flow asks the
+    database to do: that a right does not work without the code is a rule of the database, proved
+    in test_roles_permissions_migration.py."""
+
+    def __init__(self, default_staff_role: tuple[str, ...]) -> None:
+        self.accounts: dict[UUID, StandInAccount] = {}
+        self.roles: dict[UUID, StandInRole] = {}
+        self.given: list[tuple[UUID, UUID]] = []
+        self.asked: list[UUID] = []
+        self.transactions = 0
+        self.default_staff_role = self.add_role(*default_staff_role)
+
+    def add_account(
+        self, account_class: str, mfa_policy_class: str, lifecycle_state: str = "active"
+    ) -> UUID:
+        user_id = uuid4()
+        self.accounts[user_id] = StandInAccount(account_class, mfa_policy_class, lifecycle_state)
+        return user_id
+
+    def add_role(self, *capability_ids: str) -> UUID:
+        role_id = uuid4()
+        self.roles[role_id] = StandInRole(capability_ids, f"Role {len(self.roles) + 1}")
+        return role_id
+
+    def execute(self, query: str, parameters: tuple[object, ...] = ()) -> StandInRows:
+        return StandInRows(self._rows(query, parameters))
+
+    def _rows(self, query: str, parameters: tuple[object, ...]) -> list[tuple[object, ...]]:
+        if query == RECENT_REAUTHENTICATION:
+            return [(1,)]
+        if query == ISSUE_ONE_TIME_PASSWORD:
+            return [(uuid4(), datetime(2027, 1, 2, 3, 0, tzinfo=UTC), False, False, False, 0)]
+        if query == ACCOUNTS:
+            return [
+                (
+                    str(user_id),
+                    *account.names,
+                    account.lifecycle_state,
+                    account.mfa_policy_class,
+                    account.account_class,
+                    False,
+                    account.version,
+                )
+                for user_id, account in self.accounts.items()
+            ]
+        if query == ROLES:
+            return [
+                (
+                    str(role_id),
+                    STAND_IN_PROPERTY,
+                    role.name,
+                    None,
+                    role.version,
+                    role.turned_off,
+                    False,
+                    list(role.capability_ids),
+                    sum(given == role_id for _, given in self.given),
+                )
+                for role_id, role in self.roles.items()
+            ]
+        if query == BUNDLES:
+            return [
+                (
+                    str(role_id),
+                    STAND_IN_PROPERTY,
+                    role.name,
+                    role.version,
+                    list(role.capability_ids),
+                )
+                for role_id, role in self.roles.items()
+            ]
+        if query == ASSIGNMENTS:
+            return [(str(user_id), str(role_id)) for user_id, role_id in self.given]
+        if "FROM app.properties" in query:
+            return [(STAND_IN_PROPERTY,)]
+        called = re.search(r"app\.(admin_\w+)\(", query)
+        return [(self._change(called.group(1) if called else query, parameters),)]
+
+    def _change(self, function: str, parameters: tuple[object, ...]) -> object:
+        """What an `app.admin_*` function changes, without its checks and its audit event."""
+        if function == "admin_create_account":
+            username, display_name, audit_name, account_class = map(str, parameters[1:5])
+            mfa_policy_class = "required" if account_class == "manager" else "optional"
+            user_id = self.add_account(account_class, mfa_policy_class)
+            self.accounts[user_id].names = (username, display_name, audit_name)
+            self.given.append((user_id, self.default_staff_role))
+            return user_id
+        target = UUID(str(parameters[1]))
+        if function == "admin_assign_role_bundle":
+            self.given.append((target, UUID(str(parameters[2]))))
+            return uuid4()
+        if function == "admin_update_account":
+            account = self.accounts[target]
+            # Only the setting changes: no name, not disabled, and from the version just read.
+            assert parameters[2:7] == (account.version, None, None, False, "required")
+            account.mfa_policy_class = "required"
+            account.version += 1
+            self.asked.append(target)
+            return account.version
+        if function in ("admin_change_role", "admin_update_role_bundle"):
+            role = self.roles[target]
+            rights = parameters[5] if function == "admin_change_role" else parameters[4]
+            role.capability_ids = tuple(cast(list[str], rights))
+            role.version += 1
+            return role.version
+        raise AssertionError(f"the stand-in database has no answer for: {function}")
+
+
+class StandInFlow(PostgresAccessAdministrationFlow):
+    def __init__(self, database: StandInDatabase) -> None:
+        super().__init__("postgresql://stand-in.invalid/none")
+        self._stand_in = database
+
+    @contextmanager
+    def _transaction(self) -> Iterator[Connection]:
+        self._stand_in.transactions += 1
+        yield cast(Connection, self._stand_in)
+
+
+def test_giving_a_strong_role_asks_the_staff_account_for_its_sign_in_code() -> None:
+    """DL-447 (task T145): a Staff account that gets a right of the sign-in code list, by a role
+    given, by a right added to its role or by the default Staff role at creation, is asked for the
+    sign-in code in the same transaction. Nobody else is asked: not for ordinary rights, not an
+    account that must use the code already, not a disabled one."""
+    database = StandInDatabase(default_staff_role=("payments.record", "ledger.cash_count"))
+    flow = StandInFlow(database)
+    wrong: list[str] = []
+
+    def check(step: str, *expected: UUID) -> None:
+        asked, database.asked = database.asked, []
+        if set(expected) - set(asked):
+            wrong.append(f"{step} and the sign-in code was not asked for")
+        if set(asked) - set(expected) or len(asked) != len(set(asked)):
+            wrong.append(f"{step} and the sign-in code was asked for without need")
+
+    def give(user_id: UUID, role_id: UUID) -> None:
+        flow.assign_role_bundle(
+            user_id=user_id,
+            role_bundle_id=role_id,
+            property_id=STAND_IN_PROPERTY,
+            audit_context=STAND_IN_CONTEXT,
+        )
+
+    ordinary = database.add_role("payments.record", "leases.sign")
+    strong = database.add_role("payments.record", "financial.approve")
+    salaries = database.add_role(
+        "hr.loans.prepare", "hr.payroll.prepare", "hr.salaries.manage", "hr.salaries.read"
+    )
+    staff = database.add_account("staff", "optional")
+    clerk = database.add_account("staff", "optional")
+    with_code = database.add_account("staff", "required")
+    manager = database.add_account("manager", "required")
+    disabled = database.add_account("staff", "optional", "disabled")
+
+    give(staff, ordinary)
+    check("a role with ordinary rights was given")
+    give(staff, strong)
+    check("the role with financial.approve was given", staff)
+    give(clerk, salaries)
+    check("the role with the salary rights was given", clerk)
+    give(with_code, strong)
+    check("the role was given to a Staff account that must use the code")
+    give(manager, strong)
+    check("the role was given to a Manager account")
+
+    # A right added to a role that people hold already, by the Roles screen and by the older route.
+    first, second = (database.add_account("staff", "optional") for _ in range(2))
+    desk, night_desk = (database.add_role("payments.record") for _ in range(2))
+    for user_id in (first, with_code, manager, disabled):
+        database.given.append((user_id, desk))
+    for user_id in (second, with_code, manager, disabled):
+        database.given.append((user_id, night_desk))
+    flow.save_role(
+        property_id=STAND_IN_PROPERTY,
+        role_bundle_id=desk,
+        expected_version=1,
+        name=database.roles[desk].name,
+        name_kh=None,
+        capability_ids=("payments.record", "property.manage"),
+        turned_off=False,
+        audit_context=STAND_IN_CONTEXT,
+    )
+    check("property.manage was added to a role in use", first)
+    flow.update_role_bundle(
+        role_bundle_id=night_desk,
+        property_id=STAND_IN_PROPERTY,
+        expected_version=1,
+        name=None,
+        capability_ids=("payments.record", "credits.apply"),
+        revoke_affected_sessions_on_capability_reduction=True,
+        audit_context=STAND_IN_CONTEXT,
+    )
+    check("credits.apply was added to a role in use (older route)", second)
+
+    # The owner may put such a right in the default Staff role, here `ledger.cash_count`.
+    created = flow.create_user(
+        property_id=STAND_IN_PROPERTY,
+        username="new.operator",
+        display_name="New Operator",
+        audit_name="New Operator",
+        account_class="staff",
+        audit_context=STAND_IN_CONTEXT,
+    )
+    check("a user was made with ledger.cash_count in the default Staff role", created.user_id)
+    assert created.one_time_password is not None
+
+    assert not wrong, "\n".join(wrong)
+    # One transaction for each of the eight actions: the change and the demand go together.
+    assert database.transactions == 8
