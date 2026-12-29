@@ -85468,6 +85468,28 @@
       "notes": "The Unit box of Utilities (task T140), on Meter readings and on Meters: 101 typed shows Unit 101, also when U101 exists, and U101 only when there is no 101."
     },
     {
+      "test_id": "TEST-FE-3046",
+      "upstream_ids": [
+        "UI-007",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Meter readings (task T158, UX-42): when a reading is saved, the cursor stays where the person put it meanwhile: in the box or on the Save button of another meter, in the Unit box with a half-typed number, in the floor list, in the Import window, on the page behind that window, and on or after Electricity when the other kind of meter is shown."
+    },
+    {
+      "test_id": "TEST-FE-3048",
+      "upstream_ids": [
+        "UI-007",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Meter readings (task T158, UX-42): with two saves at the same time, in both orders of the answers, the cursor stays in the box of a third meter. A person who waits after Enter or Save goes to the next open meter, also when the main part of the page has the focus, and to the count after the last one. A failed save does not move the cursor."
+    },
+    {
       "test_id": "test_the_website_goes_online_only_behind_cloudflare_access",
       "upstream_ids": [
         "DL-391",
