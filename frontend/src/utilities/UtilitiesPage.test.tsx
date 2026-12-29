@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -372,6 +373,112 @@ function looks(control: HTMLElement | null): string {
       ? ""
       : ", not one unit with it";
   return `${state}, "${next.textContent}" beside${unit}`;
+}
+
+/** T158: where the cursor is, by the name a person reads there. */
+function cursorPlace(): string {
+  const place = document.activeElement;
+  if (place === null || place === document.body) return "no box";
+  if (place.id === "ut-progress") return "the count";
+  if (place.tagName === "MAIN") return "the main part of the page";
+  const label =
+    place instanceof HTMLInputElement || place instanceof HTMLSelectElement
+      ? place.labels?.[0]?.textContent
+      : undefined;
+  const name = place.getAttribute("aria-label") ?? label ?? place.textContent;
+  return `"${name.replace(/\s+/g, " ").trim()}"`;
+}
+
+function putCursor(place: HTMLElement) {
+  act(() => {
+    place.focus();
+  });
+}
+
+function mainPart(): HTMLElement {
+  return screen.getByRole("main");
+}
+
+function saveButton(unitNumber: string): HTMLElement {
+  return within(rowOf(unitNumber)).getByRole("button", { name: /^Save U/ });
+}
+
+/** Types a reading and saves it from the keyboard or with the button; the answer waits. */
+function save(unitNumber: string, value: string, how: "Enter" | "Save") {
+  const box = input(unitNumber);
+  putCursor(box);
+  fireEvent.change(box, { target: { value } });
+  if (how === "Enter") {
+    fireEvent.keyDown(box, { key: "Enter" });
+    return;
+  }
+  putCursor(saveButton(unitNumber));
+  fireEvent.click(saveButton(unitNumber));
+}
+
+/**
+ * T158: Meter readings, Water, with U101, U102, U103 and U201 not read yet, inside a main part
+ * that can hold the focus, as in the app shell. A save is answered only when the test says so.
+ */
+async function openWater() {
+  const answers = new Map<string, Record<"saved" | "failed", () => void>>();
+  const recordReading = vi.fn(
+    (meterId: string, sent: ReadingInput) =>
+      new Promise<UtilityReading>((resolve, reject) => {
+        answers.set(meterId, {
+          saved: () => {
+            resolve(reading(meterId, sent.reading_date, sent.reading_value));
+          },
+          failed: () => {
+            reject(new UtilityClientError());
+          },
+        });
+      }),
+  );
+  render(
+    <main tabIndex={-1}>
+      <UtilitiesPage
+        active
+        capabilities={null}
+        language="en"
+        leaseApi={leaseApi()}
+        propertyId="property-1"
+        today={READING_DAY}
+        unitApi={unitApi([...UNITS, unit("U103", "1", "VACANT")])}
+        utilityApi={utilityApi({ recordReading }, [
+          ...meters(),
+          meter("wa-103", "U103", "WATER"),
+        ])}
+      />
+    </main>,
+  );
+  await screen.findByText("1 of 7 meters read");
+  fireEvent.click(screen.getByRole("button", { name: /Water/ }));
+  return async (unitNumber: string, how: "saved" | "failed" = "saved") => {
+    const answer = answers.get(`wa-${unitNumber.slice(1)}`);
+    if (answer === undefined) throw new Error(`${unitNumber} was not sent`);
+    // A moment more, so that a move of the cursor after the answer is done too.
+    await act(async () => {
+      answer[how]();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    screen.getByText(
+      how === "saved"
+        ? `${unitNumber} WA-${unitNumber}: saved.`
+        : "The reading was not saved. Check the connection and try again.",
+    );
+  };
+}
+
+/** One measure of the cursor; every wrong one is named, not only the first. */
+function expectCursor(moment: string, want: string) {
+  const got = cursorPlace();
+  expect
+    .soft(
+      got,
+      `Meter readings, ${moment}: the cursor is in ${got}, want ${want}`,
+    )
+    .toBe(want);
 }
 
 describe("Utilities page (V1-058 R4)", () => {
@@ -924,6 +1031,150 @@ describe("Utilities page (V1-058 R4)", () => {
     );
     expect(screen.getByText("U101", { selector: "b" })).toBeTruthy();
     expect(screen.queryByText("U102", { selector: "b" })).toBeNull();
+  });
+
+  it("TEST-FE-3046 (UX-42, T158) a saved reading leaves the cursor where the person put it meanwhile", async () => {
+    const importWindow = () => {
+      const button = screen.getByRole("button", { name: /^Import/ });
+      putCursor(button);
+      fireEvent.click(button);
+    };
+    const electricity = () => screen.getByRole("button", { name: /^Electric/ });
+    const places: readonly { at: string; go: () => void; want: string }[] = [
+      {
+        at: "in the box of U201",
+        go: () => {
+          putCursor(input("U201"));
+          fireEvent.change(input("U201"), { target: { value: "2" } });
+        },
+        want: '"New reading U201 WA-U201"',
+      },
+      {
+        at: "on the Save button of U201",
+        go: () => {
+          putCursor(saveButton("U201"));
+        },
+        want: '"Save U201 WA-U201"',
+      },
+      {
+        at: "in the Unit box",
+        go: () => {
+          const box = screen.getByLabelText("Unit");
+          putCursor(box);
+          fireEvent.change(box, { target: { value: "10" } });
+        },
+        want: '"Unit"',
+      },
+      {
+        at: "in the floor list",
+        go: () => {
+          putCursor(screen.getByLabelText("All floors"));
+        },
+        want: '"All floors"',
+      },
+      {
+        at: "in the Import window",
+        go: importWindow,
+        want: '"Download the blank file"',
+      },
+      {
+        at: "on the page behind the Import window",
+        go: () => {
+          importWindow();
+          putCursor(mainPart());
+        },
+        want: "the main part of the page",
+      },
+      {
+        at: "on Electricity, pressed meanwhile",
+        go: () => {
+          putCursor(electricity());
+          fireEvent.click(electricity());
+        },
+        want: '"Electricity 2 to read"',
+      },
+      {
+        // Safari leaves the focus on the main part when a button is tapped.
+        at: "on the main part of the page, with Electricity pressed meanwhile",
+        go: () => {
+          fireEvent.click(electricity());
+          putCursor(mainPart());
+        },
+        want: "the main part of the page",
+      },
+    ];
+    for (const { at, go, want } of places) {
+      const answer = await openWater();
+      save("U101", "46", "Enter");
+      go();
+      expect(cursorPlace(), `${at}, before the answer`).toBe(want);
+      await answer("U101");
+      const moment = `${at} when U101 is saved`;
+      expectCursor(moment, want);
+      // Leaving the Unit box takes the half-typed text as a Unit number.
+      const refused =
+        /^No Unit "[^"]*"/.exec(
+          document.getElementById("ut-unit-err")?.textContent ?? "",
+        )?.[0] ?? "nothing";
+      expect
+        .soft(
+          refused,
+          `Meter readings, ${moment}: the page says ${refused}, want nothing`,
+        )
+        .toBe("nothing");
+      cleanup();
+    }
+  });
+
+  it("TEST-FE-3048 (UX-42, T158) after one or two saves the cursor moves on only for a person who waits", async () => {
+    const third = '"New reading U201 WA-U201"';
+    for (const [first, second] of [
+      ["U102", "U101"],
+      ["U101", "U102"],
+    ] as const) {
+      const answer = await openWater();
+      save("U101", "46", "Enter");
+      save("U102", "5", "Enter");
+      putCursor(input("U201"));
+      await answer(first);
+      expectCursor(`two saves, ${first} answered first`, third);
+      // Back at the third meter, so that the second answer is measured by itself.
+      putCursor(input("U201"));
+      await answer(second);
+      expectCursor(`two saves, ${second} answered second`, third);
+      cleanup();
+    }
+
+    for (const how of ["Enter", "Save"] as const) {
+      const answer = await openWater();
+      for (const [unitNumber, value, want] of [
+        ["U101", "46", '"New reading U102 WA-U102"'],
+        ["U102", "5", '"New reading U103 WA-U103"'],
+        ["U103", "5", third],
+        ["U201", "20", "the count"],
+      ] as const) {
+        save(unitNumber, value, how);
+        await answer(unitNumber);
+        expectCursor(`${unitNumber} saved with ${how}, the person waits`, want);
+      }
+      cleanup();
+    }
+
+    const answerMain = await openWater();
+    save("U101", "46", "Enter");
+    putCursor(mainPart());
+    await answerMain("U101");
+    expectCursor(
+      "U101 saved, the focus on the main part of the page",
+      '"New reading U102 WA-U102"',
+    );
+    cleanup();
+
+    const answerFailed = await openWater();
+    save("U101", "46", "Enter");
+    putCursor(input("U201"));
+    await answerFailed("U101", "failed");
+    expectCursor("in the box of U201 when the save of U101 fails", third);
   });
 });
 

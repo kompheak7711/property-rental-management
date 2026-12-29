@@ -621,6 +621,20 @@ function ReadingsTab({
   );
 }
 
+/**
+ * The person put the cursor somewhere, or a window is open on the page that is shown. A focus on
+ * the count, or on a part of the page around it, is no place of the person: Safari leaves the
+ * focus on the main part when a button is tapped.
+ */
+function cursorIsInUse(): boolean {
+  const count = document.getElementById("ut-progress");
+  const at = document.activeElement;
+  if (at !== null && !at.contains(count)) return true;
+  return [...document.querySelectorAll('[role="dialog"]')].some(
+    (one) => one.closest("[hidden]") === null,
+  );
+}
+
 /** Reading day: one line for each meter, with a box for the new reading. */
 function EntryList({
   language,
@@ -653,7 +667,7 @@ function EntryList({
   onReload: () => void;
   onToast: (toast: { ok: boolean; text: string } | null) => void;
 }) {
-  // The meter just saved; the cursor moves on from it once the list shows the save.
+  // The meter just saved; the cursor may move on from it once the list shows the save.
   const [after, setAfter] = useState<string | null>(null);
   const rows = entryRows(data, type, readingDay).filter(
     (row) =>
@@ -670,21 +684,24 @@ function EntryList({
   const percent = all === 0 ? 0 : Math.round((read * 100) / all);
 
   // After a save the cursor goes to the next meter that still needs a reading, or to the
-  // count when none is left.
+  // count when none is left. It stays where it is when the person put it in another place
+  // meanwhile, or shows the other kind of meter: the next digits must not go to a wrong meter.
   const order = entryRows(data, type, readingDay).map((row) => row.meter.id);
   useEffect(() => {
     if (after === null) return;
     const from = order.indexOf(after);
-    const open = rows.filter(
-      (row) => row.saved === null && !isBroken(row.meter),
-    );
-    const next =
-      open.find((row) => order.indexOf(row.meter.id) > from) ?? open[0];
-    document
-      .getElementById(
-        next === undefined ? "ut-progress" : `rd-${next.meter.id}`,
-      )
-      ?.focus();
+    if (from >= 0 && !cursorIsInUse()) {
+      const open = rows.filter(
+        (row) => row.saved === null && !isBroken(row.meter),
+      );
+      const next =
+        open.find((row) => order.indexOf(row.meter.id) > from) ?? open[0];
+      document
+        .getElementById(
+          next === undefined ? "ut-progress" : `rd-${next.meter.id}`,
+        )
+        ?.focus();
+    }
     setAfter(null);
   }, [after, order, rows]);
 
