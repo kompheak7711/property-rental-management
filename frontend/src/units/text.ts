@@ -217,6 +217,11 @@ const TEXT = {
   history: ["History", "ប្រវត្តិ"],
   // new
   history_none: ["No history yet.", "មិនទាន់មានប្រវត្តិ។"],
+  // T130 (UX-45): in place of "No history yet." when a read failed, and the notice for it.
+  history_part: englishOnly("Not all of the History could be loaded."),
+  history_failed: englishOnly(
+    "The History of this Unit could not be loaded, so lines may be missing on this page. Press Retry.",
+  ),
   // new
   h_created: ["Unit created.", "បានបង្កើតបន្ទប់។"],
   // new
@@ -271,6 +276,13 @@ const TEXT = {
   nu_reading: englishOnly("The list of Units is read again…"),
   nu_failed: englishOnly(
     "The list of Units could not be loaded again, so it may be old. Press Retry.",
+  ),
+  // The same two also when New Unit left nothing to say, and on the first read of the list.
+  nu_signed_out: englishOnly(
+    "Your sign-in has ended, so the list of Units could not be loaded. Reload the page and sign in again.",
+  ),
+  nu_no_right: englishOnly(
+    "Your account cannot see the list of Units. Ask the Owner if you need it.",
   ),
   nu_there: englishOnly(
     "There is a Unit with this number now. You or someone else made it, so open it and check it.",
@@ -413,6 +425,17 @@ const TEXT = {
   ),
   // The same window once a part is saved, or that is not known.
   rt_services_missing: englishOnly("The Services could not be loaded."),
+  // T130 (UX-45): Retry cannot help here. The first one is for both windows, the second for New Unit
+  // and the third for Rent and Services of one Unit.
+  rt_services_signed_out: englishOnly(
+    "Your sign-in has ended, so the Services could not be loaded. Reload the page and sign in again.",
+  ),
+  rt_services_no_right: englishOnly(
+    "Your account cannot see the Services. New Unit saves the Unit without them. Ask the Owner to add them.",
+  ),
+  rt_services_needed: englishOnly(
+    "Your account cannot see the Services, so this cannot be saved here. Ask the Owner.",
+  ),
   rt_no_property_services: [
     "There are no Services yet. Add them in Settings › Rates and services.",
     "មិនទាន់មានសេវាទេ។ សូមបន្ថែមនៅ ការកំណត់ › តម្លៃ និងសេវា។",

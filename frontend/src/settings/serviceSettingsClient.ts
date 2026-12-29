@@ -105,7 +105,11 @@ export type ServiceSettingsFailure =
   | "unknown";
 
 export class ServiceSettingsError extends Error {
-  constructor(readonly failure: ServiceSettingsFailure) {
+  /** `status` is given with "not_allowed": 401 the sign-in has ended, 403 a missing right. */
+  constructor(
+    readonly failure: ServiceSettingsFailure,
+    readonly status?: number,
+  ) {
     super(`Service settings request failed: ${failure}`);
     this.name = "ServiceSettingsError";
   }
@@ -163,7 +167,7 @@ async function request(path: string, body?: object): Promise<unknown> {
     payload = null;
   }
   if (response.status === 401 || response.status === 403) {
-    throw new ServiceSettingsError("not_allowed");
+    throw new ServiceSettingsError("not_allowed", response.status);
   }
   if (response.status === 404) throw new ServiceSettingsError("not_found");
   if (response.status === 422) throw new ServiceSettingsError("invalid");

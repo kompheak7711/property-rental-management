@@ -73462,6 +73462,39 @@
       "notes": "UX-42 and UX-45 in New Unit (task T130): when the Services could not be loaded, the window says that it saves the Unit without them, with Retry, and Save works. Retry reads the Services again, keeps what was typed and chosen, and gives the focus to the group Required Services. The window Rent and Services of one Unit cannot save without them, so it keeps its words."
     },
     {
+      "test_id": "TEST-FE-3029",
+      "upstream_ids": [
+        "UI-014"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the History of one Unit (task T130): when its read fails, or the Leases or the Reservations fail, an empty History is not called empty, in the card and on the full page. A notice says that lines may be missing, and the lines read earlier stay, for the same Unit only. Retry reads the Unit, its History and the list again and gives the focus to the notice."
+    },
+    {
+      "test_id": "TEST-FE-3031",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016",
+        "UI-017"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the list of Units (task T130): when Back or Forward opens the page of a Unit, New Unit closes, and what it said, or says after a late answer, waits over the list with the focus. The list is read again once, and New Unit is off until the answer is there. When the list could not be read because of an ended sign-in or a missing right, the page says so once, without Retry."
+    },
+    {
+      "test_id": "TEST-FE-3033",
+      "upstream_ids": [
+        "UI-014",
+        "UI-016"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/units/UnitsPage.test.tsx",
+      "status": "implemented",
+      "notes": "UX-42 and UX-45 on the Services in New Unit and in Rent and Services of one Unit (task T130): after an ended sign-in or a missing right the window says so, without Retry. Once a part of New Unit is saved, it does not say that New Unit saves the Unit without them. After any other failure the words stay, with Retry in New Unit."
+    },
+    {
       "test_id": "TEST-FE-2337",
       "upstream_ids": [
         "DL-253",

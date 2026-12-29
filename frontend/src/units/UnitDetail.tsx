@@ -305,6 +305,8 @@ export function UnitDetail({
   // Why the last read of the Unit failed; it stays while the Unit is read again.
   const [failed, setFailed] = useState<UnitTextKey | null>(null);
   const [events, setEvents] = useState<UnitTimelineEvent[]>([]);
+  // The last read of the History failed; `events` are then those read before, or none.
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [leases, setLeases] = useState<LeaseResource[] | null>(null);
   const [dialog, setDialog] = useState<
     "update" | "status" | "for_rent" | "building" | null
@@ -336,7 +338,8 @@ export function UnitDetail({
         setUnit(loaded);
         setReading(false);
         setFailed(null);
-        setEvents(timeline?.items ?? []);
+        setHistoryFailed(timeline === null);
+        if (timeline !== null) setEvents(timeline.items);
         setLeases(unitLeases?.items ?? null);
       })
       .catch((error: unknown) => {
@@ -410,9 +413,17 @@ export function UnitDetail({
     listsFailed &&
     view !== "history" &&
     (lists !== null ? "old_lists" : mayChange ? "no_lists" : "no_lists_reader");
-  const incomplete = tenanciesFailed || listsWords !== false;
+  const incomplete = tenanciesFailed || historyFailed || listsWords !== false;
   // After Retry, a conflict or no clear answer the page waits for the Unit and for the list.
   const listAsked = reservationsRead === "reading";
+  // The History has lines of the Leases and the Reservations too, so it is called empty only when
+  // all of them were read.
+  const noHistory =
+    tenanciesFailed || historyFailed
+      ? "history_part"
+      : listAsked
+        ? "af_reading"
+        : "history_none";
   const waiting = reading || listAsked;
   // Until a read works, a change would be made on old details, or made twice.
   const locked = warning !== null && (waiting || failed !== null);
@@ -432,7 +443,11 @@ export function UnitDetail({
   else if (warning !== null)
     words = first === "af_conflict" ? [warning[1]] : [...warning];
   if (failed === null && !waiting)
-    words.push(listsWords, tenanciesFailed && "tenancies_failed");
+    words.push(
+      listsWords,
+      tenanciesFailed && "tenancies_failed",
+      historyFailed && "history_failed",
+    );
   // While the Unit is read the first time, only what New Unit left shows.
   if (unit === null && failed === null) words = [];
   const said = [
@@ -676,7 +691,7 @@ export function UnitDetail({
       >
         {messages}
         {history.length === 0 ? (
-          <p className="ui-small ui-muted">{ut(language, "history_none")}</p>
+          <p className="ui-small ui-muted">{ut(language, noHistory)}</p>
         ) : (
           <ol className="ui-timeline">
             {history.map((line, index) => (
@@ -988,9 +1003,7 @@ export function UnitDetail({
               total={history.length}
             />
             {history.length === 0 ? (
-              <p className="ui-small ui-muted">
-                {ut(language, "history_none")}
-              </p>
+              <p className="ui-small ui-muted">{ut(language, noHistory)}</p>
             ) : (
               <ol className="ui-timeline">
                 {latestOf(history).map((line, index) => (

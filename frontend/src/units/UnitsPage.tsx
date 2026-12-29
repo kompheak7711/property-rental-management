@@ -25,10 +25,18 @@ import { Icon } from "../shell/icons";
 import { hashForPage } from "../shell/navigation";
 import { openPageInAddress, useHashDetail } from "../shell/useHashPage";
 import type { Language } from "../signInText";
-import type { UnitApi, UnitResource } from "../unitClient";
+import {
+  type UnitApi,
+  type UnitResource,
+  UnitUnavailableError,
+} from "../unitClient";
 import { type BuildingsRead, useBuildingChoice } from "../shell/buildingChoice";
 import { isForRent } from "./ForRent";
-import { NewUnitDialog, type NewUnitLeft } from "./UnitDialogs";
+import {
+  NewUnitDialog,
+  type NewUnitLeft,
+  type NewUnitSend,
+} from "./UnitDialogs";
 import { type ReservationsRead, UnitDetail } from "./UnitDetail";
 import { NotForRentCard, UnitsList } from "./UnitsList";
 import { type UnitTextKey, ut } from "./text";
@@ -104,8 +112,16 @@ function withUnit<Data extends UnitsData>(
   );
 }
 
-/** The last read of the whole list. */
-type ListRead = "reading" | "failed" | "read";
+/** The last read of the whole list. Retry can help only after "failed". */
+type ListRead = "reading" | "failed" | "signed_out" | "no_right" | "read";
+
+function whyFailed(error: unknown): ListRead {
+  if (!(error instanceof UnitUnavailableError)) return "failed";
+  return error.status === 401 ? "signed_out" : "no_right";
+}
+
+/** New Unit has sent nothing, and has nothing left to say. */
+const NOTHING_SENT = { of: "", busy: false, left: null };
 
 /** T130 (UX-45): what New Unit left to say, for its own Property and at one place. */
 interface AfterNewUnit {
@@ -214,6 +230,10 @@ export function UnitsPage({
   const [reservationsRead, setReservationsRead] =
     useState<ReservationsRead>("read");
   const [adding, setAdding] = useState(false);
+  // T130: how far the Save of New Unit is, and for which Property.
+  const [sending, setSending] = useState<NewUnitSend & { of: string }>(
+    NOTHING_SENT,
+  );
   const [after, setAfter] = useState<AfterNewUnit | null>(null);
   // The person saw it: on the page of the Unit, or over a list that was read.
   const seen = useRef(false);
@@ -265,10 +285,10 @@ export function UnitsPage({
         });
         setReservationsRead(loaded.reservations === null ? "failed" : "read");
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (operation !== sequence.current) return;
         running.current = false;
-        setRead("failed");
+        setRead(whyFailed(error));
         setReservationsRead("failed");
       });
     readBuildings(operation);
@@ -297,16 +317,29 @@ export function UnitsPage({
       seen.current = true;
   }, [read, shown]);
 
+  // Back or Forward to the page of a Unit, or another Property, takes New Unit away.
+  useEffect(() => {
+    setAdding(false);
+  }, [detail, propertyId]);
+  // What it had left to say then, or says when a late answer comes, waits over the list.
+  useEffect(() => {
+    const { left, of } = sending;
+    if (!adding && left !== null)
+      added(left.unit, { saved: null, left }, false, of);
+  }, [adding, sending]);
+
   /** New Unit is closed: a saved Unit goes into the list at once, and the list is read again. With
    * `open` its page opens. What New Unit left to say shows there, or over the list. */
   function added(
     unit: UnitResource | null,
     said: Pick<AfterNewUnit, "saved" | "left">,
     open: boolean,
+    of = propertyId,
   ) {
     const at = open && unit !== null ? unit.unit_id : null;
     setAdding(false);
-    setAfter({ ...said, of: propertyId, at });
+    setSending(NOTHING_SENT);
+    setAfter({ ...said, of, at });
     if (unit !== null)
       setData((current) =>
         current?.of === unit.property_id ? withUnit(current, unit) : current,
@@ -323,6 +356,13 @@ export function UnitsPage({
       </div>
     );
   }
+  const cannotRead = (read === "signed_out" || read === "no_right") && (
+    <div className="ui-notice warn" role="status">
+      <Icon name="alert" />
+      <p>{ut(language, `nu_${read}`)}</p>
+    </div>
+  );
+  if (cannotRead !== false && data === null) return cannotRead;
   if (read === "failed" && data === null) {
     return (
       <div className="ui-notice warn" role="status">
@@ -398,7 +438,9 @@ export function UnitsPage({
       <UnitsList
         data={shownData}
         language={language}
-        newUnitOff={shown?.left?.unit === null && read !== "read"}
+        newUnitOff={
+          sending.busy || (shown?.left?.unit === null && read !== "read")
+        }
         onNewUnit={
           data.canManage && lists !== null
             ? () => {
@@ -409,7 +451,9 @@ export function UnitsPage({
         }
         top={
           <>
-            {shown?.left != null && (
+            {shown?.left == null ? (
+              cannotRead
+            ) : (
               <NewUnitNotice
                 data={data}
                 language={language}
@@ -467,6 +511,10 @@ export function UnitsPage({
           onLeft={(left, open) => {
             added(left.unit, { saved: null, left }, open);
           }}
+          onSend={(send) => {
+            setSending({ ...send, of: propertyId });
+          }}
+          send={sending}
           propertyId={propertyId}
         />
       )}
