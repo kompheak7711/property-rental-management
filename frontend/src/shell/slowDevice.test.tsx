@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { InvoicesData } from "../invoices/invoicesData";
 import {
   type JointApi,
   type JointChanges,
@@ -25,9 +26,17 @@ import {
   type JointLine,
 } from "../joint/jointClient";
 import { JointInspectionForm } from "../joint/JointInspectionForm";
+import type { LeaseApi } from "../leaseClient";
+import { useEnforcementDraft } from "../leases/leaseEnforcementUi";
+import { LeaseForm, type LeaseFormMode } from "../leases/LeaseForm";
 import type { BudgetApi, BudgetSheet } from "../ledger/budgetClient";
 import { BudgetPage } from "../ledger/BudgetPage";
-import { confirmNotSent } from "./leaveGuard";
+import type { PaymentsApi, ReceiveResult } from "../payments/paymentsClient";
+import { ReceivePayment } from "../payments/ReceivePayment";
+import type { UnitResource } from "../unitClient";
+import { BackLink, goBack } from "./backNav";
+import { DateInput, isDay } from "./DateInput";
+import { confirmNotSent, useLeaveGuard } from "./leaveGuard";
 import { namedRefusal } from "./namedRefusal";
 import { hashForPage } from "./navigation";
 import { PHONE } from "./screenWidths";
@@ -5824,5 +5833,597 @@ describe("On a slow device (T104)", () => {
         }
 
     expect(problems, problems.join("\n")).toEqual([]);
+  });
+});
+
+const notUsed = () => Promise.reject(new Error("not used in this test"));
+const noAnswer = () => new Promise<never>(() => undefined);
+
+/** A promise, and the two ways to end it from outside. */
+function held<T>() {
+  let give: (value: T) => void = () => undefined;
+  let fail: (error: Error) => void = () => undefined;
+  const answer = new Promise<T>((resolve, reject) => {
+    give = resolve;
+    fail = reject;
+  });
+  return { answer, give, fail };
+}
+
+/** Does this way to leave ask a question now? The person stays, and the address stays the same. */
+function asksWhen(go: () => void): boolean {
+  const here = window.location.hash;
+  const ask = vi.fn(() => false);
+  vi.stubGlobal("confirm", ask);
+  go();
+  window.history.replaceState(null, "", here);
+  return ask.mock.calls.length > 0;
+}
+
+/** The ways to leave a money window. The press is the last one: only after it does the late work of
+ * React run, so all three measure the same moment. */
+const LEAVE_WAYS: readonly (readonly [string, () => boolean])[] = [
+  ["a reload", reloadAsks],
+  [
+    "the browser's Back",
+    () =>
+      asksWhen(() => {
+        const oldURL = window.location.href;
+        window.history.replaceState(null, "", hashForPage("home"));
+        window.dispatchEvent(
+          new HashChangeEvent("hashchange", {
+            oldURL,
+            newURL: window.location.href,
+          }),
+        );
+      }),
+  ],
+  [
+    '"Back to Payments"',
+    () =>
+      asksWhen(() => {
+        const link = screen.queryByRole("button", { name: "Back to Payments" });
+        // "Payment recorded" has no such link: this is what the link does.
+        if (link === null) goBack("payments");
+        else fireEvent.click(link);
+      }),
+  ],
+];
+
+const PAYER = "customer-1";
+const PAYER_DATA: InvoicesData = {
+  invoices: [],
+  names: new Map([[PAYER, "Test Tenant"]]),
+  phones: new Map(),
+  leaseUnits: new Map(),
+  customerUnits: new Map([[PAYER, "U101"]]),
+  customerLeases: new Map([[PAYER, "lease-1"]]),
+  capabilities: [],
+};
+const RECORDED: ReceiveResult = {
+  paymentId: "payment-1",
+  receiptNumber: "RCP000001",
+  currency: "USD",
+  receivedMinor: 40_000,
+  usdCents: 40_000,
+  allocations: [
+    { kind: "INVOICE", invoiceNumber: "INV000001", amount: 40_000 },
+  ],
+  left: 0,
+  credit: 0,
+};
+
+/** The real Receive payment with a Customer who owes $400.00 in cash. */
+async function openReceivePayment() {
+  const { answer, give, fail } = held<ReceiveResult>();
+  const api: PaymentsApi = {
+    payable: () =>
+      Promise.resolve([
+        {
+          kind: "INVOICE",
+          id: "inv-1",
+          invoiceId: "inv-1",
+          invoiceNumber: "INV000001",
+          category: "RENT",
+          dueDate: "2026-10-05",
+          owed: 40_000,
+        },
+      ]),
+    methods: () =>
+      Promise.resolve([{ id: "cash", code: "CASH", displayName: "Cash" }]),
+    khrRate: () => Promise.resolve(null),
+    receive: () => answer,
+    confirm: notUsed,
+    summary: notUsed,
+    receipt: notUsed,
+    reprint: notUsed,
+    lateCharge: notUsed,
+    reduceLateCharge: notUsed,
+  };
+  render(
+    <ReceivePayment
+      api={api}
+      data={PAYER_DATA}
+      language="en"
+      onSaved={() => undefined}
+      propertyId="prop-1"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText(/^Customer/), {
+    target: { value: PAYER },
+  });
+  await screen.findAllByText("INV000001");
+  await settle();
+  return {
+    give,
+    fail,
+    typeAmount: () => {
+      const box = document.getElementById("rp-amt");
+      if (box === null) throw new Error("no box for the amount");
+      fireEvent.change(box, { target: { value: "400.00" } });
+    },
+    send: async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Receive payment" }));
+      const step = await screen.findByRole("dialog");
+      fireEvent.click(
+        within(step).getByRole("button", { name: "Receive payment" }),
+      );
+      await settle();
+    },
+  };
+}
+
+/** A money window in small, as New Reservation, Receive deposit and Sign Lease are one: it asks as
+ * long as it is open, and the answer to its save closes it. */
+function MoneyWindow() {
+  useLeaveGuard(true, "en");
+  return <p>The money window is open</p>;
+}
+function MoneyWindowPage({ answer }: { answer: Promise<void> }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    void answer.then(() => {
+      setOpen(false);
+    });
+  }, [answer]);
+  return (
+    <>
+      <BackLink language="en" parent="payments" />
+      {open ? <MoneyWindow /> : <p>The money window is closed</p>}
+    </>
+  );
+}
+
+function unitWithRent(number: string, cents: number | null): UnitResource {
+  return {
+    unit_id: `unit-${number}`,
+    unit_number: number,
+    status: "VACANT",
+    default_monthly_rent_usd_cents: cents,
+  } as UnitResource;
+}
+const RENT_UNITS = [
+  unitWithRent("U401", 45_000),
+  unitWithRent("U402", 50_000),
+  unitWithRent("U403", null),
+];
+const RENT = "Monthly Rent";
+const DEPOSIT = "Security Deposit";
+
+/** The real New Lease, at the moment its boxes show. */
+async function openNewLease(mode: LeaseFormMode) {
+  render(
+    <LeaseForm
+      api={{} as LeaseApi}
+      customerApi={{
+        list: () =>
+          Promise.resolve({ items: [], next_cursor: null, can_manage: true }),
+      }}
+      language="en"
+      metersApi={{ loadMeters: noAnswer }}
+      mode={mode}
+      propertyId="prop-1"
+      reservationApi={{ get: notUsed }}
+      servicesApi={{ read: noAnswer, addService: notUsed }}
+      unitApi={{
+        list: () =>
+          Promise.resolve({
+            items: RENT_UNITS,
+            next_cursor: null,
+            can_manage: true,
+          }),
+        get: () => Promise.resolve(unitWithRent("P01", 3_500)),
+      }}
+    />,
+  );
+  await screen.findByLabelText(RENT);
+}
+
+/** The date box in a form that an answer draws. Most forms keep each text that is typed. With
+ * `wholeDaysOnly` the form keeps whole days only, as the three boxes of Statements do. */
+function DateForm({
+  answer,
+  wholeDaysOnly,
+}: {
+  answer: Promise<void>;
+  wholeDaysOnly: boolean;
+}) {
+  const [shown, setShown] = useState(false);
+  const [day, setDay] = useState("2026-02-15");
+  const [language, setLanguage] = useState<"en" | "km">("en");
+  useEffect(() => {
+    void answer.then(() => {
+      setShown(true);
+    });
+  }, [answer]);
+  if (!shown) return <p>Loading</p>;
+  const set = (name: string, press: () => void) => (
+    <button onClick={press} type="button">
+      {name}
+    </button>
+  );
+  return (
+    <>
+      <label htmlFor="day">Day</label>
+      <DateInput
+        id="day"
+        language={language}
+        onChange={(next) => {
+          if (!wholeDaysOnly || isDay(next)) setDay(next);
+        }}
+        value={day}
+      />
+      {set("Set 20 March", () => {
+        setDay("2026-03-20");
+      })}
+      {set("Set no day", () => {
+        setDay("");
+      })}
+      {set("Set Khmer", () => {
+        setLanguage("km");
+      })}
+      <output>{day}</output>
+    </>
+  );
+}
+
+/** One change by a person: the new text, and the cursor where the change was made. */
+function editAt(box: HTMLInputElement, value: string, cursor: number) {
+  fireEvent.change(box, {
+    target: { value, selectionStart: cursor, selectionEnd: cursor },
+  });
+}
+
+/** A Lease warning in small. It has typed values until the answer says that it is recorded. */
+function WarningDraft({
+  answer,
+  onDirty,
+}: {
+  answer: Promise<void>;
+  onDirty: (value: boolean) => void;
+}) {
+  const [dirty, setDirty] = useState(false);
+  const [recorded, setRecorded] = useState(false);
+  useEffect(() => {
+    void answer.then(() => {
+      setDirty(false);
+      setRecorded(true);
+    });
+  }, [answer]);
+  useEnforcementDraft(dirty, onDirty);
+  return (
+    <>
+      <label>
+        Reason
+        <input
+          onChange={() => {
+            setDirty(true);
+          }}
+        />
+      </label>
+      {recorded && <p>The warning is recorded</p>}
+    </>
+  );
+}
+
+describe("On a slow device: boxes and questions (T119)", () => {
+  it("TEST-FE-3036 (UX-45, T119) a money window: at the moment the page says that the payment is recorded, or the window has closed after its save, a reload, Back and Back to Payments no longer ask; before that, and after no clear answer, they ask", async () => {
+    await effectsAreLate();
+    const address = hashForPage("payments", "receive");
+    window.history.replaceState(null, "", address);
+    const problems: string[] = [];
+    const words = (asks: boolean) => (asks ? "asks" : "does not ask");
+    const check = (moment: string, want: boolean) => {
+      for (const [way, asks] of LEAVE_WAYS) {
+        const found = asks();
+        if (found !== want)
+          problems.push(
+            `${moment}: ${way} ${words(found)}, want: ${words(want)}`,
+          );
+      }
+    };
+
+    let payment = await openReceivePayment();
+    check("Receive payment, nothing typed", false);
+    payment.typeAmount();
+    check("Receive payment, an amount typed", true);
+    await payment.send();
+    check("Receive payment, while the payment runs", true);
+    payment.give(RECORDED);
+    await screen.findByText("Payment recorded");
+    check('Receive payment, at the moment "Payment recorded" shows', false);
+    await settle();
+    check('Receive payment, a while after "Payment recorded"', false);
+    cleanup();
+
+    payment = await openReceivePayment();
+    payment.typeAmount();
+    await payment.send();
+    payment.fail(new Error("no answer"));
+    await settle();
+    check("Receive payment, after no clear answer", true);
+    cleanup();
+
+    const { answer, give } = held<undefined>();
+    render(<MoneyWindowPage answer={answer} />);
+    check("A money window that is open", true);
+    give(undefined);
+    await screen.findByText("The money window is closed");
+    check("A money window, at the moment its save has closed it", false);
+    cleanup();
+
+    window.history.replaceState(null, "", hashForPage("home"));
+    expect(problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-3038 (UX-45, DL-110, T119) New Lease: a Monthly Rent or Security Deposit typed as soon as the form shows stays; a box that is not typed follows the chosen Unit", async () => {
+    await effectsAreLate();
+    const problems: string[] = [];
+    const type = (label: string, value: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    };
+    const check = (moment: string, typed: string, want: [string, string]) => {
+      for (const [index, label] of [RENT, DEPOSIT].entries()) {
+        const { value } = screen.getByLabelText<HTMLInputElement>(label);
+        if (value !== want[index])
+          problems.push(
+            `${moment}: ${label === typed ? "" : `${label} `}"${value}", want "${String(want[index])}"`,
+          );
+      }
+    };
+
+    for (const [name, mode, usual] of [
+      ["New Lease", { kind: "unit", unitId: "unit-U401" }, "450.00"],
+      ["New Lease with no Unit chosen", { kind: "new" }, ""],
+      ["New Parking agreement", { kind: "space", unitId: "unit-P01" }, "35.00"],
+    ] as const) {
+      await openNewLease(mode);
+      type(RENT, "600");
+      await settle();
+      // The Security Deposit is one month's Rent until it is typed itself.
+      check(`${name}, ${RENT} typed as the form shows`, RENT, ["600", "600"]);
+      cleanup();
+
+      await openNewLease(mode);
+      type(DEPOSIT, "700");
+      await settle();
+      check(`${name}, ${DEPOSIT} typed as the form shows`, DEPOSIT, [
+        usual,
+        "700",
+      ]);
+      cleanup();
+
+      await openNewLease(mode);
+      type(RENT, "600");
+      type(DEPOSIT, "700");
+      await settle();
+      check(`${name}, both typed as the form shows`, "", ["600", "700"]);
+      cleanup();
+    }
+
+    // These pass on the code before too, and must stay so: a Unit is chosen, and then another one.
+    for (const [what, label, value, wants] of [
+      [
+        "nothing typed",
+        "",
+        "",
+        [
+          ["450.00", "450.00"],
+          ["500.00", "500.00"],
+          ["", ""],
+        ],
+      ],
+      [
+        `${DEPOSIT} typed before`,
+        DEPOSIT,
+        "700",
+        [
+          ["450.00", "700"],
+          ["500.00", "700"],
+          ["", "700"],
+        ],
+      ],
+      [
+        `${RENT} typed before`,
+        RENT,
+        "600",
+        [
+          ["600", "600"],
+          ["600", "600"],
+          ["600", "600"],
+        ],
+      ],
+    ] as [string, string, string, [string, string][]][]) {
+      await openNewLease({ kind: "new" });
+      await settle();
+      if (label !== "") type(label, value);
+      for (const [index, want] of wants.entries()) {
+        const unit = RENT_UNITS[index];
+        if (unit === undefined) throw new Error("no such Unit");
+        type("Unit", unit.unit_id);
+        await settle();
+        check(
+          `New Lease, ${what}, then Unit ${unit.unit_number} chosen`,
+          "",
+          want,
+        );
+      }
+      cleanup();
+    }
+
+    expect(problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-3040 (UX-45, T119) a date box: a date corrected in the middle as soon as the box shows keeps its text and its cursor, also in a form that keeps whole days only; a day from the calendar or from the form still takes its place", async () => {
+    await effectsAreLate();
+    const problems: string[] = [];
+    const HALF = "15/0/2026";
+
+    for (const wholeDaysOnly of [false, true]) {
+      const form = wholeDaysOnly ? "Date box, whole days only" : "Date box";
+      const corrected = `${form}, corrected as it shows`;
+      const { answer, give } = held<undefined>();
+      render(<DateForm answer={answer} wholeDaysOnly={wholeDaysOnly} />);
+      give(undefined);
+      const box = await screen.findByLabelText<HTMLInputElement>("Day");
+      const holds = (moment: string, want: string) => {
+        if (box.value !== want)
+          problems.push(`${moment}: "${box.value}", want "${want}"`);
+      };
+      const cursorAt = (moment: string, want: number) => {
+        if (box.selectionStart !== want)
+          problems.push(
+            `${moment}: the cursor is at ${String(box.selectionStart)}, want ${String(want)}`,
+          );
+      };
+      const formHas = (moment: string, want: string) => {
+        const found = screen.getByRole("status").textContent;
+        if (found !== want)
+          problems.push(`${moment}: the form has "${found}", want "${want}"`);
+      };
+      const press = (name: string) => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      };
+
+      // The 2 of the month is taken out, and then a 3 is typed where the cursor is.
+      editAt(box, HALF, 4);
+      await settle();
+      holds(corrected, HALF);
+      cursorAt(corrected, 4);
+      const cursor = box.selectionStart ?? 0;
+      editAt(
+        box,
+        `${box.value.slice(0, cursor)}3${box.value.slice(cursor)}`,
+        cursor + 1,
+      );
+      await settle();
+      holds(`${corrected}, then the next digit`, "15/03/2026");
+      formHas(`${corrected}, then the next digit`, "2026-03-15");
+
+      // The rest passes on the code before too, and must stay so.
+      press("Calendar");
+      press("Today");
+      const today = screen.getByRole("status").textContent;
+      if (!isDay(today))
+        problems.push(
+          `${form}, Today in the calendar: the form has "${today}"`,
+        );
+      holds(
+        `${form}, Today in the calendar`,
+        today.split("-").reverse().join("/"),
+      );
+      editAt(box, HALF, 4);
+      press("Set Khmer");
+      await settle();
+      holds(`${form}, half typed, then another language`, HALF);
+      cursorAt(`${form}, half typed, then another language`, 4);
+      press("Set 20 March");
+      await settle();
+      holds(`${form}, half typed, then a day from the form`, "20/03/2026");
+      formHas(`${form}, half typed, then a day from the form`, "2026-03-20");
+      press("Set no day");
+      await settle();
+      holds(`${form}, a whole day, then cleared by the form`, "");
+      press("Set 20 March");
+      await settle();
+      holds(`${form}, empty, then a day from the form`, "20/03/2026");
+      cleanup();
+    }
+
+    expect(problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-3042 (UX-45, DL-243, T119) Joint Inspection: the signature pad that shows after the first signature is saved has its full size at the first touch, so the first line is not wiped", async () => {
+    await effectsAreLate();
+    // The test browser draws nothing. A new size wipes a real pad, so the size is what counts. With
+    // no layout here the pad takes 600 by 200.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+      (give) => {
+        give(new Blob(["x"], { type: "image/png" }));
+      },
+    );
+    const problems: string[] = [];
+    const form = openForm(READY);
+    await screen.findByRole("group", { name: "Lamp" });
+    const toSign = buttonIn("Steps", /Sign$/);
+    if (!toSign) throw new Error("no step Sign");
+    fireEvent.click(toSign);
+    const first = screen.getByRole("img", { name: "Tenant signs here" });
+    fireEvent.pointerDown(first);
+    fireEvent.pointerUp(first);
+    fireEvent.click(screen.getByRole("button", { name: "Save signature" }));
+    await settle();
+    form.answer();
+
+    const pad = await screen.findByRole<HTMLCanvasElement>("img", {
+      name: "Staff member signs here",
+    });
+    const { width, height } = pad;
+    fireEvent.pointerDown(pad);
+    fireEvent.pointerMove(pad);
+    fireEvent.pointerUp(pad);
+    if (width !== 600)
+      problems.push(
+        `Signature pad: ${String(width)} wide at the first touch, want 600`,
+      );
+    if (height !== 200)
+      problems.push(
+        `Signature pad: ${String(height)} high at the first touch, want 200`,
+      );
+    await settle();
+    if (pad.width !== width || pad.height !== height)
+      problems.push(
+        `Signature pad: its size changes to ${String(pad.width)} by ${String(pad.height)} after the first line, which wipes the line`,
+      );
+    expect(problems.join("\n")).toBe("");
+  });
+
+  it("TEST-FE-3044 (UX-45, T119) a Lease warning: at the moment the page says that it is recorded, its values no longer count as not sent", async () => {
+    await effectsAreLate();
+    const problems: string[] = [];
+    let notSent = false;
+    const onDirty = (value: boolean) => {
+      notSent = value;
+    };
+    const check = (moment: string, want: boolean) => {
+      if (notSent !== want)
+        problems.push(
+          `Lease warning, ${moment}: ${want ? "does not count" : "still counts"} as not sent`,
+        );
+    };
+    const { answer, give } = held<undefined>();
+    render(<WarningDraft answer={answer} onDirty={onDirty} />);
+    check("nothing typed", false);
+    fireEvent.change(screen.getByLabelText("Reason"), {
+      target: { value: "Noise at night" },
+    });
+    check("typed", true);
+    give(undefined);
+    await screen.findByText("The warning is recorded");
+    check("at the moment it is recorded", false);
+    await settle();
+    check("a while after it is recorded", false);
+    expect(problems.join("\n")).toBe("");
   });
 });
