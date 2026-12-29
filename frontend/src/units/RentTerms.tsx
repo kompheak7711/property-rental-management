@@ -6,10 +6,11 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-import type {
-  ServiceSetting,
-  ServiceSettingsApi,
-  ServiceType,
+import {
+  type ServiceSetting,
+  type ServiceSettingsApi,
+  ServiceSettingsError,
+  type ServiceType,
 } from "../settings/serviceSettingsClient";
 import { dayText, usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
@@ -22,7 +23,7 @@ import {
   type UnitResource,
 } from "../unitClient";
 import { centsOf } from "../payments/depositMoney";
-import { ut } from "./text";
+import { type UnitTextKey, ut } from "./text";
 
 export type RentTermsServicesApi = Pick<ServiceSettingsApi, "read">;
 
@@ -72,16 +73,29 @@ export interface ServicesRead {
   types: ServiceType[];
 }
 
-/** The Property's Services, read once and again when `attempt` changes; null while reading, "failed"
+/** T130: why the Services could not be read. Retry can help only after "failed". */
+export type ServicesFailure = "failed" | "signed_out" | "no_right";
+
+/** The Services themselves, why they could not be read, or null while reading. */
+type ServicesShown = ServiceSetting[] | ServicesFailure | null;
+
+function whyFailed(error: unknown): ServicesFailure {
+  const status =
+    error instanceof ServiceSettingsError ? error.status : undefined;
+  if (status === 401) return "signed_out";
+  return status === 403 ? "no_right" : "failed";
+}
+
+/** The Property's Services, read once and again when `attempt` changes; null while reading, and why
  * when they cannot be read. */
 export function useServices(
   api: RentTermsServicesApi,
   propertyId: string,
   attempt = 0,
-): ServicesRead | "failed" | null {
-  const [services, setServices] = useState<ServicesRead | "failed" | null>(
-    null,
-  );
+): ServicesRead | ServicesFailure | null {
+  const [services, setServices] = useState<
+    ServicesRead | ServicesFailure | null
+  >(null);
   useEffect(() => {
     const run = { live: true };
     setServices(null);
@@ -94,8 +108,8 @@ export function useServices(
             types: found.service_types,
           });
       })
-      .catch(() => {
-        if (run.live) setServices("failed");
+      .catch((error: unknown) => {
+        if (run.live) setServices(whyFailed(error));
       });
     return () => {
       run.live = false;
@@ -126,17 +140,17 @@ export function RentTermsCard({
   onConflict: () => void;
 }) {
   const read = useServices(servicesApi, propertyId);
-  const services = read === null || read === "failed" ? read : read.services;
-  const types = read === null || read === "failed" ? [] : read.types;
+  const failed = typeof read === "string";
+  const services = read === null || failed ? read : read.services;
+  const types = read === null || failed ? [] : read.types;
   const [open, setOpen] = useState(false);
   const rent = unit.default_monthly_rent_usd_cents ?? null;
   const required = unit.required_service_ids ?? [];
-  const names =
-    services === null || services === "failed"
-      ? null
-      : required.map(
-          (id) => services.find((service) => service.service_id === id) ?? null,
-        );
+  const names = Array.isArray(services)
+    ? required.map(
+        (id) => services.find((service) => service.service_id === id) ?? null,
+      )
+    : null;
 
   return (
     <section aria-labelledby="unit-rent-terms" className="ui-card">
@@ -170,7 +184,7 @@ export function RentTermsCard({
           {required.length === 0
             ? ut(language, "rt_no_services")
             : names === null
-              ? services === "failed"
+              ? failed
                 ? ut(language, "rt_services_count", required.length)
                 : ut(language, "rt_loading")
               : names
@@ -218,7 +232,7 @@ function RentTermsDialog({
   api: Pick<UnitApi, "setRentTerms">;
   language: Language;
   unit: UnitResource;
-  services: ServiceSetting[] | "failed" | null;
+  services: ServicesShown;
   onClose: () => void;
   onSaved: (unit: UnitResource) => void;
   onConflict: () => void;
@@ -235,7 +249,7 @@ function RentTermsDialog({
   const [rentProblem, setRentProblem] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ready = services !== null && services !== "failed";
+  const ready = Array.isArray(services);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -316,6 +330,20 @@ function RentTermsDialog({
   );
 }
 
+/** T130 (UX-45): what New Unit, which can save without the Services, and Rent and Services of one
+ * Unit, which cannot, say when the Services are missing. */
+const SERVICES_WORDS: Record<
+  ServicesFailure,
+  { newUnit: UnitTextKey; oneUnit: UnitTextKey }
+> = {
+  failed: { newUnit: "rt_services_later", oneUnit: "rt_services_failed" },
+  signed_out: {
+    newUnit: "rt_services_signed_out",
+    oneUnit: "rt_services_signed_out",
+  },
+  no_right: { newUnit: "rt_services_no_right", oneUnit: "rt_services_needed" },
+};
+
 /** The default Rent box and the required Services ticks, shared by New Unit and Change. */
 export function RentTermsFields({
   language,
@@ -335,13 +363,14 @@ export function RentTermsFields({
   onRent: (rent: string) => void;
   chosen: ReadonlySet<string>;
   onChosen: (chosen: Set<string>) => void;
-  services: ServiceSetting[] | "failed" | null;
+  services: ServicesShown;
   rentProblem: string | null;
   /** T130: reads the Services again; only for New Unit, which can save without them. Null once this
    * window sends nothing more, so choosing a Service would do nothing. */
   onRetry?: (() => void) | null;
 }) {
-  const ready = services !== null && services !== "failed";
+  const ready = Array.isArray(services);
+  const failure = typeof services === "string" ? services : null;
   return (
     <>
       <div className="ui-field">
@@ -371,21 +400,23 @@ export function RentTermsFields({
             {ut(language, "rt_loading")}
           </p>
         )}
-        {services === "failed" && onRetry === undefined && (
+        {failure !== null && onRetry === undefined && (
           <p className="ui-small" role="status">
-            {ut(language, "rt_services_failed")}
+            {ut(language, SERVICES_WORDS[failure].oneUnit)}
           </p>
         )}
-        {services === "failed" && onRetry !== undefined && (
+        {failure !== null && onRetry !== undefined && (
           <div className="ui-notice warn" role="status">
             <Icon name="alert" />
             <p>
               {ut(
                 language,
-                onRetry === null ? "rt_services_missing" : "rt_services_later",
+                onRetry === null
+                  ? "rt_services_missing"
+                  : SERVICES_WORDS[failure].newUnit,
               )}
             </p>
-            {onRetry !== null && (
+            {onRetry !== null && failure === "failed" && (
               <button
                 className="ui-btn"
                 onClick={(event) => {
