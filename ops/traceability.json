@@ -84958,6 +84958,28 @@
       "notes": "Joint Inspection, a lost signature and the key counts (task T123, UX-45, UX-46). A 401, 403 or 422 after a signature with no clear answer keeps the sentence that it is not known, for the tenant and the staff member, and only until that press is settled. A key count that is not a whole number from 0 to 99 stays in its box with a message, is not sent and asks before leaving; zeros in front are dropped first. Another step or somebody else's Finish names it, above the signatures until Close, and the corrected one is not saved over somebody else's. When Other keys cannot be 0 because What other keys has a saved text, the page says to clear the text first, and that box shows while a text is saved."
     },
     {
+      "test_id": "TEST-FE-3028",
+      "upstream_ids": [
+        "DL-388",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/dialogFocus.test.tsx",
+      "status": "implemented",
+      "notes": "The focus in the shared Dialog (task T137, UX-42): when the pressed button or the box that had the focus goes off while a press runs or with its answer, the focus goes to the window and stays there after a refusal and after no clear answer. Enter and Space on the window send nothing. A box that is still on, a message and a second window in front keep the focus, and the window of a hidden page takes none. A window that opens with everything off takes the focus, and at the close it goes back to the opener."
+    },
+    {
+      "test_id": "TEST-FE-3030",
+      "upstream_ids": [
+        "DL-388",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/dialogFocus.test.tsx",
+      "status": "implemented",
+      "notes": "Tab and Shift+Tab in the shared Dialog (task T137, UX-42): they stay in the window while everything in it is off, while only a box before the focus is on, after the answer and when the focus is lost. From the window or a lost focus Tab goes to the first control and Shift+Tab to the last. A window behind another one or on a hidden page does not take the keys."
+    },
+    {
       "test_id": "TEST-FE-2785",
       "upstream_ids": [
         "DL-388"

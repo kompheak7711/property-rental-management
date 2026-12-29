@@ -164,7 +164,14 @@ export function Dialog({
   // (T88). `useEffect` can run a moment after the page shows the change.
   useLayoutEffect(() => {
     close.current = guarded(onEscape ?? onClose);
+    const changed = working.current !== busy;
     working.current = busy;
+    // UX-42 (T137): the pressed button, or the box the person was in, goes off while a save runs or
+    // with its answer. The window then takes the focus, never a button: a key that is still held
+    // down cannot send again.
+    const place = box.current;
+    if (changed && place !== null && inFront(place) && focusIsLost(place))
+      place.focus({ preventScroll: true });
   });
   useDrawerHistory(isForm, working, () => {
     // The phone's Back works like Escape, so not while a save is running (UX-45).
@@ -176,13 +183,17 @@ export function Dialog({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    // What Tab can reach: a box in a fieldset that is off, or a hidden one, does not count.
     const focusable = () =>
       Array.from(
         box.current?.querySelectorAll<HTMLElement>(
-          "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])",
+          'input:not([type="hidden"]), select, textarea, button',
         ) ?? [],
       ).filter(
         (element) =>
+          !element.matches(":disabled") &&
+          element.tabIndex >= 0 &&
+          element.closest("[hidden]") === null &&
           !(
             element instanceof HTMLInputElement &&
             element.type === "radio" &&
@@ -192,26 +203,33 @@ export function Dialog({
             ) != null
           ),
       );
-    focusable()[0]?.focus();
+    const start = focusable()[0];
+    if (start !== undefined) start.focus();
+    else if (box.current !== null && inFront(box.current))
+      box.current.focus({ preventScroll: true });
     function onKey(event: KeyboardEvent) {
       // Escape works like Cancel, so not while a save is running. V1-060 B7: a held key counts
       // once.
       if (event.key === "Escape" && !event.repeat && !working.current)
         close.current();
-      // Tab stays inside the dialog.
-      if (event.key === "Tab") {
-        const items = focusable();
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (first === undefined || last === undefined) return;
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
+      // Tab stays inside the window in front (UX-42, T137). It goes on by itself while a control
+      // that is on comes after the focus (before it, for Shift+Tab), else round to the other end.
+      const place = box.current;
+      if (event.key !== "Tab" || place === null || !inFront(place)) return;
+      const items = focusable();
+      const from = document.activeElement;
+      if (from !== null && from !== place && !focusIsLost(place)) {
+        if (!place.contains(from)) return;
+        const side = event.shiftKey
+          ? Node.DOCUMENT_POSITION_PRECEDING
+          : Node.DOCUMENT_POSITION_FOLLOWING;
+        if (items.some((item) => from.compareDocumentPosition(item) & side))
+          return;
       }
+      event.preventDefault();
+      const next = event.shiftKey ? items[items.length - 1] : items[0];
+      if (next === undefined) place.focus({ preventScroll: true });
+      else next.focus();
     }
     document.addEventListener("keydown", onKey);
     return () => {
@@ -257,6 +275,7 @@ export function Dialog({
         }
         ref={box}
         role="dialog"
+        tabIndex={-1}
       >
         <h2 id={headingId}>{title}</h2>
         {asking && (
@@ -295,6 +314,25 @@ export function Dialog({
         )}
       </div>
     </div>
+  );
+}
+
+/** This window is the one in front, on the page that is shown: a page that is left stays mounted. */
+function inFront(place: HTMLElement): boolean {
+  const windows = [...document.querySelectorAll('[role="dialog"]')].filter(
+    (one) => one.closest("[hidden]") === null,
+  );
+  return windows[windows.length - 1] === place;
+}
+
+/** Nothing has the focus, or a control of this window that is off still has it: a browser takes it
+ * from there only a moment later. */
+function focusIsLost(place: HTMLElement): boolean {
+  const at = document.activeElement;
+  return (
+    at === null ||
+    at === document.body ||
+    (place.contains(at) && at.matches(":disabled"))
   );
 }
 

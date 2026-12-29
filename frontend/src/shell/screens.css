@@ -1153,6 +1153,10 @@ table.ui-table a.ui-no {
   box-shadow: var(--shadow);
   color: var(--text);
 }
+/* The window holds the focus while its buttons are off (UX-42); it is no control, so no ring. */
+.ui-dlg:focus {
+  outline: none;
+}
 
 .ui-dlg h2 {
   margin: 0;
