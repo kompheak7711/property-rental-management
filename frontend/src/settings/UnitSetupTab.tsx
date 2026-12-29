@@ -24,7 +24,7 @@ import {
 } from "../parkingClient";
 import { usdFromCents } from "../shell/format";
 import { Icon } from "../shell/icons";
-import { Chip, Dialog } from "../shell/ui";
+import { Chip, Dialog, SignButton } from "../shell/ui";
 import type { Language } from "../signInText";
 import {
   type UnitApi,
@@ -649,7 +649,7 @@ export function UnitSetupTab({
           <p className="ui-empty">{sst(language, "set_none_units")}</p>
         ) : (
           <div className="ui-tablewrap">
-            <table className="ui-table">
+            <table className="ui-table ui-rows">
               <thead>
                 <tr>
                   <th scope="col">{sst(language, "uf20_order")}</th>
@@ -683,33 +683,30 @@ export function UnitSetupTab({
                         {count ?? (used ? sst(language, "in_use") : "0")}
                       </td>
                       {manage && (
-                        <td>
-                          <span className="ui-actions">
-                            <button
-                              aria-label={`${sst(language, "cf_edit")}: ${name}`}
-                              className="ui-btn link"
+                        <td className="ui-signs">
+                          <span>
+                            <SignButton
+                              icon="pen"
+                              name={sst(language, "cf_edit")}
                               onClick={() => {
                                 setProblem(null);
                                 setToast(null);
                                 setEditing({ kind, item });
                               }}
-                              type="button"
-                            >
-                              {sst(language, "cf_edit")}
-                            </button>
+                              record={name}
+                            />
                             {!used && (
-                              <button
-                                aria-label={`${sst(language, "set_remove")}: ${name}`}
-                                className="ui-btn link"
+                              <SignButton
+                                icon="x"
+                                name={sst(language, "set_remove")}
                                 onClick={() => {
                                   setProblem(null);
                                   setToast(null);
                                   setRemoving(item);
                                 }}
-                                type="button"
-                              >
-                                {sst(language, "set_remove")}
-                              </button>
+                                record={name}
+                                red
+                              />
                             )}
                           </span>
                         </td>

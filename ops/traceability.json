@@ -73381,6 +73381,17 @@
       "notes": "Settings Unit setup shows Parking Types and a price a month for Unit Types and Parking Types; Price saves or clears it."
     },
     {
+      "test_id": "TEST-FE-3026",
+      "upstream_ids": [
+        "DL-446",
+        "UI-007"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/settings/UnitSetupTab.test.tsx",
+      "status": "implemented",
+      "notes": "UX-60 on Settings, Unit setup (task T131): in the tables of Buildings and of Unit features each step is a sign alone, the pen for Edit and the x for Remove. Its tooltip is the step, its name for a screen reader is the step with the record, and a press opens the dialog of that record."
+    },
+    {
       "test_id": "TEST-FE-2336",
       "upstream_ids": [
         "DL-253",

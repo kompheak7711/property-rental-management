@@ -810,6 +810,43 @@ export function Skeleton({
 }
 
 /**
+ * UX-60 (DL-446): a step in a row of a list as a sign alone, for a page in the new design. The
+ * step is its tooltip, and the step with the record is its name for a screen reader. A table with
+ * these signs has the class `ui-rows`, and the cell that holds them `ui-signs` (screens.css).
+ */
+export function SignButton({
+  icon,
+  name,
+  record,
+  red = false,
+  disabled = false,
+  onClick,
+}: {
+  icon: ShellIcon;
+  /** The step ("Edit"). */
+  name: string;
+  /** The record the step is for ("Building Two"). */
+  record: string;
+  /** A step that deletes, ends or undoes a record (UX-11). */
+  red?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      aria-label={`${name}: ${record}`}
+      className={red ? "ui-sign red" : "ui-sign"}
+      disabled={disabled}
+      onClick={onClick}
+      title={name}
+      type="button"
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+/**
  * Property fix 1 (owner 14/11/2026): a row's buttons in one small menu ("Change ▾"), so a table
  * row stays one line high. The list is drawn fixed on the screen under (or over) its button, so
  * a table box that scrolls never cuts it. It closes after a choice, a click outside, Escape, or

@@ -21,7 +21,7 @@ import {
   buildingName,
 } from "../buildingClient";
 import { Icon } from "../shell/icons";
-import { Dialog } from "../shell/ui";
+import { Dialog, SignButton } from "../shell/ui";
 import type { Language } from "../signInText";
 import { sst } from "./text";
 
@@ -322,7 +322,7 @@ export function BuildingsCard({
           )}
         </header>
         <div className="ui-tablewrap">
-          <table className="ui-table">
+          <table className="ui-table ui-rows">
             <thead>
               <tr>
                 <th scope="col">{sst(language, "uf20_name")}</th>
@@ -359,33 +359,30 @@ export function BuildingsCard({
                     </td>
                     <td className="ui-num num">{building.unit_count}</td>
                     {manage && (
-                      <td>
-                        <span className="ui-actions">
-                          <button
-                            aria-label={`${sst(language, "cf_edit")}: ${name}`}
-                            className="ui-btn link"
+                      <td className="ui-signs">
+                        <span>
+                          <SignButton
+                            icon="pen"
+                            name={sst(language, "cf_edit")}
                             onClick={() => {
                               setProblem(null);
                               setToast(null);
                               setEditing({ building });
                             }}
-                            type="button"
-                          >
-                            {sst(language, "cf_edit")}
-                          </button>
+                            record={name}
+                          />
                           {removable && (
-                            <button
-                              aria-label={`${sst(language, "set_remove")}: ${name}`}
-                              className="ui-btn link"
+                            <SignButton
+                              icon="x"
+                              name={sst(language, "set_remove")}
                               onClick={() => {
                                 setProblem(null);
                                 setToast(null);
                                 setRemoving(building);
                               }}
-                              type="button"
-                            >
-                              {sst(language, "set_remove")}
-                            </button>
+                              record={name}
+                              red
+                            />
                           )}
                         </span>
                       </td>

@@ -21,6 +21,7 @@ import {
   BuildingRefusedError,
 } from "../buildingClient";
 import { ParkingError } from "../parkingClient";
+import { Icon } from "../shell/icons";
 import { UnitSetupTab } from "./UnitSetupTab";
 
 afterEach(() => {
@@ -819,5 +820,60 @@ describe("Settings: Unit setup", () => {
       ),
     ).toBeInTheDocument();
     expect(api.setupLists.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it("TEST-FE-3026 in the tables of Buildings and Unit features each step is a sign alone: the pen for Edit and the x for Remove, with the step as its tooltip and the step with the record as its name; a press opens the dialog of that record (UX-60, DL-446)", async () => {
+    const drawing = (name: "pen" | "x") => {
+      const { container, unmount } = render(<Icon name={name} />);
+      const lines = container.querySelector("svg")?.innerHTML;
+      unmount();
+      return lines;
+    };
+    const signs = { Edit: drawing("pen"), Remove: drawing("x") };
+    show(
+      apiOf(),
+      "en",
+      cleaningOf(),
+      buildingsOf([CHETANA, building("building-2", "Building Two")]),
+    );
+    await screen.findByRole("region", { name: "Buildings" });
+
+    const problems: string[] = [];
+    const check = (
+      listName: string,
+      step: "Edit" | "Remove",
+      record: string,
+      dialogName: string,
+    ) => {
+      const name = `${step}: ${record}`;
+      const button = within(list(listName)).getByRole("button", { name });
+      const say = (problem: string) => {
+        problems.push(`${listName}: "${name}" ${problem} (UX-60)`);
+      };
+      const words = button.textContent;
+      if (words !== "") say(`shows the words "${words}", not a sign alone`);
+      else if (button.querySelector("svg")?.innerHTML !== signs[step])
+        say(`does not show the sign "${step === "Edit" ? "pen" : "x"}"`);
+      if (button.title !== step)
+        say(`has the tooltip "${button.title}", not "${step}"`);
+      fireEvent.click(button);
+      const dialog = screen.getByRole("dialog", { name: dialogName });
+      if (step === "Edit")
+        expect(
+          within(dialog).getByLabelText<HTMLInputElement>(/Name in English/)
+            .value,
+        ).toBe(record);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    };
+
+    check("Buildings", "Edit", "CHETANA Residence", "Edit · CHETANA Residence");
+    check("Buildings", "Edit", "Building Two", "Edit · Building Two");
+    check("Buildings", "Remove", "Building Two", "Remove · Building Two");
+    await openTab("Unit features");
+    check("Unit features", "Edit", "Bedroom", "Edit · Unit feature");
+    check("Unit features", "Edit", "Terrace", "Edit · Unit feature");
+    check("Unit features", "Remove", "Terrace", "Remove · Terrace");
+    expect(problems, problems.join("\n")).toEqual([]);
   });
 });

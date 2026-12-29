@@ -36,6 +36,8 @@
 // Building box with a notice and Retry (check 25, UX-45).
 // When one Unit could not be loaded, its page says so with Retry, not that it was not found (check
 // 27, UX-45).
+// The tables of Buildings and of Unit features have the new rows, and their steps are signs alone
+// (check 28, UX-60, UX-71, UX-73).
 // After New Unit got no clear answer, a message over the Units list says so, with Retry and a link to
 // the Unit (check 29, UX-45).
 // While a table scrolls, its column headings stay in view, nothing covers them and each row name
@@ -2241,6 +2243,287 @@ for (const [width, height] of [
     expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
   });
 }
+
+// 28. The new rows and signs on Settings, Unit setup (T131, UX-60, UX-71, UX-73): the tables of
+//     Buildings and of Unit features, with the made-up buildings of check 25 and two made-up
+//     features; one building and one feature have a Khmer name, and the feature in use has no
+//     Remove. Each step in a row is a sign alone of 22 px, with no border and no fill, in the text
+//     colour, or red for Remove, in a press area of 44 × 44 px; the steps of a row are on one line.
+//     A row is at least 48 px high, its cells have 12 px above and below and 16 px at the sides, and
+//     the signs do not make it higher. The column names are 14 px at medium weight and stand at the
+//     top. Tab goes from the button Add to each sign in turn, and each shows the focus ring. The card
+//     and the page are not wider than the window. 0.5 px is allowed for a size. One picture of
+//     Buildings and one of Unit features at each size and look, taken before anything is measured;
+//     a table that is wider than its box is first slid to its signs.
+const SIGN_BUILDINGS = MADE_UP_BUILDINGS.map((building, index) => ({
+  ...building,
+  name_km: index === 0 ? null : "អគារ ២",
+}));
+const SIGN_UNIT_SETUP = {
+  ...MADE_UP_UNIT_SETUP,
+  lists: {
+    ...MADE_UP_UNIT_SETUP.lists,
+    UNIT_FEATURE: [
+      {
+        ...madeUpSetupItem("UNIT_FEATURE", "BEDROOM", "Bedroom"),
+        name_km: "បន្ទប់គេង",
+        in_use: true,
+      },
+      madeUpSetupItem("UNIT_FEATURE", "TERRACE", "Terrace"),
+    ],
+  },
+};
+const SIGN_LISTS = [
+  {
+    list: "Buildings",
+    steps: [
+      "Edit: Building One",
+      "Remove: Building One",
+      "Edit: Building Two",
+      "Remove: Building Two",
+    ],
+  },
+  {
+    list: "Unit features",
+    steps: ["Edit: Bedroom", "Edit: Terrace", "Remove: Terrace"],
+  },
+] as const;
+
+/** Runs in the page: what is wrong with the rows, the signs and the column names of one card. */
+function rowsAndSigns(card: Element): string[] {
+  const problems: string[] = [];
+  const px = (value: number) => String(Math.round(value * 10) / 10);
+  const is = (value: number, wanted: number) => Math.abs(value - wanted) <= 0.5;
+  const clear = (colour: string) =>
+    colour === "transparent" || /^rgba\(.*, 0\)$/.test(colour);
+  /** The colour a CSS setting has here, in the look that is on. */
+  const setting = (name: string) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(${name})`;
+    card.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  };
+
+  // The last column has only a name for a screen reader.
+  const names = [...card.querySelectorAll("thead th")].filter(
+    (th) => th.querySelector(".ui-sr") === null,
+  );
+  if (names.length === 0) problems.push("the table has no column names");
+  const tops: number[] = [];
+  for (const th of names) {
+    const name = `the column name "${th.textContent}"`;
+    const style = getComputedStyle(th);
+    if (style.verticalAlign !== "top")
+      problems.push(
+        `${name} stands at the ${style.verticalAlign} of its row, not at the top (UX-73)`,
+      );
+    if (style.fontSize !== "14px" || style.fontWeight !== "500")
+      problems.push(
+        `${name} is ${style.fontSize} at weight ${style.fontWeight}, not 14px at 500 (UX-73)`,
+      );
+    const range = document.createRange();
+    range.selectNodeContents(th);
+    const line = range.getClientRects()[0];
+    if (line !== undefined) tops.push(line.top);
+  }
+  if (Math.max(...tops) - Math.min(...tops) > 1)
+    problems.push("the column names do not start on one line (UX-73)");
+
+  for (const row of card.querySelectorAll("tbody tr")) {
+    const steps = [...row.querySelectorAll("button")];
+    const label = (step: Element) =>
+      step.getAttribute("aria-label") ?? step.textContent;
+    const first = steps[0];
+    const name = `the row "${first === undefined ? row.textContent : label(first).replace(/^[^:]*: /, "")}"`;
+
+    const height = row.getBoundingClientRect().height;
+    for (const step of steps) step.style.display = "none";
+    const bare = row.getBoundingClientRect().height;
+    for (const step of steps) step.style.display = "";
+    if (height < 47.5)
+      problems.push(`${name} is ${px(height)} px high, under 48 (UX-71)`);
+    // 1 px more is the line under the row.
+    if (height > Math.max(bare, 48) + 1.5)
+      problems.push(
+        `the steps make ${name} ${px(height)} px high; without them it is ${px(bare)} px (UX-71)`,
+      );
+    for (const cell of row.querySelectorAll("td")) {
+      const style = getComputedStyle(cell);
+      const [top, right, bottom, left] = [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ].map(parseFloat) as [number, number, number, number];
+      const signs = cell.querySelector("button") !== null;
+      const space = `${px(top)} px above, ${px(bottom)} px below and ${px(left)} and ${px(right)} px at the sides`;
+      if (
+        !is(left, 16) ||
+        !is(right, 16) ||
+        (!signs && (!is(top, 12) || !is(bottom, 12)))
+      )
+        problems.push(
+          `${name}: ${signs ? "the cell with the steps" : `the cell "${cell.textContent}"`} has ${space}, not ${signs ? "16 at the sides" : "12, 12 and 16"} (UX-71)`,
+        );
+    }
+
+    const places = steps.map((step) => step.getBoundingClientRect().top);
+    if (places.length > 1 && Math.max(...places) - Math.min(...places) > 1)
+      problems.push(`${name}: its steps are not on one line (UX-60)`);
+    for (const step of steps) {
+      const named = `the step "${label(step)}"`;
+      const box = step.getBoundingClientRect();
+      if (!is(box.width, 44) || !is(box.height, 44))
+        problems.push(
+          `${named} is ${px(box.width)} × ${px(box.height)} px to press, not 44 × 44 (UX-60)`,
+        );
+      const words = step.innerText.trim();
+      if (words !== "") {
+        problems.push(
+          `${named} shows the words "${words}", not a sign alone (UX-60)`,
+        );
+        continue;
+      }
+      const sign = step.querySelector("svg")?.getBoundingClientRect();
+      if (sign === undefined) problems.push(`${named} shows no sign (UX-60)`);
+      else if (!is(sign.width, 22) || !is(sign.height, 22))
+        problems.push(
+          `${named} has a sign of ${px(sign.width)} × ${px(sign.height)} px, not 22 (UX-60)`,
+        );
+      const style = getComputedStyle(step);
+      if (parseFloat(style.borderTopWidth) > 0 && !clear(style.borderTopColor))
+        problems.push(`${named} has a border (UX-60)`);
+      if (!clear(style.backgroundColor) || style.backgroundImage !== "none")
+        problems.push(`${named} has a fill (UX-60)`);
+      const colour = label(step).startsWith("Remove") ? "--err" : "--text";
+      if (style.color !== setting(colour))
+        problems.push(
+          `${named} is ${style.color}, not ${setting(colour)} (${colour})`,
+        );
+    }
+  }
+
+  const rect = card.getBoundingClientRect();
+  if (rect.left < -1 || rect.right > window.innerWidth + 1)
+    problems.push(
+      `the card goes from ${px(rect.left)} to ${px(rect.right)} px in a ${px(window.innerWidth)} px window`,
+    );
+  const wide = Math.max(
+    document.documentElement.scrollWidth,
+    document.body.scrollWidth,
+  );
+  if (wide > window.innerWidth + 1)
+    problems.push(
+      `the page is ${px(wide)} px wide in a ${px(window.innerWidth)} px window`,
+    );
+  return problems;
+}
+
+for (const [width, height, looks] of [
+  [320, 568, ["light"]],
+  [360, 740, ["light"]],
+  [390, 844, ["light", "dark"]],
+  [768, 1024, ["light"]],
+  [1024, 768, ["light"]],
+  [1440, 900, ["light", "dark"]],
+] as const)
+  for (const look of looks) {
+    const title = `new rows and signs, Unit setup, en ${look} at ${String(width)}×${String(height)}`;
+    test(title, async ({ page }) => {
+      const settings = SCREENS.find(
+        (item) => item.name === "settings-business",
+      );
+      if (settings === undefined) throw new Error("no screen settings");
+      await page.emulateMedia({ colorScheme: look });
+      await page.setViewportSize({ width, height });
+      await open(
+        page,
+        { ...settings, hash: "#/settings/units" },
+        { "chetana.language": "en" },
+      );
+      await page.route(
+        (url) =>
+          /^\/properties\/[^/]+\/(buildings|unit-setup)$/.test(url.pathname),
+        async (route) => {
+          const buildings = new URL(route.request().url()).pathname.endsWith(
+            "/buildings",
+          );
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              data: buildings
+                ? { items: SIGN_BUILDINGS, can_manage: true }
+                : SIGN_UNIT_SETUP,
+            }),
+          });
+        },
+      );
+      await page.reload();
+      const lists = page.getByRole("group", { name: "Unit setup lists" });
+      await expect(
+        lists,
+        `${title}: Unit setup did not open on the recorded data`,
+      ).toBeVisible({ timeout: 30_000 });
+
+      const problems: string[] = [];
+      for (const { list, steps } of SIGN_LISTS) {
+        await lists.getByRole("button", { name: list, exact: true }).click();
+        const card = page.getByRole("region", { name: list, exact: true });
+        await expect(
+          card.locator("tbody tr"),
+          `${title}: ${list} does not show its two made-up rows`,
+        ).toHaveCount(2);
+        await card.evaluate((el) => {
+          el.scrollIntoView({ block: "center", behavior: "instant" });
+          const box = el.querySelector(".ui-tablewrap");
+          if (box !== null) box.scrollLeft = box.scrollWidth;
+        });
+        await page.waitForTimeout(600);
+        await page.screenshot({
+          path: join(
+            SHOTS,
+            `unit-setup-signs-${look}-${String(width)}x${String(height)}-${list.toLowerCase().replaceAll(" ", "-")}.png`,
+          ),
+        });
+
+        const found = await card.evaluate(rowsAndSigns);
+        problems.push(...found.map((problem) => `${list}: ${problem}`));
+
+        // From the button Add, Tab reaches every step in turn, and each shows the ring.
+        await card.getByRole("button", { name: /^Add: / }).focus();
+        for (const step of steps) {
+          await page.keyboard.press("Tab");
+          const at = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (el === null) return { name: "nothing", ring: false };
+            const style = getComputedStyle(el);
+            return {
+              name: el.getAttribute("aria-label") ?? el.tagName.toLowerCase(),
+              ring:
+                el.matches(":focus-visible") &&
+                style.outlineStyle !== "none" &&
+                parseFloat(style.outlineWidth) >= 2 &&
+                !/^rgba\(.*, 0\)$/.test(style.outlineColor),
+            };
+          });
+          if (at.name !== step) {
+            problems.push(
+              `${list}: Tab reaches "${at.name}", not the step "${step}" (UX-42)`,
+            );
+            break;
+          }
+          if (!at.ring)
+            problems.push(
+              `${list}: the step "${step}" shows no focus ring (UX-42)`,
+            );
+        }
+      }
+      expect(problems, `${title}:\n${problems.join("\n")}`).toEqual([]);
+    });
+  }
 
 // 27. One Unit could not be loaded (T130, UX-45). The page of a made-up Unit is opened, and the read
 //     of that Unit fails (500); every other read is the recorded one. The page says that the Unit
