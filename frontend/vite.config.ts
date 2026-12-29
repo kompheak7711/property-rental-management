@@ -55,9 +55,11 @@ export default defineConfig({
       : { https: localHttps, allowedHosts: [".local", ...outsideHosts] }),
     proxy: {
       "/api": api,
-      // V1-060: the Property, Unit, Unit setup and Reservation routes have no /api/v1 prefix
-      // yet; the screens page by the # part only, so these paths never name a screen.
-      "^/(properties|units|unit-setup|reservations)/": api,
+      // V1-060: the first words of the routes that have no /api/v1 prefix yet; the screens page
+      // by the # part only, so these paths never name a screen. Every list of these words is
+      // checked against the routes by backend/tests/test_forwarded_addresses.py.
+      "^/(buildings|customers|leases|parking-spaces|properties|reservations|unit-setup|units|vehicles)/":
+        api,
     },
     // Vite's own list, and the ignored `.local` folder of the local secrets and certificate.
     fs: {

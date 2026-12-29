@@ -213,11 +213,19 @@ def test_v1_058_r2c_is_forward_only_and_follows_v1_059_part_b(migrated_database_
 def test_the_customers_page_search_finds_a_whole_id_number_and_never_shows_it(
     migrated_database_url: str,
 ) -> None:
-    """DL-078 answer 4 and its reading: whole number only; the list shows no number."""
+    """DL-078 answer 4 and its reading: whole number only; the list shows no number. The list
+    gives the phone number."""
     actor_id, property_id = committed_actor(migrated_database_url)
-    number = unique_number()
+    # The first five characters hold no digit: digits would also be read as the start of a phone
+    # number, and could find this Customer by its phone.
+    number = f"Pass {unique_number()}"
+    phone = "0995550143"
     created = CustomerService(PostgresCustomerRepository(runtime_url(), actor_id)).create(
-        uuid4(), legal_name="Searchable Person", id_document_number=number
+        uuid4(),
+        legal_name="Searchable Person",
+        phone_number=phone,
+        id_document_number=number,
+        confirmed_distinct=True,
     )
     flow = PostgresCustomerResourceFlow(runtime_url())
 
@@ -229,3 +237,7 @@ def test_the_customers_page_search_finds_a_whole_id_number_and_never_shows_it(
     assert created.customer_id in found(number)
     assert created.customer_id in found(number.lower().replace(" ", "").replace("-", ""))
     assert created.customer_id not in found(number[:5])
+
+    listed = flow.list(property_id, query=number, active=None, limit=50, cursor=None)
+    phones = {item.customer.customer_id: item.customer.phone_number for item in listed.items}
+    assert phones[created.customer_id] == phone, "the Customers list gives another phone number"

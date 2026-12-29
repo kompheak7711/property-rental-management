@@ -1204,8 +1204,8 @@ def test_postgres_list_uses_immutable_cursor_and_literal_search_pattern(
     first_id = UUID("10000000-0000-0000-0000-000000000000")
     second_id = UUID("20000000-0000-0000-0000-000000000000")
     rows: list[tuple[object, ...]] = [
-        (first_id, "Zulu", None, None, None, None, 1, None, None, property_id),
-        (second_id, "Alpha", None, None, None, None, 1, None, None, property_id),
+        (first_id, "Zulu", "0995550141", None, None, None, 1, None, None, property_id),
+        (second_id, "Alpha", "0995550142", None, None, None, 1, None, None, property_id),
     ]
     queries: list[tuple[str, tuple[object, ...]]] = []
     timeouts: list[tuple[object, ...]] = []
@@ -1273,7 +1273,10 @@ def test_postgres_list_uses_immutable_cursor_and_literal_search_pattern(
 
     assert "ORDER BY customer.id LIMIT %s" in queries[0][0]
     assert "left(customer.legal_name, 255)" in queries[0][0]
-    assert "customer.phone_number" not in queries[0][0].split(" FROM ", 1)[0]
+    assert "customer.phone_number" in queries[0][0].split(" FROM ", 1)[0], (
+        "the Customers list query does not read customer.phone_number"
+    )
+    assert first_page.items[0].customer.phone_number == "0995550141"
     assert "customer.email_address" not in queries[0][0].split(" FROM ", 1)[0]
     assert "customer.contact_address" not in queries[0][0].split(" FROM ", 1)[0]
     assert "customer.memo" not in queries[0][0].split(" FROM ", 1)[0]

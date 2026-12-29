@@ -32,7 +32,8 @@ for (const hash of hashes) {
 await context.close();
 await browser.close();
 const har = JSON.parse(readFileSync(file, "utf8"));
-const API_PATH = /^\/(api|properties|units|unit-setup|reservations)\//;
+const API_PATH =
+  /^\/(api|buildings|customers|leases|parking-spaces|properties|reservations|unit-setup|units|vehicles)\//;
 har.log.entries = har.log.entries
   .filter(
     (entry) =>

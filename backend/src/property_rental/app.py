@@ -561,7 +561,18 @@ INVOICE_API_PATH_PATTERN: Final = re.compile(
     r"one-time-charges$|one-time-charge-due-days$)|invoices(?:/|$))"
 )
 # V1-060: routes mounted without /api/v1 (the screens reach them through the same proxy).
-UNPREFIXED_API_PATHS: Final = ("/properties/", "/units/", "/unit-setup/", "/reservations/")
+# tests/test_forwarded_addresses.py compares this list and the proxy lists with the routes.
+UNPREFIXED_API_PATHS: Final = (
+    "/buildings/",
+    "/customers/",
+    "/leases/",
+    "/parking-spaces/",
+    "/properties/",
+    "/reservations/",
+    "/unit-setup/",
+    "/units/",
+    "/vehicles/",
+)
 
 LATE_PAYMENT_API_PATH_PATTERN: Final = re.compile(
     r"^/api/v1/(?:invoices/[^/]+/late-payment-(?:review|decision)$|"
@@ -1198,7 +1209,7 @@ def _add_request_middleware(app: FastAPI, logger: Logger) -> None:
             # Every other API answer that sets no caching rule of its own (login L8 review: the
             # account administration, audit, Property and Unit reads) is per person as well.
             or (request.url.path.startswith("/api/v1/") and "Cache-Control" not in response.headers)
-            # V1-060: the Property, Unit, Unit setup and Reservation routes without /api/v1.
+            # V1-060: the same for the routes without /api/v1.
             or (
                 request.url.path.startswith(UNPREFIXED_API_PATHS)
                 and "Cache-Control" not in response.headers
