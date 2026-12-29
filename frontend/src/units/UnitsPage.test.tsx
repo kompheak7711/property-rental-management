@@ -5586,7 +5586,28 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
     `${warning(place === "full page")}; ${retryNow(place === "full page")}`;
   const retryOn = (place: HistoryPlace) => pressRetry(place === "full page");
 
-  it("TEST-FE-3029 (UX-42, UX-45) a History that could not be loaded is not called “No history yet.” in the card or on the full page: a notice says so, the lines read earlier stay, and Retry reads it again", async () => {
+  /** What a History without lines says in place of them; the messages of the page do not count. */
+  function emptyHistory(place: HistoryPlace): string {
+    const heading = [
+      ...document.querySelectorAll(
+        place === "card" ? "h2" : "[data-record-title]",
+      ),
+    ].find(
+      (title) =>
+        title.textContent === (place === "card" ? "History" : "History · U201"),
+    );
+    if (heading === undefined) return `no History, ${place}`;
+    const root = place === "card" ? heading.closest("section") : document.body;
+    return (
+      [...(root?.querySelectorAll("p") ?? [])]
+        .filter((words) => words.closest(".ui-notice") === null)
+        .map((words) => words.textContent)
+        .filter((words) => [NO_HISTORY, HISTORY_PART, READING].includes(words))
+        .join(" ") || "nothing"
+    );
+  }
+
+  it("TEST-FE-3029 (UX-42, UX-45) a History that could not be loaded, or whose Unit is read again after a saved change, is not called “No history yet.” in the card or on the full page; after a failed read a notice says so, the lines read earlier stay, and Retry reads it again", async () => {
     // ---- the first read fails ----
     for (const place of HISTORY_PLACES)
       for (const [how, fault] of UNCLEAR) {
@@ -5711,6 +5732,40 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           `${historyShows(place)}; ${noticeNow(place)}`,
         );
       }
+
+      // ---- the Unit is read again after a saved change: until that worked, it is not known ----
+      for (const change of [UPDATE, STATUS, FOR_RENT])
+        for (const [how, fault] of [
+          ["works", undefined],
+          ["fails", "lost"],
+          ["fails because the sign-in ended (401)", 401],
+        ] as const) {
+          const server = await openPage();
+          const unitComes = holdReads(server);
+          await save(change);
+          if (place === "full page") await goTo(HISTORY_PAGE);
+          const state = `The ${place}, there is no line, and ${change.label} is saved`;
+          same(
+            `${state}, while the Unit is read again`,
+            READING,
+            emptyHistory(place),
+          );
+          if (fault !== undefined) server.faults.unit = fault;
+          await unitComes();
+          same(
+            `${state}, and the new read of the Unit ${how}`,
+            fault === undefined ? NO_HISTORY : HISTORY_PART,
+            emptyHistory(place),
+          );
+          if (fault !== "lost") continue;
+          delete server.faults.unit;
+          if (await retryOn(place))
+            same(
+              `${state}, and the new read of the Unit ${how}, then Retry works`,
+              NO_HISTORY,
+              emptyHistory(place),
+            );
+        }
     }
     nothingIsWrong();
   });
@@ -5753,24 +5808,66 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
   function unitPageIsQuiet(state: string) {
     same(
       `${state}, on the page of Unit U201`,
-      `${U201_PAGE}; the Unit is on the page; no window; nothing`,
-      `${window.location.hash}; ${unitShown() ? "the Unit is on the page" : "no Unit"}; ${windowNow()}; ${messageNow()}`,
+      `${U201_PAGE}; the Unit is on the page; no window; nothing; ${NOT_SAVING}`,
+      `${window.location.hash}; ${unitShown() ? "the Unit is on the page" : "no Unit"}; ${windowNow()}; ${messageNow()}; ${savingNow()}`,
     );
   }
-  /** The list with no message of New Unit and no window. */
-  function listIsQuiet(state: string, button: "on" | "off") {
+  /** The list with no message of New Unit and no window; New Unit is on. */
+  function listIsQuiet(state: string) {
     same(
       state,
-      `#/units; no window; nothing; New Unit ${button}`,
-      `${window.location.hash}; ${windowNow()}; ${messageNow()}; ${newUnitNow()}`,
+      `#/units; no window; nothing; ${NOT_SAVING}; New Unit on`,
+      `${window.location.hash}; ${windowNow()}; ${messageNow()}; ${savingNow()}; ${newUnitNow()}`,
     );
+  }
+
+  const SAVING = "A new Unit is being saved…";
+  const NOT_SAVING = "no words that a new Unit is being saved";
+  /** Where the page says that a new Unit is being saved, and if it is a status message. */
+  function savingNow(): string {
+    const count = document.body.textContent.split(SAVING).length - 1;
+    if (count === 0) return NOT_SAVING;
+    const line = [...document.querySelectorAll('[role="status"]')].find(
+      (part) => part.textContent.trim() === SAVING,
+    );
+    const list = document.querySelector(".ui-unitlist");
+    const over =
+      line !== undefined &&
+      list !== null &&
+      (line.compareDocumentPosition(list) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0;
+    return `${SAVING} ${String(count)} time, ${line === undefined ? "no status message" : "a status message"}, ${over ? "over the list" : "not over the list"}`;
+  }
+  /** The list while New Unit still saves and its window is gone. */
+  function listSaysSaving(state: string) {
+    const others = messages().filter(
+      (box) => box.textContent.trim() !== SAVING,
+    );
+    same(
+      state,
+      `#/units; no window; ${SAVING} 1 time, a status message, over the list; no other message; New Unit off`,
+      `${window.location.hash}; ${windowNow()}; ${savingNow()}; ${others.length === 0 ? "no other message" : messageNow()}; ${newUnitNow()}`,
+    );
+  }
+
+  const RETRY_LATER = "Retry when the service is available.";
+  /** The list after the first save was refused and the window was gone: one yellow message without a
+   * link or a button, with the focus, and New Unit is on again. */
+  function listSaysRefused(state: string, number: string, why: string) {
+    same(
+      state,
+      `#/units; no window; ${message("yellow", `Unit ${number} was not saved. ${why}`)}; ${NOT_SAVING}; New Unit on`,
+      `${window.location.hash}; ${windowNow()}; ${messageNow()}; ${savingNow()}; ${newUnitNow()}`,
+    );
+    focusIsOnMessage(state);
   }
   /** The list with the message that New Unit left, and no window. */
   function listSaysLeft(state: string, kind: Closed, read: ListRead) {
     same(
       `${state} (the address and the window)`,
-      "#/units; no window",
-      `${window.location.hash}; ${windowNow()}`,
+      `#/units; no window; ${NOT_SAVING}`,
+      `${window.location.hash}; ${windowNow()}; ${savingNow()}`,
     );
     overList(state, kind, read);
     focusIsOnMessage(state);
@@ -5794,7 +5891,22 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       .map((words) => words.textContent)
       .join(" ") || "nothing";
 
-  it("TEST-FE-3031 (UX-42, UX-45) when Back or Forward opens the page of a Unit, New Unit closes and what it said, or says later, waits over the list, which is read again once; a list of Units that could not be read because of an ended sign-in or a missing right says so, without Retry", async () => {
+  /** The parts of the list that are on the screen, and the button New Unit. */
+  function listParts(): string {
+    const parts = [
+      ["the table of Units", ".ui-unitlist"],
+      ["the number cards", ".ui-kpis-row"],
+      ["the Units not for rent", "#units-not-for-rent"],
+    ].flatMap(([name = "", selector = ""]) =>
+      document.querySelector(selector) === null ? [] : [name],
+    );
+    return `${parts.join(", ") || "no part of the list"}; ${newUnitNow()}`;
+  }
+  const WHOLE_LIST =
+    "the table of Units, the number cards, the Units not for rent; New Unit on";
+  const NO_LIST = "no part of the list; no New Unit button";
+
+  it("TEST-FE-3031 (UX-42, UX-45) when Back or Forward opens the page of a Unit, New Unit closes, and the list says that a save still runs, and then that the Unit is not saved, saved in part or not known; a list of Units that could not be read because of an ended sign-in or a missing right says so, without Retry, and without the right only the list goes", async () => {
     for (const way of WAYS) {
       // ---- New Unit says "not known" or "saved in part", and then the page of a Unit opens ----
       for (const kind of [IS_THERE, IS_NOT_THERE, IN_PART])
@@ -5836,7 +5948,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           // It was seen now, so it does not come a second time, and New Unit starts new.
           await toUnit(way);
           await toList(way);
-          listIsQuiet(`${back}, then away and back once more`, "on");
+          listIsQuiet(`${back}, then away and back once more`);
           if (dialogNow() !== null) continue;
           await press("New Unit");
           const number =
@@ -5847,7 +5959,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
             `${windowNow()}, the number "${number ?? "is not there"}"`,
           );
           await pressCancel();
-          listIsQuiet(`${back}, then New Unit and Cancel`, "on");
+          listIsQuiet(`${back}, then New Unit and Cancel`);
           reads(`${back}, then New Unit and Cancel`);
         }
 
@@ -5858,12 +5970,17 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           const answerComes = holdReads(server, "holdCreate");
           await pressSave();
           const before = server.listReads;
-          await toUnit(way);
           const state = `${kind.what}, with an answer that comes only after ${way}`;
+          same(
+            `${state}, while New Unit is open and saves`,
+            `a window; ${NOT_SAVING}`,
+            `${dialogNow() === null ? "no window" : "a window"}; ${savingNow()}`,
+          );
+          await toUnit(way);
           unitPageIsQuiet(state);
           if (onList) {
             await toList(way);
-            listIsQuiet(`${state}, on the list before the answer`, "off");
+            listSaysSaving(`${state}, on the list before the answer`);
           }
           const listComes = holdReads(server, "holdList");
           await answerComes();
@@ -5882,31 +5999,68 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           );
         }
 
-      // A refusal that comes so late saved nothing: New Unit is on again, and it is not said.
-      const refused = await openBeside(way, { create: 422, chosen: [] });
-      const refusalComes = holdReads(refused.server, "holdCreate");
-      await refused.save();
-      await toUnit(way);
-      await toList(way);
-      let state = `The Unit is refused (422) only after ${way}`;
-      listIsQuiet(`${state}, on the list before the answer`, "off");
-      await refusalComes();
-      listIsQuiet(`${state}, on the list after the answer`, "on");
+      // ---- a refusal that comes so late: nothing was saved, and the list says so and why ----
+      for (const [number, fault, why] of [
+        ["U203", 422, CHECK_DETAILS],
+        // The list has a Unit with this number, and still there is no link to it.
+        ["U301", 422, CHECK_DETAILS],
+        ["U203", 401, RETRY_LATER],
+        ["U203", 403, RETRY_LATER],
+        ["U203", 404, RETRY_LATER],
+      ] as const)
+        for (const onList of [false, true]) {
+          const app = await openBeside(way, { create: fault, chosen: [] });
+          const dialog = dialogNow();
+          if (dialog === null) throw new Error("no New Unit window");
+          fireEvent.change(within(dialog).getByLabelText(/^Unit number/), {
+            target: { value: number },
+          });
+          const refusalComes = holdReads(app.server, "holdCreate");
+          await app.save();
+          await toUnit(way);
+          const state = `Unit ${number} is refused (${String(fault)}) only after ${way}, ${onList ? "on the list" : "on the page of Unit U201"} when the answer comes`;
+          if (onList) {
+            await toList(way);
+            listSaysSaving(`${state}, before the answer`);
+          }
+          await refusalComes();
+          if (!onList) {
+            unitPageIsQuiet(state);
+            await toList(way);
+          }
+          listSaysRefused(state, number, why);
 
-      // When everything is saved, the page of the new Unit opens, as without Back.
+          // It was seen over a list that was read, so it goes with the person or with New Unit.
+          if (onList) {
+            await toUnit(way);
+            await toList(way);
+            listIsQuiet(`${state}, then away and back once more`);
+            continue;
+          }
+          await press("New Unit");
+          same(
+            `${state}, then New Unit is pressed`,
+            "a window with Save on; nothing",
+            `${windowNow()}; ${messageNow()}`,
+          );
+          await pressCancel();
+          listIsQuiet(`${state}, then New Unit and Cancel`);
+        }
+
+      // ---- when everything is saved, the page of the new Unit opens, as without Back ----
       const whole = await openBeside(way, { chosen: [] });
       const answerComes = holdReads(whole.server, "holdCreate");
       await whole.save();
       await toUnit(way);
       await answerComes();
-      state = `Everything is saved, with an answer that comes only after ${way}`;
+      let state = `Everything is saved, with an answer that comes only after ${way}`;
       same(
         state,
-        `${NEW_PAGE}; no window; ${message("green", ADDED)}`,
-        `${window.location.hash}; ${windowNow()}; ${messageNow()}`,
+        `${NEW_PAGE}; no window; ${message("green", ADDED)}; ${NOT_SAVING}`,
+        `${window.location.hash}; ${windowNow()}; ${messageNow()}; ${savingNow()}`,
       );
       await goTo("#/units");
-      listIsQuiet(`${state}, then the list`, "on");
+      listIsQuiet(`${state}, then the list`);
 
       // ---- a person who only typed: no message, no new read, and no empty window ----
       const typed = await openBeside(way, {});
@@ -5915,7 +6069,7 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       state = `Typed and never saved, then ${way}`;
       unitPageIsQuiet(state);
       await toList(way);
-      listIsQuiet(`${state}, and on the list again`, "on");
+      listIsQuiet(`${state}, and on the list again`);
       same(
         `${state}, and on the list again (what was sent, new reads of the list)`,
         "nothing, 0",
@@ -5933,10 +6087,11 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
         await app.draw(true, "property-2");
         const state = `${kind.what}, ${late ? "with an answer that comes only after another Property is opened" : "then another Property is opened"}`;
         if (answerComes !== null) {
-          listIsQuiet(`${state}, before the answer`, "off");
+          // New Unit is off here too, so the line stands here too.
+          listSaysSaving(`${state}, before the answer`);
           await answerComes();
         }
-        listIsQuiet(state, "on");
+        listIsQuiet(state);
         same(
           `${state} (the Units of the other Property)`,
           "for rent U201; not for rent none",
@@ -5952,6 +6107,32 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           `${listNow()}, ${String(app.server.listReads - before)}`,
         );
       }
+
+    // A refusal waits for its own Property too, also when the app never sent the save. The app knows
+    // that at once, so only here the window is gone before it is known.
+    for (const [how, fault, why] of [
+      ["is refused (422)", 422, CHECK_DETAILS],
+      ["could not be sent, without a sign-in token", undefined, RETRY_LATER],
+    ] as const) {
+      const app = await openNewUnit({ create: fault, chosen: [] });
+      const state = `Unit U203 ${how} only after another Property is opened`;
+      if (fault === undefined) {
+        cookie("");
+        const [button] = buttons("Save", dialogNow() ?? undefined);
+        if (button !== undefined) fireEvent.click(button);
+        await app.draw(true, "property-2");
+        same(`${state} (what was sent)`, "", app.server.writes.join(", "));
+      } else {
+        const answerComes = holdReads(app.server, "holdCreate");
+        await app.save();
+        await app.draw(true, "property-2");
+        listSaysSaving(`${state}, before the answer`);
+        await answerComes();
+      }
+      listIsQuiet(state);
+      await app.draw(true);
+      listSaysRefused(`${state}, and then its own Property again`, "U203", why);
+    }
 
     // ---- another page of the app is no page of a Unit: the window stays with its words ----
     const hidden = await saveNewUnit(IS_THERE.start);
@@ -5994,25 +6175,33 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
       );
     }
 
-    // ---- and at a later read, over the list that is there ----
+    // ---- and at a later read: after an ended sign-in the list stays, without the right it goes ----
     for (const [how, fault, why] of LIST_WHY) {
       const app = await openNewUnit({ chosen: [] });
       await pressCancel();
+      const openAgain = async () => {
+        await app.away();
+        await app.back("#/units");
+      };
+      // One Unit is not for rent now, so every part of the list is there.
+      app.server.unit = { ...app.server.unit, for_rent: false, version: 3 };
+      await openAgain();
+      const whole = `${WHOLE_LIST}; for rent U301; not for rent U201`;
+      const partsNow = () => `${listParts()}; ${listNow()}`;
+      same("The list is read (its parts)", whole, partsNow());
       app.server.faults.units = fault;
-      await app.away();
-      await app.back("#/units");
+      await openAgain();
       const state = `The list is read again when the page is opened again, and ${how}`;
       same(state, `${why}; no Retry`, `${saidOverList()}; ${retryNow()}`);
-      if (fault === 401)
-        same(
-          `${state} (the Units)`,
-          "for rent U201, U301; not for rent none",
-          listNow(),
-        );
+      same(
+        `${state} (its parts)`,
+        fault === 401 ? whole : `${NO_LIST}; for rent none; not for rent none`,
+        partsNow(),
+      );
       delete app.server.faults.units;
-      await app.away();
-      await app.back("#/units");
-      listIsQuiet(`${state}, then a read that works`, "on");
+      await openAgain();
+      listIsQuiet(`${state}, then a read that works`);
+      same(`${state}, then a read that works (its parts)`, whole, partsNow());
 
       for (const kind of [IS_THERE, IN_PART]) {
         const { server } = await saveNewUnit(kind.start);
@@ -6027,14 +6216,74 @@ describe("The page of one Unit when a read or a save fails (task T130)", () => {
           `${kind.words} ${why}; no Retry`,
           `${both.includes(said) ? `${kind.words} ${why}` : said}; ${retryNow()}`,
         );
-        same(
-          `${closed} (the button)`,
-          kind === IS_THERE ? "New Unit off" : "New Unit on",
-          newUnitNow(),
-        );
+        if (fault === 403) same(`${closed} (its parts)`, NO_LIST, listParts());
+        else
+          same(
+            `${closed} (the button)`,
+            kind === IS_THERE ? "New Unit off" : "New Unit on",
+            newUnitNow(),
+          );
         focusIsOnMessage(closed);
       }
     }
+
+    // ---- without the right only the list goes: an open New Unit and the page of a Unit stay ----
+    const listIsGone = (state: string) => {
+      same(
+        `${state} (the list)`,
+        `${LIST_NO_RIGHT}; no Retry; ${NO_LIST}`,
+        `${saidOverList()}; ${retryNow()}; ${listParts()}`,
+      );
+    };
+    for (const saving of [false, true]) {
+      const app = await openNewUnit({});
+      const typed = typedNow();
+      const answerComes = saving ? holdReads(app.server, "holdCreate") : null;
+      if (saving) await app.save();
+      await app.away();
+      app.server.faults.units = 403;
+      await app.back("#/units");
+      const state = `New Unit ${saving ? "still saves" : "is open with what was typed"}, and a later read of the list gets a 403`;
+      same(
+        `${state} (the window)`,
+        `a window with U203, FLOOR-F002, building-2, , 350, Not for rent; ${NOT_SAVING}`,
+        `${dialogNow() === null ? "no window" : `a window with ${typedNow()}`}; ${savingNow()}`,
+      );
+      same(`${state} (was it typed before)`, typed, typedNow());
+      listIsGone(state);
+      if (answerComes === null) await press("Save", dialogNow() ?? undefined);
+      else await answerComes();
+      same(
+        `${state}, and then the Unit is saved`,
+        `${NEW_PAGE}; the Unit is on the page; no window; ${ADDED}; building-2, not for rent, Rent 35000, Services svc-parking`,
+        `${window.location.hash}; ${unitShown() ? "the Unit is on the page" : "no Unit"}; ${windowNow()}; ${found([ADDED])}; ${app.onServer()}`,
+      );
+    }
+
+    const onPage = await openNewUnit({ chosen: [] });
+    await pressCancel();
+    await onPage.away();
+    const lateList = holdReads(onPage.server, "holdList");
+    await onPage.back("#/units");
+    await goTo(U201_PAGE);
+    await press(UPDATE.button);
+    const update = dialogNow();
+    if (update === null) throw new Error("no Update Unit window");
+    UPDATE.fill(update);
+    const details = card("Unit details");
+    onPage.server.faults.units = 403;
+    await lateList();
+    const pageState =
+      "The page of Unit U201 is open with Update Unit, and a later read of the list gets a 403";
+    same(
+      pageState,
+      `${U201_PAGE}; the Unit is on the page; Update Unit with ${UPDATE.shows}; ${details}`,
+      `${window.location.hash}; ${unitShown() ? "the Unit is on the page" : "no Unit"}; Update Unit with ${dialogNow()?.querySelector<HTMLTextAreaElement>("#unit-notes")?.value ?? "no window"}; ${card("Unit details")}`,
+    );
+    await pressCancel();
+    same(`${pageState}, then Cancel`, "change buttons on", changesNow());
+    await goTo("#/units");
+    listIsGone(`${pageState}, then the list`);
     nothingIsWrong();
   });
 });
