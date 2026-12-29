@@ -1,7 +1,7 @@
 // V1-058 R2: New Unit, Update Unit and Change status (DESIGN.md "Units (round 2)"; owner
 // 2026-10-24 19:24: the Unit number is fixed, the Unit Type comes from the Settings list).
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type Building,
@@ -257,14 +257,26 @@ function stepsSaid(language: Language, steps: Step[]): string {
 /** What New Unit leaves for the page when not all is saved, or that is not known. */
 export interface NewUnitLeft {
   number: string;
-  /** Null when it is not known if the Unit was saved. */
+  /** Null when it is not known if the Unit was saved, or when it was refused. */
   unit: UnitResource | null;
   words: string;
+  /** Nothing was saved, and the window was gone when that was known. */
+  refused?: boolean;
+}
+
+/** T130: how far the Save of New Unit is. The page keeps it, so it is there also when Back or Forward
+ * took the window away. */
+export interface NewUnitSend {
+  busy: boolean;
+  /** Not all is saved, or that is not known: closing the window leaves this for the page. */
+  left: NewUnitLeft | null;
 }
 
 /** New Unit: the number and floor are required; the Unit starts as Vacant. */
 export function NewUnitDialog({
   api,
+  send: { busy, left },
+  onSend,
   servicesApi,
   language,
   lists,
@@ -277,6 +289,8 @@ export function NewUnitDialog({
   preferredBuildingId = null,
 }: {
   api: UnitApi;
+  send: NewUnitSend;
+  onSend: (send: NewUnitSend) => void;
   servicesApi: RentTermsServicesApi;
   language: Language;
   lists: UnitSetupLists;
@@ -303,20 +317,26 @@ export function NewUnitDialog({
   // right after the Unit with the same Change command the Unit page uses.
   const [attempt, setAttempt] = useState(0);
   const read = useServices(servicesApi, propertyId, attempt);
-  const services = read === null || read === "failed" ? read : read.services;
+  const services =
+    read === null || typeof read === "string" ? read : read.services;
   const [rent, setRent] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [rentProblem, setRentProblem] = useState<string | null>(null);
   // V1.1 rework part 1 (owner 02/11/2026): For rent is chosen on New Unit too.
   const [forRent, setForRent] = useState(true);
-  // Not all is saved, or that is not known: closing the window leaves this for the page.
-  const [left, setLeft] = useState<NewUnitLeft | null>(null);
-  const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<{ no: boolean; floor: boolean }>({
     no: false,
     floor: false,
   });
   const [problem, setProblem] = useState<string | null>(null);
+  // Back, Forward or another Property took the window away, so it cannot show a late refusal.
+  const gone = useRef(false);
+  useLayoutEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -352,7 +372,7 @@ export function NewUnitDialog({
       setProblem(ut(language, "rt_err_many"));
       return;
     }
-    setBusy(true);
+    onSend({ busy: true, left: null });
     setProblem(null);
     // What else was chosen. Each step is sent with the version of the step before it.
     const steps = (home: string | null) => {
@@ -424,17 +444,26 @@ export function NewUnitDialog({
             return;
           }
           const words = `${stepsSaid(language, ends)} ${ut(language, "st_check")}`;
-          setLeft({ number: created.unit_number, unit, words });
+          onSend({
+            busy: false,
+            left: { number: created.unit_number, unit, words },
+          });
           setProblem(words);
-          setBusy(false);
         },
         (error: unknown) => {
-          setBusy(false);
           // Also when the Unit client never sent it, nothing was saved.
           if (
             isRefused(error) ||
             (error instanceof UnitRequestError && !error.mayBeSaved)
           ) {
+            const why = error instanceof UnitInvalidError ? "invalid" : "later";
+            const words = `${ut(language, "nu_refused", unitNumber)} ${ut(language, why)}`;
+            onSend({
+              busy: false,
+              left: gone.current
+                ? { number: unitNumber, unit: null, words, refused: true }
+                : null,
+            });
             setProblem(ut(language, refusal(error)));
             return;
           }
@@ -442,7 +471,10 @@ export function NewUnitDialog({
             language,
             steps(first).map(([key]): Step => [ut(language, key), "unsent"]),
           );
-          setLeft({ number: unitNumber, unit: null, words });
+          onSend({
+            busy: false,
+            left: { number: unitNumber, unit: null, words },
+          });
           setProblem(
             `${ut(language, "not_clear")} ${ut(language, "check_list")} ${words}`.trim(),
           );
