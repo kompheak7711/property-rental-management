@@ -272,6 +272,9 @@ const TEXT = {
   ),
   st_late: englishOnly("What you change in this window now is not sent."),
   // T130 (UX-45): what the list says once New Unit is closed.
+  nu_saving: englishOnly("A new Unit is being saved…"),
+  nu_refused: englishOnly("Unit {0} was not saved."),
+  later: englishOnly("Retry when the service is available."),
   nu_unknown: englishOnly("It is not known if Unit {0} was saved."),
   nu_reading: englishOnly("The list of Units is read again…"),
   nu_failed: englishOnly(

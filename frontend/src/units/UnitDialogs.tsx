@@ -1,7 +1,7 @@
 // V1-058 R2: New Unit, Update Unit and Change status (DESIGN.md "Units (round 2)"; owner
 // 2026-10-24 19:24: the Unit number is fixed, the Unit Type comes from the Settings list).
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type Building,
@@ -257,9 +257,11 @@ function stepsSaid(language: Language, steps: Step[]): string {
 /** What New Unit leaves for the page when not all is saved, or that is not known. */
 export interface NewUnitLeft {
   number: string;
-  /** Null when it is not known if the Unit was saved. */
+  /** Null when it is not known if the Unit was saved, or when it was refused. */
   unit: UnitResource | null;
   words: string;
+  /** Nothing was saved, and the window was gone when that was known. */
+  refused?: boolean;
 }
 
 /** T130: how far the Save of New Unit is. The page keeps it, so it is there also when Back or Forward
@@ -327,6 +329,14 @@ export function NewUnitDialog({
     floor: false,
   });
   const [problem, setProblem] = useState<string | null>(null);
+  // Back, Forward or another Property took the window away, so it cannot show a late refusal.
+  const gone = useRef(false);
+  useLayoutEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -446,7 +456,14 @@ export function NewUnitDialog({
             isRefused(error) ||
             (error instanceof UnitRequestError && !error.mayBeSaved)
           ) {
-            onSend({ busy: false, left: null });
+            const why = error instanceof UnitInvalidError ? "invalid" : "later";
+            const words = `${ut(language, "nu_refused", unitNumber)} ${ut(language, why)}`;
+            onSend({
+              busy: false,
+              left: gone.current
+                ? { number: unitNumber, unit: null, words, refused: true }
+                : null,
+            });
             setProblem(ut(language, refusal(error)));
             return;
           }

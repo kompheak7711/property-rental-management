@@ -416,15 +416,17 @@ export function UnitDetail({
   const incomplete = tenanciesFailed || historyFailed || listsWords !== false;
   // After Retry, a conflict or no clear answer the page waits for the Unit and for the list.
   const listAsked = reservationsRead === "reading";
+  const waiting = reading || listAsked;
   // The History has lines of the Leases and the Reservations too, so it is called empty only when
-  // all of them were read.
+  // the last read of all of them worked.
   const noHistory =
     tenanciesFailed || historyFailed
       ? "history_part"
-      : listAsked
+      : waiting
         ? "af_reading"
-        : "history_none";
-  const waiting = reading || listAsked;
+        : failed !== null
+          ? "history_part"
+          : "history_none";
   // Until a read works, a change would be made on old details, or made twice.
   const locked = warning !== null && (waiting || failed !== null);
   const first = warning?.[0] ?? (notice !== null && "af_saved");

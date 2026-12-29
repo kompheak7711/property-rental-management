@@ -72,6 +72,9 @@ interface PageData extends UnitsData {
   of: string;
   /** The last read of the Settings lists failed; `lists` are then older ones, or null. */
   listsFailed: boolean;
+  /** A later read was refused for a missing right: the list does not show until a read works. An
+   * open New Unit and the page of a Unit still use it. */
+  noRight?: boolean;
 }
 
 /** The list as read, but a Unit that was saved meanwhile keeps its newer version. */
@@ -134,6 +137,13 @@ interface AfterNewUnit {
   left: NewUnitLeft | null;
 }
 
+/** It is not known if the Unit was saved, so the list has to be looked at. */
+const notKnown = (left?: NewUnitLeft | null) =>
+  left?.unit === null && left.refused !== true;
+
+/** In place of the list without the right to see it: only what stands over it. */
+const OnlyTop: typeof UnitsList = ({ top }) => <>{top}</>;
+
 /** T130 (UX-42, UX-45): over the list when New Unit was closed and not all is saved, or that is not
  * known. It takes the focus when it comes, and says what the list has once it is read. */
 function NewUnitNotice({
@@ -159,15 +169,15 @@ function NewUnitNotice({
   const retry = read === "failed" || oldLists;
   const there =
     left.unit ??
-    (read === "read"
+    (read === "read" && notKnown(left)
       ? [...data.units, ...data.notForRent].find(
           (unit) => unit.unit_number === left.number,
         )
       : undefined);
   const words = [left.words];
-  if (left.unit === null) words.unshift(say("nu_unknown"));
+  if (notKnown(left)) words.unshift(say("nu_unknown"));
   if (read !== "read") words.push(say(`nu_${read}`));
-  else if (left.unit === null)
+  else if (notKnown(left))
     words.push(say(there === undefined ? "nu_none" : "nu_there"));
   if (oldLists) words.push(say("old_lists"));
   return (
@@ -288,7 +298,12 @@ export function UnitsPage({
       .catch((error: unknown) => {
         if (operation !== sequence.current) return;
         running.current = false;
-        setRead(whyFailed(error));
+        const why = whyFailed(error);
+        setRead(why);
+        if (why === "no_right")
+          setData((before) =>
+            before?.of === propertyId ? { ...before, noRight: true } : before,
+          );
         setReservationsRead("failed");
       });
     readBuildings(operation);
@@ -344,7 +359,8 @@ export function UnitsPage({
       setData((current) =>
         current?.of === unit.property_id ? withUnit(current, unit) : current,
       );
-    load();
+    // A refusal saved nothing, so the list is right.
+    if (said.left?.refused !== true) load();
     if (at !== null) openPageInAddress("units", false, at);
   }
 
@@ -356,24 +372,23 @@ export function UnitsPage({
       </div>
     );
   }
-  const cannotRead = (read === "signed_out" || read === "no_right") && (
+  const noRight = data?.noRight === true;
+  let why: UnitTextKey | null = null;
+  if (read === "signed_out" || read === "no_right") why = `nu_${read}`;
+  else if (read === "failed" && (data === null || noRight)) why = "failed";
+  else if (read === "reading" && noRight) why = "nu_reading";
+  const cannotRead = why !== null && (
     <div className="ui-notice warn" role="status">
       <Icon name="alert" />
-      <p>{ut(language, `nu_${read}`)}</p>
-    </div>
-  );
-  if (cannotRead !== false && data === null) return cannotRead;
-  if (read === "failed" && data === null) {
-    return (
-      <div className="ui-notice warn" role="status">
-        <Icon name="alert" />
-        <p>{ut(language, "failed")}</p>
+      <p>{ut(language, why)}</p>
+      {why === "failed" && (
         <button className="ui-btn" onClick={load} type="button">
           {ut(language, "retry")}
         </button>
-      </div>
-    );
-  }
+      )}
+    </div>
+  );
+  if (cannotRead !== false && data === null) return cannotRead;
   if (data === null) {
     return (
       <p className="ui-muted" role="status">
@@ -433,14 +448,13 @@ export function UnitsPage({
           units: data.units.filter(inChosen),
           notForRent: data.notForRent.filter(inChosen),
         };
+  const List: typeof UnitsList = noRight ? OnlyTop : UnitsList;
   return (
     <>
-      <UnitsList
+      <List
         data={shownData}
         language={language}
-        newUnitOff={
-          sending.busy || (shown?.left?.unit === null && read !== "read")
-        }
+        newUnitOff={sending.busy || (notKnown(shown?.left) && read !== "read")}
         onNewUnit={
           data.canManage && lists !== null
             ? () => {
@@ -451,6 +465,12 @@ export function UnitsPage({
         }
         top={
           <>
+            {/* The window shows it itself while it is open. */}
+            {sending.busy && !adding && (
+              <p className="ui-muted" role="status">
+                {ut(language, "nu_saving")}
+              </p>
+            )}
             {shown?.left == null ? (
               cannotRead
             ) : (
@@ -480,7 +500,7 @@ export function UnitsPage({
           </>
         }
       />
-      <NotForRentCard data={shownData} language={language} />
+      {!noRight && <NotForRentCard data={shownData} language={language} />}
       {adding && lists !== null && (
         <NewUnitDialog
           api={unitApi}

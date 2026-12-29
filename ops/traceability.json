@@ -73469,7 +73469,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/units/UnitsPage.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 on the History of one Unit (task T130): when its read fails, or the Leases or the Reservations fail, an empty History is not called empty, in the card and on the full page. A notice says that lines may be missing, and the lines read earlier stay, for the same Unit only. Retry reads the Unit, its History and the list again and gives the focus to the notice."
+      "notes": "UX-42 and UX-45 on the History of one Unit (task T130): when its read fails, or the Leases or the Reservations fail, an empty History is not called empty, in the card and on the full page. The same holds while the Unit is read again after a saved change, and after that read failed. A notice says that lines may be missing, and the lines read earlier stay, for the same Unit only. Retry reads the Unit, its History and the list again and gives the focus to the notice."
     },
     {
       "test_id": "TEST-FE-3031",
@@ -73481,7 +73481,7 @@
       "test_level": "UI component",
       "test_path": "frontend/src/units/UnitsPage.test.tsx",
       "status": "implemented",
-      "notes": "UX-42 and UX-45 on the list of Units (task T130): when Back or Forward opens the page of a Unit, New Unit closes, and what it said, or says after a late answer, waits over the list with the focus. The list is read again once, and New Unit is off until the answer is there. When the list could not be read because of an ended sign-in or a missing right, the page says so once, without Retry."
+      "notes": "UX-42 and UX-45 on the list of Units (task T130): when Back or Forward opens the page of a Unit, New Unit closes, and what it said, or says after a late answer, waits over the list with the focus. After an answer that is not a refusal the list is read again once. Until the answer is there New Unit is off, and the list says that a new Unit is being saved. After a late refusal it says that the Unit was not saved, and why. When the list could not be read because of an ended sign-in or a missing right, the page says so once, without Retry. Without the right the list, its number cards, the Units not for rent and the button New Unit go; what New Unit left to say, an open New Unit and the page of one Unit stay."
     },
     {
       "test_id": "TEST-FE-3033",
