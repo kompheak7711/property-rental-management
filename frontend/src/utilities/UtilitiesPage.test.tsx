@@ -2190,3 +2190,168 @@ describe("Utilities on design v81 (UI v81 module batch 4)", () => {
     ).toBeTruthy();
   });
 });
+
+describe("Utilities find a Unit by the name it has (T140)", () => {
+  /** One Electricity meter with no reading yet in each Unit, named after its Unit. */
+  function oneMeterEach(names: readonly string[]): UtilityMeter[] {
+    return names.map((name) => meter(`meter of ${name}`, name, "ELECTRICITY"));
+  }
+
+  it("TEST-FE-3032 Import sends each row to the meter of the Unit with that name: 101 alone, U101 alone, both with one row or two, and every name of the app's own blank file", async () => {
+    // rows null: the file has the names that the app gave to the blank file.
+    const cases: {
+      name: string;
+      units: string[];
+      rows: string[] | null;
+      sent: string[];
+    }[] = [
+      {
+        name: 'only 101, row "101"',
+        units: ["101"],
+        rows: ["101"],
+        sent: ['row "101" to the meter of 101'],
+      },
+      {
+        name: 'only U101, row "101"',
+        units: ["U101"],
+        rows: ["101"],
+        sent: ['row "101" to the meter of U101'],
+      },
+      {
+        name: 'both, row "101"',
+        units: ["101", "U101"],
+        rows: ["101"],
+        sent: ['row "101" to the meter of 101'],
+      },
+      {
+        name: 'both, rows "101" and "U101"',
+        units: ["101", "U101"],
+        rows: ["101", "U101"],
+        sent: [
+          'row "101" to the meter of 101',
+          'row "U101" to the meter of U101',
+        ],
+      },
+      {
+        name: "the app's own blank file with 101, A 101 and G01",
+        units: ["101", "A 101", "G01"],
+        rows: null,
+        sent: [
+          'row "101" to the meter of 101',
+          'row "A 101" to the meter of A 101',
+          'row "G01" to the meter of G01',
+        ],
+      },
+    ];
+    for (const { name, units, rows, sent } of cases) {
+      let inFile: readonly string[] = rows ?? [];
+      const blankSheet = vi.fn(
+        (_property: string, names: readonly string[]) => {
+          inFile = names;
+          // Only the names matter here, so the download itself never ends.
+          return new Promise<Blob>(() => undefined);
+        },
+      );
+      // Each row has a reading of its own (10, 11, 12), which tells the rows apart.
+      const readSheet = vi.fn(() =>
+        sheetOf(
+          inFile.map((text, index) => ({
+            row: index + 2,
+            unit: text,
+            electricity: String(10 + index),
+            water: "",
+          })),
+        )(),
+      );
+      const meterOf = new Map<string, string>();
+      const recordBatch = vi.fn(
+        (_property: string, _mode: string, items: BatchReadingInput[]) => {
+          for (const item of items)
+            meterOf.set(item.reading.reading_value, item.meter_id);
+          return Promise.resolve(
+            items.map(
+              (item, index): BatchReadingResult => ({
+                index,
+                idempotency_key: item.idempotency_key,
+                status: "SUCCEEDED",
+                reading: reading(
+                  item.meter_id,
+                  item.reading.reading_date,
+                  item.reading.reading_value,
+                ),
+                error: null,
+              }),
+            ),
+          );
+        },
+      );
+      show({
+        api: utilityApi(
+          { blankSheet, readSheet, recordBatch },
+          oneMeterEach(units),
+        ),
+        units: units.map((number) => unit(number, "1", "VACANT")),
+      });
+      if (rows === null) {
+        // openCheck presses Import once more; the window is then open already and stays.
+        fireEvent.click(await screen.findByRole("button", { name: /^Import/ }));
+        fireEvent.click(
+          screen.getByRole("button", { name: /Download the blank file/ }),
+        );
+        expect(blankSheet).toHaveBeenCalledTimes(1);
+      }
+      const dialog = await openCheck();
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Confirm readings" }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect
+        .soft(
+          inFile.map((text, index) => {
+            const to = meterOf.get(String(10 + index));
+            return `row "${text}" ${to === undefined ? "to no meter" : `to the ${to}`}`;
+          }),
+          `Import, ${name}`,
+        )
+        .toEqual(sent);
+      cleanup();
+    }
+  });
+
+  it("TEST-FE-3034 The Unit box shows the Unit with the typed name: 101 typed with 101 alone, with U101 alone and with both, on Meter readings and on Meters", async () => {
+    // G01 is there in every case, so a list that was not filtered shows it too.
+    const cases = [
+      { name: "only 101", units: ["101", "G01"], shows: "101" },
+      { name: "only U101", units: ["U101", "G01"], shows: "U101" },
+      { name: "both", units: ["101", "U101", "G01"], shows: "101" },
+    ];
+    for (const [tab, hash] of [
+      ["Meter readings", "#/utilities"],
+      ["Meters", "#/utilities/meters"],
+    ] as const) {
+      for (const { name, units, shows } of cases) {
+        window.location.hash = hash;
+        show({
+          api: utilityApi({}, oneMeterEach(units)),
+          units: units.map((number) => unit(number, "1", "VACANT")),
+        });
+        const box = await screen.findByLabelText("Unit");
+        const listed = () =>
+          [...document.querySelectorAll("tbody tr")].map(
+            (row) => row.querySelector("b")?.textContent,
+          );
+        expect(listed()).toHaveLength(units.length);
+        fireEvent.change(box, { target: { value: "101" } });
+        fireEvent.submit(box);
+        // The message of the box when it found no Unit, else the Units of the list.
+        const message = screen.queryByRole("alert")?.textContent;
+        expect
+          .soft(message ?? listed().join(", "), `${tab}, ${name}, "101" typed`)
+          .toBe(shows);
+        cleanup();
+      }
+    }
+  });
+});
