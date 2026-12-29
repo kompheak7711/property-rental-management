@@ -32,6 +32,7 @@
 // A form that opens from another form on a phone stays open (check 23), and one Back closes it.
 // When the confirm step of Receive payment closes after no clear answer, the warning on the form is
 // in view (check 24, UX-42, UX-45).
+// While a press in a window runs, and after its answer, the focus and Tab stay in it (check 30, UX-42).
 // When the list of buildings could not be loaded, the open menu says so, and New Unit shows the
 // Building box with a notice and Retry (check 25, UX-45).
 // When one Unit could not be loaded, its page says so with Retry, not that it was not found (check
@@ -49,7 +50,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { loadFixture, replay } from "./replay";
 import { SCREENS, SIZES, type Screen } from "./screens";
@@ -2075,6 +2076,281 @@ for (const [width, height] of [
     ).toEqual([]);
   });
 }
+
+// 30. The focus stays in the shared window (T137, UX-42), at 1440×900 and by keyboard only. Two
+//     windows: the confirm step of Receive payment, where every control goes off while the press
+//     runs, and the Start window of a Joint Inspection, where the search box before the pressed
+//     button stays on. The answer is held: the focus is in the window, Tab and Shift+Tab, three
+//     times each, stay inside, and Enter and Space send nothing. Then the server answers 503: the
+//     focus is still in the window, and one Shift+Tab stays inside; in Receive payment it reaches
+//     the button "Receive payment". One request was sent in all. The Inspections page is not
+//     recorded, so its lists, one Lease and the right to record an inspection are made up.
+interface FocusPlace {
+  /** On the window, or on something in it that is not off. */
+  inside: boolean;
+  name: string;
+}
+
+/** Runs in the page: what has the focus. */
+function focusPlace(): FocusPlace {
+  const el = document.activeElement;
+  if (el === null || el === document.body)
+    return { inside: false, name: "nothing" };
+  if (el.getAttribute("role") === "dialog")
+    return { inside: true, name: "the window" };
+  const words =
+    el.getAttribute("aria-label") ??
+    (el instanceof HTMLInputElement
+      ? el.labels?.[0]?.textContent
+      : el.textContent) ??
+    "";
+  return {
+    inside: el.closest('[role="dialog"]') !== null && !el.matches(":disabled"),
+    name: `"${words.trim().replace(/\s+/g, " ").slice(0, 40)}" (${el.tagName.toLowerCase()})`,
+  };
+}
+
+/** Walks through the open window while its answer is held, and once more after `answer`. */
+async function focusProblems(
+  page: Page,
+  shot: string,
+  sent: () => number,
+  answer: () => Promise<void>,
+  /** What one Shift+Tab reaches after the answer, where only one place is right. */
+  reaches?: string,
+): Promise<string[]> {
+  const problems: string[] = [];
+  const look = async (when: string): Promise<FocusPlace> => {
+    const place = await page.evaluate(focusPlace);
+    if (!place.inside)
+      problems.push(
+        `${when}: the focus is outside the window, on ${place.name}`,
+      );
+    return place;
+  };
+  // The browser takes the focus from a control that is off a moment later.
+  await page.waitForTimeout(300);
+  await look("the press runs");
+  await page.screenshot({ path: join(SHOTS, `${shot}.png`) });
+  for (const key of ["Tab", "Shift+Tab"])
+    for (const time of [1, 2, 3]) {
+      await page.keyboard.press(key);
+      await look(`the press runs, ${key} ${String(time)}`);
+    }
+  for (const key of ["Enter", "Space"]) {
+    // Outside the window the key would press something on the page behind.
+    if ((await page.evaluate(focusPlace)).inside)
+      await page.keyboard.press(key);
+    else problems.push(`the press runs: ${key} was not tried in the window`);
+  }
+  await answer();
+  await page.waitForTimeout(300);
+  await look("after a 503");
+  await page.keyboard.press("Shift+Tab");
+  const place = await look("after a 503, Shift+Tab");
+  if (reaches !== undefined && place.inside && place.name !== reaches)
+    problems.push(
+      `after a 503, Shift+Tab: the focus is on ${place.name}, not on ${reaches}`,
+    );
+  if (sent() !== 1)
+    problems.push(`${String(sent())} requests were sent, not 1`);
+  return problems;
+}
+
+/** Holds the answer to a save, then gives a 503. */
+function heldAnswer() {
+  let sent = 0;
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return {
+    sent: () => sent,
+    release: () => {
+      release();
+    },
+    fulfill: async (route: Route) => {
+      sent += 1;
+      await released;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: "{}",
+      });
+    },
+  };
+}
+
+test("focus stays in the window, Receive payment, en at 1440×900", async ({
+  page,
+}) => {
+  const what = "focus stays in the window, Receive payment";
+  const screen = SCREENS.find((item) => item.name === "receive-payment");
+  if (screen === undefined) throw new Error("no screen receive-payment");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The app sends no save without a sign-in token; this one is made up.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => "__Host-prm_csrf=made-up-token",
+    });
+  });
+  await open(page, screen, { "chetana.language": "en" });
+  const held = heldAnswer();
+  await page.route(
+    (url) => url.pathname.endsWith("/payments/receive"),
+    held.fulfill,
+  );
+  const form = page.locator("form").filter({ has: page.locator("#rp-amt") });
+  // The first tick box: the list of what the Customer owes is there.
+  await expect(form.locator("#rp-pf-first")).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(600);
+  await form.locator("#rp-amt").fill("100.00");
+  await form.getByRole("button", { name: "Receive payment" }).press("Enter");
+
+  const step = page.getByRole("dialog", { name: "Receive this payment?" });
+  await expect(
+    step.getByRole("button", { name: "Cancel", exact: true }),
+    `${what}: the confirm step does not open with the focus on Cancel`,
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    step.getByRole("button", { name: "Receive payment" }),
+    `${what}: Tab does not go from Cancel to the main button`,
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(held.sent, { message: `${what}: the payment was not sent` })
+    .toBe(1);
+
+  const problems = await focusProblems(
+    page,
+    "focus-in-window-receive-payment",
+    held.sent,
+    async () => {
+      held.release();
+      await expect(
+        step.getByRole("alert"),
+        `${what}: the confirm step does not say that the result is not known`,
+      ).toContainText("it is not known whether the payment was saved");
+    },
+    '"Receive payment" (button)',
+  );
+  expect(problems, `${what}:\n${problems.join("\n")}`).toEqual([]);
+});
+
+test("focus stays in the window, Start an inspection, en at 1440×900", async ({
+  page,
+}) => {
+  const what = "focus stays in the window, Start an inspection";
+  const recorded = SCREENS.find((item) => item.name === "receive-payment");
+  if (recorded === undefined) throw new Error("no screen receive-payment");
+  const access = loadFixture(recorded.fixture).get(
+    "GET /api/v1/identity/me/access",
+  )?.response.content.text;
+  if (access === undefined) throw new Error("no recorded rights");
+  const rights = JSON.parse(access) as {
+    data: { capabilities: { capability: string; property_ids: string[] }[] };
+  };
+  rights.data.capabilities.push({
+    capability: "joint_inspections.record",
+    property_ids: rights.data.capabilities[0]?.property_ids ?? [],
+  });
+  const lists = {
+    as_of: "2026-11-12",
+    move_outs: [],
+    unit_checks: [],
+    leases: [
+      {
+        lease_id: "00000000-0000-4000-8000-000000000301",
+        lease_number: "U101L0001",
+        status: "SIGNED",
+        unit_id: "00000000-0000-4000-8000-000000000302",
+        unit_number: "U101",
+        tenant_name: "Made-up Tenant",
+        start_date: "2026-11-12",
+        move_out_date: "2027-11-11",
+        renewal: false,
+        renewed: false,
+        move_in: null,
+        move_out: null,
+      },
+    ],
+  };
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The app sends no save without a sign-in token; this one is made up.
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => "__Host-prm_csrf=made-up-token",
+    });
+  });
+  await open(
+    page,
+    { ...recorded, hash: "#/inspections" },
+    { "chetana.language": "en" },
+  );
+  const held = heldAnswer();
+  await page.route(
+    (url) =>
+      url.pathname === "/api/v1/identity/me/access" ||
+      /\/properties\/[^/]+\/(joint-)?inspections$/.test(url.pathname),
+    async (route) => {
+      if (route.request().method() === "POST") {
+        await held.fulfill(route);
+        return;
+      }
+      const { pathname } = new URL(route.request().url());
+      let body: unknown = { data: lists };
+      if (pathname.endsWith("/access")) body = rights;
+      else if (pathname.endsWith("/joint-inspections")) body = { data: [] };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body),
+      });
+    },
+  );
+  await page.reload();
+  const start = page.getByRole("button", {
+    name: "Start inspection",
+    exact: true,
+  });
+  await expect(start).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  await start.press("Enter");
+
+  const dialog = page.getByRole("dialog", { name: "Start an inspection" });
+  await expect(
+    dialog.getByLabel("Unit or tenant"),
+    `${what}: the window does not open with the focus in its search box`,
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    dialog.getByRole("button", { name: "Move-in U101", exact: true }),
+    `${what}: Tab does not go from the search box to the first button`,
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(held.sent, { message: `${what}: the Start was not sent` })
+    .toBe(1);
+
+  const problems = await focusProblems(
+    page,
+    "focus-in-window-start-inspection",
+    held.sent,
+    async () => {
+      held.release();
+      await expect(
+        dialog.getByRole("alert"),
+        `${what}: the window does not say that the result is not known`,
+      ).toContainText("it is not known if the inspection was started");
+    },
+  );
+  expect(problems, `${what}:\n${problems.join("\n")}`).toEqual([]);
+});
 
 // 25. The list of buildings could not be loaded (T110, UX-45, DL-250). The recorded data has no
 //     buildings and no Unit setup lists, so the check adds made-up ones: two buildings, one floor
