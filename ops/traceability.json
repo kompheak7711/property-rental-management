@@ -85432,6 +85432,30 @@
       "notes": "UX-15 on Meters: Add meter, Report broken and Replace meter are enabled with no Manager only for a user with utility_meters.manage, disabled with Manager only beside them for a user without, and a meter with no reading has none of them."
     },
     {
+      "test_id": "TEST-FE-3032",
+      "upstream_ids": [
+        "DL-074",
+        "API-046",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Import readings (task T140) sends each row to the meter of the Unit with that name: the row 101 goes to Unit 101, also when U101 exists, and to U101 only when there is no 101; with both rows each goes to its own Unit; every name of the app's own blank file is found, also one with a space."
+    },
+    {
+      "test_id": "TEST-FE-3034",
+      "upstream_ids": [
+        "DL-074",
+        "UI-056",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "The Unit box of Utilities (task T140), on Meter readings and on Meters: 101 typed shows Unit 101, also when U101 exists, and U101 only when there is no 101."
+    },
+    {
       "test_id": "test_the_website_goes_online_only_behind_cloudflare_access",
       "upstream_ids": [
         "DL-391",
