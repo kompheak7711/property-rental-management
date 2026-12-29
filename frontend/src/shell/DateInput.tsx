@@ -399,14 +399,15 @@ export function DateInput({
   }
 
   // A new value from outside (a default, the calendar, another field) shows as dd/mm/yyyy;
-  // what is being typed stays as typed while it means the same day.
-  useEffect(() => {
-    setText((typed) =>
-      parseDay(typed) === current || typed.trim() === current
-        ? typed
-        : dayText(current),
-    );
-  }, [current]);
+  // what is being typed stays as typed while it means the same day. That happens while the box is
+  // drawn, not after it: on a slow tablet, a date corrected at once after the box shows would come
+  // back, or the cursor would jump to its end (T119).
+  const [followed, setFollowed] = useState(current);
+  if (followed !== current) {
+    setFollowed(current);
+    if (parseDay(text) !== current && text.trim() !== current)
+      setText(dayText(current));
+  }
 
   function set(next: string) {
     if (value === undefined) setOwn(next);
