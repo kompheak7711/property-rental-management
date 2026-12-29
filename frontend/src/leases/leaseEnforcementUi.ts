@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   financialRecovery,
   type FinancialRecovery,
@@ -82,11 +82,13 @@ export function useEnforcementRead(
   }, [request, key, run, cancel, services]);
   return { data: snapshot?.key === key ? snapshot.data : null, busy, error };
 }
+/** Tells the page if the form has values that are not sent. It changes in the same step as the
+ * screen, so a page that says "recorded" no longer asks (T119). */
 export function useEnforcementDraft(
   dirty: boolean,
   onDirty: (value: boolean) => void,
 ) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirty(dirty);
     return () => {
       onDirty(false);

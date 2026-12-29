@@ -1,7 +1,7 @@
 // DL-243 answer 1: a finger signature on the tablet. The pad draws with the finger, a mouse or a
 // pen and gives a PNG picture; the server keeps it with the inspection.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import type { Language } from "../signInText";
 import { jt } from "./text";
@@ -23,8 +23,9 @@ export function SignaturePad({
   const [drawn, setDrawn] = useState(false);
   const [empty, setEmpty] = useState(false);
 
-  // The pad fills its box; the drawing keeps a sharp line on high-density screens.
-  useEffect(() => {
+  // The pad fills its box; the drawing keeps a sharp line on high-density screens. A new size wipes
+  // the pad, so it is set before anyone can touch it (T119).
+  useLayoutEffect(() => {
     const pad = canvas.current;
     if (pad === null) return;
     const ratio = window.devicePixelRatio || 1;

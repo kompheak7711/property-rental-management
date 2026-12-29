@@ -190,6 +190,8 @@ export function LeaseForm({
   const [rent, setRent] = useState("");
   // A walk-in draft follows the chosen Unit's default Rent until the Rent is typed (DL-110).
   const [rentTyped, setRentTyped] = useState(false);
+  // The default Rent the form followed last; null before the first one.
+  const [followedRent, setFollowedRent] = useState<string | null>(null);
   const [rentReason, setRentReason] = useState("");
   // The draft's Security Deposit, a Lease term like the Rent: one month's Rent until it is typed
   // on a walk-in draft (DL-100), the Reservation's amount on a draft from a Booking (DL-101).
@@ -435,12 +437,16 @@ export function LeaseForm({
   const unitDefault =
     sources?.units.find((unit) => unit.unit_id === unitId)
       ?.default_monthly_rent_usd_cents ?? null;
-  useEffect(() => {
-    if (!walkIn || rentTyped) return;
-    const value = unitDefault === null ? "" : (unitDefault / 100).toFixed(2);
-    setRent(value);
-    if (!depositTyped) setDeposit(value);
-  }, [walkIn, rentTyped, unitDefault, depositTyped]);
+  // A new default is set while the form is drawn, not after it: on a slow tablet, an amount typed at
+  // once after the form shows would be replaced (T119).
+  const usualRent = unitDefault === null ? "" : (unitDefault / 100).toFixed(2);
+  if (walkIn && followedRent !== usualRent) {
+    setFollowedRent(usualRent);
+    if (!rentTyped) {
+      setRent(usualRent);
+      if (!depositTyped) setDeposit(usualRent);
+    }
+  }
 
   const back = <BackLink language={language} parent="leases" />;
   const title =

@@ -84947,6 +84947,62 @@
       "notes": "Joint Inspection, a lost signature and the key counts (task T123, UX-45, UX-46). A 401, 403 or 422 after a signature with no clear answer keeps the sentence that it is not known, for the tenant and the staff member, and only until that press is settled. A key count that is not a whole number from 0 to 99 stays in its box with a message, is not sent and asks before leaving; zeros in front are dropped first. Another step or somebody else's Finish names it, above the signatures until Close, and the corrected one is not saved over somebody else's. When Other keys cannot be 0 because What other keys has a saved text, the page says to clear the text first, and that box shows while a text is saved."
     },
     {
+      "test_id": "TEST-FE-3036",
+      "upstream_ids": [
+        "UI-017",
+        "UI-102",
+        "DL-413"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Receive payment and a money window on a slow device (task T119, UX-45): a reload, Back and Back to Payments ask while an amount is typed, while the payment runs and after no clear answer. At the moment the page says Payment recorded, or the window has closed after its save, they no longer ask. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-3038",
+      "upstream_ids": [
+        "DL-100",
+        "DL-110",
+        "DL-254"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "New Lease on a slow device (task T119, UX-45), with a Unit, with no Unit and for a Parking agreement: a Monthly Rent or Security Deposit typed as soon as the form shows stays, and the Unit's default Rent does not take its place. An untyped Security Deposit follows the typed Rent, and a box that is not typed follows another Unit. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-3040",
+      "upstream_ids": [
+        "DL-114",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "The shared date box on a slow device (task T119, UX-45): a date corrected in the middle as soon as the box shows keeps its text and its cursor, so the next digit lands in the right place, also in a form that keeps whole days only. A day from the calendar or from the form still takes its place, a whole day that the form clears goes from the box, and another language changes nothing. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-3042",
+      "upstream_ids": [
+        "DL-243"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "Joint Inspection, the signature pad on a slow device (task T119, UX-45): the pad of the staff member, which shows after the tenant's signature is saved, has its full size at the first touch, and its size does not change after the first line, which would wipe the line. The test first checks that the slow mode makes effects late."
+    },
+    {
+      "test_id": "TEST-FE-3044",
+      "upstream_ids": [
+        "UI-075",
+        "UI-102"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/shell/slowDevice.test.tsx",
+      "status": "implemented",
+      "notes": "The shared draft step of the Lease warning and Rent nonpayment forms on a slow device (task T119, UX-45): typed values count as not sent, and at the moment the page says that the warning is recorded they no longer do. The test first checks that the slow mode makes effects late."
+    },
+    {
       "test_id": "TEST-FE-3028",
       "upstream_ids": [
         "DL-388",
