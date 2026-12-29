@@ -316,15 +316,25 @@ export function withReading(
   };
 }
 
-/** "U302", "u302" or "302" → the Unit; null for an empty box; undefined for no such Unit. */
+/**
+ * The Unit with the typed name; null for an empty box; undefined for no such Unit. The whole
+ * name comes first, then its first word, then "U" before a word of digits only: "302" is
+ * Unit 302, and Unit U302 only when there is no 302. Small and capital letters are the same.
+ */
 export function findUnit(
   units: readonly UnitResource[],
   typed: string,
 ): UnitResource | null | undefined {
-  const word = typed.trim().split(/\s/)[0]?.toUpperCase() ?? "";
-  if (word === "") return null;
-  const wanted = /^\d+$/.test(word) ? `U${word}` : word;
-  return units.find((unit) => unit.unit_number.toUpperCase() === wanted);
+  const name = typed.trim().toUpperCase();
+  if (name === "") return null;
+  const word = name.split(/\s/)[0] ?? "";
+  const named = (wanted: string) =>
+    units.find((unit) => unit.unit_number.toUpperCase() === wanted);
+  return (
+    named(name) ??
+    named(word) ??
+    (/^\d+$/.test(word) ? named(`U${word}`) : undefined)
+  );
 }
 
 /** A reading as staff type it: whole numbers only, commas between thousands allowed (DL-407). */
