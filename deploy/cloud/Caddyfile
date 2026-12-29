@@ -23,10 +23,10 @@
 		Strict-Transport-Security "max-age=31536000"
 	}
 
-	# The same two forwards as frontend/vite.config.ts: /api, and the Property, Unit, Unit setup
-	# and Reservation routes that have no /api/v1 prefix yet. X-Forwarded-For is set to the one
-	# visitor address (never a list a visitor could add to), so sign-in waits and the audit see
-	# each device.
+	# The same two forwards as frontend/vite.config.ts: /api, and the first words of the routes
+	# that have no /api/v1 prefix yet (backend/tests/test_forwarded_addresses.py checks them
+	# against the routes). X-Forwarded-For is set to the one visitor address (never a list a
+	# visitor could add to), so sign-in waits and the audit see each device.
 	@api path /api/*
 	handle @api {
 		reverse_proxy api:8000 {
@@ -34,7 +34,7 @@
 			header_up X-Forwarded-Proto https
 		}
 	}
-	@routes path_regexp ^/(properties|units|unit-setup|reservations)/
+	@routes path_regexp ^/(buildings|customers|leases|parking-spaces|properties|reservations|unit-setup|units|vehicles)/
 	handle @routes {
 		reverse_proxy api:8000 {
 			header_up X-Forwarded-For {client_ip}

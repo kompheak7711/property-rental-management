@@ -117,6 +117,17 @@ CHANGED_ENTRIES: Final[dict[str, dict[str, object]]] = {
             "recalculation."
         ),
     },
+    # The Customers list carries the phone number, as customer_api.py says; the note changed.
+    "test_postgres_list_uses_immutable_cursor_and_literal_search_pattern": {
+        "notes": (
+            "Customer keyset pagination uses the immutable stable identifier; the list-specific "
+            "database projection excludes contact, address, and memo source data and bounds "
+            "legacy legal-name output to 255 Unicode characters (at most 1020 UTF-8 bytes); "
+            "search uses complete escaped PostgreSQL patterns against bounded Unicode-safe index "
+            "expressions without truncating an escape pair, under a transaction-local execution "
+            "timeout."
+        ),
+    },
 }
 
 

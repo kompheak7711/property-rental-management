@@ -20,7 +20,8 @@ interface Har {
   log: { entries: HarEntry[] };
 }
 
-export const API_PATH = /^\/(api|properties|units|unit-setup|reservations)\//;
+export const API_PATH =
+  /^\/(api|buildings|customers|leases|parking-spaces|properties|reservations|unit-setup|units|vehicles)\//;
 // U9 (DL-303): the Invoice page's fonts and logo (backend invoice_document_api.ASSET_TYPES).
 const ASSET_PATH = /^\/api\/v1\/invoice-document\/assets\/([A-Za-z0-9_.-]+)$/;
 const ASSET_DIR = join(

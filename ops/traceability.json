@@ -12486,7 +12486,7 @@
       "test_level": "API",
       "test_path": "backend/tests/test_customer_api.py",
       "status": "implemented",
-      "notes": "Customer keyset pagination uses the immutable stable identifier; the list-specific database projection excludes contact, address, and memo source data and bounds legacy legal-name output to 255 Unicode characters (at most 1020 UTF-8 bytes); search uses complete escaped PostgreSQL patterns against bounded Unicode-safe index expressions without truncating an escape pair, under a transaction-local execution timeout."
+      "notes": "Customer keyset pagination uses the immutable stable identifier; the list-specific database projection carries the phone number and excludes email, address, memo and ID number source data and bounds legacy legal-name output to 255 Unicode characters (at most 1020 UTF-8 bytes); search uses complete escaped PostgreSQL patterns against bounded Unicode-safe index expressions without truncating an escape pair, under a transaction-local execution timeout."
     },
     {
       "test_id": "test_postgres_update_returns_a_concurrently_committed_idempotent_result",
@@ -80616,6 +80616,18 @@
       "test_path": "backend/tests/test_api_contract_snapshot.py",
       "status": "implemented",
       "notes": "R0: the build version and the optional public calendar setting from the environment do not change what the snapshots record."
+    },
+    {
+      "test_id": "test_every_short_address_is_passed_on_by_every_list",
+      "upstream_ids": [
+        "DL-250",
+        "DL-253",
+        "DL-275"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_forwarded_addresses.py",
+      "status": "implemented",
+      "notes": "Every route without /api/v1 is passed on by the dev server, the cloud Caddyfile, the screen recorder and the replay, and is in UNPREFIXED_API_PATHS; no list holds a word that no route has."
     },
     {
       "test_id": "TEST-FE-2551",

@@ -195,8 +195,9 @@ class PostgresCustomerResourceFlow:
         "property.id, customer.id_document_number, customer.date_of_birth, "
         "customer.gender, customer.nationality"
     )
+    # The list shows the phone; email, address, memo and ID number stay on the Customer page.
     _list_columns: Final = (
-        "customer.id, left(customer.legal_name, 255), NULL::text, NULL::text, "
+        "customer.id, left(customer.legal_name, 255), customer.phone_number, NULL::text, "
         "NULL::text, NULL::text, customer.version, customer.deactivated_at, "
         "NULL::text, property.id"
     )
