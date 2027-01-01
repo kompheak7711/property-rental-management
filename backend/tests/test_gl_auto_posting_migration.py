@@ -383,12 +383,6 @@ def test_only_the_financial_role_posts_and_methods_go_to_cash_accounts(
             "has_table_privilege('prm_runtime', 'app.gl_posting_problems', 'SELECT'), "
             "has_table_privilege('prm_runtime', 'app.gl_posting_problems', 'INSERT')"
         ).fetchone() == (False, True, False, True, False)
-    # The billing worker's job runs with the money login; a Property whose ledger has not
-    # started yet (it starts on 01/01/2027) posts nothing.
-    other = UUID(int=0)
-    assert LedgerPostingJob(financial_database_url(), property_id=other, actor_id=human).run(
-        until=date(2026, 12, 31)
-    ) == LedgerPostingResult(0, 0)
     assert script_down_revision() == "20270414_264"
     for payment_method, refund_method, code, match in (
         (method, None, "4010", "active cash or bank account"),
@@ -399,3 +393,12 @@ def test_only_the_financial_role_posts_and_methods_go_to_cash_accounts(
         with pytest.raises(psycopg.errors.InvalidParameterValue, match=match):
             with connection.transaction():
                 connection.execute(SET_ACCOUNT, (prop, payment_method, refund_method, code, human))
+    # ``accounts_right`` changed the person's account in this open transaction, and the job reads
+    # that account with a lock on its own connection: without this rollback it waits for ever.
+    connection.rollback()
+    # The billing worker's job runs with the money login; a Property whose ledger has not
+    # started yet (it starts on 01/01/2027) posts nothing.
+    other = UUID(int=0)
+    assert LedgerPostingJob(financial_database_url(), property_id=other, actor_id=human).run(
+        until=date(2026, 12, 31)
+    ) == LedgerPostingResult(0, 0)
