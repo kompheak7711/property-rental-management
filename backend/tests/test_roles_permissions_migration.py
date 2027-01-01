@@ -9,9 +9,9 @@ becomes that role on upgrade.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Set
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import psycopg
@@ -19,13 +19,16 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
+from property_rental.access_admin_api import RoleView
 from property_rental.access_admin_flow import PostgresAccessAdministrationFlow
-from test_access_admin_flow_migration import allow_admin_actions, context, refused
+from property_rental.access_control import BUNDLE_CAPABILITIES
+from test_access_admin_flow_migration import allow_admin_actions, context, live_session, refused
+from test_access_control import SIGN_IN_CODE_PERMISSIONS, SIGN_IN_CODE_RIGHTS
 from test_default_role_bundles_migration import SEED_QUERY
 from test_migrations import _run_alembic, _temporary_migration_database, _url_with_database
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_move_in_migration import runtime_database_url
-from test_role_bundle_migration import add_account, the_property
+from test_role_bundle_migration import add_account, add_bundle, assign, the_property
 from test_settings_access_migration import add_sign_in_code
 
 REVISION = "20270423_273"
@@ -74,6 +77,18 @@ def roles_database(migrated_database_url: str) -> Iterator[RolesDatabase]:
 def grants(database: RolesDatabase, actor: uuid.UUID) -> set[str]:
     with psycopg.connect(database.owner_url) as connection:
         return {str(row[0]) for row in connection.execute(GRANTS, (actor,)).fetchall()}
+
+
+def sign_in_state(connection: psycopg.Connection[Any], actor: uuid.UUID) -> tuple[str, int]:
+    """If the account must use the sign-in code, and how many of its sessions are not ended."""
+    row = connection.execute(
+        "SELECT account.mfa_policy_class, (SELECT count(*) FROM app.browser_sessions AS browser "
+        "WHERE browser.actor_id = account.actor_id AND browser.revoked_at IS NULL) "
+        "FROM app.user_accounts AS account WHERE account.actor_id = %s",
+        (actor,),
+    ).fetchone()
+    assert row is not None
+    return str(row[0]), int(row[1])
 
 
 def test_migration_273_follows_the_reservation_rules() -> None:
@@ -394,3 +409,271 @@ def test_the_old_settings_access_becomes_the_change_business_rules_role(
             assert role == [("Change business rules", "ប្ដូរច្បាប់អាជីវកម្ម", True)]
             held = {str(row[0]) for row in connection.execute(GRANTS, (manager,)).fetchall()}
             assert "settings.manage" in held
+
+
+def test_a_staff_account_uses_strong_rights_only_with_its_sign_in_code(
+    roles_database: RolesDatabase,
+) -> None:
+    """DL-447 (task T145): a right that approves or moves money, shows or changes salaries, or
+    changes rates, prices, Property details or business rules works for a Staff account only while
+    its sign-in code is set up, whatever role gives it and whenever it was given. Its ordinary
+    rights do not depend on the code; Owner and Manager accounts do not change."""
+    database = roles_database
+    flow = PostgresAccessAdministrationFlow(database.runtime_url)
+    found = flow.roles_and_permissions(
+        property_id=database.property_id, actor_id=str(database.owner), request_id="r"
+    )
+    # The decided list is whole permissions of the real permissions list.
+    assert {
+        permission.permission_code: frozenset(permission.capability_ids)
+        for permission in found.permissions
+        if permission.permission_code in SIGN_IN_CODE_PERMISSIONS
+    } == SIGN_IN_CODE_PERMISSIONS
+    by_id = {role.role_bundle_id: role for role in found.roles}
+    owner_role, manager_role, staff_role = (by_id[bundle] for bundle in database.defaults)
+    daily = set(staff_role.capability_ids)
+    manager_strong = SIGN_IN_CODE_RIGHTS & set(manager_role.capability_ids)
+    manager_ordinary = set(manager_role.capability_ids) - SIGN_IN_CODE_RIGHTS
+    assert manager_strong and not daily & SIGN_IN_CODE_RIGHTS
+    wrong: list[str] = []
+
+    def new_account(name: str, account_class: Literal["manager", "staff"] = "staff") -> uuid.UUID:
+        """An account the Owner makes, with the default role of its class."""
+        return flow.create_user(
+            property_id=database.property_id,
+            username=f"code-{uuid.uuid4().hex[:8]}",
+            display_name=name,
+            audit_name=name,
+            account_class=account_class,
+            audit_context=context(database.owner),
+        ).user_id
+
+    def new_role(rights: Iterable[str]) -> RoleView:
+        return flow.save_role(
+            property_id=database.property_id,
+            role_bundle_id=None,
+            expected_version=None,
+            name=f"Own role {uuid.uuid4().hex[:8]}",
+            name_kh=None,
+            capability_ids=tuple(sorted(rights)),
+            turned_off=False,
+            audit_context=context(database.owner),
+        )
+
+    def give(user_id: uuid.UUID, role_bundle_id: uuid.UUID) -> None:
+        flow.assign_role_bundle(
+            user_id=user_id,
+            role_bundle_id=role_bundle_id,
+            property_id=database.property_id,
+            audit_context=context(database.owner),
+        )
+
+    def set_up_code(user_id: uuid.UUID) -> None:
+        with psycopg.connect(database.owner_url) as connection:
+            add_sign_in_code(connection, user_id)
+            connection.commit()
+
+    def without_code(step: str, user_id: uuid.UUID, ordinary: set[str]) -> None:
+        held = grants(database, user_id)
+        if held & SIGN_IN_CODE_RIGHTS:
+            wrong.append(
+                f"{step}: a Staff account without two-step sign-in holds: "
+                f"{sorted(held & SIGN_IN_CODE_RIGHTS)}"
+            )
+        if ordinary - held:
+            wrong.append(f"{step}: the ordinary rights are gone: {sorted(ordinary - held)}")
+
+    def holds(step: str, user_id: uuid.UUID, expected: Set[str]) -> None:
+        held = grants(database, user_id) & SIGN_IN_CODE_RIGHTS
+        if held != expected:
+            wrong.append(f"{step}: holds {sorted(held)}, expected {sorted(expected)}")
+
+    def setting(step: str, user_id: uuid.UUID, policy: str, live_sessions: int) -> None:
+        with psycopg.connect(database.owner_url) as connection:
+            state = sign_in_state(connection, user_id)
+        if state != (policy, live_sessions):
+            wrong.append(
+                f"{step}: the sign-in code is {state[0]!r} with {state[1]} open sessions, "
+                f"expected {policy!r} with {live_sessions}"
+            )
+
+    # A strong role given while the person is signed out, and while signed in.
+    step = "Manager role given to a person who is signed out"
+    signed_out = new_account("Signed Out")
+    give(signed_out, manager_role.role_bundle_id)
+    without_code(step, signed_out, daily | manager_ordinary)
+    setting(step, signed_out, "required", 0)
+    step = "Manager role given to a person who is signed in"
+    signed_in = new_account("Signed In")
+    live_session(database.owner_url, signed_in)
+    give(signed_in, manager_role.role_bundle_id)
+    without_code(step, signed_in, daily | manager_ordinary)
+    setting(step, signed_in, "required", 0)
+    # A role of the owner's own with every right of the list; the rule never looks at the name.
+    # `settings.manage` is refused before the code is set up (the test of DL-081 above).
+    every_strong = SIGN_IN_CODE_RIGHTS - {"settings.manage"}
+    every_strong_role = new_role(every_strong)
+    own = new_account("Own Role")
+    give(own, every_strong_role.role_bundle_id)
+    without_code("own role with every right of the list", own, daily)
+    # The salary rights alone (`HR_SALARIES`).
+    salaries = SIGN_IN_CODE_PERMISSIONS["HR_SALARIES"]
+    clerk = new_account("Salary Clerk")
+    give(clerk, new_role(salaries).role_bundle_id)
+    without_code("role with See salaries", clerk, daily)
+    setting("role with See salaries", clerk, "required", 0)
+    # A strong right added to a role that the person holds already.
+    step = "strong rights added to a role in use"
+    added = frozenset({"products.prices", "property.manage"})
+    role = new_role({"ledger.read"})
+    holder = new_account("Role Holder")
+    live_session(database.owner_url, holder)
+    give(holder, role.role_bundle_id)
+    setting("role with ordinary rights only", holder, "optional", 1)
+    flow.save_role(
+        property_id=database.property_id,
+        role_bundle_id=role.role_bundle_id,
+        expected_version=role.version,
+        name=role.name,
+        name_kh=None,
+        capability_ids=("ledger.read", *sorted(added)),
+        turned_off=False,
+        audit_context=context(database.owner),
+    )
+    without_code(step, holder, daily | {"ledger.read"})
+    setting(step, holder, "required", 0)
+    # Every other right a role can hold works with the password alone, and nobody is asked.
+    step = "role with every right that is not on the list"
+    everyday_rights = set(BUNDLE_CAPABILITIES - SIGN_IN_CODE_RIGHTS)
+    everyday = new_account("Everyday Work")
+    live_session(database.owner_url, everyday)
+    give(everyday, new_role(everyday_rights).role_bundle_id)
+    without_code(step, everyday, everyday_rights)
+    setting(step, everyday, "optional", 1)
+
+    # The code is set up: the same roles give their strong rights.
+    for person in (signed_out, own, clerk, holder):
+        set_up_code(person)
+    holds("Manager role, code set up", signed_out, manager_strong)
+    holds("own role, code set up", own, every_strong)
+    holds("See salaries, code set up", clerk, salaries)
+    holds("rights added to a role, code set up", holder, added)
+    # The Owner resets the code (a lost phone): the rights sleep until a new code is set up.
+    flow.administratively_recover_user(
+        user_id=signed_out,
+        property_id=database.property_id,
+        reset_mfa=True,
+        reason="Lost the phone",
+        audit_context=context(database.owner),
+    )
+    without_code("Manager role, code reset", signed_out, daily | manager_ordinary)
+    set_up_code(signed_out)
+    holds("Manager role, new code set up", signed_out, manager_strong)
+    # The code is there but the account need not use it.
+    with psycopg.connect(database.owner_url) as connection:
+        connection.execute(
+            "UPDATE app.user_accounts SET mfa_policy_class='optional' WHERE actor_id=%s", (clerk,)
+        )
+        connection.commit()
+    without_code("See salaries, code not required", clerk, daily)
+
+    # A Manager account and the Owner: no change, by their class.
+    manager = new_account("Manager Person", "manager")
+    live_session(database.owner_url, manager)
+    holds("Manager account", manager, manager_strong)
+    give(manager, every_strong_role.role_bundle_id)
+    holds("Manager account with the own role", manager, every_strong)
+    setting("Manager account", manager, "required", 1)
+    if owner_role.holders == 0:
+        give(database.owner, owner_role.role_bundle_id)
+    holds("Owner account", database.owner, SIGN_IN_CODE_RIGHTS)
+
+    assert not wrong, "\n".join(wrong)
+
+
+def test_staff_with_a_strong_role_at_the_upgrade_are_asked_for_the_sign_in_code(
+    migrated_database_url: str,
+) -> None:
+    """DL-447 (task T145): on the upgrade each active Staff account that holds a right of the list
+    and need not use the sign-in code is asked for it: its sessions end, and the account history
+    and the audit log record it. No other account changes."""
+    assert migrated_database_url
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    # The revision before the rule, found by the name of its file, not by a number.
+    before = next(
+        (
+            str(script.down_revision)
+            for script in scripts.walk_revisions()
+            if script.path.endswith("_sign_in_code_follows_rights.py")
+        ),
+        str(scripts.get_current_head()),
+    )
+    with _temporary_migration_database("prm_code_upgrade") as temporary:
+        assert _run_alembic("upgrade", before).returncode == 0
+        with psycopg.connect(temporary) as setup:
+            property_id = the_property(setup)
+            owner = add_account(setup, "owner")
+            seeded = setup.execute(SEED_QUERY, (property_id,)).fetchone()
+            assert seeded is not None
+            manager_role, staff_role = seeded[1], seeded[2]
+            salary_role = add_bundle(
+                setup, property_id, tuple(sorted(SIGN_IN_CODE_PERMISSIONS["HR_SALARIES"]))
+            )
+            strong, salaries, ordinary, with_code = (add_account(setup) for _ in range(4))
+            disabled = add_account(setup, "staff", "disabled")
+            manager = add_account(setup, "manager")
+            for actor, bundle in (
+                (strong, manager_role),
+                (salaries, salary_role),
+                (ordinary, staff_role),
+                (with_code, manager_role),
+                (disabled, manager_role),
+                (manager, manager_role),
+            ):
+                assign(setup, actor, bundle, property_id)
+            add_sign_in_code(setup, with_code)
+            setup.commit()
+        for actor in (strong, salaries, ordinary, with_code, disabled, manager):
+            live_session(temporary, actor)
+        upgraded = _run_alembic("upgrade", "head")
+        assert upgraded.returncode == 0, upgraded.stderr
+
+        wrong: list[str] = []
+        with psycopg.connect(temporary) as connection:
+            for who, actor, policy, asked in (
+                ("a Staff account with the Manager role", strong, "required", True),
+                ("a Staff account with the salary rights", salaries, "required", True),
+                ("a Staff account with the Staff role", ordinary, "optional", False),
+                ("a Staff account with the code set up", with_code, "required", False),
+                ("a disabled Staff account", disabled, "optional", False),
+                ("a Manager account", manager, "required", False),
+            ):
+                setting, live_sessions = sign_in_state(connection, actor)
+                if setting != policy:
+                    wrong.append(f"{who} is {setting!r} after the upgrade, expected {policy!r}")
+                if live_sessions != (0 if asked else 1):
+                    wrong.append(f"{who} has {live_sessions} open sessions after the upgrade")
+                history = connection.execute(
+                    "SELECT version, changed_by_actor_id, previous_state->>'mfa_policy_class', "
+                    "resulting_state->>'mfa_policy_class' FROM app.user_account_changes "
+                    "WHERE actor_id = %s ORDER BY version",
+                    (actor,),
+                ).fetchall()
+                if history != ([(2, owner, "optional", "required")] if asked else []):
+                    wrong.append(f"{who} has this account history after the upgrade: {history}")
+                audit = connection.execute(
+                    "SELECT actor_id, action, previous_state->>'mfa_policy_class', "
+                    "resulting_state->>'mfa_policy_class', source FROM app.audit_events "
+                    "WHERE entity_type = 'user_account' AND entity_id = %s",
+                    (actor,),
+                ).fetchall()
+                event = (
+                    owner,
+                    "identity.account.updated",
+                    "optional",
+                    "required",
+                    "ADMINISTRATIVE",
+                )
+                if audit != ([event] if asked else []):
+                    wrong.append(f"{who} has these audit events after the upgrade: {audit}")
+        assert not wrong, "\n".join(wrong)

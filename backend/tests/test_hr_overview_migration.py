@@ -32,6 +32,7 @@ from test_hr_employees_migration import (
 )
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_role_bundle_migration import add_account
+from test_settings_access_migration import add_sign_in_code
 
 REVISION = "20271006_493"
 OVERVIEW = "SELECT app.hr_overview(%s, %s)"
@@ -84,6 +85,8 @@ def clerk(hr_database: HrDatabase) -> uuid.UUID:
             "role_bundle_id, property_id, provenance) VALUES (%s, %s, %s, %s, 'test')",
             (uuid.uuid4(), person, role, db.property_id),
         )
+        # DL-447: a Staff account sees salaries only with its sign-in code set up.
+        add_sign_in_code(setup, person)
     return uuid.UUID(str(person))
 
 
@@ -110,7 +113,7 @@ def years_before(day: date, years: int) -> date:
 
 def test_the_migration_follows_496_and_is_forward_only() -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == ["20271017_503"]  # the HR overview fix (DL-362) follows 498
+    assert scripts.get_heads() == ["20271018_504"]  # the HR overview fix (DL-362) follows 498
     migration = scripts.get_revision(REVISION)
     assert migration is not None and migration.down_revision == "20271011_496"
     with pytest.raises(RuntimeError, match="forward-only"):

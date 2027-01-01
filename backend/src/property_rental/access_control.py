@@ -368,6 +368,30 @@ MANAGER_DEFAULT_BUNDLE_CAPABILITIES: Final = (
     - OWNER_ONLY_FRONT_DESK_AI_CAPABILITIES
     - OWNER_ONLY_ACCOUNTANT_AI_CAPABILITIES
 )
+# Two-step sign-in follows the rights (migration `20271018_504`, DL-447): a right here approves
+# or moves money, shows or changes salaries, or changes rates, prices, Property details or
+# business rules. For a Staff account it works only while the sign-in code is set up. The
+# database holds the same list; `settings.manage` has its own older rule there (DL-081).
+SIGN_IN_CODE_CAPABILITIES: Final = frozenset(
+    """
+    credits.applications.reverse credits.apply credits.recognize credits.reverse
+    deposits.correct deposits.dispose deposits.manage deposits.refund.qualify
+    exchange_rates.manage expenses.approve expenses.approve_over_limit expenses.record
+    financial.approve hr.loans.approve hr.loans.prepare hr.payroll.approve hr.payroll.pay
+    hr.payroll.prepare hr.salaries.manage hr.salaries.read invoices.adjust invoices.void
+    late_payment.charge_correction late_payment.final_decision late_payment.review
+    ledger.accounts.manage ledger.adjustments.approve ledger.adjustments.prepare
+    ledger.budgets.approve ledger.budgets.prepare ledger.cash_count ledger.close
+    ledger.fixed_assets ledger.money_move ledger.opening_balances ledger.owner_money
+    ledger.petty_cash ledger.reconcile ledger.write_off
+    payments.allocations.reverse payments.reverse products.prices property.manage
+    quotations.lower_price refunds.correct refunds.corrections.reverse rent.below_default
+    reservation_deposits.correct reservation_deposits.dispose reservation_deposits.override
+    reservation_deposits.refund service_rates.manage settings.manage
+    short_stays.approve short_stays.credit supplier_bills.manage supplier_bills.pay
+    utility_meters.manage utility_rates.manage
+    """.split()
+)
 
 
 class GrantCursor(Protocol):
@@ -404,7 +428,8 @@ class PostgresCapabilityGrantReader:
     `app.actor_capability_grants` returns rows only for an active, classified account: the
     current capabilities of its assigned bundles, `identity.manage_access` for the Owner account
     class, and `settings.manage` for the Owner account class and an account given it (L1d; a Staff
-    account only while its sign-in code is set up, L1e). A
+    account only while its sign-in code is set up, L1e). For a Staff account the bundle rights in
+    `SIGN_IN_CODE_CAPABILITIES` are left out too while its sign-in code is not set up (DL-447). A
     name outside the catalog, or one the catalog gives by another grant path, refuses every
     grant (fail closed).
     """

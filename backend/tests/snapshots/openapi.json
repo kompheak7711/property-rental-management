@@ -10322,6 +10322,10 @@
       "title": "Name Kh",
       "type": "string"
      },
+     "needs_sign_in_code": {
+      "title": "Needs Sign In Code",
+      "type": "boolean"
+     },
      "permission_code": {
       "title": "Permission Code",
       "type": "string"
@@ -10334,7 +10338,8 @@
      "group_name_kh",
      "name_en",
      "name_kh",
-     "capability_ids"
+     "capability_ids",
+     "needs_sign_in_code"
     ],
     "title": "PermissionData",
     "type": "object"

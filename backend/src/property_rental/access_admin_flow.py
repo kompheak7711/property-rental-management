@@ -39,6 +39,7 @@ from property_rental.access_admin_api import (
     RoleView,
     UserAccountView,
 )
+from property_rental.access_control import SIGN_IN_CODE_CAPABILITIES
 from property_rental.auth_flow import (
     CONNECT_TIMEOUT_SECONDS,
     MAX_SESSION_TOKEN_LENGTH,
@@ -576,23 +577,13 @@ class PostgresAccessAdministrationFlow:
                 # DL-276: through the same audited change as turning the code on in Users, in
                 # this step, so the account never exists without it. It sets the code up at
                 # its first sign-in, after the one-time password.
-                self._call(
-                    connection,
-                    "SELECT app.admin_update_account(%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (
-                        owner,
-                        account.user_id,
-                        account.version,
-                        None,
-                        None,
-                        False,
-                        "required",
-                        correlation_id(audit_context.request_id),
-                    ),
-                )
-                account = self._account(connection, owner, account.user_id)
-                if account.mfa_policy_class != "required":
-                    raise AccessAdministrationUnavailable
+                self._require_sign_in_code(connection, owner, account, audit_context.request_id)
+            # DL-447: the default Staff role may hold a right that needs the code. The account is
+            # read again, so the answer says what the database holds.
+            self._ask_for_sign_in_codes(
+                connection, owner, audit_context.request_id, user_id=account.user_id
+            )
+            account = self._account(connection, owner, account.user_id)
             # Q-2026-10-21-153 (a): the first password is a one-time password, in the same step.
             issued = self._issue_one_time_password(
                 connection,
@@ -839,6 +830,9 @@ class PostgresAccessAdministrationFlow:
                 or (name is not None and bundle.name != normalized_name(name))
             ):
                 raise AccessAdministrationUnavailable
+            self._ask_for_sign_in_codes(
+                connection, owner, audit_context.request_id, role_bundle_id=role_bundle_id
+            )
         return bundle
 
     def assign_role_bundle(
@@ -857,9 +851,68 @@ class PostgresAccessAdministrationFlow:
                 "SELECT app.admin_assign_role_bundle(%s,%s,%s,%s)",
                 (owner, user_id, role_bundle_id, correlation_id(audit_context.request_id)),
             )
+            self._ask_for_sign_in_codes(
+                connection, owner, audit_context.request_id, user_id=user_id
+            )
         return RoleAssignmentView(
             user_id=user_id, role_bundle_id=role_bundle_id, property_id=property_id
         )
+
+    def _require_sign_in_code(
+        self, connection: Connection, owner: UUID, account: UserAccountView, request_id: str
+    ) -> None:
+        """The audited change to "the sign-in code is required" (DL-276, DL-447): it ends the
+        account's sessions, and the person sets the code up at the next sign-in."""
+        self._call(
+            connection,
+            "SELECT app.admin_update_account(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                owner,
+                account.user_id,
+                account.version,
+                None,
+                None,
+                False,
+                "required",
+                correlation_id(request_id),
+            ),
+        )
+        if self._account(connection, owner, account.user_id).mfa_policy_class != "required":
+            raise AccessAdministrationUnavailable
+
+    def _ask_for_sign_in_codes(
+        self,
+        connection: Connection,
+        owner: UUID,
+        request_id: str,
+        *,
+        user_id: UUID | None = None,
+        role_bundle_id: UUID | None = None,
+    ) -> None:
+        """DL-447: an active Staff account that now holds a right of `SIGN_IN_CODE_CAPABILITIES`
+        must use the sign-in code. Until it is set up, the database leaves these rights out."""
+        strong = {
+            role.role_bundle_id
+            for role in self._roles(connection, owner)
+            if not role.turned_off and not SIGN_IN_CODE_CAPABILITIES.isdisjoint(role.capability_ids)
+        }
+        given = [
+            (UUID(str(row[0])), UUID(str(row[1])))
+            for row in connection.execute(ASSIGNMENTS, (owner,)).fetchall()
+        ]
+        holders = {
+            holder
+            for holder, role in given
+            if role in strong and user_id in (None, holder) and role_bundle_id in (None, role)
+        }
+        for account in self._accounts(connection, owner, self._property_id(connection)):
+            if (
+                account.user_id in holders
+                and account.account_class == "staff"
+                and account.lifecycle_state == "active"
+                and account.mfa_policy_class == "optional"
+            ):
+                self._require_sign_in_code(connection, owner, account, request_id)
 
     @staticmethod
     def _roles(connection: Connection, owner: UUID) -> list[RoleView]:
@@ -900,6 +953,9 @@ class PostgresAccessAdministrationFlow:
                     name_en=str(row[4]),
                     name_kh=str(row[5]),
                     capability_ids=tuple(str(item) for item in cast(list[object], row[6])),
+                    needs_sign_in_code=not SIGN_IN_CODE_CAPABILITIES.isdisjoint(
+                        cast(list[str], row[6])
+                    ),
                 )
                 for row in connection.execute(PERMISSIONS).fetchall()
             )
@@ -988,6 +1044,9 @@ class PostgresAccessAdministrationFlow:
                 or not set(capability_ids) <= set(role.capability_ids)
             ):
                 raise AccessAdministrationUnavailable
+            self._ask_for_sign_in_codes(
+                connection, owner, audit_context.request_id, role_bundle_id=saved
+            )
         return role
 
     def remove_role_assignment(

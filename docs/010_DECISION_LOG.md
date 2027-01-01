@@ -5925,6 +5925,17 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-438, DL-440, DL-442, DL-444; UI-007, UI-009, UX-11, UX-42, UX-60, UX-71, UX-73, UX-93, UX-94, UX-95, UX-98.
 - **Decision date:** 2026-12-28.
 
+## DL-447 — Two-step sign-in follows the rights
+
+- **Type:** `OWNER SECURITY DECISION` (the owner through md, task T145, 30/12/2026: "recommended", to the line "go for part 1, all recommended, but seeing and changing salaries also needs the code").
+- **Before.** DL-056 and DL-081: the account class decides. A Staff account with the role Manager could approve money with a password alone; only "Change business rules" needed the code.
+- **Now.** The rights of 16 permissions work for a Staff account only while its sign-in code is set up: Approve money changes, Property setup, Expense approval (both), adjusting entries, accounts and budgets, Owner money and write-off, seeing and changing salaries, payroll approval, short-stay approval and Credit, Change business rules, and also recording and paying Expenses, closing a month, product mark-ups and lowering a Quotation price.
+- **The person is led, not refused.** Giving such a role, or adding such a right to a role, asks each Staff holder for the code in the same step: signed out, and the set-up page at the next sign-in. On the upgrade the accounts that held such a role were asked in the same way.
+- **Unchanged.** Owner and Manager accounts, Staff with ordinary roles, recovery codes, the wait after wrong tries, "Confirm it is you", and the refusal of Change business rules before the code is set up. The switch of DL-276 stays; it asks every account.
+- **Also repaired.** With that switch on, Add user for Staff made the account and answered an error without the one-time password.
+- **Built:** migration `20271018_504`, `SIGN_IN_CODE_CAPABILITIES` (`backend/src/property_rental/access_control.py`). The screens come in the second part.
+- **Links:** DL-056, DL-081, DL-120, DL-276, SEC-013, DB-RP-001.
+
 ## DL-414 — A repair the tenant pays follows the Problem report; two points of the Repair Quotation are dropped, and "Urgent: repair now" stays but is not built yet
 
 - **Type:** `OWNER BUSINESS DECISION` (owner, task T80, 24/12/2026: "T80 go, 1 B, rest recommended", and the answer quoted under "Added"). Documents only: no code, database or right changes.

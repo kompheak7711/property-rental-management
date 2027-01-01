@@ -24,6 +24,7 @@ from test_migrations import _run_alembic, _temporary_migration_database, _url_wi
 from test_move_in_migration import migrated_database_url as migrated_database_url
 from test_move_in_migration import runtime_database_url
 from test_role_bundle_migration import add_account, the_property
+from test_settings_access_migration import add_sign_in_code
 
 GRANTS = "SELECT capability_id FROM app.actor_capability_grants(%s)"
 ADD = "SELECT app.hr_add_employee(%s, %s::jsonb, %s, NULL)"
@@ -104,6 +105,8 @@ def make_hr_database(prefix: str) -> Iterator[HrDatabase]:
                     "role_bundle_id, property_id, provenance) VALUES (%s, %s, %s, %s, 'test')",
                     (uuid.uuid4(), actor, bundle, property_id),
                 )
+            # DL-447: a Staff account sees salaries only with its sign-in code set up.
+            add_sign_in_code(setup, accountant)
             bot = uuid.uuid4()
             # Any SERVICE identity stands for the staff bot here (the Telegram thread adds its own).
             setup.execute(
