@@ -173,7 +173,13 @@ def test_payroll_month_payslips_entries_and_pay(pay_database: HrDatabase) -> Non
     month = last_month(db.today)
     month_end = db.today.replace(day=1) - timedelta(days=1)
     days = month_end.day
-    full = add_employee(db, name_en="Sample Full", name_km="គំរូ ពេញ", pay=salary(22500, "ABA"))
+    full = add_employee(
+        db,
+        name_en="Sample Full",
+        name_km="គំរូ ពេញ",
+        start_date=str(month - timedelta(days=40)),
+        pay=salary(22500, "ABA"),
+    )
     starts = month.replace(day=10)
     part = add_employee(
         db, name_en="Sample Part", name_km="គំរូ ផ្នែក", start_date=str(starts), pay=salary(25000)

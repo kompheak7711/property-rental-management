@@ -3065,8 +3065,9 @@ def test_final_late_payment_waiver_and_charge_corrections_are_reconstructable(
     obligation_id = uuid4()
     invoice_id = uuid4()
     line_id = uuid4()
-    due_date = date(2027, 1, 1)
-    assessed_at = datetime(2027, 1, 1, 18, 0, tzinfo=UTC)
+    # The Lease and the lines are written now, so the Invoice is issued tomorrow (UTC).
+    due_date = datetime.now(UTC).date() + timedelta(days=1)
+    assessed_at = datetime(due_date.year, due_date.month, due_date.day, 18, 0, tzinfo=UTC)
     issued_at = assessed_at - timedelta(hours=1)
     created_at = issued_at - timedelta(hours=1)
     authorized_at = created_at - timedelta(hours=1)
@@ -3117,8 +3118,15 @@ def test_final_late_payment_waiver_and_charge_corrections_are_reconstructable(
         "INSERT INTO app.invoice_line_calculation_components(id,invoice_line_id,"
         "component_sequence,component_kind,period_start,period_end,amount_usd_cents,"
         "calculation_trace,created_by) VALUES (%s,%s,1,'OTHER_APPROVED_COMPONENT',"
-        "'2027-01-01','2027-01-01',10000,%s,%s)",
-        (unsupported_component_id, line_id, Jsonb({"source": "not-applicable"}), actor_id),
+        "%s,%s,10000,%s,%s)",
+        (
+            unsupported_component_id,
+            line_id,
+            due_date,
+            due_date,
+            Jsonb({"source": "not-applicable"}),
+            actor_id,
+        ),
     )
     with pytest.raises(Error) as unsupported_nonrecurring_component:
         with connection.transaction():

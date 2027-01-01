@@ -2747,7 +2747,7 @@ describe("New Lease and Renew", () => {
     // Back on the form the Start Date is moved past the stay; the next save is a new request.
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     fireEvent.change(screen.getByLabelText("Start Date"), {
-      target: { value: "2027-02-01" },
+      target: { value: addDays(today, 30) },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     const again = screen.getByRole("dialog");
