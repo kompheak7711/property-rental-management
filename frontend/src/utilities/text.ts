@@ -2,7 +2,7 @@
 // mock-up (i18n.js, app.js). Khmer needs the native check before the app is used. Lines
 // marked "new" are not in the mock-up.
 
-import type { Language } from "../signInText";
+import { englishOnly, type Language } from "../signInText";
 import { singular } from "../shell/plural";
 
 const TEXT = {
@@ -399,6 +399,13 @@ const TEXT = {
   im_e_unit: ["There is no Unit {0}.", "គ្មានបន្ទប់ {0} ទេ។"],
   // new
   im_e_no_unit: ["Row {0} has no Unit.", "ជួរទី {0} គ្មានបន្ទប់។"],
+  // T141: the row of a Unit that the page does not show (UX-57: English only).
+  im_e_not_for_rent: englishOnly(
+    "{0} is not for rent, so its meters are not read here.",
+  ),
+  im_e_building: englishOnly(
+    "{0} is in another building. Choose All buildings in the menu, then import again.",
+  ),
   // new
   im_e_twice: [
     "{0} is on more than one row (rows {1}). Keep one row.",

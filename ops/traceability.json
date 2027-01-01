@@ -85490,6 +85490,30 @@
       "notes": "Meter readings (task T158, UX-42): with two saves at the same time, in both orders of the answers, the cursor stays in the box of a third meter. A person who waits after Enter or Save goes to the next open meter, also when the main part of the page has the focus, and to the count after the last one. A failed save does not move the cursor."
     },
     {
+      "test_id": "TEST-FE-3050",
+      "upstream_ids": [
+        "DL-074",
+        "API-046",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Import readings (task T141) saves a row only on the Unit with that whole name, or with U before a name of digits only. The rows 101, U101 and 101 B are tried with only 101, only U101, only 101 B, 101 and 101 B, 101 and U101, and 101 not for rent beside U101; every other row is refused and says why."
+    },
+    {
+      "test_id": "TEST-FE-3052",
+      "upstream_ids": [
+        "DL-074",
+        "API-046",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Import readings (task T141) refuses the row of a Unit that is not for rent, is in another building or has meters that could not be loaded, says which, and never saves it on another Unit. Two rows of one Unit are both refused and both named in the result, with no repeated key."
+    },
+    {
       "test_id": "test_the_website_goes_online_only_behind_cloudflare_access",
       "upstream_ids": [
         "DL-391",
