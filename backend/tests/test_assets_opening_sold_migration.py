@@ -39,9 +39,8 @@ BUILDING = {
     "item": "Main building",
     "account": "1510",
     "cost_cents": 12_000_000,
-    "bought_on": "2015-06-10",
     "useful_life_years": 20,
-    # 114 months (July 2015 to December 2024) of $500.00.
+    # 114 months (6 of the year bought, then 9 full years) of $500.00.
     "depreciation_before_cents": 5_700_000,
 }
 LAND = {"item": "Land", "account": "1500", "cost_cents": 30_000_000, "bought_on": "2010-01-01"}
@@ -49,7 +48,6 @@ FRIDGE = {
     "item": "Old fridge",
     "account": "1520",
     "cost_cents": 60_000,
-    "bought_on": "2020-03-15",
     "useful_life_years": 3,
     "depreciation_before_cents": 60_000,
 }
@@ -57,11 +55,22 @@ LAPTOP = {
     "item": "Office laptop",
     "account": "1530",
     "cost_cents": 120_000,
-    "bought_on": "2024-06-01",
     "useful_life_years": 2,
-    # 6 months (July to December 2024) of $50.00.
+    # 6 months (July to December of the year bought) of $50.00.
     "depreciation_before_cents": 30_000,
 }
+
+
+def old_items(year: int) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The building, the fridge and the laptop, bought 10, 5 and 1 years before a ledger's year.
+
+    Counted back from that year, so the months used and every amount are the same in any year.
+    """
+    return (
+        {**BUILDING, "bought_on": f"{year - 10}-06-10"},
+        {**FRIDGE, "bought_on": f"{year - 5}-03-15"},
+        {**LAPTOP, "bought_on": f"{year - 1}-06-01"},
+    )
 
 
 @pytest.fixture
@@ -132,18 +141,19 @@ def depreciate(books: Books, period_id: UUID) -> None:
 
 def test_the_assets_list_puts_each_old_item_in_the_register(fresh: Books) -> None:
     year = fresh.today.year - 1
-    one = Jsonb([BUILDING])
+    old_building, old_fridge, _ = old_items(year)
+    one = Jsonb([old_building])
     fresh.refused("55000", "gl_set_opening_assets", fresh.property_id, fresh.owner, one)
     begin(fresh, year)
     fresh.refused("42501", "gl_set_opening_assets", fresh.property_id, fresh.manager, one)
     for wrong, words in (
-        ({**BUILDING, "bought_on": f"{year}-01-01"}, "bought before"),
+        ({**old_building, "bought_on": f"{year}-01-01"}, "bought before"),
         ({**LAND, "useful_life_years": 50}, "land has no years"),
-        ({**BUILDING, "useful_life_years": None}, "years are 1 to 100"),
-        ({**BUILDING, "account": "1590"}, "1500, 1510, 1520 or 1530"),
-        ({**BUILDING, "depreciation_before_cents": 12_000_001}, "0 up to the cost"),
-        ({**FRIDGE, "depreciation_before_cents": 10_000}, "years are used up"),
-        ({**BUILDING, "unit_id": "00000000-0000-0000-0000-000000000001"}, "only 1520"),
+        ({**old_building, "useful_life_years": None}, "years are 1 to 100"),
+        ({**old_building, "account": "1590"}, "1500, 1510, 1520 or 1530"),
+        ({**old_building, "depreciation_before_cents": 12_000_001}, "0 up to the cost"),
+        ({**old_fridge, "depreciation_before_cents": 10_000}, "years are used up"),
+        ({**old_building, "unit_id": "00000000-0000-0000-0000-000000000001"}, "only 1520"),
     ):
         fresh.refused(
             "22023",
@@ -155,7 +165,10 @@ def test_the_assets_list_puts_each_old_item_in_the_register(fresh: Books) -> Non
         )
     assert (
         fresh.call(
-            "gl_set_opening_assets", fresh.property_id, fresh.owner, Jsonb([BUILDING, LAND, FRIDGE])
+            "gl_set_opening_assets",
+            fresh.property_id,
+            fresh.owner,
+            Jsonb([old_building, LAND, old_fridge]),
         )
         == 3
     )
@@ -238,8 +251,11 @@ def test_the_assets_list_puts_each_old_item_in_the_register(fresh: Books) -> Non
 
 def test_an_item_sold_or_thrown_away_leaves_the_books(fresh: Books) -> None:
     year = fresh.today.year - 1
+    old_building, _, old_laptop = old_items(year)
     begin(fresh, year)
-    fresh.call("gl_set_opening_assets", fresh.property_id, fresh.owner, Jsonb([BUILDING, LAPTOP]))
+    fresh.call(
+        "gl_set_opening_assets", fresh.property_id, fresh.owner, Jsonb([old_building, old_laptop])
+    )
     balance_with_cash(fresh, 50_000)
     fresh.call("gl_post_opening_balances", fresh.property_id, fresh.owner)
     items = assets(fresh)
