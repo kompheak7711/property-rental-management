@@ -40,6 +40,7 @@ import { MeterDetail, MetersTab } from "./MetersTab";
 import { UnitBox, whoText } from "./UnitBox";
 import {
   type EntryRow,
+  type HiddenUnit,
   type ReadingLine,
   type UtilitiesData,
   addMonths,
@@ -159,9 +160,16 @@ export function UtilitiesPage({
               unit.building_id === chosenBuilding.building_id,
           );
           const ids = new Set(units.map((unit) => unit.unit_id));
+          const elsewhere = data.units.filter((unit) => !ids.has(unit.unit_id));
           return {
             ...data,
             units,
+            hiddenUnits: [
+              ...data.hiddenUnits,
+              ...elsewhere.map(
+                (unit): HiddenUnit => ({ unit, why: "other_building" }),
+              ),
+            ],
             meters: data.meters.filter((meter) => ids.has(meter.unit_id)),
           };
         })();
@@ -559,8 +567,9 @@ function ReadingsTab({
             <p>{toast.text}</p>
             {toast.list !== undefined && toast.list.length > 0 && (
               <ul className="ui-small">
-                {toast.list.map((item) => (
-                  <li key={item}>{item}</li>
+                {/* T141: two rows of one Unit give the same words, so the place is the key. */}
+                {toast.list.map((item, index) => (
+                  <li key={`${String(index)}: ${item}`}>{item}</li>
                 ))}
               </ul>
             )}

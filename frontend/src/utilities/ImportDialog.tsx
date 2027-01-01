@@ -30,7 +30,7 @@ import { utt, type UtilitiesTextKey } from "./text";
 import {
   type UtilitiesData,
   amountText,
-  findUnit,
+  findWholeUnit,
   isBroken,
   muchLess,
   muchMore,
@@ -55,7 +55,7 @@ const PROBLEM_TEXT: Record<ReadingSheetProblem, UtilitiesTextKey> = {
   EMPTY: "im_e_empty_file",
 };
 
-/** One line of Check readings: one reading of the file, or a row that names no Unit. */
+/** One line of Check readings: one reading of the file, or a whole row that is refused. */
 export interface ImportLine {
   key: string;
   unitText: string;
@@ -101,10 +101,26 @@ export function importLines(
   readingDay: string,
 ): ImportLine[] {
   const lines: ImportLine[] = [];
+  // T141: the search runs over the hidden Units too, so the row of a hidden 101 is refused
+  // and never saved on U101.
+  const units = [...data.units, ...data.hiddenUnits.map(({ unit }) => unit)];
+  /** Why no reading of this Unit can be saved here; null when it can. */
+  const whyNot = ({ unit_id: id, unit_number: name }: UnitResource) => {
+    const hidden = data.hiddenUnits.find(({ unit }) => unit.unit_id === id);
+    if (hidden !== undefined)
+      return utt(
+        language,
+        hidden.why === "not_for_rent" ? "im_e_not_for_rent" : "im_e_building",
+        name,
+      );
+    return data.failedUnits.includes(name)
+      ? utt(language, "failed_units", name)
+      : null;
+  };
   // A Unit on more than one row: nobody knows which row is right, so none is confirmed.
   const rowsOf = new Map<string, number[]>();
   for (const row of sheet.rows) {
-    const found = findUnit(data.units, row.unit);
+    const found = findWholeUnit(units, row.unit);
     if (found)
       rowsOf.set(found.unit_id, [
         ...(rowsOf.get(found.unit_id) ?? []),
@@ -127,7 +143,7 @@ export function importLines(
     ...fields,
   });
   for (const row of sheet.rows) {
-    const unit = findUnit(data.units, row.unit);
+    const unit = findWholeUnit(units, row.unit);
     const both = [row.electricity, row.water].filter(Boolean).join(" · ");
     if (unit === null || unit === undefined) {
       lines.push(
@@ -144,19 +160,19 @@ export function importLines(
       continue;
     }
     const rows = rowsOf.get(unit.unit_id) ?? [];
-    if (rows.length > 1) {
+    const refused =
+      whyNot(unit) ??
+      (rows.length > 1
+        ? utt(language, "im_e_twice", unit.unit_number, rows.join(", "))
+        : null);
+    if (refused !== null) {
       lines.push(
         line({
           key: `row-${String(row.row)}`,
           unitText: unit.unit_number,
           unit,
           current: both,
-          problem: utt(
-            language,
-            "im_e_twice",
-            unit.unit_number,
-            rows.join(", "),
-          ),
+          problem: refused,
         }),
       );
       continue;

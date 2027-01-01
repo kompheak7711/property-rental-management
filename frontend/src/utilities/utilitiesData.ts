@@ -14,8 +14,16 @@ import type {
   UtilityType,
 } from "../utilityClient";
 
+/** A Unit that the lists leave out: it is not for rent, or it is in another building. */
+export interface HiddenUnit {
+  unit: UnitResource;
+  why: "not_for_rent" | "other_building";
+}
+
 export interface UtilitiesData {
   units: UnitResource[];
+  /** T141: the Units left out of the list above, so that Import can say why it refuses them. */
+  hiddenUnits: HiddenUnit[];
   /** Every meter of every Unit, current and replaced. */
   meters: UtilityMeter[];
   /** The readings of each meter, newest first. */
@@ -107,6 +115,9 @@ export async function loadUtilitiesData(
   ]);
   // V1.1 rework part 1 (mock-up v53): a Unit not for rent is left out of the meter readings.
   const units = allUnits.filter((unit) => unit.for_rent !== false);
+  const hiddenUnits = allUnits
+    .filter((unit) => unit.for_rent === false)
+    .map((unit): HiddenUnit => ({ unit, why: "not_for_rent" }));
   units.sort((left, right) =>
     left.unit_number.localeCompare(right.unit_number, undefined, {
       numeric: true,
@@ -153,6 +164,7 @@ export async function loadUtilitiesData(
   }
   return {
     units,
+    hiddenUnits,
     meters,
     readings,
     customers,
@@ -317,9 +329,26 @@ export function withReading(
 }
 
 /**
- * The Unit with the typed name; null for an empty box; undefined for no such Unit. The whole
- * name comes first, then its first word, then "U" before a word of digits only: "302" is
- * Unit 302, and Unit U302 only when there is no 302. Small and capital letters are the same.
+ * The Unit of a row of the Import file (T141); null for no name; undefined for no such Unit.
+ * Import saves, so it never guesses: only the whole name, or "U" before a name of digits only.
+ * "101 B" is never Unit 101. Small and capital letters are the same.
+ */
+export function findWholeUnit(
+  units: readonly UnitResource[],
+  typed: string,
+): UnitResource | null | undefined {
+  const name = typed.trim().toUpperCase();
+  if (name === "") return null;
+  const named = (wanted: string) =>
+    units.find((unit) => unit.unit_number.toUpperCase() === wanted);
+  return named(name) ?? (/^\d+$/.test(name) ? named(`U${name}`) : undefined);
+}
+
+/**
+ * The Unit typed in the Unit box, which only filters a list; null for an empty box; undefined
+ * for no such Unit. The whole name comes first, then its first word, then "U" before a word of
+ * digits only: "302" is Unit 302, and Unit U302 only when there is no 302. Small and capital
+ * letters are the same.
  */
 export function findUnit(
   units: readonly UnitResource[],
