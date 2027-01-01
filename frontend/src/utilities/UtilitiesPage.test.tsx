@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Building } from "../buildingClient";
 import {
   type LeaseApi,
   LeaseRequestError,
@@ -35,6 +36,7 @@ import {
 import type { ProblemReport, ProblemsApi } from "../problems/problemsClient";
 import { UtilitiesPage } from "./UtilitiesPage";
 import { autoSerial } from "./MetersTab";
+import { BUILDING_KEY, BuildingChoiceProvider } from "../shell/buildingChoice";
 import { dayText } from "../shell/format";
 
 afterEach(() => {
@@ -2604,5 +2606,273 @@ describe("Utilities find a Unit by the name it has (T140)", () => {
         cleanup();
       }
     }
+  });
+});
+
+describe("Utilities Import takes only the name of a Unit (T141)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const building = (id: string, name: string): Building => ({
+    building_id: id,
+    property_id: "property-1",
+    name_en: name,
+    name_km: null,
+    address_text: null,
+    description: null,
+    takes_short_stays: false,
+    sort_order: 0,
+    removed: false,
+    unit_count: 1,
+    version: 1,
+  });
+
+  /**
+   * Imports a file with these Unit names, presses Confirm, and says for each row which meter its
+   * reading was saved on, or the reason that Check readings showed. Each Unit has one Electricity
+   * meter with no reading yet.
+   */
+  async function importRows({
+    units,
+    rows,
+    notLoaded,
+    oneBuilding = false,
+  }: {
+    units: UnitResource[];
+    rows: readonly string[];
+    /** The Unit whose meters cannot be read. */
+    notLoaded?: string;
+    /** Building One is chosen in the side menu; else All buildings. */
+    oneBuilding?: boolean;
+  }): Promise<string[]> {
+    // Each row has a reading of its own (10, 11, 12), which tells the rows apart.
+    const valueOf = (index: number) => String(10 + index);
+    const meterOf = new Map<string, string>();
+    const recordBatch = vi.fn(
+      (_property: string, _mode: string, items: BatchReadingInput[]) =>
+        Promise.resolve(
+          items.map((item, index): BatchReadingResult => {
+            const { reading_date: day, reading_value: value } = item.reading;
+            meterOf.set(value, item.meter_id);
+            return {
+              index,
+              idempotency_key: item.idempotency_key,
+              status: "SUCCEEDED",
+              reading: reading(item.meter_id, day, value),
+              error: null,
+            };
+          }),
+        ),
+    );
+    const loadMeters = vi.fn((unitId: string) =>
+      unitId === `unit-${notLoaded ?? ""}`
+        ? Promise.reject(new UtilityClientError())
+        : Promise.resolve({
+            items: units
+              .filter((item) => item.unit_id === unitId)
+              .map(({ unit_number: name }) =>
+                meter(`meter of ${name}`, name, "ELECTRICITY"),
+              ),
+            nextCursor: null,
+          }),
+    );
+    const readSheet = sheetOf(
+      rows.map((text, index) => ({
+        row: index + 2,
+        unit: text,
+        electricity: valueOf(index),
+        water: "",
+      })),
+    );
+    const page = (
+      <UtilitiesPage
+        active
+        capabilities={null}
+        language="en"
+        leaseApi={leaseApi()}
+        propertyId="property-1"
+        today={READING_DAY}
+        unitApi={unitApi(units)}
+        utilityApi={utilityApi({ loadMeters, readSheet, recordBatch })}
+      />
+    );
+    if (oneBuilding) {
+      // The device remembers Building One as the chosen building.
+      vi.stubGlobal("localStorage", {
+        getItem: (key: string) => (key === BUILDING_KEY ? "building-1" : null),
+        removeItem: () => undefined,
+        setItem: () => undefined,
+      });
+      const items = [
+        building("building-1", "Building One"),
+        building("building-2", "Building Two"),
+      ];
+      render(
+        <BuildingChoiceProvider
+          buildingApi={{
+            list: () => Promise.resolve({ items, can_manage: true }),
+          }}
+          propertyId="property-1"
+          refreshKey="utilities"
+          unitApi={unitApi(units)}
+        >
+          {page}
+        </BuildingChoiceProvider>,
+      );
+    } else render(page);
+
+    const dialog = await openCheck();
+    const reasons = rows.map((_text, index) => {
+      const line = [...dialog.querySelectorAll("tbody tr")].find(
+        (row) => row.querySelectorAll("td")[3]?.textContent === valueOf(index),
+      );
+      return line?.querySelector(".ui-rdmsg.err")?.textContent.trim();
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm readings" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    return reasons.map((reason, index) => {
+      const to = meterOf.get(valueOf(index));
+      return to === undefined
+        ? `refused: ${reason ?? "no reason shown"}`
+        : `to the ${to}`;
+    });
+  }
+
+  /** One measure of Import; every wrong one is named, not only the first. */
+  function expectImport(what: string, got: string, want: string) {
+    expect
+      .soft(got, `Import, ${what}: got "${got}", want "${want}"`)
+      .toBe(want);
+  }
+
+  const named = (name: string) => unit(name, "1", "VACANT");
+  const notForRent = (name: string): UnitResource => ({
+    ...named(name),
+    for_rent: false,
+  });
+
+  it('TEST-FE-3050 (T141) Import saves a row only on the Unit with that whole name, or with "U" before its digits: rows 101, U101 and "101 B" with 101, U101 and "101 B" in the app', async () => {
+    const to = (name: string) => `to the meter of ${name}`;
+    const no = (name: string) => `refused: There is no Unit ${name}.`;
+    // The plan's table of names: what each row of the file does, by the Units in the app.
+    const cases: {
+      name: string;
+      units: UnitResource[];
+      want: Record<"101" | "U101" | "101 B", string>;
+    }[] = [
+      {
+        name: "only 101",
+        units: [named("101")],
+        want: { "101": to("101"), U101: no("U101"), "101 B": no("101 B") },
+      },
+      {
+        name: "only U101",
+        units: [named("U101")],
+        want: { "101": to("U101"), U101: to("U101"), "101 B": no("101 B") },
+      },
+      {
+        name: 'only "101 B"',
+        units: [named("101 B")],
+        want: { "101": no("101"), U101: no("U101"), "101 B": to("101 B") },
+      },
+      {
+        name: '101 and "101 B"',
+        units: [named("101"), named("101 B")],
+        want: { "101": to("101"), U101: no("U101"), "101 B": to("101 B") },
+      },
+      {
+        name: "101 and U101",
+        units: [named("101"), named("U101")],
+        want: { "101": to("101"), U101: to("U101"), "101 B": no("101 B") },
+      },
+      {
+        name: "101 not for rent, and U101",
+        units: [notForRent("101"), named("U101")],
+        want: {
+          "101":
+            "refused: 101 is not for rent, so its meters are not read here.",
+          U101: to("U101"),
+          "101 B": no("101 B"),
+        },
+      },
+    ];
+    for (const { name, units, want } of cases)
+      for (const row of ["101", "U101", "101 B"] as const) {
+        // One file for each row: two rows of one Unit would refuse each other.
+        const [got = "no row"] = await importRows({ units, rows: [row] });
+        expectImport(`${name}, row "${row}"`, got, want[row]);
+        cleanup();
+      }
+  });
+
+  it("TEST-FE-3052 (T141) Import refuses a row of a Unit that it does not see and says why, never saves it on another Unit, and names two rows of one Unit with no repeated key", async () => {
+    const hidden: {
+      name: string;
+      units: UnitResource[];
+      notLoaded?: string;
+      oneBuilding?: boolean;
+      why: string;
+    }[] = [
+      {
+        name: "101 not for rent",
+        units: [notForRent("101"), named("U101")],
+        why: "101 is not for rent, so its meters are not read here.",
+      },
+      {
+        name: "101 in another building",
+        units: [
+          { ...named("101"), building_id: "building-2" },
+          { ...named("U101"), building_id: "building-1" },
+        ],
+        oneBuilding: true,
+        why: "101 is in another building. Choose All buildings in the menu, then import again.",
+      },
+      {
+        name: "the meters of 101 not loaded",
+        units: [named("101"), named("U101")],
+        notLoaded: "101",
+        why: "The meters of 101 could not be loaded. Try again.",
+      },
+    ];
+    for (const { name, why, ...app } of hidden) {
+      const [got = "no row"] = await importRows({ ...app, rows: ["101"] });
+      expectImport(`${name}, row "101"`, got, `refused: ${why}`);
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+
+    const errors = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const both = await importRows({
+      units: [named("U101")],
+      rows: ["101", "U101"],
+    });
+    // React names a repeated key only in the console.
+    const repeated = errors.mock.calls
+      .map(([text, key]) => String(text).replace("%s", String(key)))
+      .filter((text) => text.includes("same key"))
+      .map((text) => text.split(". Non-unique")[0]);
+    errors.mockRestore();
+    const twice = "U101 is on more than one row (rows 2, 3). Keep one row.";
+    const what = 'only U101, rows "101" and "U101"';
+    expectImport(
+      what,
+      both.join(" | "),
+      `refused: ${twice} | refused: ${twice}`,
+    );
+    expect
+      .soft(
+        screen.getAllByText(`U101: ${twice}`),
+        `Import, ${what}: the lines of the result that name U101`,
+      )
+      .toHaveLength(2);
+    const keys = repeated.length === 0 ? "nothing" : repeated.join(" | ");
+    expectImport(`${what}, React about a repeated key`, keys, "nothing");
   });
 });
