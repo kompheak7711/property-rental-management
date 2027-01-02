@@ -843,6 +843,8 @@ behavior must be explicit in the request. Each item is an independent command un
 API-017; partial mode is an envelope over those commands, while atomic-all mode is
 one command covering the complete list. Neither mode leaves a half-written item.
 
+API-045 and API-046 (DL-448): a reading dated after today in Phnom Penh is refused with 422, `VALIDATION_ERROR`, and `fields` names `reading_date`. In a list one such reading refuses the whole list, in both modes.
+
 ## API-047 — Utility Rates
 
 - `GET /properties/{property_id}/utility-rates`

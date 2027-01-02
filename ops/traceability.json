@@ -58794,6 +58794,19 @@
       "notes": "V1-060 B6: POST /meters/{meter_id}/report-broken needs utility_meters.manage and the browser checks and an Idempotency-Key, refuses a blank or too long reason, a missing day, a version under 1 and an extra key, trims the reason, answers 200 with the new ETag and the report, shows the report on GET, and an old version gives 412 with the current version."
     },
     {
+      "test_id": "test_a_reading_dated_after_today_is_refused",
+      "upstream_ids": [
+        "DL-448",
+        "BR-UTIL-009",
+        "API-045",
+        "API-046"
+      ],
+      "test_level": "API",
+      "test_path": "backend/tests/test_utility_api.py",
+      "status": "implemented",
+      "notes": "Task T141: one reading and many readings dated after today are refused with 422 and the name of the field, nothing is saved, one wrong day refuses a whole list in both modes, and today is counted in Phnom Penh."
+    },
+    {
       "test_id": "TEST-FE-1068",
       "upstream_ids": [
         "DL-104",
@@ -85626,6 +85639,45 @@
       "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
       "status": "implemented",
       "notes": "Import readings (task T141) refuses the row of a Unit that is not for rent, is in another building or has meters that could not be loaded, says which, and never saves it on another Unit. Two rows of one Unit are both refused and both named in the result, with no repeated key."
+    },
+    {
+      "test_id": "TEST-FE-3054",
+      "upstream_ids": [
+        "DL-448",
+        "BR-UTIL-009",
+        "API-045",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Meter readings (task T141) sends the day chosen in its box: the typed numbers stay, the count goes up, the message names another day than today, the same day again keeps its key and another day gets a new one, and a person who may not save sees no box."
+    },
+    {
+      "test_id": "TEST-FE-3056",
+      "upstream_ids": [
+        "DL-448",
+        "BR-UTIL-009",
+        "API-046",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Import readings (task T141) gives the day chosen in its box to every reading, every broken meter and its Problem report, shows it before Confirm, and refuses a broken meter whose last reading is later than that day."
+    },
+    {
+      "test_id": "TEST-FE-3058",
+      "upstream_ids": [
+        "DL-448",
+        "BR-UTIL-009",
+        "API-045",
+        "UI-058"
+      ],
+      "test_level": "UI component",
+      "test_path": "frontend/src/utilities/UtilitiesPage.test.tsx",
+      "status": "implemented",
+      "notes": "Task T141 (UX-46): on Meter readings and in Import a day after today, before the 24th, half typed or empty is not sent, the text stays, and the box says why and gets the cursor. A day that the server refuses is said at the box of the list."
     },
     {
       "test_id": "test_the_website_goes_online_only_behind_cloudflare_access",

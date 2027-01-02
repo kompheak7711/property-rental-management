@@ -5743,6 +5743,20 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Links:** DL-243, DL-406, DL-424, DL-426, DL-428, DL-430, DL-432, DL-434; UI-015, UI-017, UX-45, UX-46.
 - **Decision date:** 2026-12-27.
 
+## DL-448 — The day of a reading is chosen on Meter readings and in Import, from the 24th of the month to today
+
+- **Type:** `OWNER DECISION` (owner, task T141 part 2. 01/01/2027: "yes" to a box for the day, with the 24th as its first day, a server that refuses a day after today, and the same day for a Meter marked broken in the Import file. 02/01/2027: "1. Yes", in answer to a question that held the line "Stop 2, T141. go for part 2, 1 A, 2 A, 3 A, 4 A, the two Khmer sentences of part 1: yes"). Two routes get one more check. No database, migration, right or saved value changes.
+- **Before.** A reading typed on the list, or read from an Import file, always got the day on which it was saved. The server accepted a day in the future.
+- **The box "Day of the reading"** stands above the count on Meter readings and above the file in Import. It starts on today. The first day is the 24th of this month and the last is today. On the list a box that nobody touched follows today, and a chosen day stays until the page is loaded again or a new month starts. An open Import window keeps the days it was opened with.
+- **What gets the day.** Every reading saved there. In Import also every Meter marked broken, and the text of its Problem report. The second step of Import shows the day, and it cannot change there.
+- **A wrong day** (after today, before the 24th, half typed or empty) is not sent. The box says why and gets the cursor, and the typed numbers stay. In Import a row is refused when the Meter's last reading is on or after the chosen day, and for a broken Meter when it is after it.
+- **The server** refuses a reading dated after today in Phnom Penh (API-045, API-046). One such reading refuses a whole list.
+- **The money.** The amount used does not change. The day ends one billed time and starts the next, and it sets the month of the bill and its Due Date. From the 24th to the month end every day gives the same month. The price of the next bill depends on the day only when a rate starts on another day than the 24th.
+- **Not built by this entry,** each a task of its own before any real Meter: T167, a rate that starts only on the 24th; T168, last month's round that stays open until the 23rd; T169, a way to correct the day of a saved reading. Until T167 is in, rates are set only in Settings, Utility rates, and not in the two earlier forms.
+- **Tests.** New: TEST-FE-3054, 3056 and 3058, `test_a_reading_dated_after_today_is_refused` and the screen `utilities-reading-day`. **Khmer:** approved for the two Import sentences about a Unit that is not for rent or is in another building. The new sentences and the changed first sentence of Import are in English only (DL-406).
+- **Links:** DL-098, DL-104, DL-406; BR-UTIL-009, API-045, API-046, UI-058, UX-46, UX-57.
+- **Decision date:** 2027-01-02.
+
 ## DL-438 — UI standard: the new design is decided and not built; page header, buttons and signs (UX-58 to UX-65)
 
 - **Type:** `OWNER DECISION` (owner, the design review of 23/12/2026 to 27/12/2026, "review finished."; task T76, 28/12/2026: "Yes", in answer to a question that held the line "Stop 2, T76. go, all recommended. UX-63 also names "Receive deposit" on Deposits held as a sign alone."). Documents only: no code, test, route, database, money rule or right changes.

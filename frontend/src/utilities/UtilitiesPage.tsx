@@ -1,7 +1,8 @@
 // V1-058 R4: the Utilities screen (DESIGN.md "Utilities layout"). "#/utilities" shows the
 // Meter readings; "#/utilities/meters" the Meters. On reading day (the 24th, owner rule) and
 // until the month ends, This month shows the list to type the readings; other periods show
-// the saved readings as a list or a grid. A reading is saved for one meter at a time.
+// the saved readings as a list or a grid. A reading is saved for one meter at a time, with the
+// day chosen in the box above the list (T141, DL-448).
 
 import { useBuildingChoice } from "../shell/buildingChoice";
 import "../shell/screens.css";
@@ -33,6 +34,7 @@ import {
   type UtilityType,
 } from "../utilityClient";
 import { ImportDialog } from "./ImportDialog";
+import { ReadingDay } from "./ReadingDay";
 import { StaffReadings } from "./StaffReadings";
 import type { StaffReadingsApi } from "./staffReadingsClient";
 import { monthText, utt } from "./text";
@@ -41,6 +43,7 @@ import { UnitBox, whoText } from "./UnitBox";
 import {
   type EntryRow,
   type HiddenUnit,
+  type ReadingDayProblem,
   type ReadingLine,
   type UtilitiesData,
   addMonths,
@@ -53,6 +56,7 @@ import {
   muchMore,
   parseReading,
   readingDayOf,
+  readingDayProblem,
   withReading,
 } from "./utilitiesData";
 import { type HeaderTabs, PageHeader } from "../shell/layouts";
@@ -104,6 +108,12 @@ export function UtilitiesPage({
   const may = (capability: string) =>
     capabilities === null || capabilities.has(capability);
   const today = fixedToday ?? todayInPhnomPenh();
+  // T141 (DL-448): the day chosen for the typed readings. A box nobody touched follows today; a
+  // chosen day stays, also while another tab is open, until a new month starts its own round.
+  const round = readingDayOf(today);
+  const [chosen, setChosen] = useState<{ round: string; day: string } | null>(
+    null,
+  );
 
   const [data, setData] = useState<UtilitiesData | null>(null);
   // DL-250 step 3: the readings and meters lists show the building chosen in the side menu.
@@ -269,7 +279,11 @@ export function UtilitiesPage({
       }
       canSave={may("utility_readings.record")}
       data={shown ?? data}
+      day={chosen?.round === round ? chosen.day : today}
       language={language}
+      onDay={(day) => {
+        setChosen({ round, day });
+      }}
       onChange={(update) => {
         setData((previous) =>
           previous === null ? previous : update(previous),
@@ -313,6 +327,8 @@ function ReadingsTab({
   propertyId,
   data,
   today,
+  day,
+  onDay,
   canSave,
   onChange,
   onReload,
@@ -330,6 +346,9 @@ function ReadingsTab({
   propertyId: string;
   data: UtilitiesData;
   today: string;
+  /** The day in the box of the typing list: yyyy-mm-dd, or what is typed so far. */
+  day: string;
+  onDay: (day: string) => void;
   canSave: boolean;
   onChange: (update: (data: UtilitiesData) => UtilitiesData) => void;
   onReload: () => void;
@@ -582,9 +601,11 @@ function ReadingsTab({
           canSave={canSave}
           counts={counts}
           data={data}
+          day={day}
           floor={floor}
           language={language}
           onChange={onChange}
+          onDay={onDay}
           onlyMissing={onlyMissing}
           onReload={onReload}
           onToast={setToast}
@@ -655,6 +676,8 @@ function EntryList({
   onlyMissing,
   readingDay,
   today,
+  day,
+  onDay,
   counts,
   canSave,
   onChange,
@@ -670,6 +693,8 @@ function EntryList({
   onlyMissing: boolean;
   readingDay: string;
   today: string;
+  day: string;
+  onDay: (day: string) => void;
   counts: ReadonlyMap<UtilityType, number[]>;
   canSave: boolean;
   onChange: (update: (data: UtilitiesData) => UtilitiesData) => void;
@@ -678,6 +703,11 @@ function EntryList({
 }) {
   // The meter just saved; the cursor may move on from it once the list shows the save.
   const [after, setAfter] = useState<string | null>(null);
+  // T141: the day that was refused and why; the words go as soon as the box has another day.
+  const [refused, setRefused] = useState<{
+    day: string;
+    why: ReadingDayProblem;
+  } | null>(null);
   const rows = entryRows(data, type, readingDay).filter(
     (row) =>
       (unit === null || row.unit.unit_id === unit.unit_id) &&
@@ -722,8 +752,9 @@ function EntryList({
       ok: true,
       text: utt(
         language,
-        "done_one",
+        reading.reading_date === today ? "done_one" : "done_day",
         `${row.unit.unit_number} ${row.meter.serial_number}`,
+        dayText(reading.reading_date),
       ),
     });
     setAfter(row.meter.id);
@@ -731,6 +762,19 @@ function EntryList({
 
   return (
     <>
+      {canSave && (
+        <div className="ui-card">
+          <ReadingDay
+            day={day}
+            first={readingDay}
+            id="ut-day"
+            language={language}
+            onChange={onDay}
+            problem={refused?.day === day ? refused.why : null}
+            today={today}
+          />
+        </div>
+      )}
       <div className="ui-card">
         <div className="ui-progline">
           <b id="ut-progress" tabIndex={-1}>
@@ -799,18 +843,27 @@ function EntryList({
                     api={api}
                     canSave={canSave}
                     data={data}
+                    day={day}
                     key={row.meter.id}
                     language={language}
+                    onBadDay={(why, atOnce) => {
+                      setRefused({ day, why });
+                      // When the server answers, the person may be in another place.
+                      if (atOnce || !cursorIsInUse())
+                        document.getElementById("ut-day")?.focus();
+                    }}
                     onConflict={() => {
                       onToast({ ok: false, text: utt(language, "conflict") });
                       onReload();
                     }}
                     onStart={() => {
                       onToast(null);
+                      setRefused(null);
                     }}
                     onSaved={(reading) => {
                       saved(row, reading);
                     }}
+                    readingDay={readingDay}
                     row={row}
                     today={today}
                   />
@@ -837,8 +890,11 @@ function EntryLine({
   api,
   data,
   row,
+  readingDay,
   today,
+  day,
   canSave,
+  onBadDay,
   onStart,
   onSaved,
   onConflict,
@@ -847,8 +903,12 @@ function EntryLine({
   api: UtilityApi;
   data: UtilitiesData;
   row: EntryRow;
+  readingDay: string;
   today: string;
+  day: string;
   canSave: boolean;
+  /** The day cannot be saved: found at once at the press, or later by the server. */
+  onBadDay: (why: ReadingDayProblem, atOnce: boolean) => void;
   /** A new save clears the message of the one before. */
   onStart: () => void;
   onSaved: (reading: UtilityReading) => void;
@@ -865,6 +925,11 @@ function EntryLine({
   const id = row.meter.id;
 
   function save(force: boolean) {
+    const badDay = readingDayProblem(day, readingDay, today);
+    if (badDay !== null) {
+      onBadDay(badDay, true);
+      return;
+    }
     if (value === null) {
       setMessage({ kind: "err", key: "err_num" });
       return;
@@ -891,7 +956,7 @@ function EntryLine({
       }
     }
     // The same reading sent again (after a lost answer) keeps its key, so it is saved once.
-    const fingerprint = `${id}|${String(row.meter.version)}|${String(value)}|${today}`;
+    const fingerprint = `${id}|${String(row.meter.version)}|${String(value)}|${day}`;
     if (keys.current?.fingerprint !== fingerprint)
       keys.current = { fingerprint, key: crypto.randomUUID() };
     onStart();
@@ -902,7 +967,7 @@ function EntryLine({
         id,
         {
           expected_meter_version: row.meter.version,
-          reading_date: today,
+          reading_date: day,
           reading_value: String(value),
           source_kind: "MANUAL",
           source_evidence: "Typed on the Meter readings screen",
@@ -916,6 +981,14 @@ function EntryLine({
       .catch((error: unknown) => {
         if (error instanceof UtilityConflictError) {
           onConflict();
+          return;
+        }
+        // The clock of this device is ahead: for the server the day is after today.
+        if (
+          error instanceof UtilityClientError &&
+          error.fields.includes("body.reading_date")
+        ) {
+          onBadDay("mt_e_future", false);
           return;
         }
         setMessage({

@@ -541,11 +541,14 @@ Decisions: DL-071, DL-104.
 
 Readings of one Meter are in date order: a new reading has a later date than the last valid one. Before billing, readings are checked: dates in order, valid values, no negative use, no impossible use. A reading that fails the check is not used for billing.
 
+The day of a reading is never after today. On the monthly list and in Import it is from the reading day of this month to today, and every reading saved there gets the chosen day.
+
 Use is the difference between two readings, one after the other, of the same Meter. The period of use keeps its start and end dates and never overlaps another billed period of the same Unit and Utility.
 
 A wrong reading may be corrected by an authorized user, before and after the Invoice is issued, whatever the Invoice's payment status. The correction keeps the old value, the new value, who, when and why. Before issue, the corrected reading is used for billing. After issue, the Invoice is not rewritten: the difference in money is posted as an Invoice Adjustment (BR-INV-021).
 
 Replaces: BR-UTIL-010, BR-UTIL-011, BR-UTIL-012.
+Decisions: DL-448.
 
 ### BR-UTIL-014 — Rates
 
