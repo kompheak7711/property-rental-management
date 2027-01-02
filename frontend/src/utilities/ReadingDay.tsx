@@ -32,8 +32,9 @@ export function ReadingDay({
   const error = `${id}-err`;
   return (
     <div className="ui-field">
-      {/* The box keeps its own width; the long words under it do not stretch it. */}
-      <div className="ui-qa">
+      {/* The box keeps its own width; the long words under it do not stretch it. ui-pageform gives
+          it the look of the other boxes, also where no dialog is around it. */}
+      <div className="ui-qa ui-pageform">
         <div className="ui-field">
           <label htmlFor={id}>{utt(language, "day_label")}</label>
           <DateInput
