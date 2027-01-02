@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
-from typing import cast
+from typing import Self, cast
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from property_rental.app import create_app
 from property_rental.identity import AuthenticatedActor, CapabilityGrant
@@ -967,3 +969,67 @@ def test_report_broken_needs_meter_manage_and_returns_the_report() -> None:
     stale = client.post(url, json=payload, headers=browser_headers(uuid4()))
     assert stale.status_code == 412
     assert stale.json()["error"]["current_version"] == 3
+
+
+def test_a_reading_dated_after_today_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """T141 (DL-448): both routes refuse a Reading dated after today in Phnom Penh."""
+    flow = InMemoryUtilityFlow(uuid4())
+    client = client_for(flow, "utility_readings.record")
+
+    class FixedClock(datetime):
+        """01:00 on 30/08/2026 in Phnom Penh; in UTC it is still 29/08/2026."""
+
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return cls(2026, 8, 29, 18, tzinfo=UTC).astimezone(tz)
+
+    # Only the Utility API sees this clock, so the real date plays no part.
+    monkeypatch.setattr("property_rental.utility_api.datetime", FixedClock)
+    today, tomorrow = "2026-08-30", "2026-08-31"
+    problems: list[str] = []
+
+    def expect(what: str, got: object, want: object) -> None:
+        if got != want:
+            problems.append(f"{what}: {got}, not {want}")
+
+    def refused(what: str, response: Response, field_name: str) -> None:
+        expect(what, response.status_code, 422)
+        error = response.json().get("error", {})
+        expect(f"{what}, the code", error.get("code"), "VALIDATION_ERROR")
+        expect(f"{what}, the fields", error.get("fields"), [field_name])
+
+    one_url = f"/api/v1/meters/{flow.meter.id}/readings"
+    many_url = f"/api/v1/properties/{flow.property_id}/utility-readings:batch"
+
+    def one(day: str) -> Response:
+        body = batch_item(flow.meter.id, day)["reading"]
+        answer = client.post(one_url, json=body, headers=browser_headers(uuid4()))
+        return cast(Response, answer)
+
+    def many(mode: str, *days: str) -> Response:
+        items = [batch_item(flow.meter.id, day) for day in days]
+        body = {"mode": mode, "items": items}
+        answer = client.post(many_url, json=body, headers=browser_headers(uuid4()))
+        return cast(Response, answer)
+
+    before = tuple(flow.readings)
+    refused("a reading dated after today", one(tomorrow), "body.reading_date")
+    for mode in ("PARTIAL", "ATOMIC_ALL"):
+        refused(
+            f"many readings ({mode}), one dated after today",
+            many(mode, today, tomorrow),
+            "body.items.reading.reading_date",
+        )
+        # One wrong day refuses them all, also the one of today: nothing is sent on to be saved.
+        expect(f"many readings ({mode}), sent on to be saved as", flow.batch_mode, None)
+        flow.batch_mode = None
+    expect("readings saved by the refused requests", len(flow.readings) - len(before), 0)
+
+    expect("a reading dated today in Phnom Penh", one(today).status_code, 201)
+    for mode in ("PARTIAL", "ATOMIC_ALL"):
+        expect(
+            f"many readings ({mode}) dated today in Phnom Penh",
+            many(mode, today).status_code,
+            200,
+        )
+    assert not problems, "\n".join(problems)

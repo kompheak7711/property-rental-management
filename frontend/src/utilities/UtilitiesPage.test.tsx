@@ -1920,7 +1920,7 @@ describe("Utilities Import readings (V1-058 R4c)", () => {
     ).toBeTruthy();
     expect(
       within(dialog).getByText(
-        /Import the readings for reading day 24\/10\/2026 from an \.xlsx or \.csv file\./,
+        /Import the readings of October 2026 from an \.xlsx or \.csv file\./,
       ),
     ).toBeTruthy();
 
@@ -2874,5 +2874,447 @@ describe("Utilities Import takes only the name of a Unit (T141)", () => {
       .toHaveLength(2);
     const keys = repeated.length === 0 ? "nothing" : repeated.join(" | ");
     expectImport(`${what}, React about a repeated key`, keys, "nothing");
+  });
+});
+
+describe("Utilities the day of a reading (T141, DL-448)", () => {
+  // Three days after the reading day of October, so an earlier day of the round can be chosen.
+  const TODAY = "2026-10-27";
+  type Place = "Meter readings" | "Import";
+
+  /** The box for the day on the list, or the one in the open Import window. */
+  function dayBox(place: Place): HTMLInputElement | null {
+    const root =
+      place === "Import" ? screen.getByRole("dialog") : document.body;
+    return within(root).queryByLabelText<HTMLInputElement>(
+      /^Day of the reading/,
+      { selector: "input" },
+    );
+  }
+
+  function dayIn(place: Place): string {
+    return dayBox(place)?.value ?? "no box";
+  }
+
+  /** One measure; every wrong one is named, and the test goes on also without the box. */
+  function expectSame(what: string, got: string, want: string) {
+    expect.soft(got, `${what}: got "${got}", want "${want}"`).toBe(want);
+  }
+
+  /** Types a day in the box and leaves it, as a person does. */
+  function typeDay(place: Place, what: string, text: string) {
+    const box = dayBox(place);
+    expect
+      .soft(box, `${place}: no box "Day of the reading" (${what})`)
+      .not.toBeNull();
+    if (box === null) return;
+    putCursor(box);
+    fireEvent.change(box, { target: { value: text } });
+    act(() => {
+      box.blur();
+    });
+  }
+
+  /** The words tied to the box while it is marked as wrong. */
+  function reasonAt(place: Place): string {
+    const box = dayBox(place);
+    if (box === null) return "no box";
+    if (box.getAttribute("aria-invalid") !== "true") return "not marked";
+    return (box.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent.trim() ?? "")
+      .join(" ");
+  }
+
+  function expectReason(place: Place, what: string, want: string) {
+    const got = reasonAt(place);
+    expect
+      .soft(got, `${place}, ${what}: the box says "${got}", want "${want}"`)
+      .toContain(want);
+  }
+
+  /** The number typed for a Unit and not saved yet. */
+  function typedFor(unitNumber: string): string {
+    const box = within(rowOf(unitNumber)).queryByRole<HTMLInputElement>(
+      "textbox",
+    );
+    return box?.value ?? "no box, it is saved";
+  }
+
+  /** Presses Save beside a Unit and waits for the answer. */
+  async function pressSave(unitNumber: string) {
+    putCursor(saveButton(unitNumber));
+    await act(async () => {
+      fireEvent.click(saveButton(unitNumber));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  function savedMessage(unitNumber: string): string {
+    const start = `${unitNumber} EL-${unitNumber}: saved`;
+    const message = screen.queryByText((text) => text.startsWith(start));
+    return message?.textContent ?? "no message";
+  }
+
+  /** Opens Import with a file chosen; "Check the file" is not pressed yet. */
+  async function openImport(): Promise<HTMLElement> {
+    fireEvent.click(await screen.findByRole("button", { name: /^Import/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Spreadsheet file"), {
+      target: { files: [new File(["x"], "readings.csv")] },
+    });
+    return dialog;
+  }
+
+  function pressCheck() {
+    const button = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Check the file",
+    });
+    putCursor(button);
+    fireEvent.click(button);
+  }
+
+  it("TEST-FE-3054 (T141) Meter readings sends the day chosen in its box: the typed numbers stay, the count goes up, the message names another day than today, and another day gets a new key", async () => {
+    const sent: { day: string; value: string; key: string }[] = [];
+    let answers = true;
+    const recordReading = vi.fn(
+      (meterId: string, body: ReadingInput, key: string) => {
+        const { reading_date: day, reading_value: value } = body;
+        sent.push({ day, value, key });
+        return answers
+          ? Promise.resolve(reading(meterId, day, value))
+          : Promise.reject(new UtilityClientError());
+      },
+    );
+    const count = () => document.getElementById("ut-progress")?.textContent;
+    const at = (what: string) => `Meter readings, ${what}`;
+
+    show({ api: utilityApi({ recordReading }), today: TODAY });
+    await screen.findByText("1 of 6 meters read");
+    expectSame(
+      at("the box at the start"),
+      dayIn("Meter readings"),
+      "27/10/2026",
+    );
+    const help =
+      "From 24/10/2026 to today. Every reading you save gets this day. It cannot be changed later.";
+    expect
+      .soft(screen.queryByText(help), at(`no words "${help}"`))
+      .not.toBeNull();
+
+    fireEvent.change(input("U101"), { target: { value: "1250" } });
+    typeDay("Meter readings", "another day than today", "25/10/2026");
+    expectSame(
+      at("the typed number after the day changed"),
+      typedFor("U101"),
+      "1250",
+    );
+    await pressSave("U101");
+    expectSame(at("the day sent for U101"), sent[0]?.day ?? "", "2026-10-25");
+    expectSame(
+      at("the message for another day than today"),
+      savedMessage("U101"),
+      "U101 EL-U101: saved with the day 25/10/2026.",
+    );
+    expectSame(at("the count"), count() ?? "", "2 of 6 meters read");
+    expectSame(
+      at("the line of U101"),
+      rowOf("U101").querySelector(".ui-rdres")?.textContent.trim() ?? "",
+      "Saved 25/10/2026",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Water/ }));
+    expectSame(at("the box on Water"), dayIn("Meter readings"), "25/10/2026");
+    fireEvent.click(screen.getByRole("button", { name: /Electricity/ }));
+
+    typeDay("Meter readings", "today again", "27/10/2026");
+    fireEvent.change(input("U201"), { target: { value: "120" } });
+    await pressSave("U201");
+    expectSame(at("the day sent for U201"), sent[1]?.day ?? "", TODAY);
+    expectSame(
+      at("the message for today"),
+      savedMessage("U201"),
+      "U201 EL-U201: saved.",
+    );
+    cleanup();
+
+    // No answer: the same day again keeps its key, so it is saved once; another day is new.
+    sent.length = 0;
+    answers = false;
+    show({ api: utilityApi({ recordReading }), today: TODAY });
+    await screen.findByText("1 of 6 meters read");
+    fireEvent.change(input("U101"), { target: { value: "1250" } });
+    typeDay("Meter readings", "before a try with no answer", "25/10/2026");
+    await pressSave("U101");
+    await pressSave("U101");
+    typeDay("Meter readings", "after a try with no answer", "26/10/2026");
+    expectSame(
+      at("the typed number after a try with no answer"),
+      typedFor("U101"),
+      "1250",
+    );
+    await pressSave("U101");
+    expectSame(
+      at("the days of the three tries"),
+      sent.map(({ day }) => day).join(", "),
+      "2026-10-25, 2026-10-25, 2026-10-26",
+    );
+    const sameKey = (one: number, other: number) =>
+      sent[one]?.key === sent[other]?.key ? "the same key" : "a new key";
+    expectSame(at("the same day again"), sameKey(0, 1), "the same key");
+    expectSame(at("another day"), sameKey(1, 2), "a new key");
+    cleanup();
+
+    show({ capabilities: new Set(["utility.read"]), today: TODAY });
+    await screen.findByText("1 of 6 meters read");
+    expectSame(
+      at("a person who may not save"),
+      dayIn("Meter readings"),
+      "no box",
+    );
+  });
+
+  it("TEST-FE-3056 (T141) Import gives the day chosen in its box to every reading, every broken meter and its Problem report, shows it before Confirm, and refuses a broken meter with a later last reading in its row", async () => {
+    const saved = new Map(Object.entries(READINGS));
+    const add = (meterId: string, day: string, value: string) => {
+      saved.set(meterId, [
+        reading(meterId, day, value),
+        ...(READINGS[meterId] ?? []),
+      ]);
+    };
+    // U102 was read after the chosen day, U201 on that day.
+    add("el-102", "2026-10-26", "331");
+    add("el-201", "2026-10-25", "60");
+    const readingDays: string[] = [];
+    const brokenDays: string[] = [];
+    const reports: string[] = [];
+    const recordBatch = vi.fn(
+      (_property: string, _mode: string, items: BatchReadingInput[]) =>
+        Promise.resolve(
+          items.map((item, index): BatchReadingResult => {
+            const { reading_date: day, reading_value: value } = item.reading;
+            readingDays.push(`${item.meter_id} on ${day}`);
+            return {
+              index,
+              idempotency_key: item.idempotency_key,
+              status: "SUCCEEDED",
+              reading: reading(item.meter_id, day, value),
+              error: null,
+            };
+          }),
+        ),
+    );
+    const reportBroken = vi.fn(
+      (meterId: string, { failure_date: day }: MeterFailureReportInput) => {
+        brokenDays.push(`${meterId} on ${day}`);
+        return Promise.resolve(meter(meterId, "U101", "ELECTRICITY"));
+      },
+    );
+    const problems: Pick<ProblemsApi, "choices" | "add"> = {
+      choices: () =>
+        Promise.resolve({
+          types: [
+            {
+              id: "t-elec",
+              code: "ELECTRICITY",
+              name_en: "Electricity",
+              name_kh: null,
+              icon: "zap",
+              always_urgent: false,
+            },
+          ],
+          places: [],
+          units: [],
+          rules: {
+            repeat_count: 3,
+            repeat_days: 90,
+            urgent_hours: 1,
+            plan_workdays: 1,
+            auto_close_days: 3,
+          },
+          today: TODAY,
+        }),
+      add: (_property, { description, unit_id: unitId }) => {
+        reports.push(`${unitId ?? "no Unit"}: ${description}`);
+        return Promise.resolve(problemReport());
+      },
+    };
+    const broken = { electricity: "", electricity_broken: "yes" };
+    show({
+      api: utilityApi({
+        loadReadings: vi.fn((meterId: string) =>
+          Promise.resolve({
+            items: saved.get(meterId) ?? [],
+            nextCursor: null,
+          }),
+        ),
+        readSheet: sheetOf([
+          { row: 2, unit: "U101", ...broken, water: "45" },
+          { row: 3, unit: "U102", ...broken, water: "5" },
+          { row: 4, unit: "U201", ...broken, water: "20" },
+        ]),
+        recordBatch,
+        reportBroken,
+      }),
+      problemsApi: problems,
+      today: TODAY,
+    });
+    await openImport();
+    expectSame("Import, the box at the start", dayIn("Import"), "27/10/2026");
+    typeDay("Import", "another day than today", "25/10/2026");
+    pressCheck();
+    await screen.findByText("Check readings");
+
+    const dialog = screen.getByRole("dialog");
+    const words =
+      "Day of these readings: 25/10/2026. It cannot be changed after you confirm.";
+    expect
+      .soft(
+        dialog.textContent.includes(words),
+        `Import, before Confirm: no words "${words}"`,
+      )
+      .toBe(true);
+    const lineOf = (unitNumber: string) =>
+      [...dialog.querySelectorAll("tbody tr")]
+        .find((row) => row.textContent.startsWith(`${unitNumber}Electricity`))
+        ?.querySelector("td:last-child")
+        ?.textContent.trim() ?? "no line";
+    const marked = "Broken: mark the meter and create a Problem report.";
+    expectSame("Import, broken, U101 read before", lineOf("U101"), marked);
+    expectSame(
+      "Import, broken, U102 read after the chosen day",
+      lineOf("U102"),
+      "The last reading is dated 26/10/2026. Choose a later day.",
+    );
+    expectSame(
+      "Import, broken, U201 read on the chosen day",
+      lineOf("U201"),
+      marked,
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirm readings" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expectSame(
+      "Import, the days of the readings",
+      readingDays.sort().join(", "),
+      "wa-101 on 2026-10-25, wa-102 on 2026-10-25, wa-201 on 2026-10-25",
+    );
+    expectSame(
+      "Import, the days of the broken meters",
+      brokenDays.sort().join(", "),
+      "el-101 on 2026-10-25, el-201 on 2026-10-25",
+    );
+    const report =
+      "Electricity meter is broken. Found on 25/10/2026 (meter import).";
+    expectSame(
+      "Import, the Problem reports",
+      reports.sort().join(" | "),
+      `unit-U101: ${report} | unit-U201: ${report}`,
+    );
+  });
+
+  it("TEST-FE-3058 (T141) a day after today, before the 24th, half typed or empty is refused on Meter readings and in Import: nothing is sent, the text stays and the box says why; a day that the server refuses is said at the box of the list", async () => {
+    const wrongDays = [
+      {
+        name: "tomorrow",
+        text: "28/10/2026",
+        why: "The date cannot be after today.",
+      },
+      {
+        name: "the 23rd",
+        text: "23/10/2026",
+        why: "The date cannot be before 24/10/2026.",
+      },
+      { name: "half typed", text: "25/1", why: "Write the date." },
+      { name: "empty", text: "", why: "Write the date." },
+    ];
+    /** The box after the refusal: its text, its reason and the cursor in it. */
+    const expectRefused = (place: Place, name: string, text: string) => {
+      expectSame(`${place}, ${name}, the text in the box`, dayIn(place), text);
+      const box = dayBox(place);
+      const inBox = box !== null && document.activeElement === box;
+      expectSame(
+        `${place}, ${name}, the cursor`,
+        inBox ? "in the box" : "not in the box",
+        "in the box",
+      );
+    };
+
+    for (const { name, text, why } of wrongDays) {
+      const { api } = show({ today: TODAY });
+      await screen.findByText("1 of 6 meters read");
+      fireEvent.change(input("U101"), { target: { value: "1250" } });
+      typeDay("Meter readings", name, text);
+      await pressSave("U101");
+      expect
+        .soft(
+          api.recordReading,
+          `Meter readings, ${name}: the reading was sent, want nothing sent`,
+        )
+        .not.toHaveBeenCalled();
+      expectSame(
+        `Meter readings, ${name}, the typed number`,
+        typedFor("U101"),
+        "1250",
+      );
+      expectReason("Meter readings", name, why);
+      expectRefused("Meter readings", name, text);
+      cleanup();
+    }
+
+    for (const { name, text, why } of wrongDays) {
+      const readSheet = sheetOf([
+        { row: 2, unit: "U101", electricity: "1250", water: "45" },
+      ]);
+      show({ api: utilityApi({ readSheet }), today: TODAY });
+      await openImport();
+      typeDay("Import", name, text);
+      pressCheck();
+      // The file is read a moment after the press, so wait for the one or the other.
+      await waitFor(() => {
+        expect(
+          reasonAt("Import").includes(why) || readSheet.mock.calls.length > 0,
+          `Import, ${name}: not refused and not checked`,
+        ).toBe(true);
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect
+        .soft(
+          readSheet,
+          `Import, ${name}: the file was checked, want nothing sent`,
+        )
+        .not.toHaveBeenCalled();
+      expectReason("Import", name, why);
+      expectRefused("Import", name, text);
+      cleanup();
+    }
+
+    // The clock of the device is ahead: the server refuses a day that is today here.
+    const recordReading = vi
+      .fn()
+      .mockRejectedValue(
+        new UtilityClientError(
+          undefined,
+          ["body.reading_date"],
+          "request-1",
+          422,
+        ),
+      );
+    show({ api: utilityApi({ recordReading }), today: TODAY });
+    await screen.findByText("1 of 6 meters read");
+    fireEvent.change(input("U101"), { target: { value: "1250" } });
+    await pressSave("U101");
+    const refusal = "a day that the server refuses";
+    expectReason("Meter readings", refusal, "The date cannot be after today.");
+    expectSame(
+      `Meter readings, ${refusal}, the typed number`,
+      typedFor("U101"),
+      "1250",
+    );
   });
 });
