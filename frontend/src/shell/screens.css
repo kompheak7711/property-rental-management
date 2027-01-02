@@ -2086,6 +2086,15 @@ table.ui-table.ui-grid.ui-gridwrap .ui-secname {
   table.ui-table.ui-entry thead tr {
     border-bottom-color: var(--border-strong);
   }
+  /* A heading cannot leave its row, which is a grid here, so the whole head stays in place. */
+  .ui-tablewrap.ui-tflow table.ui-table.ui-entry thead {
+    position: sticky;
+    top: var(--ui-top, 0px);
+    z-index: 2;
+  }
+  .ui-tablewrap.ui-tflow table.ui-table.ui-entry thead th {
+    position: static;
+  }
   table.ui-table.ui-entry td,
   table.ui-table.ui-entry th {
     border-bottom: 0;

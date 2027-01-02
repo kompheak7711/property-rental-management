@@ -133,6 +133,15 @@ export const SCREENS: readonly Screen[] = [
     ready: "Until then, this list shows the last readings",
     clock: "2026-11-13T03:00:00Z",
   },
+  // T141: the same page on the reading day: the box "Day of the reading" above the count, and
+  // the open list to type the readings.
+  {
+    name: "utilities-reading-day",
+    hash: "#/utilities",
+    fixture: "utilities",
+    ready: "Day of the reading",
+    clock: "2026-11-24T03:00:00Z",
+  },
   // The Meters tab: Add meter in the head with "Manager only" beside it.
   {
     name: "meters",
