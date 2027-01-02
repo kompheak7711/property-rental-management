@@ -26,8 +26,10 @@ import {
   type UtilityMeter,
   type UtilityType,
 } from "../utilityClient";
-import { utt, type UtilitiesTextKey } from "./text";
+import { ReadingDay } from "./ReadingDay";
+import { monthText, utt, type UtilitiesTextKey } from "./text";
 import {
+  type ReadingDayProblem,
   type UtilitiesData,
   amountText,
   findWholeUnit,
@@ -35,6 +37,7 @@ import {
   muchLess,
   muchMore,
   parseReading,
+  readingDayProblem,
   readingLines,
   usualUse,
   withReading,
@@ -99,6 +102,8 @@ export function importLines(
   data: UtilitiesData,
   sheet: ReadingSheet,
   readingDay: string,
+  /** The day chosen for the readings and the broken meters of this file (DL-448). */
+  day: string,
 ): ImportLine[] {
   const lines: ImportLine[] = [];
   // T141: the search runs over the hidden Units too, so the row of a hidden 101 is refused
@@ -209,6 +214,7 @@ export function importLines(
         continue;
       }
       const list = data.readings.get(meter.id) ?? [];
+      const newest = list[0]?.reading_date ?? "";
       const saved = list.find((reading) => reading.reading_date >= readingDay);
       // Previous is the last reading before this reading day, the same as the typing list.
       const earlier = list.filter(
@@ -222,6 +228,9 @@ export function importLines(
       if (broken === null) problem = utt(language, "im_e_yesno");
       else if (isBroken(meter)) problem = utt(language, "im_e_broken");
       else if (broken && typed !== "") problem = utt(language, "im_e_both");
+      // The server takes a broken meter on the day of its last reading, not before it.
+      else if (broken && newest > day)
+        problem = utt(language, "im_e_last", dayText(newest));
       else if (broken) {
         lines.push(
           line({
@@ -241,6 +250,9 @@ export function importLines(
           "im_e_saved",
           amountText(saved.effective_value),
         );
+      // Only before the reading day (the test app): later, such a reading is saved this month.
+      else if (newest >= day)
+        problem = utt(language, "im_e_last", dayText(newest));
       else if (typed === "") problem = utt(language, "im_e_empty");
       else if (value === null) problem = utt(language, "im_e_number");
       else if (previous !== null && value < Number(previous))
@@ -305,11 +317,10 @@ export function ImportDialog({
   api,
   data,
   propertyId,
-  today,
-  readingDay,
   onChange,
   onClose,
   problemsApi = defaultProblemsApi,
+  ...opened
 }: {
   language: Language;
   api: UtilityApi;
@@ -323,12 +334,20 @@ export function ImportDialog({
   /** With the result after Confirm; null when closed without one. */
   onClose: (result: ImportResult | null, reload: boolean) => void;
 }) {
+  // T141 (DL-448): an open window keeps the days it was opened with, also past midnight.
+  const [{ today, readingDay }] = useState(opened);
+  // Before the reading day (the test app) only today can be chosen.
+  const first = today < readingDay ? today : readingDay;
+  const [day, setDay] = useState(today);
+  const [dayProblem, setDayProblem] = useState<ReadingDayProblem | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [blankProblem, setBlankProblem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<{
     fileName: string;
+    /** The day the file was checked with; it is saved with this one. */
+    day: string;
     lines: ImportLine[];
   } | null>(null);
   const [how, setHow] = useState<"ready" | "all">("ready");
@@ -364,9 +383,11 @@ export function ImportDialog({
 
   function check(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (file === null) {
-      setProblem(utt(language, "im_e_none"));
-      document.getElementById("im-file")?.focus();
+    const badDay = readingDayProblem(day, first, today);
+    setDayProblem(badDay);
+    if (file === null) setProblem(utt(language, "im_e_none"));
+    if (badDay !== null || file === null) {
+      document.getElementById(badDay === null ? "im-file" : "im-day")?.focus();
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -384,7 +405,8 @@ export function ImportDialog({
         }
         setChecked({
           fileName: file.name,
-          lines: importLines(language, data, sheet, readingDay),
+          day,
+          lines: importLines(language, data, sheet, readingDay, day),
         });
       })
       .catch((error: unknown) => {
@@ -477,6 +499,7 @@ export function ImportDialog({
   async function markBroken(
     line: ImportLine,
     fileName: string,
+    foundOn: string,
     typeIds: Map<string, string> | null,
   ): Promise<void> {
     const meter = line.meter;
@@ -489,7 +512,7 @@ export function ImportDialog({
           meter.id,
           {
             expected_version: meter.version,
-            failure_date: today,
+            failure_date: foundOn,
             reason: utt(language, "im_br_reason", fileName).slice(0, 500),
           },
           line.idempotencyKey,
@@ -513,7 +536,7 @@ export function ImportDialog({
           language,
           "im_pr_text",
           utt(language, line.type),
-          dayText(today),
+          dayText(foundOn),
         ),
         urgent: false,
         unit_id: unit.unit_id,
@@ -564,7 +587,7 @@ export function ImportDialog({
           meter_id: line.meter?.id ?? "",
           reading: {
             expected_meter_version: line.meter?.version ?? 1,
-            reading_date: today,
+            reading_date: checked.day,
             reading_value: String(line.value ?? 0),
             source_kind: "MANUAL",
             source_evidence: `Imported from ${checked.fileName}`.slice(0, 500),
@@ -598,7 +621,7 @@ export function ImportDialog({
           typeIds = null;
         }
         for (const line of brokenLines)
-          await markBroken(line, checked.fileName, typeIds);
+          await markBroken(line, checked.fileName, checked.day, typeIds);
       }
     })()
       .then(() => {
@@ -654,7 +677,7 @@ export function ImportDialog({
         title={utt(language, "im_t")}
       >
         <p className="ui-small">
-          {utt(language, "im_intro", dayText(readingDay))}{" "}
+          {utt(language, "im_intro", monthText(language, readingDay))}{" "}
           {utt(language, "im_cols")}
         </p>
         <div className="ui-imblank">
@@ -672,6 +695,18 @@ export function ImportDialog({
             <span>{utt(language, "im_blank_failed")}</span>
           </p>
         )}
+        <ReadingDay
+          day={day}
+          first={first}
+          id="im-day"
+          language={language}
+          onChange={(next) => {
+            setDay(next);
+            setDayProblem(null);
+          }}
+          problem={dayProblem}
+          today={today}
+        />
         <div className="ui-field">
           <label htmlFor="im-file">{utt(language, "im_file")}</label>
           <input
@@ -715,6 +750,7 @@ export function ImportDialog({
         <b>{checked.fileName}</b>:{" "}
         {utt(language, "im_sum", checked.lines.length, ready, bad)}
       </p>
+      <p>{utt(language, "im_day", dayText(checked.day))}</p>
       {outcome !== null && (
         <div className="ui-notice warn" role="alert">
           <Icon name="alert" />

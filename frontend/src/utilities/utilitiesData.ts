@@ -5,6 +5,7 @@
 // still sees the readings, without the names.
 
 import { LeaseUnavailableError, type LeaseApi } from "../leaseClient";
+import { isDay } from "../shell/DateInput";
 import { typedWhole } from "../shell/typedAmount";
 import type { UnitApi, UnitResource } from "../unitClient";
 import type {
@@ -178,6 +179,20 @@ export async function loadUtilitiesData(
 /** The owner's reading day: meters are read on the 24th and Invoices made on the 25th. */
 export function readingDayOf(today: string): string {
   return `${today.slice(0, 7)}-24`;
+}
+
+/** The key of the words that say why a reading cannot have a day. */
+export type ReadingDayProblem = "mt_e_date" | "mt_e_future" | "mt_e_before";
+
+/** T141 (DL-448): a reading has a whole, real day from the first day of the round to today. */
+export function readingDayProblem(
+  day: string,
+  first: string,
+  today: string,
+): ReadingDayProblem | null {
+  if (!isDay(day)) return "mt_e_date";
+  if (day > today) return "mt_e_future";
+  return day < first ? "mt_e_before" : null;
 }
 
 /**

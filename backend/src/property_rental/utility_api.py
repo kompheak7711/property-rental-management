@@ -8,13 +8,14 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Context, Decimal, localcontext
 from typing import Annotated, Literal, Protocol, cast
 from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -26,6 +27,7 @@ from pydantic import (
 )
 
 from property_rental.browser_security import require_browser_mutation
+from property_rental.business_time import property_business_date
 from property_rental.identity import (
     ActorResolver,
     AuthenticatedActor,
@@ -1344,6 +1346,25 @@ def _allow_query(request: Request, allowed: set[str]) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
 
 
+def _today() -> date:
+    """Today in Phnom Penh, by the server's clock."""
+    return property_business_date(datetime.now(UTC))
+
+
+def _refuse_after_today(days: list[date], *place: str) -> None:
+    """BR-UTIL-009 (DL-448): no Reading is dated after today; one wrong day refuses them all."""
+    if max(days) > _today():
+        raise RequestValidationError(
+            [
+                {
+                    "type": "value_error",
+                    "loc": ("body", *place, "reading_date"),
+                    "msg": "reading_date must not be after today",
+                }
+            ]
+        )
+
+
 def create_utility_router(
     resolver: ActorResolver, flow: UtilityResourceFlow, settings: Settings
 ) -> APIRouter:
@@ -1509,6 +1530,7 @@ def create_utility_router(
         property_id = cast(UUID, _invoke(lambda: flow.property_for_meter(meter_id)))
         _authorized(actor, UTILITY_READING_RECORD_CAPABILITY, property_id)
         require_browser_mutation(request, settings)
+        _refuse_after_today([body.reading_date])
         record = cast(
             ReadingRecord,
             _invoke(
@@ -1595,6 +1617,7 @@ def create_utility_router(
         actor = _actor(request, resolver)
         _authorized(actor, UTILITY_READING_RECORD_CAPABILITY, property_id)
         require_browser_mutation(request, settings)
+        _refuse_after_today([item.reading.reading_date for item in body.items], "items", "reading")
         if body.mode == "ATOMIC_ALL" and idempotency_key is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

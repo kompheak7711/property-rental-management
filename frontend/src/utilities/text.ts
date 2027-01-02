@@ -123,6 +123,12 @@ const TEXT = {
   replace: ["Replace meter", "ប្តូរនាឡិកាស្ទង់"],
   // new
   done_one: ["{0}: saved.", "{0}៖ បានរក្សាទុក។"],
+  // T141 (DL-448): the day of the reading (UX-57: English only until the Khmer is approved).
+  done_day: englishOnly("{0}: saved with the day {1}."),
+  day_label: englishOnly("Day of the reading"),
+  day_help: englishOnly(
+    "From {0} to today. Every reading you save gets this day. It cannot be changed later.",
+  ),
   // new
   conflict: [
     "This meter changed while you were typing, so the list was read again. Check the reading and save again.",
@@ -325,10 +331,14 @@ const TEXT = {
     "សម្រាប់កម្មវិធីសាកល្បងតែប៉ុណ្ណោះ៖ អាចនាំចូលមុនថ្ងៃអាន។ អំណាននឹងមានកាលបរិច្ឆេទថ្ងៃនេះ {0}។",
   ],
   im_t: ["Import readings from a spreadsheet", "នាំចូលអំណានពីតារាង"],
-  im_intro: [
-    "Import the readings for reading day {0} from an .xlsx or .csv file.",
-    "នាំចូលអំណានសម្រាប់ថ្ងៃអាន {0} ពីឯកសារ .xlsx ឬ .csv។",
-  ],
+  // T141 (DL-448, UX-57): the month, because the readings get the day chosen in the box.
+  im_intro: englishOnly(
+    "Import the readings of {0} from an .xlsx or .csv file.",
+  ),
+  im_day: englishOnly(
+    "Day of these readings: {0}. It cannot be changed after you confirm.",
+  ),
+  im_e_last: englishOnly("The last reading is dated {0}. Choose a later day."),
   im_cols: [
     "One row for each Unit, with the columns Unit, Electricity, Electricity broken, Water, Water broken. The Units are already filled in, so staff type only the readings. A broken column says yes or no (no by default); yes means the meter is broken, so leave its reading empty. No meter numbers.",
     // new (the broken columns, V1.1 part 7)
@@ -399,13 +409,15 @@ const TEXT = {
   im_e_unit: ["There is no Unit {0}.", "គ្មានបន្ទប់ {0} ទេ។"],
   // new
   im_e_no_unit: ["Row {0} has no Unit.", "ជួរទី {0} គ្មានបន្ទប់។"],
-  // T141: the row of a Unit that the page does not show (UX-57: English only).
-  im_e_not_for_rent: englishOnly(
+  // T141: the row of a Unit that the page does not show (Khmer approved by the owner).
+  im_e_not_for_rent: [
     "{0} is not for rent, so its meters are not read here.",
-  ),
-  im_e_building: englishOnly(
+    "{0} មិនសម្រាប់ជួលទេ ដូច្នេះនាឡិកាស្ទង់របស់វាមិនត្រូវបានអាននៅទីនេះទេ។",
+  ],
+  im_e_building: [
     "{0} is in another building. Choose All buildings in the menu, then import again.",
-  ),
+    "{0} នៅក្នុងអគារផ្សេង។ សូមជ្រើស អគារទាំងអស់ ក្នុងម៉ឺនុយ រួចនាំចូលម្តងទៀត។",
+  ],
   // new
   im_e_twice: [
     "{0} is on more than one row (rows {1}). Keep one row.",
