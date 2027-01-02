@@ -84603,6 +84603,28 @@
       "notes": "Both gate jobs of ci.yml run unless the run is cancelled, and the shell text of their gate step fails when the job Find what changed did not succeed, also with the value false. The check does not run GitHub Actions."
     },
     {
+      "test_id": "test_only_the_test_list_joins_frontend_and_docs_in_the_light_run",
+      "upstream_ids": [
+        "DL-449",
+        "DL-268"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_what_changed_gate.py",
+      "status": "implemented",
+      "notes": "The deciding step of ci.yml, run with made-up file names, answers false and false for ops/traceability.json alone and with files under frontend/ and docs/. It answers true and true for the list with a server file, a migration, a backend test, deploy/cloud/, another ops/ file, scripts/ or .github/, and for a name close to the list's. The check does not run GitHub Actions."
+    },
+    {
+      "test_id": "test_the_light_run_holds_every_backend_test_that_reads_the_list_or_the_screens",
+      "upstream_ids": [
+        "DL-449",
+        "DL-268"
+      ],
+      "test_level": "operational",
+      "test_path": "backend/tests/test_ci_what_changed_gate.py",
+      "status": "implemented",
+      "notes": "Every backend test file whose text holds a quoted path to traceability.json or into frontend/ is named in the light test step of ci.yml, and the step that audits the list has no if:. A path built in another way is not seen. The check does not run GitHub Actions."
+    },
+    {
       "test_id": "test_the_stop_check_names_each_wrong_stop",
       "upstream_ids": [
         "DL-418"

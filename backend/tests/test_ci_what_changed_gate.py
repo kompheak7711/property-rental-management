@@ -1,10 +1,15 @@
-"""CI fails when "Find what changed" fails or gives no clear answer (DL-268, DL-269).
+"""CI fails when "Find what changed" fails or gives no clear answer (DL-268, DL-269, DL-449).
 
 That job of ci.yml decides whether the long backend and PostgreSQL jobs run. When its script fails
 unseen, or a value is neither true nor false, those jobs are skipped and CI stays green. So the
 shell text of the deciding step and of both gate steps is read from ci.yml and run here, with the
 shell its settings ask for and with made-up git and python3 commands. GitHub Actions itself does
 not run: how it reads an if: or counts a skipped job is not checked.
+
+DL-449: the test list, ops/traceability.json, gets the light run when everything else in the change
+is under frontend/ or docs/. So the light run must hold every backend test that reads the list or
+the screens. Those tests are found by the path written in their text; a path built in another way
+is not seen.
 """
 
 from __future__ import annotations
@@ -30,6 +35,15 @@ SHELLS: Final = {
 }
 EXPRESSION: Final = re.compile(r"\$\{\{\s*(.+?)\s*\}\}")
 REAL_PYTHON: Final = f'exec {shlex.quote(sys.executable)} "$@"'
+SCRIPT: Final = "scripts/ci-what-changed.py"
+TEST_LIST: Final = "ops/traceability.json"
+LIGHT_TESTS: Final = "Run the backend tests that read frontend files"
+LIST_AUDIT: Final = "Audit TEST-118 coverage for new material requirements"
+# A quoted path to the test list or into frontend/, as the backend tests write it.
+READERS: Final = {
+    TEST_LIST: re.compile(r"""["'](?:[^"'\s]*/)?traceability\.json["']"""),
+    "frontend/": re.compile(r"""["'](?:[^"'\s]*/)?frontend["'/]"""),
+}
 
 
 class Gate(NamedTuple):
@@ -159,6 +173,83 @@ def test_the_ci_decision_step_fails_when_its_script_fails(
     assert done.returncode == 0, f"{start}, not 0: {done.stderr}"
     output = (tmp_path / "output").read_text(encoding="utf-8")
     assert output.splitlines() == [f"full={expected}", f"database={expected}"]
+
+
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [
+        pytest.param([TEST_LIST], "false", id="the-list-alone"),
+        pytest.param(
+            [TEST_LIST, "frontend/src/App.tsx", "docs/example.md"],
+            "false",
+            id="the-list-with-frontend-and-docs",
+        ),
+        pytest.param(
+            [TEST_LIST, "backend/src/property_rental/example.py"], "true", id="with-a-server-file"
+        ),
+        pytest.param(
+            [TEST_LIST, "backend/migrations/versions/example.py"], "true", id="with-a-migration"
+        ),
+        pytest.param(
+            [TEST_LIST, "backend/tests/test_example.py"], "true", id="with-a-backend-test"
+        ),
+        pytest.param([TEST_LIST, "deploy/cloud/example.sh"], "true", id="with-the-cloud-server"),
+        pytest.param([TEST_LIST, "ops/example.json"], "true", id="with-another-ops-file"),
+        pytest.param([TEST_LIST, "scripts/example.py"], "true", id="with-a-script"),
+        pytest.param([TEST_LIST, ".github/workflows/example.yml"], "true", id="with-a-workflow"),
+        pytest.param([f"{TEST_LIST}.old"], "true", id="a-longer-name"),
+        pytest.param([f"backend/{TEST_LIST}"], "true", id="the-same-name-in-another-folder"),
+    ],
+)
+def test_only_the_test_list_joins_frontend_and_docs_in_the_light_run(
+    tmp_path: Path, changed: list[str], expected: str
+) -> None:
+    """expected is the answer for both values: false is the light run."""
+    values = {
+        "github.event_name": "pull_request",
+        "github.event.pull_request.base.sha": "1" * 40,
+        "github.event.pull_request.head.sha": "2" * 40,
+        "github.event.before": "",
+        "github.sha": "3" * 40,
+    }
+    git = f"printf '%s\\n' {shlex.join(changed)}"
+    done = _run(_step("changes", DECISION), values, tmp_path, {"git": git, "python3": REAL_PYTHON})
+
+    start = f"{CI}: step '{DECISION}': exit code {done.returncode}"
+    assert done.returncode == 0, f"{start}, not 0: {done.stderr}"
+    answer = ", ".join((tmp_path / "output").read_text(encoding="utf-8").splitlines())
+    wanted = f"full={expected}, database={expected}"
+    if answer != wanted:
+        pytest.fail(
+            f"{SCRIPT}: changed files {', '.join(changed)}: {answer}, not {wanted}", pytrace=False
+        )
+
+
+def test_the_light_run_holds_every_backend_test_that_reads_the_list_or_the_screens() -> None:
+    # Only "is every reader in the light step?": the step may name more files than are found.
+    light = shlex.split(_step("backend", LIGHT_TESTS)["run"])
+    found: set[str] = set()
+    missing: list[str] = []
+    for path in sorted(Path(__file__).parent.glob("test_*.py")):
+        if path.name == Path(__file__).name:
+            continue
+        text = path.read_text(encoding="utf-8")
+        reads = [target for target, pattern in READERS.items() if pattern.search(text)]
+        found.update(reads)
+        if reads and f"tests/{path.name}" not in light:
+            missing.append(f"tests/{path.name} (reads {' and '.join(reads)})")
+    assert found == set(READERS), f"this test finds no reader of {sorted(set(READERS) - found)}"
+
+    problems: list[str] = []
+    if missing:
+        problems.append(f"{CI}: step '{LIGHT_TESTS}': not in its list: {', '.join(missing)}")
+    condition = _step("backend", LIST_AUDIT).get("if")
+    if condition is not None:
+        problems.append(
+            f"{CI}: step '{LIST_AUDIT}': if is {condition}, not unset: the light run can skip it"
+        )
+    if problems:
+        pytest.fail("\n".join(problems), pytrace=False)
 
 
 @pytest.mark.parametrize(

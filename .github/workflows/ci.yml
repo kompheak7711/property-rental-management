@@ -19,9 +19,10 @@ concurrency:
 
 jobs:
   # DL-268 (owner 22/11/2026, UI upgrade thread): scripts/ci-what-changed.py decides. Only
-  # frontend/ and docs/: no long backend suite and no PostgreSQL gate. Backend test files no
-  # PostgreSQL suite imports: the backend suite but no PostgreSQL gate. Anything else, or a run
-  # by hand: everything. The skipped jobs still report success, so a required check never waits.
+  # frontend/, docs/ and the test list ops/traceability.json (DL-449): no long backend suite and
+  # no PostgreSQL gate. Backend test files no PostgreSQL suite imports: the backend suite but no
+  # PostgreSQL gate. Anything else, or a run by hand: everything. The skipped jobs still report
+  # success, so a required check never waits.
   changes:
     name: Find what changed
     runs-on: ubuntu-latest
@@ -107,8 +108,9 @@ jobs:
   backend:
     name: Backend quality, tests, build, and traceability
     needs: [changes, backend-tests]
-    # Runs after the 4 parts, also when they were skipped for a frontend-only change, so this
-    # check always reports; the first step fails it when a part did not pass.
+    # Runs after the 4 parts, also when they were skipped for a change of only frontend/, docs/
+    # and the test list, so this check always reports; the first step fails it when a part did
+    # not pass.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -165,14 +167,17 @@ jobs:
         if: needs.changes.outputs.full == 'true'
         run: make backend-typecheck
 
-      # Only frontend files and docs changed: these backend tests read frontend/src (the TEST-FE
-      # list, the Khmer refusal texts, the settlement forms, secret names), so they still run.
+      # Only frontend files, docs and the test list changed: these backend tests read files under
+      # frontend/ or ops/traceability.json, so they still run. A new backend test that reads one
+      # of them must join this list (DL-449); test_ci_what_changed_gate.py checks it.
       - name: Run the backend tests that read frontend files
         if: needs.changes.outputs.full != 'true'
         working-directory: backend
         run: >-
           uv run --extra dev pytest tests/test_traceability.py tests/test_server_text_khmer.py
           tests/test_settlement_forms_ts.py tests/test_deployment_scaffolding.py
+          tests/test_late_payment.py tests/test_invoice_document.py
+          tests/test_forwarded_addresses.py
 
       - name: Audit TEST-118 coverage for new material requirements
         env:

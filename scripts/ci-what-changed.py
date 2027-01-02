@@ -5,7 +5,9 @@ Reads the changed file paths, one a line, on stdin and prints two lines for $GIT
     full=true|false      the whole backend suite (4 parts), lint, types and build
     database=true|false  the PostgreSQL migration gate and the General Ledger database tests
 
-- Only files under frontend/ or docs/: full=false, database=false.
+- Only files under frontend/ or docs/, with or without the test list ops/traceability.json
+  (DL-449), or that list alone: full=false, database=false. With any other file the list counts
+  as "anything else" below.
 - Also backend test files (backend/tests/test_*.py) that no PostgreSQL suite imports, for
   example a fix to an API test: full=true, database=false. The database suites cannot see them.
 - Also the cloud server files (deploy/cloud/, DL-275): full=true, database=false. They are
@@ -24,6 +26,7 @@ from typing import Final
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 TESTS: Final = ROOT / "backend" / "tests"
+TEST_LIST: Final = "ops/traceability.json"
 IMPORT: Final = re.compile(
     r"^\s*(?:from|import)\s+([A-Za-z_][A-Za-z0-9_]*)", re.MULTILINE
 )
@@ -50,7 +53,7 @@ def decide(changed: list[str]) -> tuple[bool, bool]:
     outside_frontend = [
         path for path in changed if not path.startswith(("frontend/", "docs/"))
     ]
-    if not outside_frontend:
+    if all(path == TEST_LIST for path in outside_frontend):
         return False, False
     database_modules = modules_the_database_suites_use()
     for path in outside_frontend:
