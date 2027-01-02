@@ -34080,6 +34080,19 @@
       "notes": "Service failures map to status codes and stable reason codes without leaking internals."
     },
     {
+      "test_id": "test_one_failed_run_does_not_stop_the_other_billing_work",
+      "upstream_ids": [
+        "BR-RENT-008",
+        "BR-UTIL-020",
+        "DL-076",
+        "DL-091"
+      ],
+      "test_level": "unit",
+      "test_path": "backend/tests/test_billing_run.py",
+      "status": "implemented",
+      "notes": "An ordinary Utility run that cannot be billed does not stop the scheduled pass: the Rent run after it, the late charges and the ledger posting still run, and the pass reports the error and is not a success (T164); it makes no database claim."
+    },
+    {
       "test_id": "TEST-FE-661",
       "upstream_ids": [
         "UI-043",
