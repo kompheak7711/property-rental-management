@@ -62,6 +62,17 @@ from property_rental.short_stay_calendar_sync import (
     SiteCalendarSync,
 )
 
+# T164: one of these ends only its own ordinary run, never the pass.
+BILLING_RUN_FAILURES = (
+    psycopg.Error,
+    ValueError,
+    BillingRunAuthorizationError,
+    BillingRunConflict,
+    BillingRunInvalid,
+    BillingRunNotFound,
+    BillingRunUnavailable,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class BillingWorkerResult:
@@ -81,6 +92,8 @@ class BillingWorkerResult:
     # Daily and weekly rent step 5a: the booking-site calendars read in this pass.
     site_calendars: SiteCalendarResult | None = None
     site_calendars_error: str | None = None
+    # T164: the last ordinary run that failed; the other runs and passes still ran.
+    billing_run_error: str | None = None
 
 
 class BillingWorker(Protocol):
@@ -173,6 +186,7 @@ class ScheduledBillingWorker:
                     self._max_catchup_runs,
                 ),
             ).fetchall()
+            billing_run_error: str | None = None
             for (
                 business_date_value,
                 period_start_value,
@@ -188,27 +202,31 @@ class ScheduledBillingWorker:
                     if run_kind == "RENT"
                     else f"utilities/{period_start:%Y-%m-%d}/{period_end:%Y-%m-%d}"
                 )
-                results.append(
-                    self._service.execute(
-                        BillingRunCommand(
-                            property_id=self._property_id,
-                            run_kind=run_kind,
-                            logical_run_key=logical_run_key,
-                            business_date=business_date,
-                            period_start=period_start,
-                            period_end=period_end,
-                            idempotency_key=_worker_id(
-                                self._property_id,
-                                f"{run_kind}/{business_date}/{period_start}/{period_end}",
+                try:
+                    results.append(
+                        self._service.execute(
+                            BillingRunCommand(
+                                property_id=self._property_id,
+                                run_kind=run_kind,
+                                logical_run_key=logical_run_key,
+                                business_date=business_date,
+                                period_start=period_start,
+                                period_end=period_end,
+                                idempotency_key=_worker_id(
+                                    self._property_id,
+                                    f"{run_kind}/{business_date}/{period_start}/{period_end}",
+                                ),
                             ),
-                        ),
-                        actor=actor,
-                        invocation_source="SCHEDULED",
+                            actor=actor,
+                            invocation_source="SCHEDULED",
+                        )
                     )
-                )
+                except BILLING_RUN_FAILURES as exc:
+                    billing_run_error = getattr(exc, "sqlstate", None) or type(exc).__name__
             # V1-056 slice 12b (DL-071 answer 18): a Utility period finalized after a run for
-            # its dates is billed by a late Utility run, within the same bound of runs.
-            remaining = self._max_catchup_runs - len(results)
+            # its dates is billed by a late Utility run, within the same bound of runs. A failed
+            # ordinary run is not in `results`, so every run tried above counts here.
+            remaining = self._max_catchup_runs - len(candidates)
             late_utility_error: str | None = None
             if remaining > 0:
                 try:
@@ -288,6 +306,7 @@ class ScheduledBillingWorker:
             leavers_error,
             site_calendars,
             site_calendars_error,
+            billing_run_error,
         )
 
 
@@ -317,6 +336,9 @@ def run_bounded_loop(
             continue
         consecutive_failures = 0
         print(f"succeeded:{len(result.runs)}", flush=True)
+        if result.billing_run_error is not None:
+            all_succeeded = False
+            print(f"billing:error:{result.billing_run_error}", file=sys.stderr, flush=True)
         if result.late_utility_error is not None:
             all_succeeded = False
             print(f"late_utility:error:{result.late_utility_error}", file=sys.stderr, flush=True)

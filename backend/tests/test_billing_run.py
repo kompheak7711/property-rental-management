@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
@@ -408,6 +408,105 @@ def test_the_worker_bills_late_utility_dates_within_its_bound(
     assert failed.late_utility_error == "BillingRunUnavailable"
     # The leaver pass (HRIS phase 6 step 4) runs last, once, at the real time.
     assert leavers.passes == 1 and failed.leavers == LeaverPassResult(0)
+
+
+def test_one_failed_run_does_not_stop_the_other_billing_work(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """T164: a Utility time of 500 days cannot be billed. The Rent run after it, the late
+    charges and the ledger posting of the same pass still run, and the pass reports the error."""
+    today = date(2026, 10, 25)
+    utility_end = date(2026, 10, 24)
+    too_long = (utility_end, utility_end - timedelta(days=499), utility_end, "UTILITIES")
+    rent = (today, date(2026, 11, 1), date(2026, 11, 30), "RENT")
+    done: list[str] = []
+
+    class Result:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self.rows = rows
+
+        def fetchone(self) -> tuple[object, ...]:
+            return self.rows[0]
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return self.rows
+
+    class Connection:
+        def __enter__(self) -> Connection:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def execute(self, sql: str, _parameters: tuple[object, ...]) -> Result:
+            if "billing_worker_property_date" in sql:
+                return Result([(today,)])
+            if "try_scheduled_billing_worker_lock" in sql:
+                return Result([(True,)])
+            if "scheduled_billing_worker_candidates" in sql:
+                return Result([too_long, rent])
+            if "scheduled_late_utility_candidates" in sql:
+                return Result([])
+            raise AssertionError(sql)
+
+    class Service:
+        def execute(
+            self, command: BillingRunCommand, *, actor: AuthenticatedActor, invocation_source: str
+        ) -> BillingRunDetail:
+            del actor
+            done.append(f"{command.run_kind} {command.period_start}")
+            return run_detail(command, source=invocation_source)
+
+    class LateCharges:
+        def run(self, *, as_of: datetime) -> None:
+            del as_of
+            done.append("late charges")
+
+    class Ledger:
+        def run(self, *, until: date) -> LedgerPostingResult:
+            done.append(f"ledger {until}")
+            return LedgerPostingResult(0, 0)
+
+    class Leavers:
+        def run(self, *, as_of: datetime) -> LeaverPassResult:
+            del as_of
+            return LeaverPassResult(0)
+
+    class Sites:
+        def run(self) -> SiteCalendarResult:
+            return SiteCalendarResult(0, 0)
+
+    monkeypatch.setattr(
+        "property_rental.billing_worker.psycopg.connect", lambda *_args, **_kw: Connection()
+    )
+    worker = ScheduledBillingWorker(
+        "postgresql://unused",
+        property_id=uuid4(),
+        actor_id=uuid4(),
+        service=cast(Any, Service()),
+        late_charges=cast(Any, LateCharges()),
+        ledger_posting=Ledger(),
+        leavers=Leavers(),
+        site_calendars=Sites(),
+    )
+    try:
+        result = worker.run_once(as_of=datetime(2026, 10, 25, 5, tzinfo=UTC))
+    except ValueError as exc:
+        pytest.fail(f"one failed run stopped the pass: {exc!r}; runs made after it: {len(done)}")
+
+    expected = ["RENT 2026-11-01", "late charges", "ledger 2026-10-25"]
+    assert done == expected, f"work done after the failed run: {done}"
+    assert [run.run_kind for run in result.runs] == ["RENT"]
+    error = getattr(result, "billing_run_error", None)
+    assert error == "ValueError", f"the pass does not report the failed run: {error!r}"
+
+    # The job's own loop says it too: one error line, and the answer "not all succeeded".
+    capsys.readouterr()
+    succeeded = run_bounded_loop(worker, max_iterations=1, poll_interval_seconds=1)
+    printed = capsys.readouterr()
+    assert printed.out.splitlines()[0] == "succeeded:1"
+    assert printed.err.splitlines() == ["billing:error:ValueError"]
+    assert not succeeded, "the loop calls a pass with a failed run a success"
 
 
 def test_billing_routes_bind_actor_and_remain_available_without_invoice_read() -> None:
