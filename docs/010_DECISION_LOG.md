@@ -3705,6 +3705,7 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Rule.** `scripts/ci-what-changed.py` reads the files a pull request changes (or a push to a shared branch, against the commit before it). Only files under `frontend/` or `docs/`: the backend job runs only the backend tests that read frontend files (`test_traceability`, `test_server_text_khmer`, `test_settlement_forms_ts`, `test_deployment_scaffolding`) and the traceability and roadmap checks, and both PostgreSQL jobs skip. Backend test files (`backend/tests/test_*.py`) that no PostgreSQL suite imports, for example a fix to an API test after a failure: the whole backend suite runs, the PostgreSQL jobs skip. Anything else (backend code, migrations, a `*_migration.py` suite or a file it imports, a `*_support.py` helper, scripts, CI, packages) runs every check, and so does a run by hand.
 - **Shape.** A first job, "Find what changed", decides. The backend job and the PostgreSQL migration gate still start and report success, so a required check never waits.
 - **Built.** `.github/workflows/ci.yml`, `scripts/ci-what-changed.py`.
+- **Amended by DL-449 (owner, 2027-01-02):** the test list `ops/traceability.json` joins `frontend/` and `docs/`, and three more backend tests run in the light run.
 - **Decision date:** 2026-11-22.
 
 ## DL-269 — The backend tests run as 4 parallel parts, and the ledger database tests on their own
@@ -5609,6 +5610,19 @@ The unpublished due-attribution implementation is removed by a forward commit: m
 - **Tests.** New: `test_the_stop_check_names_each_wrong_stop` and `test_a_failed_ci_job_ends_before_the_run_is_stopped`. They read the file and do not run GitHub Actions.
 - **Links:** DL-071, DL-096, DL-268, DL-269, DL-402.
 - **Decision date:** 2026-12-25.
+
+## DL-449 — A change of only the test list, with screens and documents, gets the light CI run
+
+- **Type:** `OWNER DECISION` (owner, task T175, 02/01/2027: "all recommended" to "a change of only the test list, with screens and docs, run the light checks; server code stays on the full checks", and "yes" to the plan). CI, one test file and documents only: no app code, route, database, money rule or right of a person changes.
+- **Before.** DL-268 gives the light run only to files under `frontend/` or `docs/`. Every new test needs a row in `ops/traceability.json`, so almost every change of the screens got the full run: 54 of the last 80 pull requests.
+- **Rule.** `ops/traceability.json` gets the light run when it changes alone or when everything else in the change is under `frontend/` or `docs/`. With any other file the answer is the same as before: a server file, a migration, a backend test, `deploy/cloud/`, another file under `ops/`, `scripts/` or CI with the list gives every check.
+- **The light run holds more.** Three backend tests join it: `test_late_payment` (reads the test list), `test_invoice_document` and `test_forwarded_addresses` (read files under `frontend/`). A new backend test that reads the list or `frontend/` must join the light list of `ci.yml` too.
+- **What a light run does not check.** The other backend tests, the backend format, lint, types and build, and the PostgreSQL suites. A search of the backend tests found no other reader of the list or of `frontend/`.
+- **Not covered.** A newer run of a branch cancels an older one that is still going. So a light run on the main line can cancel the full run of the change before it. This was so before, and more light runs make it more likely. Until it is changed, the next merge into the main line waits until the run before it has ended.
+- **Built.** `scripts/ci-what-changed.py`, `.github/workflows/ci.yml`.
+- **Tests.** New: `test_only_the_test_list_joins_frontend_and_docs_in_the_light_run` and `test_the_light_run_holds_every_backend_test_that_reads_the_list_or_the_screens`. They do not run GitHub Actions. The second finds a reader by the path written in its text; a path built in another way is not seen.
+- **Links:** DL-268, DL-269, DL-418.
+- **Decision date:** 2027-01-02.
 
 ## DL-420 — Joint Inspection form: a change that is not saved stays on the form, and nobody signs while one waits
 
